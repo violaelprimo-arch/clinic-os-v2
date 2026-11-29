@@ -154,18 +154,19 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
   // Audio Context Ref
   const audioCtxRef = useRef<AudioContext | null>(null)
 
-  // Load voices listener
-  useEffect(() => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
-    const handleVoices = () => {
-      window.speechSynthesis.getVoices()
-    }
-    handleVoices()
-    window.speechSynthesis.onvoiceschanged = handleVoices
-  }, [])
+  const voiceSequence = useRef(0)
+  const playingVoice = useRef<AudioBufferSourceNode | null>(null)
+  const stopVoice = () => {
+    voiceSequence.current++
+    playingVoice.current?.stop()
+    playingVoice.current = null
+    window.speechSynthesis?.cancel()
+  }
+  useEffect(() => () => stopVoice(), [])
 
   // Toggle audio state with persistent storage
   const setAudioState = (enabled: boolean) => {
+    if (!enabled) stopVoice()
     setIsAudioEnabled(enabled)
     if (typeof window !== 'undefined') {
       localStorage.setItem(`clinic_${slug}_tv_audio`, enabled ? 'true' : 'false')
@@ -436,156 +437,53 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
     }
   }
 
-  // Universal Studio-Engineered Arabic Voice Stream with Compression, EQ & Clean Output
-  const playCloudTtsAudio = async (
-    text: string,
-    gender: 'female' | 'male',
-    tone: 'calm' | 'natural' | 'quick' = tvConfig.speechTone || 'calm'
-  ): Promise<boolean> => {
-    try {
-      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext
-      if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
-        audioCtxRef.current = new AudioCtx()
-      }
-      const ctx = audioCtxRef.current
-      if (ctx.state === 'suspended') {
-        await Promise.race([
-          ctx.resume().catch(() => {}),
-          new Promise<void>((resolve) => setTimeout(resolve, 400)),
-        ])
-      }
-      if (ctx.state !== 'running') {
-        throw new Error('AudioContext requires user interaction')
-      }
-
-      const cacheKey = `${gender}_${text}`
-      let audioBuffer = ttsAudioCache.get(cacheKey)
-      if (!audioBuffer) {
-        const res = await fetch(`/api/tts?text=${encodeURIComponent(text)}&gender=${gender}&tl=ar`)
-        if (!res.ok) throw new Error(`TTS status ${res.status}`)
-        const arrayBuffer = await res.arrayBuffer()
-        audioBuffer = await ctx.decodeAudioData(arrayBuffer)
-        ttsAudioCache.set(cacheKey, audioBuffer)
-      }
-
-      const source = ctx.createBufferSource()
-      source.buffer = audioBuffer
-
-      // Studio Broadcast Dynamics Compressor for smooth, balanced, clear delivery
-      const compressor = ctx.createDynamicsCompressor()
-      compressor.threshold.setValueAtTime(-14, ctx.currentTime)
-      compressor.knee.setValueAtTime(8, ctx.currentTime)
-      compressor.ratio.setValueAtTime(2.5, ctx.currentTime)
-      compressor.attack.setValueAtTime(0.005, ctx.currentTime)
-      compressor.release.setValueAtTime(0.2, ctx.currentTime)
-
-      // Master output gain
-      const masterGain = ctx.createGain()
-      masterGain.gain.setValueAtTime(1.15, ctx.currentTime)
-
-      compressor.connect(masterGain)
-      masterGain.connect(ctx.destination)
-
-      // Both male and female now use genuine human neural recordings from Edge Neural TTS!
-      // No artificial pitch-shifting down, no slow-motion warping!
-      const targetRate = tone === 'calm' ? 0.96 : tone === 'quick' ? 1.05 : 1.0
-      source.playbackRate.value = targetRate
-
-      if (gender === 'male') {
-        // Subtle warm clarity filter for natural male voice
-        const warmthFilter = ctx.createBiquadFilter()
-        warmthFilter.type = 'peaking'
-        warmthFilter.frequency.value = 220
-        warmthFilter.gain.value = 1.5
-
-        source.connect(warmthFilter)
-        warmthFilter.connect(compressor)
-      } else {
-        // Subtle clarity filter for natural female voice
-        const clarityFilter = ctx.createBiquadFilter()
-        clarityFilter.type = 'peaking'
-        clarityFilter.frequency.value = 4500
-        clarityFilter.gain.value = 1.0
-
-        source.connect(clarityFilter)
-        clarityFilter.connect(compressor)
-      }
-
-      source.start(0)
-      return true
-    } catch (err) {
-      console.warn('Cloud TTS playback error, trying fallbacks:', err)
-      return false
-    }
+  async function loadVoiceClip(url: string, ctx: AudioContext) {
+    const cached = getCachedAudio(url)
+    if (cached) return cached
+    const response = await fetch(url, { signal: AbortSignal.timeout(9000) })
+    if (!response.ok) throw new Error('تعذر تحميل النداء')
+    const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
+    setCachedAudio(url, buffer)
+    return buffer
   }
 
-  // Arabic Voice Announcement (نداء صوتي لدخول المريض رقم كذا)
-  const speakAnnouncement = async (
-    turnNumber: string | number,
-    patientName?: string,
-    callName = true,
-    gender: 'female' | 'male' = tvConfig.voiceGender || 'female',
-    phraseType: 'patient_number' | 'turn_number' = tvConfig.announcementPhrase || 'patient_number',
-    tone: 'calm' | 'natural' | 'quick' = tvConfig.speechTone || 'calm'
-  ) => {
-    // 1. Convert digit turn into proper vocalized Arabic words (e.g. 5 -> خَمْسَة)
-    const turnInWords = numberToArabicWords(turnNumber)
-    // Only announce name if BOTH announceName and showPatientName are explicitly enabled
-    const namePart = (callName && tvConfig.announceName && tvConfig.showPatientName && patientName && patientName.trim())
-      ? `${patientName.trim()} ... `
-      : ''
-    const prefix = phraseType === 'turn_number' ? 'دَوْرٌ رَقْم' : 'مَرِيضٌ رَقْم'
-
-    // Eloquent Arabic phrasing with breathing micro-pauses (...) for natural cadence
-    const fullArabicPhrase = `${prefix} ${turnInWords} ... ${namePart}تَفَضَّلْ بِالدُّخُولِ إِلَى عِيَادَةِ الْكَشْفِ.`
-
-    // 2. Primary Method: Universal Cloud TTS Audio Stream via Web Audio Studio Pipeline
-    const played = await playCloudTtsAudio(fullArabicPhrase, gender, tone)
-    if (played) return
-
-    // 3. Secondary Method: HTML5 Audio stream
-    try {
-      const audioUrl = `/api/tts?text=${encodeURIComponent(fullArabicPhrase)}&gender=${gender}&tl=ar`
-      const audioEl = new Audio(audioUrl)
-      audioEl.playbackRate = 1.0
-      await audioEl.play()
-      return
-    } catch (e) {}
-
-    // 4. Tertiary Fallback: Browser Web Speech API (only if real Arabic voices exist)
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-      try {
-        window.speechSynthesis.cancel()
-        const utterance = new SpeechSynthesisUtterance(fullArabicPhrase)
-        utterance.lang = 'ar-SA'
-
-        const voices = window.speechSynthesis.getVoices()
-        const arabicVoices = voices.filter(v => v.lang.startsWith('ar') || v.lang.includes('ar-') || v.lang.includes('AR'))
-
-        if (arabicVoices.length > 0) {
-          const femaleKeywords = ['female', 'hoda', 'zeina', 'salma', 'laila', 'zariyah', 'nour', 'fatima', 'maryam', 'amira', 'mona', 'sara']
-          const maleKeywords = ['male', 'shakir', 'naayf', 'maged', 'tarik', 'hamed', 'youssef', 'omar', 'ahmed', 'ali', 'hassan']
-
-          let matchedVoice: SpeechSynthesisVoice | undefined
-          if (gender === 'female') {
-            matchedVoice = arabicVoices.find(v => femaleKeywords.some(kw => v.name.toLowerCase().includes(kw))) || arabicVoices[0]
-            utterance.pitch = 1.15
-            utterance.rate = tone === 'calm' ? 0.88 : tone === 'quick' ? 1.05 : 0.95
-          } else {
-            matchedVoice = arabicVoices.find(v => maleKeywords.some(kw => v.name.toLowerCase().includes(kw))) ||
-              arabicVoices.find(v => !femaleKeywords.some(kw => v.name.toLowerCase().includes(kw))) || arabicVoices[0]
-            utterance.pitch = 0.85
-            utterance.rate = tone === 'calm' ? 0.84 : tone === 'quick' ? 0.96 : 0.88
-          }
-
-          if (matchedVoice) {
-            utterance.voice = matchedVoice
-          }
-          window.speechSynthesis.speak(utterance)
-        }
-      } catch (err) {
-        console.warn('Speech synthesis fallback error:', err)
-      }
+  async function speakAnnouncement(
+    turnNumber: string | number, patientName: string | undefined, callName: boolean,
+    gender: 'female' | 'male', phraseType: TvConfig['announcementPhrase'],
+    tone: TvConfig['speechTone'], sequence: number
+  ) {
+    const ctx = audioCtxRef.current
+    if (!ctx || sequence !== voiceSequence.current) return
+    const prefix = phraseType === 'turn_number' ? 'دور رقم' : 'مريض رقم'
+    const name = callName && tvConfig.showPatientName ? patientName?.trim() : ''
+    const ticket = [prefix, numberToArabicWords(turnNumber), name].filter(Boolean).join(' ')
+    const rate = tone === 'calm' ? 0.96 : tone === 'quick' ? 1.05 : 1
+    const [number, recording] = await Promise.allSettled([
+      loadVoiceClip(`/api/tts?text=${encodeURIComponent(ticket)}&gender=${gender}&tl=ar`, ctx),
+      loadVoiceClip(`/audio/queue/${gender}.mp3`, ctx)
+    ])
+    if (sequence !== voiceSequence.current) return
+    for (const clip of [number, recording]) {
+      if (sequence !== voiceSequence.current) return
+      if (clip.status !== 'fulfilled') continue
+      const source = ctx.createBufferSource()
+      source.buffer = clip.value
+      source.playbackRate.value = rate
+      source.connect(ctx.destination)
+      playingVoice.current = source
+      await new Promise<void>(resolve => {
+        source.onended = () => { source.disconnect(); resolve() }
+        source.start()
+      })
+    }
+    if (sequence !== voiceSequence.current) return
+    playingVoice.current = null
+    if (number.status === 'rejected' && 'speechSynthesis' in window) {
+      const utterance = new SpeechSynthesisUtterance(ticket)
+      utterance.lang = 'ar-EG'
+      const keywords = gender === 'male' ? /\b(male|shakir|hamed|maged|tarik)\b/i : /\b(female|salma|hoda|laila|zeina)\b/i
+      utterance.voice = window.speechSynthesis.getVoices().find(v => /^ar/i.test(v.lang) && keywords.test(v.name)) || null
+      window.speechSynthesis.speak(utterance)
     }
   }
 
@@ -596,6 +494,9 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
     genderOverride?: 'female' | 'male',
     toneOverride?: 'calm' | 'natural' | 'quick'
   ) => {
+    stopVoice()
+    const sequence = voiceSequence.current
+    resumeTvAudioContext()
     const chimeType = tvConfig.chimeSound || 'luxury'
     playChimeSound(chimeType)
     const delayMs = chimeType === 'none' ? 120 : 1050
@@ -606,7 +507,8 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
         tvConfig.announceName,
         genderOverride || tvConfig.voiceGender,
         tvConfig.announcementPhrase,
-        toneOverride || tvConfig.speechTone
+        toneOverride || tvConfig.speechTone,
+        sequence
       )
     }, delayMs)
   }
