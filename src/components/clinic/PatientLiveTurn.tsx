@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useMemo, useRef } from 'react'
+import React, { useState, useEffect, useRef } from 'react'
 import {
   RotateCw,
   X,
@@ -13,15 +13,12 @@ import {
   Sparkles,
   UserCheck
 } from 'lucide-react'
-import { loadPublicClinicProfile } from '@/lib/clinic-profile-client'
-import { db } from '@/lib/firebase'
-import { collection, query, where, onSnapshot, getDocs } from 'firebase/firestore'
-import { calculatePatientLivePosition, PatientQueueStatusResult } from '@/lib/queueCalculations'
+import type { PatientQueueStatusResult } from '@/lib/queueCalculations'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
 import Link from 'next/link'
 import { getClinicTrackUrl } from '@/lib/clinicUrls'
 import { PhoneInputWithCountry } from '@/components/ui/PhoneInputWithCountry'
-import { getPhoneSearchVariants } from '@/lib/countryPhoneHelper'
+import { normalizePhoneDigits } from '@/lib/countryPhoneHelper'
 
 export function PatientLiveTurn({
   clinic,
@@ -40,8 +37,7 @@ export function PatientLiveTurn({
   appointmentId?: string
   onClose?: () => void
 }) {
-  const resolvedClinicId = clinic?.id || propClinicId || clinic?.slug || 'demo'
-  const slug = (propSlug || clinic?.slug || 'zizo').toLowerCase()
+  const slug = (propSlug || clinic?.slug || propClinicId || clinic?.id || '').toLowerCase()
 
   // Fresh search state: Always start empty on fresh search unless explicitly passed as a prop!
   const [activePhone, setActivePhone] = useState<string>(() => {
@@ -56,25 +52,14 @@ export function PatientLiveTurn({
   const [isManualSearch, setIsManualSearch] = useState<boolean>(!propPhone && !propApptId)
   const [otherDateAppt, setOtherDateAppt] = useState<any>(null)
   const [myAppt, setMyAppt] = useState<any>(null)
-  const [allTodayAppts, setAllTodayAppts] = useState<any[]>([])
-  const [clinicData, setClinicData] = useState<any>(clinic || null)
+  const [refresh, setRefresh] = useState(0)
+  const [lookupFailed, setLookupFailed] = useState(false)
+  const liveResult: PatientQueueStatusResult | null = myAppt?.queueInfo || null
   const [loading, setLoading] = useState<boolean>(Boolean(propPhone || propApptId))
   const [searchError, setSearchError] = useState<string>('')
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false)
 
   const inputRef = useRef<HTMLInputElement>(null)
-
-  // 1. Fetch clinic details if not provided
-  useEffect(() => {
-    if (clinic && clinic.clinicName) {
-      setClinicData(clinic)
-      return
-    }
-    let cancelled = false
-    loadPublicClinicProfile(slug).then(data => { if (!cancelled) setClinicData(data) })
-      .catch((err) => console.error('Error fetching clinic for live turn:', err))
-    return () => { cancelled = true }
-  }, [clinic, slug])
 
   // 2. React to prop updates from parent
   useEffect(() => {
@@ -101,104 +86,48 @@ export function PatientLiveTurn({
     }
   }, [isManualSearch, activePhone])
 
-  // 3. Real-time snapshot of today's appointments
   useEffect(() => {
-    if (!resolvedClinicId) return
-    if (!activePhone && !activeApptId) {
-      setLoading(false)
-      setMyAppt(null)
-      setOtherDateAppt(null)
-      return
-    }
-
-    const now = new Date()
-    const today = new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().split('T')[0]
-
-    const q = query(
-      collection(db, 'appointments'),
-      where('clinic_id', '==', resolvedClinicId),
-      where('date', '==', today)
-    )
-
-    const unsubscribe = onSnapshot(
-      q,
-      async (snapshot) => {
-        const list: any[] = snapshot.docs.map((d) => ({ id: d.id, ...d.data() } as any))
-        setAllTodayAppts(list)
-
-        // Find patient appointment
-        let found: any = null
-        if (activeApptId) {
-          found = list.find((a: any) => a.id === activeApptId)
+    if (!activePhone && !activeApptId) return
+    const controller = new AbortController()
+    let timer: ReturnType<typeof setTimeout>
+    const search = new URLSearchParams(activeApptId ? { appointmentId: activeApptId } : { phone: activePhone })
+    search.set('view', 'live-turn')
+    async function update() {
+      try {
+        const response = await fetch(`/api/clinic/${encodeURIComponent(slug)}/queue?${search}`, {
+          cache: 'no-store', signal: controller.signal
+        })
+        if (!response.ok) throw new Error('Queue unavailable')
+        const data = await response.json()
+        if (!data.success || !Array.isArray(data.matchingAppointments)) throw new Error('Queue unavailable')
+        if (controller.signal.aborted) return
+        const matches = data.matchingAppointments.filter((a: any) => a.status !== 'cancelled' && a.status !== 'no_show')
+        const current = matches.find((a: any) => a.isToday && a.status !== 'completed') || matches.find((a: any) => a.isToday)
+        if (current?.id && !activeApptId) {
+          search.delete('phone')
+          search.set('appointmentId', current.id)
         }
-        if (!found && activePhone) {
-          const variants = getPhoneSearchVariants(activePhone)
-          const matches = list
-            .filter((a: any) => {
-              if (!a.phone || a.status === 'cancelled') return false
-              const apptVariants = getPhoneSearchVariants(String(a.phone))
-              return variants.some((v) => apptVariants.includes(v) || a.phone.includes(v) || v.includes(a.phone))
-            })
-            .sort((a: any, b: any) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
-          found = matches[0] || null
+        setMyAppt(current || null)
+        setOtherDateAppt(current ? null : matches.find((a: any) => a.isFuture) || null)
+        setLookupFailed(false)
+      } catch {
+        if (!controller.signal.aborted) setLookupFailed(true)
+      } finally {
+        if (!controller.signal.aborted) {
+          setLoading(false)
+          setIsRefreshing(false)
+          timer = setTimeout(update, 15000)
         }
-
-        setMyAppt(found)
-
-        // If not found today, query specifically for this phone's appointments
-        if (!found && activePhone) {
-          try {
-            const variants = getPhoneSearchVariants(activePhone)
-            const searchPhones = variants.length > 0 ? variants.slice(0, 10) : [activePhone.trim()]
-            const qPhone = query(
-              collection(db, 'appointments'),
-              where('clinic_id', '==', resolvedClinicId),
-              where('phone', 'in', searchPhones)
-            )
-            const snap = await getDocs(qPhone)
-            if (!snap.empty) {
-              const otherMatches = snap.docs
-                .map((d) => ({ id: d.id, ...d.data() } as any))
-                .filter((a: any) => a.status !== 'cancelled')
-                .sort((a: any, b: any) => new Date(b.date || 0).getTime() - new Date(a.date || 0).getTime())
-              setOtherDateAppt(otherMatches[0] || null)
-            } else {
-              setOtherDateAppt(null)
-            }
-          } catch (e) {
-            setOtherDateAppt(null)
-          }
-        } else {
-          setOtherDateAppt(null)
-        }
-
-        setLoading(false)
-        setIsRefreshing(false)
-      },
-      (err) => {
-        console.error('Error in live queue snapshot:', err)
-        setLoading(false)
-        setIsRefreshing(false)
       }
-    )
-
-    return () => unsubscribe()
-  }, [resolvedClinicId, activePhone, activeApptId])
-
-  const liveResult: PatientQueueStatusResult | null = useMemo(() => {
-    if (!myAppt) return null
-    return calculatePatientLivePosition({
-      targetAppointmentId: myAppt.id,
-      targetAppointment: myAppt,
-      allTodayAppointments: allTodayAppts,
-      clinic: clinicData
-    })
-  }, [myAppt, allTodayAppts, clinicData])
+    }
+    void update()
+    return () => { controller.abort(); clearTimeout(timer) }
+  }, [slug, activePhone, activeApptId, refresh])
 
   const handlePhoneSearch = (e: React.FormEvent) => {
     e.preventDefault()
     const clean = inputPhone.trim()
-    if (!clean) {
+    if (!/^\d{7,15}$/.test(normalizePhoneDigits(clean).replace(/[^0-9]/g, ''))) {
       setSearchError('يرجى إدخال رقم الهاتف')
       return
     }
@@ -222,7 +151,7 @@ export function PatientLiveTurn({
 
   const handleRefresh = () => {
     setIsRefreshing(true)
-    setTimeout(() => setIsRefreshing(false), 600)
+    setRefresh(value => value + 1)
   }
 
   // Calculate circular gauge offset
@@ -267,7 +196,7 @@ export function PatientLiveTurn({
         </div>
 
         {/* 1. Search Form: When no phone is set OR user requested manual search */}
-        {(!activePhone || isManualSearch) ? (
+        {((!activePhone && !activeApptId) || isManualSearch) ? (
           <div className="py-6 space-y-4 text-center">
             <div className="w-14 h-14 rounded-2xl bg-sky-500/15 border border-sky-400/30 text-sky-400 flex items-center justify-center mx-auto">
               <Search className="w-7 h-7" />
@@ -301,6 +230,12 @@ export function PatientLiveTurn({
           <div className="py-12 flex flex-col items-center justify-center gap-3">
             <RotateCw className="w-8 h-8 animate-spin text-sky-400" />
             <span className="text-xs font-bold text-sky-200">جاري قراءة بيانات الانتظار المباشرة...</span>
+          </div>
+        ) : lookupFailed ? (
+          <div role="alert" className="space-y-3 py-6 text-center">
+            <p>تعذر الاتصال بمتابعة الدور. جرّب مرة تانية.</p>
+            <button type="button" onClick={handleRefresh}>إعادة المحاولة</button>
+            <button type="button" onClick={handleStartManualSearch}>البحث برقم آخر</button>
           </div>
         ) : !myAppt ? (
           /* 2. No Today Appointment Found */

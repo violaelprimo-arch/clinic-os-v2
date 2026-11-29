@@ -641,3 +641,13 @@ export function getPhoneSearchVariants(phone: string): string[] {
 
   return Array.from(variants).filter((v) => v && v.length >= 7)
 }
+
+/** Compare complete booking numbers, including Egyptian local and legacy dial formats. */
+export function normalizeTrackingPhone(phone: string): string {
+  const clean = normalizePhoneDigits(phone).trim()
+  const digits = clean.replace(/[^0-9]/g, '').replace(/^00/, '')
+  if (/^0?1[0125]\d{8}$/.test(digits) && !clean.startsWith('+') && !clean.startsWith('00')) {
+    return '20' + digits.replace(/^0/, '')
+  }
+  return /^\d{7,15}$/.test(digits) ? digits : ''
+}

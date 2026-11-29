@@ -14,7 +14,7 @@ import {
   updateClinicMetaInRoom,
 } from '@/lib/server/queue-room-client'
 import { calculatePatientLivePosition, sortQueue } from '@/lib/queueCalculations'
-import { getPhoneSearchVariants, normalizePhoneDigits } from '@/lib/countryPhoneHelper'
+import { getPhoneSearchVariants, normalizeTrackingPhone } from '@/lib/countryPhoneHelper'
 import { computeQueueWatermark } from '@/lib/queueSync'
 
 export const dynamic = 'force-dynamic'
@@ -120,23 +120,11 @@ export async function GET(
             allAppts.find((a) => String(a.id) === appointmentId) ||
             (await readDocument(`appointments/${appointmentId}`))
         }
-        if (phone && !appointmentId) {
-          const historyAppts = await queryDocumentsByField('appointments', 'clinic_id', clinicId, 500)
-          if (historyAppts.length > 0) {
-            const byId = new Map<string, any>()
-            for (const a of allAppts) byId.set(String(a.id), a)
-            for (const a of historyAppts) byId.set(String(a.id), a)
-            allAppts = Array.from(byId.values())
-          }
-        }
       } else {
-        const [cachedClinicDoc, directAppt, prefetchedAppts, historyAppts] = await Promise.all([
+        const [cachedClinicDoc, directAppt, prefetchedAppts] = await Promise.all([
           readDocument(`clinics/${cachedId}`),
           appointmentId ? readDocument(`appointments/${appointmentId}`) : Promise.resolve(null),
           queryDocumentsByFields('appointments', { clinic_id: cachedId, date: todayStr }, 250),
-          phone && !appointmentId
-            ? queryDocumentsByField('appointments', 'clinic_id', cachedId, 500)
-            : Promise.resolve([]),
         ])
 
         if (cachedClinicDoc && (cachedClinicDoc.slug === slug || cachedClinicDoc.id === slug)) {
@@ -144,14 +132,7 @@ export async function GET(
           clinicData = cachedClinicDoc
           directlyRequested = directAppt
           await updateClinicMetaInRoom({ clinicId, clinic: cachedClinicDoc }).catch(() => null)
-          if (phone && !appointmentId && historyAppts.length > 0) {
-            const byId = new Map<string, any>()
-            for (const a of prefetchedAppts) byId.set(String(a.id), a)
-            for (const a of historyAppts) byId.set(String(a.id), a)
-            allAppts = Array.from(byId.values())
-          } else {
-            allAppts = prefetchedAppts
-          }
+          allAppts = prefetchedAppts
         } else {
           clinicIdBySlugCache.delete(slug)
         }
@@ -192,25 +173,10 @@ export async function GET(
       const todayAppts = warmDay
         ? warmDay.appointments
         : await queryDocumentsByFields('appointments', { clinic_id: clinicId, date: todayStr }, 250)
-      const [directAppt, historyAppts] = await Promise.all([
-        appointmentId
-          ? Promise.resolve(todayAppts.find((a) => String(a.id) === appointmentId) || null).then((found) =>
-              found ? found : readDocument(`appointments/${appointmentId}`),
-            )
-          : Promise.resolve(null),
-        phone && !appointmentId && !tvOnly
-          ? queryDocumentsByField('appointments', 'clinic_id', clinicId, 500)
-          : Promise.resolve([]),
-      ])
-      directlyRequested = directAppt
-      if (historyAppts.length > 0) {
-        const byId = new Map<string, any>()
-        for (const a of todayAppts) byId.set(String(a.id), a)
-        for (const a of historyAppts) byId.set(String(a.id), a)
-        allAppts = Array.from(byId.values())
-      } else {
-        allAppts = todayAppts
-      }
+      directlyRequested = appointmentId
+        ? todayAppts.find(a => String(a.id) === appointmentId) || await readDocument(`appointments/${appointmentId}`)
+        : null
+      allAppts = todayAppts
     }
 
     if (appointmentId && directlyRequested &&
@@ -228,6 +194,21 @@ export async function GET(
       for (const a of allAppts) byId.set(String(a.id), a)
       for (const a of targetDateAppts) byId.set(String(a.id), a)
       allAppts = Array.from(byId.values())
+    }
+
+    const liveTurn = searchParams.get('view') === 'live-turn'
+    const phoneKey = normalizeTrackingPhone(phone || '')
+    const matchesPhone = (a: any) => Boolean(phoneKey) &&
+      [a.phone, a.patientPhone].some(value => value && normalizeTrackingPhone(String(value)) === phoneKey)
+    if (phoneKey && !appointmentId && (!liveTurn || !allAppts.some(a => matchesPhone(a) && a.status !== 'cancelled' && a.status !== 'no_show'))) {
+      const variants = getPhoneSearchVariants(phone || '')
+      const lookups = variants.flatMap(value => ['phone', 'patientPhone'].map(field =>
+        queryDocumentsByFields('appointments', { clinic_id: clinicId, [field]: value }, 100)))
+      const byId = new Map(allAppts.map(a => [a.id, a]))
+      for (const a of (await Promise.all(lookups)).flat()) {
+        if (!byId.has(a.id)) byId.set(a.id, a)
+      }
+      allAppts = [...byId.values()]
     }
 
     const clinicAppts = allAppts.filter((a: any) => a.clinic_id === clinicId || a.clinicId === clinicId)
@@ -254,22 +235,7 @@ export async function GET(
       }
 
       if (phone && matchedDocs.length === 0) {
-        const cleanPhone = phone.trim().replace(/\s+/g, '')
-        const normalizedDigits = normalizePhoneDigits(cleanPhone).replace(/[^0-9]/g, '')
-        const variants = getPhoneSearchVariants(cleanPhone)
-
-        matchedDocs = clinicAppts.filter((a: any) => {
-          if (!a.phone && !a.patientPhone) return false
-          const p = String(a.phone || a.patientPhone)
-          const aPhoneDigits = normalizePhoneDigits(p).replace(/[^0-9]/g, '')
-          if (aPhoneDigits === normalizedDigits || variants.includes(p.trim())) {
-            return true
-          }
-          if (normalizedDigits.length >= 7 && aPhoneDigits.endsWith(normalizedDigits.slice(-7))) {
-            return true
-          }
-          return false
-        })
+        matchedDocs = clinicAppts.filter(matchesPhone)
       }
 
       // Sort matching appointments: Today's active first, then future upcoming, then past
@@ -354,6 +320,10 @@ export async function GET(
       } else if (matchingAppointments.length > 0) {
         patientQueueInfo = matchingAppointments[0].queueInfo
       }
+    }
+
+    if (liveTurn) {
+      return NextResponse.json({ success: true, matchingAppointments }, { headers: noStore })
     }
 
     const currentTurn =
