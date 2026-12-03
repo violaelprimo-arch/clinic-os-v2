@@ -20,8 +20,11 @@ globalThis.fetch = async (input, init = {}) => {
     return new Response(sourceFixtures.get(url), { status: 200 })
   }
   if (url === 'https://oauth2.googleapis.com/token') return Response.json({ access_token: 'owner', expires_in: 3600 })
+  const local = new URL(emulator.startsWith('http://') ? emulator : `http://${emulator}`)
+  if (local.protocol !== 'http:' || !['localhost', '127.0.0.1'].includes(local.hostname) || !local.port) throw new Error('Expected loopback Firestore emulator')
+  if (url.startsWith(`${local.origin}/v1/`)) return nativeFetch(url, init)
   if (!url.startsWith('https://firestore.googleapis.com/v1/')) throw new Error('Unexpected network destination')
-  return nativeFetch(url.replace('https://firestore.googleapis.com', `http://${emulator}`), init)
+  return nativeFetch(url.replace('https://firestore.googleapis.com', local.origin), init)
 }
 after(() => { globalThis.fetch = nativeFetch })
 test('one concurrent owner obtains an atomic lease and nonowners cannot release it', async () => {
