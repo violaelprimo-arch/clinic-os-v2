@@ -1832,7 +1832,7 @@ function OwnerDashboard() {
     doctorRating: previewSourceClinic?.doctorRating || null,
     experienceYears: previewSourceClinic?.experienceYears || null,
     branches: previewSourceClinic ? getClinicRealBranches(previewSourceClinic) : [],
-    services: Array.isArray(previewSourceClinic?.services) ? previewSourceClinic.services : [],
+    services: Array.isArray(previewSourceClinic?.services) ? previewSourceClinic.services : undefined,
     bookingPageConfig: normalizeBookingPageConfig(ownerBookingPageConfig),
   }
 
