@@ -2,6 +2,7 @@
 
 import { use, useState, useEffect } from 'react'
 import { PremiumLanding } from '@/components/clinic/PremiumLanding'
+import { getPublicBookingServices } from '@/lib/public-booking-services'
 import { DynamicTheme } from '@/components/DynamicTheme'
 import { ShieldAlert } from 'lucide-react'
 import { useLanguage } from '@/context/LanguageContext'
@@ -169,12 +170,8 @@ export default function ClinicPage({ params }: { params: Promise<{ slug: string 
     )
   }
 
-  // Define fallback services if the clinic didn't set any yet
-  const services = liveServices || clinic.services || [
-    { id: '1', name: isRtl ? 'كشف عام' : 'General Exam', price: 250 },
-    { id: '2', name: isRtl ? 'استشارة' : 'Consultation', price: 100 },
-    { id: '3', name: isRtl ? 'كشف مستعجل' : 'Urgent Exam', price: 400 }
-  ]
+  // Same public defaults are used in the owner's responsive draft preview.
+  const services = liveServices || getPublicBookingServices(clinic, isRtl)
 
   return (
     <>
