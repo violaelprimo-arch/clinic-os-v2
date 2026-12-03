@@ -633,14 +633,18 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
           <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-5 text-xs text-slate-400 text-center sm:text-right">
             <span>جميع الحقوق محفوظة 2026 Yalla Clinic</span>
-            <span className="hidden sm:inline opacity-40">•</span>
-            <Link
-              href={patientPortalUrl}
+            {cfg.showPatientPortal && (
+              <>
+                <span className="hidden sm:inline opacity-40">•</span>
+                <Link
+                  href={patientPortalUrl}
               className="text-sky-400 hover:text-sky-300 hover:underline font-bold transition-colors inline-flex items-center gap-1.5"
             >
               <User className="w-3.5 h-3.5" />
-              <span>{isRtl ? 'بوابة المريض (تسجيل الدخول / إنشاء حساب)' : 'Patient Portal (Login / Register)'}</span>
-            </Link>
+                  <span>{isRtl ? 'بوابة المريض (تسجيل الدخول / إنشاء حساب)' : 'Patient Portal (Login / Register)'}</span>
+                </Link>
+              </>
+            )}
           </div>
           <div dir="ltr" className="shrink-0">
             <ClinicLogo size="md" variant="dark" />
