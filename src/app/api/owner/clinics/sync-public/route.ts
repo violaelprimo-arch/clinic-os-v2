@@ -27,7 +27,11 @@ export async function POST(req: NextRequest) {
       throw new ApiError(404, 'CLINIC_NOT_FOUND', 'تعذر العثور على بيانات العيادة المحفوظة.')
     }
     await setClinicSlugInRoom(clinic.slug, clinicId)
-    await updateClinicMetaInRoom({ clinicId, clinic })
+    const result = await updateClinicMetaInRoom({ clinicId, clinic })
+    if (!result?.ok) {
+      throw new ApiError(503, 'PUBLIC_PROFILE_SYNC_UNAVAILABLE',
+        'تم حفظ التعديل في Firebase، لكن معاينة صفحة المرضى لم تتحدث بعد.')
+    }
     return NextResponse.json({
       success: true, clinicId, slug: clinic.slug,
       updatedAt: clinic.updatedAt || null,
