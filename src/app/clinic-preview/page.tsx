@@ -2,6 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { PremiumLanding } from '@/components/clinic/PremiumLanding'
+import { useLanguage } from '@/context/LanguageContext'
+import { getPublicBookingServices } from '@/lib/public-booking-services'
 import { normalizeBookingPageConfig } from '@/lib/booking-page-config'
 
 /**
@@ -11,6 +13,7 @@ import { normalizeBookingPageConfig } from '@/lib/booking-page-config'
  */
 export default function OwnerClinicPreviewPage() {
   const [draft, setDraft] = useState<Record<string, any> | null>(null)
+  const { isRtl } = useLanguage()
 
   useEffect(() => {
     if (window.parent === window) return
@@ -42,7 +45,7 @@ export default function OwnerClinicPreviewPage() {
         clinicPhone: String(clinic.clinicPhone || ''),
         mapsLink: String(clinic.mapsLink || ''),
         branches: Array.isArray(clinic.branches) ? clinic.branches : [],
-        services: Array.isArray(clinic.services) ? clinic.services : [],
+        services: Array.isArray(clinic.services) ? clinic.services : undefined,
         bookingPageConfig: normalizeBookingPageConfig(clinic.bookingPageConfig),
       })
     }
@@ -62,7 +65,7 @@ export default function OwnerClinicPreviewPage() {
   return (
     // Preview is visual only, to prevent submitting any real appointment.
     <div className="[&_a]:pointer-events-none [&_button]:pointer-events-none">
-      <PremiumLanding clinic={draft} services={draft.services || []} isPreview />
+      <PremiumLanding clinic={draft} services={getPublicBookingServices(draft, isRtl)} isPreview />
     </div>
   )
 }
