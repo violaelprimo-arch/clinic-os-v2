@@ -51,6 +51,7 @@ import { cleanPhoneForWhatsApp } from '@/lib/countryPhoneHelper'
 import { syncClinicScheduleToMainBranch, formatWeeklyScheduleSummary } from '@/lib/branchService'
 import OwnerBranchManager from '@/components/owner/OwnerBranchManager'
 import { BookingPageEditor } from '@/components/clinic/BookingPageEditor'
+import { OwnerClinicPreviewDialog } from '@/components/owner/OwnerClinicPreviewDialog'
 import { type BookingPageConfig, DEFAULT_BOOKING_PAGE_CONFIG, normalizeBookingPageConfig } from '@/lib/booking-page-config'
 
 function formatTime12(timeStr?: string): string {
@@ -338,6 +339,7 @@ function OwnerDashboard() {
   const [clinicHiddenTabs, setClinicHiddenTabs] = useState<string[]>([])
   const [clinicHiddenSections, setClinicHiddenSections] = useState<string[]>([])
   const [ownerBookingPageConfig, setOwnerBookingPageConfig] = useState<BookingPageConfig>(DEFAULT_BOOKING_PAGE_CONFIG)
+  const [ownerClinicPreviewOpen, setOwnerClinicPreviewOpen] = useState(false)
 
   // Edit mode
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -1267,6 +1269,27 @@ function OwnerDashboard() {
     }
   }
 
+  /** Publish the authoritative Firestore version to the queue-room metadata.
+   * This is what the public clinic page reads before using Firestore, and
+   * failing to sync leaves stale toggles (e.g. the disabled map) visible. */
+  const syncPublicClinicSettings = async (clinicId: string) => {
+    try {
+      const response = await fetch('/api/owner/clinics/sync-public', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ clinicId }),
+      })
+      const result = await response.json().catch(() => ({}))
+      if (!response.ok || result.success !== true) {
+        throw new Error(result.error || 'PUBLIC_SETTINGS_SYNC_FAILED')
+      }
+    } catch (error) {
+      toast.warning('تم حفظ البيانات في Firebase، لكن تحديث صفحة المرضى لم يتأكد بعد. راجع الاتصال وحاول حفظها مرة أخرى.')
+      console.warn('[owner] Clinic public profile refresh failed:',
+        error instanceof Error ? error.message : 'UNKNOWN')
+    }
+  }
+
   const handleAddOrUpdateClinic = async (e: React.FormEvent) => {
     e.preventDefault()
     setIsLoading(true)
@@ -1399,6 +1422,7 @@ function OwnerDashboard() {
 
       if (editingId) {
         await updateDoc(doc(db, 'clinics', editingId), clinicData)
+        await syncPublicClinicSettings(editingId)
         await syncClinicScheduleToMainBranch(editingId, undefined, undefined, {
           address: clinicAddress || '',
           phone: clinicPhone || ''
@@ -1433,6 +1457,7 @@ function OwnerDashboard() {
         }
 
         const newDoc = await addDoc(collection(db, 'clinics'), { ...clinicData, createdAt: new Date().toISOString() })
+        await syncPublicClinicSettings(newDoc.id)
 
         if (selectedRequestIdForCreation) {
           try {
@@ -1793,8 +1818,31 @@ function OwnerDashboard() {
   const aiEnabledCount = clinics.filter(c => c.aiEnabled !== false).length
   const customTemplateCount = clinics.filter(c => !!c.prescriptionTemplateUrl).length
 
+  // The preview receives only public-facing draft fields, never account
+  // passwords, Firebase credentials, billing details, or patient records.
+  const previewSourceClinic = clinics.find(c => c.id === editingId)
+  const ownerPreviewClinic = {
+    id: editingId || 'unsaved',
+    slug: slug || 'preview',
+    clinicName, doctorName,
+    doctorTitle: previewSourceClinic?.doctorTitle || 'د.',
+    specialty, heroImage, heroSubtitle, certificationTitle, logoUrl,
+    primaryColor, secondaryColor, clinicAddress, clinicPhone, mapsLink,
+    certificationEntity: previewSourceClinic?.certificationEntity || '',
+    doctorRating: previewSourceClinic?.doctorRating || null,
+    experienceYears: previewSourceClinic?.experienceYears || null,
+    branches: previewSourceClinic ? getClinicRealBranches(previewSourceClinic) : [],
+    services: Array.isArray(previewSourceClinic?.services) ? previewSourceClinic.services : [],
+    bookingPageConfig: normalizeBookingPageConfig(ownerBookingPageConfig),
+  }
+
   return (
     <div className="space-y-7 pb-16 font-sans text-[#182230] transition-colors dark:text-slate-100 w-full min-w-0 max-w-full overflow-hidden" dir={dir}>
+      <OwnerClinicPreviewDialog
+        open={ownerClinicPreviewOpen}
+        onOpenChange={setOwnerClinicPreviewOpen}
+        clinic={ownerPreviewClinic}
+      />
       
       {/* 1. Header Overview & Title */}
       <motion.div
@@ -4155,6 +4203,22 @@ function OwnerDashboard() {
 
             <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(285px,330px)] gap-6 items-start">
             <form onSubmit={handleAddOrUpdateClinic} className="space-y-8 min-w-0">
+              <nav aria-label="الانتقال بين إعدادات العيادة" className="flex flex-wrap gap-2 rounded-2xl border border-border bg-muted/40 p-3">
+                {[
+                  ['clinic-owner-basics', 'البيانات الأساسية'],
+                  ['clinic-owner-contact', 'التواصل والموقع'],
+                  ['clinic-owner-identity', 'الهوية والصور'],
+                  ['clinic-owner-accounts', 'حسابات الدخول'],
+                  ['clinic-owner-package', 'الباقات والصلاحيات'],
+                  ['clinic-owner-page', 'صفحة الحجز'],
+                ].map(([id, label]) => (
+                  <button key={id} type="button"
+                    onClick={() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+                    className="rounded-xl border border-border bg-card px-3 py-2 text-[11px] font-bold text-foreground hover:border-primary hover:text-primary focus-visible:outline-2 focus-visible:outline-primary">
+                    {label}
+                  </button>
+                ))}
+              </nav>
               {!editingId && allTrialRequests.filter(r => r.status !== 'clinic_created' && r.status !== 'rejected').length > 0 && (
                 <div className="p-4 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 space-y-2">
                   <div className="flex items-center justify-between">
@@ -4187,7 +4251,7 @@ function OwnerDashboard() {
               )}
               
               {/* Section 1: Basic Info */}
-              <div className="space-y-3">
+              <div id="clinic-owner-basics" className="space-y-3">
                 <h3 className="text-xs font-black text-slate-700 flex items-center gap-2">
                   <Building className="w-4 h-4 text-[#087CF4]" />
                   البيانات الأساسية للعيادة
@@ -4250,7 +4314,7 @@ function OwnerDashboard() {
               </div>
 
               {/* Section 2: Contact Info */}
-              <div className="space-y-3">
+              <div id="clinic-owner-contact" className="space-y-3">
                 <h3 className="text-xs font-black text-slate-700 flex items-center gap-2">
                   <Phone className="w-4 h-4 text-[#087CF4]" />
                   أرقام التواصل وموقع العيادة
@@ -4487,7 +4551,7 @@ function OwnerDashboard() {
               </div>
 
               {/* Section 5: Clinic Branding & Print Identity (TASK 10) */}
-              <div className="space-y-3">
+              <div id="clinic-owner-identity" className="space-y-3">
                 <h3 className="text-xs font-black text-slate-700 flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[#087CF4]" />
                   هوية العيادة والمطبوعات (Branding & Print Identity)
@@ -4606,7 +4670,7 @@ function OwnerDashboard() {
               </div>
 
               {/* Section 6: Login Accounts */}
-              <div className="space-y-4 rounded-3xl border border-border bg-card p-5 shadow-sm">
+              <div id="clinic-owner-accounts" className="space-y-4 rounded-3xl border border-border bg-card p-5 shadow-sm">
                 <h3 className="text-xs font-black text-foreground flex items-center gap-2">
                   <Users className="w-4 h-4 text-[#087CF4]" />
                   حسابات دخول الكادر الطبي
@@ -4682,7 +4746,7 @@ function OwnerDashboard() {
               </div>
 
               {/* Section 5: Subscription & Package Selection / Upgrade */}
-              <div className="space-y-4">
+              <div id="clinic-owner-package" className="space-y-4">
                 <div className="flex items-center justify-between pb-2 border-b border-border">
                   <h3 className="text-sm font-black text-foreground flex items-center gap-2">
                     <Crown className="w-4 h-4 text-amber-500" />
@@ -5115,7 +5179,7 @@ function OwnerDashboard() {
                 </div>
               </div>
 
-              <section className="rounded-2xl border border-primary/15 bg-card p-3 sm:p-4 space-y-3">
+              <section id="clinic-owner-page" className="scroll-mt-6 rounded-2xl border border-primary/15 bg-card p-3 sm:p-4 space-y-3">
                 <div className="flex gap-2 items-center px-2">
                   <Palette className="w-5 h-5 text-primary" />
                   <h3 className="text-sm font-black text-foreground">تصميم صفحة حجز المريض بواسطة المالك</h3>
@@ -5124,6 +5188,12 @@ function OwnerDashboard() {
                   غيّر الألوان والعناوين وأزرار الحجز والتتبع وترتيب الهيرو، واختر الأقسام الظاهرة للمريض. تُحفظ لكل عيادة مستقلة.
                 </p>
                 <BookingPageEditor value={ownerBookingPageConfig} onChange={setOwnerBookingPageConfig} />
+                <Button type="button" variant="outline"
+                  onClick={() => setOwnerClinicPreviewOpen(true)}
+                  className="w-full rounded-xl border-primary/30 font-black text-primary hover:bg-primary/10">
+                  <Eye className="ms-2 h-4 w-4" />
+                  فتح المعاينة الفعلية للكمبيوتر والموبايل
+                </Button>
               </section>
 
               {/* Submit Buttons */}
@@ -5153,54 +5223,29 @@ function OwnerDashboard() {
 
             </form>
             <aside className="lg:sticky lg:top-5 space-y-4 min-w-0" aria-label="معاينة العيادة">
-              <div className="rounded-3xl border border-border overflow-hidden bg-card shadow-lg">
-                <div className="px-4 py-3 bg-muted/50 flex justify-between items-center">
-                  <div>
-                    <h3 className="font-black text-sm text-foreground">معاينة حية لهوية العيادة</h3>
-                    <p className="text-[10px] text-muted-foreground">تتحدث تلقائيًا مع كتابة البيانات — قبل الحفظ</p>
-                  </div>
-                  <Eye className="w-5 h-5 text-primary" />
+              <div className="rounded-3xl border border-primary/25 bg-card p-5 shadow-lg space-y-4">
+                <div className="flex items-center gap-2">
+                  <Eye className="h-5 w-5 text-primary" />
+                  <h3 className="text-sm font-black text-foreground">معاينة فعلية قبل الحفظ</h3>
                 </div>
-                <div className="p-4 space-y-4" style={{ borderTop: `4px solid ${primaryColor || '#087CF4'}` }}>
-                  <div className="flex items-center justify-between gap-2">
-                    {logoUrl ? (
-                      <img src={logoUrl} alt="شعار العيادة" className="w-20 h-12 object-contain" />
-                    ) : (
-                      <span className="text-base font-black" style={{ color: primaryColor }}>Yalla Clinic</span>
-                    )}
-                    <span className="text-[10px] font-bold rounded-full bg-muted px-2 py-1 text-muted-foreground">
-                      {isActive ? 'نشطة' : 'موقوفة'}
-                    </span>
-                  </div>
-                  <div className="overflow-hidden rounded-2xl bg-gradient-to-bl from-slate-50 to-white border border-border">
-                    {heroImage && <img src={heroImage} alt="صورة العيادة التجريبية" className="w-full h-32 object-cover" />}
-                    <div className="p-4 space-y-2 text-right" dir="rtl">
-                      <h4 className="font-black text-lg text-[#092145]">{clinicName || 'اسم العيادة'}</h4>
-                      <p className="font-bold text-xs" style={{ color: primaryColor }}>{doctorName || 'اسم الطبيب'}</p>
-                      <p className="text-xs text-slate-500">{specialty || 'التخصص الطبي'}</p>
-                      <p className="text-[11px] text-slate-500 line-clamp-2">{heroSubtitle || 'نبذة عن العيادة'}</p>
-                      <p className="font-black text-sm" style={{ color: ownerBookingPageConfig.primaryColor || primaryColor }}>{ownerBookingPageConfig.headlineAr}</p>
-                      <div className="flex flex-wrap gap-1 text-[10px] font-bold">
-                        <span className="rounded-lg bg-slate-100 px-2 py-1">{badge1Title}: {badge1Value}</span>
-                        <span className="rounded-lg bg-slate-100 px-2 py-1">{badge2Title}: {badge2Value}</span>
-                      </div>
-                      <div className="w-full text-center rounded-xl py-2 font-bold text-white text-xs" style={{ background: primaryColor || '#087CF4' }}>
-                        {ownerBookingPageConfig.bookLabelAr || 'احجز موعدك'}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-xs text-muted-foreground space-y-1">
-                    <div>الرابط: <span className="font-mono">{slug || 'clinic-slug'}.yalla-clinic.com</span></div>
-                    <div>التبويبات المخفية: <b>{clinicHiddenTabs.length}</b></div>
-                    <div>أقسام الإعدادات المخفية: <b>{clinicHiddenSections.length}</b></div>
-                    <div>عدد الفروع المسموح: <b>{maxBranches}</b></div>
-                    <div>الخدمات في صفحة المريض: <b>{ownerBookingPageConfig.showServices ? 'ظاهرة' : 'مخفية'}</b></div>
-                    <div>الخريطة في صفحة المريض: <b>{ownerBookingPageConfig.showLocation ? 'ظاهرة' : 'مخفية'}</b></div>
-                  </div>
-                  <p className="text-[10px] leading-5 text-muted-foreground">
-                    هذه معاينة للهوية والمحتوى وليست نسخة تشغيلية من الحجز. التغييرات لا تُنشر إلا بعد الحفظ.
-                  </p>
+                <p className="text-xs leading-6 text-muted-foreground">
+                  افتح صفحة المريض بنفس التصميم والمكونات الحقيقية، وشوف تأثير كل تعديل على الكمبيوتر والموبايل. المعاينة لا تحفظ أي بيانات.
+                </p>
+                <div className="rounded-2xl border border-border bg-muted/40 p-4 space-y-2 text-xs">
+                  <p className="font-black text-foreground">{clinicName || 'عيادة جديدة'} — {doctorName || 'اسم الطبيب'}</p>
+                  <p className="text-muted-foreground">الخدمات: <b>{ownerBookingPageConfig.showServices ? 'ظاهرة' : 'مخفية'}</b></p>
+                  <p className="text-muted-foreground">خريطة الموقع: <b>{ownerBookingPageConfig.showLocation ? 'ظاهرة' : 'مخفية بالكامل'}</b></p>
+                  <p className="text-muted-foreground">الفروع: <b>{ownerBookingPageConfig.showBranches ? 'ظاهرة' : 'مخفية'}</b></p>
+                  <p className="text-muted-foreground">صورة الطبيب: <b>{ownerBookingPageConfig.showDoctorPhoto ? 'ظاهرة' : 'مخفية'}</b></p>
                 </div>
+                <Button type="button" onClick={() => setOwnerClinicPreviewOpen(true)}
+                  className="yalla-gradient-btn w-full font-black text-white">
+                  <Eye className="ms-2 h-4 w-4" />
+                  فتح المعاينة بالحجم الحقيقي
+                </Button>
+                <p className="text-[11px] leading-5 text-muted-foreground">
+                  الإعدادات لا تظهر للمرضى إلا بعد حفظ العيادة وتحديث نسختها العامة في Cloudflare.
+                </p>
               </div>
             </aside>
             </div>
