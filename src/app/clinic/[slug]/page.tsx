@@ -19,25 +19,41 @@ export default function ClinicPage({ params }: { params: Promise<{ slug: string 
 
   useEffect(() => {
     let isCancelled = false
+    const isPreviewMode =
+      typeof window !== 'undefined' &&
+      (window.self !== window.top || new URLSearchParams(window.location.search).get('preview') === '1')
+
+    const hydratePreviewFromLocalStorage = (): any | null => {
+      if (!isPreviewMode || typeof window === 'undefined') return null
+      try {
+        const stored = localStorage.getItem(`clinic_live_preview_${slug}`)
+        if (stored) {
+          return JSON.parse(stored)
+        }
+      } catch {}
+      return null
+    }
 
     const fetchClinicData = async () => {
+      const localDraft = hydratePreviewFromLocalStorage()
+
       try {
-        const res = await fetch(`/api/clinic/${slug}/settings`)
+        const res = await fetch(`/api/clinic/${slug}/settings`, { cache: isPreviewMode ? 'no-store' : 'default' })
         if (res.ok) {
           const json = await res.json()
           if (json.success && json.clinic) {
             if (isCancelled) return
             const clinicData = json.clinic
 
-            // Subscription Check
-            if (clinicData.isActive === false) {
+            // Subscription Check (allow Owner/Doctor live preview even if suspended so they can inspect before reactivating)
+            if (!isPreviewMode && clinicData.isActive === false) {
               setError(isRtl ? 'العيادة غير موجودة' : 'Clinic Not Found')
               setClinic(null)
               setLoading(false)
               return
             }
-            
-            if (clinicData.expirationDate && new Date(clinicData.expirationDate) < new Date()) {
+
+            if (!isPreviewMode && clinicData.expirationDate && new Date(clinicData.expirationDate) < new Date()) {
               setError(isRtl ? 'العيادة غير موجودة' : 'Clinic Not Found')
               setClinic(null)
               setLoading(false)
@@ -45,19 +61,10 @@ export default function ClinicPage({ params }: { params: Promise<{ slug: string 
             }
 
             let finalData = clinicData
-            if (typeof window !== 'undefined') {
-              const isEmbedded = window.self !== window.top || new URLSearchParams(window.location.search).get('preview') === '1'
-              if (isEmbedded) {
-                try {
-                  const stored = localStorage.getItem(`clinic_live_preview_${slug}`)
-                  if (stored) {
-                    const parsed = JSON.parse(stored)
-                    finalData = { ...clinicData, ...parsed }
-                    if (parsed.services && Array.isArray(parsed.services)) {
-                      setLiveServices(parsed.services)
-                    }
-                  }
-                } catch (e) {}
+            if (isPreviewMode && localDraft) {
+              finalData = { ...clinicData, ...localDraft }
+              if (localDraft.services && Array.isArray(localDraft.services)) {
+                setLiveServices(localDraft.services)
               }
             }
 
@@ -68,7 +75,19 @@ export default function ClinicPage({ params }: { params: Promise<{ slug: string 
           }
         }
 
-        if (slug === 'demo') {
+        // If previewing an unsaved/new clinic and draft exists in localStorage, render it immediately
+        if (isPreviewMode && localDraft) {
+          if (isCancelled) return
+          setClinic(localDraft)
+          if (localDraft.services && Array.isArray(localDraft.services)) {
+            setLiveServices(localDraft.services)
+          }
+          setError('')
+          setLoading(false)
+          return
+        }
+
+        if (slug === 'demo' || isPreviewMode) {
           if (isCancelled) return
           setClinic({
             id: 'demo',
@@ -138,6 +157,8 @@ export default function ClinicPage({ params }: { params: Promise<{ slug: string 
       if (event.data?.type === 'CLINIC_PREVIEW_UPDATE' && event.data?.data) {
         const update = event.data.data
         setClinic((prev: any) => ({ ...(prev || {}), ...update }))
+        setError('')
+        setLoading(false)
         if (update.services && Array.isArray(update.services)) {
           setLiveServices(update.services)
         }
@@ -150,6 +171,17 @@ export default function ClinicPage({ params }: { params: Promise<{ slug: string 
     } catch (e) {}
     return () => window.removeEventListener('message', handleMessage)
   }, [slug])
+
+  useEffect(() => {
+    if (!isEmbedded || loading) return
+    try {
+      if (error || !clinic) {
+        window.parent?.postMessage({ type: 'CLINIC_PREVIEW_ERROR', error: error || 'تعذر تحميل العيادة' }, '*')
+      } else {
+        window.parent?.postMessage({ type: 'CLINIC_PREVIEW_LOADED' }, '*')
+      }
+    } catch {}
+  }, [isEmbedded, loading, error, clinic])
 
   if (loading) {
     return <ClinicLoading fullScreen size="lg" label={isRtl ? 'جاري تجهيز العيادة...' : 'Loading clinic...'} />

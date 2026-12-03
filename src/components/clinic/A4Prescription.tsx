@@ -20,6 +20,7 @@ import {
   Activity
 } from 'lucide-react'
 import { useLanguage } from '@/context/LanguageContext'
+import { safeImageUrl } from '@/lib/mapsHelper'
 
 export interface A4PrescriptionProps {
   clinic: any
@@ -168,10 +169,11 @@ export function A4Prescription({
       <div
         id="patient-a4-print-sheet"
         data-prescription-paper={isA5 ? 'a5' : 'a4'}
-        className={`w-full bg-white relative mx-auto flex flex-col justify-between overflow-hidden shadow-2xl border border-slate-200 aspect-[1/1.414] ${
-          isA5 ? 'max-w-[560px] text-[11px] p-6' : 'max-w-[800px] text-xs p-8 sm:p-10'
+        className={`w-full bg-white relative mx-auto flex flex-col justify-between overflow-visible print:overflow-hidden shadow-2xl border border-slate-200 ${
+          isA5 ? 'max-w-[560px] text-[11px] p-6' : 'max-w-[794px] text-xs p-8 sm:p-10'
         } ${language === 'en' ? 'text-left' : 'text-right'} font-sans transition-all`}
         style={{
+          minHeight: isA5 ? '792px' : '1123px',
           ...(templateMode === 'custom' && clinic?.prescriptionTemplateUrl && printBackground
             ? {
                 backgroundImage: `url("${clinic.prescriptionTemplateUrl}")`,
@@ -235,9 +237,14 @@ export function A4Prescription({
                 {/* Clinic Logo & Brand Identity */}
                 <div className="text-left flex flex-col items-end shrink-0" dir="ltr">
                   <img
-                    src={clinic?.logoUrl || '/brand/yalla-clinic/logo-light-bg.png'}
+                    src={safeImageUrl(clinic?.logoUrl) || '/brand/yalla-clinic/logo-light-bg.png'}
                     alt={details.clinicName || 'Yalla Clinic'}
-                    crossOrigin="anonymous"
+                    onError={(e) => {
+                      const img = e.currentTarget as HTMLImageElement
+                      if (!img.src.endsWith('/brand/yalla-clinic/logo-light-bg.png')) {
+                        img.src = '/brand/yalla-clinic/logo-light-bg.png'
+                      }
+                    }}
                     className={`${isA5 ? 'h-8 sm:h-9' : 'h-10 sm:h-11'} w-auto max-w-[170px] object-contain mb-1`}
                   />
                   <span className={`${isA5 ? 'text-[10px]' : 'text-xs'} font-black text-slate-800 mt-0.5`} dir="rtl">

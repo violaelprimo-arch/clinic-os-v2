@@ -1,8 +1,9 @@
 'use client'
 
 import React, { useState } from 'react'
-import { ShieldAlert, KeyRound, Eye, EyeOff, Loader2, CheckCircle2, Lock } from 'lucide-react'
+import { ShieldAlert, KeyRound, Loader2, CheckCircle2, Lock } from 'lucide-react'
 import { toast } from 'sonner'
+import { PasswordInput } from '@/components/ui/password-input'
 
 interface MustChangePasswordModalProps {
   slug: string
@@ -18,10 +19,6 @@ export function MustChangePasswordModal({
   const [currentPassword, setCurrentPassword] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
-
-  const [showCurrent, setShowCurrent] = useState(false)
-  const [showNew, setShowNew] = useState(false)
-  const [showConfirm, setShowConfirm] = useState(false)
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -116,24 +113,14 @@ export function MustChangePasswordModal({
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
               كلمة المرور الحالية (الأولية) <span className="text-rose-500">*</span>
             </label>
-            <div className="relative">
-              <input
-                type={showCurrent ? 'text' : 'password'}
-                required
-                value={currentPassword}
-                onChange={(e) => setCurrentPassword(e.target.value)}
-                placeholder="أدخل كلمة المرور الحالية..."
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 font-medium"
-                dir="ltr"
-              />
-              <button
-                type="button"
-                onClick={() => setShowCurrent(!showCurrent)}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-              >
-                {showCurrent ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
+            <PasswordInput
+              required
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
+              placeholder="أدخل كلمة المرور الحالية..."
+              className="w-full py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white font-medium"
+              dir="ltr"
+            />
           </div>
 
           {/* New Password */}
@@ -141,25 +128,15 @@ export function MustChangePasswordModal({
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
               كلمة المرور الجديدة (6 خانات على الأقل) <span className="text-rose-500">*</span>
             </label>
-            <div className="relative">
-              <input
-                type={showNew ? 'text' : 'password'}
-                required
-                minLength={6}
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                placeholder="أدخل كلمة مرور جديدة قوية..."
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 font-medium"
-                dir="ltr"
-              />
-              <button
-                type="button"
-                onClick={() => setShowNew(!showNew)}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-              >
-                {showNew ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
+            <PasswordInput
+              required
+              minLength={6}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
+              placeholder="أدخل كلمة مرور جديدة قوية..."
+              className="w-full py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white font-medium"
+              dir="ltr"
+            />
           </div>
 
           {/* Confirm New Password */}
@@ -167,25 +144,15 @@ export function MustChangePasswordModal({
             <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
               تأكيد كلمة المرور الجديدة <span className="text-rose-500">*</span>
             </label>
-            <div className="relative">
-              <input
-                type={showConfirm ? 'text' : 'password'}
-                required
-                minLength={6}
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                placeholder="أعد إدخال كلمة المرور الجديدة..."
-                className="w-full pl-10 pr-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 font-medium"
-                dir="ltr"
-              />
-              <button
-                type="button"
-                onClick={() => setShowConfirm(!showConfirm)}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 cursor-pointer"
-              >
-                {showConfirm ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
+            <PasswordInput
+              required
+              minLength={6}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
+              placeholder="أعد إدخال كلمة المرور الجديدة..."
+              className="w-full py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white font-medium"
+              dir="ltr"
+            />
           </div>
 
           <div className="pt-2">

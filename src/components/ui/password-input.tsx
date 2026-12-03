@@ -11,7 +11,7 @@ export interface PasswordInputProps
 }
 
 const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
-  ({ className, wrapperClassName, disabled, ...props }, ref) => {
+  ({ className, wrapperClassName, disabled, style, ...props }, ref) => {
     const [showPassword, setShowPassword] = React.useState(false)
     const innerRef = React.useRef<HTMLInputElement | null>(null)
 
@@ -31,15 +31,15 @@ const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
     const toggleVisibility = (e: React.MouseEvent<HTMLButtonElement>) => {
       e.preventDefault()
       e.stopPropagation()
-      
+
       const inputEl = innerRef.current
       const cursorStart = inputEl ? inputEl.selectionStart : null
       const cursorEnd = inputEl ? inputEl.selectionEnd : null
 
-      setShowPassword(prev => !prev)
+      setShowPassword((prev) => !prev)
 
       // Restore focus and cursor position after re-render
-      if (inputEl && document.activeElement === inputEl) {
+      if (inputEl) {
         requestAnimationFrame(() => {
           inputEl.focus()
           if (cursorStart !== null && cursorEnd !== null) {
@@ -55,7 +55,8 @@ const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
       <div className={cn("relative w-full", wrapperClassName)}>
         <Input
           type={showPassword ? "text" : "password"}
-          className={cn("pe-10 text-start", className)}
+          className={cn("pl-3.5 text-start", className, "!pr-11")}
+          style={{ paddingRight: '2.75rem', ...style }}
           ref={setRefs}
           disabled={disabled}
           {...props}
@@ -66,13 +67,12 @@ const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
           disabled={disabled}
           aria-label={showPassword ? "إخفاء كلمة المرور / Hide password" : "إظهار كلمة المرور / Show password"}
           title={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
-          className="absolute inset-y-0 end-0 pe-3 flex items-center text-muted-foreground hover:text-foreground cursor-pointer focus:outline-none disabled:opacity-50 select-none"
-          tabIndex={-1}
+          className="absolute inset-y-0 right-0 z-10 flex w-11 items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded-r-xl disabled:opacity-50 select-none"
         >
           {showPassword ? (
-            <EyeOff className="h-4 w-4" aria-hidden="true" />
+            <EyeOff className="h-4 w-4 shrink-0" aria-hidden="true" />
           ) : (
-            <Eye className="h-4 w-4" aria-hidden="true" />
+            <Eye className="h-4 w-4 shrink-0" aria-hidden="true" />
           )}
         </button>
       </div>

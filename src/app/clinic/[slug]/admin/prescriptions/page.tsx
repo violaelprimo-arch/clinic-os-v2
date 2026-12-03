@@ -335,9 +335,10 @@ export default function PrescriptionsPage({ params }: { params: Promise<{ slug: 
 
   const sheetRef = useRef<HTMLDivElement>(null)
   const previewContainerRef = useRef<HTMLDivElement>(null)
-  const [zoomMode, setZoomMode] = useState<'fit' | 'custom'>('fit')
+  const [zoomMode, setZoomMode] = useState<'fit' | 'fit-page' | 'custom'>('fit')
   const [manualScale, setManualScale] = useState(1)
-  const [containerWidth, setContainerWidth] = useState(600)
+  const [containerSize, setContainerSize] = useState({ width: 600, height: 780 })
+  const [sheetHeight, setSheetHeight] = useState(1123)
 
   // Natural paper dimensions in CSS pixels (at 96 DPI: A4 is 794x1123, A5 is 560x792)
   const naturalWidth = pageSize === 'a5' ? 560 : 794
@@ -346,13 +347,16 @@ export default function PrescriptionsPage({ params }: { params: Promise<{ slug: 
   useEffect(() => {
     if (!previewContainerRef.current) return
     const el = previewContainerRef.current
-    setContainerWidth(el.clientWidth)
+    setContainerSize({ width: el.clientWidth || 600, height: el.clientHeight || 780 })
 
     if (typeof ResizeObserver !== 'undefined') {
       const observer = new ResizeObserver((entries) => {
         for (const entry of entries) {
           if (entry.contentRect.width > 0) {
-            setContainerWidth(entry.contentRect.width)
+            setContainerSize({
+              width: entry.contentRect.width,
+              height: entry.contentRect.height > 0 ? entry.contentRect.height : 780,
+            })
           }
         }
       })
@@ -361,12 +365,35 @@ export default function PrescriptionsPage({ params }: { params: Promise<{ slug: 
     }
   }, [])
 
-  const fitScale = useMemo(() => {
-    const available = Math.max(200, containerWidth - 24)
-    return Math.min(1, Number((available / naturalWidth).toFixed(3)))
-  }, [containerWidth, naturalWidth])
+  useEffect(() => {
+    if (!sheetRef.current) return
+    const el = sheetRef.current
+    setSheetHeight(Math.max(naturalHeight, el.scrollHeight || naturalHeight))
 
-  const currentScale = zoomMode === 'fit' ? fitScale : manualScale
+    if (typeof ResizeObserver !== 'undefined') {
+      const observer = new ResizeObserver(() => {
+        if (sheetRef.current) {
+          setSheetHeight(Math.max(naturalHeight, sheetRef.current.scrollHeight || naturalHeight))
+        }
+      })
+      observer.observe(el)
+      return () => observer.disconnect()
+    }
+  }, [naturalHeight])
+
+  const fitWidthScale = useMemo(() => {
+    const available = Math.max(200, containerSize.width - 28)
+    return Math.min(1, Number((available / naturalWidth).toFixed(3)))
+  }, [containerSize.width, naturalWidth])
+
+  const fitPageScale = useMemo(() => {
+    const availW = Math.max(200, containerSize.width - 28)
+    const availH = Math.max(280, containerSize.height - 28)
+    return Math.min(1, Number(Math.min(availW / naturalWidth, availH / naturalHeight).toFixed(3)))
+  }, [containerSize.width, containerSize.height, naturalWidth, naturalHeight])
+
+  const currentScale =
+    zoomMode === 'fit' ? fitWidthScale : zoomMode === 'fit-page' ? fitPageScale : manualScale
 
   useEffect(() => {
     const unsubClinic = watchClinicProfile(slug, async (data) => {
@@ -1986,7 +2013,7 @@ export default function PrescriptionsPage({ params }: { params: Promise<{ slug: 
               </Badge>
             </div>
 
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
                 onClick={() => setZoomMode('fit')}
@@ -1995,9 +2022,22 @@ export default function PrescriptionsPage({ params }: { params: Promise<{ slug: 
                     ? 'bg-primary text-primary-foreground shadow-xs'
                     : 'bg-secondary hover:bg-secondary/80 text-muted-foreground'
                 }`}
-                title={t('fit_width_tooltip', 'ملاءمة العرض بنسبة وتناسب مع الشاشة')}
+                title={t('fit_width_tooltip', 'ملاءمة عرض الصفحة مع الحاوية')}
               >
-                {t('fit_width', 'ملاءمة العرض')}
+                {t('fit_width', 'ملاءمة عرض الصفحة')}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setZoomMode('fit-page')}
+                className={`px-2.5 py-1 text-xs font-bold rounded-lg transition-all cursor-pointer ${
+                  zoomMode === 'fit-page'
+                    ? 'bg-primary text-primary-foreground shadow-xs'
+                    : 'bg-secondary hover:bg-secondary/80 text-muted-foreground'
+                }`}
+                title="عرض الورقة كاملة داخل الإطار"
+              >
+                عرض الصفحة كاملة
               </button>
 
               <button
@@ -2051,12 +2091,13 @@ export default function PrescriptionsPage({ params }: { params: Promise<{ slug: 
           {/* Scaled Preview Viewport */}
           <div
             ref={previewContainerRef}
-            className="w-full rounded-2xl border border-border bg-slate-100/70 dark:bg-slate-900/40 p-2 sm:p-3 overflow-auto flex justify-center transition-all shadow-inner"
+            className="w-full max-h-[82vh] rounded-2xl border border-border bg-slate-100/70 dark:bg-slate-900/40 p-2 sm:p-3 overflow-auto flex justify-center items-start transition-all shadow-inner"
           >
             <div
+              dir="ltr"
               style={{
                 width: `${Math.round(naturalWidth * currentScale)}px`,
-                height: `${Math.round(naturalHeight * currentScale)}px`,
+                height: `${Math.round(Math.max(naturalHeight, sheetHeight) * currentScale)}px`,
                 position: 'relative',
                 overflow: 'hidden',
                 flexShrink: 0,

@@ -52,6 +52,7 @@ import { syncClinicScheduleToMainBranch, formatWeeklyScheduleSummary } from '@/l
 import OwnerBranchManager from '@/components/owner/OwnerBranchManager'
 import { BookingPageEditor } from '@/components/clinic/BookingPageEditor'
 import { type BookingPageConfig, DEFAULT_BOOKING_PAGE_CONFIG, normalizeBookingPageConfig } from '@/lib/booking-page-config'
+import { LiveViewportPreview } from '@/components/shared/LiveViewportPreview'
 
 function formatTime12(timeStr?: string): string {
   if (!timeStr) return ''
@@ -338,6 +339,9 @@ function OwnerDashboard() {
   const [clinicHiddenTabs, setClinicHiddenTabs] = useState<string[]>([])
   const [clinicHiddenSections, setClinicHiddenSections] = useState<string[]>([])
   const [ownerBookingPageConfig, setOwnerBookingPageConfig] = useState<BookingPageConfig>(DEFAULT_BOOKING_PAGE_CONFIG)
+  const [clinicEditorStep, setClinicEditorStep] = useState<
+    'basic' | 'branches' | 'services' | 'design' | 'permissions' | 'prescription' | 'review'
+  >('basic')
 
   // Edit mode
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -403,6 +407,64 @@ function OwnerDashboard() {
   const [isActive, setIsActive] = useState(true)
   const [isLoading, setIsLoading] = useState(false)
   const [isRefreshing, setIsRefreshing] = useState(false)
+
+  const ownerPreviewClinicData = useMemo(() => {
+    const editingClinic = editingId ? clinics.find((c) => c.id === editingId) : null
+    return {
+      ...(editingClinic || {}),
+      id: editingId || 'preview-clinic',
+      slug: slug || 'demo',
+      clinicName: clinicName || 'عيادة الطبيب التخصصية',
+      doctorName: doctorName || 'د. أحمد محمد',
+      specialty: specialty || 'استشاري الطب التخصصي',
+      certificationTitle: certificationTitle || '',
+      heroSubtitle: heroSubtitle || '',
+      heroImage: heroImage || 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=1000&auto=format&fit=crop',
+      logoUrl: logoUrl || '',
+      primaryColor: primaryColor || '#087CF4',
+      secondaryColor: secondaryColor || '#02CFF3',
+      clinicPhone: clinicPhone || doctorPhone || '',
+      clinicAddress: clinicAddress || '',
+      mapsLink: mapsLink || '',
+      isActive: isActive !== false,
+      aiEnabled,
+      bookingAvailability,
+      badge1Title,
+      badge1Value,
+      badge2Title,
+      badge2Value,
+      bookingPageConfig: normalizeBookingPageConfig({
+        ...ownerBookingPageConfig,
+        primaryColor: primaryColor || ownerBookingPageConfig.primaryColor,
+        secondaryColor: secondaryColor || ownerBookingPageConfig.secondaryColor,
+      }),
+    }
+  }, [
+    editingId,
+    clinics,
+    slug,
+    clinicName,
+    doctorName,
+    specialty,
+    certificationTitle,
+    heroSubtitle,
+    heroImage,
+    logoUrl,
+    primaryColor,
+    secondaryColor,
+    clinicPhone,
+    doctorPhone,
+    clinicAddress,
+    mapsLink,
+    isActive,
+    aiEnabled,
+    bookingAvailability,
+    badge1Title,
+    badge1Value,
+    badge2Title,
+    badge2Value,
+    ownerBookingPageConfig,
+  ])
 
   const getClinicRealBranches = (c: any) => {
     // 1. From live branches collection in Firestore
@@ -4153,7 +4215,52 @@ function OwnerDashboard() {
               )}
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(285px,330px)] gap-6 items-start">
+            <div className="mb-6">
+              <div className="flex flex-wrap items-stretch gap-2 p-2 rounded-2xl bg-muted/50 border border-border">
+                {(
+                  [
+                    { id: 'basic', step: 1, label: 'بيانات العيادة', icon: Building, done: Boolean(clinicName && doctorName && slug) },
+                    { id: 'branches', step: 2, label: 'الفروع والمواعيد', icon: Building2, done: Boolean(branchesEnabled) },
+                    { id: 'services', step: 3, label: 'الخدمات والأسعار', icon: Crown, done: Boolean(packageName) },
+                    { id: 'design', step: 4, label: 'تصميم صفحة الحجز', icon: Palette, done: Boolean(primaryColor) },
+                    { id: 'permissions', step: 5, label: 'المميزات والصلاحيات', icon: ShieldCheck, done: true },
+                    { id: 'prescription', step: 6, label: 'إعدادات الروشتة', icon: FileSignature, done: Boolean(prescriptionTemplateUrl || specialty) },
+                    { id: 'review', step: 7, label: 'المراجعة والحفظ', icon: CheckCircle2, done: false },
+                  ] as const
+                ).map((item) => {
+                  const Icon = item.icon
+                  const active = clinicEditorStep === item.id
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setClinicEditorStep(item.id)}
+                      className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer min-w-fit flex-1 sm:flex-initial justify-center sm:justify-start ${
+                        active
+                          ? 'bg-primary text-white shadow-sm ring-2 ring-primary/20'
+                          : 'bg-card text-foreground/80 hover:text-foreground hover:bg-card/80 border border-border/60'
+                      }`}
+                    >
+                      <span
+                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${
+                          active
+                            ? 'bg-white/20 text-white'
+                            : item.done
+                            ? 'bg-emerald-500/15 text-emerald-600'
+                            : 'bg-muted text-muted-foreground'
+                        }`}
+                      >
+                        {item.step}
+                      </span>
+                      <Icon className="w-3.5 h-3.5 shrink-0" />
+                      <span className="leading-snug text-center sm:text-right">{item.label}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)] gap-6 items-start">
             <form onSubmit={handleAddOrUpdateClinic} className="space-y-8 min-w-0">
               {!editingId && allTrialRequests.filter(r => r.status !== 'clinic_created' && r.status !== 'rejected').length > 0 && (
                 <div className="p-4 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 space-y-2">
@@ -4187,7 +4294,7 @@ function OwnerDashboard() {
               )}
               
               {/* Section 1: Basic Info */}
-              <div className="space-y-3">
+              <div className={clinicEditorStep === 'basic' || clinicEditorStep === 'review' ? 'space-y-3' : 'hidden'}>
                 <h3 className="text-xs font-black text-slate-700 flex items-center gap-2">
                   <Building className="w-4 h-4 text-[#087CF4]" />
                   البيانات الأساسية للعيادة
@@ -4250,7 +4357,7 @@ function OwnerDashboard() {
               </div>
 
               {/* Section 2: Contact Info */}
-              <div className="space-y-3">
+              <div className={clinicEditorStep === 'basic' || clinicEditorStep === 'review' ? 'space-y-3' : 'hidden'}>
                 <h3 className="text-xs font-black text-slate-700 flex items-center gap-2">
                   <Phone className="w-4 h-4 text-[#087CF4]" />
                   أرقام التواصل وموقع العيادة
@@ -4305,7 +4412,7 @@ function OwnerDashboard() {
               </div>
 
               {/* Section 3: Custom Prescription Template Upload & AI Controls */}
-              <div className="space-y-3">
+              <div className={clinicEditorStep === 'prescription' || clinicEditorStep === 'permissions' || clinicEditorStep === 'review' ? 'space-y-3' : 'hidden'}>
                 <h3 className="text-xs font-black text-slate-700 flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[#087CF4]" />
                   تصميم الروشتة والتحكم في الذكاء الاصطناعي
@@ -4417,7 +4524,7 @@ function OwnerDashboard() {
               </div>
 
               {/* Section 4: Multi-Branch Quota & Management (TASK 9) */}
-              <div className="space-y-3">
+              <div className={clinicEditorStep === 'branches' || clinicEditorStep === 'review' ? 'space-y-3' : 'hidden'}>
                 <h3 className="text-xs font-black text-slate-700 flex items-center gap-2">
                   <Building className="w-4 h-4 text-[#087CF4]" />
                   إدارة باقة الفروع والاشتراك (Multi-Branch Controls)
@@ -4487,7 +4594,7 @@ function OwnerDashboard() {
               </div>
 
               {/* Section 5: Clinic Branding & Print Identity (TASK 10) */}
-              <div className="space-y-3">
+              <div className={clinicEditorStep === 'design' || clinicEditorStep === 'prescription' || clinicEditorStep === 'review' ? 'space-y-3' : 'hidden'}>
                 <h3 className="text-xs font-black text-slate-700 flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-[#087CF4]" />
                   هوية العيادة والمطبوعات (Branding & Print Identity)
@@ -4606,7 +4713,7 @@ function OwnerDashboard() {
               </div>
 
               {/* Section 6: Login Accounts */}
-              <div className="space-y-4 rounded-3xl border border-border bg-card p-5 shadow-sm">
+              <div className={clinicEditorStep === 'basic' || clinicEditorStep === 'review' ? 'space-y-4 rounded-3xl border border-border bg-card p-5 shadow-sm' : 'hidden'}>
                 <h3 className="text-xs font-black text-foreground flex items-center gap-2">
                   <Users className="w-4 h-4 text-[#087CF4]" />
                   حسابات دخول الكادر الطبي
@@ -4682,7 +4789,7 @@ function OwnerDashboard() {
               </div>
 
               {/* Section 5: Subscription & Package Selection / Upgrade */}
-              <div className="space-y-4">
+              <div className={clinicEditorStep === 'services' || clinicEditorStep === 'permissions' || clinicEditorStep === 'review' ? 'space-y-4' : 'hidden'}>
                 <div className="flex items-center justify-between pb-2 border-b border-border">
                   <h3 className="text-sm font-black text-foreground flex items-center gap-2">
                     <Crown className="w-4 h-4 text-amber-500" />
@@ -5115,7 +5222,7 @@ function OwnerDashboard() {
                 </div>
               </div>
 
-              <section className="rounded-2xl border border-primary/15 bg-card p-3 sm:p-4 space-y-3">
+              <section className={clinicEditorStep === 'design' || clinicEditorStep === 'review' ? 'rounded-2xl border border-primary/15 bg-card p-3 sm:p-4 space-y-3' : 'hidden'}>
                 <div className="flex gap-2 items-center px-2">
                   <Palette className="w-5 h-5 text-primary" />
                   <h3 className="text-sm font-black text-foreground">تصميم صفحة حجز المريض بواسطة المالك</h3>
@@ -5153,55 +5260,16 @@ function OwnerDashboard() {
 
             </form>
             <aside className="lg:sticky lg:top-5 space-y-4 min-w-0" aria-label="معاينة العيادة">
-              <div className="rounded-3xl border border-border overflow-hidden bg-card shadow-lg">
-                <div className="px-4 py-3 bg-muted/50 flex justify-between items-center">
-                  <div>
-                    <h3 className="font-black text-sm text-foreground">معاينة حية لهوية العيادة</h3>
-                    <p className="text-[10px] text-muted-foreground">تتحدث تلقائيًا مع كتابة البيانات — قبل الحفظ</p>
-                  </div>
-                  <Eye className="w-5 h-5 text-primary" />
-                </div>
-                <div className="p-4 space-y-4" style={{ borderTop: `4px solid ${primaryColor || '#087CF4'}` }}>
-                  <div className="flex items-center justify-between gap-2">
-                    {logoUrl ? (
-                      <img src={logoUrl} alt="شعار العيادة" className="w-20 h-12 object-contain" />
-                    ) : (
-                      <span className="text-base font-black" style={{ color: primaryColor }}>Yalla Clinic</span>
-                    )}
-                    <span className="text-[10px] font-bold rounded-full bg-muted px-2 py-1 text-muted-foreground">
-                      {isActive ? 'نشطة' : 'موقوفة'}
-                    </span>
-                  </div>
-                  <div className="overflow-hidden rounded-2xl bg-gradient-to-bl from-slate-50 to-white border border-border">
-                    {heroImage && <img src={heroImage} alt="صورة العيادة التجريبية" className="w-full h-32 object-cover" />}
-                    <div className="p-4 space-y-2 text-right" dir="rtl">
-                      <h4 className="font-black text-lg text-[#092145]">{clinicName || 'اسم العيادة'}</h4>
-                      <p className="font-bold text-xs" style={{ color: primaryColor }}>{doctorName || 'اسم الطبيب'}</p>
-                      <p className="text-xs text-slate-500">{specialty || 'التخصص الطبي'}</p>
-                      <p className="text-[11px] text-slate-500 line-clamp-2">{heroSubtitle || 'نبذة عن العيادة'}</p>
-                      <p className="font-black text-sm" style={{ color: ownerBookingPageConfig.primaryColor || primaryColor }}>{ownerBookingPageConfig.headlineAr}</p>
-                      <div className="flex flex-wrap gap-1 text-[10px] font-bold">
-                        <span className="rounded-lg bg-slate-100 px-2 py-1">{badge1Title}: {badge1Value}</span>
-                        <span className="rounded-lg bg-slate-100 px-2 py-1">{badge2Title}: {badge2Value}</span>
-                      </div>
-                      <div className="w-full text-center rounded-xl py-2 font-bold text-white text-xs" style={{ background: primaryColor || '#087CF4' }}>
-                        {ownerBookingPageConfig.bookLabelAr || 'احجز موعدك'}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="text-xs text-muted-foreground space-y-1">
-                    <div>الرابط: <span className="font-mono">{slug || 'clinic-slug'}.yalla-clinic.com</span></div>
-                    <div>التبويبات المخفية: <b>{clinicHiddenTabs.length}</b></div>
-                    <div>أقسام الإعدادات المخفية: <b>{clinicHiddenSections.length}</b></div>
-                    <div>عدد الفروع المسموح: <b>{maxBranches}</b></div>
-                    <div>الخدمات في صفحة المريض: <b>{ownerBookingPageConfig.showServices ? 'ظاهرة' : 'مخفية'}</b></div>
-                    <div>الخريطة في صفحة المريض: <b>{ownerBookingPageConfig.showLocation ? 'ظاهرة' : 'مخفية'}</b></div>
-                  </div>
-                  <p className="text-[10px] leading-5 text-muted-foreground">
-                    هذه معاينة للهوية والمحتوى وليست نسخة تشغيلية من الحجز. التغييرات لا تُنشر إلا بعد الحفظ.
-                  </p>
-                </div>
-              </div>
+              <LiveViewportPreview
+                title="معاينة حية حقيقية"
+                subtitle="تتحدث تلقائيًا مع التعديلات — قبل الحفظ"
+                src={`/clinic/${slug || 'demo'}?preview=1`}
+                publicUrl={`https://${slug || 'demo'}.yalla-clinic.com`}
+                defaultDevice="mobile"
+                draftPayload={ownerPreviewClinicData}
+                localStorageKey={`clinic_live_preview_${slug || 'demo'}`}
+                minInlineHeight={560}
+              />
             </aside>
             </div>
           </div>
