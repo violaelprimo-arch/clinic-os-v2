@@ -4203,6 +4203,26 @@ function OwnerDashboard() {
 
             <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(285px,330px)] gap-6 items-start">
             <form onSubmit={handleAddOrUpdateClinic} className="space-y-8 min-w-0">
+              <div className="sticky top-0 z-20 flex flex-wrap items-center gap-2 rounded-2xl border border-primary/20 bg-card/95 px-3 py-3 shadow-lg backdrop-blur-md">
+                <div className="me-auto min-w-0">
+                  <p className="text-xs font-black text-foreground">
+                    {editingId ? 'تعديل بيانات العيادة' : 'إضافة عيادة جديدة'}
+                  </p>
+                  <p className="truncate text-[10px] text-muted-foreground">
+                    {clinicName || 'لم يُحدد اسم العيادة'} · التغييرات لا تُنشر قبل الحفظ
+                  </p>
+                </div>
+                <Button type="button" variant="outline" size="sm"
+                  className="rounded-xl font-bold"
+                  onClick={() => setOwnerClinicPreviewOpen(true)}>
+                  <Eye className="me-1.5 h-4 w-4" /> معاينة
+                </Button>
+                <Button type="submit" size="sm" disabled={isLoading}
+                  className="yalla-gradient-btn rounded-xl font-black text-white">
+                  <Check className="me-1.5 h-4 w-4" />
+                  {isLoading ? 'جاري الحفظ...' : editingId ? 'حفظ التعديلات' : 'إنشاء العيادة'}
+                </Button>
+              </div>
               <nav aria-label="الانتقال بين إعدادات العيادة" className="flex flex-wrap gap-2 rounded-2xl border border-border bg-muted/40 p-3">
                 {[
                   ['clinic-owner-basics', 'البيانات الأساسية'],
