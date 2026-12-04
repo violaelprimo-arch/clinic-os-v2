@@ -2,7 +2,7 @@
 import { DynamicTheme } from '@/components/DynamicTheme'
 import { use, useEffect, useState, useMemo } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import {
   FileText, Users, DollarSign, Calendar, Settings, Bot,
   LogOut, Receipt, Pill, Bell, Search, ExternalLink, Menu,
@@ -26,6 +26,7 @@ import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { useLanguage } from '@/context/LanguageContext'
 import { ClinicAccessProvider } from '@/context/ClinicAccessContext'
+import { ClinicProfileProvider } from '@/context/ClinicProfileContext'
 import { useClinicWhatsAppPolicy } from '@/lib/useClinicWhatsAppPolicy'
 
 export default function AdminLayout({
@@ -38,6 +39,7 @@ export default function AdminLayout({
   const resolvedParams = use(params)
   const slug = resolvedParams.slug
   const pathname = usePathname()
+  const router = useRouter()
   const { t, language, dir, isRtl } = useLanguage()
   const [role, setRole] = useState<string | null>(null)
   const [sessionVerified, setSessionVerified] = useState(false)
@@ -156,7 +158,14 @@ export default function AdminLayout({
         if (!res.ok || !data.authenticated || !data.firebaseCustomToken) {
           throw new Error(data.error || 'تعذر استعادة جلسة Firebase')
         }
-        await signInWithCustomToken(auth, data.firebaseCustomToken)
+        // Both calls rely on the verified httpOnly cookie, not on each other.
+        // Fetch staff-safe clinic profile while Firebase establishes its SDK identity.
+        const [_, response] = await Promise.all([
+          signInWithCustomToken(auth, data.firebaseCustomToken),
+          fetch(`/api/clinic/${encodeURIComponent(slug)}/staff-profile`, {
+            cache: 'no-store', credentials: 'same-origin',
+          }),
+        ])
         if (!active) return
         setRole(data.user.role)
         localStorage.setItem('clinic_role', data.user.role)
@@ -168,9 +177,6 @@ export default function AdminLayout({
         } else {
           localStorage.removeItem('clinic_locked_branch')
         }
-        const response = await fetch(`/api/clinic/${encodeURIComponent(slug)}/staff-profile`, {
-          cache: 'no-store', credentials: 'same-origin',
-        })
         const profile = await response.json().catch(() => ({}))
         if (!response.ok || !profile.clinic) throw new Error(profile.error || 'تعذر تحميل العيادة')
         if (active) { setClinic(profile.clinic); setIsAuthenticated(true) }
@@ -443,7 +449,7 @@ export default function AdminLayout({
   const handleGlobalSearch = (e: React.FormEvent) => {
     e.preventDefault()
     if (!searchQuery.trim()) return
-    window.location.href = `/clinic/${slug}/admin/patients?search=${encodeURIComponent(searchQuery)}`
+    router.push(`/clinic/${slug}/admin/patients?search=${encodeURIComponent(searchQuery)}`)
   }
 
   if (authError) {
@@ -871,9 +877,11 @@ export default function AdminLayout({
                   الاشتراك منتهي — عرض السجلات السابقة فقط، لا يُسمح بأي تعديل أو إضافة
                 </div>
               )}
-              <ClinicAccessProvider readOnly={subscriptionSuspended}>
-                {children}
-              </ClinicAccessProvider>
+              <ClinicProfileProvider clinic={clinic}>
+                <ClinicAccessProvider readOnly={subscriptionSuspended}>
+                  {children}
+                </ClinicAccessProvider>
+              </ClinicProfileProvider>
             </div>
           )}
         </main>
