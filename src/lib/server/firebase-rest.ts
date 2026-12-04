@@ -322,8 +322,12 @@ async function request(url: string, init: RequestInit = {}) {
     signal: AbortSignal.timeout(15000),
   })
   if (!res.ok && res.status !== 404) {
-    const errorBody = await res.clone().text().catch(() => '')
-    console.error(`[firebase-rest] Request to ${url} failed with status ${res.status}: ${errorBody}`)
+    // Upstream URLs and error bodies can contain patient IDs or medical data.
+    // Keep telemetry limited to non-identifying status/operation metadata.
+    console.error('[firebase-rest] Upstream request failed', {
+      status: res.status,
+      method: init.method || 'GET',
+    })
   }
   return res
 }

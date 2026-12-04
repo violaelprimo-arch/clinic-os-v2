@@ -19,8 +19,10 @@ export async function GET(
   { params }: { params: Promise<{ slug: string }> },
 ) {
   try {
+    const timingStart = performance.now()
     const { slug } = await params
     const staff = await getCurrentClinicStaff(req, slug)
+    const authenticationMs = performance.now() - timingStart
     if (!staff) {
       return NextResponse.json({ error: 'STAFF_SESSION_REQUIRED' }, {
         status: 401, headers: noStore,
@@ -36,12 +38,14 @@ export async function GET(
     }
 
     const snapshotStartedAt = new Date().toISOString()
+    const queueStart = performance.now()
     const roomSnapshot = await getOrHydrateDayFromRoom(staff.clinicId, date)
     const records = roomSnapshot
       ? roomSnapshot.appointments
       : await queryDocumentsByFields('appointments', {
           clinic_id: staff.clinicId, date,
         }, 500)
+    const queueLoadMs = performance.now() - queueStart
     if (records.length >= 500) {
       // Never report a partial clinic queue as complete.
       return NextResponse.json({ error: 'QUEUE_RESULT_LIMIT_REACHED' }, {
@@ -65,7 +69,13 @@ export async function GET(
       queueWatermark: computeQueueWatermark(permitted, snapshotStartedAt, roomSnapshot?.queueWatermark?.lastMutationCommitMs),
       appointments: permitted,
       scope: staff.user.role === 'assistant' ? 'assigned_branch' : 'clinic',
-    }, { headers: noStore })
+    }, {
+      headers: {
+        ...noStore,
+        // Only durations are exposed; never include patient, clinic or auth data.
+        'Server-Timing': `auth;dur=${authenticationMs.toFixed(1)}, queue;dur=${queueLoadMs.toFixed(1)}`,
+      },
+    })
   } catch (err) {
     const code = err instanceof Error ? err.message : ''
     console.error('[clinic-day-queue] Failed:', isFirestoreQuotaError(err) ? 'FIRESTORE_QUOTA_EXHAUSTED' : (/^[A-Z_]+$/.test(code) ? code : 'UNKNOWN'))
