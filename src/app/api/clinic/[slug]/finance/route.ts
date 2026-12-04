@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { collection, query, where, getDocs } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { verifySessionToken } from '@/lib/auth-crypto'
+import { calculateFinancialSummary } from '@/lib/clinic-erp'
+import { listExpensesServer } from '@/lib/server/erp-store'
+import { queryDocumentsByField } from '@/lib/server/firebase-rest'
 
 const AR_DAYS_MAP: Record<string, string> = {
   Saturday: 'السبت',
@@ -321,6 +324,48 @@ export async function GET(
       }
     ].filter((p) => p.amount > 0 || p.count > 0)
 
+    const [allExpenses, allLabOrders] = await Promise.all([
+      listExpensesServer(clinicId).catch(() => []),
+      queryDocumentsByField('clinic_lab_orders', 'clinicId', clinicId, 400).catch(() => []),
+    ])
+
+    const filteredExpenses = allExpenses.filter((e) => {
+      if (e.status === 'cancelled') return false
+      if (branchId && branchId !== 'all' && e.branchId !== branchId) return false
+      if (fromDate && e.expenseDate < fromDate) return false
+      if (toDate && e.expenseDate > toDate) return false
+      return true
+    })
+
+    const filteredLabOrders = allLabOrders.filter((o: any) => {
+      if (o.status === 'cancelled') return false
+      if (branchId && branchId !== 'all' && (o.branchId || 'main') !== branchId) return false
+      const d = String(o.orderDate || o.createdAt || '').slice(0, 10)
+      if (fromDate && d < fromDate) return false
+      if (toDate && d > toDate) return false
+      return true
+    })
+
+    const labCollected = filteredLabOrders.reduce((acc: number, o: any) => acc + (Number(o.paidAmount) || 0), 0)
+    const labTotalBilled = filteredLabOrders.reduce((acc: number, o: any) => acc + (Number(o.totalPrice) || 0), 0)
+    const labDue = filteredLabOrders.reduce((acc: number, o: any) => acc + (Number(o.dueAmount) || 0), 0)
+    const inventoryConsumptionCost = filteredLabOrders.reduce(
+      (acc: number, o: any) => acc + (Number(o.suppliesConsumptionCost) || 0),
+      0,
+    )
+
+    const erpSummary = calculateFinancialSummary({
+      clinicCollected: collected,
+      clinicTotalBilled: totalRevenue,
+      clinicDue: due,
+      labCollected,
+      labTotalBilled,
+      labDue,
+      expenses: filteredExpenses,
+      inventoryConsumptionCost,
+      hasReliableCostRules: filteredLabOrders.some((o: any) => o.suppliesConsumed) || filteredExpenses.length > 0,
+    })
+
     return NextResponse.json({
       success: true,
       summary: {
@@ -337,8 +382,12 @@ export async function GET(
         services,
         payments,
         weekly,
-        timeline
+        timeline,
+        erpSummary,
+        expensesCount: filteredExpenses.length,
+        labOrdersCount: filteredLabOrders.length,
       },
+      expenses: filteredExpenses,
       appointments: formattedAppointments
     })
   } catch (err: any) {

@@ -17,12 +17,25 @@ import {
   MessageSquare,
   Crown,
   Tv,
-  BarChart3
+  BarChart3,
+  Package,
+  FlaskConical,
+  Wallet,
+  EyeOff,
+  Hash
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 
 export type FeatureKey =
   | 'finance'
+  | 'expenses'
+  | 'inventory'
+  | 'purchases'
+  | 'lab'
+  | 'labBooking'
+  | 'dualTvScreen'
+  | 'patientPrivacyControls'
+  | 'showPatientCodeInBooking'
   | 'drugs'
   | 'prescriptions'
   | 'customTemplate'
@@ -51,6 +64,70 @@ export const SYSTEM_FEATURES: Record<FeatureKey, FeatureMetadata> = {
     description: 'تسجيل وحساب الإيرادات والمصروفات اليومية والشهرية، تقارير الأرباح، وتصدير إكسيل المالي.',
     category: 'management',
     icon: Receipt
+  },
+  expenses: {
+    key: 'expenses',
+    label: 'نظام تسجيل وإدارة المصروفات',
+    shortLabel: 'المصروفات',
+    description: 'تسجيل المصروفات التشغيلية للعيادة والمعمل وربطها بالتقارير المالية وصافي التدفق النقدي.',
+    category: 'management',
+    icon: Wallet
+  },
+  inventory: {
+    key: 'inventory',
+    label: 'نظام مخزون العيادة والمستلزمات',
+    shortLabel: 'المخزون',
+    description: 'متابعة أرصدة المستلزمات الطبية، التنبيهات، الصلاحية، والاستهلاك المعملي.',
+    category: 'management',
+    icon: Package
+  },
+  purchases: {
+    key: 'purchases',
+    label: 'نظام المشتريات والموردين',
+    shortLabel: 'المشتريات',
+    description: 'تسجيل فواتير الشراء مع الإكمال التلقائي الذكي وربطها بالمخزون والمصروفات.',
+    category: 'management',
+    icon: Package
+  },
+  lab: {
+    key: 'lab',
+    label: 'نظام المعمل الطبي والتحاليل',
+    shortLabel: 'المعمل الطبي',
+    description: 'إدارة التحاليل، الطلبات، العينات، النتائج، والتقارير المعملية والربط بالروشتة.',
+    category: 'clinical',
+    icon: FlaskConical
+  },
+  labBooking: {
+    key: 'labBooking',
+    label: 'تفعيل حجز المعمل للمريض أونلاين',
+    shortLabel: 'حجز المعمل',
+    description: 'إتاحة اختيار حجز تحليل معمل للمريض مع طابور مستقل عن طابور الكشف.',
+    category: 'marketing',
+    icon: FlaskConical
+  },
+  dualTvScreen: {
+    key: 'dualTvScreen',
+    label: 'شاشة النداء المزدوجة (العيادة + المعمل)',
+    shortLabel: 'شاشة نداء مزدوجة',
+    description: 'عرض شاشة انتظار مزدوجة بتصميم أزرق للعيادة وأخضر للمعمل مع نداء صوتي متسلسل.',
+    category: 'management',
+    icon: Tv
+  },
+  patientPrivacyControls: {
+    key: 'patientPrivacyControls',
+    label: 'صلاحيات إخفاء بيانات المرضى للمساعدين',
+    shortLabel: 'خصوصية المرضى',
+    description: 'التحكم في إخفاء الاسم والهاتف والسجل الطبي عن المساعدين وحصره على المصرح لهم.',
+    category: 'management',
+    icon: EyeOff
+  },
+  showPatientCodeInBooking: {
+    key: 'showPatientCodeInBooking',
+    label: 'إظهار كود المريض الدائم في تأكيد الحجز',
+    shortLabel: 'كود المريض',
+    description: 'عرض الكود الرقمي الدائم للمريض بجانب رقم الدور عند إتمام الحجز.',
+    category: 'marketing',
+    icon: Hash
   },
   drugs: {
     key: 'drugs',
@@ -240,6 +317,23 @@ export function isClinicFeatureEnabled(
     case 'analytics':
       if (clinic.allowAnalytics === false) return false
       break
+    case 'expenses':
+      if (clinic.expensesEnabled === false || clinic.allowFinance === false) return false
+      return true
+    case 'inventory':
+      return clinic.inventoryEnabled === true
+    case 'purchases':
+      return clinic.purchasesEnabled === true || clinic.inventoryEnabled === true
+    case 'lab':
+      return clinic.labEnabled === true
+    case 'labBooking':
+      return clinic.labEnabled === true && clinic.labBookingEnabled === true
+    case 'dualTvScreen':
+      return clinic.labEnabled === true && clinic.dualTvEnabled === true && clinic.allowTvScreen !== false
+    case 'patientPrivacyControls':
+      return clinic.patientPrivacyControlsEnabled !== false
+    case 'showPatientCodeInBooking':
+      return clinic.showPatientCodeInBooking !== false
   }
 
   // 5. If package explicitly enables it, return true

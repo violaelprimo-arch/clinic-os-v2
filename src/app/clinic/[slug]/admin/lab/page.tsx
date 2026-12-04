@@ -1,0 +1,695 @@
+'use client'
+
+import React, { use, useEffect, useMemo, useState } from 'react'
+import {
+  FlaskConical,
+  Plus,
+  ClipboardList,
+  TestTube2,
+  FileCheck2,
+  BarChart3,
+  CheckCircle2,
+  X,
+  Search,
+  Megaphone,
+  SkipForward,
+  Wallet,
+} from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { Badge } from '@/components/ui/badge'
+import { toast } from 'sonner'
+import {
+  LAB_STATUS_LABELS,
+  type InventoryItem,
+  type LabOrder,
+  type LabOrderStatus,
+  type LabResultRow,
+  type LabTestDefinition,
+} from '@/lib/clinic-erp'
+
+const LAB_FLOW_ORDER: LabOrderStatus[] = [
+  'requested',
+  'awaiting_sample',
+  'sample_collected',
+  'in_analysis',
+  'ready_for_review',
+  'approved',
+  'delivered',
+]
+
+export default function LabPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = use(params)
+  const [subTab, setSubTab] = useState<'overview' | 'tests' | 'orders' | 'samples' | 'results' | 'reports'>('overview')
+  const [loading, setLoading] = useState(true)
+  const [forbidden, setForbidden] = useState(false)
+
+  const [tests, setTests] = useState<LabTestDefinition[]>([])
+  const [orders, setOrders] = useState<LabOrder[]>([])
+  const [summary, setSummary] = useState<any>({})
+  const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([])
+
+  // Test Definition Drawer
+  const [testDrawerOpen, setTestDrawerOpen] = useState(false)
+  const [testForm, setTestForm] = useState({
+    name: '',
+    code: '',
+    sampleType: 'دم',
+    price: '150',
+    expectedDuration: '24 ساعة',
+    prepInstructions: '',
+    requiresFasting: false,
+    supplies: [] as Array<{ itemId: string; itemName: string; quantity: number; unit: any }>,
+  })
+  const [savingTest, setSavingTest] = useState(false)
+
+  // New Order Form
+  const [patientQuery, setPatientQuery] = useState('')
+  const [patientMatches, setPatientMatches] = useState<any[]>([])
+  const [selectedPatient, setSelectedPatient] = useState<any | null>(null)
+  const [manualPatientName, setManualPatientName] = useState('')
+  const [manualPatientPhone, setManualPatientPhone] = useState('')
+  const [selectedTestIds, setSelectedTestIds] = useState<string[]>([])
+  const [orderPaymentStatus, setOrderPaymentStatus] = useState<'paid' | 'unpaid'>('unpaid')
+  const [creatingOrder, setCreatingOrder] = useState(false)
+
+  // Result Entry Modal
+  const [resultOrder, setResultOrder] = useState<LabOrder | null>(null)
+  const [resultRows, setResultRows] = useState<LabResultRow[]>([{ parameter: '', value: '', unit: '', referenceRange: '' }])
+  const [resultNotes, setResultNotes] = useState('')
+  const [resultPdfUrl, setResultPdfUrl] = useState('')
+  const [savingResult, setSavingResult] = useState(false)
+
+  const loadLab = async () => {
+    setLoading(true)
+    try {
+      const [labRes, invRes] = await Promise.all([
+        fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store', credentials: 'same-origin' }),
+        fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory`, { cache: 'no-store', credentials: 'same-origin' }).catch(() => null),
+      ])
+      if (labRes.status === 403) {
+        setForbidden(true)
+        setLoading(false)
+        return
+      }
+      const data = await labRes.json().catch(() => ({}))
+      if (labRes.ok) {
+        setForbidden(false)
+        setTests(data.tests || [])
+        setOrders(data.orders || [])
+        setSummary(data.summary || {})
+      }
+      if (invRes && invRes.ok) {
+        const invData = await invRes.json().catch(() => ({}))
+        setInventoryItems(invData.items || [])
+      }
+    } catch {
+      toast.error('تعذر تحميل بيانات المعمل')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  useEffect(() => {
+    let cancelled = false
+    Promise.all([
+      fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store', credentials: 'same-origin' }),
+      fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory`, { cache: 'no-store', credentials: 'same-origin' }).catch(() => null),
+    ])
+      .then(async ([labRes, invRes]) => {
+        if (cancelled) return
+        if (labRes.status === 403) {
+          setForbidden(true)
+          return
+        }
+        const data = await labRes.json().catch(() => ({}))
+        if (!cancelled && labRes.ok) {
+          setForbidden(false)
+          setTests(data.tests || [])
+          setOrders(data.orders || [])
+          setSummary(data.summary || {})
+        }
+        if (!cancelled && invRes && invRes.ok) {
+          const invData = await invRes.json().catch(() => ({}))
+          setInventoryItems(invData.items || [])
+        }
+      })
+      .catch(() => {
+        if (!cancelled) toast.error('تعذر تحميل بيانات المعمل')
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => { cancelled = true }
+  }, [slug])
+
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      if (!patientQuery.trim()) {
+        setPatientMatches([])
+        return
+      }
+      try {
+        const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/patients/search?q=${encodeURIComponent(patientQuery)}`, {
+          credentials: 'same-origin',
+        })
+        const data = await res.json().catch(() => ({}))
+        if (res.ok && Array.isArray(data.patients)) {
+          setPatientMatches(data.patients)
+        }
+      } catch {}
+    }, 250)
+    return () => clearTimeout(timer)
+  }, [patientQuery, slug])
+
+  const handleSaveTest = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (savingTest) return
+    setSavingTest(true)
+    try {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          action: 'upsert_test',
+          ...testForm,
+          price: Number(testForm.price || 0),
+        }),
+      })
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}))
+        toast.error(d.error || 'تعذر حفظ التحليل')
+        return
+      }
+      toast.success('تم حفظ التحليل في قائمة المعمل بنجاح')
+      setTestDrawerOpen(false)
+      void loadLab()
+    } finally {
+      setSavingTest(false)
+    }
+  }
+
+  const handleCreateOrder = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (creatingOrder) return
+    const pName = selectedPatient?.name || manualPatientName.trim()
+    const pPhone = selectedPatient?.phone || manualPatientPhone.trim()
+    if (!pName || selectedTestIds.length === 0) {
+      toast.error('يرجى تحديد المريض واختيار تحليل واحد على الأقل')
+      return
+    }
+    setCreatingOrder(true)
+    try {
+      const chosenTests = tests
+        .filter((t) => selectedTestIds.includes(t.id))
+        .map((t) => ({
+          testId: t.id,
+          testName: t.name,
+          testCode: t.code,
+          price: t.price,
+          sampleType: t.sampleType,
+          prepInstructions: t.prepInstructions,
+        }))
+
+      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          action: 'create_order',
+          patientId: selectedPatient?.id,
+          patientName: pName,
+          patientPhone: pPhone,
+          tests: chosenTests,
+          paymentStatus: orderPaymentStatus,
+          assignLabQueue: true,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(data.error || 'تعذر إنشاء طلب التحليل')
+        return
+      }
+      toast.success(`تم إنشاء طلب المعمل ${data.order?.orderNumber} • دور المعمل #${data.order?.labQueueNumber || 1}`)
+      setSelectedTestIds([])
+      setSelectedPatient(null)
+      setManualPatientName('')
+      setManualPatientPhone('')
+      void loadLab()
+    } finally {
+      setCreatingOrder(false)
+    }
+  }
+
+  const handleTransition = async (orderId: string, toStatus: LabOrderStatus) => {
+    try {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ action: 'transition_order', orderId, toStatus }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(data.error || 'تعذر تحديث حالة التحليل')
+        return
+      }
+      toast.success(`تم تحديث الحالة إلى: ${LAB_STATUS_LABELS[toStatus]}`)
+      void loadLab()
+    } catch {
+      toast.error('حدث خطأ أثناء تحديث الحالة')
+    }
+  }
+
+  const handleCollectPayment = async (orderId: string, amount: number) => {
+    try {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ action: 'collect_payment', orderId, amount }),
+      })
+      if (res.ok) {
+        toast.success('تم تحصيل قيمة التحليل وربطها بحسابات العيادة')
+        void loadLab()
+      }
+    } catch {}
+  }
+
+  const handleSaveResult = async (approve: boolean) => {
+    if (!resultOrder || savingResult) return
+    setSavingResult(true)
+    try {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          action: 'save_result',
+          orderId: resultOrder.id,
+          rows: resultRows.filter((r) => r.parameter.trim() || r.value.trim()),
+          notes: resultNotes,
+          pdfUrl: resultPdfUrl,
+          approve,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(data.error || 'تعذر حفظ النتيجة')
+        return
+      }
+      toast.success(approve ? 'تم اعتماد نتيجة التحليل وإتاحتها في سجل المريض' : 'تم حفظ النتيجة للمراجعة')
+      setResultOrder(null)
+      void loadLab()
+    } finally {
+      setSavingResult(false)
+    }
+  }
+
+  const topTests = useMemo(() => {
+    const counts: Record<string, number> = {}
+    for (const o of orders) {
+      for (const t of o.tests || []) {
+        counts[t.testName] = (counts[t.testName] || 0) + 1
+      }
+    }
+    return Object.entries(counts)
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count)
+      .slice(0, 8)
+  }, [orders])
+
+  if (forbidden) {
+    return (
+      <div className="p-8 max-w-2xl mx-auto text-center" dir="rtl">
+        <div className="yalla-card p-8 border border-border space-y-3">
+          <FlaskConical className="w-10 h-10 text-muted-foreground mx-auto" />
+          <h1 className="text-lg font-black">نظام المعمل الطبي غير مفعل</h1>
+          <p className="text-xs text-muted-foreground">يمكن لمالك المنصة تفعيل نظام المعمل لهذه العيادة من لوحة المالك.</p>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="p-4 md:p-8 space-y-6 max-w-7xl mx-auto" dir="rtl">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-black text-foreground flex items-center gap-2">
+            <FlaskConical className="w-6 h-6 text-teal-600" />
+            <span>المعمل الطبي والتحاليل</span>
+          </h1>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            إدارة التحاليل، طلبات المرضى، العينات، النتائج المعتمدة، وصرف مستلزمات المخزون.
+          </p>
+        </div>
+        <Button
+          type="button"
+          onClick={() => setTestDrawerOpen(true)}
+          className="h-9 text-xs font-black rounded-xl bg-teal-600 hover:bg-teal-700 text-white gap-1.5"
+        >
+          <Plus className="w-4 h-4" />
+          <span>إضافة تحليل جديد</span>
+        </Button>
+      </div>
+
+      {/* 6 Sub-tabs */}
+      <div className="flex flex-wrap gap-1.5 rounded-2xl bg-muted/50 p-1.5 border border-border">
+        {[
+          { id: 'overview', label: 'لوحة المعمل الرئيسية', icon: FlaskConical },
+          { id: 'tests', label: 'التحاليل والخدمات', icon: TestTube2 },
+          { id: 'orders', label: 'طلبات التحاليل', icon: ClipboardList },
+          { id: 'samples', label: 'العينات ومراحل التنفيذ', icon: SkipForward },
+          { id: 'results', label: 'نتائج التحاليل', icon: FileCheck2 },
+          { id: 'reports', label: 'تقارير المعمل', icon: BarChart3 },
+        ].map((tab) => {
+          const Icon = tab.icon
+          const active = subTab === tab.id
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSubTab(tab.id as any)}
+              className={`flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+                active ? 'bg-card text-teal-700 shadow-xs' : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{tab.label}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      {subTab === 'overview' && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">طلبات اليوم</span><span className="text-2xl font-black block mt-1">{summary.todayCount || 0}</span></div>
+          <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">المرضى المنتظرين</span><span className="text-2xl font-black text-amber-600 block mt-1">{summary.waitingCount || 0}</span></div>
+          <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">قيد المعالجة</span><span className="text-2xl font-black text-sky-600 block mt-1">{summary.inProgressCount || 0}</span></div>
+          <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">النتائج الجاهزة</span><span className="text-2xl font-black text-teal-600 block mt-1">{summary.readyCount || 0}</span></div>
+          <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">التحاليل المنتهية</span><span className="text-2xl font-black text-emerald-600 block mt-1">{summary.completedCount || 0}</span></div>
+          <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">المبالغ المحصلة</span><span className="text-2xl font-black text-emerald-600 font-mono block mt-1">{Number(summary.collectedRevenue || 0).toLocaleString('ar-EG')} ج.م</span></div>
+          <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">المبالغ المستحقة</span><span className="text-2xl font-black text-rose-600 font-mono block mt-1">{Number(summary.dueRevenue || 0).toLocaleString('ar-EG')} ج.م</span></div>
+          <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">تكلفة المستلزمات</span><span className="text-2xl font-black text-amber-600 font-mono block mt-1">{Number(summary.suppliesCostTotal || 0).toLocaleString('ar-EG')} ج.م</span></div>
+        </div>
+      )}
+
+      {subTab === 'tests' && (
+        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {tests.map((test) => (
+            <div key={test.id} className="yalla-card p-4 border border-border space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="font-black text-sm">{test.name}</span>
+                <Badge variant="outline" className="font-mono text-[10px]">{test.code}</Badge>
+              </div>
+              <div className="text-xs text-muted-foreground">العينة: {test.sampleType} • المدة: {test.expectedDuration}</div>
+              {test.prepInstructions && <div className="text-[11px] bg-amber-50 text-amber-800 rounded-lg p-2">{test.prepInstructions}</div>}
+              <div className="flex items-center justify-between pt-2 border-t border-border text-xs font-bold">
+                <span className="text-teal-700 font-mono">{test.price} ج.م</span>
+                <span className="text-[11px] text-muted-foreground">مستلزمات مرتبطة: {test.supplies?.length || 0}</span>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {subTab === 'orders' && (
+        <div className="grid lg:grid-cols-12 gap-6">
+          <form onSubmit={handleCreateOrder} className="lg:col-span-5 yalla-card p-5 border border-border space-y-4 h-fit">
+            <h3 className="text-sm font-black">إنشاء طلب تحليل جديد</h3>
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold">بحث عن مريض (بالاسم أو الكود أو الهاتف)</Label>
+              <Input
+                value={patientQuery}
+                onChange={(e) => setPatientQuery(e.target.value)}
+                placeholder="اكتب اسم المريض أو كوده..."
+                className="h-9 text-xs rounded-xl"
+              />
+              {patientMatches.length > 0 && (
+                <div className="rounded-xl border border-border bg-background max-h-40 overflow-y-auto divide-y">
+                  {patientMatches.map((p, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => {
+                        setSelectedPatient(p)
+                        setPatientMatches([])
+                        setPatientQuery('')
+                      }}
+                      className="w-full text-right px-3 py-2 text-xs hover:bg-muted flex items-center justify-between cursor-pointer"
+                    >
+                      <span className="font-bold">{p.name}</span>
+                      <span className="font-mono text-[10px] text-muted-foreground">{p.patientCode ? `#${p.patientCode}` : ''} • {p.phone}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            {selectedPatient ? (
+              <div className="rounded-xl bg-teal-50 border border-teal-200 p-3 text-xs flex items-center justify-between">
+                <div>
+                  <div className="font-bold text-teal-900">{selectedPatient.name}</div>
+                  <div className="text-[11px] text-teal-700 font-mono">كود: {selectedPatient.patientCode || 'جديد'} • {selectedPatient.phone}</div>
+                </div>
+                <Button type="button" size="sm" variant="ghost" onClick={() => setSelectedPatient(null)}><X className="w-3.5 h-3.5" /></Button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-2 gap-2">
+                <Input value={manualPatientName} onChange={(e) => setManualPatientName(e.target.value)} placeholder="اسم المريض *" className="h-9 text-xs" />
+                <Input value={manualPatientPhone} onChange={(e) => setManualPatientPhone(e.target.value)} placeholder="رقم الهاتف *" className="h-9 text-xs font-mono" dir="ltr" />
+              </div>
+            )}
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-bold">اختر التحاليل المطلوبة:</Label>
+              <div className="space-y-1.5 max-h-48 overflow-y-auto border rounded-xl p-2.5">
+                {tests.filter((t) => t.isActive !== false).map((t) => (
+                  <label key={t.id} className="flex items-center justify-between text-xs p-1.5 rounded-lg hover:bg-muted cursor-pointer">
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={selectedTestIds.includes(t.id)}
+                        onChange={(e) => {
+                          if (e.target.checked) setSelectedTestIds((prev) => [...prev, t.id])
+                          else setSelectedTestIds((prev) => prev.filter((x) => x !== t.id))
+                        }}
+                      />
+                      <span className="font-bold">{t.name}</span>
+                    </div>
+                    <span className="font-mono text-teal-700">{t.price} ج.م</span>
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            <select value={orderPaymentStatus} onChange={(e) => setOrderPaymentStatus(e.target.value as any)} className="w-full h-9 rounded-xl border bg-background px-3 text-xs font-bold">
+              <option value="unpaid">غير مدفوع (تحصيل لاحقًا)</option>
+              <option value="paid">مدفوع بالكامل الآن</option>
+            </select>
+
+            <Button type="submit" disabled={creatingOrder} className="w-full h-10 text-xs font-black bg-teal-600 hover:bg-teal-700 text-white rounded-xl">
+              {creatingOrder ? 'جاري الإنشاء...' : 'إنشاء طلب المعمل وإصدار الدور'}
+            </Button>
+          </form>
+
+          <div className="lg:col-span-7 space-y-3">
+            {orders.map((ord) => (
+              <div key={ord.id} className="yalla-card p-4 border border-border flex flex-wrap items-center justify-between gap-3">
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <Badge className="bg-teal-600 text-white font-mono">دور المعمل #{ord.labQueueNumber || '—'}</Badge>
+                    <span className="font-black text-sm">{ord.patientName}</span>
+                    {ord.patientCode && <Badge variant="outline" className="font-mono text-[10px]">كود: {ord.patientCode}</Badge>}
+                  </div>
+                  <div className="text-xs text-muted-foreground">
+                    {ord.orderNumber} • {(ord.tests || []).map((t) => t.testName).join('، ')}
+                  </div>
+                  <div className="text-[11px] font-mono">
+                    الإجمالي: {ord.totalPrice} ج.م • المدفوع: {ord.paidAmount} ج.م • المتبقي: {ord.dueAmount} ج.م
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline">{LAB_STATUS_LABELS[ord.status] || ord.status}</Badge>
+                  {ord.dueAmount > 0 && (
+                    <Button type="button" size="sm" variant="outline" onClick={() => handleCollectPayment(ord.id, ord.dueAmount)} className="h-8 text-xs text-emerald-700 border-emerald-300 gap-1">
+                      <Wallet className="w-3.5 h-3.5" />
+                      <span>تحصيل ({ord.dueAmount})</span>
+                    </Button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {subTab === 'samples' && (
+        <div className="space-y-3">
+          {orders.map((ord) => {
+            const currentIdx = LAB_FLOW_ORDER.indexOf(ord.status)
+            const nextStatus = currentIdx >= 0 && currentIdx < LAB_FLOW_ORDER.length - 1 ? LAB_FLOW_ORDER[currentIdx + 1] : null
+            return (
+              <div key={ord.id} className="yalla-card p-4 border border-border flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <div className="font-black text-sm">{ord.orderNumber} — {ord.patientName}</div>
+                  <div className="text-xs text-muted-foreground mt-0.5">
+                    الحالة الحالية: <strong>{LAB_STATUS_LABELS[ord.status]}</strong>
+                    {ord.suppliesConsumed && <span className="text-emerald-600 mr-2">✓ تم صرف مستلزمات المخزون ({ord.suppliesConsumptionCost} ج.م)</span>}
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {nextStatus && nextStatus !== 'approved' && (
+                    <Button type="button" size="sm" onClick={() => handleTransition(ord.id, nextStatus)} className="h-8 text-xs bg-teal-600 text-white">
+                      نقل إلى: {LAB_STATUS_LABELS[nextStatus]}
+                    </Button>
+                  )}
+                  {(ord.status === 'in_analysis' || ord.status === 'ready_for_review') && (
+                    <Button type="button" size="sm" variant="outline" onClick={() => setResultOrder(ord)} className="h-8 text-xs">
+                      إدخال / اعتماد النتيجة
+                    </Button>
+                  )}
+                  {ord.status !== 'cancelled' && ord.status !== 'delivered' && (
+                    <Button type="button" size="sm" variant="ghost" onClick={() => handleTransition(ord.id, 'cancelled')} className="h-8 text-xs text-rose-600">
+                      إلغاء
+                    </Button>
+                  )}
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {subTab === 'results' && (
+        <div className="space-y-3">
+          {orders.map((ord) => (
+            <div key={ord.id} className="yalla-card p-4 border border-border flex items-center justify-between">
+              <div>
+                <div className="font-black text-sm">{ord.orderNumber} — {ord.patientName}</div>
+                <div className="text-xs text-muted-foreground">{(ord.tests || []).map((t) => t.testName).join('، ')}</div>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge>{LAB_STATUS_LABELS[ord.status]}</Badge>
+                <Button type="button" size="sm" variant="outline" onClick={() => setResultOrder(ord)} className="h-8 text-xs">
+                  فتح / تعديل النتيجة
+                </Button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {subTab === 'reports' && (
+        <div className="yalla-card p-5 border border-border space-y-4">
+          <h3 className="text-sm font-black">أكثر التحاليل طلبًا</h3>
+          <div className="space-y-2">
+            {topTests.map((t, i) => (
+              <div key={i} className="flex items-center justify-between rounded-xl border border-border p-3 text-xs">
+                <span className="font-bold">{t.name}</span>
+                <Badge variant="outline" className="font-mono">{t.count} طلب</Badge>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Add Lab Test Drawer */}
+      {testDrawerOpen && (
+        <div className="fixed inset-0 z-50 flex">
+          <div onClick={() => setTestDrawerOpen(false)} className="flex-1 bg-black/50" />
+          <div className="w-full max-w-md bg-card border-s border-border shadow-2xl flex flex-col h-full">
+            <div className="p-5 border-b border-border flex items-center justify-between">
+              <h3 className="font-black text-sm">إضافة تحليل معمل جديد</h3>
+              <Button type="button" size="icon" variant="ghost" onClick={() => setTestDrawerOpen(false)}><X className="w-4 h-4" /></Button>
+            </div>
+            <form onSubmit={handleSaveTest} className="flex-1 overflow-y-auto p-5 space-y-3">
+              <div><Label className="text-xs font-bold">اسم التحليل *</Label><Input required value={testForm.name} onChange={(e) => setTestForm({ ...testForm, name: e.target.value })} placeholder="مثال: صورة دم كاملة (CBC)" className="h-9 text-xs mt-1" /></div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><Label className="text-xs font-bold">كود التحليل</Label><Input value={testForm.code} onChange={(e) => setTestForm({ ...testForm, code: e.target.value })} placeholder="CBC-01" className="h-9 text-xs mt-1 font-mono" /></div>
+                <div><Label className="text-xs font-bold">نوع العينة</Label><Input value={testForm.sampleType} onChange={(e) => setTestForm({ ...testForm, sampleType: e.target.value })} className="h-9 text-xs mt-1" /></div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div><Label className="text-xs font-bold">السعر (ج.م)</Label><Input type="number" value={testForm.price} onChange={(e) => setTestForm({ ...testForm, price: e.target.value })} className="h-9 text-xs mt-1 font-mono" /></div>
+                <div><Label className="text-xs font-bold">المدة المتوقعة</Label><Input value={testForm.expectedDuration} onChange={(e) => setTestForm({ ...testForm, expectedDuration: e.target.value })} className="h-9 text-xs mt-1" /></div>
+              </div>
+              <div><Label className="text-xs font-bold">تعليمات التحضير / الصيام</Label><Input value={testForm.prepInstructions} onChange={(e) => setTestForm({ ...testForm, prepInstructions: e.target.value })} placeholder="مثال: صيام 8 ساعات قبل سحب العينة" className="h-9 text-xs mt-1" /></div>
+
+              {inventoryItems.length > 0 && (
+                <div className="space-y-1.5 pt-2 border-t border-border">
+                  <Label className="text-xs font-bold">المستلزمات المستهلكة من المخزون:</Label>
+                  <select
+                    onChange={(e) => {
+                      const item = inventoryItems.find((i) => i.id === e.target.value)
+                      if (item && !testForm.supplies.some((s) => s.itemId === item.id)) {
+                        setTestForm((prev) => ({
+                          ...prev,
+                          supplies: [...prev.supplies, { itemId: item.id, itemName: item.name, quantity: 1, unit: item.unit }],
+                        }))
+                      }
+                    }}
+                    className="w-full h-9 rounded-xl border bg-background px-2.5 text-xs"
+                  >
+                    <option value="">+ ربط صنف من المخزون...</option>
+                    {inventoryItems.map((i) => <option key={i.id} value={i.id}>{i.name} ({i.quantity})</option>)}
+                  </select>
+                  {testForm.supplies.map((s, idx) => (
+                    <div key={idx} className="flex items-center justify-between text-xs bg-muted/40 rounded-lg p-2">
+                      <span>{s.itemName} (الكمية: {s.quantity})</span>
+                      <button type="button" onClick={() => setTestForm((p) => ({ ...p, supplies: p.supplies.filter((_, i) => i !== idx) }))} className="text-rose-500">حذف</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              <Button type="submit" disabled={savingTest} className="w-full h-10 text-xs font-black bg-teal-600 text-white rounded-xl mt-4">
+                {savingTest ? 'جاري الحفظ...' : 'حفظ التحليل'}
+              </Button>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Result Modal */}
+      {resultOrder && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-card border border-border rounded-2xl max-w-2xl w-full p-6 space-y-4">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h3 className="font-black text-sm">نتيجة التحليل: {resultOrder.orderNumber} — {resultOrder.patientName}</h3>
+              <Button type="button" size="icon" variant="ghost" onClick={() => setResultOrder(null)}><X className="w-4 h-4" /></Button>
+            </div>
+
+            <div className="space-y-2 max-h-60 overflow-y-auto">
+              {resultRows.map((row, i) => (
+                <div key={i} className="grid grid-cols-4 gap-2">
+                  <Input value={row.parameter} onChange={(e) => { const n = [...resultRows]; n[i].parameter = e.target.value; setResultRows(n) }} placeholder="العنصر (Hemoglobin)" className="h-8 text-xs" />
+                  <Input value={row.value} onChange={(e) => { const n = [...resultRows]; n[i].value = e.target.value; setResultRows(n) }} placeholder="النتيجة" className="h-8 text-xs font-mono" />
+                  <Input value={row.unit} onChange={(e) => { const n = [...resultRows]; n[i].unit = e.target.value; setResultRows(n) }} placeholder="الوحدة (g/dL)" className="h-8 text-xs" />
+                  <Input value={row.referenceRange || ''} onChange={(e) => { const n = [...resultRows]; n[i].referenceRange = e.target.value; setResultRows(n) }} placeholder="المدى المرجعي" className="h-8 text-xs" />
+                </div>
+              ))}
+              <Button type="button" size="sm" variant="outline" onClick={() => setResultRows((p) => [...p, { parameter: '', value: '', unit: '', referenceRange: '' }])} className="h-7 text-xs">
+                + إضافة سطر نتيجة
+              </Button>
+            </div>
+
+            <Input value={resultPdfUrl} onChange={(e) => setResultPdfUrl(e.target.value)} placeholder="رابط ملف PDF للنتيجة (اختياري)" className="h-9 text-xs font-mono" dir="ltr" />
+            <textarea rows={2} value={resultNotes} onChange={(e) => setResultNotes(e.target.value)} placeholder="ملاحظات فنية..." className="w-full rounded-xl border bg-background p-2.5 text-xs" />
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t">
+              <Button type="button" variant="outline" onClick={() => handleSaveResult(false)} disabled={savingResult} className="h-9 text-xs font-bold">
+                حفظ للمراجعة
+              </Button>
+              <Button type="button" onClick={() => handleSaveResult(true)} disabled={savingResult} className="h-9 text-xs font-black bg-teal-600 text-white">
+                <CheckCircle2 className="w-4 h-4 ml-1.5" />
+                اعتماد النتيجة وإتاحتها للمريض
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

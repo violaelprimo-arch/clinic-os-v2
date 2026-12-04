@@ -60,6 +60,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
   const [hoveredNode, setHoveredNode] = useState<any | null>(null)
   const [servicesData, setServicesData] = useState<any[]>([])
   const [paymentsData, setPaymentsData] = useState<any[]>([])
+  const [erpSummary, setErpSummary] = useState<any>(null)
 
   const [totals, setTotals] = useState({
     revenue: 0,
@@ -143,6 +144,9 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
               instapay: Number(s.instapay) || 0,
               wallet: Number(s.wallet) || 0
             })
+            if (s.erpSummary) {
+              setErpSummary(s.erpSummary)
+            }
 
             const colorPalette = ['bg-[#087CF4]', 'bg-[#02CFF3]', 'bg-amber-500', 'bg-emerald-500', 'bg-purple-500']
 
@@ -672,6 +676,62 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
           ))}
         </div>
       </div>
+
+      {/* 2.5 Unified Cash Flow, Expenses & Lab Finance Summary */}
+      {erpSummary && (
+        <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-black text-foreground flex items-center gap-2">
+              <Wallet className="w-4 h-4 text-primary" />
+              <span>ملخص التدفق النقدي والمصروفات الشامل (العيادة + المعمل + المشتريات)</span>
+            </h3>
+            {erpSummary.accountingProfit !== null && (
+              <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 font-black text-xs px-3 py-1">
+                الربح المحاسبي التقديري: {Number(erpSummary.accountingProfit).toLocaleString('ar-EG')} ج.م
+              </Badge>
+            )}
+          </div>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
+            <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900 p-3">
+              <span className="text-muted-foreground font-bold block">إجمالي الإيرادات المحصلة</span>
+              <span className="text-lg font-black text-emerald-700 dark:text-emerald-300 font-mono">
+                {Number(erpSummary.totalRevenueCollected || 0).toLocaleString('ar-EG')} ج.م
+              </span>
+              {erpSummary.labCollected > 0 && (
+                <span className="text-[10px] text-emerald-600 block mt-0.5">
+                  منها معمل: {Number(erpSummary.labCollected).toLocaleString('ar-EG')} ج.م
+                </span>
+              )}
+            </div>
+            <div className="rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-900 p-3">
+              <span className="text-muted-foreground font-bold block">إجمالي المدفوعات الخارجة</span>
+              <span className="text-lg font-black text-rose-700 dark:text-rose-300 font-mono">
+                {Number(erpSummary.totalCashOutflows || 0).toLocaleString('ar-EG')} ج.م
+              </span>
+              <span className="text-[10px] text-rose-600 block mt-0.5">
+                تشغيلية: {Number(erpSummary.manualExpensesTotal || 0).toLocaleString('ar-EG')} • مشتريات: {Number(erpSummary.paidPurchasesOutflow || 0).toLocaleString('ar-EG')}
+              </span>
+            </div>
+            <div className="rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200/70 dark:border-sky-900 p-3">
+              <span className="text-muted-foreground font-bold block">صافي الحركة النقدية</span>
+              <span className={`text-lg font-black font-mono ${erpSummary.netCashFlow >= 0 ? 'text-sky-700 dark:text-sky-300' : 'text-rose-600'}`}>
+                {Number(erpSummary.netCashFlow || 0).toLocaleString('ar-EG')} ج.م
+              </span>
+              <span className="text-[10px] text-muted-foreground block mt-0.5">المقبوضات − المدفوعات</span>
+            </div>
+            <div className="rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900 p-3">
+              <span className="text-muted-foreground font-bold block">تكلفة الاستهلاك المعملي</span>
+              <span className="text-lg font-black text-amber-700 dark:text-amber-300 font-mono">
+                {Number(erpSummary.inventoryConsumptionCost || 0).toLocaleString('ar-EG')} ج.م
+              </span>
+              <span className="text-[10px] text-muted-foreground block mt-0.5">مصروفات المعمل: {Number(erpSummary.labExpensesOutflow || 0).toLocaleString('ar-EG')} ج.م</span>
+            </div>
+          </div>
+          {erpSummary.accountingProfitNote && (
+            <p className="text-[11px] text-muted-foreground">{erpSummary.accountingProfitNote}</p>
+          )}
+        </div>
+      )}
 
       {/* 3. KPI 5 Summary Cards (Neon-Ringed Glass Cards) */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">

@@ -22,6 +22,7 @@ import { createServerNotification } from '@/lib/server/clinic-notifications'
 import { issueBookingPushClaim } from '@/lib/server/push-access'
 import { dispatchPatientPushNotification } from '@/lib/pushDispatcher'
 import { createAtomicAppointmentServer } from '@/lib/server/firebase-rest'
+import { allocateOrGetClinicPatientServer } from '@/lib/server/erp-store'
 import { scheduleAppointmentNotifications } from '@/lib/server/whatsapp-scheduler'
 import { isClinicSuspended } from '@/lib/clinicAccessPolicy'
 import { calculatePatientLivePosition } from '@/lib/queueCalculations'
@@ -263,10 +264,23 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // Allocate or retrieve permanent numeric patient code within this clinic
+    const clinicPatient = await allocateOrGetClinicPatientServer({
+      clinicId,
+      name: cleanName,
+      phone: cleanPhone,
+      age: calculatedAge || null,
+      birthDate: birthDate || null,
+      gender: gender || 'أنثى',
+      residence: residence || null,
+    }).catch(() => null)
+
     const newAppt = {
       clinic_id: clinicId,
       branch_id: branchId || null,
       branchName: branchName || 'الفرع الرئيسي',
+      patientId: clinicPatient?.id || '',
+      patientCode: clinicPatient?.patientCode || '',
       patientName: cleanName,
       phone: cleanPhone,
       age: calculatedAge || null,
@@ -472,6 +486,9 @@ export async function POST(req: NextRequest) {
       success: true,
       appointmentId: docRef.id,
       id: docRef.id,
+      bookingType: 'clinic',
+      patientCode: clinicPatient?.patientCode || '',
+      patientId: clinicPatient?.id || '',
       pushRegistrationToken,
       queueNumber,
       aheadCount: livePos.aheadCount,

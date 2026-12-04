@@ -11,12 +11,17 @@ import {
   Calendar, Building2, User, Sparkles, CheckCircle2,
   AlertCircle, ChevronRight, Stethoscope, ArrowRight,
   Sun, Moon, Settings, X, Save, RotateCcw, Megaphone,
-  ArrowLeftRight, Mic
+  ArrowLeftRight, Mic, FlaskConical
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { toast } from 'sonner'
 import Link from 'next/link'
 import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
+import {
+  buildVoiceAnnouncementText,
+  DEFAULT_TV_ANNOUNCEMENT_CONTENT,
+  type TvAnnouncementContentConfig,
+} from '@/lib/clinic-erp'
 import { sortQueue } from '@/lib/queueCalculations'
 import {
   connectClinicQueueWebSocket,
@@ -37,6 +42,7 @@ interface TvConfig {
   announcementPhrase: 'patient_number' | 'turn_number'
   chimeSound: 'luxury' | 'classic' | 'none'
   speechTone: 'calm' | 'natural' | 'quick'
+  announcementContent?: TvAnnouncementContentConfig
 }
 
 // Capped/LRU In-memory cache for decoded audio buffers (max 25 entries)
@@ -148,8 +154,24 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
     voiceGender: 'female',
     announcementPhrase: 'patient_number',
     chimeSound: 'luxury',
-    speechTone: 'calm'
+    speechTone: 'calm',
+    announcementContent: DEFAULT_TV_ANNOUNCEMENT_CONTENT,
   })
+  const [labQueue, setLabQueue] = useState<{
+    currentLabOrder: any | null
+    nextWaitingLabOrders: any[]
+    totalWaitingLab: number
+  } | null>(null)
+  const lastLabCallKeyRef = useRef<string | null>(null)
+  const audioQueueRef = useRef<Array<{
+    turnNumber: string | number
+    patientName?: string
+    patientCode?: string | number
+    destination: 'clinic' | 'lab'
+    genderOverride?: 'female' | 'male'
+    toneOverride?: 'calm' | 'natural' | 'quick'
+  }>>([])
+  const isAudioQueueRunningRef = useRef(false)
 
   // Audio Context Ref
   const audioCtxRef = useRef<AudioContext | null>(null)
@@ -275,7 +297,11 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
             voiceGender: parsed.voiceGender || 'female',
             announcementPhrase: parsed.announcementPhrase || 'patient_number',
             chimeSound: parsed.chimeSound || 'luxury',
-            speechTone: parsed.speechTone || 'calm'
+            speechTone: parsed.speechTone || 'calm',
+            announcementContent: {
+              ...DEFAULT_TV_ANNOUNCEMENT_CONTENT,
+              ...(parsed.announcementContent || {}),
+            },
           }))
         } catch (e) {}
       }
@@ -296,7 +322,12 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
         voiceGender: clinic.tvSettings.voiceGender || prev.voiceGender || 'female',
         announcementPhrase: clinic.tvSettings.announcementPhrase || prev.announcementPhrase || 'patient_number',
         chimeSound: clinic.tvSettings.chimeSound || prev.chimeSound || 'luxury',
-        speechTone: clinic.tvSettings.speechTone || prev.speechTone || 'calm'
+        speechTone: clinic.tvSettings.speechTone || prev.speechTone || 'calm',
+        announcementContent: {
+          ...DEFAULT_TV_ANNOUNCEMENT_CONTENT,
+          ...(prev.announcementContent || {}),
+          ...(clinic.tvSettings.announcementContent || {}),
+        },
       }))
     }
   }, [clinic?.tvSettings])
@@ -450,13 +481,26 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
   async function speakAnnouncement(
     turnNumber: string | number, patientName: string | undefined, callName: boolean,
     gender: 'female' | 'male', phraseType: TvConfig['announcementPhrase'],
-    tone: TvConfig['speechTone'], sequence: number
+    tone: TvConfig['speechTone'], sequence: number,
+    options?: { patientCode?: string | number; destination?: 'clinic' | 'lab' }
   ) {
     const ctx = audioCtxRef.current
     if (!ctx || sequence !== voiceSequence.current) return
+    const contentCfg = tvConfig.announcementContent || DEFAULT_TV_ANNOUNCEMENT_CONTENT
     const prefix = phraseType === 'turn_number' ? 'دور رقم' : 'مريض رقم'
-    const name = callName && tvConfig.showPatientName ? patientName?.trim() : ''
-    const ticket = [prefix, numberToArabicWords(turnNumber), name].filter(Boolean).join(' ')
+    const allowedName = (callName || contentCfg.includePatientName) && tvConfig.showPatientName ? patientName?.trim() : ''
+    const ticket = buildVoiceAnnouncementText(
+      {
+        ...contentCfg,
+        includePatientName: Boolean(allowedName),
+      },
+      {
+        turnNumber: numberToArabicWords(turnNumber),
+        patientName: allowedName || undefined,
+        patientCode: options?.patientCode !== undefined ? String(options.patientCode) : undefined,
+        destination: options?.destination || 'clinic',
+      },
+    )
     const rate = tone === 'calm' ? 0.96 : tone === 'quick' ? 1.05 : 1
     const [number, recording] = await Promise.allSettled([
       loadVoiceClip(`/api/tts?text=${encodeURIComponent(ticket)}&gender=${gender}&tl=ar`, ctx),
@@ -483,34 +527,60 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
       utterance.lang = 'ar-EG'
       const keywords = gender === 'male' ? /\b(male|shakir|hamed|maged|tarik)\b/i : /\b(female|salma|hoda|laila|zeina)\b/i
       utterance.voice = window.speechSynthesis.getVoices().find(v => /^ar/i.test(v.lang) && keywords.test(v.name)) || null
-      window.speechSynthesis.speak(utterance)
+      await new Promise<void>(resolve => {
+        utterance.onend = () => resolve()
+        utterance.onerror = () => resolve()
+        window.speechSynthesis.speak(utterance)
+      })
     }
   }
 
-  // Combined Chime + Voice Call Trigger
+  const processAudioQueue = async () => {
+    if (isAudioQueueRunningRef.current) return
+    isAudioQueueRunningRef.current = true
+    try {
+      while (audioQueueRef.current.length > 0) {
+        const nextCall = audioQueueRef.current.shift()
+        if (!nextCall) continue
+        const sequence = voiceSequence.current
+        resumeTvAudioContext()
+        const chimeType = tvConfig.chimeSound || 'luxury'
+        playChimeSound(chimeType)
+        const delayMs = chimeType === 'none' ? 120 : 1050
+        await new Promise((r) => setTimeout(r, delayMs))
+        await speakAnnouncement(
+          nextCall.turnNumber,
+          nextCall.patientName,
+          tvConfig.announceName,
+          nextCall.genderOverride || tvConfig.voiceGender,
+          tvConfig.announcementPhrase,
+          nextCall.toneOverride || tvConfig.speechTone,
+          sequence,
+          { patientCode: nextCall.patientCode, destination: nextCall.destination }
+        )
+      }
+    } finally {
+      isAudioQueueRunningRef.current = false
+    }
+  }
+
+  // Combined Chime + Voice Call Trigger (Sequential non-overlapping queue)
   const triggerPatientVoiceCall = (
     turnNumber: string | number,
     patientName?: string,
     genderOverride?: 'female' | 'male',
-    toneOverride?: 'calm' | 'natural' | 'quick'
+    toneOverride?: 'calm' | 'natural' | 'quick',
+    extra?: { patientCode?: string | number; destination?: 'clinic' | 'lab' }
   ) => {
-    stopVoice()
-    const sequence = voiceSequence.current
-    resumeTvAudioContext()
-    const chimeType = tvConfig.chimeSound || 'luxury'
-    playChimeSound(chimeType)
-    const delayMs = chimeType === 'none' ? 120 : 1050
-    setTimeout(() => {
-      speakAnnouncement(
-        turnNumber,
-        patientName,
-        tvConfig.announceName,
-        genderOverride || tvConfig.voiceGender,
-        tvConfig.announcementPhrase,
-        toneOverride || tvConfig.speechTone,
-        sequence
-      )
-    }, delayMs)
+    audioQueueRef.current.push({
+      turnNumber,
+      patientName,
+      patientCode: extra?.patientCode,
+      destination: extra?.destination || 'clinic',
+      genderOverride,
+      toneOverride,
+    })
+    void processAudioQueue()
   }
 
   // 1. Real-time Clinic Document Listener
@@ -627,6 +697,29 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
       }
       setTotalWaitingCount(typeof data.totalWaiting === 'number' ? data.totalWaiting : null)
       setAppointments(list)
+      if (data.labQueue) {
+        setLabQueue(data.labQueue)
+        const currentLab = data.labQueue.currentLabOrder
+        if (currentLab) {
+          const labKey = `${currentLab.id}_${currentLab.calledAt || currentLab.labQueueNumber}`
+          if (lastLabCallKeyRef.current === null) {
+            lastLabCallKeyRef.current = labKey
+          } else if (lastLabCallKeyRef.current !== labKey) {
+            lastLabCallKeyRef.current = labKey
+            if (isAudioEnabled) {
+              triggerPatientVoiceCall(
+                currentLab.labQueueNumber,
+                currentLab.patientName,
+                undefined,
+                undefined,
+                { patientCode: currentLab.patientCode, destination: 'lab' }
+              )
+            }
+          }
+        }
+      } else {
+        setLabQueue(null)
+      }
     }
 
     const pollTvApi = async (immediate = false) => {
@@ -1147,6 +1240,45 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
               </div>
             </div>
           </motion.div>
+
+          {isClinicFeatureEnabled(clinic, 'dualTvScreen') && labQueue && (
+            <div className={`mt-5 rounded-3xl p-5 border-2 shadow-xl transition-colors ${
+              isDark
+                ? 'bg-teal-950/60 border-teal-500/40 text-white'
+                : 'bg-gradient-to-br from-teal-50 to-emerald-50 border-teal-300 text-teal-950'
+            }`}>
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-teal-500/20">
+                <div className="flex items-center gap-2">
+                  <FlaskConical className="w-5 h-5 text-teal-500" />
+                  <span className="text-sm font-black">طابور المعمل والتحاليل</span>
+                </div>
+                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-teal-600 text-white">
+                  {labQueue.totalWaitingLab} بالانتظار
+                </span>
+              </div>
+              <div className="mt-3 flex items-center justify-between gap-4">
+                <div>
+                  <div className="text-[11px] font-bold opacity-75">الدور الحالي بالمعمل</div>
+                  <div className="text-4xl font-black font-mono text-teal-600 dark:text-teal-300">
+                    {labQueue.currentLabOrder ? `#${labQueue.currentLabOrder.labQueueNumber}` : '--'}
+                  </div>
+                  {labQueue.currentLabOrder && tvConfig.showPatientName && (
+                    <div className="text-sm font-bold mt-1">{labQueue.currentLabOrder.patientName}</div>
+                  )}
+                </div>
+                <div className="flex flex-wrap gap-1.5 justify-end">
+                  {(labQueue.nextWaitingLabOrders || []).slice(0, 4).map((o: any) => (
+                    <span
+                      key={o.id}
+                      className="px-2.5 py-1 rounded-xl bg-white/80 dark:bg-teal-900/60 border border-teal-200 dark:border-teal-700 text-xs font-black font-mono"
+                    >
+                      #{o.labQueueNumber}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
         </section>
 
         {/* LEFT COLUMN: UPCOMING QUEUE (قائمة الانتظار القادمة - 5 cols) */}
@@ -1641,6 +1773,87 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                   onChange={(e) => setTvConfig({ ...tvConfig, announceName: e.target.checked })}
                   className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
                 />
+              </div>
+
+              {/* Voice Announcement Content Customization */}
+              <div className={`p-3 rounded-2xl border space-y-2 ${
+                isDark ? 'bg-slate-800/40 border-white/10' : 'bg-slate-50 border-slate-200'
+              }`}>
+                <span className="font-bold text-xs block">ماذا تريد أن يذكر النداء؟</span>
+                <div className="grid grid-cols-2 gap-2 text-[11px] font-bold">
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={tvConfig.announcementContent?.includeTurnNumber !== false}
+                      onChange={(e) =>
+                        setTvConfig({
+                          ...tvConfig,
+                          announcementContent: {
+                            ...DEFAULT_TV_ANNOUNCEMENT_CONTENT,
+                            ...(tvConfig.announcementContent || {}),
+                            includeTurnNumber: e.target.checked,
+                          },
+                        })
+                      }
+                      className="w-3.5 h-3.5 rounded text-blue-600"
+                    />
+                    رقم الدور
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(tvConfig.announcementContent?.includePatientName)}
+                      onChange={(e) =>
+                        setTvConfig({
+                          ...tvConfig,
+                          announcementContent: {
+                            ...DEFAULT_TV_ANNOUNCEMENT_CONTENT,
+                            ...(tvConfig.announcementContent || {}),
+                            includePatientName: e.target.checked,
+                          },
+                        })
+                      }
+                      className="w-3.5 h-3.5 rounded text-blue-600"
+                    />
+                    اسم المريض
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={Boolean(tvConfig.announcementContent?.includePatientCode)}
+                      onChange={(e) =>
+                        setTvConfig({
+                          ...tvConfig,
+                          announcementContent: {
+                            ...DEFAULT_TV_ANNOUNCEMENT_CONTENT,
+                            ...(tvConfig.announcementContent || {}),
+                            includePatientCode: e.target.checked,
+                          },
+                        })
+                      }
+                      className="w-3.5 h-3.5 rounded text-blue-600"
+                    />
+                    كود المريض
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={tvConfig.announcementContent?.includeDestination !== false}
+                      onChange={(e) =>
+                        setTvConfig({
+                          ...tvConfig,
+                          announcementContent: {
+                            ...DEFAULT_TV_ANNOUNCEMENT_CONTENT,
+                            ...(tvConfig.announcementContent || {}),
+                            includeDestination: e.target.checked,
+                          },
+                        })
+                      }
+                      className="w-3.5 h-3.5 rounded text-blue-600"
+                    />
+                    الوجهة (العيادة / المعمل)
+                  </label>
+                </div>
               </div>
 
               {/* Instructions Text Input */}

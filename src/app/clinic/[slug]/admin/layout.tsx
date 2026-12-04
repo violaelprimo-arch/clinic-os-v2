@@ -6,7 +6,8 @@ import { usePathname } from 'next/navigation'
 import {
   FileText, Users, DollarSign, Calendar, Settings, Bot,
   LogOut, Receipt, Pill, Bell, Search, ExternalLink, Menu,
-  X, CheckCircle, ChevronLeft, User, Building2, Sparkles, Clock, Crown, Tv, BarChart3, UserPlus
+  X, CheckCircle, ChevronLeft, User, Building2, Sparkles, Clock, Crown, Tv, BarChart3, UserPlus,
+  Package, FlaskConical
 } from 'lucide-react'
 import { db, auth } from '@/lib/firebase'
 import { collection, query, where, onSnapshot, doc } from 'firebase/firestore'
@@ -269,6 +270,18 @@ export default function AdminLayout({
       icon: Pill
     },
     {
+      id: 'lab',
+      name: t('nav_lab', 'المعمل'),
+      href: `/clinic/${slug}/admin/lab`,
+      icon: FlaskConical
+    },
+    {
+      id: 'inventory',
+      name: t('nav_inventory', 'المخزون والمشتريات'),
+      href: `/clinic/${slug}/admin/inventory`,
+      icon: Package
+    },
+    {
       id: 'accounts',
       name: t('nav_accounts', 'الحسابات'),
       href: `/clinic/${slug}/admin/accounts`,
@@ -328,12 +341,20 @@ export default function AdminLayout({
   const isAiEnabled = useMemo(() => isClinicFeatureEnabled(clinic, 'ai', activePackage), [clinic, activePackage])
   const isBranchesEnabled = useMemo(() => isClinicFeatureEnabled(clinic, 'branches', activePackage), [clinic, activePackage])
   const isAnalyticsEnabled = useMemo(() => isClinicFeatureEnabled(clinic, 'analytics', activePackage), [clinic, activePackage])
+  const isInventoryEnabled = useMemo(() => isClinicFeatureEnabled(clinic, 'inventory', activePackage) || isClinicFeatureEnabled(clinic, 'purchases', activePackage), [clinic, activePackage])
+  const isLabEnabled = useMemo(() => isClinicFeatureEnabled(clinic, 'lab', activePackage), [clinic, activePackage])
 
   // Route-level lock detector
   const currentLockedFeature = useMemo<FeatureKey | null>(() => {
     if (!clinic || subscriptionSuspended) return null
     if (pathname.includes('/admin/accounts') || pathname.includes('/admin/finance')) {
       if (!isFinanceEnabled) return 'finance'
+    }
+    if (pathname.includes('/admin/inventory')) {
+      if (!isInventoryEnabled) return 'inventory'
+    }
+    if (pathname.includes('/admin/lab')) {
+      if (!isLabEnabled) return 'lab'
     }
     if (pathname.includes('/admin/drugs')) {
       if (!isDrugsEnabled) return 'drugs'
@@ -361,6 +382,8 @@ export default function AdminLayout({
     if (item.id === 'analytics' && !isAnalyticsEnabled) return false
     if ((item.id === 'accounts' || item.id === 'finance') && !isFinanceEnabled) return false
     if (item.id === 'drugs' && !isDrugsEnabled) return false
+    if (item.id === 'inventory' && !isInventoryEnabled) return false
+    if (item.id === 'lab' && !isLabEnabled) return false
     if (item.id === 'prescriptions' && !isPrescriptionsEnabled) return false
     if (item.id === 'ai-training' && !isAiEnabled) return false
     if (item.id === 'branches' && !isBranchesEnabled) return false

@@ -336,6 +336,14 @@ function OwnerDashboard() {
   const [allowOnlineBooking, setAllowOnlineBooking] = useState(true)
   const [allowTvScreen, setAllowTvScreen] = useState(true)
   const [allowAnalytics, setAllowAnalytics] = useState(true)
+  const [inventoryEnabled, setInventoryEnabled] = useState(false)
+  const [purchasesEnabled, setPurchasesEnabled] = useState(false)
+  const [expensesEnabled, setExpensesEnabled] = useState(true)
+  const [labEnabled, setLabEnabled] = useState(false)
+  const [labBookingEnabled, setLabBookingEnabled] = useState(false)
+  const [dualTvEnabled, setDualTvEnabled] = useState(false)
+  const [patientPrivacyControlsEnabled, setPatientPrivacyControlsEnabled] = useState(true)
+  const [showPatientCodeInBooking, setShowPatientCodeInBooking] = useState(true)
   const [clinicHiddenTabs, setClinicHiddenTabs] = useState<string[]>([])
   const [clinicHiddenSections, setClinicHiddenSections] = useState<string[]>([])
   const [ownerBookingPageConfig, setOwnerBookingPageConfig] = useState<BookingPageConfig>(DEFAULT_BOOKING_PAGE_CONFIG)
@@ -1418,6 +1426,21 @@ function OwnerDashboard() {
         allowOnlineBooking: allowOnlineBooking !== false,
         allowTvScreen: allowTvScreen !== false,
         tvLockedByOwner: !allowTvScreen,
+        expensesEnabled: expensesEnabled !== false,
+        inventoryEnabled: inventoryEnabled === true,
+        purchasesEnabled: purchasesEnabled === true,
+        labEnabled: labEnabled === true,
+        labBookingEnabled: labEnabled === true && labBookingEnabled === true,
+        dualTvEnabled: labEnabled === true && dualTvEnabled === true,
+        patientPrivacyControlsEnabled: patientPrivacyControlsEnabled !== false,
+        allowExpenses: expensesEnabled !== false,
+        allowInventory: inventoryEnabled === true,
+        allowPurchases: purchasesEnabled === true,
+        allowLab: labEnabled === true,
+        allowLabBooking: labEnabled === true && labBookingEnabled === true,
+        allowDualTv: labEnabled === true && dualTvEnabled === true,
+        allowPatientPrivacyControls: patientPrivacyControlsEnabled !== false,
+        showPatientCodeInBooking: showPatientCodeInBooking !== false,
 
         packagePermissions: {
           allowFinance: allowFinance !== false,
@@ -1431,6 +1454,14 @@ function OwnerDashboard() {
           allowOnlineBooking: allowOnlineBooking !== false,
           allowTvScreen: allowTvScreen !== false,
           allowAnalytics: allowAnalytics !== false,
+          allowExpenses: expensesEnabled !== false,
+          allowInventory: inventoryEnabled === true,
+          allowPurchases: purchasesEnabled === true,
+          allowLab: labEnabled === true,
+          allowLabBooking: labEnabled === true && labBookingEnabled === true,
+          allowDualTv: labEnabled === true && dualTvEnabled === true,
+          allowPatientPrivacyControls: patientPrivacyControlsEnabled !== false,
+          showPatientCodeInBooking: showPatientCodeInBooking !== false,
           maxBranches: Number(maxBranches) || 1
         },
 
@@ -1581,6 +1612,16 @@ function OwnerDashboard() {
       setAllowCustomTemplate(true)
       setAllowPatientAlerts(true)
       setAllowOnlineBooking(true)
+      setAllowTvScreen(true)
+      setAllowAnalytics(true)
+      setInventoryEnabled(false)
+      setPurchasesEnabled(false)
+      setExpensesEnabled(true)
+      setLabEnabled(false)
+      setLabBookingEnabled(false)
+      setDualTvEnabled(false)
+      setPatientPrivacyControlsEnabled(true)
+      setShowPatientCodeInBooking(true)
       setLogoUrl('')
       setThermalMonoLogoUrl('')
       setPrimaryColor('#087CF4')
@@ -1634,6 +1675,15 @@ function OwnerDashboard() {
     setAllowOnlineBooking(c.allowOnlineBooking !== false)
     setAllowTvScreen(c.allowTvScreen !== false && c.tvLockedByOwner !== true)
     setAllowAnalytics(c.allowAnalytics !== false)
+    setExpensesEnabled(c.expensesEnabled !== false && c.allowExpenses !== false && c.packagePermissions?.allowExpenses !== false)
+    setInventoryEnabled(c.inventoryEnabled === true || c.allowInventory === true || c.packagePermissions?.allowInventory === true)
+    setPurchasesEnabled(c.purchasesEnabled === true || c.allowPurchases === true || c.packagePermissions?.allowPurchases === true)
+    const isLabOn = c.labEnabled === true || c.allowLab === true || c.packagePermissions?.allowLab === true
+    setLabEnabled(isLabOn)
+    setLabBookingEnabled(isLabOn && (c.labBookingEnabled === true || c.allowLabBooking === true || c.packagePermissions?.allowLabBooking === true))
+    setDualTvEnabled(isLabOn && (c.dualTvEnabled === true || c.allowDualTv === true || c.packagePermissions?.allowDualTv === true))
+    setPatientPrivacyControlsEnabled(c.patientPrivacyControlsEnabled !== false && c.allowPatientPrivacyControls !== false && c.packagePermissions?.allowPatientPrivacyControls !== false)
+    setShowPatientCodeInBooking(c.showPatientCodeInBooking !== false && c.packagePermissions?.showPatientCodeInBooking !== false)
     setClinicHiddenTabs(Array.isArray(c.hiddenTabs) ? c.hiddenTabs : [])
     setClinicHiddenSections(Array.isArray(c.hiddenSections) ? c.hiddenSections : [])
     setOwnerBookingPageConfig(normalizeBookingPageConfig(c.bookingPageConfig))
@@ -5058,6 +5108,113 @@ function OwnerDashboard() {
                         </div>
                       </div>
                       <Switch checked={allowAnalytics} onCheckedChange={setAllowAnalytics} />
+                    </div>
+
+                    {/* ERP Modules: Expenses, Inventory, Purchases */}
+                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Receipt className="w-4 h-4 text-amber-600" />
+                        <div>
+                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">المصروفات والتقارير المالية</Label>
+                          <span className="text-[9px] text-slate-400">تبويب المصروفات والتدفق النقدي</span>
+                        </div>
+                      </div>
+                      <Switch checked={expensesEnabled} onCheckedChange={setExpensesEnabled} />
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Package className="w-4 h-4 text-emerald-600" />
+                        <div>
+                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">المخزون والمستلزمات</Label>
+                          <span className="text-[9px] text-slate-400">إدارة الأصناف والكميات والصلاحية</span>
+                        </div>
+                      </div>
+                      <Switch checked={inventoryEnabled} onCheckedChange={setInventoryEnabled} />
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <CreditCard className="w-4 h-4 text-teal-600" />
+                        <div>
+                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">المشتريات والموردون</Label>
+                          <span className="text-[9px] text-slate-400">فواتير الشراء والربط بالمصروفات</span>
+                        </div>
+                      </div>
+                      <Switch checked={purchasesEnabled} onCheckedChange={setPurchasesEnabled} />
+                    </div>
+
+                    {/* Laboratory Module */}
+                    <div className="p-3 rounded-xl bg-teal-50/70 border border-teal-200 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Sparkles className="w-4 h-4 text-teal-700" />
+                        <div>
+                          <Label className="text-xs font-bold text-teal-950 block cursor-pointer">نظام المعمل والتحاليل</Label>
+                          <span className="text-[9px] text-teal-700">تفعيل وحدة المعمل (مغلق افتراضياً)</span>
+                        </div>
+                      </div>
+                      <Switch
+                        checked={labEnabled}
+                        onCheckedChange={(checked) => {
+                          setLabEnabled(checked)
+                          if (!checked) {
+                            setLabBookingEnabled(false)
+                            setDualTvEnabled(false)
+                          }
+                        }}
+                      />
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Calendar className="w-4 h-4 text-teal-600" />
+                        <div>
+                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">حجز المعمل أونلاين</Label>
+                          <span className="text-[9px] text-slate-400">اختيار المريض بين العيادة والمعمل</span>
+                        </div>
+                      </div>
+                      <Switch
+                        checked={labEnabled && labBookingEnabled}
+                        disabled={!labEnabled}
+                        onCheckedChange={(checked) => setLabBookingEnabled(checked)}
+                      />
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Tv className="w-4 h-4 text-teal-600" />
+                        <div>
+                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">الشاشة المزدوجة (عيادة + معمل)</Label>
+                          <span className="text-[9px] text-slate-400">عرض طابور العيادة والمعمل معاً</span>
+                        </div>
+                      </div>
+                      <Switch
+                        checked={labEnabled && dualTvEnabled}
+                        disabled={!labEnabled}
+                        onCheckedChange={(checked) => setDualTvEnabled(checked)}
+                      />
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <ShieldCheck className="w-4 h-4 text-slate-700" />
+                        <div>
+                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">خصوصية بيانات المرضى للمساعدين</Label>
+                          <span className="text-[9px] text-slate-400">تمكين الطبيب من إخفاء بيانات المرضى</span>
+                        </div>
+                      </div>
+                      <Switch checked={patientPrivacyControlsEnabled} onCheckedChange={setPatientPrivacyControlsEnabled} />
+                    </div>
+
+                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <Tag className="w-4 h-4 text-blue-600" />
+                        <div>
+                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">إظهار كود المريض في الحجز</Label>
+                          <span className="text-[9px] text-slate-400">عرض الكود الرقمي الدائم بعد الحجز</span>
+                        </div>
+                      </div>
+                      <Switch checked={showPatientCodeInBooking} onCheckedChange={setShowPatientCodeInBooking} />
                     </div>
 
                     {/* Granular Sidebar Tab Visibility Control */}
