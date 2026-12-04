@@ -1,0 +1,99 @@
+name: Publish Yalla Clinic to Cloudflare (safety gated)
+
+# A one-time attempt when this workflow first lands on master.
+# Later production releases are deliberately manual, not every code push.
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - .github/workflows/deploy-clinic-production.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clinic-os-v2-production
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    env:
+      CLOUDFLARE_ACCOUNT_ID: "6bf6307334a641a5b556ab072640ec10"
+
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Confirm production credentials are configured (never print credentials)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON || secrets.FIREBASE_SERVICE_ACCOUNT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${CLOUDFLARE_API_TOKEN}" ]]; then
+            echo "::error::Missing GitHub environment/repository secret CLOUDFLARE_API_TOKEN (or CF_API_TOKEN)"
+            exit 1
+          fi
+          if [[ -z "${FIREBASE_SERVICE_ACCOUNT_JSON}" ]]; then
+            echo "::error::Missing GitHub environment/repository secret FIREBASE_SERVICE_ACCOUNT_JSON (or FIREBASE_SERVICE_ACCOUNT)"
+            exit 1
+          fi
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Compile and run clinic read/security regression tests
+        run: |
+          npx tsc --noEmit
+          npm test
+
+      - name: Build production Next.js and Cloudflare Worker
+        run: |
+          npm run build
+          npx @opennextjs/cloudflare build
+          npm run validate:worker
+
+      - name: Add missing Firestore patient history index without removing other indexes
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON || secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node scripts/ensure-patient-history-index.mjs
+
+      - name: Deploy the validated Worker to existing Cloudflare routes
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          echo "Deploying reviewed commit ${GITHUB_SHA}"
+          npx wrangler deploy
+
+      - name: Smoke check public homepage
+        shell: bash
+        run: |
+          set -euo pipefail
+          http_status=$(curl --location --silent --show-error --output /dev/null --write-out '%{http_code}' --max-time 45 https://yalla-clinic.com/)
+          echo "Public homepage HTTP: ${http_status}"
+          if [[ ! "${http_status}" =~ ^[23] ]]; then
+            echo "::error::Homepage smoke check failed"
+            exit 1
+          fi
+
+      - name: Report production commit
+        shell: bash
+        run: |
+          {
+            echo "## Yalla Clinic deployment"
+            echo "- Source SHA: \`${GITHUB_SHA}\`"
+            echo "- Worker: \`clinic-os-v2\`"
+            echo "- Firebase project: \`clinic-os-d2d1b\`"
+            echo "- Patient-history index: READY before Worker deployment"
+            echo "- Homepage: HTTP 2xx/3xx"
+          } >> "${GITHUB_STEP_SUMMARY}"
