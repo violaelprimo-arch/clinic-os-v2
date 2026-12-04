@@ -1,6 +1,6 @@
 'use client'
 import { DynamicTheme } from '@/components/DynamicTheme'
-import { use, useEffect, useState, useMemo } from 'react'
+import { use, useEffect, useState, useMemo, useRef } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import {
@@ -40,6 +40,14 @@ export default function AdminLayout({
   const slug = resolvedParams.slug
   const pathname = usePathname()
   const router = useRouter()
+  const navPrefetchTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const prefetchOnIntent = (href: string) => {
+    if (navPrefetchTimer.current) window.clearTimeout(navPrefetchTimer.current)
+    navPrefetchTimer.current = window.setTimeout(() => router.prefetch(href), 150)
+  }
+  const cancelPrefetch = () => {
+    if (navPrefetchTimer.current) window.clearTimeout(navPrefetchTimer.current)
+  }
   const { t, language, dir, isRtl } = useLanguage()
   const [role, setRole] = useState<string | null>(null)
   const [sessionVerified, setSessionVerified] = useState(false)
@@ -57,6 +65,10 @@ export default function AdminLayout({
   // Default to false so packages / upgrade buttons never flash during load if hidden by owner
   const [showPackagesInClinics, setShowPackagesInClinics] = useState<boolean>(false)
 
+  useEffect(() => () => {
+    if (navPrefetchTimer.current) window.clearTimeout(navPrefetchTimer.current)
+  }, [])
+
   useEffect(() => {
     const saved = localStorage.getItem('clinic_selected_branch') || 'all'
     setSelectedBranchId(saved)
@@ -66,6 +78,7 @@ export default function AdminLayout({
     })
 
     // Listen to unified public system/platformSettings first, fallback to platformSettings/main
+    let unsubFallbackSettings: (() => void) | null = null
     const unsubSettings = onSnapshot(
       doc(db, 'system', 'platformSettings'),
       (docSnap) => {
@@ -80,8 +93,9 @@ export default function AdminLayout({
         }
       },
       () => {
-        // Fallback listener
-        onSnapshot(doc(db, 'platformSettings', 'main'), (fallbackSnap) => {
+        // Only create one fallback listener and dispose of it on unmount.
+        if (unsubFallbackSettings) return
+        unsubFallbackSettings = onSnapshot(doc(db, 'platformSettings', 'main'), (fallbackSnap) => {
           if (fallbackSnap.exists()) {
             const data = fallbackSnap.data()
             if (typeof data.showPackagesInClinics === 'boolean') {
@@ -98,6 +112,7 @@ export default function AdminLayout({
     return () => {
       unsubPackages()
       unsubSettings()
+      unsubFallbackSettings?.()
     }
   }, [])
 
@@ -160,7 +175,7 @@ export default function AdminLayout({
         }
         // Both calls rely on the verified httpOnly cookie, not on each other.
         // Fetch staff-safe clinic profile while Firebase establishes its SDK identity.
-        const [_, response] = await Promise.all([
+        const [, response] = await Promise.all([
           signInWithCustomToken(auth, data.firebaseCustomToken),
           fetch(`/api/clinic/${encodeURIComponent(slug)}/staff-profile`, {
             cache: 'no-store', credentials: 'same-origin',
@@ -544,7 +559,7 @@ export default function AdminLayout({
             }
 
             return (
-              <Link key={item.href} href={item.href} target={(item as any).target} prefetch={true}>
+              <Link key={item.href} href={item.href} target={(item as any).target} prefetch={item.id === 'appointments' || item.id === 'doctor-workspace'} onMouseEnter={() => prefetchOnIntent(item.href)} onMouseLeave={cancelPrefetch} onFocus={() => router.prefetch(item.href)}>
                 <div
                   className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 cursor-pointer ${
                     isActive
@@ -675,7 +690,7 @@ export default function AdminLayout({
                 }
 
                 return (
-                  <Link key={item.href} href={item.href} target={(item as any).target} prefetch={true}>
+                  <Link key={item.href} href={item.href} target={(item as any).target} prefetch={item.id === 'appointments' || item.id === 'doctor-workspace'} onMouseEnter={() => prefetchOnIntent(item.href)} onMouseLeave={cancelPrefetch} onFocus={() => router.prefetch(item.href)}>
                     <div
                       className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all ${
                         isActive
