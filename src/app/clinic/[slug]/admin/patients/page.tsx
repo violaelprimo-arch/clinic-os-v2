@@ -28,6 +28,11 @@ import { PhoneInputWithCountry } from '@/components/ui/PhoneInputWithCountry'
 import { cleanPhoneForWhatsApp, validatePhoneNumber, DEFAULT_COUNTRY, CountryInfo, getPhoneSearchVariants } from '@/lib/countryPhoneHelper'
 import { openManualWhatsAppChat } from '@/lib/whatsappShare'
 import { useClinicWhatsAppPolicy } from '@/lib/useClinicWhatsAppPolicy'
+import {
+  normalizePatientPrivacySettings,
+  normalizeSearchText,
+  redactPatientForStaff,
+} from '@/lib/clinic-erp'
 
 export default function PatientsPage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = use(params)
@@ -35,6 +40,8 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
   const { t, tDynamic, dir, isRtl } = useLanguage()
   const isReadOnly = useClinicReadOnly()
   const [clinic, setClinic] = useState<any>(null)
+  const [staffRole, setStaffRole] = useState<'doctor' | 'assistant'>('doctor')
+  const [patientCodeByPhone, setPatientCodeByPhone] = useState<Record<string, number>>({})
   const { policy: waPolicy } = useClinicWhatsAppPolicy(slug, clinic)
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -130,12 +137,34 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
   }, [])
 
   useEffect(() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = localStorage.getItem('clinic_auth')
+        if (raw) {
+          const parsed = JSON.parse(raw)
+          if (parsed?.role === 'assistant') setStaffRole('assistant')
+        }
+      } catch {}
+    }
     let unsubAppts: any = null;
     const fetchPatients = async () => {
       try {
         const cData = await loadClinicProfile(slug)
         setClinic(cData)
         setClinicId(cData.id)
+
+        fetch(`/api/clinic/${encodeURIComponent(slug)}/patients/search?limit=300`, { cache: 'no-store' })
+          .then((r) => r.json())
+          .then((res) => {
+            if (Array.isArray(res?.patients)) {
+              const map: Record<string, number> = {}
+              for (const p of res.patients) {
+                if (p?.phone && p?.patientCode) map[String(p.phone)] = Number(p.patientCode)
+              }
+              setPatientCodeByPhone(map)
+            }
+          })
+          .catch(() => {})
 
         const apptQ = query(collection(db, 'appointments'), where('clinic_id', '==', cData.id))
         unsubAppts = onSnapshot(apptQ, (apptSnap) => {
@@ -176,6 +205,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
           id: d.phone,
           name: d.patientName,
           phone: d.phone,
+          patientCode: d.patientCode || patientCodeByPhone[d.phone] || null,
           age: d.age || '',
           visitsCount: 1,
           lastVisit: d.date,
@@ -212,9 +242,19 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
     return Array.from(pMap.values()).sort((a: any, b: any) => new Date(b.lastVisit).getTime() - new Date(a.lastVisit).getTime())
   }, [rawAppointments, selectedBranchId, clinic])
 
+  const privacy = useMemo(
+    () => normalizePatientPrivacySettings(clinic?.patientPrivacy),
+    [clinic?.patientPrivacy]
+  )
+
   const filtered = useMemo(() => {
+    const qNorm = normalizeSearchText(search)
     return patients.filter(p => {
-      const matchSearch = p.name.includes(search) || p.phone.includes(search)
+      const canSearchPhone = staffRole !== 'assistant' || privacy.showPatientPhone
+      const matchName = !qNorm || normalizeSearchText(p.name).includes(qNorm)
+      const matchPhone = canSearchPhone && (!qNorm || normalizeSearchText(p.phone).includes(qNorm))
+      const matchCode = p.patientCode && qNorm && String(p.patientCode).includes(qNorm.replace(/^#/, ''))
+      const matchSearch = !qNorm || matchName || matchPhone || Boolean(matchCode)
       const matchStatus = statusFilter === 'ALL' || p.status === statusFilter
       const matchResidence =
         residenceFilter === 'ALL'
@@ -806,7 +846,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
           <Input
             value={search}
             onChange={e => { setSearch(e.target.value); setCurrentPage(1); }}
-            placeholder={t('search_patient_placeholder', 'ابحث بالاسم أو رقم الهاتف...')}
+            placeholder={t('search_patient_placeholder', 'ابحث بالاسم أو كود المريض أو رقم الهاتف...')}
             className={`${isRtl ? 'pr-10' : 'pl-10'} h-10 text-sm bg-background border-border text-foreground rounded-xl`}
           />
         </div>
@@ -867,23 +907,42 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                 </tr>
               ) : (
                 paginatedPatients.map((patient) => {
+                  const redacted = redactPatientForStaff(
+                    {
+                      name: patient.name,
+                      phone: patient.phone,
+                      patientCode: patient.patientCode,
+                    },
+                    staffRole,
+                    privacy
+                  )
+                  const displayName = redacted.name || (patient.patientCode ? `مريض #${patient.patientCode}` : 'مريض')
+                  const displayPhone = redacted.phone || 'مخفي'
+                  const canOpenMedicalFile = staffRole !== 'assistant' || privacy.allowOpenMedicalFile
                   return (
                     <tr key={patient.id} className="hover:bg-secondary/40 transition-colors group">
                       {/* Name & Avatar */}
                       <td className="py-3.5 px-4">
-                        <Link href={`/clinic/${slug}/admin/patients/${encodeURIComponent(patient.phone)}`}>
+                        <Link href={canOpenMedicalFile ? `/clinic/${slug}/admin/patients/${encodeURIComponent(patient.phone)}` : '#'}>
                           <div className="flex items-center gap-3 cursor-pointer">
                             <Avatar className="w-9 h-9 border border-primary/20 bg-primary/10 text-primary shrink-0">
                               <AvatarFallback className="font-bold text-xs bg-primary/10 text-primary">
-                                {patient.name.charAt(0)}
+                                {displayName.charAt(0)}
                               </AvatarFallback>
                             </Avatar>
                             <div>
-                              <p className="font-bold text-xs text-foreground group-hover:text-primary transition-colors">
-                                {patient.name}
-                              </p>
+                              <div className="flex items-center gap-1.5">
+                                <p className="font-bold text-xs text-foreground group-hover:text-primary transition-colors">
+                                  {displayName}
+                                </p>
+                                {patient.patientCode && (
+                                  <span className="text-[10px] font-black font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                                    #{patient.patientCode}
+                                  </span>
+                                )}
+                              </div>
                               <span className="text-[10px] text-muted-foreground font-mono sm:hidden">
-                                {patient.phone}
+                                {displayPhone}
                               </span>
                               <div className="mt-1 flex items-center gap-1.5 flex-wrap">
                                 {patient.hasResidence ? (
@@ -925,7 +984,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
 
                       {/* Phone */}
                       <td className="py-3.5 px-4 font-mono text-xs text-muted-foreground">
-                        {patient.phone}
+                        {staffRole === 'assistant' && !privacy.showPatientPhone ? 'مخفي' : patient.phone}
                       </td>
 
                       {/* Visits Count */}
@@ -965,15 +1024,17 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                       {/* Action */}
                       <td className="py-3.5 px-4 text-center">
                         <div className="flex items-center justify-center gap-1.5">
-                          <Link href={`/clinic/${slug}/admin/patients/${encodeURIComponent(patient.phone)}`}>
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-8 px-3 text-xs font-bold text-primary border-border hover:bg-primary/10 rounded-xl"
-                            >
-                              {t('patient_profile_btn', 'ملف المريض')}
-                            </Button>
-                          </Link>
+                          {(staffRole !== 'assistant' || privacy.allowOpenMedicalFile) && (
+                            <Link href={`/clinic/${slug}/admin/patients/${encodeURIComponent(patient.phone)}`}>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                className="h-8 px-3 text-xs font-bold text-primary border-border hover:bg-primary/10 rounded-xl"
+                              >
+                                {t('patient_profile_btn', 'ملف المريض')}
+                              </Button>
+                            </Link>
+                          )}
                           {waPolicy.sectionVisible && waPolicy.serviceEnabled && (
                             <Button
                               size="icon"

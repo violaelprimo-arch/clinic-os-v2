@@ -25,6 +25,7 @@ import { InvoiceView, type InvoiceData } from '@/components/clinic/InvoiceView'
 import { useLanguage } from '@/context/LanguageContext'
 import { useClinicReadOnly } from '@/context/ClinicAccessContext'
 import { getPhoneSearchVariants } from '@/lib/countryPhoneHelper'
+import { PatientLabResultsSection } from '@/components/clinic/PatientLabResultsSection'
 
 const A4Prescription = dynamic(
   () => import('@/components/clinic/A4Prescription').then(mod => mod.A4Prescription),
@@ -862,6 +863,13 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
           </div>
         )}
       </div>
+
+      {/* Lab Orders & Results Section */}
+      <PatientLabResultsSection
+        slug={slug}
+        patientPhone={phone}
+        patientName={patientData?.name}
+      />
 
       {/* Quick Modal: Complete / Edit Patient Residence */}
       <Dialog open={!isReadOnly && isEditResidenceOpen} onOpenChange={setIsEditResidenceOpen}>

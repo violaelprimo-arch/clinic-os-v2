@@ -19,6 +19,8 @@ import type { InvoiceData } from '@/components/clinic/InvoiceView'
 import { formatCairo12Hour } from '@/lib/queue-calculator'
 import { useLanguage } from '@/context/LanguageContext'
 import { useClinicReadOnly } from '@/context/ClinicAccessContext'
+import { ExpensesTab } from '@/components/clinic/ExpensesTab'
+import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
 
 const InvoiceView = dynamic(
   () => import('@/components/clinic/InvoiceView').then(mod => mod.InvoiceView),
@@ -39,6 +41,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
   const [toDate, setToDate] = useState('')
   const [isProcessing, setIsProcessing] = useState(false)
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceData | null>(null)
+  const [accountsSubTab, setAccountsSubTab] = useState<'revenues' | 'expenses'>('revenues')
   const [currentPage, setCurrentPage] = useState(1)
   const itemsPerPage = 10
 
@@ -389,6 +392,44 @@ export default function AccountsClient({ slug }: { slug: string }) {
         </div>
       </div>
 
+      {/* Sub-Tabs: Revenues vs Expenses */}
+      {(isClinicFeatureEnabled(clinic, 'expenses') || isClinicFeatureEnabled(clinic, 'finance')) && (
+        <div className="flex items-center gap-2 border-b border-border pb-2">
+          <button
+            type="button"
+            onClick={() => setAccountsSubTab('revenues')}
+            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+              accountsSubTab === 'revenues'
+                ? 'bg-primary text-white shadow-sm'
+                : 'bg-muted/50 text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            الإيرادات والفواتير والتحصيل
+          </button>
+          <button
+            type="button"
+            onClick={() => setAccountsSubTab('expenses')}
+            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
+              accountsSubTab === 'expenses'
+                ? 'bg-rose-600 text-white shadow-sm'
+                : 'bg-muted/50 text-muted-foreground hover:text-foreground'
+            }`}
+          >
+            المصروفات
+          </button>
+        </div>
+      )}
+
+      {accountsSubTab === 'expenses' ? (
+        <ExpensesTab
+          slug={slug}
+          branches={clinic?.branches || []}
+          isDoctor={true}
+          isReadOnly={isReadOnly}
+          labEnabled={isClinicFeatureEnabled(clinic, 'lab')}
+        />
+      ) : (
+      <>
       {/* 2. KPI Stat Cards (4 Cards Grid) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="yalla-card p-5 border border-border">
@@ -783,6 +824,8 @@ export default function AccountsClient({ slug }: { slug: string }) {
       <footer className="text-center text-xs text-muted-foreground pt-6 border-t border-border">
         {language === 'en' ? 'All rights reserved YallaCodeX 2026' : 'جميع الحقوق محفوظة YallaCodeX 2026'}
       </footer>
+      </>
+      )}
     </div>
   )
 }

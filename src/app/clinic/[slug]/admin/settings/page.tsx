@@ -25,6 +25,11 @@ import {
 import BookingPageEditor from '@/components/clinic/BookingPageEditor'
 import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
 import { isOwnerSectionVisible } from '@/lib/clinicAccessPolicy'
+import {
+  DEFAULT_PATIENT_PRIVACY_SETTINGS,
+  normalizePatientPrivacySettings,
+  type PatientPrivacySettings,
+} from '@/lib/clinic-erp'
 import { db } from '@/lib/firebase'
 import { collection, query, where, getDocs, updateDoc, doc, addDoc } from 'firebase/firestore'
 import { Switch } from '@/components/ui/switch'
@@ -159,6 +164,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
   const [newAssistantBranchId, setNewAssistantBranchId] = useState('')
   const [branches, setBranches] = useState<any[]>([])
   const [assistantPermissions, setAssistantPermissions] = useState<string[]>(['appointments'])
+  const [patientPrivacy, setPatientPrivacy] = useState<PatientPrivacySettings>(DEFAULT_PATIENT_PRIVACY_SETTINGS)
 
   // AI Config & Toggle
   const [aiEnabled, setAiEnabled] = useState(true)
@@ -257,6 +263,9 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           setQueueNormal(data.queueNormal ?? 3)
           setQueueConsult(data.queueConsult ?? 2)
           setQueueUrgent(data.queueUrgent ?? 0)
+          if (data.patientPrivacy) {
+            setPatientPrivacy(normalizePatientPrivacySettings(data.patientPrivacy))
+          }
 
           const loadedServices = (data.services && data.services.length > 0) ? data.services : services
           if (Array.isArray(data.queuePattern) && data.queuePattern.length > 0) {
@@ -388,6 +397,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
         })),
         
         assistants: assistants || [],
+        patientPrivacy,
         updatedAt: new Date().toISOString()
       }
 
@@ -2051,6 +2061,45 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
               ))}
             </div>
           </div>
+
+          {/* Patient Privacy Controls for Assistants */}
+          {isClinicFeatureEnabled(clinic, 'patientPrivacyControls') && (
+            <div className="p-4 rounded-xl bg-amber-50/40 dark:bg-amber-950/20 border border-amber-500/30 space-y-3">
+              <div>
+                <h4 className="text-xs font-black text-foreground">خصوصية بيانات المرضى للمساعدين</h4>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  عند إيقاف أي صلاحية، يتم حجب البيانات عن واجهة المساعد والبحث والتصدير واستجابات الخادم تلقائيًا.
+                </p>
+              </div>
+              <div className="grid sm:grid-cols-2 gap-3">
+                {(
+                  [
+                    { key: 'showPatientName', label: 'إظهار اسم المريض للمساعد', desc: 'عند الإخفاء يظهر رقم الدور فقط' },
+                    { key: 'showPatientPhone', label: 'إظهار رقم الهاتف للمساعد', desc: 'منع عرض أو تصدير أرقام المرضى' },
+                    { key: 'showPatientCode', label: 'إظهار كود المريض', desc: 'عرض الكود الرقمي الدائم للمريض' },
+                    { key: 'showBookingHistory', label: 'إظهار سجل الحجوزات', desc: 'الاطلاع على زيارات المريض السابقة' },
+                    { key: 'allowOpenMedicalFile', label: 'السماح بفتح الملف الطبي', desc: 'الدخول لصفحة ملف المريض التفصيلي' },
+                    { key: 'allowViewPrescriptions', label: 'السماح بالاطلاع على الروشتات', desc: 'مشاهدة وطباعة الروشتات السابقة' },
+                    { key: 'allowViewLabResults', label: 'السماح بالاطلاع على التحاليل ونتائجها', desc: 'رؤية طلبات ونتائج المعمل' },
+                    { key: 'allowEditPatient', label: 'السماح بتعديل بيانات المريض', desc: 'تحديث الاسم أو السكن أو الهاتف' },
+                  ] as const
+                ).map((item) => (
+                  <div key={item.key} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-card border border-border">
+                    <div>
+                      <div className="text-xs font-bold text-foreground">{item.label}</div>
+                      <div className="text-[10px] text-muted-foreground">{item.desc}</div>
+                    </div>
+                    <Switch
+                      checked={patientPrivacy[item.key]}
+                      onCheckedChange={(val) =>
+                        setPatientPrivacy((prev) => ({ ...prev, [item.key]: val }))
+                      }
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {/* Add Assistant Form */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 items-end p-4 bg-muted/30 rounded-2xl border border-border">

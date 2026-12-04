@@ -331,7 +331,20 @@ export default function PrescriptionsPage({ params }: { params: Promise<{ slug: 
   const { policy: waPolicy } = useClinicWhatsAppPolicy(slug, clinic)
   const rxWaPolicy = waPolicy.features.prescription
   const [todayPatients, setTodayPatients] = useState<any[]>([])
+  const [labTests, setLabTests] = useState<any[]>([])
+  const [selectedLabTestIds, setSelectedLabTestIds] = useState<string[]>([])
+  const isLabEnabled = Boolean(clinic?.labEnabled === true)
   const dateStr = new Date().toISOString().split('T')[0]
+
+  useEffect(() => {
+    if (!isLabEnabled) return
+    fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, { credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => {
+        if (d?.tests) setLabTests(d.tests)
+      })
+      .catch(() => null)
+  }, [slug, isLabEnabled])
 
   const sheetRef = useRef<HTMLDivElement>(null)
   const previewContainerRef = useRef<HTMLDivElement>(null)
@@ -938,6 +951,40 @@ export default function PrescriptionsPage({ params }: { params: Promise<{ slug: 
         toast.info('تم حفظ الروشتة وجدولتها للإرسال التلقائي فور اتصال الواتساب.')
       } else {
         toast.success('تم حفظ واعتماد الروشتة في الملف الطبي بنجاح!')
+      }
+
+      // Create linked Lab Order if doctor selected lab tests in «طلب تحليل»
+      if (isLabEnabled && selectedLabTestIds.length > 0 && patientName.trim()) {
+        const chosenTests = labTests
+          .filter((lt) => selectedLabTestIds.includes(lt.id))
+          .map((lt) => ({
+            testId: lt.id,
+            testName: lt.name,
+            testCode: lt.code,
+            price: lt.price,
+            sampleType: lt.sampleType,
+            prepInstructions: lt.prepInstructions,
+          }))
+        if (chosenTests.length > 0) {
+          fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            credentials: 'same-origin',
+            body: JSON.stringify({
+              action: 'create_order',
+              patientName: patientName.trim(),
+              patientPhone: patientPhone.trim(),
+              appointmentId: appointmentId || '',
+              prescriptionId: nextRxId,
+              tests: chosenTests,
+              paymentStatus: 'unpaid',
+              assignLabQueue: false,
+            }),
+          })
+            .then((r) => (r.ok ? toast.success('تم إرسال طلب التحليل للمعمل وربطه بسجل المريض') : null))
+            .catch(() => null)
+          setSelectedLabTestIds([])
+        }
       }
     } catch (error) {
       toast.error('حدث خطأ أثناء حفظ الروشتة')
@@ -1872,6 +1919,39 @@ export default function PrescriptionsPage({ params }: { params: Promise<{ slug: 
           
           {/* Template & Paper Size Designer Controls */}
           <div className="p-3.5 yalla-card rounded-2xl border border-border space-y-3 shadow-2xs">
+            {/* Optional Linked Lab Order Request («طلب تحليل») */}
+            {isLabEnabled && labTests.length > 0 && (
+              <div className="mb-3 p-3 rounded-xl border border-teal-500/30 bg-teal-50/40 dark:bg-teal-950/20 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs font-black text-teal-800 dark:text-teal-300">طلب تحليل (يرسل للمعمل تلقائيًا عند الحفظ)</span>
+                  <span className="text-[10px] font-bold text-teal-600">{selectedLabTestIds.length} محدد</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {labTests.filter((lt) => lt.isActive !== false).map((lt) => {
+                    const checked = selectedLabTestIds.includes(lt.id)
+                    return (
+                      <button
+                        key={lt.id}
+                        type="button"
+                        onClick={() =>
+                          setSelectedLabTestIds((prev) =>
+                            checked ? prev.filter((id) => id !== lt.id) : [...prev, lt.id],
+                          )
+                        }
+                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                          checked
+                            ? 'bg-teal-600 text-white border-teal-600'
+                            : 'bg-background text-foreground border-border hover:border-teal-400'
+                        }`}
+                      >
+                        {checked ? '✓ ' : '+ '}{lt.name}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+
             {/* Row 1: Option A vs Option B */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-border">
               <span className="text-xs font-black text-foreground">{t('rx_template', 'قالب الروشتة:')}</span>
