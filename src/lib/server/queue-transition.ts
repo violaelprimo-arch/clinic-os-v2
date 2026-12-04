@@ -11,6 +11,7 @@ import {
   getApproachingEventId,
   getTurnReadyEventId,
 } from '@/lib/pushDispatcher'
+import { computeEffectiveExamDurationMinutes } from '@/lib/examTimer'
 import { getCairoDateString } from '@/lib/bookingCapacity'
 import { sortQueue } from '@/lib/queueCalculations'
 import { computeQueueWatermark, QueueWatermark } from '@/lib/queueSync'
@@ -23,6 +24,8 @@ import { cancelPendingAppointmentJobs } from '@/lib/server/whatsapp-scheduler'
 
 export type QueueTransitionAction =
   | 'start'
+  | 'pause'
+  | 'resume'
   | 'complete'
   | 'skip'
   | 'recall'
@@ -199,11 +202,13 @@ export async function executeQueueTransition(
     staff,
     appointmentId,
     action,
+    allowOverrideActive = true,
   }: {
     slug: string
     staff: QueueTransitionStaff
     appointmentId: string
     action: QueueTransitionAction
+    allowOverrideActive?: boolean
   },
   customDeps: Partial<QueueTransitionDeps> = {},
 ): Promise<QueueTransitionResponse> {
@@ -211,7 +216,7 @@ export async function executeQueueTransition(
   const id = String(appointmentId || '')
   if (
     !/^[A-Za-z0-9_-]{1,128}$/.test(id) ||
-    !(['start', 'complete', 'skip', 'recall', 'requeue', 'no_show'] as string[]).includes(action)
+    !(['start', 'pause', 'resume', 'complete', 'skip', 'recall', 'requeue', 'no_show'] as string[]).includes(action)
   ) {
     return { ok: false, status: 400, error: 'INVALID_QUEUE_TRANSITION' }
   }
@@ -284,34 +289,44 @@ export async function executeQueueTransition(
   let calledAction: 'start' | 'skip' | 'recall' = 'start'
 
   if (action === 'start') {
-    if (!['waiting', 'skipped', 'no_show', 'in_progress', 'examining'].includes(currentStatus)) {
+    if (!['waiting', 'skipped', 'no_show', 'paused', 'in_progress', 'examining'].includes(currentStatus)) {
       return { ok: false, status: 409, error: 'PATIENT_NOT_AVAILABLE_FOR_CALL' }
     }
-    for (const prev of sameBranch.filter(
+    const activeOthers = sameBranch.filter(
       (a) => a.id !== id && ['in_progress', 'examining'].includes(String(a.status)),
-    )) {
+    )
+    if (allowOverrideActive === false && activeOthers.length > 0) {
+      return { ok: false, status: 409, error: 'ANOTHER_EXAM_IN_PROGRESS' }
+    }
+    for (const prev of activeOthers) {
+      const prevDuration = computeEffectiveExamDurationMinutes(prev, nowMs)
       patches.push({
         path: `appointments/${prev.id}`,
         data: {
           status: 'completed',
           completedAt: now,
+          pausedAt: null,
           updatedAt: now,
-          ...(prev.startedAt
-            ? {
-                durationMinutes: Math.max(
-                  1,
-                  Math.round((nowMs - Date.parse(String(prev.startedAt))) / 60000),
-                ),
-              }
-            : {}),
+          ...(prevDuration ? { durationMinutes: prevDuration } : {}),
         },
       })
     }
+    const pausedDelta =
+      currentStatus === 'paused' && appt.pausedAt
+        ? Math.max(0, nowMs - Date.parse(String(appt.pausedAt)))
+        : 0
+    const nextAccumulatedPausedMs = Math.max(
+      0,
+      Number(appt.accumulatedPausedMs || 0) + (Number.isFinite(pausedDelta) ? pausedDelta : 0),
+    )
     patches.push({
       path: `appointments/${id}`,
       data: {
         status: 'in_progress',
         startedAt: appt.startedAt || now,
+        pausedAt: null,
+        ...(currentStatus === 'paused' ? { resumedAt: now } : {}),
+        accumulatedPausedMs: nextAccumulatedPausedMs,
         calledAt: now,
         arrivedAt: appt.arrivedAt || now,
         paymentStatus: 'paid',
@@ -321,6 +336,47 @@ export async function executeQueueTransition(
     called = { ...appt, id }
     calledTime = now
     calledAction = 'start'
+  } else if (action === 'pause') {
+    if (!['in_progress', 'examining'].includes(currentStatus)) {
+      return { ok: false, status: 409, error: 'PATIENT_NOT_IN_EXAM' }
+    }
+    patches.push({
+      path: `appointments/${id}`,
+      data: {
+        status: 'paused',
+        pausedAt: now,
+        accumulatedPausedMs: Math.max(0, Number(appt.accumulatedPausedMs || 0)),
+        updatedAt: now,
+      },
+    })
+  } else if (action === 'resume') {
+    if (currentStatus !== 'paused') {
+      return { ok: false, status: 409, error: 'PATIENT_NOT_PAUSED' }
+    }
+    const anotherActive = sameBranch.find(
+      (a) => a.id !== id && ['in_progress', 'examining'].includes(String(a.status)),
+    )
+    if (anotherActive) {
+      return { ok: false, status: 409, error: 'ANOTHER_EXAM_IN_PROGRESS' }
+    }
+    const pausedDelta = appt.pausedAt
+      ? Math.max(0, nowMs - Date.parse(String(appt.pausedAt)))
+      : 0
+    const nextAccumulatedPausedMs = Math.max(
+      0,
+      Number(appt.accumulatedPausedMs || 0) + (Number.isFinite(pausedDelta) ? pausedDelta : 0),
+    )
+    patches.push({
+      path: `appointments/${id}`,
+      data: {
+        status: 'in_progress',
+        startedAt: appt.startedAt || now,
+        pausedAt: null,
+        resumedAt: now,
+        accumulatedPausedMs: nextAccumulatedPausedMs,
+        updatedAt: now,
+      },
+    })
   } else if (action === 'skip') {
     if (['completed', 'cancelled'].includes(currentStatus)) {
       return { ok: false, status: 409, error: 'PATIENT_ALREADY_FINISHED' }
@@ -348,17 +404,33 @@ export async function executeQueueTransition(
       calledAction = 'skip'
     }
   } else if (action === 'complete') {
-    if (!['in_progress', 'examining'].includes(currentStatus)) {
+    if (!['in_progress', 'examining', 'paused'].includes(currentStatus)) {
       return { ok: false, status: 409, error: 'PATIENT_NOT_IN_EXAM' }
     }
-    const durationMinutes = appt.startedAt
-      ? Math.max(1, Math.round((nowMs - Date.parse(String(appt.startedAt))) / 60000))
-      : null
+    const pausedDelta =
+      currentStatus === 'paused' && appt.pausedAt
+        ? Math.max(0, nowMs - Date.parse(String(appt.pausedAt)))
+        : 0
+    const totalPausedMs = Math.max(
+      0,
+      Number(appt.accumulatedPausedMs || 0) + (Number.isFinite(pausedDelta) ? pausedDelta : 0),
+    )
+    const durationMinutes = computeEffectiveExamDurationMinutes(
+      {
+        status: currentStatus,
+        startedAt: appt.startedAt,
+        pausedAt: appt.pausedAt,
+        accumulatedPausedMs: appt.accumulatedPausedMs,
+      },
+      nowMs,
+    )
     patches.push({
       path: `appointments/${id}`,
       data: {
         status: 'completed',
         completedAt: now,
+        pausedAt: null,
+        accumulatedPausedMs: totalPausedMs,
         updatedAt: now,
         ...(durationMinutes ? { durationMinutes } : {}),
       },

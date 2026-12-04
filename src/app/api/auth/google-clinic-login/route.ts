@@ -42,7 +42,7 @@ export async function POST(req: NextRequest) {
     const response = NextResponse.json({
       success: true,
       token,
-      redirectUrl: `/clinic/${slug}/admin`,
+      redirectUrl: clinic.isActive === false ? `/clinic/${slug}/admin/patients` : `/clinic/${slug}/admin/doctor`,
       user: { role: 'doctor', name: clinic.doctorName, email, clinicId: clinic.id, slug },
       readonly: clinic.isActive === false,
     })

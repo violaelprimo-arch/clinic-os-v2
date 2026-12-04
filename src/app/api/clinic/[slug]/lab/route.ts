@@ -179,6 +179,7 @@ export async function POST(
         requestedBy: actor,
         orderDate: body.orderDate,
         assignLabQueue: body.assignLabQueue !== false,
+        idempotencyKey: body.idempotencyKey ? String(body.idempotencyKey) : undefined,
       })
       return NextResponse.json({ success: true, order }, { headers: noStore })
     }

@@ -156,7 +156,11 @@ export async function POST(req: NextRequest) {
       details: { identifierType: loginIdentifier.includes('@') ? 'email' : 'username', branchId: assignedBranchId, universal: !slug }
     }).catch(() => console.warn('Login audit could not be saved'))
 
-    const canonicalDashboardUrl = `/clinic/${effectiveSlug}/admin`
+    const defaultDashboardPath =
+      role === 'doctor'
+        ? (clinic.isActive === false ? `/clinic/${effectiveSlug}/admin/patients` : `/clinic/${effectiveSlug}/admin/doctor`)
+        : `/clinic/${effectiveSlug}/admin`
+    const canonicalDashboardUrl = defaultDashboardPath
 
     const response = NextResponse.json({
       success: true,

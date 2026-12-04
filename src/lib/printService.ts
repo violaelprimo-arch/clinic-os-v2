@@ -91,6 +91,15 @@ export interface PrescriptionPrintData {
   fileNumber?: string
   date: string
   diagnosis?: string
+  chiefComplaint?: string
+  followUpDate?: string
+  radiologyOrders?: Array<{
+    name: string
+    region?: string
+    instructions?: string
+    notes?: string
+    urgency?: 'routine' | 'urgent'
+  }>
   drugs: Array<{
     name: string
     dosage?: string
@@ -1316,6 +1325,7 @@ export function generateA4PrescriptionHtml(data: PrescriptionPrintData): string 
   const specialty = escape(data.specialty)
   const credentials = escape([data.degreeTitle || data.certificationTitle, data.certificationEntity].filter(Boolean).join(' • '))
   const validDrugs = (data.drugs || []).filter((d) => d.name && d.name.trim())
+  const validRadiology = (data.radiologyOrders || []).filter((r) => r && r.name && r.name.trim())
   const hasVitals = !!(
     data.vitalSigns &&
     (data.vitalSigns.bloodPressureSystolic ||
@@ -1851,6 +1861,14 @@ export function generateA4PrescriptionHtml(data: PrescriptionPrintData): string 
         </div>
       </div>
 
+      <!-- Chief Complaint (if present) -->
+      ${data.chiefComplaint ? `
+      <div class="diagnosis-strip" style="background:#f8fafc;border-color:#e2e8f0;margin-bottom:4px;">
+        <span class="diagnosis-label" style="color:#475569;">الشكوى الرئيسية:</span>
+        <span class="diagnosis-val" style="color:#0f172a;">${escape(data.chiefComplaint)}</span>
+      </div>
+      ` : ''}
+
       <!-- Diagnosis (if present) -->
       ${data.diagnosis ? `
       <div class="diagnosis-strip">
@@ -1919,6 +1937,14 @@ export function generateA4PrescriptionHtml(data: PrescriptionPrintData): string 
         ` : ''}
       </div>
 
+      <!-- Radiology Orders (if present) -->
+      ${validRadiology.length > 0 ? `
+      <div class="notes-box" style="background:#eef2ff;border-color:#c7d2fe;color:#312e81;">
+        <strong class="notes-title">الفحوصات والأشعة المطلوبة:</strong>
+        <div>${validRadiology.map((rad, idx) => `<div style="margin-top:2px;"><strong>${idx + 1}. ${escape(rad.name)}</strong>${rad.region ? ` (${escape(rad.region)})` : ''}${rad.urgency === 'urgent' ? ' [عاجل]' : ''}${rad.instructions ? ` — ${escape(rad.instructions)}` : ''}</div>`).join('')}</div>
+      </div>
+      ` : ''}
+
       <!-- 4. Clinical Instructions Box -->
       ${data.instructions ? `
       <div class="instructions-box">
@@ -1932,6 +1958,14 @@ export function generateA4PrescriptionHtml(data: PrescriptionPrintData): string 
       <div class="notes-box">
         <strong class="notes-title">ملاحظات الطبيب:</strong>
         <div>${data.notes}</div>
+      </div>
+      ` : ''}
+
+      <!-- Follow-up Date Box -->
+      ${data.followUpDate ? `
+      <div class="notes-box" style="background:#ecfdf5;border-color:#a7f3d0;color:#065f46;display:flex;justify-content:space-between;align-items:center;">
+        <strong class="notes-title" style="margin-bottom:0;">موعد المتابعة القادم:</strong>
+        <strong dir="ltr" style="font-family:monospace;">${escape(data.followUpDate)}</strong>
       </div>
       ` : ''}
 

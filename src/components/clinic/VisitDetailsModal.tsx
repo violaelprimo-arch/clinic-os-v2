@@ -120,6 +120,21 @@ export function VisitDetailsModal({
           </div>
         </div>
 
+        {/* Chief Complaint if available */}
+        {(visit.chiefComplaint || linkedPrescription?.chiefComplaint) && (
+          <div className="space-y-1.5">
+            <label className="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+              <FileText className="w-3.5 h-3.5 text-slate-500" />
+              <span>الشكوى الرئيسية</span>
+            </label>
+            <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60">
+              <p className="text-xs font-bold text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
+                {visit.chiefComplaint || linkedPrescription?.chiefComplaint}
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Diagnosis if available */}
         <div className="space-y-1.5">
           <label className="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">

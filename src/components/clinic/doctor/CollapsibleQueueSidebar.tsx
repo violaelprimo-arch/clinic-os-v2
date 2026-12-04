@@ -1,0 +1,264 @@
+'use client'
+
+import React from 'react'
+import {
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  Flame,
+  Hash,
+  Pause,
+  Play,
+  RotateCcw,
+  Users,
+} from 'lucide-react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import type { QueueTransitionAction } from '@/lib/server/queue-transition'
+
+export interface CollapsibleQueueSidebarProps {
+  collapsed: boolean
+  onToggleCollapse: () => void
+  waitingPatients: any[]
+  activeAndPausedPatients: any[]
+  skippedPatients: any[]
+  completedPatients: any[]
+  selectedAppointmentId: string | null
+  onSelectAppointment: (appt: any) => void
+  onTransition: (appointmentId: string, action: QueueTransitionAction) => Promise<void>
+  isBusy: boolean
+}
+
+function formatWaitLabel(createdAt?: string): string {
+  if (!createdAt) return ''
+  const ts = Date.parse(createdAt)
+  if (!Number.isFinite(ts)) return ''
+  const mins = Math.max(0, Math.floor((Date.now() - ts) / 60000))
+  if (mins < 60) return `انتظر ${mins} د`
+  const h = Math.floor(mins / 60)
+  const m = mins % 60
+  return `انتظر ${h}س ${m}د`
+}
+
+export function CollapsibleQueueSidebar({
+  collapsed,
+  onToggleCollapse,
+  waitingPatients,
+  activeAndPausedPatients,
+  skippedPatients,
+  completedPatients,
+  selectedAppointmentId,
+  onSelectAppointment,
+  onTransition,
+  isBusy,
+}: CollapsibleQueueSidebarProps) {
+  if (collapsed) {
+    return (
+      <div className="yalla-card p-2.5 border border-border flex lg:flex-col items-center justify-between lg:justify-start gap-3">
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={onToggleCollapse}
+          className="h-9 px-2.5 rounded-xl cursor-pointer gap-1"
+          title="إظهار قائمة الطابور"
+        >
+          <ChevronLeft className="w-4 h-4 hidden lg:inline" />
+          <Users className="w-4 h-4 text-[#086BFA]" />
+          <span className="text-xs font-black lg:hidden">الطابور ({waitingPatients.length})</span>
+        </Button>
+        <Badge className="bg-[#086BFA]/10 text-[#086BFA] border-[#086BFA]/20 text-[11px] font-mono font-black">
+          {waitingPatients.length}
+        </Badge>
+      </div>
+    )
+  }
+
+  return (
+    <aside className="yalla-card p-4 border border-border space-y-4">
+      <div className="flex items-center justify-between border-b border-border pb-3">
+        <div className="flex items-center gap-2">
+          <Users className="w-4.5 h-4.5 text-[#086BFA]" />
+          <h3 className="text-sm font-black text-foreground">طابور العيادة المباشر</h3>
+          <Badge variant="outline" className="text-[10px] font-mono">
+            {waitingPatients.length} منتظر
+          </Badge>
+        </div>
+        <Button
+          type="button"
+          size="sm"
+          variant="ghost"
+          onClick={onToggleCollapse}
+          className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground rounded-lg cursor-pointer"
+          title="طي قائمة الطابور"
+        >
+          <ChevronRight className="w-4 h-4" />
+        </Button>
+      </div>
+
+      {/* Active & Paused section */}
+      {activeAndPausedPatients.length > 0 && (
+        <div className="space-y-2">
+          <p className="text-[11px] font-black text-[#086BFA] uppercase tracking-wide">
+            داخل الغرفة / متوقف مؤقتاً
+          </p>
+          {activeAndPausedPatients.map((item) => {
+            const isPaused = item.status === 'paused'
+            const isSelected = selectedAppointmentId === item.id
+            return (
+              <div
+                key={item.id}
+                onClick={() => onSelectAppointment(item)}
+                className={`p-3 rounded-2xl border transition-all cursor-pointer space-y-2 ${
+                  isSelected
+                    ? 'border-[#086BFA] bg-[#086BFA]/8'
+                    : isPaused
+                    ? 'border-amber-400/50 bg-amber-50/40 dark:bg-amber-950/15'
+                    : 'border-emerald-400/40 bg-emerald-50/40 dark:bg-emerald-950/15'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="px-2 py-0.5 rounded-lg bg-[#086BFA] text-white text-[11px] font-mono font-black shrink-0">
+                      #{item.queue_number}
+                    </span>
+                    <span className="text-xs font-black text-foreground truncate">
+                      {item.patientName}
+                    </span>
+                  </div>
+                  <Badge className={`text-[10px] font-bold shrink-0 ${isPaused ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300' : 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'}`}>
+                    {isPaused ? (
+                      <span className="inline-flex items-center gap-1"><Pause className="w-2.5 h-2.5" /> متوقف</span>
+                    ) : (
+                      'بالداخل'
+                    )}
+                  </Badge>
+                </div>
+                {isPaused && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={isBusy}
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      void onTransition(item.id, 'resume')
+                    }}
+                    className="w-full h-7 text-[11px] font-bold bg-amber-500 hover:bg-amber-600 text-white rounded-lg cursor-pointer gap-1"
+                  >
+                    <Play className="w-3 h-3" />
+                    <span>استئناف الكشف</span>
+                  </Button>
+                )}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {/* Waiting Queue */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between">
+          <p className="text-[11px] font-black text-muted-foreground">قائمة الانتظار ({waitingPatients.length})</p>
+        </div>
+
+        {waitingPatients.length === 0 ? (
+          <div className="p-4 rounded-2xl border border-dashed border-border text-center text-xs text-muted-foreground">
+            لا توجد حالات منتظرة حالياً
+          </div>
+        ) : (
+          <div className="space-y-2 max-h-[380px] overflow-y-auto pe-1">
+            {waitingPatients.map((item, idx) => {
+              const isSelected = selectedAppointmentId === item.id
+              const waitLabel = formatWaitLabel(item.createdAt)
+              return (
+                <div
+                  key={item.id}
+                  onClick={() => onSelectAppointment(item)}
+                  className={`p-3 rounded-2xl border transition-all cursor-pointer space-y-1.5 ${
+                    isSelected
+                      ? 'border-[#086BFA] bg-[#086BFA]/8 shadow-2xs'
+                      : 'border-border/80 bg-secondary/20 hover:bg-secondary/50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className={`px-2 py-0.5 rounded-lg text-[11px] font-mono font-black shrink-0 ${idx === 0 ? 'bg-[#086BFA]/15 text-[#086BFA] border border-[#086BFA]/30' : 'bg-muted text-foreground'}`}>
+                        <Hash className="w-3 h-3 inline" />
+                        {item.queue_number}
+                      </span>
+                      <span className="text-xs font-bold text-foreground truncate">
+                        {item.patientName}
+                      </span>
+                    </div>
+                    {idx === 0 && (
+                      <Badge className="bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/25 text-[10px] font-black">
+                        التالي
+                      </Badge>
+                    )}
+                    {item.isUrgent && (
+                      <Flame className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                    )}
+                  </div>
+
+                  <div className="flex items-center justify-between text-[10.5px] text-muted-foreground">
+                    <span className="truncate">{item.serviceName || 'كشف'}</span>
+                    {waitLabel && (
+                      <span className="inline-flex items-center gap-1 shrink-0">
+                        <Clock className="w-3 h-3" />
+                        {waitLabel}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Skipped / No-Show Requeue */}
+      {skippedPatients.length > 0 && (
+        <div className="space-y-1.5 pt-2 border-t border-border/70">
+          <p className="text-[11px] font-black text-amber-600 dark:text-amber-400">
+            تم تخطيهم / لم يحضروا ({skippedPatients.length})
+          </p>
+          <div className="space-y-1.5 max-h-36 overflow-y-auto">
+            {skippedPatients.map((item) => (
+              <div
+                key={item.id}
+                onClick={() => onSelectAppointment(item)}
+                className="p-2 rounded-xl border border-border/70 bg-muted/30 flex items-center justify-between gap-2 cursor-pointer text-xs"
+              >
+                <span className="truncate font-semibold">
+                  #{item.queue_number} — {item.patientName}
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="ghost"
+                  disabled={isBusy}
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    void onTransition(item.id, 'requeue')
+                  }}
+                  className="h-6 px-2 text-[10px] font-bold text-primary hover:bg-primary/10 rounded-lg shrink-0 cursor-pointer gap-1"
+                >
+                  <RotateCcw className="w-3 h-3" />
+                  <span>إعادة</span>
+                </Button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Completed Summary Count */}
+      {completedPatients.length > 0 && (
+        <div className="pt-2 border-t border-border/70 flex items-center justify-between text-[11px] text-muted-foreground">
+          <span>منتهية اليوم</span>
+          <span className="font-mono font-bold text-foreground">{completedPatients.length}</span>
+        </div>
+      )}
+    </aside>
+  )
+}

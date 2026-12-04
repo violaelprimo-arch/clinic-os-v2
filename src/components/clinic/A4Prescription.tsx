@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { useLanguage } from '@/context/LanguageContext'
 import { safeImageUrl } from '@/lib/mapsHelper'
+import { normalizeRadiologyOrders, type RadiologyOrderItem } from '@/lib/prescription-types'
 
 export interface A4PrescriptionProps {
   clinic: any
@@ -28,6 +29,9 @@ export interface A4PrescriptionProps {
   age?: string | number
   date: string
   diagnosis?: string
+  chiefComplaint?: string
+  followUpDate?: string
+  radiologyOrders?: RadiologyOrderItem[]
   drugs: Array<{
     name: string
     dosage?: string
@@ -61,6 +65,9 @@ export function A4Prescription({
   age,
   date,
   diagnosis,
+  chiefComplaint,
+  followUpDate,
+  radiologyOrders = [],
   drugs = [],
   instructions,
   notes,
@@ -87,6 +94,7 @@ export function A4Prescription({
   const credentials = [clinic?.certificationTitle, clinic?.certificationEntity].filter(Boolean).join(' • ')
 
   const validDrugs = (drugs || []).filter((d: any) => d.name && d.name.trim())
+  const validRadiologyOrders = normalizeRadiologyOrders(radiologyOrders)
 
   const hasVitals = !!(
     vitalSigns &&
@@ -366,6 +374,19 @@ export function A4Prescription({
               </div>
             )}
 
+            {/* Chief Complaint (if present) */}
+            {chiefComplaint && (
+              <div className="border-t border-slate-200/80 px-3.5 py-1.5 flex items-center gap-2 bg-slate-50/80">
+                <FileText className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                <span className="text-[10.5px] font-bold text-slate-600 shrink-0">
+                  {language === 'en' ? 'Chief Complaint:' : 'الشكوى الرئيسية:'}
+                </span>
+                <span className="text-[11px] font-bold text-slate-800">
+                  {chiefComplaint}
+                </span>
+              </div>
+            )}
+
             {/* Diagnosis (if present) */}
             {diagnosis && (
               <div className={`border-t border-slate-200/80 px-3.5 py-1.5 flex items-center gap-2 bg-blue-50/50 ${hasVitals ? '' : 'rounded-b-xl'}`}>
@@ -516,8 +537,37 @@ export function A4Prescription({
           </div>
 
           {/* =========================================================================
-              4. CLINICAL INSTRUCTIONS & NOTES BOXES
+              4. RADIOLOGY, CLINICAL INSTRUCTIONS, FOLLOW-UP & NOTES BOXES
              ========================================================================= */}
+          {validRadiologyOrders.length > 0 && (
+            <div className={`mt-3 p-3 bg-indigo-50/75 rounded-xl border border-indigo-200/80 ${isA5 ? 'text-[10px]' : 'text-xs'} leading-relaxed`} data-avoid-break="true">
+              <div className="flex items-center gap-1.5 font-black text-indigo-900 mb-1.5">
+                <Activity className="w-3.5 h-3.5 text-indigo-600" />
+                <span>{language === 'en' ? 'Requested Radiology & Scans:' : 'الفحوصات والأشعة المطلوبة:'}</span>
+              </div>
+              <div className="space-y-1">
+                {validRadiologyOrders.map((rad, rIdx) => (
+                  <div key={rad.id || rIdx} className="flex flex-wrap items-center gap-1.5 text-indigo-950 font-semibold">
+                    <span className="font-black">{rIdx + 1}. {rad.name}</span>
+                    {rad.region && (
+                      <span className="px-1.5 py-0.5 rounded bg-white/80 border border-indigo-200 text-[10px] text-indigo-800">
+                        {rad.region}
+                      </span>
+                    )}
+                    {rad.urgency === 'urgent' && (
+                      <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 border border-rose-200 text-[10px] font-black">
+                        {language === 'en' ? 'Urgent' : 'عاجل'}
+                      </span>
+                    )}
+                    {rad.instructions && (
+                      <span className="text-[10.5px] text-indigo-800">— {rad.instructions}</span>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {instructions && (
             <div className={`mt-3 p-3 bg-amber-50/70 rounded-xl border border-amber-200/80 ${isA5 ? 'text-[10px]' : 'text-xs'} leading-relaxed`}>
               <div className="flex items-center gap-1.5 font-black text-amber-900 mb-1">
@@ -536,6 +586,17 @@ export function A4Prescription({
                 <span>{language === 'en' ? 'Doctor Notes / Clinical Remarks:' : 'ملاحظات الطبيب:'}</span>
               </div>
               <p className="text-sky-950 font-medium whitespace-pre-wrap">{notes}</p>
+            </div>
+          )}
+
+          {/* Follow-up Date (if present) */}
+          {followUpDate && (
+            <div className={`mt-2.5 px-3 py-2 bg-emerald-50/80 rounded-xl border border-emerald-200/80 flex items-center justify-between ${isA5 ? 'text-[10px]' : 'text-xs'}`} data-avoid-break="true">
+              <div className="flex items-center gap-1.5 font-black text-emerald-900">
+                <Calendar className="w-3.5 h-3.5 text-emerald-600" />
+                <span>{language === 'en' ? 'Next Follow-up Visit:' : 'موعد المتابعة القادم:'}</span>
+              </div>
+              <span className="font-mono font-black text-emerald-800" dir="ltr">{followUpDate}</span>
             </div>
           )}
         </div>

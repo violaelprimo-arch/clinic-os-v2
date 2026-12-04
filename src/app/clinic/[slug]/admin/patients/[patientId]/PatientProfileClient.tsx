@@ -90,6 +90,9 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
       patientAge: pAge,
       date: appt.date,
       diagnosis: appt.diagnosis,
+      chiefComplaint: appt.chiefComplaint,
+      followUpDate: appt.followUpDate || appt.nextVisitDate,
+      radiologyOrders: appt.radiologyOrders || [],
       drugs: appt.drugs || [],
       prescriptionTemplateUrl: clinic?.prescriptionTemplateUrl,
       templateMode: appt.prescription_templateMode || appt.templateMode || (clinic?.prescriptionTemplateUrl ? 'custom' : 'standard'),
@@ -789,7 +792,13 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                                   age={patientData?.age || appt?.age || patientData?.dob || appt?.dob || ''}
                                   date={appt.date}
                                   diagnosis={appt.diagnosis}
+                                  chiefComplaint={appt.chiefComplaint}
+                                  followUpDate={appt.followUpDate || appt.nextVisitDate}
+                                  radiologyOrders={appt.radiologyOrders || []}
                                   drugs={appt.drugs}
+                                  instructions={appt.instructions}
+                                  notes={appt.notes}
+                                  vitalSigns={appt.vitalSigns}
                                   templateMode={appt.prescription_templateMode || appt.templateMode || (clinic?.prescriptionTemplateUrl ? 'custom' : 'standard')}
                                   topOffset={25}
                                 />

@@ -1,6 +1,7 @@
 'use client'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
 
+import { motion, useReducedMotion } from 'framer-motion'
 import { use, useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import dynamic from 'next/dynamic'
 import { Button } from '@/components/ui/button'
@@ -39,6 +40,7 @@ const InvoiceView = dynamic(
 export default function AccountsClient({ slug }: { slug: string }) {
   const { t, tDynamic, language, dir, isRtl } = useLanguage()
   const isReadOnly = useClinicReadOnly()
+  const prefersReducedMotion = useReducedMotion()
 
   const [clinic, setClinic] = useState<any>(null)
   const [appointments, setAppointments] = useState<any[]>([])
@@ -65,6 +67,22 @@ export default function AccountsClient({ slug }: { slug: string }) {
   const [accountsSubTab, setAccountsSubTab] = useState<'revenues' | 'expenses'>(
     searchParams?.get('tab') === 'expenses' ? 'expenses' : 'revenues'
   )
+  const effectiveAccountsSubTab: 'revenues' | 'expenses' =
+    accountsSubTab === 'expenses' && (!clinic || isClinicFeatureEnabled(clinic, 'expenses'))
+      ? 'expenses'
+      : 'revenues'
+  const handleSelectAccountsSubTab = (nextTab: 'revenues' | 'expenses') => {
+    setAccountsSubTab(nextTab)
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href)
+      if (nextTab === 'expenses') {
+        url.searchParams.set('tab', 'expenses')
+      } else {
+        url.searchParams.delete('tab')
+      }
+      window.history.replaceState({}, '', url.toString())
+    }
+  }
   const [currentPage, setCurrentPage] = useState(1)
   const itemsPerPage = 10
 
@@ -527,35 +545,122 @@ export default function AccountsClient({ slug }: { slug: string }) {
         </div>
       </div>
 
-      {/* Sub-Tabs: Revenues vs Expenses */}
+      {/* Sub-Tabs: Premium Interactive Navigation Cards (Revenues vs Expenses) */}
       {(isClinicFeatureEnabled(clinic, 'expenses') || isClinicFeatureEnabled(clinic, 'finance')) && (
-        <div className="flex items-center gap-2 border-b border-border pb-2">
-          <button
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <motion.button
             type="button"
-            onClick={() => setAccountsSubTab('revenues')}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
-              accountsSubTab === 'revenues'
-                ? 'bg-primary text-white shadow-sm'
-                : 'bg-muted/50 text-muted-foreground hover:text-foreground'
+            whileHover={prefersReducedMotion ? undefined : { y: -2, scale: 1.006 }}
+            whileTap={prefersReducedMotion ? undefined : { scale: 0.992 }}
+            transition={{ duration: 0.2 }}
+            onClick={() => handleSelectAccountsSubTab('revenues')}
+            className={`group relative overflow-hidden rounded-2xl p-4 sm:p-5 text-start transition-all duration-200 cursor-pointer border focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
+              effectiveAccountsSubTab === 'revenues'
+                ? 'bg-gradient-to-br from-[#086BFA] via-[#087CF4] to-[#00A8EF] text-white border-transparent shadow-[0_12px_28px_-8px_rgba(8,107,250,0.45)]'
+                : 'bg-gradient-to-br from-[#F1F7FD] via-card to-sky-50/50 dark:from-[#0E1E38] dark:via-card dark:to-[#081526] text-foreground border-border/80 hover:border-[#086BFA]/50 shadow-xs'
             }`}
           >
-            الإيرادات والفواتير والتحصيل
-          </button>
-          <button
-            type="button"
-            onClick={() => setAccountsSubTab('expenses')}
-            className={`px-4 py-2 rounded-xl text-xs font-black transition-all cursor-pointer ${
-              accountsSubTab === 'expenses'
-                ? 'bg-rose-600 text-white shadow-sm'
-                : 'bg-muted/50 text-muted-foreground hover:text-foreground'
-            }`}
-          >
-            المصروفات
-          </button>
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div
+                  className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 ${
+                    effectiveAccountsSubTab === 'revenues'
+                      ? 'bg-white/20 text-white backdrop-blur-xs shadow-inner'
+                      : 'bg-[#086BFA]/10 text-[#086BFA] dark:bg-[#087CF4]/20 dark:text-[#38BDF8]'
+                  }`}
+                >
+                  <Receipt className="w-6 h-6" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm sm:text-base font-black leading-snug truncate">
+                    {language === 'en' ? 'Revenues, Invoices & Collections' : 'الإيرادات والفواتير والتحصيل'}
+                  </p>
+                  <p
+                    className={`text-[11px] sm:text-xs mt-0.5 line-clamp-1 ${
+                      effectiveAccountsSubTab === 'revenues' ? 'text-white/85' : 'text-muted-foreground'
+                    }`}
+                  >
+                    {language === 'en'
+                      ? 'Daily receipts, discounts, pending dues & ERP exports'
+                      : 'متابعة المتحصلات اليومية والفواتير والخصومات وتقارير الدفع'}
+                  </p>
+                </div>
+              </div>
+              <div className="text-end shrink-0">
+                <span
+                  className={`inline-flex items-center px-2.5 py-1 rounded-xl text-[11px] font-black ${
+                    effectiveAccountsSubTab === 'revenues'
+                      ? 'bg-white/20 text-white'
+                      : 'bg-[#086BFA]/10 text-[#086BFA]'
+                  }`}
+                >
+                  {effectiveAccountsSubTab === 'revenues'
+                    ? (language === 'en' ? 'Active' : 'نشط الآن')
+                    : `${filtered.length} ${language === 'en' ? 'items' : 'عملية'}`}
+                </span>
+              </div>
+            </div>
+          </motion.button>
+
+          {isClinicFeatureEnabled(clinic, 'expenses') && (
+            <motion.button
+              type="button"
+              whileHover={prefersReducedMotion ? undefined : { y: -2, scale: 1.006 }}
+              whileTap={prefersReducedMotion ? undefined : { scale: 0.992 }}
+              transition={{ duration: 0.2 }}
+              onClick={() => handleSelectAccountsSubTab('expenses')}
+              className={`group relative overflow-hidden rounded-2xl p-4 sm:p-5 text-start transition-all duration-200 cursor-pointer border focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/60 ${
+                effectiveAccountsSubTab === 'expenses'
+                  ? 'bg-gradient-to-br from-[#086BFA] via-[#087CF4] to-[#102B50] text-white border-transparent shadow-[0_12px_28px_-8px_rgba(8,107,250,0.45)]'
+                  : 'bg-gradient-to-br from-amber-50/75 via-card to-orange-50/40 dark:from-amber-950/20 dark:via-card dark:to-orange-950/10 text-foreground border-amber-200/70 dark:border-amber-800/40 hover:border-[#086BFA]/50 shadow-xs'
+              }`}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <div
+                    className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 ${
+                      effectiveAccountsSubTab === 'expenses'
+                        ? 'bg-white/20 text-white backdrop-blur-xs shadow-inner'
+                        : 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                    }`}
+                  >
+                    <Wallet className="w-6 h-6" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm sm:text-base font-black leading-snug truncate">
+                      {language === 'en' ? 'Clinic & Lab Expenses' : 'المصروفات'}
+                    </p>
+                    <p
+                      className={`text-[11px] sm:text-xs mt-0.5 line-clamp-1 ${
+                        effectiveAccountsSubTab === 'expenses' ? 'text-white/85' : 'text-muted-foreground'
+                      }`}
+                    >
+                      {language === 'en'
+                        ? 'Operating expenses, cash outflows & net cash flow'
+                        : 'تسجيل ومراجعة مصروفات العيادة والمعمل وصافي التدفق النقدي'}
+                    </p>
+                  </div>
+                </div>
+                <div className="text-end shrink-0">
+                  <span
+                    className={`inline-flex items-center px-2.5 py-1 rounded-xl text-[11px] font-black ${
+                      effectiveAccountsSubTab === 'expenses'
+                        ? 'bg-white/20 text-white'
+                        : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                    }`}
+                  >
+                    {effectiveAccountsSubTab === 'expenses'
+                      ? (language === 'en' ? 'Active' : 'نشط الآن')
+                      : `${(unifiedReport?.details.expenses || []).filter((e) => e.status !== 'cancelled').length} ${language === 'en' ? 'entries' : 'بند'}`}
+                  </span>
+                </div>
+              </div>
+            </motion.button>
+          )}
         </div>
       )}
 
-      {accountsSubTab === 'expenses' ? (
+      {effectiveAccountsSubTab === 'expenses' ? (
         <ExpensesTab
           slug={slug}
           branches={clinic?.branches || []}

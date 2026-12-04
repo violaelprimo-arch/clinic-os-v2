@@ -7,7 +7,7 @@ import {
   FileText, Users, DollarSign, Calendar, Settings, Bot,
   LogOut, Receipt, Pill, Bell, Search, ExternalLink, Menu,
   X, CheckCircle, ChevronLeft, User, Building2, Sparkles, Clock, Crown, Tv, BarChart3, UserPlus,
-  Package, FlaskConical, Wallet
+  Package, FlaskConical, Stethoscope
 } from 'lucide-react'
 import { db, auth } from '@/lib/firebase'
 import { collection, query, where, onSnapshot, doc } from 'firebase/firestore'
@@ -231,10 +231,17 @@ export default function AdminLayout({
   const navItems = [
     {
       id: 'appointments',
-      name: t('nav_queue', 'لوحة اليوم'),
+      name: t('nav_queue', 'لوحة الاستقبال'),
       href: `/clinic/${slug}/admin`,
       icon: Calendar,
       badge: t('live', 'مباشر')
+    },
+    {
+      id: 'doctor-workspace',
+      name: t('nav_doctor_workspace', 'لوحة الدكتور'),
+      href: `/clinic/${slug}/admin/doctor`,
+      icon: Stethoscope,
+      badge: 'Pro'
     },
     {
       id: 'in-clinic-booking',
@@ -286,12 +293,6 @@ export default function AdminLayout({
       name: t('nav_accounts', 'الحسابات'),
       href: `/clinic/${slug}/admin/accounts`,
       icon: Receipt
-    },
-    {
-      id: 'expenses',
-      name: t('nav_expenses', 'المصروفات'),
-      href: `/clinic/${slug}/admin/accounts?tab=expenses`,
-      icon: Wallet
     },
     {
       id: 'finance',
@@ -386,9 +387,9 @@ export default function AdminLayout({
     if (subscriptionSuspended) return ['patients', 'accounts', 'finance'].includes(item.id)
     if (clinic?.hiddenTabs && Array.isArray(clinic.hiddenTabs) && clinic.hiddenTabs.includes(item.id)) return false
     if (activePackage?.hiddenTabs && Array.isArray(activePackage.hiddenTabs) && activePackage.hiddenTabs.includes(item.id)) return false
+    if (item.id === 'doctor-workspace' && role !== 'doctor') return false
     if (item.id === 'analytics' && !isAnalyticsEnabled) return false
     if ((item.id === 'accounts' || item.id === 'finance') && !isFinanceEnabled) return false
-    if (item.id === 'expenses' && !isExpensesEnabled) return false
     if (item.id === 'drugs' && !isDrugsEnabled) return false
     if (item.id === 'inventory' && !isInventoryEnabled) return false
     if (item.id === 'lab' && !isLabEnabled) return false
@@ -400,7 +401,7 @@ export default function AdminLayout({
 
     if (role === 'doctor') return true
     if (role === 'assistant') {
-      if (item.id === 'packages' || item.id === 'branches') return false
+      if (item.id === 'doctor-workspace' || item.id === 'packages' || item.id === 'branches') return false
       if (item.id === 'in-clinic-booking') {
         return assistantPermissions.includes('appointments') || assistantPermissions.includes('in-clinic-booking')
       }
@@ -420,7 +421,10 @@ export default function AdminLayout({
         { id: 'finance', name: 'التقارير المالية', href: `/clinic/${slug}/admin/finance`, icon: DollarSign }
       ]
     : [
-    { id: 'dashboard', name: t('nav_queue', 'الرئيسية'), href: `/clinic/${slug}/admin`, icon: Calendar },
+    { id: 'dashboard', name: t('nav_queue', 'الاستقبال'), href: `/clinic/${slug}/admin`, icon: Calendar },
+    ...(role === 'doctor'
+      ? [{ id: 'doctor-workspace', name: t('nav_doctor_workspace', 'الدكتور'), href: `/clinic/${slug}/admin/doctor`, icon: Stethoscope }]
+      : []),
     ...(role === 'doctor' || assistantPermissions.includes('appointments') || assistantPermissions.includes('in-clinic-booking')
       ? [{ id: 'in-clinic-booking', name: t('nav_in_clinic_booking', 'الحجز'), href: `/clinic/${slug}/admin/booking`, icon: UserPlus }]
       : []),
@@ -837,6 +841,22 @@ export default function AdminLayout({
                 <Link href={`/clinic/${slug}/admin/finance`} className="px-4 py-2 rounded-xl border border-border font-bold text-sm">التقارير المالية</Link>
                 <Link href={`/clinic/${slug}/admin/patients`} className="px-4 py-2 rounded-xl border border-border font-bold text-sm">سجل المرضى</Link>
               </div>
+            </div>
+          ) : role === 'assistant' && pathname.includes('/admin/doctor') ? (
+            <div className="max-w-lg mx-auto mt-12 p-8 rounded-3xl bg-card border border-rose-500/30 shadow-lg space-y-4 text-center" role="alert">
+              <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto">
+                <Stethoscope className="w-6 h-6" />
+              </div>
+              <h2 className="text-xl font-black text-foreground">مساحة عمل الطبيب محمية</h2>
+              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                هذا القسم مخصص لحساب الطبيب فقط. يمكنك متابعة تنظيم الطابور والاستقبال من لوحة الاستقبال.
+              </p>
+              <Link
+                href={`/clinic/${slug}/admin`}
+                className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold text-sm shadow-sm hover:opacity-90 transition-opacity"
+              >
+                العودة إلى لوحة الاستقبال
+              </Link>
             </div>
           ) : currentLockedFeature ? (
             <LockedFeatureScreen

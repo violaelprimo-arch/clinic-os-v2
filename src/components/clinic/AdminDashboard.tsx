@@ -456,7 +456,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     const completed = data
       .filter((d: any) => d.status === 'completed' || d.status === 'cancelled')
       .sort((a: any, b: any) => (a.queue_number || 0) - (b.queue_number || 0))
-    const inProgress = data.filter((d: any) => d.status === 'in_progress')
+    const inProgress = data.filter((d: any) => d.status === 'in_progress' || d.status === 'paused')
     const skipped = data.filter((d: any) => d.status === 'skipped' || d.status === 'no_show')
     const orderedWaiting = sortQueue(data, clinic)
     return [...inProgress, ...orderedWaiting, ...skipped, ...completed]

@@ -191,7 +191,8 @@ const translations: Record<Language, Record<string, string>> = {
     'clinic_management': 'إدارة العيادة',
 
     // Sidebar Navigation
-    'nav_queue': 'لوحة اليوم',
+    'nav_queue': 'لوحة الاستقبال',
+    'nav_doctor_workspace': 'لوحة الدكتور',
     'nav_patients': 'سجل المرضى',
     'nav_prescriptions': 'الروشتات الطبية',
     'nav_drugs': 'دليل الأدوية',
@@ -868,7 +869,8 @@ const translations: Record<Language, Record<string, string>> = {
     'clinic_management': 'Clinic Administration',
 
     // Sidebar Navigation
-    'nav_queue': "Today's Queue",
+    'nav_queue': 'Reception Desk',
+    'nav_doctor_workspace': 'Doctor Workspace',
     'nav_patients': 'Patient Records',
     'nav_prescriptions': 'Prescriptions',
     'nav_drugs': 'Drug Directory',
