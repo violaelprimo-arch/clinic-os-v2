@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { sameOriginMutation } from '@/lib/server/push-access'
 import { isClinicFeatureEnabled } from '@/lib/feature-flags'
+import { matchesBranchFilter, resolveExpenseDateYmd } from '@/lib/financial-reporting'
 import {
   cancelExpenseServer,
   createExpenseServer,
@@ -36,9 +37,10 @@ export async function GET(
 
   const filtered = expenses.filter((e) => {
     if (!includeCancelled && e.status === 'cancelled') return false
-    if (fromDate && e.expenseDate < fromDate) return false
-    if (toDate && e.expenseDate > toDate) return false
-    if (branchId && branchId !== 'all' && e.branchId !== branchId) return false
+    const expDate = resolveExpenseDateYmd(e)
+    if (fromDate && expDate && expDate < fromDate) return false
+    if (toDate && expDate && expDate > toDate) return false
+    if (!matchesBranchFilter(e.branchId, branchId)) return false
     if (category && category !== 'all' && e.category !== category) return false
     if (department && department !== 'all' && e.department !== department) return false
     return true
@@ -77,6 +79,8 @@ export async function POST(
       category: body.category || 'other',
       expenseDate: body.expenseDate,
       paymentMethod: body.paymentMethod || 'cash',
+      isPaid: body.isPaid !== false,
+      idempotencyKey: body.idempotencyKey ? String(body.idempotencyKey) : undefined,
       notes: body.notes,
       receiptUrl: body.receiptUrl,
       recordedBy: actor,

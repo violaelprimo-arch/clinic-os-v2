@@ -25,6 +25,7 @@ import {
   type SupplierRecord,
 } from '@/lib/clinic-erp'
 import { normalizePhoneDigits } from '@/lib/countryPhoneHelper'
+import { resolveExpenseDateYmd } from '@/lib/financial-reporting'
 
 export interface ErpStoreAdapter {
   readDoc: (path: string) => Promise<any | null>
@@ -277,6 +278,9 @@ export async function createExpenseServer(params: {
   category: ExpenseCategory
   expenseDate?: string
   paymentMethod: PaymentMethodType
+  isPaid?: boolean
+  paidAt?: string
+  idempotencyKey?: string
   notes?: string
   receiptUrl?: string
   recordedBy: string
@@ -284,6 +288,15 @@ export async function createExpenseServer(params: {
   sourceType?: 'manual' | 'purchase'
   sourceId?: string
 }): Promise<ExpenseRecord> {
+  if (params.idempotencyKey) {
+    const existing = await activeStore
+      .queryByFields('clinic_expenses', { clinicId: params.clinicId, idempotencyKey: params.idempotencyKey }, 1)
+      .catch(() => [])
+    if (existing[0]) {
+      return existing[0] as ExpenseRecord
+    }
+  }
+
   const ts = getCairoTimestampParts()
   const amount = Number(params.amount)
   if (!Number.isFinite(amount) || amount <= 0) {
@@ -299,7 +312,10 @@ export async function createExpenseServer(params: {
       ? params.expenseDate
       : ts.dateYmd
 
-  const docData: Omit<ExpenseRecord, 'id'> = {
+  const isPaid = params.isPaid !== false
+  const paidAt = isPaid ? (params.paidAt || ts.iso) : ''
+
+  const docData: Omit<ExpenseRecord, 'id'> & Record<string, any> = {
     clinicId: params.clinicId,
     branchId: params.branchId || 'main',
     branchName: params.branchName || '',
@@ -309,8 +325,13 @@ export async function createExpenseServer(params: {
     category: params.category || 'other',
     expenseDate,
     recordedAt: ts.iso,
+    createdAt: ts.iso,
+    updatedAt: ts.iso,
+    paidAt,
+    isPaid,
     recordedTimeCairo: ts.timeHm,
     paymentMethod: params.paymentMethod || 'cash',
+    idempotencyKey: params.idempotencyKey || '',
     notes: params.notes ? String(params.notes).trim() : '',
     receiptUrl: params.receiptUrl ? String(params.receiptUrl).trim() : '',
     recordedBy: params.recordedBy,
@@ -322,7 +343,7 @@ export async function createExpenseServer(params: {
   }
 
   const id = await activeStore.createDoc('clinic_expenses', docData)
-  return { id, ...docData }
+  return { id, ...docData } as ExpenseRecord
 }
 
 export async function updateExpenseServer(params: {
@@ -362,7 +383,7 @@ export async function updateExpenseServer(params: {
     throw new Error('INVALID_EXPENSE_AMOUNT')
   }
 
-  const updated: ExpenseRecord = {
+  const updated: ExpenseRecord & Record<string, any> = {
     ...existing,
     id: params.expenseId,
     description: params.description !== undefined ? String(params.description).trim() : existing.description,
@@ -373,6 +394,7 @@ export async function updateExpenseServer(params: {
         ? params.expenseDate
         : existing.expenseDate,
     paymentMethod: params.paymentMethod || existing.paymentMethod,
+    updatedAt: ts.iso,
     notes: params.notes !== undefined ? String(params.notes).trim() : existing.notes,
     editHistory: [...prevHistory, historyEntry],
   }
@@ -411,7 +433,29 @@ export async function cancelExpenseServer(params: {
 
 export async function listExpensesServer(clinicId: string): Promise<ExpenseRecord[]> {
   const rows = await activeStore.queryByField('clinic_expenses', 'clinicId', clinicId, 500).catch(() => [])
-  return rows.sort((a: any, b: any) => String(b.recordedAt || '').localeCompare(String(a.recordedAt || '')))
+  return rows
+    .map((r: any) => ({
+      ...r,
+      expenseDate: resolveExpenseDateYmd(r) || r.expenseDate || '',
+    }))
+    .sort((a: any, b: any) =>
+      String(b.expenseDate || b.recordedAt || b.createdAt || '').localeCompare(
+        String(a.expenseDate || a.recordedAt || a.createdAt || ''),
+      ),
+    )
+}
+
+export async function listPurchasesServer(clinicId: string): Promise<PurchaseRecord[]> {
+  const rows = await activeStore.queryByField('clinic_purchases', 'clinicId', clinicId, 500).catch(() => [])
+  return rows.sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+}
+
+export async function listInventoryItemsServer(clinicId: string): Promise<InventoryItem[]> {
+  return activeStore.queryByField('clinic_inventory_items', 'clinicId', clinicId, 500).catch(() => [])
+}
+
+export async function listLabOrdersServer(clinicId: string): Promise<LabOrder[]> {
+  return activeStore.queryByField('clinic_lab_orders', 'clinicId', clinicId, 500).catch(() => [])
 }
 
 /* ============================================================================
@@ -666,6 +710,7 @@ export async function createPurchaseServer(params: {
       notes: params.notes,
       recordedBy: params.createdBy,
       recordedByRole: params.createdByRole,
+      idempotencyKey: params.idempotencyKey ? `${params.idempotencyKey}_exp` : undefined,
       sourceType: 'purchase',
       sourceId: params.invoiceNumber || '',
     })

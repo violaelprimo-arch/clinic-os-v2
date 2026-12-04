@@ -17,6 +17,7 @@ import {
 
 import { isClinicFeatureEnabled } from '../src/lib/feature-flags.ts'
 import { imageLimitMB, MAX_IMAGE_SIZE_BYTES } from '../src/lib/profilePhoto.ts'
+import { buildUnifiedFinancialReport, getCairoPeriodRange } from '../src/lib/financial-reporting.ts'
 
 import {
   createInMemoryErpStore,
@@ -461,5 +462,230 @@ test('10. Regression BUG-001/002/003/004: staff-profile & public settings allowl
   const publicSettingsSrc = fs.readFileSync(path.resolve('src/app/api/clinic/[slug]/settings/route.ts'), 'utf8')
   for (const key of ['labEnabled', 'labBookingEnabled', 'dualTvEnabled', 'showPatientCodeInBooking']) {
     assert.ok(publicSettingsSrc.includes(`'${key}'`), `public settings allowlist missing ${key}`)
+  }
+})
+
+test('11. Mandatory Financial Test: Expense 300 -> Day/Month report -> Edit 400 -> Cancel removes impact', async () => {
+  const store = createInMemoryErpStore()
+  setErpStoreForTesting(store)
+  try {
+    const appts = [
+      { id: 'a1', date: '2026-12-04', servicePrice: 1000, paymentStatus: 'paid', paymentMethod: 'cash', status: 'completed', branch_id: 'main' },
+    ]
+    const exp = await createExpenseServer({
+      clinicId: 'c-mand-1',
+      branchId: 'main',
+      description: 'مستلزمات تعقيم',
+      category: 'supplies',
+      amount: 300,
+      paymentMethod: 'cash',
+      expenseDate: '2026-12-04',
+      recordedBy: 'doc1',
+      recordedByRole: 'doctor',
+    })
+
+    // Day report
+    const dayReport = buildUnifiedFinancialReport({
+      appointments: appts,
+      expenses: await listExpensesServer('c-mand-1'),
+      purchases: [],
+      fromDate: '2026-12-04',
+      toDate: '2026-12-04',
+      branchId: 'main',
+    })
+    assert.equal(dayReport.summary.operatingExpensesTotal, 300)
+    assert.equal(dayReport.summary.totalCashOutflows, 300)
+    assert.equal(dayReport.summary.netCashFlow, 700)
+
+    // Month report
+    const monthReport = buildUnifiedFinancialReport({
+      appointments: appts,
+      expenses: await listExpensesServer('c-mand-1'),
+      purchases: [],
+      fromDate: '2026-12-01',
+      toDate: '2026-12-31',
+      branchId: 'all',
+    })
+    assert.equal(monthReport.summary.operatingExpensesTotal, 300)
+    assert.equal(monthReport.summary.netCashFlow, 700)
+
+    // Edit to 400
+    await updateExpenseServer({
+      clinicId: 'c-mand-1',
+      expenseId: exp.id,
+      amount: 400,
+      editedBy: 'doc1',
+    })
+    const editedReport = buildUnifiedFinancialReport({
+      appointments: appts,
+      expenses: await listExpensesServer('c-mand-1'),
+      purchases: [],
+      fromDate: '2026-12-01',
+      toDate: '2026-12-31',
+      branchId: 'all',
+    })
+    assert.equal(editedReport.summary.operatingExpensesTotal, 400)
+    assert.equal(editedReport.summary.netCashFlow, 600)
+
+    // Cancel removes accounting impact from totals
+    await cancelExpenseServer({
+      clinicId: 'c-mand-1',
+      expenseId: exp.id,
+      cancelledBy: 'doc1',
+      reason: 'إلغاء اختباري',
+    })
+    const cancelledReport = buildUnifiedFinancialReport({
+      appointments: appts,
+      expenses: await listExpensesServer('c-mand-1'),
+      purchases: [],
+      fromDate: '2026-12-01',
+      toDate: '2026-12-31',
+      branchId: 'all',
+    })
+    assert.equal(cancelledReport.summary.operatingExpensesTotal, 0)
+    assert.equal(cancelledReport.summary.netCashFlow, 1000)
+  } finally {
+    setErpStoreForTesting(null)
+  }
+})
+
+test('12. Mandatory Purchase Test: 1000 purchase with 600 paid -> outflow 600, supplier due 400, zero double-counting', async () => {
+  const store = createInMemoryErpStore()
+  setErpStoreForTesting(store)
+  try {
+    const item = await upsertInventoryItemServer({
+      clinicId: 'c-mand-2',
+      name: 'سرنجات معقمة',
+      category: 'مستلزمات',
+      unit: 'box',
+      quantity: 0,
+      minQuantity: 5,
+      lastPurchasePrice: 100,
+    })
+
+    const { purchase } = await createPurchaseServer({
+      clinicId: 'c-mand-2',
+      supplierName: 'مورد الخليج',
+      paymentStatus: 'partial',
+      paidAmount: 600,
+      paymentMethod: 'cash',
+      received: true,
+      createdBy: 'doc1',
+      createdByRole: 'doctor',
+      idempotencyKey: 'pur-1000-600',
+      items: [
+        { itemId: item.id, itemName: item.name, unit: 'box', quantity: 10, unitPrice: 100 },
+      ],
+    })
+
+    assert.equal(purchase.totalAmount, 1000)
+    assert.equal(purchase.paidAmount, 600)
+    assert.equal(purchase.dueAmount, 400)
+
+    const updatedItem = await store.readDoc(`clinic_inventory_items/${item.id}`)
+    assert.equal(updatedItem.quantity, 10)
+
+    const report = buildUnifiedFinancialReport({
+      appointments: [
+        { id: 'a1', date: getCairoPeriodRange('today').from, servicePrice: 2000, paymentStatus: 'paid', status: 'completed' },
+      ],
+      expenses: await listExpensesServer('c-mand-2'),
+      purchases: [purchase],
+      inventoryItems: [updatedItem],
+      fromDate: getCairoPeriodRange('today').from,
+      toDate: getCairoPeriodRange('today').to,
+    })
+
+    assert.equal(report.summary.totalPurchasesValue, 1000)
+    assert.equal(report.summary.paidToSuppliersTotal, 600) // NOT 1000, NOT 1200!
+    assert.equal(report.summary.supplierPayablesDue, 400)
+    assert.equal(report.summary.totalCashOutflows, 600)
+    assert.equal(report.summary.netCashFlow, 1400)
+    assert.equal(report.summary.remainingInventoryValue, 1000)
+  } finally {
+    setErpStoreForTesting(null)
+  }
+})
+
+test('13. Mandatory Date & Legacy Test: multi-day isolation + legacy expense fallback to Cairo createdAt', () => {
+  const expenses = [
+    { id: 'e1', clinicId: 'c1', branchId: 'main', description: 'يوم 4', amount: 150, category: 'other', expenseDate: '2026-12-04', paymentMethod: 'cash', recordedBy: 'd', recordedByRole: 'doctor', recordedAt: '2026-12-04T10:00:00Z', status: 'active', editHistory: [] },
+    // Legacy expense missing expenseDate, late night Cairo time (22:30 UTC = 00:30 next day Cairo!)
+    { id: 'e2', clinicId: 'c1', branchId: 'main', description: 'سجل قديم', amount: 250, category: 'utilities', expenseDate: '', paymentMethod: 'cash', recordedBy: 'd', recordedByRole: 'doctor', recordedAt: '2026-12-04T22:30:00Z', status: 'active', editHistory: [] },
+  ]
+
+  const dec4 = buildUnifiedFinancialReport({
+    appointments: [],
+    expenses: expenses,
+    purchases: [],
+    fromDate: '2026-12-04',
+    toDate: '2026-12-04',
+  })
+  assert.equal(dec4.summary.operatingExpensesTotal, 150)
+  assert.equal(dec4.legacyAudit.missingExpenseDateCount, 1)
+
+  const decMonth = buildUnifiedFinancialReport({
+    appointments: [],
+    expenses: expenses,
+    purchases: [],
+    fromDate: '2026-12-01',
+    toDate: '2026-12-31',
+  })
+  assert.equal(decMonth.summary.operatingExpensesTotal, 400)
+})
+
+test('14. Mandatory Lab & Idempotency Test: Lab revenue once, consumption cost, duplicate idempotencyKey ignored', async () => {
+  const store = createInMemoryErpStore()
+  setErpStoreForTesting(store)
+  try {
+    const expA = await createExpenseServer({
+      clinicId: 'c-idem',
+      description: 'مصروف متكرر',
+      category: 'other',
+      amount: 200,
+      paymentMethod: 'cash',
+      expenseDate: '2026-12-04',
+      idempotencyKey: 'dup-exp-key-1',
+      recordedBy: 'doc',
+      recordedByRole: 'doctor',
+    })
+    const expB = await createExpenseServer({
+      clinicId: 'c-idem',
+      description: 'مصروف متكرر',
+      category: 'other',
+      amount: 200,
+      paymentMethod: 'cash',
+      expenseDate: '2026-12-04',
+      idempotencyKey: 'dup-exp-key-1',
+      recordedBy: 'doc',
+      recordedByRole: 'doctor',
+    })
+    assert.equal(expA.id, expB.id)
+    assert.equal((await listExpensesServer('c-idem')).length, 1)
+
+    const report = buildUnifiedFinancialReport({
+      appointments: [
+        { id: 'appt-1', date: '2026-12-04', servicePrice: 500, paymentStatus: 'paid', status: 'completed' },
+      ],
+      expenses: await listExpensesServer('c-idem'),
+      purchases: [],
+      labOrders: [
+        // Standalone lab order -> counted
+        { id: 'lab-1', clinicId: 'c-idem', orderNumber: 'L1', patientId: 'p1', patientName: 'م1', tests: [{ testId: 't1', testName: 'CBC', testCode: 'CBC', price: 300 }], totalPrice: 300, paidAmount: 300, dueAmount: 0, paymentStatus: 'paid', status: 'approved', requestedBy: 'doc', requestedAt: '2026-12-04', orderDate: '2026-12-04', suppliesConsumptionCost: 80, transitionHistory: [], createdAt: '2026-12-04', updatedAt: '2026-12-04' },
+        // Linked to appt-1 -> NOT double-counted in revenue
+        { id: 'lab-2', clinicId: 'c-idem', appointmentId: 'appt-1', orderNumber: 'L2', patientId: 'p1', patientName: 'م1', tests: [{ testId: 't2', testName: 'ESR', testCode: 'ESR', price: 100 }], totalPrice: 100, paidAmount: 100, dueAmount: 0, paymentStatus: 'paid', status: 'approved', requestedBy: 'doc', requestedAt: '2026-12-04', orderDate: '2026-12-04', suppliesConsumptionCost: 20, transitionHistory: [], createdAt: '2026-12-04', updatedAt: '2026-12-04' },
+      ],
+      fromDate: '2026-12-04',
+      toDate: '2026-12-04',
+    })
+
+    assert.equal(report.summary.clinicCollected, 500)
+    assert.equal(report.summary.labCollected, 300)
+    assert.equal(report.summary.totalCollected, 800)
+    assert.equal(report.summary.inventoryConsumptionCost, 100)
+    assert.equal(report.summary.netCashFlow, 600) // 800 - 200
+    assert.equal(report.summary.operatingProfit, 500) // 800 - 200 - 100
+  } finally {
+    setErpStoreForTesting(null)
   }
 })
