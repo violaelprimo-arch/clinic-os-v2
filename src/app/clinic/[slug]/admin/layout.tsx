@@ -538,7 +538,7 @@ export default function AdminLayout({
             }
 
             return (
-              <Link key={item.href} href={item.href} target={(item as any).target} prefetch={true}>
+              <Link key={item.href} href={item.href} target={(item as any).target} prefetch={item.id === 'appointments' || item.id === 'doctor-workspace'}>
                 <div
                   className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 cursor-pointer ${
                     isActive
@@ -669,7 +669,7 @@ export default function AdminLayout({
                 }
 
                 return (
-                  <Link key={item.href} href={item.href} target={(item as any).target} prefetch={true}>
+                  <Link key={item.href} href={item.href} target={(item as any).target} prefetch={item.id === 'appointments' || item.id === 'doctor-workspace'}>
                     <div
                       className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all ${
                         isActive
