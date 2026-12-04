@@ -38,6 +38,7 @@ mode = "smart"
 # No patient identifiers or prescription bodies should enter application logs.
 [observability]
 enabled = true
+redact_query_string = true
 
 [observability.logs]
 enabled = true
