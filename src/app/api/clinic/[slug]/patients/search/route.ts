@@ -3,6 +3,12 @@ import { collection, query, where, getDocs } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { verifySessionToken } from '@/lib/auth-crypto'
 import { getPhoneSearchVariants, normalizePhoneDigits } from '@/lib/countryPhoneHelper'
+import {
+  normalizePatientPrivacySettings,
+  normalizeSearchText,
+  redactPatientForStaff,
+} from '@/lib/clinic-erp'
+import { queryDocumentsByField } from '@/lib/server/firebase-rest'
 
 export async function GET(
   req: NextRequest,
@@ -175,17 +181,63 @@ export async function GET(
       console.warn('patient_accounts search warning:', e)
     }
 
-    const patients = Array.from(patientMap.values()).sort((a, b) => {
-      if (a.lastVisit && b.lastVisit) {
-        return new Date(b.lastVisit).getTime() - new Date(a.lastVisit).getTime()
+    const privacy = normalizePatientPrivacySettings(clinicDoc.data()?.patientPrivacy)
+    const staffRole = String(session.payload?.role || 'assistant')
+    const canSearchPhone = staffRole !== 'assistant' || privacy.showPatientPhone
+
+    // 2.5 Query clinic_patients for permanent patientCode or internal ID matching
+    const codePatients = await queryDocumentsByField('clinic_patients', 'clinicId', clinicId, 300).catch(() => [])
+    const rawQuery = (generalQuery || phoneInput).trim()
+    const qNorm = normalizeSearchText(rawQuery)
+    const qDigits = rawQuery.replace(/[^0-9]/g, '')
+
+    for (const cp of codePatients) {
+      if (cp.archived) continue
+      const cpPhoneNorm = normalizePhoneDigits(String(cp.phone || '')).replace(/[^0-9]/g, '')
+      const cpNameNorm = normalizeSearchText(String(cp.name || ''))
+      const cpCode = String(cp.patientCode || '').trim()
+
+      const matched =
+        !qNorm ||
+        (rawQuery && String(cp.id) === rawQuery) ||
+        (cpCode && (cpCode === qDigits || cpCode.includes(qDigits))) ||
+        (qNorm && cpNameNorm.includes(qNorm)) ||
+        (canSearchPhone && qDigits.length >= 4 && cpPhoneNorm.includes(qDigits))
+
+      if (matched) {
+        const key = `${cpPhoneNorm}__${String(cp.name || '').trim().toLowerCase()}`
+        if (!patientMap.has(key)) {
+          patientMap.set(key, {
+            id: cp.id,
+            patientCode: cpCode,
+            name: String(cp.name || '').trim(),
+            phone: String(cp.phone || '').trim(),
+            age: cp.age ? String(cp.age) : null,
+            gender: cp.gender || null,
+            dob: cp.birthDate || null,
+            residence: cp.residence || null,
+            lastVisit: null,
+            visitsCount: 0,
+            lastService: undefined,
+          } as any)
+        }
       }
-      return b.visitsCount - a.visitsCount
-    })
+    }
+
+    const patients = Array.from(patientMap.values())
+      .sort((a, b) => {
+        if (a.lastVisit && b.lastVisit) {
+          return new Date(b.lastVisit).getTime() - new Date(a.lastVisit).getTime()
+        }
+        return b.visitsCount - a.visitsCount
+      })
+      .map((p) => redactPatientForStaff(p, String(session.payload?.role || 'assistant'), privacy))
 
     return NextResponse.json({
       success: true,
       count: patients.length,
-      patients: patients.slice(0, 20)
+      privacyApplied: session.payload?.role === 'assistant',
+      patients: patients.slice(0, 25)
     })
   } catch (error: any) {
     console.error('Patient search API error:', error)

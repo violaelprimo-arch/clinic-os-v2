@@ -23,8 +23,10 @@ import {
   Wallet,
   Copy,
   Globe,
-  MessageSquare
+  MessageSquare,
+  FlaskConical
 } from 'lucide-react'
+import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
 import { calculatePatientLivePosition } from '@/lib/queueCalculations'
 import {
   resolveEffectiveDailyLimit,
@@ -73,6 +75,21 @@ export function BookingModal({
 
   // Price visibility setting
   const showPrices = clinic?.showPrices !== false && clinic?.hidePrices !== true
+  const labBookingEnabled = isClinicFeatureEnabled(clinic, 'labBooking')
+  const [bookingMode, setBookingMode] = useState<'choose' | 'clinic' | 'lab'>(
+    labBookingEnabled && !initialService ? 'choose' : 'clinic'
+  )
+  const [labDate, setLabDate] = useState<string>(() => getCairoDateString())
+  const [labTests, setLabTests] = useState<any[]>([])
+  const [labTestsLoading, setLabTestsLoading] = useState(false)
+  const [selectedLabTests, setSelectedLabTests] = useState<any[]>([])
+  const [labBookingSubmitting, setLabBookingSubmitting] = useState(false)
+
+  useEffect(() => {
+    if (labBookingEnabled && !initialService) {
+      setBookingMode((prev) => (prev === 'lab' ? 'lab' : 'choose'))
+    }
+  }, [labBookingEnabled, initialService])
 
   // Step 1: Branch, 2: Service, 3: Date & Queue Estimate, 4: Patient Info, 5: Payment, 6: Review
   const [step, setStep] = useState<number>(1)
@@ -189,6 +206,25 @@ export function BookingModal({
   const availableDays = useMemo(() => {
     return calendarDays.filter((d) => d.isSelectable)
   }, [calendarDays])
+
+  useEffect(() => {
+    if (!labBookingEnabled || !slug || isPreview) return
+    let alive = true
+    setLabTestsLoading(true)
+    fetch(`/api/clinic/${encodeURIComponent(slug)}/lab/book`, { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => {
+        if (!alive) return
+        setLabTests(Array.isArray(data?.tests) ? data.tests : [])
+      })
+      .catch(() => {
+        if (alive) setLabTests([])
+      })
+      .finally(() => {
+        if (alive) setLabTestsLoading(false)
+      })
+    return () => { alive = false }
+  }, [labBookingEnabled, slug, isPreview])
 
   // Real-time synchronization of daily booking counts via scoped server API
   // (Public Firestore rules forbid direct appointment collection reads).
@@ -346,6 +382,8 @@ export function BookingModal({
   const [submitting, setSubmitting] = useState<boolean>(false)
   const [bookingSuccess, setBookingSuccess] = useState<{
     appointmentId: string
+    patientCode?: string | number
+    bookingType?: 'clinic' | 'lab'
     queueNumber: number
     aheadCount: number
     effectivePosition?: number
@@ -354,6 +392,8 @@ export function BookingModal({
     branchName: string
     date: string
     paymentMethod: string
+    serviceName?: string
+    servicePrice?: number
   } | null>(null)
 
   const provisionalEntranceEstimate = useMemo(() => {
@@ -669,6 +709,8 @@ export function BookingModal({
 
       setBookingSuccess({
         appointmentId: newApptId,
+        patientCode: bookData?.patientCode || '',
+        bookingType: 'clinic',
         queueNumber: myQueueNumber,
         aheadCount: Number(bookData?.aheadCount ?? 0),
         effectivePosition: bookData?.effectivePosition,
@@ -770,6 +812,212 @@ export function BookingModal({
           )}
         </div>
 
+        {!bookingSuccess && bookingMode === 'choose' && labBookingEnabled && (
+          <div className="space-y-3 py-2" dir="rtl">
+            <p className="text-xs font-bold text-center text-slate-600 dark:text-slate-300">
+              اختر نوع الحجز المطلوب
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setBookingMode('clinic')}
+                className="p-4 rounded-2xl border-2 border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 hover:border-sky-500 transition-all text-right space-y-2 cursor-pointer"
+              >
+                <div className="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center">
+                  <Stethoscope className="w-5 h-5" />
+                </div>
+                <div className="text-sm font-black text-slate-900 dark:text-white">حجز كشف بالعيادة</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  حجز موعد كشف طبي مع الطبيب ومتابعة دور العيادة
+                </div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setBookingMode('lab')}
+                className="p-4 rounded-2xl border-2 border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/30 hover:border-teal-500 transition-all text-right space-y-2 cursor-pointer"
+              >
+                <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center">
+                  <FlaskConical className="w-5 h-5" />
+                </div>
+                <div className="text-sm font-black text-slate-900 dark:text-white">حجز تحليل بالمعمل</div>
+                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                  حجز تحاليل طبية بطابور مستقل للمعمل وإرشادات التحضير
+                </div>
+              </button>
+            </div>
+          </div>
+        )}
+
+        {!bookingSuccess && bookingMode === 'lab' && labBookingEnabled && (
+          <div className="space-y-4" dir="rtl">
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => setBookingMode('choose')}
+                className="text-xs font-bold text-slate-500 hover:text-slate-800 flex items-center gap-1 cursor-pointer"
+              >
+                <ArrowRight className="w-3.5 h-3.5" />
+                رجوع لاختيار نوع الحجز
+              </button>
+              <span className="text-xs font-black text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-full">
+                طابور المعمل المستقل
+              </span>
+            </div>
+
+            <div className="space-y-2">
+              <label className="text-xs font-black text-slate-800 dark:text-slate-200 block">
+                اختر التحاليل المطلوبة
+              </label>
+              {labTestsLoading ? (
+                <div className="p-4 text-center text-xs text-slate-500">جاري تحميل قائمة التحاليل...</div>
+              ) : labTests.length === 0 ? (
+                <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 text-center">
+                  يمكنك إرسال حجز المعمل وسيتم تحديد التحاليل عند الاستقبال.
+                </div>
+              ) : (
+                <div className="max-h-44 overflow-y-auto space-y-1.5 pr-1">
+                  {labTests.map((t) => {
+                    const checked = selectedLabTests.some((x) => x.id === t.id)
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() =>
+                          setSelectedLabTests((prev) =>
+                            checked ? prev.filter((x) => x.id !== t.id) : [...prev, t]
+                          )
+                        }
+                        className={`w-full p-2.5 rounded-xl border text-right flex items-center justify-between transition cursor-pointer ${
+                          checked
+                            ? 'border-teal-500 bg-teal-50/80 dark:bg-teal-950/30'
+                            : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800'
+                        }`}
+                      >
+                        <div>
+                          <div className="text-xs font-bold text-slate-900 dark:text-white">{t.name}</div>
+                          {t.prepInstructions && (
+                            <div className="text-[10px] text-amber-700 dark:text-amber-400">
+                              تحضير: {t.prepInstructions}
+                            </div>
+                          )}
+                        </div>
+                        {showPrices && (
+                          <span className="text-xs font-black text-teal-700 dark:text-teal-300">
+                            {Number(t.price || 0)} ج.م
+                          </span>
+                        )}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">اسم المريض</label>
+                <input
+                  type="text"
+                  value={patientName}
+                  onChange={(e) => setPatientName(e.target.value)}
+                  placeholder="الاسم الثلاثي"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">رقم الهاتف</label>
+                <input
+                  type="tel"
+                  value={patientPhone}
+                  onChange={(e) => setPatientPhone(e.target.value)}
+                  placeholder="01xxxxxxxxx"
+                  className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">التاريخ (بتوقيت القاهرة)</label>
+              <input
+                type="date"
+                value={labDate}
+                min={getCairoDateString()}
+                onChange={(e) => setLabDate(e.target.value || getCairoDateString())}
+                className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
+              />
+            </div>
+
+            <button
+              type="button"
+              disabled={labBookingSubmitting || !patientName.trim() || !patientPhone.trim()}
+              onClick={async () => {
+                const chosenDate = labDate || getCairoDateString()
+                if (isPreview) {
+                  setBookingSuccess({
+                    appointmentId: 'preview-lab',
+                    patientCode: 10001,
+                    bookingType: 'lab',
+                    queueNumber: 1,
+                    aheadCount: 0,
+                    branchName: selectedBranch?.name || 'الفرع الرئيسي',
+                    date: chosenDate,
+                    paymentMethod: 'cash',
+                    serviceName: selectedLabTests.map((t) => t.name).join(' + ') || 'تحليل معملي',
+                    servicePrice: selectedLabTests.reduce((s, t) => s + Number(t.price || 0), 0),
+                  })
+                  return
+                }
+                setLabBookingSubmitting(true)
+                try {
+                  const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab/book`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      patientName: patientName.trim(),
+                      patientPhone: patientPhone.trim(),
+                      branchId: selectedBranch?.id || 'main',
+                      branchName: selectedBranch?.name || 'الفرع الرئيسي',
+                      date: chosenDate,
+                      tests: selectedLabTests.map((t) => ({
+                        testId: t.id,
+                        testName: t.name,
+                        testCode: t.code || 'LAB',
+                        price: Number(t.price || 0),
+                      })),
+                    }),
+                  })
+                  const data = await res.json().catch(() => ({}))
+                  if (!res.ok || !data?.success) {
+                    throw new Error(data?.error || 'تعذر إتمام حجز المعمل')
+                  }
+                  toast.success(`تم تأكيد حجز المعمل بنجاح! رقم دورك: #${data.labQueueNumber}`)
+                  setBookingSuccess({
+                    appointmentId: data.order?.id || 'lab',
+                    patientCode: data.patientCode || '',
+                    bookingType: 'lab',
+                    queueNumber: Number(data.labQueueNumber || 1),
+                    aheadCount: 0,
+                    branchName: selectedBranch?.name || 'الفرع الرئيسي',
+                    date: data.orderDate || chosenDate,
+                    paymentMethod: 'cash',
+                    serviceName: selectedLabTests.map((t) => t.name).join(' + ') || 'تحليل معملي',
+                    servicePrice: selectedLabTests.reduce((s, t) => s + Number(t.price || 0), 0),
+                  })
+                } catch (err: any) {
+                  toast.error(err?.message || 'حدث خطأ أثناء حجز المعمل')
+                } finally {
+                  setLabBookingSubmitting(false)
+                }
+              }}
+              className="w-full h-11 rounded-2xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-black text-sm shadow-lg shadow-teal-600/20 cursor-pointer"
+            >
+              {labBookingSubmitting ? 'جاري تأكيد حجز المعمل...' : 'تأكيد حجز المعمل'}
+            </button>
+          </div>
+        )}
+
+        {(bookingMode === 'clinic' || bookingSuccess) && (
+        <>
         {/* 6-Step Stepper */}
         <div className="flex items-center justify-between relative px-1">
           <div className="absolute top-4 left-6 right-6 h-0.5 bg-slate-200 dark:bg-slate-700 -z-0" />
@@ -816,6 +1064,16 @@ export function BookingModal({
             </div>
 
             <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/80 border border-emerald-100 dark:border-emerald-800/60 space-y-2">
+              <div className="flex items-center justify-center gap-2 flex-wrap">
+                <span className="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[11px] font-bold">
+                  نوع الحجز: {bookingSuccess.bookingType === 'lab' ? 'معمل تحاليل' : 'كشف بالعيادة'}
+                </span>
+                {bookingSuccess.patientCode && clinic?.showPatientCodeInBooking !== false && (
+                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black font-mono">
+                    كود المريض: {bookingSuccess.patientCode}
+                  </span>
+                )}
+              </div>
               <div className="text-xs font-bold text-slate-500">رقم دورك المعتمد</div>
               <div className="text-4xl font-black text-sky-600 dark:text-sky-400 font-mono">
                 #{bookingSuccess.queueNumber}
@@ -1516,13 +1774,15 @@ export function BookingModal({
               </button>
               <button
                 type="button"
-                onClick={() => (step > 1 ? setStep(step - 1) : onClose())}
+                onClick={() => (step > 1 ? setStep(step - 1) : labBookingEnabled ? setBookingMode('choose') : onClose())}
                 className="py-3.5 px-6 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
               >
                 السابق
               </button>
             </div>
           </div>
+        )}
+        </>
         )}
       </div>
     </div>

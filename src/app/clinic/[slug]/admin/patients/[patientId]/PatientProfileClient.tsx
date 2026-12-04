@@ -25,6 +25,8 @@ import { InvoiceView, type InvoiceData } from '@/components/clinic/InvoiceView'
 import { useLanguage } from '@/context/LanguageContext'
 import { useClinicReadOnly } from '@/context/ClinicAccessContext'
 import { getPhoneSearchVariants } from '@/lib/countryPhoneHelper'
+import { PatientLabResultsSection } from '@/components/clinic/PatientLabResultsSection'
+import { normalizePatientPrivacySettings } from '@/lib/clinic-erp'
 
 const A4Prescription = dynamic(
   () => import('@/components/clinic/A4Prescription').then(mod => mod.A4Prescription),
@@ -135,6 +137,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
   const [appointments, setAppointments] = useState<any[]>([])
   const [patientData, setPatientData] = useState<any>({ name: 'جاري التحميل...', age: '', dob: '' })
   const [loading, setLoading] = useState(true)
+  const [privacyBlocked, setPrivacyBlocked] = useState(false)
   const [expandedVisitId, setExpandedVisitId] = useState<string | null>(null)
   const [editingDiagnosisFor, setEditingDiagnosisFor] = useState<string | null>(null)
   const [tempDiagnosis, setTempDiagnosis] = useState('')
@@ -229,11 +232,19 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
         if (cancelled) return
         setClinic(cData)
 
+        const staffRole = typeof window !== 'undefined' ? (localStorage.getItem('clinic_role') || 'doctor') : 'doctor'
+        const privacy = normalizePatientPrivacySettings(cData?.patientPrivacy)
+        if (staffRole === 'assistant' && !privacy.allowOpenMedicalFile) {
+          setPrivacyBlocked(true)
+          setLoading(false)
+          return
+        }
+
         let resolvedPhone = rawDecodedId
         let resolvedName = targetNameParam
         let specificAppointment: any = null
 
-        // Support opening by appointmentId directly or resolving family member
+        // Support opening by appointmentId, internal clinic_patients ID, or patientCode directly
         const candidateApptId = appointmentIdParam || (rawDecodedId && !rawDecodedId.startsWith('+') && !/^\d{8,15}$/.test(rawDecodedId) ? rawDecodedId : null)
 
         if (candidateApptId) {
@@ -243,6 +254,18 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
               specificAppointment = { id: aSnap.id, ...aSnap.data() }
               if (specificAppointment.phone) resolvedPhone = specificAppointment.phone
               if (specificAppointment.patientName) resolvedName = specificAppointment.patientName
+            } else {
+              // Try resolving internal patient ID or patientCode via patients/search API
+              const searchRes = await fetch(`/api/clinic/${encodeURIComponent(slug)}/patients/search?q=${encodeURIComponent(candidateApptId)}`, {
+                cache: 'no-store',
+                credentials: 'same-origin',
+              })
+              const searchData = await searchRes.json().catch(() => ({}))
+              const match = Array.isArray(searchData?.patients) ? searchData.patients[0] : null
+              if (match?.phone && !match.phoneHidden) {
+                resolvedPhone = match.phone
+                if (match.name && !match.nameHidden) resolvedName = match.name
+              }
             }
           } catch (e) {
             console.error('Error fetching specific appointment:', e)
@@ -370,6 +393,20 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
   }
 
   if (loading) return <div className="p-8 text-center text-muted-foreground font-bold" dir={dir}>جاري تحميل الملف الطبي...</div>
+
+  if (privacyBlocked) {
+    return (
+      <div className="max-w-xl mx-auto my-12 p-8 rounded-3xl border border-amber-200 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-800 text-center space-y-4" dir={dir}>
+        <h2 className="text-xl font-black text-amber-900 dark:text-amber-200">تم تقييد الوصول إلى الملف الطبي</h2>
+        <p className="text-xs font-bold text-amber-700 dark:text-amber-300">
+          إعدادات خصوصية العيادة تمنع عرض الملف الطبي للمساعدين. يرجى مراجعة الطبيب المسؤول.
+        </p>
+        <Link href={`/clinic/${slug}/admin/patients`}>
+          <Button variant="outline" className="rounded-xl font-bold">العودة إلى سجل المرضى</Button>
+        </Link>
+      </div>
+    )
+  }
 
   return (
     <div className="max-w-5xl mx-auto space-y-6 print:hidden" dir={dir}>
@@ -862,6 +899,13 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
           </div>
         )}
       </div>
+
+      {/* Lab Orders & Results Section */}
+      <PatientLabResultsSection
+        slug={slug}
+        patientPhone={phone}
+        patientName={patientData?.name}
+      />
 
       {/* Quick Modal: Complete / Edit Patient Residence */}
       <Dialog open={!isReadOnly && isEditResidenceOpen} onOpenChange={setIsEditResidenceOpen}>

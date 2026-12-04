@@ -17,22 +17,17 @@ import {
   MessageSquare,
   Crown,
   Tv,
-  BarChart3
+  BarChart3,
+  Package,
+  FlaskConical,
+  Wallet,
+  EyeOff,
+  Hash
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-
-export type FeatureKey =
-  | 'finance'
-  | 'drugs'
-  | 'prescriptions'
-  | 'customTemplate'
-  | 'branding'
-  | 'patientAlerts'
-  | 'ai'
-  | 'branches'
-  | 'onlineBooking'
-  | 'tvScreen'
-  | 'analytics'
+import { type FeatureKey, isClinicFeatureEnabled } from '@/lib/feature-flags'
+export type { FeatureKey }
+export { isClinicFeatureEnabled }
 
 export interface FeatureMetadata {
   key: FeatureKey
@@ -51,6 +46,70 @@ export const SYSTEM_FEATURES: Record<FeatureKey, FeatureMetadata> = {
     description: 'تسجيل وحساب الإيرادات والمصروفات اليومية والشهرية، تقارير الأرباح، وتصدير إكسيل المالي.',
     category: 'management',
     icon: Receipt
+  },
+  expenses: {
+    key: 'expenses',
+    label: 'نظام تسجيل وإدارة المصروفات',
+    shortLabel: 'المصروفات',
+    description: 'تسجيل المصروفات التشغيلية للعيادة والمعمل وربطها بالتقارير المالية وصافي التدفق النقدي.',
+    category: 'management',
+    icon: Wallet
+  },
+  inventory: {
+    key: 'inventory',
+    label: 'نظام مخزون العيادة والمستلزمات',
+    shortLabel: 'المخزون',
+    description: 'متابعة أرصدة المستلزمات الطبية، التنبيهات، الصلاحية، والاستهلاك المعملي.',
+    category: 'management',
+    icon: Package
+  },
+  purchases: {
+    key: 'purchases',
+    label: 'نظام المشتريات والموردين',
+    shortLabel: 'المشتريات',
+    description: 'تسجيل فواتير الشراء مع الإكمال التلقائي الذكي وربطها بالمخزون والمصروفات.',
+    category: 'management',
+    icon: Package
+  },
+  lab: {
+    key: 'lab',
+    label: 'نظام المعمل الطبي والتحاليل',
+    shortLabel: 'المعمل الطبي',
+    description: 'إدارة التحاليل، الطلبات، العينات، النتائج، والتقارير المعملية والربط بالروشتة.',
+    category: 'clinical',
+    icon: FlaskConical
+  },
+  labBooking: {
+    key: 'labBooking',
+    label: 'تفعيل حجز المعمل للمريض أونلاين',
+    shortLabel: 'حجز المعمل',
+    description: 'إتاحة اختيار حجز تحليل معمل للمريض مع طابور مستقل عن طابور الكشف.',
+    category: 'marketing',
+    icon: FlaskConical
+  },
+  dualTvScreen: {
+    key: 'dualTvScreen',
+    label: 'شاشة النداء المزدوجة (العيادة + المعمل)',
+    shortLabel: 'شاشة نداء مزدوجة',
+    description: 'عرض شاشة انتظار مزدوجة بتصميم أزرق للعيادة وأخضر للمعمل مع نداء صوتي متسلسل.',
+    category: 'management',
+    icon: Tv
+  },
+  patientPrivacyControls: {
+    key: 'patientPrivacyControls',
+    label: 'صلاحيات إخفاء بيانات المرضى للمساعدين',
+    shortLabel: 'خصوصية المرضى',
+    description: 'التحكم في إخفاء الاسم والهاتف والسجل الطبي عن المساعدين وحصره على المصرح لهم.',
+    category: 'management',
+    icon: EyeOff
+  },
+  showPatientCodeInBooking: {
+    key: 'showPatientCodeInBooking',
+    label: 'إظهار كود المريض الدائم في تأكيد الحجز',
+    shortLabel: 'كود المريض',
+    description: 'عرض الكود الرقمي الدائم للمريض بجانب رقم الدور عند إتمام الحجز.',
+    category: 'marketing',
+    icon: Hash
   },
   drugs: {
     key: 'drugs',
@@ -132,206 +191,6 @@ export const SYSTEM_FEATURES: Record<FeatureKey, FeatureMetadata> = {
     category: 'management',
     icon: BarChart3
   }
-}
-
-/**
- * Determine if a specific feature is enabled for a clinic.
- * Priority & Strict Rules:
- * 1. Global / Owner hard locks (e.g. aiLockedByOwner).
- * 2. If feature is disabled in the active package, it is strictly FALSE and completely hidden.
- * 3. If feature is explicitly disabled in clinic overrides, it is FALSE.
- * 4. Package permissions take precedence to ensure anything turned off in the package disappears completely.
- */
-export function isClinicFeatureEnabled(
-  clinic: any,
-  feature: FeatureKey,
-  clinicPackage?: any
-): boolean {
-  if (!clinic) return false
-
-  // 1. Direct Owner Hard Locks
-  if (feature === 'ai' && clinic.aiLockedByOwner === true) {
-    return false
-  }
-  if (feature === 'tvScreen' && (clinic.tvLockedByOwner === true || clinic.allowTvScreen === false)) {
-    return false
-  }
-
-  // Direct tab visibility lock via hiddenTabs
-  if (clinic.hiddenTabs && Array.isArray(clinic.hiddenTabs) && clinic.hiddenTabs.includes(feature)) {
-    return false
-  }
-
-  // 2. Identify active package (passed directly, or attached to clinic, or via packagePermissions)
-  const pkg = clinicPackage || clinic.activePackage || clinic.packageData || null
-  const perms = pkg || clinic.packagePermissions || null
-
-  // 3. Strict Package-Level Disabling (If closed in the package, it is completely OFF)
-  if (perms) {
-    switch (feature) {
-      case 'ai':
-        if (perms.allowAi === false) return false
-        break
-      case 'branches':
-        if (perms.allowBranches === false || (perms.maxBranches !== undefined && Number(perms.maxBranches) <= 1)) return false
-        break
-      case 'finance':
-        if (perms.allowFinance === false) return false
-        break
-      case 'drugs':
-        if (perms.allowDrugs === false) return false
-        break
-      case 'prescriptions':
-        if (perms.allowPrescriptions === false) return false
-        break
-      case 'customTemplate':
-        if (perms.allowCustomTemplate === false) return false
-        break
-      case 'branding':
-        if (perms.allowBranding === false) return false
-        break
-      case 'patientAlerts':
-        if (perms.allowPatientAlerts === false) return false
-        break
-      case 'onlineBooking':
-        if (perms.allowOnlineBooking === false) return false
-        break
-      case 'tvScreen':
-        if (perms.allowTvScreen === false) return false
-        break
-      case 'analytics':
-        if (perms.allowAnalytics === false) return false
-        break
-    }
-  }
-
-  // 4. Direct explicit clinic overrides
-  switch (feature) {
-    case 'finance':
-      if (clinic.allowFinance === false) return false
-      break
-    case 'drugs':
-      if (clinic.allowDrugs === false) return false
-      break
-    case 'prescriptions':
-      if (clinic.allowPrescriptions === false) return false
-      break
-    case 'customTemplate':
-      if (clinic.allowCustomTemplate === false) return false
-      break
-    case 'branding':
-      if (clinic.allowDoctorEditBranding === false) return false
-      break
-    case 'patientAlerts':
-      if (clinic.allowPatientAlerts === false) return false
-      break
-    case 'ai':
-      if (clinic.aiEnabled === false) return false
-      break
-    case 'branches':
-      if (clinic.branchesEnabled === false) return false
-      break
-    case 'onlineBooking':
-      if (clinic.allowOnlineBooking === false) return false
-      break
-    case 'tvScreen':
-      if (clinic.allowTvScreen === false || clinic.tvLockedByOwner === true) return false
-      break
-    case 'analytics':
-      if (clinic.allowAnalytics === false) return false
-      break
-  }
-
-  // 5. If package explicitly enables it, return true
-  if (perms) {
-    switch (feature) {
-      case 'finance':
-        if (perms.allowFinance === true) return true
-        break
-      case 'drugs':
-        if (perms.allowDrugs === true) return true
-        break
-      case 'prescriptions':
-        if (perms.allowPrescriptions === true) return true
-        break
-      case 'customTemplate':
-        if (perms.allowCustomTemplate === true) return true
-        break
-      case 'branding':
-        if (perms.allowBranding === true) return true
-        break
-      case 'patientAlerts':
-        if (perms.allowPatientAlerts === true) return true
-        break
-      case 'ai':
-        if (perms.allowAi === true) return true
-        break
-      case 'branches':
-        if (perms.allowBranches === true && Number(perms.maxBranches || 2) > 1) return true
-        break
-      case 'onlineBooking':
-        if (perms.allowOnlineBooking === true) return true
-        break
-      case 'tvScreen':
-        if (perms.allowTvScreen === true) return true
-        break
-      case 'analytics':
-        if (perms.allowAnalytics === true) return true
-        break
-    }
-  }
-
-  // 6. Direct clinic positive overrides
-  switch (feature) {
-    case 'finance':
-      if (clinic.allowFinance !== undefined) return Boolean(clinic.allowFinance)
-      break
-    case 'drugs':
-      if (clinic.allowDrugs !== undefined) return Boolean(clinic.allowDrugs)
-      break
-    case 'prescriptions':
-      if (clinic.allowPrescriptions !== undefined) return Boolean(clinic.allowPrescriptions)
-      break
-    case 'analytics':
-      if (clinic.allowAnalytics !== undefined) return Boolean(clinic.allowAnalytics)
-      break
-      break
-    case 'customTemplate':
-      if (clinic.allowCustomTemplate !== undefined) return Boolean(clinic.allowCustomTemplate)
-      break
-    case 'branding':
-      if (clinic.allowDoctorEditBranding !== undefined) return Boolean(clinic.allowDoctorEditBranding)
-      break
-    case 'patientAlerts':
-      if (clinic.allowPatientAlerts !== undefined) return Boolean(clinic.allowPatientAlerts)
-      break
-    case 'ai':
-      if (clinic.aiEnabled !== undefined) return Boolean(clinic.aiEnabled)
-      break
-    case 'branches':
-      if (clinic.branchesEnabled !== undefined) return Boolean(clinic.branchesEnabled)
-      break
-    case 'onlineBooking':
-      if (clinic.allowOnlineBooking !== undefined) return Boolean(clinic.allowOnlineBooking)
-      break
-    case 'tvScreen':
-      if (clinic.allowTvScreen !== undefined) return Boolean(clinic.allowTvScreen) && !clinic.tvLockedByOwner
-      break
-  }
-
-  // 7. Fallback defaults based on package tier name if no package document exists
-  const pkgName = String(clinic.packageName || '').toLowerCase()
-  const isBasic = pkgName.includes('أساس') || pkgName.includes('basic')
-
-  if (isBasic) {
-    if (feature === 'customTemplate') return false
-    if (feature === 'branches') return false
-    if (feature === 'finance') return false
-    if (feature === 'patientAlerts') return false
-    if (feature === 'ai') return false
-  }
-
-  return true
 }
 
 /**

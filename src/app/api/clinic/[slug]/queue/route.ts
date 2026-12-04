@@ -16,6 +16,7 @@ import {
 import { calculatePatientLivePosition, sortQueue } from '@/lib/queueCalculations'
 import { getPhoneSearchVariants, normalizeTrackingPhone } from '@/lib/countryPhoneHelper'
 import { computeQueueWatermark } from '@/lib/queueSync'
+import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 
 export const dynamic = 'force-dynamic'
 
@@ -337,6 +338,37 @@ export async function GET(
       snapshotStartedAt
     )
 
+    let labQueue: any = null
+    if (tvOnly && clinicData && isClinicFeatureEnabled(clinicData, 'dualTvScreen')) {
+      const labOrders = await queryDocumentsByField('clinic_lab_orders', 'clinicId', clinicId, 200).catch(() => [])
+      const todayLabOrders = labOrders
+        .filter((o: any) => o && o.orderDate === todayStr && o.status !== 'cancelled' && o.status !== 'approved' && o.status !== 'delivered')
+        .filter((o: any) => !branchId || branchId === 'all' || o.branchId === branchId)
+        .sort((a: any, b: any) => Number(a.labQueueNumber || 9999) - Number(b.labQueueNumber || 9999))
+      const currentLab = todayLabOrders.find((o: any) => o.status === 'sample_collected' || o.status === 'in_progress') || null
+      const waitingLab = todayLabOrders.filter((o: any) => o.status === 'pending' || o.status === 'requested')
+      labQueue = {
+        currentLabOrder: currentLab
+          ? {
+              id: currentLab.id,
+              labQueueNumber: currentLab.labQueueNumber || currentLab.orderNumber,
+              patientName: currentLab.patientName,
+              patientCode: currentLab.patientCode,
+              status: currentLab.status,
+              calledAt: currentLab.updatedAt || currentLab.createdAt,
+            }
+          : null,
+        nextWaitingLabOrders: waitingLab.slice(0, 6).map((o: any) => ({
+          id: o.id,
+          labQueueNumber: o.labQueueNumber || o.orderNumber,
+          patientName: o.patientName,
+          patientCode: o.patientCode,
+          status: o.status,
+        })),
+        totalWaitingLab: waitingLab.length,
+      }
+    }
+
     return NextResponse.json({
       success: true,
       serverTime: new Date().toISOString(),
@@ -346,6 +378,7 @@ export async function GET(
       waitMinutes,
       totalWaiting: waitingAppts.length,
       isExamining: Boolean(inProgressAppt),
+      labQueue,
       clinic: clinicData ? {
         id: clinicId,
         name: clinicData.clinicName || clinicData.name,

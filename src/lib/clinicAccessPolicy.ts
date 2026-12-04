@@ -62,7 +62,13 @@ export const OWNER_CONTROLLED_SECTIONS = [
   { id: 'settings.queue.capacity', label: 'مدد الكشف والحد الأقصى للحجوزات' },
   { id: 'settings.services.catalog', label: 'كتالوج الخدمات' },
   { id: 'settings.payment.methods', label: 'طرق الدفع والتحويل' },
-  { id: 'settings.staff.permissions', label: 'صلاحيات المساعدين' }
+  { id: 'settings.staff.permissions', label: 'صلاحيات المساعدين' },
+  { id: 'settings.patient_privacy', label: 'خصوصية بيانات المرضى للمساعدين' },
+  { id: 'erp.inventory', label: 'المخزون والمشتريات' },
+  { id: 'erp.expenses', label: 'المصروفات' },
+  { id: 'erp.lab', label: 'نظام المعمل الطبي' },
+  { id: 'erp.lab_booking', label: 'حجز المعمل للمرضى' },
+  { id: 'erp.dual_tv', label: 'شاشة النداء المزدوجة' }
 ] as const
 
 export function isOwnerSectionVisible(source: unknown, sectionId: string): boolean {

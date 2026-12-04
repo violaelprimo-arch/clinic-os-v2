@@ -42,6 +42,7 @@ import { FinancialAnalysisCard, FinancialAnalysisData } from '@/components/clini
 import { BranchComparisonCard, BranchComparisonItem } from '@/components/clinic/analytics/BranchComparisonCard'
 import { DataCompletenessCard } from '@/components/clinic/analytics/DataCompletenessCard'
 import { exportAnalyticsToExcel, printAnalyticsReport } from '@/lib/analyticsExportHelper'
+import type { UnifiedFinancialReport } from '@/lib/financial-reporting'
 
 export default function AnalyticsClient({ slug }: { slug: string }) {
   const { t, language, isRtl, dir } = useLanguage()
@@ -64,6 +65,7 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
   // Data Loading State
   const [rawAppointments, setRawAppointments] = useState<any[]>([])
   const [rawPrescriptions, setRawPrescriptions] = useState<any[]>([])
+  const [unifiedFinanceReport, setUnifiedFinanceReport] = useState<UnifiedFinancialReport | null>(null)
   const [isLoadingData, setIsLoadingData] = useState(true)
   const [lastUpdated, setLastUpdated] = useState<string>('')
   const [heatmapMode, setHeatmapMode] = useState<'booked' | 'actual'>('booked')
@@ -154,6 +156,31 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
     }
     fetchClinic()
   }, [slug])
+
+  // 2.5 Fetch Unified Financial Report (Single Source of Truth matching /admin/finance)
+  useEffect(() => {
+    if (!slug || !canViewFinance) {
+      return
+    }
+    let cancelled = false
+    const params = new URLSearchParams()
+    if (dateRange.from) params.set('from', dateRange.from)
+    if (dateRange.to) params.set('to', dateRange.to)
+    if (selectedBranchId && selectedBranchId !== 'all') params.set('branchId', selectedBranchId)
+
+    fetch(`/api/clinic/${encodeURIComponent(slug)}/finance?${params.toString()}`, {
+      cache: 'no-store',
+      credentials: 'same-origin',
+    })
+      .then((res) => res.json())
+      .then((data) => {
+        if (!cancelled && data?.success && data?.report) {
+          setUnifiedFinanceReport(data.report)
+        }
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [slug, canViewFinance, dateRange.from, dateRange.to, selectedBranchId])
 
   // 2. Real-time Subscription to Appointments & Prescriptions for this Clinic
   useEffect(() => {
@@ -483,25 +510,26 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
       }
     })
 
-    const net = totalConf - totalRef
-    const recordedExp = Number(clinic?.monthlyExpenses || 0)
+    const uSummary = unifiedFinanceReport?.summary
+    const net = uSummary ? Number((uSummary.totalCollected - uSummary.totalRefunded).toFixed(2)) : (totalConf - totalRef)
+    const recordedExp = uSummary ? uSummary.totalCashOutflows : 0
 
     const finData: FinancialAnalysisData = {
-      confirmedCollections: totalConf,
-      uncollectedDue: uncollected,
-      refunds: totalRef,
+      confirmedCollections: uSummary ? uSummary.totalCollected : totalConf,
+      uncollectedDue: uSummary ? uSummary.receivablesDue : uncollected,
+      refunds: uSummary ? uSummary.totalRefunded : totalRef,
       recordedExpenses: recordedExp,
       netCollections: net,
-      operatingSurplus: net - recordedExp
+      operatingSurplus: uSummary ? uSummary.netCashFlow : (net - recordedExp),
     }
 
     return {
       paymentMethods: items,
       financialSummary: finData,
-      totalConfirmedAmount: totalConf,
+      totalConfirmedAmount: uSummary ? uSummary.totalCollected : totalConf,
       totalConfirmedCount: totalConfCount
     }
-  }, [currentPeriodAppts, uniquePatientsList, clinic?.monthlyExpenses])
+  }, [currentPeriodAppts, uniquePatientsList, unifiedFinanceReport])
 
   // Previous Period Financials
   const prevNetCollections = useMemo(() => {
@@ -953,6 +981,94 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
           language={language}
         />
       </div>
+
+      {/* 6.5 Unified Financial Trends: Expenses, Purchases, Lab vs Clinic, Branch Financials */}
+      {canViewFinance && unifiedFinanceReport && (
+        <div className="ios-glass-card p-6 rounded-3xl border border-border/80 shadow-sm space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border/80">
+            <div>
+              <h3 className="font-black text-sm text-foreground">
+                التدفقات المالية الموحدة عبر الزمن (مطابقة لتقرير المالية)
+              </h3>
+              <p className="text-[11px] text-muted-foreground">
+                الإيرادات، المقبوضات، المصروفات التشغيلية، مدفوعات المشتريات، المعمل مقابل العيادة، ومقارنة الفروع
+              </p>
+            </div>
+            <span className="text-xs font-black px-3 py-1 rounded-full bg-primary/10 text-primary">
+              صافي الحركة النقدية: {unifiedFinanceReport.summary.netCashFlow.toLocaleString('ar-EG')} ج.م
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            <div className="p-4 rounded-2xl bg-secondary/40 border border-border/60 space-y-2">
+              <div className="font-black text-foreground">العيادة مقابل المعمل</div>
+              <div className="flex justify-between"><span>إيراد العيادة:</span><strong className="font-mono">{unifiedFinanceReport.departmentComparison.clinicRevenue.toLocaleString('ar-EG')} ج.م</strong></div>
+              <div className="flex justify-between"><span>تحصيل العيادة:</span><strong className="font-mono text-emerald-600">{unifiedFinanceReport.departmentComparison.clinicCollected.toLocaleString('ar-EG')} ج.م</strong></div>
+              <div className="flex justify-between"><span>إيراد المعمل:</span><strong className="font-mono">{unifiedFinanceReport.departmentComparison.labRevenue.toLocaleString('ar-EG')} ج.م</strong></div>
+              <div className="flex justify-between"><span>تحصيل المعمل:</span><strong className="font-mono text-teal-600">{unifiedFinanceReport.departmentComparison.labCollected.toLocaleString('ar-EG')} ج.م</strong></div>
+            </div>
+
+            <div className="p-4 rounded-2xl bg-secondary/40 border border-border/60 space-y-2">
+              <div className="font-black text-foreground">توزيع المصروفات حسب التصنيف</div>
+              {unifiedFinanceReport.expensesByCategory.length === 0 ? (
+                <p className="text-muted-foreground">لا توجد مصروفات في هذه الفترة.</p>
+              ) : (
+                unifiedFinanceReport.expensesByCategory.slice(0, 5).map((cat) => (
+                  <div key={cat.category} className="flex justify-between">
+                    <span>{cat.category} ({cat.count})</span>
+                    <strong className="font-mono">{cat.amount.toLocaleString('ar-EG')} ج.م</strong>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <div className="p-4 rounded-2xl bg-secondary/40 border border-border/60 space-y-2">
+              <div className="font-black text-foreground">أعلى مصادر الإيرادات</div>
+              {unifiedFinanceReport.topRevenueSources.length === 0 ? (
+                <p className="text-muted-foreground">لا توجد إيرادات مسجلة في هذه الفترة.</p>
+              ) : (
+                unifiedFinanceReport.topRevenueSources.slice(0, 5).map((src) => (
+                  <div key={`${src.source}_${src.name}`} className="flex justify-between">
+                    <span className="truncate max-w-[160px]">{src.name}</span>
+                    <strong className="font-mono">{src.total.toLocaleString('ar-EG')} ج.م</strong>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+
+          {unifiedFinanceReport.timeline.length > 0 && (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-right">
+                <thead className="bg-secondary/60 text-muted-foreground">
+                  <tr>
+                    <th className="p-2">التاريخ</th>
+                    <th className="p-2">الإيرادات</th>
+                    <th className="p-2">المقبوضات</th>
+                    <th className="p-2">المصروفات التشغيلية</th>
+                    <th className="p-2">مدفوعات المشتريات</th>
+                    <th className="p-2">صافي الحركة النقدية</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {unifiedFinanceReport.timeline.slice(-14).map((pt) => (
+                    <tr key={pt.key}>
+                      <td className="p-2 font-mono font-bold">{pt.date}</td>
+                      <td className="p-2 font-mono">{pt.revenue.toLocaleString('ar-EG')}</td>
+                      <td className="p-2 font-mono text-emerald-600 font-bold">{pt.collected.toLocaleString('ar-EG')}</td>
+                      <td className="p-2 font-mono text-amber-600">{pt.operatingExpenses.toLocaleString('ar-EG')}</td>
+                      <td className="p-2 font-mono text-rose-600">{pt.purchasePayments.toLocaleString('ar-EG')}</td>
+                      <td className={`p-2 font-mono font-black ${pt.netCashFlow >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
+                        {pt.netCashFlow.toLocaleString('ar-EG')} ج.م
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* 7. New vs. Returning Patients & Attendance/No-Show Grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
