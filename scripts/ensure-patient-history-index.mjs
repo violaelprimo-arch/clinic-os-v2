@@ -23,6 +23,7 @@ if (!credential) throw new Error('Firebase admin credential unavailable')
 
 const { access_token: token } = await credential.getAccessToken()
 const endpoint = `https://firestore.googleapis.com/v1/projects/${project}/databases/(default)/collectionGroups/appointments/indexes`
+const listEndpoint = endpoint.replace('/collectionGroups/appointments/', '/collectionGroups/-/')
 const headers = { Authorization: `Bearer ${token}`, Accept: 'application/json' }
 
 async function request(url, options = {}) {
@@ -43,8 +44,7 @@ async function listIndexes() {
   const indexes = []
   let pageToken = ''
   do {
-    const url = new URL(endpoint)
-    url.searchParams.set('pageSize', '100')
+    const url = new URL(listEndpoint)
     if (pageToken) url.searchParams.set('pageToken', pageToken)
     const response = await request(url.toString())
     indexes.push(...(response.indexes ?? []))
@@ -55,7 +55,9 @@ async function listIndexes() {
 
 function matches(index) {
   const fields = (index.fields ?? []).filter(field => field.fieldPath !== '__name__')
-  return index.queryScope === 'COLLECTION' &&
+  return typeof index.name === 'string' &&
+    index.name.startsWith(`projects/${project}/databases/(default)/collectionGroups/appointments/indexes/`) &&
+    index.queryScope === 'COLLECTION' &&
     fields.length === 2 &&
     fields[0].fieldPath === 'clinic_id' &&
     fields[0].order === 'ASCENDING' &&
