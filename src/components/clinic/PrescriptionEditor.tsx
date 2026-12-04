@@ -399,7 +399,10 @@ export function PrescriptionEditor({
   const [clinicId, setClinicId] = useState<string | null>(null)
   const [clinic, setClinic] = useState<any>(null)
   const branches = usePrescriptionBranches(slug)
-  const rxClinic = { ...clinic, ...prescriptionClinicDetails(clinic, branches ?? clinic?.branches, selectedBranchId || clinic?.branchId, selectedBranchName || clinic?.branchName) }
+  const rxClinic = useMemo(() => ({
+    ...clinic,
+    ...prescriptionClinicDetails(clinic, branches ?? clinic?.branches, selectedBranchId || clinic?.branchId, selectedBranchName || clinic?.branchName),
+  }), [clinic, branches, selectedBranchId, selectedBranchName])
 
   const [templateMode, setTemplateMode] = useState<'standard' | 'custom'>('standard')
   const [pageSize, setPageSize] = useState<'a4' | 'a5'>('a4')
@@ -452,10 +455,11 @@ export function PrescriptionEditor({
       const observer = new ResizeObserver((entries) => {
         for (const entry of entries) {
           if (entry.contentRect.width > 0) {
-            setContainerSize({
-              width: entry.contentRect.width,
-              height: entry.contentRect.height > 0 ? entry.contentRect.height : 780,
-            })
+            const width = entry.contentRect.width
+            const height = entry.contentRect.height > 0 ? entry.contentRect.height : 780
+            setContainerSize((previous) =>
+              previous.width === width && previous.height === height ? previous : { width, height },
+            )
           }
         }
       })
@@ -472,7 +476,8 @@ export function PrescriptionEditor({
     if (typeof ResizeObserver !== 'undefined') {
       const observer = new ResizeObserver(() => {
         if (sheetRef.current) {
-          setSheetHeight(Math.max(naturalHeight, sheetRef.current.scrollHeight || naturalHeight))
+          const nextHeight = Math.max(naturalHeight, sheetRef.current.scrollHeight || naturalHeight)
+          setSheetHeight((previous) => previous === nextHeight ? previous : nextHeight)
         }
       })
       observer.observe(el)
@@ -769,7 +774,8 @@ export function PrescriptionEditor({
           if (draft.patientAllergies && !patientAllergies) setPatientAllergies(String(draft.patientAllergies))
           if (draft.patientChronicDiseases && !patientChronicDiseases) setPatientChronicDiseases(String(draft.patientChronicDiseases))
           if (Array.isArray(draft.drugs) && draft.drugs.length > 0) setDrugs(draft.drugs)
-          if (draft.templateMode) setTemplateMode(draft.templateMode)
+          // The active template is a visual choice: do not silently reactivate an
+          // outdated uploaded letterhead when restoring clinical draft content.
           if (draft.pageSize) setPageSize(draft.pageSize)
           setIsDraftRestored(true)
           setDraftSyncStatus('saved')
