@@ -32,6 +32,11 @@ const STAFF_VIEW_FIELDS = [
   'supportNumbers', 'branches', 'hiddenProtocolIds', 'doctorEmail',
   'aiResponsesLimit', 'aiResponsesCount', 'aiKnowledge', 'tvConfig',
   'allowPatientMedicalView', 'residentialAreas', 'textColor', 'doctorImage',
+  'expensesEnabled', 'inventoryEnabled', 'purchasesEnabled', 'labEnabled',
+  'labBookingEnabled', 'dualTvEnabled', 'patientPrivacyControlsEnabled',
+  'showPatientCodeInBooking', 'patientPrivacy',
+  'allowExpenses', 'allowInventory', 'allowPurchases', 'allowLab',
+  'allowLabBooking', 'allowDualTv', 'allowPatientPrivacyControls',
 ] as const
 
 function pickStaffFields(clinic: Record<string, unknown>) {

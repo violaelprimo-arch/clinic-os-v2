@@ -16,7 +16,7 @@ import {
 import { calculatePatientLivePosition, sortQueue } from '@/lib/queueCalculations'
 import { getPhoneSearchVariants, normalizeTrackingPhone } from '@/lib/countryPhoneHelper'
 import { computeQueueWatermark } from '@/lib/queueSync'
-import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
+import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 
 export const dynamic = 'force-dynamic'
 

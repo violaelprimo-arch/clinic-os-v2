@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { queryDocumentsByField, readDocument } from '@/lib/server/firebase-rest'
-import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
+import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { isClinicSuspended } from '@/lib/clinicAccessPolicy'
 import { allocateOrGetClinicPatientServer, createLabOrderServer } from '@/lib/server/erp-store'
 
