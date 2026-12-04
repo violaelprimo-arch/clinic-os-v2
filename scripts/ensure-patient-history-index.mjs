@@ -83,7 +83,12 @@ if (!index) {
 const deadline = Date.now() + 12 * 60_000
 while (Date.now() < deadline) {
   index = (await listIndexes()).find(matches)
-  if (!index) throw new Error('Index was not found after creation')
+  if (!index) {
+    // The Firestore Admin index list can briefly lag index creation.
+    console.log('Waiting for the newly created index to appear...')
+    await new Promise(resolve => setTimeout(resolve, 15_000))
+    continue
+  }
   if (index.state === 'READY') {
     console.log('Appointments clinic_id + phone index is READY.')
     process.exit(0)
