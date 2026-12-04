@@ -1,21 +1,18 @@
 ﻿'use client'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
 
-import { use, useState, useEffect, useMemo } from 'react'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { use, useState, useEffect, useMemo, useRef, useCallback } from 'react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import {
   Printer, TrendingUp, Users, Wallet, CreditCard,
-  Banknote, Calendar, BarChart3, PieChart, ArrowUpRight,
-  FileSpreadsheet, Building2, Filter, Percent, ArrowDownRight
+  Banknote, Calendar, BarChart3, ArrowUpRight,
+  FileSpreadsheet, Building2, Percent, AlertTriangle
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { db } from '@/lib/firebase'
 import { getClinicBranches } from '@/lib/branchService'
-import { collection, query, where, getDocs } from 'firebase/firestore'
 import {
   printHtmlViaIframe,
   generateFinancialReportHtml,
@@ -26,7 +23,15 @@ import { ShiftClosingModal } from '@/components/clinic/ShiftClosingModal'
 import { useLanguage } from '@/context/LanguageContext'
 import { useClinicReadOnly } from '@/context/ClinicAccessContext'
 import { ExpensesTab } from '@/components/clinic/ExpensesTab'
-import { getCairoPeriodRange, type UnifiedFinancialReport } from '@/lib/financial-reporting'
+import {
+  getCairoPeriodRange,
+  resolveAppointmentFinancials,
+  resolveExpenseDateYmd,
+  type UnifiedFinancialReport,
+} from '@/lib/financial-reporting'
+import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
+import { EXPENSE_CATEGORY_LABELS } from '@/lib/clinic-erp'
+import { subscribeClinicQueueSignal } from '@/lib/queueSync'
 
 export default function FinancePage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = use(params)
@@ -36,22 +41,14 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
 
   const [clinic, setClinic] = useState<any>(null)
   const [branches, setBranches] = useState<any[]>([])
-  const [selectedBranchId, setSelectedBranchId] = useState<string>('all')
+  const [selectedBranchId, setSelectedBranchId] = useState<string>(() =>
+    typeof window !== 'undefined' ? localStorage.getItem('clinic_selected_branch') || 'all' : 'all',
+  )
   const [isShiftClosingOpen, setIsShiftClosingOpen] = useState(false)
 
-  const formatLocalYMD = (d: Date) => {
-    const y = d.getFullYear()
-    const m = String(d.getMonth() + 1).padStart(2, '0')
-    const day = String(d.getDate()).padStart(2, '0')
-    return `${y}-${m}-${day}`
-  }
-
-  const now = new Date()
-  const firstDayOfMonth = formatLocalYMD(new Date(now.getFullYear(), now.getMonth(), 1))
-  const lastDayOfMonth = formatLocalYMD(new Date(now.getFullYear(), now.getMonth() + 1, 0))
-
-  const [fromDate, setFromDate] = useState(firstDayOfMonth)
-  const [toDate, setToDate] = useState(lastDayOfMonth)
+  const initialRange = useMemo(() => getCairoPeriodRange('this_month'), [])
+  const [fromDate, setFromDate] = useState(initialRange.from)
+  const [toDate, setToDate] = useState(initialRange.to)
   const [report, setReport] = useState<any[]>([])
   const [isLoading, setIsLoading] = useState(false)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -77,148 +74,171 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
     wallet: 0
   })
 
-  // Listen to branch switcher
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const saved = localStorage.getItem('clinic_selected_branch') || 'all'
-      setSelectedBranchId(saved)
+  const abortRef = useRef<AbortController | null>(null)
+  const reqSeqRef = useRef(0)
 
-      const handleBranchChanged = (e: any) => {
-        const bId = e.detail?.branchId || 'all'
-        setSelectedBranchId(bId)
-      }
-      const handlePaymentConfirmed = () => {
-        generateReport()
-      }
-      window.addEventListener('clinic_branch_changed', handleBranchChanged)
-      window.addEventListener('clinic_payment_confirmed', handlePaymentConfirmed)
-      return () => {
-        window.removeEventListener('clinic_branch_changed', handleBranchChanged)
-        window.removeEventListener('clinic_payment_confirmed', handlePaymentConfirmed)
-      }
+  const isDoctor = useMemo(() => {
+    if (clinic?.staffRole === 'doctor' || clinic?.staffRole === 'owner') return true
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('clinic_role') === 'doctor'
     }
-  }, [])
+    return false
+  }, [clinic])
+
+  const labEnabled = useMemo(() => isClinicFeatureEnabled(clinic, 'lab'), [clinic])
 
   // Fetch clinic details & branches
   useEffect(() => {
+    let cancelled = false
     const fetchClinicInfo = async () => {
       try {
         const cData = await loadClinicProfile(slug)
-        if (cData) {
+        if (!cancelled && cData) {
           setClinic(cData)
-
-          // Fetch branches from root collection / API
           const bList = await getClinicBranches(cData.id, slug)
-          setBranches(bList)
+          if (!cancelled) setBranches(bList)
         }
       } catch (err) {
         console.error(err)
       }
     }
-    fetchClinicInfo()
+    void fetchClinicInfo()
+    return () => {
+      cancelled = true
+    }
   }, [slug])
 
-  // Generate Report with accurate weekly and daily timeline calculations
-  const generateReport = async (overrideFrom?: string, overrideTo?: string) => {
+  // Generate authoritative unified report from backend with race protection
+  const generateReport = useCallback(async (overrideFrom?: string, overrideTo?: string) => {
+    if (abortRef.current) abortRef.current.abort()
+    const controller = new AbortController()
+    abortRef.current = controller
+    const seq = ++reqSeqRef.current
+
     setIsLoading(true)
     setLoadError(null)
     try {
       const activeFrom = overrideFrom !== undefined ? overrideFrom : fromDate
       const activeTo = overrideTo !== undefined ? overrideTo : toDate
 
-      // Try server API first (bypasses unauthenticated Firestore client rules)
-      try {
-        const queryParams = new URLSearchParams()
-        if (activeFrom) queryParams.set('from', activeFrom)
-        if (activeTo) queryParams.set('to', activeTo)
-        if (selectedBranchId && selectedBranchId !== 'all') queryParams.set('branchId', selectedBranchId)
+      const queryParams = new URLSearchParams()
+      if (activeFrom) queryParams.set('from', activeFrom)
+      if (activeTo) queryParams.set('to', activeTo)
+      if (selectedBranchId && selectedBranchId !== 'all') queryParams.set('branchId', selectedBranchId)
 
-        const apiRes = await fetch(`/api/clinic/${encodeURIComponent(slug)}/finance?${queryParams.toString()}`, {
-          cache: 'no-store',
-          credentials: 'same-origin',
+      const apiRes = await fetch(`/api/clinic/${encodeURIComponent(slug)}/finance?${queryParams.toString()}`, {
+        cache: 'no-store',
+        credentials: 'same-origin',
+        signal: controller.signal,
+      })
+      const apiData = await apiRes.json().catch(() => ({}))
+      if (seq !== reqSeqRef.current) return
+
+      if (apiRes.ok && apiData.success && apiData.summary) {
+        const s = apiData.summary
+        setUnifiedReport(apiData.report || null)
+        setTotals({
+          revenue: Number(s.totalRevenue) || 0,
+          patients: Number(s.appointmentsCount) || 0,
+          collected: Number(s.totalCollected ?? s.collected) || 0,
+          due: Number(s.receivablesDue ?? s.due) || 0,
+          discounts: Number(s.totalDiscounts) || 0,
+          cash: Number(s.cash) || 0,
+          instapay: Number(s.instapay) || 0,
+          wallet: Number(s.wallet) || 0,
         })
-        const apiData = await apiRes.json().catch(() => ({}))
-        if (apiRes.ok && apiData.success && apiData.summary) {
-          const s = apiData.summary
-          setUnifiedReport(apiData.report || null)
-            setTotals({
-              revenue: Number(s.totalRevenue) || 0,
-              patients: Number(s.appointmentsCount) || 0,
-              collected: Number(s.collected) || 0,
-              due: Number(s.due) || 0,
-              discounts: Number(s.totalDiscounts) || 0,
-              cash: Number(s.cash) || 0,
-              instapay: Number(s.instapay) || 0,
-              wallet: Number(s.wallet) || 0
-            })
-            if (s.erpSummary) {
-              setErpSummary(s.erpSummary)
-            }
+        setErpSummary(s.erpSummary || null)
 
-            const colorPalette = ['bg-[#087CF4]', 'bg-[#02CFF3]', 'bg-amber-500', 'bg-emerald-500', 'bg-purple-500']
+        const colorPalette = ['bg-[#087CF4]', 'bg-[#02CFF3]', 'bg-amber-500', 'bg-emerald-500', 'bg-purple-500']
 
-            if (Array.isArray(s.services)) {
-              setServicesData(s.services.map((item: any, idx: number) => ({
-                name: item.name,
-                count: item.count,
-                total: item.total,
-                pct: item.pct !== undefined ? item.pct : (s.appointmentsCount > 0 ? Math.round((item.count / s.appointmentsCount) * 100) : 0),
-                color: colorPalette[idx % colorPalette.length]
-              })))
-            } else {
-              setServicesData([])
-            }
+        if (Array.isArray(s.services)) {
+          setServicesData(
+            s.services.map((item: any, idx: number) => ({
+              name: item.name,
+              count: item.count,
+              total: item.total,
+              pct:
+                item.pct !== undefined
+                  ? item.pct
+                  : s.appointmentsCount > 0
+                  ? Math.round((item.count / s.appointmentsCount) * 100)
+                  : 0,
+              color: colorPalette[idx % colorPalette.length],
+            })),
+          )
+        } else {
+          setServicesData([])
+        }
 
-            if (Array.isArray(s.payments) && s.payments.length > 0) {
-              setPaymentsData(s.payments)
-            } else {
-              const totalColl = s.collected || 1
-              const defaultPayments = [
-                { name: 'ÙƒØ§Ø´ Ø¨Ø§Ù„Ø¹ÙŠØ§Ø¯Ø©', pct: Math.round(((s.cash || 0) / totalColl) * 100), color: 'bg-emerald-500', amount: s.cash || 0 },
-                { name: 'Ø¥Ù†Ø³ØªØ§Ø¨Ø§ÙŠ (InstaPay)', pct: Math.round(((s.instapay || 0) / totalColl) * 100), color: 'bg-purple-600', amount: s.instapay || 0 },
-                { name: 'Ù…Ø­Ø§ÙØ¸ Ø¥Ù„ÙƒØªØ±ÙˆÙ†ÙŠØ©', pct: Math.round(((s.wallet || 0) / totalColl) * 100), color: 'bg-amber-500', amount: s.wallet || 0 }
-              ].filter(p => p.amount > 0)
-              setPaymentsData(defaultPayments)
-            }
+        if (Array.isArray(s.payments) && s.payments.length > 0) {
+          setPaymentsData(s.payments)
+        } else {
+          const totalColl = s.totalCollected || s.collected || 1
+          const defaultPayments = [
+            { name: 'كاش بالعيادة', pct: Math.round(((s.cash || 0) / totalColl) * 100), color: 'bg-emerald-500', amount: s.cash || 0 },
+            { name: 'إنستاباي (InstaPay)', pct: Math.round(((s.instapay || 0) / totalColl) * 100), color: 'bg-purple-600', amount: s.instapay || 0 },
+            { name: 'محافظ إلكترونية', pct: Math.round(((s.wallet || 0) / totalColl) * 100), color: 'bg-amber-500', amount: s.wallet || 0 },
+          ].filter((p) => p.amount > 0)
+          setPaymentsData(defaultPayments)
+        }
 
-            if (Array.isArray(s.weekly)) {
-              setWeeklyData(s.weekly)
-            } else {
-              setWeeklyData([])
-            }
-
-            if (Array.isArray(s.timeline)) {
-              setTimelineData(s.timeline)
-            } else {
-              setTimelineData([])
-            }
-
-            if (Array.isArray(apiData.appointments)) {
-              setReport(apiData.appointments)
-            } else {
-              setReport([])
-            }
-
-            setLoadError(null)
-            setIsLoading(false)
-            return
-          }
-        setLoadError(apiData?.error || "تعذر تحميل التقرير المالي الموحد")
-      } catch (apiErr) {
-        console.error("Finance server API error:", apiErr)
-        setLoadError("تعذر الاتصال بخدمة التقارير المالية")
+        setWeeklyData(Array.isArray(s.weekly) ? s.weekly : [])
+        setTimelineData(Array.isArray(s.timeline) ? s.timeline : [])
+        setReport(Array.isArray(apiData.appointments) ? apiData.appointments : [])
+        setLoadError(null)
+      } else {
+        setLoadError(apiData?.error || 'تعذر تحميل التقرير المالي الموحد')
       }
-    } catch (err) {
-      console.error(err)
-      toast.error("حدث خطأ أثناء تحميل التقرير")
+    } catch (apiErr: any) {
+      if (apiErr?.name === 'AbortError') return
+      console.error('Finance server API error:', apiErr)
+      if (seq === reqSeqRef.current) {
+        setLoadError('تعذر الاتصال بخدمة التقارير المالية')
+      }
     } finally {
-      setIsLoading(false)
+      if (seq === reqSeqRef.current) {
+        setIsLoading(false)
+      }
     }
-  }
+  }, [slug, fromDate, toDate, selectedBranchId])
+
+  const latestGenerateRef = useRef(generateReport)
+  useEffect(() => {
+    latestGenerateRef.current = generateReport
+  }, [generateReport])
+
+  // Listen to branch switcher + live ERP / payment events
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+
+    const handleBranchChanged = (e: any) => {
+      const bId = e.detail?.branchId || 'all'
+      setSelectedBranchId(bId)
+    }
+    const handleLiveRefresh = () => {
+      void latestGenerateRef.current()
+    }
+    window.addEventListener('clinic_branch_changed', handleBranchChanged)
+    window.addEventListener('clinic_payment_confirmed', handleLiveRefresh)
+    window.addEventListener('clinic_erp_updated', handleLiveRefresh)
+    const unsubSignal = subscribeClinicQueueSignal(slug, handleLiveRefresh)
+    return () => {
+      window.removeEventListener('clinic_branch_changed', handleBranchChanged)
+      window.removeEventListener('clinic_payment_confirmed', handleLiveRefresh)
+      window.removeEventListener('clinic_erp_updated', handleLiveRefresh)
+      unsubSignal()
+    }
+  }, [slug])
 
   useEffect(() => {
-    generateReport()
-  }, [slug, selectedBranchId])
+    const timer = window.setTimeout(() => {
+      void generateReport()
+    }, 0)
+    return () => {
+      window.clearTimeout(timer)
+      abortRef.current?.abort()
+    }
+  }, [generateReport])
 
   // Quick Preset Date Ranges (unified Africa/Cairo boundaries)
   const handlePreset = (preset: 'today' | 'yesterday' | 'week' | 'month' | 'prevMonth' | 'all') => {
@@ -233,7 +253,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
     const { from: newFrom, to: newTo } = getCairoPeriodRange(mapPreset)
     setFromDate(newFrom)
     setToDate(newTo)
-    generateReport(newFrom, newTo)
+    void generateReport(newFrom, newTo)
   }
 
   // Active Chart Data computed dynamically from metric & view mode
@@ -241,7 +261,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
     const rawList = chartViewMode === 'weekly' ? weeklyData : timelineData
     if (!rawList || rawList.length === 0) {
       if (chartViewMode === 'weekly') {
-        const arDays = ['Ø§Ù„Ø³Ø¨Øª', 'Ø§Ù„Ø£Ø­Ø¯', 'Ø§Ù„Ø§Ø«Ù†ÙŠÙ†', 'Ø§Ù„Ø«Ù„Ø§Ø«Ø§Ø¡', 'Ø§Ù„Ø£Ø±Ø¨Ø¹Ø§Ø¡', 'Ø§Ù„Ø®Ù…ÙŠØ³', 'Ø§Ù„Ø¬Ù…Ø¹Ø©']
+        const arDays = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة']
         return arDays.map((d, i) => ({
           key: `empty-${i}`,
           day: d,
@@ -253,7 +273,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
       }
       return []
     }
-    return rawList.map(item => ({
+    return rawList.map((item) => ({
       ...item,
       val: chartMetric === 'collected' ? (item.collected || 0) : (item.revenue || 0)
     }))
@@ -262,11 +282,11 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
   // Chart Statistics (Peak Day, Average, Total with clarified basis)
   const chartStats = useMemo(() => {
     if (!activeChartData || activeChartData.length === 0) {
-      return { peakDay: null, average: 0, total: 0, avgLabel: 'Ù…ØªÙˆØ³Ø· ÙŠÙˆÙ…ÙŠ' }
+      return { peakDay: null, average: 0, total: 0, avgLabel: 'متوسط يومي' }
     }
     let total = 0
     let peak = activeChartData[0]
-    activeChartData.forEach(item => {
+    activeChartData.forEach((item) => {
       total += item.val || 0
       if ((item.val || 0) > (peak.val || 0)) {
         peak = item
@@ -274,35 +294,45 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
     })
     const divisor = chartViewMode === 'weekly' ? 7 : Math.max(activeChartData.length, 1)
     const avg = Math.round(total / divisor)
-    const avgLabel = chartViewMode === 'weekly' ? 'Ù…ØªÙˆØ³Ø· ÙŠÙˆÙ…ÙŠ Ø£Ø³Ø¨ÙˆØ¹ÙŠ' : `Ù…ØªÙˆØ³Ø· ÙŠÙˆÙ…ÙŠ (${divisor} ÙŠÙˆÙ…)`
+    const avgLabel = chartViewMode === 'weekly' ? 'متوسط يومي أسبوعي' : `متوسط يومي (${divisor} يوم)`
     return { peakDay: (peak?.val || 0) > 0 ? peak : null, average: avg, total, avgLabel }
   }, [activeChartData, chartViewMode])
 
-  // Multi-branch Breakdown calculation
+  // Authoritative multi-branch breakdown from UnifiedFinancialReport
   const branchBreakdown = useMemo(() => {
-    if (branches.length === 0) return []
-    return branches.map(b => {
-      const bAppts = report.filter(a => a.branch_id === b.id || (!a.branch_id && b.isMain))
-      const bRev = bAppts.reduce((sum, a) => sum + (Number(a.originalPrice || a.servicePrice) || 0), 0)
-      const bColl = bAppts.reduce((sum, a) => (a.paymentStatus === 'paid' && a.status !== 'cancelled') ? sum + (Number(a.servicePrice) || 0) : sum, 0)
-      const bDue = bRev - bColl
-      return {
-        name: b.name,
-        bookingsCount: bAppts.length,
-        revenue: bRev,
-        collected: bColl,
-        due: Math.max(0, bDue)
-      }
-    })
-  }, [branches, report])
+    if (unifiedReport?.branchComparison && unifiedReport.branchComparison.length > 0) {
+      return unifiedReport.branchComparison.map((b) => ({
+        branchId: b.branchId,
+        name: b.branchName,
+        bookingsCount: b.count,
+        revenue: b.revenue,
+        collected: b.collected,
+        due: Math.max(0, Number((b.revenue - b.collected).toFixed(2))),
+        refunded: b.refunded,
+        expenses: b.totalOutflows,
+        netCashFlow: b.netCashFlow,
+      }))
+    }
+    return []
+  }, [unifiedReport])
 
   // Print A4 Financial Report Handler via Isolated Iframe
   const handlePrintFinancialReport = () => {
-    const selectedBranchObj = branches.find(b => b.id === selectedBranchId)
-    const branchLabel = selectedBranchId === 'all' ? 'Ø¬Ù…ÙŠØ¹ Ø§Ù„ÙØ±ÙˆØ¹' : (selectedBranchObj?.name || 'Ø§Ù„ÙØ±Ø¹ Ø§Ù„Ø±Ø¦ÙŠØ³ÙŠ')
+    const selectedBranchObj = branches.find((b) => b.id === selectedBranchId)
+    const branchLabel = selectedBranchId === 'all' ? 'جميع الفروع' : (selectedBranchObj?.name || 'الفرع الرئيسي')
+    const operatingExpensesTotal =
+      unifiedReport?.summary.operatingExpensesTotal ?? erpSummary?.manualExpensesTotal ?? 0
+    const paidPurchases =
+      unifiedReport?.summary.paidToSuppliersTotal ?? erpSummary?.paidPurchasesOutflow ?? 0
+    const totalRefunded = unifiedReport?.summary.totalRefunded ?? 0
+    const netCashFlow =
+      unifiedReport?.summary.netCashFlow ??
+      Number((totals.collected - totalRefunded - operatingExpensesTotal - paidPurchases).toFixed(2))
+
+    const activeExpensesList = (unifiedReport?.details.expenses || []).filter((e) => e.status !== 'cancelled')
 
     const printData: FinancialReportPrintData = {
-      clinicName: clinic?.clinicName || 'Ø¹ÙŠØ§Ø¯ØªÙ†Ø§',
+      clinicName: clinic?.clinicName || 'عيادتنا',
       branchLabel,
       clinicAddress: clinic?.address || '',
       clinicPhone: clinic?.clinicPhone || clinic?.doctorPhone || '',
@@ -310,7 +340,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
       fromDate,
       toDate,
       generatedAtCairo: new Date().toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' }),
-      generatedBy: 'Ø¥Ø¯Ø§Ø±Ø© Ø§Ù„Ø¹ÙŠØ§Ø¯Ø©',
+      generatedBy: 'إدارة العيادة',
       totals: {
         revenue: totals.revenue,
         collected: totals.collected,
@@ -319,44 +349,67 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
         cash: totals.cash,
         instapay: totals.instapay,
         wallet: totals.wallet,
+        expenses: operatingExpensesTotal,
+        paidPurchases,
+        refunded: totalRefunded,
+        netProfit: netCashFlow,
+        labCollected: unifiedReport?.summary.labCollected || 0,
         patientsCount: totals.patients
       },
-      transactions: report.map(a => ({
-        id: a.id,
-        date: a.date || '',
-        patientName: a.patientName || 'Ù…Ø±ÙŠØ¶',
-        phone: a.phone || '',
-        branchName: a.branchName || (branches.find(b => b.id === a.branch_id)?.name) || 'Ø§Ù„ÙØ±Ø¹ Ø§Ù„Ø±Ø¦ÙŠØ³ÙŠ',
-        serviceName: a.serviceName || 'ÙƒØ´Ù',
-        price: Number(a.originalPrice || a.servicePrice) || 0,
-        discount: a.discountAmount || 0,
-        netPrice: a.netPrice || Number(a.servicePrice) || 0,
-        paymentMethod: a.paymentMethod || 'cash',
-        paymentStatus: a.paymentStatus || 'unpaid'
+      transactions: report.map((a) => {
+        const fin = resolveAppointmentFinancials(a)
+        return {
+          id: a.id,
+          date: a.date || '',
+          patientName: a.patientName || 'مريض',
+          phone: a.phone || '',
+          branchName: a.branchName || (branches.find((b) => b.id === (a.branch_id || a.branchId))?.name) || 'الفرع الرئيسي',
+          serviceName: a.serviceName || 'كشف',
+          price: fin.grossPrice,
+          discount: fin.discount,
+          netPrice: fin.netPrice,
+          paidAmount: fin.paidAmt,
+          dueAmount: fin.dueAmt,
+          paymentMethod: a.paymentMethod || 'cash',
+          paymentStatus: fin.effectivePaymentStatus
+        }
+      }),
+      expensesSummaryList: activeExpensesList.map((e) => ({
+        description: e.description,
+        category: EXPENSE_CATEGORY_LABELS[e.category] || e.category,
+        amount: e.amount,
+        date: resolveExpenseDateYmd(e) || e.expenseDate || '',
+        isPaid: e.isPaid !== false,
       })),
       branchesBreakdown: branchBreakdown
     }
 
     const html = generateFinancialReportHtml(printData)
-    printHtmlViaIframe(html)
-    toast.success('ØªÙ… ÙØªØ­ Ù†Ø§ÙØ°Ø© Ø·Ø¨Ø§Ø¹Ø© Ø§Ù„ØªÙ‚Ø±ÙŠØ± Ø§Ù„Ù…Ø§Ù„ÙŠ Ø§Ù„Ø´Ø§Ù…Ù„ (A4)')
+    printHtmlViaIframe(html, 'a4')
+    toast.success('تم فتح نافذة طباعة التقرير المالي الشامل (A4)')
   }
 
   // Multi-Sheet Excel Export Handler
   const handleExportExcel = async () => {
-    if (report.length === 0) {
-      return toast.info('Ù„Ø§ ØªÙˆØ¬Ø¯ Ø¨ÙŠØ§Ù†Ø§Øª Ù…Ø§Ù„ÙŠØ© Ù„ØªØµØ¯ÙŠØ±Ù‡Ø§')
+    const expensesList = unifiedReport?.details.expenses || []
+    const purchasesList = unifiedReport?.details.purchases || []
+    const labOrdersList = unifiedReport?.details.labOrders || []
+    if (report.length === 0 && expensesList.length === 0 && purchasesList.length === 0 && labOrdersList.length === 0) {
+      return toast.info('لا توجد بيانات مالية لتصديرها')
     }
-    const selectedBranchObj = branches.find(b => b.id === selectedBranchId)
-    const branchLabel = selectedBranchId === 'all' ? 'Ø¬Ù…ÙŠØ¹ Ø§Ù„ÙØ±ÙˆØ¹' : (selectedBranchObj?.name || 'Ø§Ù„ÙØ±Ø¹ Ø§Ù„Ø±Ø¦ÙŠØ³ÙŠ')
+    const selectedBranchObj = branches.find((b) => b.id === selectedBranchId)
+    const branchLabel = selectedBranchId === 'all' ? 'جميع الفروع' : (selectedBranchObj?.name || 'الفرع الرئيسي')
 
     await exportComprehensiveFinancialReportExcel({
-      clinicName: clinic?.clinicName || 'Ø§Ù„Ø¹ÙŠØ§Ø¯Ø©',
+      clinicName: clinic?.clinicName || 'العيادة',
       branchLabel,
       fromDate,
       toDate,
       appointments: report,
-      branches: branchBreakdown,
+      expenses: expensesList,
+      purchases: purchasesList,
+      labOrders: labOrdersList,
+      branches: unifiedReport?.branchComparison || branchBreakdown,
       totals: {
         revenue: totals.revenue,
         collected: totals.collected,
@@ -365,53 +418,61 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
         instapay: totals.instapay,
         wallet: totals.wallet,
         discounts: totals.discounts,
-        patientsCount: totals.patients
+        patientsCount: totals.patients,
+        expensesTotal: unifiedReport?.summary.operatingExpensesTotal ?? erpSummary?.manualExpensesTotal ?? 0,
+        paidToSuppliersTotal: unifiedReport?.summary.paidToSuppliersTotal ?? erpSummary?.paidPurchasesOutflow ?? 0,
+        totalCashOutflows: unifiedReport?.summary.totalCashOutflows ?? erpSummary?.totalCashOutflows ?? 0,
+        totalRefunded: unifiedReport?.summary.totalRefunded ?? 0,
+        labRevenue: unifiedReport?.summary.labRevenue ?? 0,
+        labCollected: unifiedReport?.summary.labCollected ?? 0,
+        labDue: unifiedReport?.summary.labDue ?? 0,
+        netProfit: unifiedReport?.summary.netCashFlow ?? erpSummary?.netCashFlow ?? 0,
       }
     })
-    toast.success('ØªÙ… ØªØµØ¯ÙŠØ± Ù…Ù„Ù Ø§Ù„Ø¥ÙƒØ³ÙŠÙ„ Ø§Ù„Ù…Ø§Ù„ÙŠ Ù…ØªØ¹Ø¯Ø¯ Ø§Ù„Ø£ÙˆØ±Ø§Ù‚ Ø¨Ù†Ø¬Ø§Ø­')
+    toast.success('تم تصدير ملف الإكسيل المالي متعدد الأوراق بنجاح')
   }
 
   return (
     <div className="p-4 md:p-8 space-y-6 max-w-7xl mx-auto" dir={dir}>
-      
+
       {/* 1. Header Toolbar */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <div className="flex items-center gap-2">
             <h1 className="text-2xl font-black text-foreground flex items-center gap-2">
               <TrendingUp className="w-6 h-6 text-primary" />
-              {t('nav_finance', 'Ø§Ù„ØªÙ‚Ø§Ø±ÙŠØ± Ø§Ù„Ù…Ø§Ù„ÙŠØ© ÙˆØ§Ù„ØªØ­Ù„ÙŠÙ„Ø§Øª')}
+              {t('nav_finance', 'التقارير المالية والتحليلات')}
             </h1>
             {selectedBranchId && selectedBranchId !== 'all' && (
               <Badge variant="outline" className="text-primary bg-primary/10 border-primary/20 font-bold">
                 <Building2 className={`w-3.5 h-3.5 ${isRtl ? 'ml-1' : 'mr-1'}`} />
-                {tDynamic(branches.find(b => b.id === selectedBranchId)?.name) || (language === 'en' ? 'Selected Branch' : 'ÙØ±Ø¹ Ù…Ø­Ø¯Ø¯')}
+                {tDynamic(branches.find((b) => b.id === selectedBranchId)?.name) || (language === 'en' ? 'Selected Branch' : 'فرع محدد')}
               </Badge>
             )}
           </div>
           <p className="text-xs text-muted-foreground mt-0.5">
-            {language === 'en' ? 'Accurate monitoring of daily and monthly revenue, branch analysis, service breakdown, and payment methods' : 'Ù…ØªØ§Ø¨Ø¹Ø© Ø¯Ù‚ÙŠÙ‚Ø© Ù„Ù„Ø¥ÙŠØ±Ø§Ø¯Ø§Øª Ø§Ù„ÙŠÙˆÙ…ÙŠØ© ÙˆØ§Ù„Ø´Ù‡Ø±ÙŠØ©ØŒ ØªØ­Ù„ÙŠÙ„ Ø§Ù„ÙØ±ÙˆØ¹ØŒ ÙˆØªÙˆØ²ÙŠØ¹ Ø§Ù„Ø®Ø¯Ù…Ø§Øª ÙˆØ·Ø±Ù‚ Ø§Ù„Ø¯ÙØ¹'}
+            {language === 'en'
+              ? 'Accurate monitoring of daily and monthly revenue, branch analysis, service breakdown, and payment methods'
+              : 'متابعة دقيقة للإيرادات اليومية والشهرية، تحليل الفروع، وتوزيع الخدمات وطرق الدفع'}
           </p>
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          {/* Multi-Sheet Excel Export */}
           <Button
             variant="outline"
             onClick={handleExportExcel}
             className="h-10 text-xs font-bold border-border text-foreground hover:bg-secondary rounded-xl"
           >
             <FileSpreadsheet className={`w-4 h-4 ${isRtl ? 'ml-1.5' : 'mr-1.5'} text-emerald-500`} />
-            {t('export_excel_full', 'ØªØµØ¯ÙŠØ± Ø¥ÙƒØ³ÙŠÙ„ ÙƒØ§Ù…Ù„ (.xlsx)')}
+            {t('export_excel_full', 'تصدير إكسيل كامل (.xlsx)')}
           </Button>
 
-          {/* Professional A4 Multi-page Print via Isolated Iframe */}
           <Button
             onClick={handlePrintFinancialReport}
             className="h-10 text-xs font-bold yalla-gradient-btn rounded-xl shadow-xs"
           >
             <Printer className={`w-4 h-4 ${isRtl ? 'ml-1.5' : 'mr-1.5'}`} />
-            {t('print_a4_report', 'Ø·Ø¨Ø§Ø¹Ø© ØªÙ‚Ø±ÙŠØ± A4 Ù…Ø¹ØªÙ…Ø¯')}
+            {t('print_a4_report', 'طباعة تقرير A4 معتمد')}
           </Button>
         </div>
       </div>
@@ -420,35 +481,37 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
       <div className="ios-glass-card p-4 sm:p-5 border border-border/80 rounded-2xl shadow-xs space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
           <div className="space-y-1">
-            <Label className="text-xs font-bold text-muted-foreground">{t('from_date', 'Ù…Ù† ØªØ§Ø±ÙŠØ®')}</Label>
+            <Label className="text-xs font-bold text-muted-foreground">{t('from_date', 'من تاريخ')}</Label>
             <Input
               type="date"
               value={fromDate}
-              onChange={e => setFromDate(e.target.value)}
+              onChange={(e) => setFromDate(e.target.value)}
               className="h-10 text-xs rounded-xl bg-background/80 border-border text-foreground"
             />
           </div>
 
           <div className="space-y-1">
-            <Label className="text-xs font-bold text-muted-foreground">{t('to_date', 'Ø¥Ù„Ù‰ ØªØ§Ø±ÙŠØ®')}</Label>
+            <Label className="text-xs font-bold text-muted-foreground">{t('to_date', 'إلى تاريخ')}</Label>
             <Input
               type="date"
               value={toDate}
-              onChange={e => setToDate(e.target.value)}
+              onChange={(e) => setToDate(e.target.value)}
               className="h-10 text-xs rounded-xl bg-background/80 border-border text-foreground"
             />
           </div>
 
           <div className="space-y-1">
-            <Label className="text-xs font-bold text-muted-foreground">{t('filter_by_branch', 'ØªØµÙÙŠØ© Ø­Ø³Ø¨ Ø§Ù„ÙØ±Ø¹')}</Label>
+            <Label className="text-xs font-bold text-muted-foreground">{t('filter_by_branch', 'تصفية حسب الفرع')}</Label>
             <select
               value={selectedBranchId}
-              onChange={e => setSelectedBranchId(e.target.value)}
+              onChange={(e) => setSelectedBranchId(e.target.value)}
               className="w-full h-10 px-3 rounded-xl border border-border text-xs font-bold text-foreground bg-background/80 focus:outline-none focus:ring-2 focus:ring-primary/20"
             >
-              <option value="all">{t('all_branches', 'Ø¬Ù…ÙŠØ¹ Ø§Ù„ÙØ±ÙˆØ¹')}</option>
-              {branches.map(b => (
-                <option key={b.id} value={b.id}>{tDynamic(b.name)} {b.isMain ? (language === 'en' ? '(Main)' : '(Ø§Ù„Ø±Ø¦ÙŠØ³ÙŠ)') : ''}</option>
+              <option value="all">{t('all_branches', 'جميع الفروع')}</option>
+              {branches.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {tDynamic(b.name)} {b.isMain ? (language === 'en' ? '(Main)' : '(الرئيسي)') : ''}
+                </option>
               ))}
             </select>
           </div>
@@ -458,7 +521,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
             disabled={isLoading}
             className="w-full h-10 px-6 font-black yalla-gradient-btn rounded-xl text-xs shadow-md shadow-primary/25 cursor-pointer active:scale-95 transition-all"
           >
-            {isLoading ? t('loading', 'Ø¬Ø§Ø±ÙŠ Ø§Ù„ØªØ­Ù…ÙŠÙ„...') : t('update_report', 'ØªØ­Ø¯ÙŠØ« Ø§Ù„ØªÙ‚Ø±ÙŠØ±')}
+            {isLoading ? t('loading', 'جاري التحميل...') : t('update_report', 'تحديث التقرير')}
           </Button>
         </div>
 
@@ -466,16 +529,16 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
         <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border/60">
           <span className="text-[11px] font-bold text-muted-foreground ml-1 flex items-center gap-1">
             <Calendar className="w-3.5 h-3.5 text-primary" />
-            {language === 'en' ? 'Quick Range:' : 'ÙØªØ±Ø§Øª Ø³Ø±ÙŠØ¹Ø©:'}
+            {language === 'en' ? 'Quick Range:' : 'فترات سريعة:'}
           </span>
           {[
-            { id: 'today', label: language === 'en' ? 'Today' : 'Ø§Ù„ÙŠÙˆÙ…' },
-            { id: 'yesterday', label: language === 'en' ? 'Yesterday' : 'Ø£Ù…Ø³' },
-            { id: 'week', label: language === 'en' ? 'Last 7 Days' : 'Ø¢Ø®Ø± 7 Ø£ÙŠØ§Ù…' },
-            { id: 'month', label: language === 'en' ? 'This Month' : 'Ø§Ù„Ø´Ù‡Ø± Ø§Ù„Ø­Ø§Ù„ÙŠ' },
-            { id: 'prevMonth', label: language === 'en' ? 'Last Month' : 'Ø§Ù„Ø´Ù‡Ø± Ø§Ù„Ø³Ø§Ø¨Ù‚' },
-            { id: 'all', label: language === 'en' ? 'All Periods' : 'ÙƒÙ„ Ø§Ù„ÙØªØ±Ø§Øª' }
-          ].map(p => (
+            { id: 'today', label: language === 'en' ? 'Today' : 'اليوم' },
+            { id: 'yesterday', label: language === 'en' ? 'Yesterday' : 'أمس' },
+            { id: 'week', label: language === 'en' ? 'Last 7 Days' : 'آخر 7 أيام' },
+            { id: 'month', label: language === 'en' ? 'This Month' : 'الشهر الحالي' },
+            { id: 'prevMonth', label: language === 'en' ? 'Last Month' : 'الشهر السابق' },
+            { id: 'all', label: language === 'en' ? 'All Periods' : 'كل الفترات' }
+          ].map((p) => (
             <button
               key={p.id}
               type="button"
@@ -488,15 +551,32 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
         </div>
       </div>
 
+      {/* Top Error Banner when Finance API fails */}
+      {loadError && (
+        <div className="p-4 rounded-2xl bg-destructive/10 border border-destructive/30 text-destructive flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs font-bold">
+            <AlertTriangle className="w-4 h-4 shrink-0" />
+            <span>{loadError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => generateReport()}
+            className="px-3.5 py-1.5 bg-destructive text-white rounded-lg text-xs font-bold hover:bg-destructive/90 transition-all cursor-pointer shrink-0"
+          >
+            إعادة المحاولة
+          </button>
+        </div>
+      )}
+
       {/* 2.4 Financial Section Tabs */}
       <div className="flex flex-wrap items-center gap-2">
         {[
-          { id: 'overview', label: 'Ø§Ù„Ù…Ù„Ø®Øµ Ø§Ù„Ù…Ø§Ù„ÙŠ' },
-          { id: 'revenues', label: 'Ø§Ù„Ø¥ÙŠØ±Ø§Ø¯Ø§Øª ÙˆØ§Ù„ØªØ­ØµÙŠÙ„Ø§Øª' },
-          { id: 'expenses', label: 'Ø§Ù„Ù…ØµØ±ÙˆÙØ§Øª' },
-          { id: 'purchases', label: 'Ø§Ù„Ù…Ø´ØªØ±ÙŠØ§Øª ÙˆØ§Ù„Ù…Ø®Ø²ÙˆÙ†' },
-          { id: 'lab', label: 'Ù…Ø§Ù„ÙŠØ© Ø§Ù„Ù…Ø¹Ù…Ù„' },
-          { id: 'details', label: 'Ø§Ù„ØªÙ‚Ø§Ø±ÙŠØ± Ø§Ù„ØªÙØµÙŠÙ„ÙŠØ©' },
+          { id: 'overview', label: 'الملخص المالي' },
+          { id: 'revenues', label: 'الإيرادات والتحصيلات' },
+          { id: 'expenses', label: 'المصروفات' },
+          { id: 'purchases', label: 'المشتريات والمخزون' },
+          { id: 'lab', label: 'مالية المعمل' },
+          { id: 'details', label: 'التقارير التفصيلية' },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -515,53 +595,130 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
 
       {activeFinanceTab === 'expenses' && (
         <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
-          <ExpensesTab slug={slug} branches={branches} />
+          <ExpensesTab
+            slug={slug}
+            branches={branches}
+            isDoctor={isDoctor}
+            isReadOnly={isReadOnly}
+            labEnabled={labEnabled}
+          />
+        </div>
+      )}
+
+      {activeFinanceTab === 'revenues' && (
+        <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="text-sm font-black text-foreground">سجل الإيرادات والتحصيلات خلال الفترة ({report.length} حجز)</h3>
+            <div className="flex flex-wrap gap-2 text-xs font-bold">
+              <span className="px-3 py-1 rounded-lg bg-emerald-50 text-emerald-700">
+                محصل العيادة: {(unifiedReport?.summary.clinicCollected ?? totals.collected).toLocaleString('ar-EG')} ج.م
+              </span>
+              <span className="px-3 py-1 rounded-lg bg-rose-50 text-rose-700">
+                متبقي العيادة: {(unifiedReport?.summary.clinicDue ?? totals.due).toLocaleString('ar-EG')} ج.م
+              </span>
+            </div>
+          </div>
+          {report.length === 0 ? (
+            <p className="text-xs text-muted-foreground">لا توجد معاملات حجز مسجلة في هذه الفترة.</p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-right">
+                <thead className="bg-secondary/60 text-muted-foreground">
+                  <tr>
+                    <th className="p-2.5">التاريخ</th>
+                    <th className="p-2.5">المريض</th>
+                    <th className="p-2.5">الخدمة</th>
+                    <th className="p-2.5">الصافي</th>
+                    <th className="p-2.5">المدفوع</th>
+                    <th className="p-2.5">المتبقي</th>
+                    <th className="p-2.5">الحالة</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {report.map((a) => {
+                    const fin = resolveAppointmentFinancials(a)
+                    return (
+                      <tr key={a.id}>
+                        <td className="p-2.5 font-mono" dir="ltr">{a.date || '—'}</td>
+                        <td className="p-2.5 font-bold">{a.patientName || 'مريض'}</td>
+                        <td className="p-2.5">{a.serviceName || 'كشف'}</td>
+                        <td className="p-2.5 font-mono font-bold">{fin.netPrice.toLocaleString('ar-EG')} ج.م</td>
+                        <td className="p-2.5 font-mono text-emerald-600 font-bold">{fin.paidAmt.toLocaleString('ar-EG')} ج.م</td>
+                        <td className="p-2.5 font-mono text-amber-600 font-bold">{fin.dueAmt.toLocaleString('ar-EG')} ج.م</td>
+                        <td className="p-2.5">
+                          <Badge variant={fin.effectivePaymentStatus === 'refunded' ? 'destructive' : 'outline'}>
+                            {fin.effectivePaymentStatus === 'paid'
+                              ? 'مدفوع'
+                              : fin.effectivePaymentStatus === 'partial'
+                              ? 'جزئي'
+                              : fin.effectivePaymentStatus === 'refunded'
+                              ? 'مسترد'
+                              : fin.effectivePaymentStatus === 'pending_verification'
+                              ? 'بانتظار التأكيد'
+                              : 'غير محصل'}
+                          </Badge>
+                        </td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
       {activeFinanceTab === 'purchases' && unifiedReport && (
         <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-black text-foreground">Ø§Ù„Ù…Ø´ØªØ±ÙŠØ§Øª ÙˆØ§Ù„Ù…Ø®Ø²ÙˆÙ† Ø®Ù„Ø§Ù„ Ø§Ù„ÙØªØ±Ø©</h3>
+            <h3 className="text-sm font-black text-foreground">المشتريات والمخزون خلال الفترة</h3>
             <div className="flex flex-wrap gap-2 text-xs font-bold">
               <span className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">
-                Ù‚ÙŠÙ…Ø© Ø§Ù„Ù…Ø´ØªØ±ÙŠØ§Øª: {unifiedReport.summary.totalPurchasesValue.toLocaleString('ar-EG')} Ø¬.Ù…
+                قيمة المشتريات: {unifiedReport.summary.totalPurchasesValue.toLocaleString('ar-EG')} ج.م
               </span>
               <span className="px-3 py-1 rounded-lg bg-emerald-50 text-emerald-700">
-                Ø§Ù„Ù…Ø¯ÙÙˆØ¹ Ù„Ù„Ù…ÙˆØ±Ø¯ÙŠÙ†: {unifiedReport.summary.paidToSuppliersTotal.toLocaleString('ar-EG')} Ø¬.Ù…
+                المدفوع للموردين: {unifiedReport.summary.paidToSuppliersTotal.toLocaleString('ar-EG')} ج.م
               </span>
               <span className="px-3 py-1 rounded-lg bg-amber-50 text-amber-700">
-                Ù…ØªØ¨Ù‚ÙŠ Ù„Ù„Ù…ÙˆØ±Ø¯ÙŠÙ†: {unifiedReport.summary.supplierPayablesDue.toLocaleString('ar-EG')} Ø¬.Ù…
+                متبقي للموردين: {unifiedReport.summary.supplierPayablesDue.toLocaleString('ar-EG')} ج.م
               </span>
               <span className="px-3 py-1 rounded-lg bg-sky-50 text-sky-700">
-                Ù‚ÙŠÙ…Ø© Ø§Ù„Ù…Ø®Ø²ÙˆÙ† Ø§Ù„Ù…ØªØ¨Ù‚ÙŠ: {unifiedReport.summary.remainingInventoryValue.toLocaleString('ar-EG')} Ø¬.Ù…
+                قيمة المخزون المتبقي: {unifiedReport.summary.remainingInventoryValue.toLocaleString('ar-EG')} ج.م
               </span>
             </div>
           </div>
           {unifiedReport.details.purchases.length === 0 ? (
-            <p className="text-xs text-muted-foreground">Ù„Ø§ ØªÙˆØ¬Ø¯ ÙÙˆØ§ØªÙŠØ± Ù…Ø´ØªØ±ÙŠØ§Øª ÙÙŠ Ù‡Ø°Ù‡ Ø§Ù„ÙØªØ±Ø©.</p>
+            <p className="text-xs text-muted-foreground">لا توجد فواتير مشتريات في هذه الفترة.</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-right">
                 <thead className="bg-secondary/60 text-muted-foreground">
                   <tr>
-                    <th className="p-2.5">Ø±Ù‚Ù… Ø§Ù„ÙØ§ØªÙˆØ±Ø©</th>
-                    <th className="p-2.5">Ø§Ù„Ù…ÙˆØ±Ø¯</th>
-                    <th className="p-2.5">Ø§Ù„Ø¥Ø¬Ù…Ø§Ù„ÙŠ</th>
-                    <th className="p-2.5">Ø§Ù„Ù…Ø¯ÙÙˆØ¹</th>
-                    <th className="p-2.5">Ø§Ù„Ù…ØªØ¨Ù‚ÙŠ</th>
-                    <th className="p-2.5">Ø§Ù„Ø­Ø§Ù„Ø©</th>
+                    <th className="p-2.5">رقم الفاتورة</th>
+                    <th className="p-2.5">المورد</th>
+                    <th className="p-2.5">الإجمالي</th>
+                    <th className="p-2.5">المدفوع</th>
+                    <th className="p-2.5">المتبقي</th>
+                    <th className="p-2.5">الحالة</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {unifiedReport.details.purchases.map((p) => (
                     <tr key={p.id}>
                       <td className="p-2.5 font-mono font-bold">{p.invoiceNumber}</td>
-                      <td className="p-2.5">{p.supplierName || 'â€”'}</td>
-                      <td className="p-2.5 font-mono font-bold">{Number(p.totalAmount).toLocaleString('ar-EG')} Ø¬.Ù…</td>
-                      <td className="p-2.5 font-mono text-emerald-600 font-bold">{Number(p.paidAmount).toLocaleString('ar-EG')} Ø¬.Ù…</td>
-                      <td className="p-2.5 font-mono text-amber-600 font-bold">{Number(p.dueAmount).toLocaleString('ar-EG')} Ø¬.Ù…</td>
-                      <td className="p-2.5">{p.paymentStatus === 'paid' ? 'Ù…Ø¯ÙÙˆØ¹Ø©' : p.paymentStatus === 'partial' ? 'Ø¬Ø²Ø¦ÙŠ' : 'Ø¢Ø¬Ù„'}</td>
+                      <td className="p-2.5">{p.supplierName || '—'}</td>
+                      <td className="p-2.5 font-mono font-bold">{Number(p.totalAmount).toLocaleString('ar-EG')} ج.م</td>
+                      <td className="p-2.5 font-mono text-emerald-600 font-bold">{Number(p.paidAmount).toLocaleString('ar-EG')} ج.م</td>
+                      <td className="p-2.5 font-mono text-amber-600 font-bold">{Number(p.dueAmount).toLocaleString('ar-EG')} ج.م</td>
+                      <td className="p-2.5">
+                        {p.status === 'returned'
+                          ? 'مرتجع / ملغاة'
+                          : p.paymentStatus === 'paid'
+                          ? 'مدفوعة'
+                          : p.paymentStatus === 'partial'
+                          ? 'جزئي'
+                          : 'آجل'}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -573,27 +730,27 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
 
       {activeFinanceTab === 'lab' && unifiedReport && (
         <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
-          <h3 className="text-sm font-black text-foreground">Ù…Ø§Ù„ÙŠØ© Ø§Ù„Ù…Ø¹Ù…Ù„ ÙˆØ§Ù„ØªØ­Ø§Ù„ÙŠÙ„</h3>
+          <h3 className="text-sm font-black text-foreground">مالية المعمل والتحاليل</h3>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
             <div className="p-3 rounded-xl bg-teal-50/70 border border-teal-200">
-              <span className="text-muted-foreground block">Ø¥ÙŠØ±Ø§Ø¯Ø§Øª Ø§Ù„Ù…Ø¹Ù…Ù„</span>
-              <strong className="text-base font-black text-teal-800">{unifiedReport.summary.labRevenue.toLocaleString('ar-EG')} Ø¬.Ù…</strong>
+              <span className="text-muted-foreground block">إيرادات المعمل</span>
+              <strong className="text-base font-black text-teal-800">{unifiedReport.summary.labRevenue.toLocaleString('ar-EG')} ج.م</strong>
             </div>
             <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
-              <span className="text-muted-foreground block">Ø§Ù„Ù…Ø­ØµÙ‘Ù„ Ø¨Ø§Ù„Ù…Ø¹Ù…Ù„</span>
-              <strong className="text-base font-black text-emerald-700">{unifiedReport.summary.labCollected.toLocaleString('ar-EG')} Ø¬.Ù…</strong>
+              <span className="text-muted-foreground block">المحصّل بالمعمل</span>
+              <strong className="text-base font-black text-emerald-700">{unifiedReport.summary.labCollected.toLocaleString('ar-EG')} ج.م</strong>
             </div>
             <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200">
-              <span className="text-muted-foreground block">Ù…Ø¯ÙŠÙˆÙ†ÙŠØ§Øª Ø§Ù„Ù…Ø¹Ù…Ù„</span>
-              <strong className="text-base font-black text-amber-700">{unifiedReport.summary.labDue.toLocaleString('ar-EG')} Ø¬.Ù…</strong>
+              <span className="text-muted-foreground block">مديونيات المعمل</span>
+              <strong className="text-base font-black text-amber-700">{unifiedReport.summary.labDue.toLocaleString('ar-EG')} ج.م</strong>
             </div>
             <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200">
-              <span className="text-muted-foreground block">Ù…ØµØ±ÙˆÙØ§Øª Ø§Ù„Ù…Ø¹Ù…Ù„</span>
-              <strong className="text-base font-black text-rose-700">{unifiedReport.departmentComparison.labExpenses.toLocaleString('ar-EG')} Ø¬.Ù…</strong>
+              <span className="text-muted-foreground block">مصروفات المعمل</span>
+              <strong className="text-base font-black text-rose-700">{unifiedReport.departmentComparison.labExpenses.toLocaleString('ar-EG')} ج.م</strong>
             </div>
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <span className="text-muted-foreground block">ØªÙƒÙ„ÙØ© Ø§Ù„Ù…Ø³ØªÙ„Ø²Ù…Ø§Øª Ø§Ù„Ù…Ø³ØªÙ‡Ù„ÙƒØ©</span>
-              <strong className="text-base font-black text-slate-800">{unifiedReport.summary.inventoryConsumptionCost.toLocaleString('ar-EG')} Ø¬.Ù…</strong>
+              <span className="text-muted-foreground block">تكلفة المستلزمات المستهلكة</span>
+              <strong className="text-base font-black text-slate-800">{unifiedReport.summary.inventoryConsumptionCost.toLocaleString('ar-EG')} ج.م</strong>
             </div>
           </div>
         </div>
@@ -601,27 +758,27 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
 
       {activeFinanceTab === 'details' && unifiedReport && (
         <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
-          <h3 className="text-sm font-black text-foreground">Ø§Ù„ØªÙ‚Ø§Ø±ÙŠØ± Ø§Ù„ØªÙØµÙŠÙ„ÙŠØ© Ø­Ø³Ø¨ Ø§Ù„ØªØµÙ†ÙŠÙ ÙˆØ§Ù„ÙØ±ÙˆØ¹</h3>
+          <h3 className="text-sm font-black text-foreground">التقارير التفصيلية حسب التصنيف والفروع</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div className="space-y-2">
-              <h4 className="font-black text-slate-700 dark:text-slate-200">ØªÙˆØ²ÙŠØ¹ Ø§Ù„Ù…ØµØ±ÙˆÙØ§Øª Ø­Ø³Ø¨ Ø§Ù„ØªØµÙ†ÙŠÙ</h4>
+              <h4 className="font-black text-slate-700 dark:text-slate-200">توزيع المصروفات حسب التصنيف</h4>
               {unifiedReport.expensesByCategory.length === 0 ? (
-                <p className="text-muted-foreground">Ù„Ø§ ØªÙˆØ¬Ø¯ Ù…ØµØ±ÙˆÙØ§Øª ÙÙŠ Ø§Ù„ÙØªØ±Ø©.</p>
+                <p className="text-muted-foreground">لا توجد مصروفات في الفترة.</p>
               ) : (
                 unifiedReport.expensesByCategory.map((c) => (
                   <div key={c.category} className="flex items-center justify-between p-2.5 rounded-xl bg-secondary/50">
-                    <span className="font-bold">{c.category} ({c.count})</span>
-                    <span className="font-mono font-black">{c.amount.toLocaleString('ar-EG')} Ø¬.Ù… ({c.pct}%)</span>
+                    <span className="font-bold">{(EXPENSE_CATEGORY_LABELS as Record<string, string>)[c.category] || c.category} ({c.count})</span>
+                    <span className="font-mono font-black">{c.amount.toLocaleString('ar-EG')} ج.م ({c.pct}%)</span>
                   </div>
                 ))
               )}
             </div>
             <div className="space-y-2">
-              <h4 className="font-black text-slate-700 dark:text-slate-200">Ù…Ù‚Ø§Ø±Ù†Ø© Ø§Ù„ÙØ±ÙˆØ¹</h4>
+              <h4 className="font-black text-slate-700 dark:text-slate-200">مقارنة الفروع</h4>
               {unifiedReport.branchComparison.map((b) => (
                 <div key={b.branchId} className="flex items-center justify-between p-2.5 rounded-xl bg-secondary/50">
                   <span className="font-bold">{b.branchName}</span>
-                  <span className="font-mono font-black">ØµØ§ÙÙŠ: {b.netCashFlow.toLocaleString('ar-EG')} Ø¬.Ù…</span>
+                  <span className="font-mono font-black">صافي: {b.netCashFlow.toLocaleString('ar-EG')} ج.م</span>
                 </div>
               ))}
             </div>
@@ -635,23 +792,23 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-black text-foreground flex items-center gap-2">
               <Wallet className="w-4 h-4 text-primary" />
-              <span>Ù…Ù„Ø®Øµ Ø§Ù„ØªØ¯ÙÙ‚ Ø§Ù„Ù†Ù‚Ø¯ÙŠ ÙˆØ§Ù„Ù…ØµØ±ÙˆÙØ§Øª Ø§Ù„Ø´Ø§Ù…Ù„ (Ø§Ù„Ø¹ÙŠØ§Ø¯Ø© + Ø§Ù„Ù…Ø¹Ù…Ù„ + Ø§Ù„Ù…Ø´ØªØ±ÙŠØ§Øª)</span>
+              <span>ملخص التدفق النقدي والمصروفات الشامل (العيادة + المعمل + المشتريات)</span>
             </h3>
             {erpSummary.accountingProfit !== null && (
               <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 font-black text-xs px-3 py-1">
-                Ø§Ù„Ø±Ø¨Ø­ Ø§Ù„ØªØ´ØºÙŠÙ„ÙŠ: {Number(erpSummary.accountingProfit).toLocaleString('ar-EG')} Ø¬.Ù…
+                الربح التشغيلي: {Number(erpSummary.accountingProfit).toLocaleString('ar-EG')} ج.م
               </Badge>
             )}
           </div>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
             <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900 p-3">
-              <span className="text-muted-foreground font-bold block">Ø¥Ø¬Ù…Ø§Ù„ÙŠ Ø§Ù„Ù…Ù‚Ø¨ÙˆØ¶Ø§Øª</span>
+              <span className="text-muted-foreground font-bold block">إجمالي المقبوضات</span>
               <span className="text-lg font-black text-emerald-700 dark:text-emerald-300 font-mono">
-                {Number(erpSummary.totalRevenueCollected || 0).toLocaleString('ar-EG')} Ø¬.Ù…
+                {Number(erpSummary.totalRevenueCollected || 0).toLocaleString('ar-EG')} ج.م
               </span>
               {erpSummary.labCollected > 0 && (
                 <span className="text-[10px] text-emerald-600 block mt-0.5">
-                  Ù…Ù†Ù‡Ø§ Ù…Ø¹Ù…Ù„: {Number(erpSummary.labCollected).toLocaleString('ar-EG')} Ø¬.Ù…
+                  منها معمل: {Number(erpSummary.labCollected).toLocaleString('ar-EG')} ج.م
                 </span>
               )}
             </div>
@@ -660,37 +817,37 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
               onClick={() => setActiveFinanceTab('expenses')}
               className="text-right rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900 p-3 hover:border-amber-500 transition cursor-pointer"
             >
-              <span className="text-muted-foreground font-bold block">Ø§Ù„Ù…ØµØ±ÙˆÙØ§Øª Ø§Ù„ØªØ´ØºÙŠÙ„ÙŠØ© (Ø§Ø¶ØºØ· Ù„Ù„ØªÙØ§ØµÙŠÙ„)</span>
+              <span className="text-muted-foreground font-bold block">المصروفات التشغيلية (اضغط للتفاصيل)</span>
               <span className="text-lg font-black text-amber-700 dark:text-amber-300 font-mono">
-                {Number(erpSummary.manualExpensesTotal || 0).toLocaleString('ar-EG')} Ø¬.Ù…
+                {Number(erpSummary.manualExpensesTotal || 0).toLocaleString('ar-EG')} ج.م
               </span>
               <span className="text-[10px] text-amber-600 block mt-0.5">
-                {unifiedReport?.summary.activeExpensesCount || 0} Ø¹Ù…Ù„ÙŠØ© Ù…Ø³Ø¬Ù„Ø©
+                {unifiedReport?.summary.activeExpensesCount || 0} عملية مسجلة
               </span>
             </button>
             <div className="rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-900 p-3">
-              <span className="text-muted-foreground font-bold block">Ø¥Ø¬Ù…Ø§Ù„ÙŠ Ø§Ù„Ù…Ø¯ÙÙˆØ¹Ø§Øª Ø§Ù„Ø®Ø§Ø±Ø¬Ø©</span>
+              <span className="text-muted-foreground font-bold block">إجمالي المدفوعات الخارجة</span>
               <span className="text-lg font-black text-rose-700 dark:text-rose-300 font-mono">
-                {Number(erpSummary.totalCashOutflows || 0).toLocaleString('ar-EG')} Ø¬.Ù…
+                {Number(erpSummary.totalCashOutflows || 0).toLocaleString('ar-EG')} ج.م
               </span>
               <span className="text-[10px] text-rose-600 block mt-0.5">
-                Ù…Ø´ØªØ±ÙŠØ§Øª Ù…Ø¯ÙÙˆØ¹Ø©: {Number(erpSummary.paidPurchasesOutflow || 0).toLocaleString('ar-EG')} Ø¬.Ù…
+                مشتريات مدفوعة: {Number(erpSummary.paidPurchasesOutflow || 0).toLocaleString('ar-EG')} ج.م
               </span>
             </div>
             <div className="rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200/70 dark:border-sky-900 p-3">
-              <span className="text-muted-foreground font-bold block">ØµØ§ÙÙŠ Ø§Ù„Ø­Ø±ÙƒØ© Ø§Ù„Ù†Ù‚Ø¯ÙŠØ©</span>
+              <span className="text-muted-foreground font-bold block">صافي الحركة النقدية</span>
               <span className={`text-lg font-black font-mono ${erpSummary.netCashFlow >= 0 ? 'text-sky-700 dark:text-sky-300' : 'text-rose-600'}`}>
-                {Number(erpSummary.netCashFlow || 0).toLocaleString('ar-EG')} Ø¬.Ù…
+                {Number(erpSummary.netCashFlow || 0).toLocaleString('ar-EG')} ج.م
               </span>
-              <span className="text-[10px] text-muted-foreground block mt-0.5">Ø§Ù„Ù…Ù‚Ø¨ÙˆØ¶Ø§Øª âˆ’ Ø§Ù„Ù…Ø±ØªØ¬Ø¹Ø§Øª âˆ’ Ø§Ù„Ù…Ø¯ÙÙˆØ¹Ø§Øª</span>
+              <span className="text-[10px] text-muted-foreground block mt-0.5">المقبوضات − المرتجعات − المدفوعات</span>
             </div>
             <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-3">
-              <span className="text-muted-foreground font-bold block">Ø§Ù„Ù…Ø±ØªØ¬Ø¹Ø§Øª / Ø§Ù„Ø§Ø³ØªÙ‡Ù„Ø§Ùƒ</span>
+              <span className="text-muted-foreground font-bold block">المرتجعات / الاستهلاك</span>
               <span className="text-lg font-black text-slate-800 dark:text-slate-200 font-mono">
-                {Number(unifiedReport?.summary.totalRefunded || 0).toLocaleString('ar-EG')} Ø¬.Ù…
+                {Number(unifiedReport?.summary.totalRefunded || 0).toLocaleString('ar-EG')} ج.م
               </span>
               <span className="text-[10px] text-muted-foreground block mt-0.5">
-                Ø§Ø³ØªÙ‡Ù„Ø§Ùƒ Ù…Ø¹Ù…Ù„: {Number(erpSummary.inventoryConsumptionCost || 0).toLocaleString('ar-EG')} Ø¬.Ù…
+                استهلاك معمل: {Number(erpSummary.inventoryConsumptionCost || 0).toLocaleString('ar-EG')} ج.م
               </span>
             </div>
           </div>
@@ -702,79 +859,74 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
 
       {/* 3. KPI 5 Summary Cards (Neon-Ringed Glass Cards) */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        {/* Card 1: Total Revenue */}
         <div className="ios-glass-card p-5 border border-primary/25 rounded-3xl shadow-sm hover:border-primary/50 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-muted-foreground">{t('total_sales', 'Ø¥Ø¬Ù…Ø§Ù„ÙŠ Ø§Ù„Ù…Ø¨ÙŠØ¹Ø§Øª')}</p>
+            <p className="text-xs font-bold text-muted-foreground">{t('total_sales', 'إجمالي المبيعات')}</p>
             <div className="w-8 h-8 rounded-xl bg-primary/15 text-primary flex items-center justify-center">
               <Banknote className="w-4 h-4" />
             </div>
           </div>
           <h3 className="text-2xl font-black text-foreground mt-2 font-mono">
-            {totals.revenue.toLocaleString()} <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'Ø¬.Ù…')}</span>
+            {totals.revenue.toLocaleString()} <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
           </h3>
-          <span className="text-[11px] font-bold text-primary mt-1 inline-block">{t('total_value', 'Ø§Ù„Ù‚ÙŠÙ…Ø© Ø§Ù„Ø¥Ø¬Ù…Ø§Ù„ÙŠØ©')}</span>
+          <span className="text-[11px] font-bold text-primary mt-1 inline-block">{t('total_value', 'القيمة الإجمالية')}</span>
         </div>
 
-        {/* Card 2: Operations Count */}
         <div className="ios-glass-card p-5 border border-cyan-500/25 rounded-3xl shadow-sm hover:border-cyan-500/50 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-muted-foreground">{t('operations_count', 'Ø¹Ø¯Ø¯ Ø§Ù„Ø¹Ù…Ù„ÙŠØ§Øª')}</p>
+            <p className="text-xs font-bold text-muted-foreground">{t('operations_count', 'عدد العمليات')}</p>
             <div className="w-8 h-8 rounded-xl bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 flex items-center justify-center">
               <Users className="w-4 h-4" />
             </div>
           </div>
           <h3 className="text-2xl font-black text-cyan-600 dark:text-cyan-400 mt-2 font-mono">{totals.patients}</h3>
-          <span className="text-[11px] font-bold text-muted-foreground mt-1 inline-block">{t('registered_visit', 'Ø²ÙŠØ§Ø±Ø© Ù…Ø³Ø¬Ù„Ø©')}</span>
+          <span className="text-[11px] font-bold text-muted-foreground mt-1 inline-block">{t('registered_visit', 'زيارة مسجلة')}</span>
         </div>
 
-        {/* Card 3: Collected */}
         <div className="ios-glass-card p-5 border border-emerald-500/25 rounded-3xl shadow-sm hover:border-emerald-500/50 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-muted-foreground">{t('collected', 'ØªÙ… Ø§Ù„ØªØ­ØµÙŠÙ„')}</p>
+            <p className="text-xs font-bold text-muted-foreground">{t('collected', 'تم التحصيل')}</p>
             <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
               <Wallet className="w-4 h-4" />
             </div>
           </div>
           <h3 className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-2 font-mono">
-            {totals.collected.toLocaleString()} <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'Ø¬.Ù…')}</span>
+            {totals.collected.toLocaleString()} <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
           </h3>
-          <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1 inline-block">{t('received_amounts', 'Ù…Ø¨Ø§Ù„Øº Ù…Ø³ØªÙ„Ù…Ø©')}</span>
+          <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1 inline-block">{t('received_amounts', 'مبالغ مستلمة')}</span>
         </div>
 
-        {/* Card 4: Due */}
         <div className="ios-glass-card p-5 border border-rose-500/25 rounded-3xl shadow-sm hover:border-rose-500/50 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-muted-foreground">{t('due_or_deferred', 'Ù…Ø³ØªØ­Ù‚ / Ø¢Ø¬Ù„')}</p>
+            <p className="text-xs font-bold text-muted-foreground">{t('due_or_deferred', 'مستحق / آجل')}</p>
             <div className="w-8 h-8 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center">
               <CreditCard className="w-4 h-4" />
             </div>
           </div>
           <h3 className="text-2xl font-black text-rose-600 dark:text-rose-400 mt-2 font-mono">
-            {totals.due.toLocaleString()} <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'Ø¬.Ù…')}</span>
+            {totals.due.toLocaleString()} <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
           </h3>
-          <span className="text-[11px] font-bold text-rose-500 mt-1 inline-block">{t('due_amounts', 'Ø¨Ø§Ù†ØªØ¸Ø§Ø± Ø§Ù„ØªØ­ØµÙŠÙ„')}</span>
+          <span className="text-[11px] font-bold text-rose-500 mt-1 inline-block">{t('due_amounts', 'بانتظار التحصيل')}</span>
         </div>
 
-        {/* Card 5: Discounts */}
         <div className="ios-glass-card p-5 col-span-2 lg:col-span-1 border border-amber-500/25 rounded-3xl shadow-sm hover:border-amber-500/50 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
           <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-muted-foreground">{t('total_discounts', 'Ø¥Ø¬Ù…Ø§Ù„ÙŠ Ø§Ù„Ø®ØµÙˆÙ…Ø§Øª')}</p>
+            <p className="text-xs font-bold text-muted-foreground">{t('total_discounts', 'إجمالي الخصومات')}</p>
             <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
               <Percent className="w-4 h-4" />
             </div>
           </div>
           <h3 className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-2 font-mono">
-            {totals.discounts.toLocaleString()} <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'Ø¬.Ù…')}</span>
+            {totals.discounts.toLocaleString()} <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
           </h3>
-          <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-1 inline-block">{language === 'en' ? 'Discounts Granted' : 'Ø®ØµÙˆÙ…Ø§Øª Ù…Ù…Ù†ÙˆØ­Ø©'}</span>
+          <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-1 inline-block">{language === 'en' ? 'Discounts Granted' : 'خصومات ممنوحة'}</span>
         </div>
       </div>
 
       {/* 4. VISUAL CHARTS & BREAKDOWNS (Deep Space Navy Glassmorphic Theme) */}
       <div className="grid lg:grid-cols-12 gap-6 items-start">
-        
-        {/* Daily / Weekly Revenue Area Curve Chart (7 cols - Matches Bottom-Right Wireframe) */}
+
+        {/* Daily / Weekly Revenue Area Curve Chart */}
         <div className="lg:col-span-7 ios-glass-card p-6 space-y-4 border border-border/80 rounded-3xl shadow-sm">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border/80">
             <div className="flex items-center gap-2">
@@ -783,31 +935,28 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
               </div>
               <div>
                 <h3 className="font-black text-sm text-foreground flex items-center gap-2">
-                  {t('daily_breakdown', 'Ù…Ù†Ø­Ù†Ù‰ Ø§Ù„Ø¥ÙŠØ±Ø§Ø¯Ø§Øª ÙˆØ§Ù„ØªØ­ØµÙŠÙ„')}
+                  {t('daily_breakdown', 'منحنى الإيرادات والتحصيل')}
                 </h3>
                 <p className="text-[10px] text-muted-foreground">
-                  {chartViewMode === 'weekly' 
-                    ? (language === 'en' ? 'Weekly distribution (Sat - Fri)' : 'ØªÙˆØ²ÙŠØ¹ Ø£ÙŠØ§Ù… Ø§Ù„Ø£Ø³Ø¨ÙˆØ¹ (Ø§Ù„Ø³Ø¨Øª - Ø§Ù„Ø¬Ù…Ø¹Ø©)')
-                    : (language === 'en' ? 'Daily chronological trajectory' : 'Ø§Ù„Ù…Ø³Ø§Ø± Ø§Ù„Ø²Ù…Ù†ÙŠ Ø§Ù„ÙŠÙˆÙ…ÙŠ Ø¨Ø§Ù„ØªØ§Ø±ÙŠØ®')}
+                  {chartViewMode === 'weekly'
+                    ? (language === 'en' ? 'Weekly distribution (Sat - Fri)' : 'توزيع أيام الأسبوع (السبت - الجمعة)')
+                    : (language === 'en' ? 'Daily chronological trajectory' : 'المسار الزمني اليومي بالتاريخ')}
                 </p>
               </div>
             </div>
 
             <div className="flex items-center gap-2 flex-wrap">
-              {/* Peak Day Badge */}
               {chartStats.peakDay && (
                 <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20 flex items-center gap-1 shadow-xs">
                   <ArrowUpRight className="w-3.5 h-3.5" />
-                  {language === 'en' ? 'Peak:' : 'Ø£Ø¹Ù„Ù‰ ÙŠÙˆÙ…:'} {chartStats.peakDay.day} ({chartStats.peakDay.val.toLocaleString()} {t('currency_egp', 'Ø¬.Ù…')})
+                  {language === 'en' ? 'Peak:' : 'أعلى يوم:'} {chartStats.peakDay.day} ({chartStats.peakDay.val.toLocaleString()} {t('currency_egp', 'ج.م')})
                 </span>
               )}
 
-              {/* Average Badge */}
               <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-primary/10 text-primary border border-primary/20 shadow-xs">
-                {language === 'en' ? 'Daily Avg:' : `${chartStats.avgLabel}:`} {chartStats.average.toLocaleString()} {t('currency_egp', 'Ø¬.Ù…')}
+                {language === 'en' ? 'Daily Avg:' : `${chartStats.avgLabel}:`} {chartStats.average.toLocaleString()} {t('currency_egp', 'ج.م')}
               </span>
 
-              {/* View Mode Toggle */}
               <div className="inline-flex rounded-xl p-0.5 bg-secondary/80 border border-border">
                 <button
                   type="button"
@@ -818,7 +967,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  {language === 'en' ? 'Weekly' : 'Ø£Ø³Ø¨ÙˆØ¹ÙŠ'}
+                  {language === 'en' ? 'Weekly' : 'أسبوعي'}
                 </button>
                 <button
                   type="button"
@@ -829,11 +978,10 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  {language === 'en' ? 'Timeline' : 'Ø²Ù…Ù†ÙŠ'}
+                  {language === 'en' ? 'Timeline' : 'زمني'}
                 </button>
               </div>
 
-              {/* Metric Toggle */}
               <div className="inline-flex rounded-xl p-0.5 bg-secondary/80 border border-border">
                 <button
                   type="button"
@@ -844,7 +992,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  {language === 'en' ? 'Collected' : 'Ø§Ù„Ù…Ø­ØµÙ„'}
+                  {language === 'en' ? 'Collected' : 'المحصل'}
                 </button>
                 <button
                   type="button"
@@ -855,31 +1003,17 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
-                  {language === 'en' ? 'Sales' : 'Ø§Ù„Ù…Ø¨ÙŠØ¹Ø§Øª'}
+                  {language === 'en' ? 'Sales' : 'المبيعات'}
                 </button>
               </div>
             </div>
           </div>
 
-          {/* Error Banner when Loading/Permissions Fail */}
-          {loadError && (
-            <div className="p-4 my-2 rounded-2xl bg-destructive/10 border border-destructive/20 text-destructive text-center flex items-center justify-between gap-2">
-              <span className="text-xs font-bold">{loadError}</span>
-              <button
-                type="button"
-                onClick={() => generateReport()}
-                className="px-3 py-1 bg-destructive text-white rounded-lg text-xs font-bold hover:bg-destructive/90 transition-all cursor-pointer"
-              >
-                Ø¥Ø¹Ø§Ø¯Ø© Ø§Ù„Ù…Ø­Ø§ÙˆÙ„Ø©
-              </button>
-            </div>
-          )}
-
           {/* Glowing SVG Area Curve */}
           <div className="relative w-full h-64 pt-2">
             {(() => {
               const count = activeChartData.length || 7
-              const maxVal = Math.max(...activeChartData.map(d => d.val || 0), 100)
+              const maxVal = Math.max(...activeChartData.map((d) => d.val || 0), 100)
               const width = 700
               const height = 190
               const paddingY = 28
@@ -887,7 +1021,6 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
               const colW = width / (count || 1)
 
               const points = activeChartData.map((d, i) => {
-                // In RTL, column 0 (e.g. Saturday) is placed on the far right
                 const x = isRtl
                   ? width - (i + 0.5) * colW
                   : (i + 0.5) * colW
@@ -917,7 +1050,6 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
 
               return (
                 <div className="relative w-full h-full flex flex-col justify-between select-none">
-                  {/* Floating Tooltip when hovering a node */}
                   {hoveredNode && (
                     <div
                       style={{
@@ -932,12 +1064,12 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                           {hoveredNode.day}
                         </div>
                         <div className="text-base font-black font-mono mt-0.5 text-white">
-                          {(hoveredNode.val || 0).toLocaleString()} <span className="text-[10px] font-bold text-slate-300">Ø¬.Ù…</span>
+                          {(hoveredNode.val || 0).toLocaleString()} <span className="text-[10px] font-bold text-slate-300">ج.م</span>
                         </div>
                         <div className="text-[10px] text-slate-300 mt-0.5 flex items-center justify-center gap-1.5 font-bold">
-                          <span>{hoveredNode.count || 0} ÙƒØ´Ù</span>
-                          <span>â€¢</span>
-                          <span>Ù…Ø­ØµÙ„: {(hoveredNode.collected || 0).toLocaleString()} Ø¬.Ù…</span>
+                          <span>{hoveredNode.count || 0} كشف</span>
+                          <span>•</span>
+                          <span>محصل: {(hoveredNode.collected || 0).toLocaleString()} ج.م</span>
                         </div>
                       </div>
                     </div>
@@ -960,7 +1092,6 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                       </filter>
                     </defs>
 
-                    {/* Dotted Horizontal Currency Grid lines */}
                     {[0.25, 0.5, 0.75].map((pct, idx) => {
                       const gridY = paddingY + chartH * pct
                       const gridVal = Math.round(maxVal * (1 - pct))
@@ -982,13 +1113,12 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                             textAnchor={isRtl ? 'start' : 'end'}
                             className="fill-muted-foreground/60 text-[9px] font-mono font-bold"
                           >
-                            {gridVal.toLocaleString()} {t('currency_egp', 'Ø¬.Ù…')}
+                            {gridVal.toLocaleString()} {t('currency_egp', 'ج.م')}
                           </text>
                         </g>
                       )
                     })}
 
-                    {/* Vertical Guide Line on Hover */}
                     {hoveredNode && (
                       <line
                         x1={hoveredNode.x}
@@ -1002,12 +1132,8 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                       />
                     )}
 
-                    {/* Area Fill */}
-                    {areaD && (
-                      <path d={areaD} fill="url(#financeAreaGradient)" />
-                    )}
+                    {areaD && <path d={areaD} fill="url(#financeAreaGradient)" />}
 
-                    {/* Stroke Spline */}
                     {pathD && (
                       <path
                         d={pathD}
@@ -1019,7 +1145,6 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                       />
                     )}
 
-                    {/* Point Nodes */}
                     {points.map((p, idx) => {
                       const isHovered = hoveredNode?.index === p.index
                       return (
@@ -1029,20 +1154,10 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                           onMouseEnter={() => setHoveredNode(p)}
                           onMouseLeave={() => setHoveredNode(null)}
                         >
-                          {/* Transparent hit area */}
                           <circle cx={p.x} cy={p.y} r="18" className="fill-transparent" />
-                          
-                          {/* Hover ring */}
                           {isHovered && (
-                            <circle
-                              cx={p.x}
-                              cy={p.y}
-                              r="12"
-                              className="fill-cyan-400/25 animate-ping"
-                            />
+                            <circle cx={p.x} cy={p.y} r="12" className="fill-cyan-400/25 animate-ping" />
                           )}
-
-                          {/* Point core */}
                           <circle
                             cx={p.x}
                             cy={p.y}
@@ -1058,7 +1173,6 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                     })}
                   </svg>
 
-                  {/* Dynamic Day / Date Columns Row */}
                   <div className="flex items-center justify-between px-1 pt-3 border-t border-border/60 gap-1.5 overflow-x-auto">
                     {activeChartData.map((item, i) => {
                       const isHovered = hoveredNode?.index === i
@@ -1066,7 +1180,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                         <div
                           key={i}
                           onMouseEnter={() => {
-                            const pt = points.find(p => p.index === i)
+                            const pt = points.find((p) => p.index === i)
                             if (pt) setHoveredNode(pt)
                           }}
                           onMouseLeave={() => setHoveredNode(null)}
@@ -1083,7 +1197,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                             {item.val ? item.val.toLocaleString() : '0'}
                           </span>
                           <span className="text-[9px] font-bold text-muted-foreground/80 block mt-0.5">
-                            {item.count ? `${item.count} ÙƒØ´Ù` : '-'}
+                            {item.count ? `${item.count} كشف` : '-'}
                           </span>
                         </div>
                       )
@@ -1095,45 +1209,42 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
           </div>
         </div>
 
-        {/* Services & Payment Breakdowns (5 cols) */}
+        {/* Services & Payment Breakdowns */}
         <div className="lg:col-span-5 space-y-6">
-          
-          {/* Card: Payment Methods Breakdown */}
           <div className="ios-glass-card p-5 space-y-3 border border-border/80 rounded-3xl shadow-sm">
             <div className="flex items-center justify-between pb-2 border-b border-border/80">
-              <h3 className="font-black text-xs text-foreground">{t('payment_methods_distribution', 'Ø·Ø±Ù‚ Ø§Ù„Ø¯ÙØ¹ ÙˆØ§Ù„ØªØ­ØµÙŠÙ„')}</h3>
-              <span className="text-[10px] font-bold text-muted-foreground">{language === 'en' ? 'Amount & Percentage' : 'Ø§Ù„Ù…Ø¨Ù„Øº ÙˆØ§Ù„Ù†Ø³Ø¨Ø©'}</span>
+              <h3 className="font-black text-xs text-foreground">{t('payment_methods_distribution', 'طرق الدفع والتحصيل')}</h3>
+              <span className="text-[10px] font-bold text-muted-foreground">{language === 'en' ? 'Amount & Percentage' : 'المبلغ والنسبة'}</span>
             </div>
 
             <div className="space-y-3 pt-1">
               {paymentsData.length === 0 ? (
-                <p className="text-xs text-muted-foreground text-center py-4">{language === 'en' ? 'No data available' : 'Ù„Ø§ ØªÙˆØ¬Ø¯ Ø¨ÙŠØ§Ù†Ø§Øª ÙƒØ§ÙÙŠØ©'}</p>
+                <p className="text-xs text-muted-foreground text-center py-4">{language === 'en' ? 'No data available' : 'لا توجد بيانات كافية'}</p>
               ) : paymentsData.map((p, idx) => (
                 <div key={idx} className="space-y-1">
                   <div className="flex justify-between text-xs font-bold text-foreground">
                     <span>{tDynamic(p.name)}</span>
                     <span className="text-muted-foreground font-mono">
-                      {p.amount?.toLocaleString()} {t('currency_egp', 'Ø¬.Ù…')} ({p.pct}%)
+                      {p.amount?.toLocaleString()} {t('currency_egp', 'ج.م')} ({p.pct}%)
                     </span>
                   </div>
                   <div className="w-full h-2.5 rounded-full bg-secondary/80 overflow-hidden p-0.5">
-                    <div style={{ width: `${Math.max(p.pct, 4)}%` }} className={`h-full ${p.color || 'bg-primary'} rounded-full shadow-xs`}></div>
+                    <div style={{ width: `${Math.max(p.pct, 4)}%` }} className={`h-full ${p.color || 'bg-primary'} rounded-full shadow-xs`} />
                   </div>
                 </div>
               ))}
             </div>
           </div>
 
-          {/* Card: Most Requested Services */}
           <div className="ios-glass-card p-5 space-y-3 border border-border/80 rounded-3xl shadow-sm">
             <div className="flex items-center justify-between pb-2 border-b border-border/80">
-              <h3 className="font-black text-xs text-foreground">{t('services_distribution', 'Ø§Ù„Ø®Ø¯Ù…Ø§Øª Ø§Ù„Ø£ÙƒØ«Ø± Ø·Ù„Ø¨Ø§Ù‹')}</h3>
-              <span className="text-[10px] font-bold text-muted-foreground">{language === 'en' ? 'Percentage' : 'Ø§Ù„Ù†Ø³Ø¨Ø© Ø§Ù„Ù…Ø¦ÙˆÙŠØ©'}</span>
+              <h3 className="font-black text-xs text-foreground">{t('services_distribution', 'الخدمات الأكثر طلباً')}</h3>
+              <span className="text-[10px] font-bold text-muted-foreground">{language === 'en' ? 'Percentage' : 'النسبة المئوية'}</span>
             </div>
 
             <div className="space-y-2.5 pt-1">
               {servicesData.length === 0 ? (
-                <p className="text-xs text-muted-foreground text-center py-4">{language === 'en' ? 'No data available' : 'Ù„Ø§ ØªÙˆØ¬Ø¯ Ø¨ÙŠØ§Ù†Ø§Øª ÙƒØ§ÙÙŠØ©'}</p>
+                <p className="text-xs text-muted-foreground text-center py-4">{language === 'en' ? 'No data available' : 'لا توجد بيانات كافية'}</p>
               ) : servicesData.map((s, idx) => (
                 <div key={idx} className="space-y-1">
                   <div className="flex justify-between text-xs font-bold text-foreground">
@@ -1141,26 +1252,28 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                     <span className="text-primary font-black font-mono">{s.pct}%</span>
                   </div>
                   <div className="w-full h-2.5 rounded-full bg-secondary/80 overflow-hidden p-0.5">
-                    <div style={{ width: `${Math.max(s.pct, 4)}%` }} className={`h-full ${s.color || 'bg-cyan-500'} rounded-full shadow-xs`}></div>
+                    <div style={{ width: `${Math.max(s.pct, 4)}%` }} className={`h-full ${s.color || 'bg-cyan-500'} rounded-full shadow-xs`} />
                   </div>
                 </div>
               ))}
             </div>
           </div>
-
         </div>
-
       </div>
 
-      {/* 5. BRANCHES COMPARISON TABLE (When multiple branches exist) */}
+      {/* 5. BRANCHES COMPARISON TABLE */}
       {branchBreakdown.length > 0 && (
         <div className="ios-glass-card overflow-hidden border border-border/80 rounded-3xl shadow-sm">
           <div className="p-5 border-b border-border/80 flex items-center justify-between bg-secondary/30 backdrop-blur-sm">
             <div className="flex items-center gap-2.5">
               <Building2 className="w-5 h-5 text-primary" />
               <div>
-                <h3 className="font-black text-base text-foreground">{t('branches_performance', 'Ù…Ù‚Ø§Ø±Ù†Ø© Ø£Ø¯Ø§Ø¡ Ø§Ù„ÙØ±ÙˆØ¹')}</h3>
-                <p className="text-xs text-muted-foreground">{language === 'en' ? 'Distribution of bookings, revenues, and collections across clinic branches' : 'ØªÙˆØ²ÙŠØ¹ Ø§Ù„Ø­Ø¬ÙˆØ²Ø§Øª ÙˆØ§Ù„Ø¥ÙŠØ±Ø§Ø¯Ø§Øª ÙˆØ§Ù„Ù…ØªØ­ØµÙ„Ø§Øª Ø¨ÙŠÙ† ÙØ±ÙˆØ¹ Ø§Ù„Ø¹ÙŠØ§Ø¯Ø©'}</p>
+                <h3 className="font-black text-base text-foreground">{t('branches_performance', 'مقارنة أداء الفروع')}</h3>
+                <p className="text-xs text-muted-foreground">
+                  {language === 'en'
+                    ? 'Distribution of bookings, revenues, and collections across clinic branches'
+                    : 'توزيع الحجوزات والإيرادات والمتحصلات والمصروفات بين فروع العيادة'}
+                </p>
               </div>
             </div>
           </div>
@@ -1169,12 +1282,14 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
             <table className={`w-full ${isRtl ? 'text-right' : 'text-left'} text-xs`}>
               <thead className="bg-secondary/40 border-b border-border/80 text-muted-foreground font-bold select-none">
                 <tr>
-                  <th className="py-3 px-4">{t('branch_name', 'Ø§Ø³Ù… Ø§Ù„ÙØ±Ø¹')}</th>
-                  <th className="py-3 px-4 text-center">{t('operations_count', 'Ø¹Ø¯Ø¯ Ø§Ù„Ø­Ø¬ÙˆØ²Ø§Øª')}</th>
-                  <th className="py-3 px-4">{t('total_sales', 'Ø¥Ø¬Ù…Ø§Ù„ÙŠ Ø§Ù„Ù…Ø¨ÙŠØ¹Ø§Øª')}</th>
-                  <th className="py-3 px-4">{t('collected', 'Ø§Ù„Ù…Ø­ØµÙ„')}</th>
-                  <th className="py-3 px-4">{t('due_amounts', 'Ø§Ù„Ù…Ø³ØªØ­Ù‚')}</th>
-                  <th className="py-3 px-4 text-center">{language === 'en' ? 'Collection Rate' : 'Ù†Ø³Ø¨Ø© Ø§Ù„ØªØ­ØµÙŠÙ„'}</th>
+                  <th className="py-3 px-4">{t('branch_name', 'اسم الفرع')}</th>
+                  <th className="py-3 px-4 text-center">{t('operations_count', 'عدد الحجوزات')}</th>
+                  <th className="py-3 px-4">{t('total_sales', 'إجمالي المبيعات')}</th>
+                  <th className="py-3 px-4">{t('collected', 'المحصل')}</th>
+                  <th className="py-3 px-4">{t('due_amounts', 'المستحق')}</th>
+                  <th className="py-3 px-4">المصروفات / المرتجع</th>
+                  <th className="py-3 px-4">صافي التدفق</th>
+                  <th className="py-3 px-4 text-center">{language === 'en' ? 'Collection Rate' : 'نسبة التحصيل'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -1184,9 +1299,15 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                     <tr key={idx} className="hover:bg-secondary/30 transition-colors">
                       <td className="py-3.5 px-4 font-bold text-foreground">{tDynamic(b.name)}</td>
                       <td className="py-3.5 px-4 text-center font-bold text-foreground font-mono">{b.bookingsCount}</td>
-                      <td className="py-3.5 px-4 font-black text-foreground font-mono">{b.revenue.toLocaleString()} {t('currency_egp', 'Ø¬.Ù…')}</td>
-                      <td className="py-3.5 px-4 font-bold text-emerald-600 dark:text-emerald-400 font-mono">{b.collected.toLocaleString()} {t('currency_egp', 'Ø¬.Ù…')}</td>
-                      <td className="py-3.5 px-4 font-bold text-rose-600 dark:text-rose-400 font-mono">{b.due.toLocaleString()} {t('currency_egp', 'Ø¬.Ù…')}</td>
+                      <td className="py-3.5 px-4 font-black text-foreground font-mono">{b.revenue.toLocaleString()} {t('currency_egp', 'ج.م')}</td>
+                      <td className="py-3.5 px-4 font-bold text-emerald-600 dark:text-emerald-400 font-mono">{b.collected.toLocaleString()} {t('currency_egp', 'ج.م')}</td>
+                      <td className="py-3.5 px-4 font-bold text-rose-600 dark:text-rose-400 font-mono">{b.due.toLocaleString()} {t('currency_egp', 'ج.م')}</td>
+                      <td className="py-3.5 px-4 font-bold text-amber-600 dark:text-amber-400 font-mono">
+                        {(b.expenses + b.refunded).toLocaleString()} {t('currency_egp', 'ج.م')}
+                      </td>
+                      <td className={`py-3.5 px-4 font-black font-mono ${b.netCashFlow >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
+                        {b.netCashFlow.toLocaleString()} {t('currency_egp', 'ج.م')}
+                      </td>
                       <td className="py-3.5 px-4 text-center">
                         <span className="inline-block px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-mono font-black border border-emerald-500/30 shadow-[0_0_8px_rgba(16,185,129,0.2)]">
                           {pct}%
@@ -1201,7 +1322,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
         </div>
       )}
 
-          {/* Shift Closing & Cash Reconciliation Modal */}
+      {/* Shift Closing & Cash Reconciliation Modal */}
       {!isReadOnly && isShiftClosingOpen && (
         <ShiftClosingModal
           isOpen={true}
@@ -1213,7 +1334,6 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
           selectedDate={fromDate === toDate ? fromDate : undefined}
         />
       )}
-
     </div>
   )
 }

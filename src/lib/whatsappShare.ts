@@ -17,7 +17,7 @@ export function formatInternationalWhatsAppPhone(phone: string, defaultCountry =
 /**
  * Generates an internationally safe, professional prescription filename
  * using the universal medical symbol 'Rx' and phonetic transliteration.
- * Completely eliminates WhatsApp's ISO-8859-1 (Latin-1) mojibake bug (Ø±Ù\x88Ø´ØªØ©...)
+ * Eliminates mojibake encoding issues in non-ASCII WhatsApp filenames.
  * Example: 'Rx_Test_2026-10-16.pdf' or 'Rx_Ahmed_Mohamed_2026-10-16.pdf'
  */
 export function generateCleanRxFileName(

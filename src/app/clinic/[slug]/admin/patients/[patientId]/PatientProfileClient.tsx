@@ -27,6 +27,7 @@ import { useClinicReadOnly } from '@/context/ClinicAccessContext'
 import { getPhoneSearchVariants } from '@/lib/countryPhoneHelper'
 import { PatientLabResultsSection } from '@/components/clinic/PatientLabResultsSection'
 import { normalizePatientPrivacySettings } from '@/lib/clinic-erp'
+import { resolveAppointmentFinancials } from '@/lib/financial-reporting'
 
 const A4Prescription = dynamic(
   () => import('@/components/clinic/A4Prescription').then(mod => mod.A4Prescription),
@@ -160,11 +161,11 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
   const [selectedInvoiceForView, setSelectedInvoiceForView] = useState<InvoiceData | null>(null)
 
   const handleOpenInvoice = (appt: any) => {
-    const isPaid = appt.paymentStatus === 'paid' || appt.status === 'completed'
+    const fin = resolveAppointmentFinancials(appt)
     const invNumber = appt.invoiceNumber || `INV-${appt.id.slice(0, 8).toUpperCase()}`
-    const price = Number(appt.servicePrice) || 250
-    const discount = Number(appt.discountApplied) || 0
-    const net = Number(appt.netTotal) || price
+    const price = fin.grossPrice
+    const discount = fin.discount
+    const net = fin.netPrice
 
     const invData: InvoiceData = {
       invoiceNumber: invNumber,
@@ -181,7 +182,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
       discount,
       netTotal: net,
       paymentMethod: appt.paymentMethod || 'cash',
-      paymentStatus: isPaid ? 'paid' : 'pending',
+      paymentStatus: fin.effectivePaymentStatus === 'paid' ? 'paid' : 'pending',
       appointmentId: appt.id,
       queueNumber: appt.queue_number
     }
@@ -811,17 +812,25 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                           </h5>
                           <div className="flex items-center gap-2">
                             <span className="font-mono font-bold text-xs text-foreground">
-                              {Number(appt.netTotal) || Number(appt.servicePrice) || 250} ج.م
+                              {resolveAppointmentFinancials(appt).netPrice} ج.م
                             </span>
                             <Badge
                               variant="outline"
                               className={`text-[10px] font-bold ${
-                                appt.paymentStatus === 'paid' || appt.status === 'completed'
+                                resolveAppointmentFinancials(appt).effectivePaymentStatus === 'paid'
                                   ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'
+                                  : resolveAppointmentFinancials(appt).effectivePaymentStatus === 'refunded'
+                                  ? 'bg-rose-500/10 text-rose-600 border-rose-500/20'
                                   : 'bg-amber-500/10 text-amber-600 border-amber-500/20'
                               }`}
                             >
-                              {appt.paymentStatus === 'paid' || appt.status === 'completed' ? 'تم السداد بالكامل' : 'غير مدفوعة / سداد نقدي'}
+                              {resolveAppointmentFinancials(appt).effectivePaymentStatus === 'paid'
+                                ? 'تم السداد بالكامل'
+                                : resolveAppointmentFinancials(appt).effectivePaymentStatus === 'partial'
+                                ? `مدفوع جزئياً (${resolveAppointmentFinancials(appt).paidAmt})`
+                                : resolveAppointmentFinancials(appt).effectivePaymentStatus === 'refunded'
+                                ? 'مسترد'
+                                : 'غير مدفوعة / سداد نقدي'}
                             </Badge>
                           </div>
                         </div>
@@ -866,7 +875,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                                     discount: Number(appt.discountApplied) || 0,
                                     netTotal: Number(appt.netTotal) || Number(appt.servicePrice) || 250,
                                     paymentMethod: appt.paymentMethod || 'cash',
-                                    paymentStatus: (appt.paymentStatus === 'paid' || appt.status === 'completed') ? 'paid' : 'pending',
+                                    paymentStatus: resolveAppointmentFinancials(appt).effectivePaymentStatus === 'paid' ? 'paid' : 'pending',
                                     appointmentId: appt.id,
                                     queueNumber: appt.queue_number
                                   }}

@@ -3,6 +3,7 @@ import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { sameOriginMutation } from '@/lib/server/push-access'
 import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { matchesBranchFilter, resolveExpenseDateYmd } from '@/lib/financial-reporting'
+import { FirestoreQuotaError } from '@/lib/server/firebase-rest'
 import {
   cancelExpenseServer,
   createExpenseServer,
@@ -18,35 +19,48 @@ export async function GET(
   req: NextRequest,
   context: { params: Promise<{ slug: string }> },
 ) {
-  const { slug } = await context.params
-  const staff = await getCurrentClinicStaff(req, slug)
-  if (!staff) return NextResponse.json({ error: 'غير مصرح' }, { status: 401, headers: noStore })
+  try {
+    const { slug } = await context.params
+    const staff = await getCurrentClinicStaff(req, slug)
+    if (!staff) return NextResponse.json({ error: 'غير مصرح' }, { status: 401, headers: noStore })
 
-  if (!isClinicFeatureEnabled(staff.clinic, 'expenses') && !isClinicFeatureEnabled(staff.clinic, 'finance')) {
-    return NextResponse.json({ error: 'قسم المصروفات غير مفعل لهذه العيادة' }, { status: 403, headers: noStore })
+    if (!isClinicFeatureEnabled(staff.clinic, 'expenses') && !isClinicFeatureEnabled(staff.clinic, 'finance')) {
+      return NextResponse.json({ error: 'قسم المصروفات غير مفعل لهذه العيادة' }, { status: 403, headers: noStore })
+    }
+
+    const expenses = await listExpensesServer(staff.clinicId)
+    const { searchParams } = new URL(req.url)
+    const fromDate = searchParams.get('from') || ''
+    const toDate = searchParams.get('to') || ''
+    const requestedBranchId = searchParams.get('branchId') || ''
+    const branchId =
+      staff.user.role === 'assistant' && staff.user.branchId
+        ? String(staff.user.branchId)
+        : requestedBranchId
+    const category = searchParams.get('category') || ''
+    const department = searchParams.get('department') || ''
+    const includeCancelled = searchParams.get('includeCancelled') === 'true'
+
+    const filtered = expenses.filter((e) => {
+      if (!includeCancelled && e.status === 'cancelled') return false
+      const expDate = resolveExpenseDateYmd(e)
+      if (fromDate && expDate && expDate < fromDate) return false
+      if (toDate && expDate && expDate > toDate) return false
+      if (!matchesBranchFilter(e.branchId, branchId)) return false
+      if (category && category !== 'all' && e.category !== category) return false
+      if (department && department !== 'all' && e.department !== department) return false
+      return true
+    })
+
+    return NextResponse.json({ success: true, expenses: filtered }, { headers: noStore })
+  } catch (err: any) {
+    console.error('Expenses GET error:', err?.message || err)
+    const status = err instanceof FirestoreQuotaError ? 503 : 500
+    return NextResponse.json(
+      { error: status === 503 ? 'قاعدة البيانات مزدحمة مؤقتاً' : 'تعذر تحميل المصروفات' },
+      { status, headers: noStore },
+    )
   }
-
-  const expenses = await listExpensesServer(staff.clinicId)
-  const { searchParams } = new URL(req.url)
-  const fromDate = searchParams.get('from') || ''
-  const toDate = searchParams.get('to') || ''
-  const branchId = searchParams.get('branchId') || ''
-  const category = searchParams.get('category') || ''
-  const department = searchParams.get('department') || ''
-  const includeCancelled = searchParams.get('includeCancelled') === 'true'
-
-  const filtered = expenses.filter((e) => {
-    if (!includeCancelled && e.status === 'cancelled') return false
-    const expDate = resolveExpenseDateYmd(e)
-    if (fromDate && expDate && expDate < fromDate) return false
-    if (toDate && expDate && expDate > toDate) return false
-    if (!matchesBranchFilter(e.branchId, branchId)) return false
-    if (category && category !== 'all' && e.category !== category) return false
-    if (department && department !== 'all' && e.department !== department) return false
-    return true
-  })
-
-  return NextResponse.json({ success: true, expenses: filtered }, { headers: noStore })
 }
 
 export async function POST(
@@ -66,12 +80,16 @@ export async function POST(
   }
 
   const body = await req.json().catch(() => ({}))
+  const effectiveBranchId =
+    staff.user.role === 'assistant' && staff.user.branchId
+      ? String(staff.user.branchId)
+      : body.branchId || 'main'
 
   try {
     const actor = String(staff.user.email || staff.user.username || staff.user.role)
     const expense = await createExpenseServer({
       clinicId: staff.clinicId,
-      branchId: body.branchId || staff.user.branchId || 'main',
+      branchId: effectiveBranchId,
       branchName: body.branchName || '',
       department: body.department || 'clinic',
       description: body.description,
@@ -80,6 +98,7 @@ export async function POST(
       expenseDate: body.expenseDate,
       paymentMethod: body.paymentMethod || 'cash',
       isPaid: body.isPaid !== false,
+      paidDate: body.paidDate ? String(body.paidDate) : undefined,
       idempotencyKey: body.idempotencyKey ? String(body.idempotencyKey) : undefined,
       notes: body.notes,
       receiptUrl: body.receiptUrl,
@@ -88,7 +107,8 @@ export async function POST(
     })
     return NextResponse.json({ success: true, expense }, { headers: noStore })
   } catch (err: any) {
-    return NextResponse.json({ error: err?.message || 'تعذر تسجيل المصروف' }, { status: 400, headers: noStore })
+    const status = err instanceof FirestoreQuotaError ? 503 : 400
+    return NextResponse.json({ error: err?.message || 'تعذر تسجيل المصروف' }, { status, headers: noStore })
   }
 }
 
@@ -130,11 +150,14 @@ export async function PATCH(
       amount: body.amount !== undefined ? Number(body.amount) : undefined,
       category: body.category,
       expenseDate: body.expenseDate,
+      isPaid: body.isPaid !== undefined ? Boolean(body.isPaid) : undefined,
+      paidDate: body.paidDate ? String(body.paidDate) : undefined,
       paymentMethod: body.paymentMethod,
       notes: body.notes,
     })
     return NextResponse.json({ success: true, expense }, { headers: noStore })
   } catch (err: any) {
-    return NextResponse.json({ error: err?.message || 'تعذر تحديث المصروف' }, { status: 400, headers: noStore })
+    const status = err instanceof FirestoreQuotaError ? 503 : 400
+    return NextResponse.json({ error: err?.message || 'تعذر تحديث المصروف' }, { status, headers: noStore })
   }
 }

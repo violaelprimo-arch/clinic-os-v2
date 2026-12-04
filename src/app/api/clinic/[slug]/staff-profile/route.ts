@@ -73,7 +73,16 @@ export async function GET(
     }
 
     return NextResponse.json(
-      { success: true, clinic: { ...pickStaffFields(clinic!), id: clinicId, hasAiApiKey: Boolean(clinic?.aiApiKey) } },
+      {
+        success: true,
+        clinic: {
+          ...pickStaffFields(clinic!),
+          id: clinicId,
+          hasAiApiKey: Boolean(clinic?.aiApiKey),
+          staffRole: staff ? staff.user.role : 'owner',
+          staffBranchId: staff?.user?.branchId ? String(staff.user.branchId) : '',
+        },
+      },
       { headers: { 'Cache-Control': 'private, no-store' } },
     )
   } catch (err) {

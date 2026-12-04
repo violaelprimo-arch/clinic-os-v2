@@ -1,5 +1,11 @@
 import type ExcelJS from 'exceljs'
 import { sanitizeAddress } from './mapsHelper'
+import {
+  resolveAppointmentFinancials,
+  resolveExpenseDateYmd,
+  resolveExpensePaidDateYmd,
+  resolvePurchaseDateYmd,
+} from './financial-reporting'
 
 async function createWorkbook(creator: string = 'Yalla Clinic'): Promise<any> {
   const { default: ExcelJSClass } = await import('exceljs')
@@ -240,6 +246,8 @@ export async function exportComprehensiveFinancialReportExcel({
   toDate,
   appointments = [],
   expenses = [],
+  purchases = [],
+  labOrders = [],
   branches = [],
   totals
 }: {
@@ -249,6 +257,8 @@ export async function exportComprehensiveFinancialReportExcel({
   toDate: string
   appointments: any[]
   expenses?: any[]
+  purchases?: any[]
+  labOrders?: any[]
   branches?: any[]
   totals: {
     revenue: number
@@ -260,6 +270,12 @@ export async function exportComprehensiveFinancialReportExcel({
     discounts: number
     patientsCount: number
     expensesTotal?: number
+    paidToSuppliersTotal?: number
+    totalCashOutflows?: number
+    totalRefunded?: number
+    labRevenue?: number
+    labCollected?: number
+    labDue?: number
     netProfit?: number
   }
 }): Promise<void> {
@@ -270,26 +286,46 @@ export async function exportComprehensiveFinancialReportExcel({
   // ─────────────────────────────────────────────
   const summarySheet = workbook.addWorksheet('الملخص المالي')
   summarySheet.columns = [
-    { header: 'المؤشر المالي', key: 'metric', width: 32 },
+    { header: 'المؤشر المالي', key: 'metric', width: 34 },
     { header: 'القيمة / الإجمالي', key: 'value', width: 24 },
-    { header: 'الوحدة / الملاحظات', key: 'notes', width: 28 }
+    { header: 'الوحدة / الملاحظات', key: 'notes', width: 32 }
   ]
 
-  const totalExp = totals.expensesTotal || expenses.reduce((s, e) => s + (Number(e.amount) || 0), 0)
-  const netProfit = totals.collected - totalExp
+  const activeExpenses = expenses.filter((e) => e?.status !== 'cancelled')
+  const totalExp =
+    totals.expensesTotal ??
+    activeExpenses
+      .filter((e) => e?.sourceType !== 'purchase')
+      .reduce((s, e) => s + (Number(e.amount) || 0), 0)
+  const paidPurchases = totals.paidToSuppliersTotal ?? 0
+  const totalOutflows = totals.totalCashOutflows ?? Number((totalExp + paidPurchases).toFixed(2))
+  const totalRefunded = totals.totalRefunded ?? 0
+  const netProfit =
+    totals.netProfit ?? Number((totals.collected - totalRefunded - totalOutflows).toFixed(2))
 
   summarySheet.addRow({ metric: 'اسم العيادة', value: sanitizeExcelValue(clinicName), notes: 'الجهة الطبية' })
   summarySheet.addRow({ metric: 'نطاق التقرير', value: sanitizeExcelValue(branchLabel), notes: 'الفرع أو مجمع الفروع' })
   summarySheet.addRow({ metric: 'الفترة المحاسبية', value: `${fromDate} إلى ${toDate}`, notes: 'بتوقيت القاهرة' })
-  summarySheet.addRow({ metric: 'إجمالي المبيعات (Billed)', value: totals.revenue, notes: 'جنيه مصري (EGP)' })
+  summarySheet.addRow({ metric: 'إجمالي الفوترة (العيادة + المعمل)', value: totals.revenue, notes: 'جنيه مصري (EGP)' })
   summarySheet.addRow({ metric: 'إجمالي المحصل الفعلي (Collected)', value: totals.collected, notes: 'جنيه مصري (EGP)' })
+  if (totalRefunded > 0) {
+    summarySheet.addRow({ metric: 'إجمالي المرتجعات المستردة', value: totalRefunded, notes: 'جنيه مصري (EGP)' })
+  }
   summarySheet.addRow({ metric: 'إجمالي المبالغ المستحقة (Due)', value: totals.due, notes: 'جنيه مصري (EGP)' })
   summarySheet.addRow({ metric: 'إجمالي الخصومات الممنوحة', value: totals.discounts || 0, notes: 'جنيه مصري (EGP)' })
   summarySheet.addRow({ metric: 'المحصل: كاش بالعيادة', value: totals.cash, notes: 'جنيه مصري (EGP)' })
   summarySheet.addRow({ metric: 'المحصل: InstaPay', value: totals.instapay, notes: 'جنيه مصري (EGP)' })
   summarySheet.addRow({ metric: 'المحصل: محفظة إلكترونية', value: totals.wallet, notes: 'جنيه مصري (EGP)' })
-  summarySheet.addRow({ metric: 'إجمالي المصروفات التشغيلية', value: totalExp, notes: 'جنيه مصري (EGP)' })
-  summarySheet.addRow({ metric: 'صافي التدفق النقدي (Net Cash Flow)', value: netProfit, notes: 'المحصل ناقص المصروفات' })
+  summarySheet.addRow({ metric: 'المصروفات التشغيلية (بدون المشتريات)', value: totalExp, notes: 'جنيه مصري (EGP)' })
+  if (paidPurchases > 0) {
+    summarySheet.addRow({ metric: 'المدفوع لمشتريات الموردين', value: paidPurchases, notes: 'جنيه مصري (EGP)' })
+  }
+  summarySheet.addRow({ metric: 'إجمالي التدفقات الخارجة', value: totalOutflows, notes: 'مصروفات + مشتريات مدفوعة' })
+  summarySheet.addRow({ metric: 'صافي التدفق النقدي (Net Cash Flow)', value: netProfit, notes: 'المقبوضات − المرتجعات − المدفوعات' })
+  if ((totals.labRevenue || 0) > 0 || (totals.labCollected || 0) > 0) {
+    summarySheet.addRow({ metric: 'إجمالي فواتير المعمل', value: totals.labRevenue || 0, notes: 'جنيه مصري (EGP)' })
+    summarySheet.addRow({ metric: 'المحصل بالمعمل', value: totals.labCollected || 0, notes: 'جنيه مصري (EGP)' })
+  }
   summarySheet.addRow({ metric: 'إجمالي عدد الكشوفات والحجوزات', value: totals.patientsCount, notes: 'حالة / مريض' })
 
   styleWorksheet(summarySheet)
@@ -306,6 +342,7 @@ export async function exportComprehensiveFinancialReportExcel({
     { header: 'الخدمة', key: 'service', width: 20 },
     { header: 'المبلغ الأصلي', key: 'origPrice', width: 16 },
     { header: 'الخصم', key: 'discount', width: 14 },
+    { header: 'الصافي', key: 'netPrice', width: 14 },
     { header: 'المدفوع الفعلي', key: 'paid', width: 16 },
     { header: 'المتبقي', key: 'remaining', width: 14 },
     { header: 'طريقة الدفع', key: 'method', width: 16 },
@@ -314,12 +351,17 @@ export async function exportComprehensiveFinancialReportExcel({
   ]
 
   appointments.forEach((a) => {
-    const orig = Number(a.servicePrice) || 0
-    const disc = Number(a.discountAmount) || 0
-    const net = Math.max(0, orig - disc)
-    const isPaid = a.paymentStatus === 'paid' || a.status === 'completed'
-    const paidAmt = isPaid ? net : 0
-    const remAmt = isPaid ? 0 : net
+    const fin = resolveAppointmentFinancials(a)
+    const statusLabel =
+      fin.effectivePaymentStatus === 'paid'
+        ? 'مدفوع بالكامل'
+        : fin.effectivePaymentStatus === 'partial'
+        ? 'مدفوع جزئياً'
+        : fin.effectivePaymentStatus === 'refunded'
+        ? 'مسترد'
+        : fin.effectivePaymentStatus === 'pending_verification'
+        ? 'بانتظار التأكيد'
+        : 'غير محصل'
 
     paymentsSheet.addRow({
       id: sanitizeExcelValue(a.id ? `INV-${a.id.slice(-6).toUpperCase()}` : 'INV-AUTO'),
@@ -327,12 +369,13 @@ export async function exportComprehensiveFinancialReportExcel({
       phone: sanitizeExcelValue(a.phone ? `'${a.phone}` : '—'),
       branch: sanitizeExcelValue(a.branchName || branchLabel),
       service: sanitizeExcelValue(a.serviceName || 'كشف'),
-      origPrice: orig,
-      discount: disc,
-      paid: paidAmt,
-      remaining: remAmt,
+      origPrice: fin.grossPrice,
+      discount: fin.discount,
+      netPrice: fin.netPrice,
+      paid: fin.paidAmt,
+      remaining: fin.dueAmt,
       method: a.paymentMethod === 'instapay' ? 'InstaPay' : a.paymentMethod === 'wallet' ? 'محفظة' : 'كاش',
-      status: a.paymentStatus === 'paid' ? 'مدفوع ومؤكد' : a.paymentStatus === 'pending_verification' ? 'بانتظار التأكيد' : 'غير محصل',
+      status: statusLabel,
       date: sanitizeExcelValue(a.date || '—')
     })
   })
@@ -347,30 +390,39 @@ export async function exportComprehensiveFinancialReportExcel({
     { header: '#', key: 'index', width: 8 },
     { header: 'بيان المصروف', key: 'title', width: 28 },
     { header: 'التصنيف', key: 'category', width: 18 },
+    { header: 'القسم', key: 'department', width: 14 },
     { header: 'الفرع', key: 'branch', width: 18 },
     { header: 'المبلغ (ج.م)', key: 'amount', width: 16 },
-    { header: 'تاريخ الصرف', key: 'date', width: 16 },
+    { header: 'تاريخ الاستحقاق', key: 'date', width: 16 },
+    { header: 'تاريخ الدفع', key: 'paidDate', width: 16 },
+    { header: 'حالة السداد', key: 'payStatus', width: 14 },
     { header: 'سجل بواسطة', key: 'recordedBy', width: 20 },
     { header: 'ملاحظات', key: 'notes', width: 26 }
   ]
 
   const catNames: Record<string, string> = {
     rent: 'إيجار',
+    electricity: 'كهرباء ومرافق',
     salaries: 'رواتب وأجور',
+    purchases: 'مشتريات ومستلزمات',
     supplies: 'مستلزمات طبية',
     utilities: 'مرافق وفواتير',
     maintenance: 'صيانة',
+    lab_operations: 'تشغيل المعمل',
     other: 'أخرى'
   }
 
-  expenses.forEach((e, idx) => {
+  activeExpenses.forEach((e, idx) => {
     expensesSheet.addRow({
       index: idx + 1,
-      title: sanitizeExcelValue(e.title || 'مصروف عام'),
+      title: sanitizeExcelValue(e.description || e.title || 'مصروف عام'),
       category: catNames[e.category] || e.category || 'عام',
+      department: e.department === 'lab' ? 'المعمل' : e.department === 'general' ? 'عام' : 'العيادة',
       branch: sanitizeExcelValue(e.branchName || branchLabel),
       amount: Number(e.amount) || 0,
-      date: sanitizeExcelValue(e.paidAt || '—'),
+      date: sanitizeExcelValue(resolveExpenseDateYmd(e) || '—'),
+      paidDate: sanitizeExcelValue(e.isPaid === false ? '—' : resolveExpensePaidDateYmd(e) || '—'),
+      payStatus: e.isPaid === false ? 'مستحق الدفع' : 'مدفوع',
       recordedBy: sanitizeExcelValue(e.recordedBy || 'الإدارة'),
       notes: sanitizeExcelValue(e.notes || '—')
     })
@@ -385,38 +437,115 @@ export async function exportComprehensiveFinancialReportExcel({
     const branchesSheet = workbook.addWorksheet('تحليل الفروع')
     branchesSheet.columns = [
       { header: 'اسم الفرع', key: 'name', width: 24 },
-      { header: 'المنطقة / العنوان', key: 'address', width: 28 },
       { header: 'عدد الحجوزات', key: 'bookings', width: 16 },
-      { header: 'إجمالي الإيرادات (ج.م)', key: 'revenue', width: 22 },
+      { header: 'إجمالي المبيعات (ج.م)', key: 'revenue', width: 22 },
       { header: 'المحصل (ج.م)', key: 'collected', width: 18 },
       { header: 'المستحق (ج.م)', key: 'due', width: 16 },
-      { header: 'حالة الفرع', key: 'status', width: 14 }
+      { header: 'المرتجعات (ج.م)', key: 'refunded', width: 16 },
+      { header: 'المصروفات (ج.م)', key: 'expenses', width: 16 },
+      { header: 'صافي التدفق (ج.م)', key: 'netCashFlow', width: 18 }
     ]
 
     branches.forEach((b) => {
-      const bAppts = appointments.filter((a) => a.branch_id === b.id || a.branchName === b.name)
-      const bRev = bAppts.reduce((sum, a) => sum + (Number(a.servicePrice) || 0), 0)
-      const bCol = bAppts
-        .filter((a) => a.paymentStatus === 'paid' || a.status === 'completed')
-        .reduce((sum, a) => sum + (Number(a.servicePrice) - (Number(a.discountAmount) || 0)), 0)
-      const bDue = Math.max(0, bRev - bCol)
-
-      branchesSheet.addRow({
-        name: sanitizeExcelValue(b.name),
-        address: sanitizeExcelValue(sanitizeAddress(b.address || b.area || '') || '—'),
-        bookings: bAppts.length,
-        revenue: bRev,
-        collected: bCol,
-        due: bDue,
-        status: b.isOpen ? 'مفتوح' : 'مغلق'
-      })
+      if (b.branchId !== undefined && b.branchName !== undefined && b.netCashFlow !== undefined) {
+        branchesSheet.addRow({
+          name: sanitizeExcelValue(b.branchName),
+          bookings: b.count ?? b.bookingsCount ?? 0,
+          revenue: b.revenue || 0,
+          collected: b.collected || 0,
+          due: b.due ?? Math.max(0, Number(((b.revenue || 0) - (b.collected || 0)).toFixed(2))),
+          refunded: b.refunded || 0,
+          expenses: b.totalOutflows ?? b.expenses ?? 0,
+          netCashFlow: b.netCashFlow || 0
+        })
+      } else {
+        const bAppts = appointments.filter(
+          (a) => a.status !== 'cancelled' && (a.branch_id === b.id || a.branchId === b.id || a.branchName === b.name || (!a.branch_id && !a.branchId && b.isMain)),
+        )
+        let bRev = 0
+        let bCol = 0
+        let bDue = 0
+        let bRef = 0
+        for (const a of bAppts) {
+          const fin = resolveAppointmentFinancials(a)
+          bRev += fin.netPrice
+          bCol += fin.paidAmt
+          bDue += fin.dueAmt
+          bRef += fin.refundAmt
+        }
+        branchesSheet.addRow({
+          name: sanitizeExcelValue(b.name),
+          bookings: bAppts.length,
+          revenue: Number(bRev.toFixed(2)),
+          collected: Number(bCol.toFixed(2)),
+          due: Number(bDue.toFixed(2)),
+          refunded: Number(bRef.toFixed(2)),
+          expenses: Number(b.expenses || 0),
+          netCashFlow: Number((bCol - bRef - Number(b.expenses || 0)).toFixed(2))
+        })
+      }
     })
 
     styleWorksheet(branchesSheet)
   }
 
   // ─────────────────────────────────────────────
-  // SHEET 5: DISCOUNTS (سجل الخصومات)
+  // SHEET 5: PURCHASES & LAB ORDERS (when present)
+  // ─────────────────────────────────────────────
+  if (purchases.length > 0) {
+    const purSheet = workbook.addWorksheet('المشتريات والموردين')
+    purSheet.columns = [
+      { header: 'رقم الفاتورة', key: 'invoice', width: 18 },
+      { header: 'المورد', key: 'supplier', width: 22 },
+      { header: 'التاريخ', key: 'date', width: 14 },
+      { header: 'الإجمالي', key: 'total', width: 14 },
+      { header: 'المدفوع', key: 'paid', width: 14 },
+      { header: 'المتبقي', key: 'due', width: 14 },
+      { header: 'الحالة', key: 'status', width: 16 }
+    ]
+    purchases.forEach((p) => {
+      purSheet.addRow({
+        invoice: sanitizeExcelValue(p.invoiceNumber || p.id),
+        supplier: sanitizeExcelValue(p.supplierName || '—'),
+        date: sanitizeExcelValue(resolvePurchaseDateYmd(p) || '—'),
+        total: Number(p.totalAmount || 0),
+        paid: Number(p.paidAmount || 0),
+        due: Number(p.dueAmount ?? Math.max(0, Number(p.totalAmount || 0) - Number(p.paidAmount || 0))),
+        status: p.status === 'returned' ? 'مرتجع' : p.paymentStatus === 'paid' ? 'مدفوعة' : p.paymentStatus === 'partial' ? 'جزئي' : 'آجل'
+      })
+    })
+    styleWorksheet(purSheet)
+  }
+
+  if (labOrders.length > 0) {
+    const labSheet = workbook.addWorksheet('مالية المعمل')
+    labSheet.columns = [
+      { header: 'رقم الطلب', key: 'orderNumber', width: 16 },
+      { header: 'المريض', key: 'patient', width: 22 },
+      { header: 'التاريخ', key: 'date', width: 14 },
+      { header: 'الإجمالي', key: 'total', width: 14 },
+      { header: 'المدفوع', key: 'paid', width: 14 },
+      { header: 'المتبقي', key: 'due', width: 14 },
+      { header: 'تكلفة المستلزمات', key: 'suppliesCost', width: 16 },
+      { header: 'حالة الدفع', key: 'payStatus', width: 16 }
+    ]
+    labOrders.forEach((o) => {
+      labSheet.addRow({
+        orderNumber: sanitizeExcelValue(o.orderNumber || o.id),
+        patient: sanitizeExcelValue(o.patientName || '—'),
+        date: sanitizeExcelValue(o.orderDate || '—'),
+        total: Number(o.totalPrice || 0),
+        paid: Number(o.paidAmount || 0),
+        due: Number(o.dueAmount || 0),
+        suppliesCost: Number(o.suppliesConsumptionCost || 0),
+        payStatus: o.paymentStatus === 'paid' ? 'مدفوع' : o.paymentStatus === 'partial' ? 'جزئي' : o.paymentStatus === 'refunded' ? 'مسترد' : 'غير مدفوع'
+      })
+    })
+    styleWorksheet(labSheet)
+  }
+
+  // ─────────────────────────────────────────────
+  // SHEET 6: DISCOUNTS (سجل الخصومات)
   // ─────────────────────────────────────────────
   const discountsSheet = workbook.addWorksheet('سجل الخصومات')
   discountsSheet.columns = [
@@ -432,17 +561,16 @@ export async function exportComprehensiveFinancialReportExcel({
   ]
 
   appointments
-    .filter((a) => Number(a.discountAmount) > 0)
+    .filter((a) => resolveAppointmentFinancials(a).discount > 0)
     .forEach((a) => {
-      const orig = Number(a.servicePrice) || 0
-      const disc = Number(a.discountAmount) || 0
+      const fin = resolveAppointmentFinancials(a)
       discountsSheet.addRow({
         patient: sanitizeExcelValue(a.patientName),
         branch: sanitizeExcelValue(a.branchName || branchLabel),
         service: sanitizeExcelValue(a.serviceName),
-        orig,
-        discount: disc,
-        net: Math.max(0, orig - disc),
+        orig: fin.grossPrice,
+        discount: fin.discount,
+        net: fin.netPrice,
         reason: sanitizeExcelValue(a.discountReason || 'تخفيض عيادة'),
         staff: sanitizeExcelValue(a.discountedBy || 'الطبيب / الإدارة'),
         date: sanitizeExcelValue(a.date || '—')

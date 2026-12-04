@@ -1,8 +1,17 @@
+import crypto from 'node:crypto'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { sameOriginMutation } from '@/lib/server/push-access'
 import { isClinicFeatureEnabled } from '@/lib/feature-flags'
-import { createDocument, queryDocumentsByField, readDocument, writeDocument } from '@/lib/server/firebase-rest'
+import { matchesBranchFilter } from '@/lib/financial-reporting'
+import {
+  createDocument,
+  FirestoreQuotaError,
+  queryAllDocumentsByField,
+  readDocument,
+  runFirestoreTransaction,
+  writeDocument,
+} from '@/lib/server/firebase-rest'
 import {
   autocompleteInventoryItems,
   getInventoryAlerts,
@@ -10,6 +19,7 @@ import {
 } from '@/lib/clinic-erp'
 import {
   createPurchaseServer,
+  recordPurchasePaymentServer,
   reversePurchaseServer,
   upsertInventoryItemServer,
 } from '@/lib/server/erp-store'
@@ -22,43 +32,67 @@ export async function GET(
   req: NextRequest,
   context: { params: Promise<{ slug: string }> },
 ) {
-  const { slug } = await context.params
-  const staff = await getCurrentClinicStaff(req, slug)
-  if (!staff) return NextResponse.json({ error: 'غير مصرح' }, { status: 401, headers: noStore })
+  try {
+    const { slug } = await context.params
+    const staff = await getCurrentClinicStaff(req, slug)
+    if (!staff) return NextResponse.json({ error: 'غير مصرح' }, { status: 401, headers: noStore })
 
-  if (!isClinicFeatureEnabled(staff.clinic, 'inventory') && !isClinicFeatureEnabled(staff.clinic, 'purchases')) {
-    return NextResponse.json({ error: 'نظام المخزون والمشتريات غير مفعل لهذه العيادة' }, { status: 403, headers: noStore })
+    if (!isClinicFeatureEnabled(staff.clinic, 'inventory') && !isClinicFeatureEnabled(staff.clinic, 'purchases')) {
+      return NextResponse.json({ error: 'نظام المخزون والمشتريات غير مفعل لهذه العيادة' }, { status: 403, headers: noStore })
+    }
+
+    const { searchParams } = new URL(req.url)
+    const autoQ = searchParams.get('autocomplete')
+    const requestedBranchId = searchParams.get('branchId') || ''
+    const enforcedBranchId =
+      staff.user.role === 'assistant' && staff.user.branchId
+        ? String(staff.user.branchId)
+        : requestedBranchId
+
+    const rawItems = (await queryAllDocumentsByField('clinic_inventory_items', 'clinicId', staff.clinicId)) as unknown as InventoryItem[]
+    const items = enforcedBranchId
+      ? rawItems.filter((item) => matchesBranchFilter(item.branchId, enforcedBranchId))
+      : rawItems
+
+    if (autoQ !== null) {
+      const suggestions = autocompleteInventoryItems(items, autoQ, 12)
+      return NextResponse.json({ success: true, suggestions }, { headers: noStore })
+    }
+
+    const [rawMovements, rawPurchases, suppliers] = await Promise.all([
+      queryAllDocumentsByField('clinic_inventory_movements', 'clinicId', staff.clinicId),
+      queryAllDocumentsByField('clinic_purchases', 'clinicId', staff.clinicId),
+      queryAllDocumentsByField('clinic_suppliers', 'clinicId', staff.clinicId),
+    ])
+
+    const movements = enforcedBranchId
+      ? rawMovements.filter((m: any) => matchesBranchFilter(m.branchId, enforcedBranchId))
+      : rawMovements
+    const purchases = enforcedBranchId
+      ? rawPurchases.filter((p: any) => matchesBranchFilter(p.branchId, enforcedBranchId))
+      : rawPurchases
+
+    const alerts = getInventoryAlerts(items)
+
+    return NextResponse.json(
+      {
+        success: true,
+        items: items.sort((a, b) => (b.usageCount || 0) - (a.usageCount || 0)),
+        movements: movements.sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))),
+        purchases: purchases.sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))),
+        suppliers,
+        alerts,
+      },
+      { headers: noStore },
+    )
+  } catch (err: any) {
+    console.error('Inventory GET error:', err?.message || err)
+    const status = err instanceof FirestoreQuotaError ? 503 : 500
+    return NextResponse.json(
+      { error: status === 503 ? 'قاعدة البيانات مزدحمة مؤقتاً' : 'تعذر تحميل بيانات المخزون والمشتريات' },
+      { status, headers: noStore },
+    )
   }
-
-  const { searchParams } = new URL(req.url)
-  const autoQ = searchParams.get('autocomplete')
-
-  const items = (await queryDocumentsByField('clinic_inventory_items', 'clinicId', staff.clinicId, 500).catch(() => [])) as InventoryItem[]
-
-  if (autoQ !== null) {
-    const suggestions = autocompleteInventoryItems(items, autoQ, 12)
-    return NextResponse.json({ success: true, suggestions }, { headers: noStore })
-  }
-
-  const [movements, purchases, suppliers] = await Promise.all([
-    queryDocumentsByField('clinic_inventory_movements', 'clinicId', staff.clinicId, 200).catch(() => []),
-    queryDocumentsByField('clinic_purchases', 'clinicId', staff.clinicId, 200).catch(() => []),
-    queryDocumentsByField('clinic_suppliers', 'clinicId', staff.clinicId, 200).catch(() => []),
-  ])
-
-  const alerts = getInventoryAlerts(items)
-
-  return NextResponse.json(
-    {
-      success: true,
-      items: items.sort((a, b) => (b.usageCount || 0) - (a.usageCount || 0)),
-      movements: movements.sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))),
-      purchases: purchases.sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))),
-      suppliers,
-      alerts,
-    },
-    { headers: noStore },
-  )
 }
 
 export async function POST(
@@ -80,13 +114,22 @@ export async function POST(
   const body = await req.json().catch(() => ({}))
   const action = String(body?.action || '')
   const actor = String(staff.user.email || staff.user.username || staff.user.role)
+  const assistantBranchId =
+    staff.user.role === 'assistant' && staff.user.branchId ? String(staff.user.branchId) : null
+  const effectiveBranchId = assistantBranchId || String(body.branchId || 'main')
 
   try {
     if (action === 'upsert_item') {
+      if (body.itemId && assistantBranchId) {
+        const existingItem = await readDocument(`clinic_inventory_items/${body.itemId}`)
+        if (existingItem && existingItem.clinicId === staff.clinicId && !matchesBranchFilter(String(existingItem.branchId || ''), assistantBranchId)) {
+          return NextResponse.json({ error: 'غير مصرح بتعديل صنف تابع لفرع آخر' }, { status: 403, headers: noStore })
+        }
+      }
       const item = await upsertInventoryItemServer({
         clinicId: staff.clinicId,
         itemId: body.itemId,
-        branchId: body.branchId || 'main',
+        branchId: effectiveBranchId,
         name: body.name,
         internalCode: body.internalCode,
         category: body.category,
@@ -106,11 +149,13 @@ export async function POST(
     if (action === 'create_purchase') {
       const result = await createPurchaseServer({
         clinicId: staff.clinicId,
-        branchId: body.branchId || 'main',
+        branchId: effectiveBranchId,
         branchName: body.branchName || '',
         supplierId: body.supplierId,
         supplierName: body.supplierName,
         invoiceNumber: body.invoiceNumber,
+        purchaseDate: body.purchaseDate,
+        paidDate: body.paidDate,
         items: body.items || [],
         paymentStatus: body.paymentStatus || 'paid',
         paidAmount: body.paidAmount !== undefined ? Number(body.paidAmount) : undefined,
@@ -120,6 +165,27 @@ export async function POST(
         notes: body.notes,
         createdBy: actor,
         createdByRole: String(staff.user.role),
+      })
+      return NextResponse.json({ success: true, ...result }, { headers: noStore })
+    }
+
+    if (action === 'record_payment') {
+      if (assistantBranchId) {
+        const existingPurchase = await readDocument(`clinic_purchases/${String(body.purchaseId || '')}`)
+        if (existingPurchase && existingPurchase.clinicId === staff.clinicId && !matchesBranchFilter(String(existingPurchase.branchId || ''), assistantBranchId)) {
+          return NextResponse.json({ error: 'غير مصرح بسداد فاتورة تابعة لفرع آخر' }, { status: 403, headers: noStore })
+        }
+      }
+      const result = await recordPurchasePaymentServer({
+        clinicId: staff.clinicId,
+        purchaseId: String(body.purchaseId || ''),
+        amount: Number(body.amount),
+        paymentMethod: body.paymentMethod || 'cash',
+        paidDate: body.paidDate,
+        notes: body.notes,
+        idempotencyKey: body.idempotencyKey ? String(body.idempotencyKey) : undefined,
+        recordedBy: actor,
+        recordedByRole: String(staff.user.role),
       })
       return NextResponse.json({ success: true, ...result }, { headers: noStore })
     }
@@ -142,9 +208,20 @@ export async function POST(
       if (!name) return NextResponse.json({ error: 'اسم المورد مطلوب' }, { status: 400, headers: noStore })
       const nowIso = new Date().toISOString()
       if (body.supplierId) {
+        const existingSupplier = await readDocument(`clinic_suppliers/${String(body.supplierId)}`)
+        if (!existingSupplier || existingSupplier.clinicId !== staff.clinicId) {
+          return NextResponse.json({ error: 'المورد غير موجود' }, { status: 404, headers: noStore })
+        }
         await writeDocument(
           `clinic_suppliers/${body.supplierId}`,
-          { name, phone: body.phone || '', email: body.email || '', address: body.address || '', notes: body.notes || '' },
+          {
+            name,
+            phone: body.phone || '',
+            email: body.email || '',
+            address: body.address || '',
+            notes: body.notes || '',
+            updatedAt: nowIso,
+          },
           true,
         )
         return NextResponse.json({ success: true, id: body.supplierId }, { headers: noStore })
@@ -164,39 +241,56 @@ export async function POST(
     if (action === 'adjust_stock') {
       const itemId = String(body.itemId || '').trim()
       const delta = Number(body.delta || 0)
-      const item = await readDocument(`clinic_inventory_items/${itemId}`)
-      if (!item || item.clinicId !== staff.clinicId) {
-        return NextResponse.json({ error: 'الصنف غير موجود' }, { status: 404, headers: noStore })
+      if (!itemId || !Number.isFinite(delta) || delta === 0) {
+        return NextResponse.json({ error: 'بيانات تسوية المخزون غير صالحة' }, { status: 400, headers: noStore })
       }
-      const prevQty = Number(item.quantity || 0)
-      const newQty = Math.max(0, Number((prevQty + delta).toFixed(3)))
-      const nowIso = new Date().toISOString()
-      await writeDocument(`clinic_inventory_items/${itemId}`, { quantity: newQty, updatedAt: nowIso }, true)
-      await createDocument('clinic_inventory_movements', {
-        clinicId: staff.clinicId,
-        branchId: item.branchId || 'main',
-        itemId,
-        itemName: item.name,
-        type: delta < 0 && body.reason === 'expired' ? 'expired_writeoff' : 'manual_adjust',
-        quantityDelta: delta,
-        previousQty: prevQty,
-        newQty,
-        unitCost: Number(item.lastPurchasePrice || 0),
-        totalCost: Number((Math.abs(delta) * Number(item.lastPurchasePrice || 0)).toFixed(2)),
-        referenceType: 'manual',
-        notes: body.notes || 'تسوية جردية',
-        createdBy: actor,
-        createdAt: nowIso,
+      const res = await runFirestoreTransaction(async (tx) => {
+        const item = await tx.readDoc(`clinic_inventory_items/${itemId}`)
+        if (!item || item.clinicId !== staff.clinicId) {
+          throw new Error('ITEM_NOT_FOUND')
+        }
+        if (assistantBranchId && !matchesBranchFilter(String(item.branchId || ''), assistantBranchId)) {
+          throw new Error('FORBIDDEN_BRANCH')
+        }
+        const prevQty = Number(item.quantity || 0)
+        const newQty = Math.max(0, Number((prevQty + delta).toFixed(3)))
+        const nowIso = new Date().toISOString()
+        tx.setDoc(`clinic_inventory_items/${itemId}`, { quantity: newQty, updatedAt: nowIso }, true, true)
+        const mvId = `mv_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`
+        tx.createOnlyDoc('clinic_inventory_movements', mvId, {
+          clinicId: staff.clinicId,
+          branchId: item.branchId || 'main',
+          itemId,
+          itemName: item.name,
+          type: delta < 0 && body.reason === 'expired' ? 'expired_writeoff' : 'manual_adjust',
+          quantityDelta: delta,
+          previousQty: prevQty,
+          newQty,
+          unitCost: Number(item.lastPurchasePrice || 0),
+          totalCost: Number((Math.abs(delta) * Number(item.lastPurchasePrice || 0)).toFixed(2)),
+          referenceType: 'manual',
+          notes: body.notes || 'تسوية جردية',
+          createdBy: actor,
+          createdAt: nowIso,
+        })
+        return newQty
       })
-      return NextResponse.json({ success: true, newQty }, { headers: noStore })
+      return NextResponse.json({ success: true, newQty: res }, { headers: noStore })
     }
 
     return NextResponse.json({ error: 'إجراء غير معروف' }, { status: 400, headers: noStore })
   } catch (err: any) {
+    if (err?.message === 'ITEM_NOT_FOUND') {
+      return NextResponse.json({ error: 'الصنف غير موجود' }, { status: 404, headers: noStore })
+    }
+    if (err?.message === 'FORBIDDEN_BRANCH') {
+      return NextResponse.json({ error: 'غير مصرح بتعديل مخزون فرع آخر' }, { status: 403, headers: noStore })
+    }
     const msg =
       err?.message === 'DUPLICATE_INVENTORY_ITEM'
         ? 'يوجد صنف مسجل بنفس الاسم والوحدة بالفعل.'
         : err?.message || 'حدث خطأ أثناء تنفيذ العملية'
-    return NextResponse.json({ error: msg }, { status: 400, headers: noStore })
+    const status = err instanceof FirestoreQuotaError ? 503 : 400
+    return NextResponse.json({ error: msg }, { status, headers: noStore })
   }
 }

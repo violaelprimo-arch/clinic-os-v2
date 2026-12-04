@@ -1,7 +1,7 @@
 'use client'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
 
-import { use, useState, useEffect, useMemo } from 'react'
+import { use, useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import dynamic from 'next/dynamic'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -13,7 +13,7 @@ import {
   ChevronLeft, ChevronRight
 } from 'lucide-react'
 import { db } from '@/lib/firebase'
-import { collection, query, where, getDocs, onSnapshot, updateDoc, doc, limit } from 'firebase/firestore'
+import { collection, query, where, onSnapshot } from 'firebase/firestore'
 import { toast } from 'sonner'
 import type { InvoiceData } from '@/components/clinic/InvoiceView'
 import { formatCairo12Hour } from '@/lib/queue-calculator'
@@ -21,6 +21,14 @@ import { useLanguage } from '@/context/LanguageContext'
 import { useClinicReadOnly } from '@/context/ClinicAccessContext'
 import { ExpensesTab } from '@/components/clinic/ExpensesTab'
 import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
+import { EXPENSE_CATEGORY_LABELS } from '@/lib/clinic-erp'
+import {
+  resolveAppointmentFinancials,
+  resolveExpenseDateYmd,
+  toCairoYmd,
+  type UnifiedFinancialReport,
+} from '@/lib/financial-reporting'
+import { publishClinicQueueSignal, subscribeClinicQueueSignal } from '@/lib/queueSync'
 import { useSearchParams } from 'next/navigation'
 
 const InvoiceView = dynamic(
@@ -34,12 +42,23 @@ export default function AccountsClient({ slug }: { slug: string }) {
 
   const [clinic, setClinic] = useState<any>(null)
   const [appointments, setAppointments] = useState<any[]>([])
+  const [unifiedReport, setUnifiedReport] = useState<UnifiedFinancialReport | null>(null)
   const [loading, setLoading] = useState(true)
+  const [loadError, setLoadError] = useState<string | null>(null)
+  const [refreshTick, setRefreshTick] = useState(0)
+  const financeAbortRef = useRef<AbortController | null>(null)
+  const financeSeqRef = useRef(0)
   const [methodFilter, setMethodFilter] = useState('ALL')
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [search, setSearch] = useState('')
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
+  const [selectedBranchId, setSelectedBranchId] = useState<string>(() => {
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('clinic_selected_branch') || 'all'
+    }
+    return 'all'
+  })
   const [isProcessing, setIsProcessing] = useState(false)
   const searchParams = useSearchParams()
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceData | null>(null)
@@ -76,40 +95,105 @@ export default function AccountsClient({ slug }: { slug: string }) {
     }
   }
 
+  const isDoctor = useMemo(() => {
+    if (clinic?.staffRole === 'doctor' || clinic?.staffRole === 'owner') return true
+    if (typeof window !== 'undefined') {
+      return localStorage.getItem('clinic_role') === 'doctor'
+    }
+    return false
+  }, [clinic])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const bump = () => setRefreshTick((n) => n + 1)
+    window.addEventListener('clinic_payment_confirmed', bump)
+    window.addEventListener('clinic_erp_updated', bump)
+    const unsubSignal = subscribeClinicQueueSignal(slug, bump)
+    return () => {
+      window.removeEventListener('clinic_payment_confirmed', bump)
+      window.removeEventListener('clinic_erp_updated', bump)
+      unsubSignal()
+    }
+  }, [slug])
+
   useEffect(() => {
     let unsubscribe: (() => void) | null = null
     let cancelled = false
+    if (financeAbortRef.current) financeAbortRef.current.abort()
+    const controller = new AbortController()
+    financeAbortRef.current = controller
+    const seq = ++financeSeqRef.current
 
     const fetchTransactions = async () => {
       try {
-        const cData = await loadClinicProfile(slug)
+        setLoadError(null)
+        const cData = clinic || (await loadClinicProfile(slug))
         if (cancelled) return
-        setClinic(cData)
+        if (!clinic) setClinic(cData)
 
-        const apptQ = query(
-          collection(db, 'appointments'),
-          where('clinic_id', '==', cData.id),
-          limit(300)
-        )
-        unsubscribe = onSnapshot(apptQ, (snapshot) => {
-          if (cancelled) return
-          const list = snapshot.docs.map(d => ({ id: d.id, ...d.data() }))
-          list.sort((a: any, b: any) => new Date(b.createdAt || b.date).getTime() - new Date(a.createdAt || a.date).getTime())
+        const params = new URLSearchParams()
+        params.set('from', fromDate || '2020-01-01')
+        params.set('to', toDate || '2099-12-31')
+        if (selectedBranchId && selectedBranchId !== 'all') {
+          params.set('branchId', selectedBranchId)
+        }
+
+        const apiRes = await fetch(`/api/clinic/${encodeURIComponent(slug)}/finance?${params.toString()}`, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+          signal: controller.signal,
+        })
+        const apiData = await apiRes.json().catch(() => ({}))
+        if (cancelled || seq !== financeSeqRef.current) return
+
+        if (apiRes.ok && apiData.success) {
+          setUnifiedReport(apiData.report || null)
+          const list = Array.isArray(apiData.appointments) ? apiData.appointments : []
+          list.sort((a: any, b: any) => new Date(b.createdAt || b.date || 0).getTime() - new Date(a.createdAt || a.date || 0).getTime())
           setAppointments(list)
           setLoading(false)
-        })
-      } catch (err) {
+          return
+        }
+
+        if (apiRes.status === 403 && cData?.id) {
+          // Clinic without unified finance module: read full un-capped collection directly
+          const apptQ = query(collection(db, 'appointments'), where('clinic_id', '==', cData.id))
+          unsubscribe = onSnapshot(
+            apptQ,
+            (snapshot) => {
+              if (cancelled) return
+              const list = snapshot.docs.map((d) => ({ id: d.id, ...d.data() }))
+              list.sort((a: any, b: any) => new Date(b.createdAt || b.date || 0).getTime() - new Date(a.createdAt || a.date || 0).getTime())
+              setAppointments(list)
+              setLoading(false)
+            },
+            () => {
+              if (!cancelled) {
+                setLoadError('تعذر تحميل سجل الحسابات')
+                setLoading(false)
+              }
+            },
+          )
+          return
+        }
+
+        setLoadError(apiData?.error || 'تعذر تحميل البيانات المالية')
+        setLoading(false)
+      } catch (err: any) {
+        if (err?.name === 'AbortError' || cancelled) return
         console.error(err)
-        if (!cancelled) setLoading(false)
+        setLoadError('تعذر الاتصال بخدمة الحسابات')
+        setLoading(false)
       }
     }
-    fetchTransactions()
+    void fetchTransactions()
 
     return () => {
       cancelled = true
+      controller.abort()
       if (unsubscribe) unsubscribe()
     }
-  }, [slug])
+  }, [slug, fromDate, toDate, selectedBranchId, refreshTick])
 
   // Confirm payment with audit trail
   const handleConfirmPayment = async (item: any) => {
@@ -135,7 +219,9 @@ export default function AccountsClient({ slug }: { slug: string }) {
       toast.success('تم تأكيد استلام الدفعة بنجاح وتسجيلها في الحسابات')
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('clinic_payment_confirmed', { detail: { appointmentId: item.id } }))
+        window.dispatchEvent(new CustomEvent('clinic_erp_updated', { detail: { type: 'payment_confirm', appointmentId: item.id } }))
       }
+      publishClinicQueueSignal(slug)
     } catch {
       toast.error('خطأ في تأكيد الدفع')
     } finally {
@@ -168,19 +254,16 @@ export default function AccountsClient({ slug }: { slug: string }) {
         prev.map((a) => (a.id === item.id ? { ...a, ...data.appointment } : a)),
       )
       toast.success('تم تطبيق الخصم وتحديث الإجمالي المالي')
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('clinic_erp_updated', { detail: { type: 'discount', appointmentId: item.id } }))
+      }
+      publishClinicQueueSignal(slug)
     } catch {
       toast.error('خطأ في تطبيق الخصم')
     } finally {
       setIsProcessing(false)
     }
   }
-
-  const [selectedBranchId, setSelectedBranchId] = useState<string>(() => {
-    if (typeof window !== 'undefined') {
-      return localStorage.getItem('clinic_selected_branch') || 'all'
-    }
-    return 'all'
-  })
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
@@ -209,13 +292,14 @@ export default function AccountsClient({ slug }: { slug: string }) {
         (a.patientName && a.patientName.includes(search)) ||
         (a.phone && a.phone.includes(search))
       const matchMethod = methodFilter === 'ALL' || a.paymentMethod === methodFilter
-      const isPaid = a.paymentStatus === 'paid' || a.status === 'completed'
+      const fin = resolveAppointmentFinancials(a)
+      const isPaid = fin.effectivePaymentStatus === 'paid'
       const matchStatus =
         statusFilter === 'ALL' ||
-        (statusFilter === 'paid' && isPaid) ||
-        (statusFilter === 'pending' && !isPaid)
+        (statusFilter === 'paid' && (fin.effectivePaymentStatus === 'paid' || fin.effectivePaymentStatus === 'partial')) ||
+        (statusFilter === 'pending' && fin.effectivePaymentStatus !== 'paid' && fin.effectivePaymentStatus !== 'refunded')
 
-      const itemDate = a.date || (a.createdAt ? a.createdAt.split('T')[0] : '')
+      const itemDate = toCairoYmd(a.date || a.createdAt) || a.date || (a.createdAt ? a.createdAt.split('T')[0] : '')
       const matchFrom = !fromDate || (itemDate && itemDate >= fromDate)
       const matchTo = !toDate || (itemDate && itemDate <= toDate)
 
@@ -227,6 +311,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
   const metrics = useMemo(() => {
     let collected = 0
     let pending = 0
+    let refunded = 0
     let periodTotal = 0
     let cashTotal = 0
     let walletTotal = 0
@@ -234,33 +319,36 @@ export default function AccountsClient({ slug }: { slug: string }) {
     let totalDiscounts = 0
 
     filtered.forEach((item) => {
-      const price = Number(item.servicePrice) || 0
-      const isPaid = item.paymentStatus === 'paid' || item.status === 'completed'
-      totalDiscounts += Number(item.discountApplied) || 0
+      if (item.status === 'cancelled' || item.status === 'rejected') return
+      const fin = resolveAppointmentFinancials(item)
+      totalDiscounts += fin.discount
+      collected += fin.paidAmt
+      pending += fin.dueAmt
+      refunded += fin.refundAmt
+      periodTotal += fin.netPrice
 
-      if (isPaid) {
-        collected += price
-        if (item.paymentMethod === 'wallet') walletTotal += price
-        else if (item.paymentMethod === 'instapay') instapayTotal += price
-        else cashTotal += price
-      } else {
-        pending += price
+      if (fin.paidAmt > 0) {
+        if (item.paymentMethod === 'wallet') walletTotal += fin.paidAmt
+        else if (item.paymentMethod === 'instapay') instapayTotal += fin.paidAmt
+        else cashTotal += fin.paidAmt
       }
-
-      periodTotal += price
     })
 
+    const hasNarrowFilter = Boolean(search || methodFilter !== 'ALL' || statusFilter !== 'ALL')
+    const uSum = !hasNarrowFilter ? unifiedReport?.summary : null
+
     return {
-      collected,
-      pending,
-      periodTotal,
+      collected: uSum ? uSum.clinicCollected : Number(collected.toFixed(2)),
+      pending: uSum ? uSum.clinicDue : Number(pending.toFixed(2)),
+      refunded: uSum ? uSum.totalRefunded : Number(refunded.toFixed(2)),
+      periodTotal: uSum ? uSum.clinicRevenue : Number(periodTotal.toFixed(2)),
       transactionsCount: filtered.length,
-      cashTotal,
-      walletTotal,
-      instapayTotal,
-      totalDiscounts
+      cashTotal: Number(cashTotal.toFixed(2)),
+      walletTotal: Number(walletTotal.toFixed(2)),
+      instapayTotal: Number(instapayTotal.toFixed(2)),
+      totalDiscounts: uSum ? uSum.totalDiscounts : Number(totalDiscounts.toFixed(2)),
     }
-  }, [filtered])
+  }, [filtered, unifiedReport, search, methodFilter, statusFilter])
 
   const [prevFilterKey, setPrevFilterKey] = useState('')
   const filterKey = `${search}|${methodFilter}|${statusFilter}|${fromDate}|${toDate}|${selectedBranchId}`
@@ -299,40 +387,71 @@ export default function AccountsClient({ slug }: { slug: string }) {
       }).format(new Date()),
       generatedBy: clinic?.doctorName || 'إدارة العيادة',
       totals: {
-        revenue: metrics.collected + metrics.pending,
-        collected: metrics.collected,
-        due: metrics.pending,
-        discounts: metrics.totalDiscounts,
+        revenue: unifiedReport?.summary.totalRevenue ?? metrics.collected + metrics.pending,
+        collected: unifiedReport?.summary.totalCollected ?? metrics.collected,
+        due: unifiedReport?.summary.receivablesDue ?? metrics.pending,
+        discounts: unifiedReport?.summary.totalDiscounts ?? metrics.totalDiscounts,
         cash: metrics.cashTotal,
         instapay: metrics.instapayTotal,
         wallet: metrics.walletTotal,
+        expenses: unifiedReport?.summary.operatingExpensesTotal ?? 0,
+        paidPurchases: unifiedReport?.summary.paidToSuppliersTotal ?? 0,
+        refunded: unifiedReport?.summary.totalRefunded ?? metrics.refunded ?? 0,
+        netProfit: unifiedReport?.summary.netCashFlow,
+        labCollected: unifiedReport?.summary.labCollected ?? 0,
         patientsCount: filtered.length
       },
-      transactions: filtered.map(a => ({
-        id: a.id,
-        date: a.date,
-        patientName: a.patientName,
-        phone: a.phone,
-        branchName: a.branchName,
-        serviceName: a.serviceName || 'كشف',
-        price: Number(a.servicePrice) + (Number(a.discountApplied) || 0),
-        discount: Number(a.discountApplied) || 0,
-        netPrice: Number(a.servicePrice) || 0,
-        paymentMethod:
-          a.paymentMethod === 'instapay'
-            ? 'انستاباي'
-            : a.paymentMethod === 'wallet'
-            ? 'محفظة'
-            : 'كاش',
-        paymentStatus: a.paymentStatus === 'paid' || a.status === 'completed' ? 'paid' : 'pending'
-      }))
+      transactions: filtered.map((a) => {
+        const fin = resolveAppointmentFinancials(a)
+        return {
+          id: a.id,
+          date: a.date,
+          patientName: a.patientName,
+          phone: a.phone,
+          branchName: a.branchName,
+          serviceName: a.serviceName || 'كشف',
+          price: fin.grossPrice,
+          discount: fin.discount,
+          netPrice: fin.netPrice,
+          paidAmount: fin.paidAmt,
+          dueAmount: fin.dueAmt,
+          paymentMethod:
+            a.paymentMethod === 'instapay'
+              ? 'انستاباي'
+              : a.paymentMethod === 'wallet'
+              ? 'محفظة'
+              : 'كاش',
+          paymentStatus: fin.effectivePaymentStatus
+        }
+      }),
+      expensesSummaryList: (unifiedReport?.details.expenses || [])
+        .filter((e) => e.status !== 'cancelled')
+        .map((e) => ({
+          description: e.description,
+          category: (EXPENSE_CATEGORY_LABELS as Record<string, string>)[e.category] || e.category,
+          amount: e.amount,
+          date: resolveExpenseDateYmd(e) || e.expenseDate || '',
+          isPaid: e.isPaid !== false,
+        })),
+      branchesBreakdown: (unifiedReport?.branchComparison || []).map((b) => ({
+        name: b.branchName,
+        bookingsCount: b.count,
+        revenue: b.revenue,
+        collected: b.collected,
+        due: Math.max(0, Number((b.revenue - b.collected).toFixed(2))),
+        expenses: b.totalOutflows,
+        netCashFlow: b.netCashFlow,
+      })),
     })
     printHtmlViaIframe(html, 'a4')
   }
 
   // Export Formatted Multi-Sheet Excel
   const handleExportExcel = async () => {
-    if (filtered.length === 0) {
+    const expensesList = unifiedReport?.details.expenses || []
+    const purchasesList = unifiedReport?.details.purchases || []
+    const labOrdersList = unifiedReport?.details.labOrders || []
+    if (filtered.length === 0 && expensesList.length === 0 && purchasesList.length === 0) {
       return toast.info('لا توجد معاملات لتصديرها في النطاق المحدد')
     }
     const { exportComprehensiveFinancialReportExcel } = await import('@/lib/excelExport')
@@ -341,19 +460,31 @@ export default function AccountsClient({ slug }: { slug: string }) {
 
     await exportComprehensiveFinancialReportExcel({
       clinicName: clinic?.clinicName || 'Yalla Clinic',
-      branchLabel: 'جميع الفروع',
+      branchLabel: selectedBranchId === 'all' ? 'جميع الفروع' : (clinic?.branches?.find((b: any) => b.id === selectedBranchId)?.name || 'فرع محدد'),
       fromDate: effectiveFrom,
       toDate: effectiveTo,
       appointments: filtered,
+      expenses: expensesList,
+      purchases: purchasesList,
+      labOrders: labOrdersList,
+      branches: unifiedReport?.branchComparison || clinic?.branches || [],
       totals: {
-        revenue: metrics.collected + metrics.pending,
-        collected: metrics.collected,
-        due: metrics.pending,
+        revenue: unifiedReport?.summary.totalRevenue ?? metrics.collected + metrics.pending,
+        collected: unifiedReport?.summary.totalCollected ?? metrics.collected,
+        due: unifiedReport?.summary.receivablesDue ?? metrics.pending,
         cash: metrics.cashTotal,
         instapay: metrics.instapayTotal,
         wallet: metrics.walletTotal,
-        discounts: metrics.totalDiscounts,
-        patientsCount: filtered.length
+        discounts: unifiedReport?.summary.totalDiscounts ?? metrics.totalDiscounts,
+        patientsCount: filtered.length,
+        expensesTotal: unifiedReport?.summary.operatingExpensesTotal ?? 0,
+        paidToSuppliersTotal: unifiedReport?.summary.paidToSuppliersTotal ?? 0,
+        totalCashOutflows: unifiedReport?.summary.totalCashOutflows ?? 0,
+        totalRefunded: unifiedReport?.summary.totalRefunded ?? metrics.refunded ?? 0,
+        labRevenue: unifiedReport?.summary.labRevenue ?? 0,
+        labCollected: unifiedReport?.summary.labCollected ?? 0,
+        labDue: unifiedReport?.summary.labDue ?? 0,
+        netProfit: unifiedReport?.summary.netCashFlow,
       }
     })
     toast.success('تم تصدير التقرير المالي المنسق (Excel) بنجاح')
@@ -428,12 +559,20 @@ export default function AccountsClient({ slug }: { slug: string }) {
         <ExpensesTab
           slug={slug}
           branches={clinic?.branches || []}
-          isDoctor={true}
+          isDoctor={isDoctor}
           isReadOnly={isReadOnly}
           labEnabled={isClinicFeatureEnabled(clinic, 'lab')}
         />
       ) : (
       <>
+      {loadError && (
+        <div className="p-4 rounded-2xl bg-destructive/10 border border-destructive/30 text-destructive flex items-center justify-between gap-3 text-xs font-bold">
+          <span>{loadError}</span>
+          <Button type="button" size="sm" variant="destructive" onClick={() => setRefreshTick((n) => n + 1)}>
+            إعادة المحاولة
+          </Button>
+        </div>
+      )}
       {/* 2. KPI Stat Cards (4 Cards Grid) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <div className="yalla-card p-5 border border-border">
@@ -649,7 +788,10 @@ export default function AccountsClient({ slug }: { slug: string }) {
                 </tr>
               ) : (
                 paginatedTransactions.map((item, idx) => {
-                  const isPaid = item.paymentStatus === 'paid' || item.status === 'completed'
+                  const fin = resolveAppointmentFinancials(item)
+                  const isPaid = fin.effectivePaymentStatus === 'paid'
+                  const isPartial = fin.effectivePaymentStatus === 'partial'
+                  const isRefunded = fin.effectivePaymentStatus === 'refunded'
                   return (
                     <tr key={item.id || idx} className="hover:bg-secondary/40 transition-colors">
                       <td className="py-3.5 px-4 font-mono text-xs text-muted-foreground font-bold">
@@ -681,10 +823,15 @@ export default function AccountsClient({ slug }: { slug: string }) {
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-center font-bold text-xs text-foreground">
-                        <div>{item.servicePrice || 250} {t('currency_egp', 'ج.م')}</div>
-                        {item.discountApplied > 0 && (
+                        <div>{fin.netPrice} {t('currency_egp', 'ج.م')}</div>
+                        {fin.discount > 0 && (
                           <span className="text-[10px] text-rose-500 block">
-                            ({language === 'en' ? 'Disc. -' : 'خصم -'}{item.discountApplied})
+                            ({language === 'en' ? 'Disc. -' : 'خصم -'}{fin.discount})
+                          </span>
+                        )}
+                        {isPartial && (
+                          <span className="text-[10px] text-amber-600 block">
+                            مدفوع {fin.paidAmt} • متبقي {fin.dueAmt}
                           </span>
                         )}
                       </td>
@@ -693,10 +840,18 @@ export default function AccountsClient({ slug }: { slug: string }) {
                           className={`text-[10px] font-bold px-2.5 py-0.5 border-none ${
                             isPaid
                               ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                              : isRefunded
+                              ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
                               : 'bg-amber-500/10 text-amber-600 dark:text-amber-400'
                           }`}
                         >
-                          {isPaid ? t('paid', 'تم السداد') : t('unpaid', 'في انتظار التأكيد')}
+                          {isPaid
+                            ? t('paid', 'تم السداد')
+                            : isPartial
+                            ? 'مدفوع جزئياً'
+                            : isRefunded
+                            ? 'مسترد'
+                            : t('unpaid', 'في انتظار التأكيد')}
                         </Badge>
                       </td>
                       <td className={`py-3.5 px-4 ${isRtl ? 'text-left' : 'text-right'}`}>
@@ -718,9 +873,9 @@ export default function AccountsClient({ slug }: { slug: string }) {
                                 date: item.date,
                                 cairoTime: formatCairo12Hour(new Date(item.createdAt || Date.now())),
                                 serviceName: item.serviceName || 'كشف',
-                                servicePrice: Number(item.servicePrice) + (Number(item.discountApplied) || 0),
-                                discount: Number(item.discountApplied) || 0,
-                                netTotal: Number(item.servicePrice) || 0,
+                                servicePrice: fin.grossPrice,
+                                discount: fin.discount,
+                                netTotal: fin.netPrice,
                                 paymentMethod: item.paymentMethod || 'cash',
                                 paymentStatus: isPaid ? 'paid' : 'pending',
                                 transferNumber: item.transferNumber,
@@ -735,7 +890,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
                             {language === 'en' ? 'Invoice' : 'فاتورة'}
                           </Button>
 
-                          {!isPaid && !isReadOnly && (
+                          {!isPaid && !isRefunded && !isReadOnly && (
                             <>
                               <Button
                                 size="sm"

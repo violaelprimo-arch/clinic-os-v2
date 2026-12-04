@@ -32,6 +32,7 @@ import {
   type PurchaseRecord,
   type SupplierRecord,
 } from '@/lib/clinic-erp'
+import { publishClinicQueueSignal } from '@/lib/queueSync'
 
 export default function InventoryPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
@@ -79,13 +80,34 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
       batchNumber?: string
     }>
   >([])
+  const todayYmd = useMemo(
+    () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date()),
+    [],
+  )
+
   const [purchaseSupplierName, setPurchaseSupplierName] = useState('')
+  const [purchaseDate, setPurchaseDate] = useState(todayYmd)
   const [purchasePaymentStatus, setPurchasePaymentStatus] = useState<'paid' | 'partial' | 'on_credit'>('paid')
   const [purchasePaidAmount, setPurchasePaidAmount] = useState('')
   const [purchasePaymentMethod, setPurchasePaymentMethod] = useState<PaymentMethodType>('cash')
   const [purchaseNotes, setPurchaseNotes] = useState('')
   const [submittingPurchase, setSubmittingPurchase] = useState(false)
   const [purchaseIdemKey, setPurchaseIdemKey] = useState(() => `pur_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`)
+
+  // Subsequent supplier payment modal for partial/credit purchases
+  const [payingPurchase, setPayingPurchase] = useState<PurchaseRecord | null>(null)
+  const [payAmount, setPayAmount] = useState('')
+  const [payDate, setPayDate] = useState(todayYmd)
+  const [payMethod, setPayMethod] = useState<PaymentMethodType>('cash')
+  const [payNotes, setPayNotes] = useState('')
+  const [submittingPayment, setSubmittingPayment] = useState(false)
+
+  const notifyErpUpdated = (type: string) => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('clinic_erp_updated', { detail: { type } }))
+    }
+    publishClinicQueueSignal(slug)
+  }
 
   // Supplier Modal
   const [supplierName, setSupplierName] = useState('')
@@ -233,6 +255,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
         body: JSON.stringify({
           action: 'create_purchase',
           supplierName: purchaseSupplierName.trim(),
+          purchaseDate,
           items: purchaseLines,
           paymentStatus: purchasePaymentStatus,
           paidAmount: purchasePaymentStatus === 'partial' ? Number(purchasePaidAmount || 0) : undefined,
@@ -256,6 +279,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
       setPurchaseNotes('')
       setPurchasePaidAmount('')
       setPurchaseIdemKey(`pur_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`)
+      notifyErpUpdated('purchase_created')
       void loadInventory()
     } catch {
       toast.error('حدث خطأ أثناء حفظ المشتريات')
@@ -340,9 +364,50 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
         return
       }
       toast.success('تمت الحركة العكسية وإلغاء الأثر المالي بنجاح')
+      notifyErpUpdated('purchase_reversed')
       void loadInventory()
     } catch {
       toast.error('حدث خطأ أثناء تنفيذ الحركة العكسية')
+    }
+  }
+
+  const handleRecordPurchasePayment = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!payingPurchase || submittingPayment) return
+    const numAmt = Number(payAmount)
+    if (!Number.isFinite(numAmt) || numAmt <= 0) {
+      toast.error('يرجى إدخال مبلغ سداد صحيح أكبر من صفر')
+      return
+    }
+    setSubmittingPayment(true)
+    try {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({
+          action: 'record_payment',
+          purchaseId: payingPurchase.id,
+          amount: numAmt,
+          paymentMethod: payMethod,
+          paidDate: payDate,
+          notes: payNotes.trim(),
+          idempotencyKey: `pay_${payingPurchase.id}_${Date.now()}`,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(data.error || 'تعذر تسجيل دفعة المورد')
+        return
+      }
+      toast.success('تم تسجيل دفعة السداد للمورد وتحديث المصروفات بنجاح')
+      setPayingPurchase(null)
+      notifyErpUpdated('purchase_payment')
+      void loadInventory()
+    } catch {
+      toast.error('حدث خطأ أثناء تسجيل الدفعة')
+    } finally {
+      setSubmittingPayment(false)
     }
   }
 
@@ -655,7 +720,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
               ))}
             </div>
 
-            <div className="grid sm:grid-cols-3 gap-3 pt-2 border-t border-border">
+            <div className="grid sm:grid-cols-4 gap-3 pt-2 border-t border-border">
               <div className="space-y-1">
                 <Label className="text-xs font-bold">المورد</Label>
                 <Input
@@ -663,6 +728,16 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                   onChange={(e) => setPurchaseSupplierName(e.target.value)}
                   placeholder="اسم المورد أو الشركة"
                   className="h-9 text-xs rounded-xl"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold">تاريخ الفاتورة</Label>
+                <Input
+                  type="date"
+                  value={purchaseDate}
+                  onChange={(e) => setPurchaseDate(e.target.value)}
+                  className="h-9 text-xs rounded-xl font-mono"
+                  dir="ltr"
                 />
               </div>
               <div className="space-y-1">
@@ -734,18 +809,41 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                   </div>
                   <div className="text-[11px] text-muted-foreground">
                     الإجمالي: <strong className="font-mono">{p.totalAmount} ج.م</strong> • المدفوع: <strong className="font-mono">{p.paidAmount} ج.م</strong>
+                    {(Number(p.dueAmount) > 0) && (
+                      <> • المتبقي: <strong className="font-mono text-amber-600">{p.dueAmount} ج.م</strong></>
+                    )}
                   </div>
                   {p.status === 'completed' && (
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => handleReversePurchase(p.id)}
-                      className="h-7 px-2 text-[11px] text-rose-600 gap-1"
-                    >
-                      <RotateCcw className="w-3 h-3" />
-                      <span>إلغاء / مرتجع بحركة عكسية</span>
-                    </Button>
+                    <div className="flex flex-wrap items-center gap-1.5 pt-1">
+                      {Number(p.dueAmount ?? (Number(p.totalAmount) - Number(p.paidAmount || 0))) > 0 && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            const due = Number(p.dueAmount ?? Math.max(0, Number(p.totalAmount) - Number(p.paidAmount || 0)))
+                            setPayingPurchase(p)
+                            setPayAmount(String(due))
+                            setPayDate(todayYmd)
+                            setPayMethod(p.paymentMethod || 'cash')
+                            setPayNotes('')
+                          }}
+                          className="h-7 px-2 text-[11px] text-emerald-700 border-emerald-300"
+                        >
+                          سداد دفعة للمورد
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => handleReversePurchase(p.id)}
+                        className="h-7 px-2 text-[11px] text-rose-600 gap-1"
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>إلغاء / مرتجع بحركة عكسية</span>
+                      </Button>
+                    </div>
                   )}
                 </div>
               ))}
@@ -865,6 +963,76 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
               </Button>
             </form>
           </div>
+        </div>
+      )}
+
+      {/* Supplier Subsequent Payment Modal */}
+      {payingPurchase && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <form onSubmit={handleRecordPurchasePayment} className="bg-card rounded-2xl border border-border max-w-md w-full p-5 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between border-b pb-3">
+              <h4 className="font-black text-sm">سداد دفعة فاتورة {payingPurchase.invoiceNumber}</h4>
+              <Button type="button" size="icon" variant="ghost" onClick={() => setPayingPurchase(null)}>
+                <X className="w-4 h-4" />
+              </Button>
+            </div>
+            <div className="text-xs text-muted-foreground">
+              المورد: <strong className="text-foreground">{payingPurchase.supplierName || 'مورد عام'}</strong> • المتبقي:{' '}
+              <strong className="text-amber-600 font-mono">
+                {Number(payingPurchase.dueAmount ?? Math.max(0, Number(payingPurchase.totalAmount) - Number(payingPurchase.paidAmount || 0))).toLocaleString('ar-EG')} ج.م
+              </strong>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label className="text-xs font-bold">مبلغ الدفعة (ج.م)</Label>
+                <Input
+                  type="number"
+                  step="0.01"
+                  min="0.01"
+                  max={Number(payingPurchase.dueAmount ?? Number(payingPurchase.totalAmount) - Number(payingPurchase.paidAmount || 0))}
+                  value={payAmount}
+                  onChange={(e) => setPayAmount(e.target.value)}
+                  className="h-9 text-xs font-mono"
+                  required
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-bold">تاريخ السداد</Label>
+                <Input
+                  type="date"
+                  value={payDate}
+                  onChange={(e) => setPayDate(e.target.value)}
+                  className="h-9 text-xs font-mono"
+                  dir="ltr"
+                  required
+                />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs font-bold">طريقة السداد</Label>
+              <select
+                value={payMethod}
+                onChange={(e) => setPayMethod(e.target.value as PaymentMethodType)}
+                className="w-full h-9 rounded-xl border bg-background px-2.5 text-xs font-bold"
+              >
+                {Object.entries(PAYMENT_METHOD_LABELS).map(([k, v]) => (
+                  <option key={k} value={k}>{v}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label className="text-xs font-bold">ملاحظات (اختياري)</Label>
+              <Input value={payNotes} onChange={(e) => setPayNotes(e.target.value)} className="h-9 text-xs" placeholder="رقم تحويل أو إيصال..." />
+            </div>
+            <div className="flex gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setPayingPurchase(null)} className="flex-1 h-9 text-xs">
+                إلغاء
+              </Button>
+              <Button type="submit" disabled={submittingPayment} className="flex-1 h-9 text-xs font-black yalla-gradient-btn text-white">
+                {submittingPayment ? 'جاري التسجيل...' : 'تأكيد السداد'}
+              </Button>
+            </div>
+          </form>
         </div>
       )}
     </div>

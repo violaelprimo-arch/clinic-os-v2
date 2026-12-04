@@ -1,14 +1,20 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { isClinicFeatureEnabled } from '@/lib/feature-flags'
-import { queryDocumentsByField } from '@/lib/server/firebase-rest'
+import { FirestoreQuotaError, queryAllDocumentsByField } from '@/lib/server/firebase-rest'
 import {
   listExpensesServer,
   listInventoryItemsServer,
   listLabOrdersServer,
   listPurchasesServer,
 } from '@/lib/server/erp-store'
-import { buildUnifiedFinancialReport } from '@/lib/financial-reporting'
+import {
+  buildUnifiedFinancialReport,
+  matchesBranchFilter,
+  resolveAppointmentFinancials,
+  toCairoYmd,
+} from '@/lib/financial-reporting'
+import { normalizePatientPrivacySettings, redactPatientForStaff } from '@/lib/clinic-erp'
 
 export const dynamic = 'force-dynamic'
 
@@ -49,13 +55,14 @@ export async function GET(
         ? String(staff.user.branchId)
         : requestedBranchId
 
+    // Fail loudly if any financial collection cannot be read so partial data is never presented as complete
     const [appts1, appts2, expenses, purchases, inventoryItems, labOrders] = await Promise.all([
-      queryDocumentsByField('appointments', 'clinic_id', staff.clinicId, 1000).catch(() => []),
-      queryDocumentsByField('appointments', 'clinicId', staff.clinicId, 1000).catch(() => []),
-      listExpensesServer(staff.clinicId).catch(() => []),
-      listPurchasesServer(staff.clinicId).catch(() => []),
-      listInventoryItemsServer(staff.clinicId).catch(() => []),
-      listLabOrdersServer(staff.clinicId).catch(() => []),
+      queryAllDocumentsByField('appointments', 'clinic_id', staff.clinicId),
+      queryAllDocumentsByField('appointments', 'clinicId', staff.clinicId),
+      listExpensesServer(staff.clinicId),
+      listPurchasesServer(staff.clinicId),
+      listInventoryItemsServer(staff.clinicId),
+      listLabOrdersServer(staff.clinicId),
     ])
 
     const apptMap = new Map<string, any>()
@@ -75,6 +82,28 @@ export async function GET(
       toDate,
       branchId,
     })
+
+    const privacy = normalizePatientPrivacySettings(staff.clinic?.patientPrivacy)
+    const periodAppointments = appointments
+      .filter((a: any) => {
+        if (!a || a.status === 'cancelled' || a.status === 'rejected') return false
+        const ymd = toCairoYmd(a.date || a.createdAt)
+        if (!ymd) return false
+        if (report.period.from && ymd < report.period.from) return false
+        if (report.period.to && ymd > report.period.to) return false
+        if (!matchesBranchFilter(a.branchId || a.branch_id, branchId)) return false
+        return true
+      })
+      .map((a: any) => {
+        const redacted = redactPatientForStaff(a, staff.user.role, privacy)
+        return {
+          ...redacted,
+          financials: resolveAppointmentFinancials(a),
+        }
+      })
+      .sort((a: any, b: any) =>
+        String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')),
+      )
 
     // Return unified report + backward-compatible summary shape
     return NextResponse.json(
@@ -111,12 +140,17 @@ export async function GET(
           },
         },
         report,
-        appointments: appointments.slice(0, 200),
+        appointments: periodAppointments,
       },
       { headers: noStore },
     )
   } catch (err: any) {
     console.error('Finance API error:', err?.message || err)
-    return NextResponse.json({ error: 'تعذر تحميل البيانات المالية' }, { status: 500, headers: noStore })
+    const status = err instanceof FirestoreQuotaError ? 503 : 500
+    const error =
+      status === 503
+        ? 'قاعدة البيانات مزدحمة مؤقتاً — يرجى المحاولة بعد لحظات'
+        : 'تعذر تحميل البيانات المالية بالكامل'
+    return NextResponse.json({ error }, { status, headers: noStore })
   }
 }

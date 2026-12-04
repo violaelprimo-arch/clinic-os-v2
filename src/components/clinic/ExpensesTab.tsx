@@ -29,6 +29,7 @@ import {
   type ExpenseRecord,
   type PaymentMethodType,
 } from '@/lib/clinic-erp'
+import { publishClinicQueueSignal } from '@/lib/queueSync'
 
 interface ExpensesTabProps {
   slug: string
@@ -69,8 +70,17 @@ export function ExpensesTab({
   const [branchId, setBranchId] = useState('main')
   const [department, setDepartment] = useState<'clinic' | 'lab' | 'general'>('clinic')
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethodType>('cash')
+  const [isPaid, setIsPaid] = useState(true)
+  const [paidDate, setPaidDate] = useState(todayYmd)
   const [notes, setNotes] = useState('')
   const [historyModalExpense, setHistoryModalExpense] = useState<ExpenseRecord | null>(null)
+
+  const notifyErpUpdated = () => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('clinic_erp_updated', { detail: { type: 'expenses' } }))
+    }
+    publishClinicQueueSignal(slug)
+  }
 
   const fetchExpenses = async () => {
     setLoading(true)
@@ -124,6 +134,8 @@ export function ExpensesTab({
     setBranchId('main')
     setDepartment('clinic')
     setPaymentMethod('cash')
+    setIsPaid(true)
+    setPaidDate(todayYmd)
     setNotes('')
     setDrawerOpen(true)
   }
@@ -137,6 +149,8 @@ export function ExpensesTab({
     setBranchId(exp.branchId || 'main')
     setDepartment(exp.department || 'clinic')
     setPaymentMethod(exp.paymentMethod || 'cash')
+    setIsPaid(exp.isPaid !== false)
+    setPaidDate(exp.paidDate || exp.expenseDate || todayYmd)
     setNotes(exp.notes || '')
     setDrawerOpen(true)
   }
@@ -164,6 +178,8 @@ export function ExpensesTab({
                 amount: numAmt,
                 category,
                 expenseDate,
+                isPaid,
+                paidDate: isPaid ? paidDate || expenseDate : undefined,
                 paymentMethod,
                 notes: notes.trim(),
               }
@@ -172,6 +188,8 @@ export function ExpensesTab({
                 amount: numAmt,
                 category,
                 expenseDate,
+                isPaid,
+                paidDate: isPaid ? paidDate || expenseDate : undefined,
                 branchId,
                 branchName: selectedBranch?.name || 'الفرع الرئيسي',
                 department,
@@ -187,6 +205,7 @@ export function ExpensesTab({
       }
       toast.success(editingExpense ? 'تم تعديل المصروف وحفظ سجل التغييرات' : 'تم تسجيل المصروف بنجاح')
       setDrawerOpen(false)
+      notifyErpUpdated()
       void fetchExpenses()
     } catch {
       toast.error('حدث خطأ أثناء الاتصال بالخادم')
@@ -212,6 +231,7 @@ export function ExpensesTab({
         return
       }
       toast.success('تم الإلغاء المحاسبي للمصروف مع الاحتفاظ بأثره')
+      notifyErpUpdated()
       void fetchExpenses()
     } catch {
       toast.error('حدث خطأ أثناء الإلغاء')
@@ -371,6 +391,11 @@ export function ExpensesTab({
                       <div className={`font-bold text-foreground ${isCancelled ? 'line-through' : ''}`}>
                         {exp.description}
                       </div>
+                      {exp.isPaid === false && !isCancelled && (
+                        <Badge variant="outline" className="mt-1 text-[10px] border-amber-400 text-amber-700 bg-amber-50">
+                          مستحق الدفع (غير مسدد نقدياً بعد)
+                        </Badge>
+                      )}
                       {exp.notes && <div className="text-[11px] text-muted-foreground mt-0.5">{exp.notes}</div>}
                       {isCancelled && (
                         <Badge variant="destructive" className="mt-1 text-[10px]">
@@ -530,6 +555,32 @@ export function ExpensesTab({
                     ))}
                   </select>
                 </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <Label className="text-xs font-bold">حالة السداد النقدي</Label>
+                  <select
+                    value={isPaid ? 'paid' : 'unpaid'}
+                    onChange={(e) => setIsPaid(e.target.value === 'paid')}
+                    className="w-full h-10 rounded-xl border border-border bg-background px-3 text-xs font-bold"
+                  >
+                    <option value="paid">مدفوع فعلياً</option>
+                    <option value="unpaid">مستحق الدفع لاحقاً</option>
+                  </select>
+                </div>
+                {isPaid && (
+                  <div className="space-y-1.5">
+                    <Label className="text-xs font-bold">تاريخ الدفع الفعلي</Label>
+                    <Input
+                      type="date"
+                      value={paidDate}
+                      onChange={(e) => setPaidDate(e.target.value)}
+                      className="h-10 text-xs rounded-xl font-mono"
+                      dir="ltr"
+                    />
+                  </div>
+                )}
               </div>
 
               {!editingExpense && (

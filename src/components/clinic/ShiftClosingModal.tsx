@@ -15,6 +15,7 @@ import { printHtmlViaIframe } from '@/lib/printService'
 import { openManualWhatsAppChat, getSavedWhatsAppTarget } from '@/lib/whatsappShare'
 import { useLanguage } from '@/context/LanguageContext'
 import { toast } from 'sonner'
+import { resolveAppointmentFinancials } from '@/lib/financial-reporting'
 
 export interface ShiftClosingModalProps {
   isOpen: boolean
@@ -111,13 +112,9 @@ export function ShiftClosingModal({
       if (a.status === 'completed') completedCount++
       if (a.status === 'waiting' || a.status === 'in_progress') waitingCount++
 
-      // Determine price accurately from any field: servicePrice, netPrice, finalPrice, price, or originalPrice
-      const price = Number(a.servicePrice ?? a.netPrice ?? a.finalPrice ?? a.price ?? a.originalPrice ?? 0)
-      
-      // Appointment is paid if explicitly paid or if patient status completed examination
-      const isPaid = (a.paymentStatus === 'paid' || a.status === 'completed')
-      const paid = isPaid ? (Number(a.paidAmount) || price) : (Number(a.paidAmount) || 0)
-      const due = Math.max(0, price - paid)
+      const fin = resolveAppointmentFinancials(a)
+      const paid = fin.paidAmt
+      const due = fin.dueAmt
 
       totalCollected += paid
       totalDue += due
