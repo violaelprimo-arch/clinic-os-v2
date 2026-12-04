@@ -1388,7 +1388,7 @@ export function generateA4PrescriptionHtml(data: PrescriptionPrintData): string 
       page-break-after: avoid !important;
       break-after: avoid !important;
       ${shouldPrintBg ? `background-image: url('${data.prescriptionTemplateUrl}'); background-size: 100% 100%; background-repeat: no-repeat; background-position: center;` : ''}
-      ${isCustom && !showHeaderFooter ? `padding-top: ${safeOffset}%;` : ''}
+      ${shouldPrintBg ? `padding-top: ${safeOffset}%;` : ''}
     }
 
     /* Vector Corner Brackets */
@@ -1414,7 +1414,7 @@ export function generateA4PrescriptionHtml(data: PrescriptionPrintData): string 
 
     /* Header */
     .rx-header {
-      display: ${showHeaderFooter ? 'block' : 'none'};
+      display: ${showHeaderFooter && !shouldPrintBg ? 'block' : 'none'};
       margin-bottom: ${isA5 ? '6px' : '10px'};
     }
     .header-row {
@@ -1447,11 +1447,11 @@ export function generateA4PrescriptionHtml(data: PrescriptionPrintData): string 
       direction: ltr;
       display: flex;
       flex-direction: column;
-      align-items: flex-end;
+      align-items: flex-start;
     }
     .clinic-logo {
-      height: ${isA5 ? '32px' : '42px'};
-      max-width: 170px;
+      height: ${isA5 ? '48px' : '78px'};
+      max-width: 220px;
       object-fit: contain;
       margin-bottom: 2px;
       display: block;
@@ -1732,7 +1732,7 @@ export function generateA4PrescriptionHtml(data: PrescriptionPrintData): string 
 
     /* Footer */
     .rx-footer {
-      display: ${showHeaderFooter ? 'block' : 'none'};
+      display: ${showHeaderFooter && !shouldPrintBg ? 'block' : 'none'};
       border-top: 2px solid ${sColor};
       padding-top: ${isA5 ? '6px' : '10px'};
       margin-top: ${isA5 ? '8px' : '12px'};
@@ -1802,7 +1802,7 @@ export function generateA4PrescriptionHtml(data: PrescriptionPrintData): string 
   <div class="prescription-sheet">
     
     <!-- Vector Corner Brackets -->
-    ${showHeaderFooter ? `
+    ${showHeaderFooter && !shouldPrintBg ? `
     <svg class="corner-bracket corner-top-right" viewBox="0 0 20 20" fill="none" style="color: ${sColor};">
       <path d="M18 2h-8M18 2v8" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
     </svg>
