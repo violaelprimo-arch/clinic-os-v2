@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { motion } from 'framer-motion'
+// Keep the frequently shown loader CSS-only so it does not load Framer Motion.
 
 interface ClinicLoadingProps {
   label?: string
@@ -39,24 +39,13 @@ export function ClinicLoading({
         <div className={`absolute ${ringSizeClasses[size]} rounded-full border border-primary/20 dark:border-[#02CFF3]/25 animate-ping opacity-25`} />
 
         {/* Floating Brand Icon */}
-        <motion.div
-          animate={{
-            y: [-3, 3, -3],
-            scale: [1, 1.02, 1]
-          }}
-          transition={{
-            duration: 3,
-            repeat: Infinity,
-            ease: 'easeInOut'
-          }}
-          className="relative z-10"
-        >
+        <div className="relative z-10 motion-safe:animate-pulse">
           <img
             src="/brand/yalla-clinic/app-icon.png"
             alt="Yalla Clinic"
             className={`${iconSizeClasses[size]} rounded-2xl object-contain drop-shadow-[0_8px_20px_rgba(8,124,244,0.35)]`}
           />
-        </motion.div>
+        </div>
       </div>
 
       {/* Loading Spinner & Label */}
