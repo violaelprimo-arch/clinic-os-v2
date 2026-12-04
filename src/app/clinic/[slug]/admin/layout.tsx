@@ -72,6 +72,13 @@ export default function AdminLayout({
   useEffect(() => {
     const saved = localStorage.getItem('clinic_selected_branch') || 'all'
     setSelectedBranchId(saved)
+  }, [])
+
+  // Delay the Firestore listeners until the session's Firebase identity is
+  // established. Starting them while signed-out triggers needless work and
+  // permission errors during every hard refresh.
+  useEffect(() => {
+    if (!isAuthenticated) return
 
     const unsubPackages = onSnapshot(collection(db, 'packages'), (snap) => {
       setPackages(snap.docs.map(d => ({ id: d.id, ...d.data() })))
@@ -114,7 +121,7 @@ export default function AdminLayout({
       unsubSettings()
       unsubFallbackSettings?.()
     }
-  }, [])
+  }, [isAuthenticated])
 
   useEffect(() => {
     const handleOpenModal = () => {
