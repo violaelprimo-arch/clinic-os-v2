@@ -165,6 +165,7 @@ export function PrescriptionEditor({
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null)
   const isFormDirtyRef = useRef(false)
   const hydratedScopeRef = useRef<string>('')
+  const [isPreviewHydrated, setIsPreviewHydrated] = useState(false)
   const prevApptSwitchKeyRef = useRef<string>('')
   const submittedLabSignaturesRef = useRef<Set<string>>(new Set())
 
@@ -638,6 +639,7 @@ export function PrescriptionEditor({
 
     stopGlobalVoiceDictation()
     hydratedScopeRef.current = ''
+    setIsPreviewHydrated(false)
     let cancelled = false
     Promise.resolve().then(() => {
       if (cancelled) return
@@ -762,6 +764,7 @@ export function PrescriptionEditor({
       .then((data) => {
         if (cancelled) return
         hydratedScopeRef.current = currentScopeKey
+        setIsPreviewHydrated(true)
         const draft = data?.draft
         if (draft && typeof draft === 'object' && hasMeaningfulPrescriptionDraftContent(draft)) {
           if (draft.patientName && !patientName) setPatientName(String(draft.patientName))
@@ -784,7 +787,7 @@ export function PrescriptionEditor({
           setDraftSavedAt(data?.updatedAt || null)
         }
       })
-      .catch(() => {})
+      .catch(() => { if (!cancelled) setIsPreviewHydrated(true) })
 
     return () => {
       cancelled = true
@@ -2917,7 +2920,7 @@ export function PrescriptionEditor({
                 }}
               >
                 <div ref={sheetRef} className="bg-white">
-                  <A4Prescription
+                  {clinic && isPreviewHydrated ? <A4Prescription
                     clinic={rxClinic}
                     patientName={patientName || t('patient_name', 'اسم المريض')}
                     age={age ? String(age) : ''}
@@ -2945,7 +2948,7 @@ export function PrescriptionEditor({
                     pageSize={pageSize}
                     showHeaderFooter={showHeaderFooter}
                     printBackground={printBackground}
-                  />
+                  /> : <div className="flex min-h-[450px] items-center justify-center bg-white text-slate-500 text-sm" role="status">جارٍ تجهيز قالب الروشتة الحقيقي...</div>}
                 </div>
               </div>
             </div>
