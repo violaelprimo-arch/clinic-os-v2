@@ -17,7 +17,7 @@ import {
 
 import { isClinicFeatureEnabled } from '../src/lib/feature-flags.ts'
 import { imageLimitMB, MAX_IMAGE_SIZE_BYTES } from '../src/lib/profilePhoto.ts'
-import { buildUnifiedFinancialReport, getCairoPeriodRange } from '../src/lib/financial-reporting.ts'
+import { buildUnifiedFinancialReport, getCairoPeriodRange, resolveAppointmentFinancials } from '../src/lib/financial-reporting.ts'
 
 import {
   createInMemoryErpStore,
@@ -29,8 +29,10 @@ import {
   listExpensesServer,
   upsertInventoryItemServer,
   createPurchaseServer,
+  recordPurchasePaymentServer,
   reversePurchaseServer,
   createLabOrderServer,
+  collectLabOrderPaymentServer,
   transitionLabOrderServer,
 } from '../src/lib/server/erp-store.ts'
 
@@ -672,8 +674,8 @@ test('14. Mandatory Lab & Idempotency Test: Lab revenue once, consumption cost, 
       labOrders: [
         // Standalone lab order -> counted
         { id: 'lab-1', clinicId: 'c-idem', orderNumber: 'L1', patientId: 'p1', patientName: 'م1', tests: [{ testId: 't1', testName: 'CBC', testCode: 'CBC', price: 300 }], totalPrice: 300, paidAmount: 300, dueAmount: 0, paymentStatus: 'paid', status: 'approved', requestedBy: 'doc', requestedAt: '2026-12-04', orderDate: '2026-12-04', suppliesConsumptionCost: 80, transitionHistory: [], createdAt: '2026-12-04', updatedAt: '2026-12-04' },
-        // Linked to appt-1 -> NOT double-counted in revenue
-        { id: 'lab-2', clinicId: 'c-idem', appointmentId: 'appt-1', orderNumber: 'L2', patientId: 'p1', patientName: 'م1', tests: [{ testId: 't2', testName: 'ESR', testCode: 'ESR', price: 100 }], totalPrice: 100, paidAmount: 100, dueAmount: 0, paymentStatus: 'paid', status: 'approved', requestedBy: 'doc', requestedAt: '2026-12-04', orderDate: '2026-12-04', suppliesConsumptionCost: 20, transitionHistory: [], createdAt: '2026-12-04', updatedAt: '2026-12-04' },
+        // Linked to appt-1 AND explicitly bundled with appointment fee -> NOT double-counted in revenue
+        { id: 'lab-2', clinicId: 'c-idem', appointmentId: 'appt-1', billedWithAppointment: true, orderNumber: 'L2', patientId: 'p1', patientName: 'م1', tests: [{ testId: 't2', testName: 'ESR', testCode: 'ESR', price: 100 }], totalPrice: 100, paidAmount: 100, dueAmount: 0, paymentStatus: 'paid', status: 'approved', requestedBy: 'doc', requestedAt: '2026-12-04', orderDate: '2026-12-04', suppliesConsumptionCost: 20, transitionHistory: [], createdAt: '2026-12-04', updatedAt: '2026-12-04' },
       ],
       fromDate: '2026-12-04',
       toDate: '2026-12-04',
@@ -688,4 +690,364 @@ test('14. Mandatory Lab & Idempotency Test: Lab revenue once, consumption cost, 
   } finally {
     setErpStoreForTesting(null)
   }
+})
+
+test('15. Completed unpaid, partial payment, discount, free service & cross-date refund invariants', () => {
+  const appts = [
+    // Completed medical exam that is still UNPAID -> collected MUST be 0, due 400!
+    { id: 'u1', clinicId: 'c1', branchId: 'main', date: '2026-12-01', servicePrice: 400, paymentStatus: 'unpaid', status: 'completed' },
+    // Partial payment with discount: 500 original - 100 discount = 400 net, 150 paid -> 250 due
+    { id: 'p1', clinicId: 'c1', branchId: 'b2', date: '2026-12-01', servicePrice: 400, originalPrice: 500, discountAmount: 100, paidAmount: 150, paymentStatus: 'partial', status: 'completed', paymentMethod: 'instapay' },
+    // Free consultation
+    { id: 'f1', clinicId: 'c1', branchId: 'main', date: '2026-12-01', servicePrice: 0, paymentStatus: 'unpaid', status: 'completed' },
+    // Paid on Dec 1, refunded on Dec 5
+    { id: 'r1', clinicId: 'c1', branchId: 'main', date: '2026-12-01', servicePrice: 300, paidAmount: 300, paymentStatus: 'refunded', refundedAt: '2026-12-05T14:00:00Z', status: 'completed' },
+  ]
+
+  assert.equal(resolveAppointmentFinancials(appts[0]).paidAmt, 0)
+  assert.equal(resolveAppointmentFinancials(appts[0]).dueAmt, 400)
+  assert.equal(resolveAppointmentFinancials(appts[1]).paidAmt, 150)
+  assert.equal(resolveAppointmentFinancials(appts[1]).dueAmt, 250)
+  assert.equal(resolveAppointmentFinancials(appts[2]).effectivePaymentStatus, 'paid')
+
+  const dec1 = buildUnifiedFinancialReport({
+    appointments: appts,
+    expenses: [],
+    purchases: [],
+    branches: [{ id: 'main', name: 'الفرع الرئيسي', isMain: true }, { id: 'b2', name: 'الفرع الثاني' }],
+    fromDate: '2026-12-01',
+    toDate: '2026-12-01',
+  })
+  assert.equal(dec1.summary.clinicCollected, 450) // 150 + 300 collected on Dec 1
+  assert.equal(dec1.summary.clinicDue, 650) // 400 + 250
+  assert.equal(dec1.summary.totalRefunded, 0)
+  assert.equal(dec1.summary.netCashFlow, 450)
+
+  const dec5 = buildUnifiedFinancialReport({
+    appointments: appts,
+    expenses: [],
+    purchases: [],
+    branches: [{ id: 'main', name: 'الفرع الرئيسي', isMain: true }, { id: 'b2', name: 'الفرع الثاني' }],
+    fromDate: '2026-12-05',
+    toDate: '2026-12-05',
+  })
+  assert.equal(dec5.summary.totalRefunded, 300)
+  assert.equal(dec5.summary.netCashFlow, -300)
+
+  const dec1To5 = buildUnifiedFinancialReport({
+    appointments: appts,
+    expenses: [],
+    purchases: [],
+    branches: [{ id: 'main', name: 'الفرع الرئيسي', isMain: true }, { id: 'b2', name: 'الفرع الثاني' }],
+    fromDate: '2026-12-01',
+    toDate: '2026-12-05',
+  })
+  assert.equal(dec1To5.summary.netCashFlow, 150) // 450 collected - 300 refunded
+  const branchNetSum = dec1To5.branchComparison.reduce((s, b) => s + b.netCashFlow, 0)
+  const timelineNetSum = dec1To5.timeline.reduce((s, t) => s + t.netCashFlow, 0)
+  assert.equal(branchNetSum, dec1To5.summary.netCashFlow)
+  assert.equal(timelineNetSum, dec1To5.summary.netCashFlow)
+})
+
+test('16. Subsequent supplier payment on partial purchase + reversal cancels all linked expenses cleanly', async () => {
+  const store = createInMemoryErpStore()
+  setErpStoreForTesting(store)
+  try {
+    const item = await upsertInventoryItemServer({
+      clinicId: 'c-sup-pay',
+      name: 'قفازات جراحية',
+      category: 'مستلزمات',
+      unit: 'box',
+      quantity: 0,
+      minQuantity: 5,
+      lastPurchasePrice: 100,
+    })
+    const { purchase } = await createPurchaseServer({
+      clinicId: 'c-sup-pay',
+      supplierName: 'المورد الطبي',
+      purchaseDate: '2026-12-01',
+      paidDate: '2026-12-01',
+      paymentStatus: 'partial',
+      paidAmount: 600,
+      paymentMethod: 'cash',
+      received: true,
+      createdBy: 'doc',
+      createdByRole: 'doctor',
+      idempotencyKey: 'pur-split-1',
+      items: [{ itemId: item.id, itemName: item.name, unit: 'box', quantity: 10, unitPrice: 100 }],
+    })
+
+    const { purchase: paidPurchase } = await recordPurchasePaymentServer({
+      clinicId: 'c-sup-pay',
+      purchaseId: purchase.id,
+      amount: 400,
+      paymentMethod: 'instapay',
+      paidDate: '2026-12-05',
+      idempotencyKey: 'pay-split-2',
+      recordedBy: 'doc',
+      recordedByRole: 'doctor',
+    })
+    assert.equal(paidPurchase.paidAmount, 1000)
+    assert.equal(paidPurchase.dueAmount, 0)
+    assert.equal(paidPurchase.paymentStatus, 'paid')
+
+    // Inventory MUST remain 10 (payment does NOT double stock)
+    const inv = await store.readDoc(`clinic_inventory_items/${item.id}`)
+    assert.equal(inv.quantity, 10)
+
+    const expenses = await listExpensesServer('c-sup-pay')
+    assert.equal(expenses.length, 2)
+
+    const repDec1 = buildUnifiedFinancialReport({
+      appointments: [],
+      expenses,
+      purchases: [paidPurchase],
+      fromDate: '2026-12-01',
+      toDate: '2026-12-01',
+    })
+    assert.equal(repDec1.summary.paidToSuppliersTotal, 600)
+
+    const repDec5 = buildUnifiedFinancialReport({
+      appointments: [],
+      expenses,
+      purchases: [paidPurchase],
+      fromDate: '2026-12-05',
+      toDate: '2026-12-05',
+    })
+    assert.equal(repDec5.summary.paidToSuppliersTotal, 400)
+
+    const reversed = await reversePurchaseServer({
+      clinicId: 'c-sup-pay',
+      purchaseId: purchase.id,
+      cancelledBy: 'doc',
+      reason: 'إرجاع كامل',
+    })
+    assert.equal(reversed.status, 'returned')
+    const afterExpenses = await listExpensesServer('c-sup-pay')
+    assert.ok(afterExpenses.every((e) => e.status === 'cancelled'))
+    const invAfter = await store.readDoc(`clinic_inventory_items/${item.id}`)
+    assert.equal(invAfter.quantity, 0)
+  } finally {
+    setErpStoreForTesting(null)
+  }
+})
+
+test('17. Concurrent Promise.all idempotency prevents duplicate expenses, purchases & lab consumption', async () => {
+  const store = createInMemoryErpStore()
+  setErpStoreForTesting(store)
+  try {
+    const [e1, e2, e3] = await Promise.all([
+      createExpenseServer({
+        clinicId: 'c-race',
+        description: 'اشتراك كهرباء',
+        amount: 350,
+        category: 'electricity',
+        expenseDate: '2026-12-04',
+        paymentMethod: 'cash',
+        idempotencyKey: 'race-exp-1',
+        recordedBy: 'doc',
+        recordedByRole: 'doctor',
+      }),
+      createExpenseServer({
+        clinicId: 'c-race',
+        description: 'اشتراك كهرباء',
+        amount: 350,
+        category: 'electricity',
+        expenseDate: '2026-12-04',
+        paymentMethod: 'cash',
+        idempotencyKey: 'race-exp-1',
+        recordedBy: 'doc',
+        recordedByRole: 'doctor',
+      }),
+      createExpenseServer({
+        clinicId: 'c-race',
+        description: 'اشتراك كهرباء',
+        amount: 350,
+        category: 'electricity',
+        expenseDate: '2026-12-04',
+        paymentMethod: 'cash',
+        idempotencyKey: 'race-exp-1',
+        recordedBy: 'doc',
+        recordedByRole: 'doctor',
+      }),
+    ])
+    assert.equal(e1.id, e2.id)
+    assert.equal(e2.id, e3.id)
+    assert.equal((await listExpensesServer('c-race')).length, 1)
+
+    const item = await upsertInventoryItemServer({
+      clinicId: 'c-race',
+      name: 'أنابيب سحب',
+      category: 'معمل',
+      unit: 'box',
+      quantity: 0,
+      minQuantity: 2,
+      lastPurchasePrice: 50,
+    })
+    const [p1, p2] = await Promise.all([
+      createPurchaseServer({
+        clinicId: 'c-race',
+        supplierName: 'مورد أ',
+        paymentStatus: 'paid',
+        paymentMethod: 'cash',
+        received: true,
+        idempotencyKey: 'race-pur-1',
+        createdBy: 'doc',
+        createdByRole: 'doctor',
+        items: [{ itemId: item.id, itemName: item.name, unit: 'box', quantity: 4, unitPrice: 50 }],
+      }),
+      createPurchaseServer({
+        clinicId: 'c-race',
+        supplierName: 'مورد أ',
+        paymentStatus: 'paid',
+        paymentMethod: 'cash',
+        received: true,
+        idempotencyKey: 'race-pur-1',
+        createdBy: 'doc',
+        createdByRole: 'doctor',
+        items: [{ itemId: item.id, itemName: item.name, unit: 'box', quantity: 4, unitPrice: 50 }],
+      }),
+    ])
+    assert.equal(p1.purchase.id, p2.purchase.id)
+    const finalItem = await store.readDoc(`clinic_inventory_items/${item.id}`)
+    assert.equal(finalItem.quantity, 4)
+  } finally {
+    setErpStoreForTesting(null)
+  }
+})
+
+test('18. Unpaid accrued expenses & split-date lab collections behave accurately', async () => {
+  const store = createInMemoryErpStore()
+  setErpStoreForTesting(store)
+  try {
+    const unpaidExp = await createExpenseServer({
+      clinicId: 'c-accrual',
+      description: 'صيانة جهاز',
+      amount: 500,
+      category: 'maintenance',
+      expenseDate: '2026-12-02',
+      isPaid: false,
+      paymentMethod: 'cash',
+      recordedBy: 'doc',
+      recordedByRole: 'doctor',
+    })
+    const repAccrual = buildUnifiedFinancialReport({
+      appointments: [{ id: 'a1', date: '2026-12-02', servicePrice: 1000, paymentStatus: 'paid' }],
+      expenses: [unpaidExp],
+      purchases: [],
+      fromDate: '2026-12-02',
+      toDate: '2026-12-02',
+    })
+    assert.equal(repAccrual.summary.operatingExpensesTotal, 500)
+    assert.equal(repAccrual.summary.totalCashOutflows, 0)
+    assert.equal(repAccrual.summary.netCashFlow, 1000) // cash not paid out yet
+
+    // Linked lab order billed separately (billedWithAppointment: false)
+    const labOrder = await createLabOrderServer({
+      clinicId: 'c-accrual',
+      patientName: 'مريض معمل',
+      patientPhone: '01000000000',
+      appointmentId: 'a1',
+      billedWithAppointment: false,
+      orderDate: '2026-12-02',
+      paymentStatus: 'partial',
+      paidAmount: 200,
+      tests: [{ testId: 't1', testName: 'CBC', testCode: 'CBC', price: 350 }],
+      requestedBy: 'doc',
+    })
+    const completedPay = await collectLabOrderPaymentServer({
+      clinicId: 'c-accrual',
+      orderId: labOrder.id,
+      amount: 150,
+      paidDate: '2026-12-04',
+      actor: 'doc',
+    })
+    assert.equal(completedPay.paidAmount, 350)
+    assert.equal(completedPay.dueAmount, 0)
+    assert.equal(completedPay.paymentStatus, 'paid')
+
+    const repDec2To4 = buildUnifiedFinancialReport({
+      appointments: [{ id: 'a1', date: '2026-12-02', servicePrice: 1000, paymentStatus: 'paid' }],
+      expenses: [unpaidExp],
+      purchases: [],
+      labOrders: [completedPay],
+      fromDate: '2026-12-02',
+      toDate: '2026-12-04',
+    })
+    assert.equal(repDec2To4.summary.clinicCollected, 1000)
+    assert.equal(repDec2To4.summary.labCollected, 350)
+    assert.equal(repDec2To4.summary.totalCollected, 1350)
+  } finally {
+    setErpStoreForTesting(null)
+  }
+})
+
+test('19. Pagination >550 records + DB read failure propagates loudly without silent empty summary', async () => {
+  const store = createInMemoryErpStore()
+  setErpStoreForTesting(store)
+  try {
+    for (let i = 0; i < 560; i++) {
+      await store.createDoc('clinic_expenses', {
+        clinicId: 'c-many',
+        branchId: 'main',
+        department: 'clinic',
+        description: `مصروف ${i}`,
+        amount: 10,
+        category: 'other',
+        expenseDate: '2026-12-04',
+        paymentMethod: 'cash',
+        status: 'active',
+        recordedAt: '2026-12-04T10:00:00Z',
+        editHistory: [],
+      })
+    }
+    const all = await listExpensesServer('c-many')
+    assert.equal(all.length, 560)
+
+    store.queryAllByField = async () => {
+      throw new Error('SIMULATED_FIRESTORE_FAILURE')
+    }
+    await assert.rejects(() => listExpensesServer('c-many'), /SIMULATED_FIRESTORE_FAILURE/)
+  } finally {
+    setErpStoreForTesting(null)
+  }
+})
+
+test('20. Repo Guardrails: zero UTF-8 mojibake, zero status=completed=paid regressions & canonical TV lab filters', () => {
+  const mojibakeRegex = /[ØÙ][\x80-\xBF]|Ã[\x80-\xBF]|â€|ï»¿/
+  const scanDir = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name)
+      if (entry.isDirectory()) {
+        scanDir(full)
+      } else if (/\.(ts|tsx|js|jsx|mjs)$/.test(entry.name)) {
+        const content = fs.readFileSync(full, 'utf8')
+        assert.equal(
+          mojibakeRegex.test(content),
+          false,
+          `Found mojibake in ${full}`,
+        )
+        if (!full.includes('tests')) {
+          const lines = content.split(/\r?\n/)
+          for (let idx = 0; idx < lines.length; idx++) {
+            const line = lines[idx]
+            assert.equal(
+              line.includes("paymentStatus === 'paid'") && line.includes("completed"),
+              false,
+              `Found naive paid=completed check in ${full}:${idx + 1}`,
+            )
+          }
+        }
+      }
+    }
+  }
+  scanDir(path.join(process.cwd(), 'src'))
+
+  const queueRoute = fs.readFileSync(
+    path.join(process.cwd(), 'src/app/api/clinic/[slug]/queue/route.ts'),
+    'utf8',
+  )
+  assert.ok(queueRoute.includes("'in_analysis'"))
+  assert.ok(queueRoute.includes("'awaiting_sample'"))
+  assert.ok(queueRoute.includes('hideTvPatientName'))
 })

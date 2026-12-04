@@ -57,9 +57,12 @@ export interface ExpenseRecord {
   description: string
   amount: number
   category: ExpenseCategory
-  expenseDate: string // YYYY-MM-DD (Cairo)
+  expenseDate: string // YYYY-MM-DD (Cairo) — date expense was incurred
   recordedAt: string // Server ISO timestamp
   recordedTimeCairo: string // HH:mm
+  isPaid?: boolean // true = paid cash outflow; false = accrued payable (not yet paid)
+  paidAt?: string // Server ISO timestamp of actual cash outflow
+  paidDate?: string // YYYY-MM-DD (Cairo) — date cash was actually paid
   paymentMethod: PaymentMethodType
   notes?: string
   receiptUrl?: string
@@ -67,10 +70,13 @@ export interface ExpenseRecord {
   recordedByRole: string
   sourceType?: 'manual' | 'purchase'
   sourceId?: string
+  idempotencyKey?: string
   status: 'active' | 'cancelled'
   cancelledAt?: string
   cancelledBy?: string
   cancelReason?: string
+  createdAt?: string
+  updatedAt?: string
   editHistory?: ExpenseEditHistoryEntry[]
 }
 
@@ -111,22 +117,25 @@ export function calculateFinancialSummary(input: FinancialSummaryInput): Financi
   const activeExpenses = (input.expenses || []).filter((e) => e.status !== 'cancelled')
 
   let manualExpensesTotal = 0
+  let paidOperatingExpensesTotal = 0
   let paidPurchasesOutflow = 0
   let labExpensesOutflow = 0
 
   for (const exp of activeExpenses) {
     const amt = Math.max(0, Number(exp.amount) || 0)
+    const isPaid = exp.isPaid !== false
     if (exp.sourceType === 'purchase') {
-      paidPurchasesOutflow += amt
+      if (isPaid) paidPurchasesOutflow += amt
     } else {
       manualExpensesTotal += amt
+      if (isPaid) paidOperatingExpensesTotal += amt
     }
     if (exp.department === 'lab') {
       labExpensesOutflow += amt
     }
   }
 
-  const totalCashOutflows = Number((manualExpensesTotal + paidPurchasesOutflow).toFixed(2))
+  const totalCashOutflows = Number((paidOperatingExpensesTotal + paidPurchasesOutflow).toFixed(2))
   const totalRevenueCollected = Number(((input.clinicCollected || 0) + (input.labCollected || 0)).toFixed(2))
   const netCashFlow = Number((totalRevenueCollected - totalCashOutflows).toFixed(2))
   const consumptionCost = Number((input.inventoryConsumptionCost || 0).toFixed(2))
@@ -215,6 +224,18 @@ export interface InventoryMovement {
   createdAt: string
 }
 
+export interface PurchasePaymentEntry {
+  id: string
+  amount: number
+  paymentMethod: PaymentMethodType
+  paidAt: string
+  paidDate: string
+  expenseId?: string
+  recordedBy: string
+  notes?: string
+  idempotencyKey?: string
+}
+
 export interface PurchaseRecord {
   id: string
   clinicId: string
@@ -238,12 +259,17 @@ export interface PurchaseRecord {
   paymentStatus: 'paid' | 'partial' | 'on_credit'
   paymentMethod: PaymentMethodType
   received: boolean
+  purchaseDate?: string // YYYY-MM-DD (Cairo)
+  receivedAt?: string
+  paidAt?: string
   expenseId?: string
+  paymentHistory?: PurchasePaymentEntry[]
   status: 'completed' | 'returned' | 'cancelled'
   idempotencyKey?: string
   notes?: string
   createdBy: string
   createdAt: string
+  updatedAt?: string
 }
 
 export interface SupplierRecord {
@@ -459,6 +485,18 @@ export interface LabOrder {
   dueAmount: number
   paymentStatus: 'paid' | 'partial' | 'unpaid' | 'refunded'
   paymentMethod?: PaymentMethodType
+  billedWithAppointment?: boolean
+  refundedAt?: string
+  refundAmount?: number
+  paymentHistory?: Array<{
+    id: string
+    amount: number
+    paymentMethod: PaymentMethodType
+    paidAt: string
+    paidDate: string
+    isRefund?: boolean
+    recordedBy?: string
+  }>
   status: LabOrderStatus
   requestedBy: string
   requestedAt: string

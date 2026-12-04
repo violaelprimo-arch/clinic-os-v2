@@ -5,9 +5,12 @@ import {
   writeDocument,
   createDocument,
   queryDocumentsByField,
+  queryAllDocumentsByField,
   queryDocumentsByFields,
   acquireFirestoreLease,
   releaseFirestoreLease,
+  runFirestoreTransaction,
+  type FirestoreTransactionHandle,
 } from './firebase-rest'
 import {
   normalizeSearchText,
@@ -21,33 +24,38 @@ import {
   type LabResultRecord,
   type LabTestDefinition,
   type PaymentMethodType,
+  type PurchasePaymentEntry,
   type PurchaseRecord,
   type SupplierRecord,
 } from '@/lib/clinic-erp'
 import { normalizePhoneDigits } from '@/lib/countryPhoneHelper'
-import { resolveExpenseDateYmd } from '@/lib/financial-reporting'
+import { resolveExpenseDateYmd, resolvePurchaseDateYmd, toCairoYmd } from '@/lib/financial-reporting'
 
 export interface ErpStoreAdapter {
   readDoc: (path: string) => Promise<any | null>
   writeDoc: (path: string, data: Record<string, any>, merge?: boolean) => Promise<void>
-  createDoc: (collection: string, data: Record<string, any>) => Promise<string>
+  createDoc: (collection: string, data: Record<string, any>, customId?: string) => Promise<string>
   queryByField: (collection: string, field: string, value: string, limit?: number) => Promise<any[]>
+  queryAllByField?: (collection: string, field: string, value: string, pageSize?: number) => Promise<any[]>
   queryByFields: (collection: string, filters: Record<string, string>, limit?: number) => Promise<any[]>
   acquireLease: (path: string, runId: string, ttlMs: number) => Promise<boolean>
   releaseLease: (path: string, runId: string) => Promise<boolean>
+  runTransaction?: <T>(work: (tx: FirestoreTransactionHandle) => Promise<T>) => Promise<T>
 }
 
 const firestoreErpStore: ErpStoreAdapter = {
   readDoc: readDocument,
   writeDoc: writeDocument,
-  createDoc: createDocument,
+  createDoc: (collection, data, customId) => createDocument(collection, data, customId),
   queryByField: queryDocumentsByField,
+  queryAllByField: queryAllDocumentsByField,
   queryByFields: queryDocumentsByFields,
   acquireLease: async (path: string, runId: string, ttlMs: number) => {
     const res = await acquireFirestoreLease(path, runId, 'erp-store', ttlMs)
     return Boolean(res?.acquired)
   },
   releaseLease: releaseFirestoreLease,
+  runTransaction: runFirestoreTransaction,
 }
 
 let activeStore: ErpStoreAdapter = firestoreErpStore
@@ -62,9 +70,10 @@ export function createInMemoryErpStore(initialDocs: Record<string, any> = {}): E
     docs.set(k, structuredClone(v))
   }
   const leases = new Map<string, { runId: string; expiresAt: number }>()
+  let txChain = Promise.resolve()
   let seq = 1
 
-  return {
+  const adapter: ErpStoreAdapter & { docs: Map<string, any> } = {
     docs,
     async readDoc(path: string) {
       return docs.has(path) ? structuredClone(docs.get(path)) : null
@@ -73,9 +82,13 @@ export function createInMemoryErpStore(initialDocs: Record<string, any> = {}): E
       const prev = merge && docs.has(path) ? docs.get(path) : {}
       docs.set(path, { ...prev, ...structuredClone(data) })
     },
-    async createDoc(collection: string, data: Record<string, any>) {
-      const id = `${collection.replace(/[^a-z0-9]/gi, '_')}_${seq++}_${Date.now()}`
-      docs.set(`${collection}/${id}`, { id, ...structuredClone(data) })
+    async createDoc(collection: string, data: Record<string, any>, customId?: string) {
+      const id = customId || `${collection.replace(/[^a-z0-9]/gi, '_')}_${seq++}_${Date.now()}`
+      const path = `${collection}/${id}`
+      if (customId && docs.has(path)) {
+        throw new Error('RATE_LIMITED')
+      }
+      docs.set(path, { id, ...structuredClone(data) })
       return id
     },
     async queryByField(collection: string, field: string, value: string, limit = 100) {
@@ -84,6 +97,15 @@ export function createInMemoryErpStore(initialDocs: Record<string, any> = {}): E
         if (k.startsWith(`${collection}/`) && String(v?.[field] ?? '') === String(value)) {
           out.push({ id: k.split('/')[1], ...structuredClone(v) })
           if (out.length >= limit) break
+        }
+      }
+      return out
+    },
+    async queryAllByField(collection: string, field: string, value: string) {
+      const out: any[] = []
+      for (const [k, v] of docs.entries()) {
+        if (k.startsWith(`${collection}/`) && String(v?.[field] ?? '') === String(value)) {
+          out.push({ id: k.split('/')[1], ...structuredClone(v) })
         }
       }
       return out
@@ -117,7 +139,55 @@ export function createInMemoryErpStore(initialDocs: Record<string, any> = {}): E
       }
       return false
     },
+    async runTransaction<T>(work: (tx: FirestoreTransactionHandle) => Promise<T>): Promise<T> {
+      let result!: T
+      const next = txChain.then(async () => {
+        const snapshot = new Map<string, any>()
+        for (const [k, v] of docs.entries()) snapshot.set(k, structuredClone(v))
+        const pendingOps: Array<() => void> = []
+        const tx: FirestoreTransactionHandle = {
+          async readDoc(path: string) {
+            return docs.has(path) ? structuredClone(docs.get(path)) : null
+          },
+          setDoc(path: string, data: Record<string, any>, merge = false, currentExists?: boolean) {
+            pendingOps.push(() => {
+              if (currentExists === false && docs.has(path)) {
+                throw new Error('FIRESTORE_TRANSACTION_COMMIT_FAILED:409')
+              }
+              if (currentExists === true && !docs.has(path)) {
+                throw new Error('FIRESTORE_TRANSACTION_COMMIT_FAILED:404')
+              }
+              const docId = path.split('/').pop()!
+              const prev = merge && docs.has(path) ? docs.get(path) : {}
+              docs.set(path, { id: docId, ...prev, ...structuredClone(data) })
+            })
+          },
+          createOnlyDoc(collection: string, docId: string, data: Record<string, any>) {
+            tx.setDoc(`${collection}/${docId}`, { id: docId, ...data }, false, false)
+            return docId
+          },
+          deleteDoc(path: string) {
+            pendingOps.push(() => {
+              docs.delete(path)
+            })
+          },
+        }
+        try {
+          result = await work(tx)
+          for (const op of pendingOps) op()
+        } catch (err) {
+          docs.clear()
+          for (const [k, v] of snapshot.entries()) docs.set(k, v)
+          throw err
+        }
+      })
+      txChain = next.catch(() => {})
+      await next
+      return result
+    },
   }
+
+  return adapter
 }
 
 export function getCairoTimestampParts(now = new Date()): {
@@ -268,6 +338,28 @@ export async function allocateOrGetClinicPatientServer(params: {
  * 2. EXPENSES & ACCOUNTING CANCELLATION
  * ============================================================================ */
 
+async function runInErpTransaction<T>(work: (tx: FirestoreTransactionHandle) => Promise<T>): Promise<T> {
+  if (activeStore.runTransaction) {
+    return activeStore.runTransaction(work)
+  }
+  return runFirestoreTransaction(work)
+}
+
+async function queryAllErpByField(collection: string, field: string, value: string): Promise<any[]> {
+  if (activeStore.queryAllByField) {
+    return activeStore.queryAllByField(collection, field, value, 500)
+  }
+  return activeStore.queryByField(collection, field, value, 10000)
+}
+
+async function makeDeterministicId(prefix: string, clinicId: string, rawKey: string): Promise<string> {
+  const digest = new Uint8Array(
+    await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${clinicId}:${rawKey}`)),
+  )
+  const hex = [...digest].map((b) => b.toString(16).padStart(2, '0')).join('').slice(0, 32)
+  return `${prefix}_${hex}`
+}
+
 export async function createExpenseServer(params: {
   clinicId: string
   branchId?: string
@@ -280,6 +372,7 @@ export async function createExpenseServer(params: {
   paymentMethod: PaymentMethodType
   isPaid?: boolean
   paidAt?: string
+  paidDate?: string
   idempotencyKey?: string
   notes?: string
   receiptUrl?: string
@@ -288,15 +381,6 @@ export async function createExpenseServer(params: {
   sourceType?: 'manual' | 'purchase'
   sourceId?: string
 }): Promise<ExpenseRecord> {
-  if (params.idempotencyKey) {
-    const existing = await activeStore
-      .queryByFields('clinic_expenses', { clinicId: params.clinicId, idempotencyKey: params.idempotencyKey }, 1)
-      .catch(() => [])
-    if (existing[0]) {
-      return existing[0] as ExpenseRecord
-    }
-  }
-
   const ts = getCairoTimestampParts()
   const amount = Number(params.amount)
   if (!Number.isFinite(amount) || amount <= 0) {
@@ -314,6 +398,13 @@ export async function createExpenseServer(params: {
 
   const isPaid = params.isPaid !== false
   const paidAt = isPaid ? (params.paidAt || ts.iso) : ''
+  const paidDate = isPaid
+    ? params.paidDate && /^\d{4}-\d{2}-\d{2}$/.test(params.paidDate)
+      ? params.paidDate
+      : params.paidAt
+      ? toCairoYmd(params.paidAt)
+      : expenseDate
+    : ''
 
   const docData: Omit<ExpenseRecord, 'id'> & Record<string, any> = {
     clinicId: params.clinicId,
@@ -328,6 +419,7 @@ export async function createExpenseServer(params: {
     createdAt: ts.iso,
     updatedAt: ts.iso,
     paidAt,
+    paidDate,
     isPaid,
     recordedTimeCairo: ts.timeHm,
     paymentMethod: params.paymentMethod || 'cash',
@@ -340,6 +432,16 @@ export async function createExpenseServer(params: {
     sourceId: params.sourceId || '',
     status: 'active',
     editHistory: [],
+  }
+
+  if (params.idempotencyKey) {
+    const expId = await makeDeterministicId('exp', params.clinicId, params.idempotencyKey)
+    return runInErpTransaction(async (tx) => {
+      const existing = await tx.readDoc(`clinic_expenses/${expId}`)
+      if (existing) return existing as unknown as ExpenseRecord
+      tx.createOnlyDoc('clinic_expenses', expId, docData)
+      return { id: expId, ...docData } as ExpenseRecord
+    })
   }
 
   const id = await activeStore.createDoc('clinic_expenses', docData)
@@ -355,6 +457,8 @@ export async function updateExpenseServer(params: {
   category?: ExpenseCategory
   expenseDate?: string
   paymentMethod?: PaymentMethodType
+  isPaid?: boolean
+  paidDate?: string
   notes?: string
 }): Promise<ExpenseRecord> {
   const existing = (await activeStore.readDoc(`clinic_expenses/${params.expenseId}`)) as ExpenseRecord | null
@@ -383,16 +487,28 @@ export async function updateExpenseServer(params: {
     throw new Error('INVALID_EXPENSE_AMOUNT')
   }
 
+  const nextExpenseDate =
+    params.expenseDate && /^\d{4}-\d{2}-\d{2}$/.test(params.expenseDate)
+      ? params.expenseDate
+      : existing.expenseDate
+  const nextIsPaid = params.isPaid !== undefined ? params.isPaid : existing.isPaid !== false
+  const nextPaidDate = nextIsPaid
+    ? params.paidDate && /^\d{4}-\d{2}-\d{2}$/.test(params.paidDate)
+      ? params.paidDate
+      : existing.paidDate || ts.dateYmd
+    : ''
+  const nextPaidAt = nextIsPaid ? existing.paidAt || ts.iso : ''
+
   const updated: ExpenseRecord & Record<string, any> = {
     ...existing,
     id: params.expenseId,
     description: params.description !== undefined ? String(params.description).trim() : existing.description,
     amount: Number(nextAmount.toFixed(2)),
     category: params.category || existing.category,
-    expenseDate:
-      params.expenseDate && /^\d{4}-\d{2}-\d{2}$/.test(params.expenseDate)
-        ? params.expenseDate
-        : existing.expenseDate,
+    expenseDate: nextExpenseDate,
+    isPaid: nextIsPaid,
+    paidDate: nextPaidDate,
+    paidAt: nextPaidAt,
     paymentMethod: params.paymentMethod || existing.paymentMethod,
     updatedAt: ts.iso,
     notes: params.notes !== undefined ? String(params.notes).trim() : existing.notes,
@@ -425,6 +541,7 @@ export async function cancelExpenseServer(params: {
     cancelledAt: ts.iso,
     cancelledBy: params.cancelledBy,
     cancelReason: params.reason || 'إلغاء محاسبي',
+    updatedAt: ts.iso,
   }
 
   await activeStore.writeDoc(`clinic_expenses/${params.expenseId}`, cancelled, true)
@@ -432,7 +549,7 @@ export async function cancelExpenseServer(params: {
 }
 
 export async function listExpensesServer(clinicId: string): Promise<ExpenseRecord[]> {
-  const rows = await activeStore.queryByField('clinic_expenses', 'clinicId', clinicId, 500).catch(() => [])
+  const rows = await queryAllErpByField('clinic_expenses', 'clinicId', clinicId)
   return rows
     .map((r: any) => ({
       ...r,
@@ -446,16 +563,21 @@ export async function listExpensesServer(clinicId: string): Promise<ExpenseRecor
 }
 
 export async function listPurchasesServer(clinicId: string): Promise<PurchaseRecord[]> {
-  const rows = await activeStore.queryByField('clinic_purchases', 'clinicId', clinicId, 500).catch(() => [])
-  return rows.sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+  const rows = await queryAllErpByField('clinic_purchases', 'clinicId', clinicId)
+  return rows
+    .map((r: any) => ({
+      ...r,
+      purchaseDate: resolvePurchaseDateYmd(r) || r.purchaseDate || '',
+    }))
+    .sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
 }
 
 export async function listInventoryItemsServer(clinicId: string): Promise<InventoryItem[]> {
-  return activeStore.queryByField('clinic_inventory_items', 'clinicId', clinicId, 500).catch(() => [])
+  return queryAllErpByField('clinic_inventory_items', 'clinicId', clinicId)
 }
 
 export async function listLabOrdersServer(clinicId: string): Promise<LabOrder[]> {
-  return activeStore.queryByField('clinic_lab_orders', 'clinicId', clinicId, 500).catch(() => [])
+  return queryAllErpByField('clinic_lab_orders', 'clinicId', clinicId)
 }
 
 /* ============================================================================
@@ -512,9 +634,7 @@ export async function upsertInventoryItemServer(params: {
   }
 
   // Prevent duplicate item with exact same normalized name & unit within same clinic
-  const existingItems = await activeStore
-    .queryByField('clinic_inventory_items', 'clinicId', params.clinicId, 500)
-    .catch(() => [])
+  const existingItems = await queryAllErpByField('clinic_inventory_items', 'clinicId', params.clinicId)
   const normNew = normalizeSearchText(cleanName)
   const dup = existingItems.find(
     (i: any) => i.status !== 'inactive' && normalizeSearchText(i.name) === normNew && i.unit === params.unit,
@@ -572,78 +692,123 @@ export async function createPurchaseServer(params: {
   paidAmount?: number
   paymentMethod: PaymentMethodType
   received?: boolean
+  purchaseDate?: string
+  paidDate?: string
   idempotencyKey?: string
   notes?: string
   createdBy: string
   createdByRole: string
 }): Promise<{ purchase: PurchaseRecord; expense: ExpenseRecord | null; deduplicated: boolean }> {
-  // 1. Idempotency check to prevent duplicate submissions
-  if (params.idempotencyKey) {
-    const existing = await activeStore
-      .queryByFields('clinic_purchases', { clinicId: params.clinicId, idempotencyKey: params.idempotencyKey }, 1)
-      .catch(() => [])
-    if (existing.length > 0) {
-      const p = existing[0] as PurchaseRecord
-      const exp = p.expenseId ? await activeStore.readDoc(`clinic_expenses/${p.expenseId}`).catch(() => null) : null
-      return { purchase: p, expense: exp, deduplicated: true }
-    }
+  if (!Array.isArray(params.items) || params.items.length === 0) {
+    throw new Error('EMPTY_PURCHASE_ITEMS')
   }
 
-  const nowIso = new Date().toISOString()
-  const received = params.received !== false
-  const resolvedItems: PurchaseRecord['items'] = []
-  let totalAmount = 0
-
-  for (const line of params.items || []) {
+  for (const line of params.items) {
     const qty = Number(line.quantity)
     const unitPrice = Number(line.unitPrice)
     if (!Number.isFinite(qty) || qty <= 0 || !Number.isFinite(unitPrice) || unitPrice < 0) {
       throw new Error('INVALID_PURCHASE_LINE')
     }
-    const lineTotal = Number((qty * unitPrice).toFixed(2))
-    totalAmount += lineTotal
+  }
 
-    let itemDoc: InventoryItem | null = null
-    if (line.itemId) {
-      itemDoc = await activeStore.readDoc(`clinic_inventory_items/${line.itemId}`)
-    }
-    if (!itemDoc) {
-      // Check if an item with same normalized name & unit already exists
-      const existingAll = await activeStore
-        .queryByField('clinic_inventory_items', 'clinicId', params.clinicId, 500)
-        .catch(() => [])
-      const found = existingAll.find(
+  const ts = getCairoTimestampParts()
+  const purchaseDate =
+    params.purchaseDate && /^\d{4}-\d{2}-\d{2}$/.test(params.purchaseDate)
+      ? params.purchaseDate
+      : ts.dateYmd
+  const paidDate =
+    params.paidDate && /^\d{4}-\d{2}-\d{2}$/.test(params.paidDate)
+      ? params.paidDate
+      : purchaseDate
+
+  // Pre-resolve or pre-create missing new catalog items before opening the atomic transaction
+  // (so all inventory updates, movement logs, expense creation & purchase doc commit together).
+  const existingCatalog = await queryAllErpByField('clinic_inventory_items', 'clinicId', params.clinicId)
+  const resolvedLineItemIds: Array<{ itemId: string; line: (typeof params.items)[number] }> = []
+
+  for (const line of params.items) {
+    let targetId = line.itemId ? String(line.itemId).trim() : ''
+    if (!targetId) {
+      const found = existingCatalog.find(
         (i: any) => normalizeSearchText(i.name) === normalizeSearchText(line.itemName) && i.unit === line.unit,
       )
       if (found) {
-        itemDoc = found
+        targetId = found.id
       } else {
-        itemDoc = await upsertInventoryItemServer({
+        const createdItem = await upsertInventoryItemServer({
           clinicId: params.clinicId,
           branchId: params.branchId,
           name: line.itemName,
           category: line.category || 'مستلزمات طبية',
           unit: line.unit,
           quantity: 0,
-          lastPurchasePrice: unitPrice,
+          lastPurchasePrice: Number(line.unitPrice),
           supplierId: params.supplierId,
           supplierName: params.supplierName,
           expiryDate: line.expiryDate,
           batchNumber: line.batchNumber,
         })
+        targetId = createdItem.id
+        existingCatalog.push(createdItem)
+      }
+    }
+    resolvedLineItemIds.push({ itemId: targetId, line })
+  }
+
+  const deterministicPurchaseId = params.idempotencyKey
+    ? await makeDeterministicId('pur', params.clinicId, params.idempotencyKey)
+    : `pur_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`
+
+  return runInErpTransaction(async (tx) => {
+    const existingPurchase = (await tx.readDoc(
+      `clinic_purchases/${deterministicPurchaseId}`,
+    )) as PurchaseRecord | null
+    if (existingPurchase) {
+      const linkedExp = existingPurchase.expenseId
+        ? ((await tx.readDoc(`clinic_expenses/${existingPurchase.expenseId}`)) as ExpenseRecord | null)
+        : null
+      return { purchase: existingPurchase, expense: linkedExp, deduplicated: true }
+    }
+
+    // Also guard legacy records queried by idempotencyKey if created before deterministic IDs
+    if (params.idempotencyKey) {
+      const legacyDup = await activeStore
+        .queryByFields('clinic_purchases', { clinicId: params.clinicId, idempotencyKey: params.idempotencyKey }, 1)
+      if (legacyDup[0]) {
+        const p = legacyDup[0] as PurchaseRecord
+        const linkedExp = p.expenseId ? ((await tx.readDoc(`clinic_expenses/${p.expenseId}`)) as ExpenseRecord | null) : null
+        return { purchase: p, expense: linkedExp, deduplicated: true }
       }
     }
 
-    if (!itemDoc) {
-      throw new Error(`INVENTORY_ITEM_NOT_FOUND:${line.itemId || line.itemName}`)
+    // Read all target inventory items atomically before applying any write
+    const itemDocs = new Map<string, InventoryItem>()
+    for (const { itemId, line } of resolvedLineItemIds) {
+      if (!itemDocs.has(itemId)) {
+        const doc = (await tx.readDoc(`clinic_inventory_items/${itemId}`)) as InventoryItem | null
+        if (!doc || doc.clinicId !== params.clinicId) {
+          throw new Error(`INVENTORY_ITEM_NOT_FOUND:${itemId || line.itemName}`)
+        }
+        itemDocs.set(itemId, doc)
+      }
     }
 
-    if (received) {
-      const prevQty = Number(itemDoc.quantity || 0)
-      const newQty = Number((prevQty + qty).toFixed(3))
-      await activeStore.writeDoc(
-        `clinic_inventory_items/${itemDoc.id}`,
-        {
+    const received = params.received !== false
+    const resolvedItems: PurchaseRecord['items'] = []
+    let totalAmount = 0
+
+    for (const { itemId, line } of resolvedLineItemIds) {
+      const qty = Number(line.quantity)
+      const unitPrice = Number(line.unitPrice)
+      const lineTotal = Number((qty * unitPrice).toFixed(2))
+      totalAmount += lineTotal
+
+      const itemDoc = itemDocs.get(itemId)!
+      if (received) {
+        const prevQty = Number(itemDoc.quantity || 0)
+        const newQty = Number((prevQty + qty).toFixed(3))
+        const updatedItem: InventoryItem = {
+          ...itemDoc,
           quantity: newQty,
           lastPurchasePrice: unitPrice,
           supplierId: params.supplierId || itemDoc.supplierId || '',
@@ -651,94 +816,272 @@ export async function createPurchaseServer(params: {
           expiryDate: line.expiryDate || itemDoc.expiryDate || '',
           batchNumber: line.batchNumber || itemDoc.batchNumber || '',
           usageCount: Number(itemDoc.usageCount || 0) + 1,
-          updatedAt: nowIso,
-        },
-        true,
-      )
+          updatedAt: ts.iso,
+        }
+        itemDocs.set(itemId, updatedItem)
 
-      await activeStore.createDoc('clinic_inventory_movements', {
-        clinicId: params.clinicId,
-        branchId: params.branchId || 'main',
+        tx.setDoc(
+          `clinic_inventory_items/${itemId}`,
+          {
+            quantity: newQty,
+            lastPurchasePrice: unitPrice,
+            supplierId: updatedItem.supplierId,
+            supplierName: updatedItem.supplierName,
+            expiryDate: updatedItem.expiryDate,
+            batchNumber: updatedItem.batchNumber,
+            usageCount: updatedItem.usageCount,
+            updatedAt: ts.iso,
+          },
+          true,
+          true,
+        )
+
+        const mvId = `mv_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`
+        tx.createOnlyDoc('clinic_inventory_movements', mvId, {
+          clinicId: params.clinicId,
+          branchId: params.branchId || 'main',
+          itemId: itemDoc.id,
+          itemName: itemDoc.name,
+          type: 'purchase_in',
+          quantityDelta: qty,
+          previousQty: prevQty,
+          newQty,
+          unitCost: unitPrice,
+          totalCost: lineTotal,
+          referenceType: 'purchase',
+          referenceId: deterministicPurchaseId,
+          notes: params.invoiceNumber || '',
+          createdBy: params.createdBy,
+          createdAt: ts.iso,
+        })
+      }
+
+      resolvedItems.push({
         itemId: itemDoc.id,
         itemName: itemDoc.name,
-        type: 'purchase_in',
-        quantityDelta: qty,
-        previousQty: prevQty,
-        newQty,
-        unitCost: unitPrice,
-        totalCost: lineTotal,
-        referenceType: 'purchase',
-        referenceId: params.invoiceNumber || '',
-        createdBy: params.createdBy,
-        createdAt: nowIso,
+        unit: line.unit,
+        quantity: qty,
+        unitPrice,
+        totalPrice: lineTotal,
+        expiryDate: line.expiryDate,
+        batchNumber: line.batchNumber,
       })
     }
 
-    resolvedItems.push({
-      itemId: itemDoc.id,
-      itemName: itemDoc.name,
-      unit: line.unit,
-      quantity: qty,
-      unitPrice,
-      totalPrice: lineTotal,
-      expiryDate: line.expiryDate,
-      batchNumber: line.batchNumber,
-    })
-  }
+    totalAmount = Number(totalAmount.toFixed(2))
+    const paidAmount =
+      params.paymentStatus === 'paid'
+        ? totalAmount
+        : params.paymentStatus === 'on_credit'
+        ? 0
+        : Number(Math.min(totalAmount, Math.max(0, Number(params.paidAmount || 0))).toFixed(2))
+    const dueAmount = Number(Math.max(0, totalAmount - paidAmount).toFixed(2))
 
-  totalAmount = Number(totalAmount.toFixed(2))
-  const paidAmount =
-    params.paymentStatus === 'paid'
-      ? totalAmount
-      : params.paymentStatus === 'on_credit'
-      ? 0
-      : Math.min(totalAmount, Math.max(0, Number(params.paidAmount || 0)))
-  const dueAmount = Number((totalAmount - paidAmount).toFixed(2))
+    let createdExpense: ExpenseRecord | null = null
+    const paymentHistory: PurchasePaymentEntry[] = []
 
-  let createdExpense: ExpenseRecord | null = null
-  if (paidAmount > 0) {
-    const itemSummary = resolvedItems.map((i) => `${i.itemName} (${i.quantity})`).join('، ')
-    createdExpense = await createExpenseServer({
+    if (paidAmount > 0) {
+      const expId = `${deterministicPurchaseId}_exp_0`
+      const itemSummary = resolvedItems.map((i) => `${i.itemName} (${i.quantity})`).join('، ')
+      const expPayload: Omit<ExpenseRecord, 'id'> = {
+        clinicId: params.clinicId,
+        branchId: params.branchId || 'main',
+        branchName: params.branchName || '',
+        department: 'general',
+        description: `مشتريات مخزون: ${itemSummary}${params.supplierName ? ` — المورد: ${params.supplierName}` : ''}`,
+        amount: paidAmount,
+        category: 'purchases',
+        expenseDate: purchaseDate,
+        recordedAt: ts.iso,
+        createdAt: ts.iso,
+        updatedAt: ts.iso,
+        paidAt: ts.iso,
+        paidDate,
+        isPaid: true,
+        recordedTimeCairo: ts.timeHm,
+        paymentMethod: params.paymentMethod || 'cash',
+        idempotencyKey: params.idempotencyKey ? `${params.idempotencyKey}_exp` : '',
+        notes: params.notes ? String(params.notes).trim() : '',
+        receiptUrl: '',
+        recordedBy: params.createdBy,
+        recordedByRole: params.createdByRole || 'doctor',
+        sourceType: 'purchase',
+        sourceId: deterministicPurchaseId,
+        status: 'active',
+        editHistory: [],
+      }
+      tx.createOnlyDoc('clinic_expenses', expId, expPayload)
+      createdExpense = { id: expId, ...expPayload }
+      paymentHistory.push({
+        id: `${deterministicPurchaseId}_pay_0`,
+        amount: paidAmount,
+        paymentMethod: params.paymentMethod || 'cash',
+        paidAt: ts.iso,
+        paidDate,
+        expenseId: expId,
+        recordedBy: params.createdBy,
+        notes: 'دفعة عند إنشاء الفاتورة',
+        idempotencyKey: params.idempotencyKey || undefined,
+      })
+    }
+
+    const purchaseData: Omit<PurchaseRecord, 'id'> = {
       clinicId: params.clinicId,
-      branchId: params.branchId,
-      branchName: params.branchName,
-      department: 'general',
-      description: `مشتريات مخزون: ${itemSummary}${params.supplierName ? ` — المورد: ${params.supplierName}` : ''}`,
-      amount: paidAmount,
-      category: 'purchases',
+      branchId: params.branchId || 'main',
+      supplierId: params.supplierId || '',
+      supplierName: params.supplierName || '',
+      invoiceNumber: params.invoiceNumber || `PUR-${Date.now()}`,
+      items: resolvedItems,
+      totalAmount,
+      paidAmount,
+      dueAmount,
+      paymentStatus: dueAmount === 0 ? 'paid' : paidAmount > 0 ? 'partial' : 'on_credit',
       paymentMethod: params.paymentMethod || 'cash',
-      notes: params.notes,
-      recordedBy: params.createdBy,
-      recordedByRole: params.createdByRole,
-      idempotencyKey: params.idempotencyKey ? `${params.idempotencyKey}_exp` : undefined,
+      received,
+      purchaseDate,
+      receivedAt: received ? ts.iso : '',
+      paidAt: paidAmount > 0 ? ts.iso : '',
+      expenseId: createdExpense?.id || '',
+      paymentHistory,
+      status: 'completed',
+      idempotencyKey: params.idempotencyKey || '',
+      notes: params.notes || '',
+      createdBy: params.createdBy,
+      createdAt: ts.iso,
+      updatedAt: ts.iso,
+    }
+
+    tx.createOnlyDoc('clinic_purchases', deterministicPurchaseId, purchaseData)
+    return {
+      purchase: { id: deterministicPurchaseId, ...purchaseData },
+      expense: createdExpense,
+      deduplicated: false,
+    }
+  })
+}
+
+export async function recordPurchasePaymentServer(params: {
+  clinicId: string
+  purchaseId: string
+  amount: number
+  paymentMethod: PaymentMethodType
+  paidDate?: string
+  notes?: string
+  idempotencyKey?: string
+  recordedBy: string
+  recordedByRole: string
+}): Promise<{ purchase: PurchaseRecord; expense: ExpenseRecord | null; deduplicated: boolean }> {
+  const payAmount = Number(params.amount)
+  if (!Number.isFinite(payAmount) || payAmount <= 0) {
+    throw new Error('INVALID_PAYMENT_AMOUNT')
+  }
+  const ts = getCairoTimestampParts()
+  const paidDate =
+    params.paidDate && /^\d{4}-\d{2}-\d{2}$/.test(params.paidDate)
+      ? params.paidDate
+      : ts.dateYmd
+
+  const payExpenseId = params.idempotencyKey
+    ? await makeDeterministicId('purpay_exp', params.clinicId, `${params.purchaseId}_${params.idempotencyKey}`)
+    : `exp_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`
+
+  return runInErpTransaction(async (tx) => {
+    const purchase = (await tx.readDoc(`clinic_purchases/${params.purchaseId}`)) as PurchaseRecord | null
+    if (!purchase || purchase.clinicId !== params.clinicId) {
+      throw new Error('PURCHASE_NOT_FOUND')
+    }
+    if (purchase.status !== 'completed') {
+      throw new Error('CANNOT_PAY_CANCELLED_PURCHASE')
+    }
+
+    const history = Array.isArray(purchase.paymentHistory) ? [...purchase.paymentHistory] : []
+    if (params.idempotencyKey) {
+      const dup = history.find((h) => h.idempotencyKey === params.idempotencyKey)
+      if (dup) {
+        const existingExp = dup.expenseId
+          ? ((await tx.readDoc(`clinic_expenses/${dup.expenseId}`)) as ExpenseRecord | null)
+          : null
+        return { purchase: { ...purchase, id: params.purchaseId }, expense: existingExp, deduplicated: true }
+      }
+      const existingExpById = (await tx.readDoc(`clinic_expenses/${payExpenseId}`)) as ExpenseRecord | null
+      if (existingExpById) {
+        return { purchase: { ...purchase, id: params.purchaseId }, expense: existingExpById, deduplicated: true }
+      }
+    }
+
+    const currentDue = Number(
+      (purchase.dueAmount !== undefined ? purchase.dueAmount : Number(purchase.totalAmount) - Number(purchase.paidAmount || 0)).toFixed(2),
+    )
+    if (currentDue <= 0) {
+      throw new Error('PURCHASE_ALREADY_FULLY_PAID')
+    }
+    const appliedAmount = Number(Math.min(currentDue, payAmount).toFixed(2))
+    const nextPaid = Number((Number(purchase.paidAmount || 0) + appliedAmount).toFixed(2))
+    const nextDue = Number(Math.max(0, Number(purchase.totalAmount) - nextPaid).toFixed(2))
+    const nextStatus: PurchaseRecord['paymentStatus'] = nextDue === 0 ? 'paid' : 'partial'
+
+    const expPayload: Omit<ExpenseRecord, 'id'> = {
+      clinicId: params.clinicId,
+      branchId: purchase.branchId || 'main',
+      branchName: '',
+      department: 'general',
+      description: `سداد فاتورة مشتريات ${purchase.invoiceNumber || purchase.id}${purchase.supplierName ? ` — المورد: ${purchase.supplierName}` : ''}`,
+      amount: appliedAmount,
+      category: 'purchases',
+      expenseDate: paidDate,
+      recordedAt: ts.iso,
+      createdAt: ts.iso,
+      updatedAt: ts.iso,
+      paidAt: ts.iso,
+      paidDate,
+      isPaid: true,
+      recordedTimeCairo: ts.timeHm,
+      paymentMethod: params.paymentMethod || purchase.paymentMethod || 'cash',
+      idempotencyKey: params.idempotencyKey ? `${params.purchaseId}_${params.idempotencyKey}` : '',
+      notes: params.notes ? String(params.notes).trim() : '',
+      receiptUrl: '',
+      recordedBy: params.recordedBy,
+      recordedByRole: params.recordedByRole || 'doctor',
       sourceType: 'purchase',
-      sourceId: params.invoiceNumber || '',
-    })
-  }
+      sourceId: params.purchaseId,
+      status: 'active',
+      editHistory: [],
+    }
 
-  const purchaseData: Omit<PurchaseRecord, 'id'> = {
-    clinicId: params.clinicId,
-    branchId: params.branchId || 'main',
-    supplierId: params.supplierId || '',
-    supplierName: params.supplierName || '',
-    invoiceNumber: params.invoiceNumber || `PUR-${Date.now()}`,
-    items: resolvedItems,
-    totalAmount,
-    paidAmount,
-    dueAmount,
-    paymentStatus: params.paymentStatus,
-    paymentMethod: params.paymentMethod || 'cash',
-    received,
-    expenseId: createdExpense?.id || '',
-    status: 'completed',
-    idempotencyKey: params.idempotencyKey || '',
-    notes: params.notes || '',
-    createdBy: params.createdBy,
-    createdAt: nowIso,
-  }
+    tx.createOnlyDoc('clinic_expenses', payExpenseId, expPayload)
 
-  const purchaseId = await activeStore.createDoc('clinic_purchases', purchaseData)
-  return { purchase: { id: purchaseId, ...purchaseData }, expense: createdExpense, deduplicated: false }
+    const payEntry: PurchasePaymentEntry = {
+      id: `pay_${crypto.randomUUID().replace(/-/g, '').slice(0, 14)}`,
+      amount: appliedAmount,
+      paymentMethod: params.paymentMethod || purchase.paymentMethod || 'cash',
+      paidAt: ts.iso,
+      paidDate,
+      expenseId: payExpenseId,
+      recordedBy: params.recordedBy,
+      notes: params.notes ? String(params.notes).trim() : '',
+      ...(params.idempotencyKey ? { idempotencyKey: params.idempotencyKey } : {}),
+    }
+    history.push(payEntry)
+
+    const updatedPurchase: PurchaseRecord = {
+      ...purchase,
+      id: params.purchaseId,
+      paidAmount: nextPaid,
+      dueAmount: nextDue,
+      paymentStatus: nextStatus,
+      paidAt: ts.iso,
+      expenseId: purchase.expenseId || payExpenseId,
+      paymentHistory: history,
+      updatedAt: ts.iso,
+    }
+
+    tx.setDoc(`clinic_purchases/${params.purchaseId}`, updatedPurchase as Record<string, any>, true, true)
+    return {
+      purchase: updatedPurchase,
+      expense: { id: payExpenseId, ...expPayload },
+      deduplicated: false,
+    }
+  })
 }
 
 export async function reversePurchaseServer(params: {
@@ -747,28 +1090,56 @@ export async function reversePurchaseServer(params: {
   cancelledBy: string
   reason?: string
 }): Promise<PurchaseRecord> {
-  const purchase = (await activeStore.readDoc(`clinic_purchases/${params.purchaseId}`)) as PurchaseRecord | null
-  if (!purchase || purchase.clinicId !== params.clinicId) {
-    throw new Error('PURCHASE_NOT_FOUND')
-  }
-  if (purchase.status !== 'completed') {
-    return { ...purchase, id: params.purchaseId }
-  }
+  return runInErpTransaction(async (tx) => {
+    const purchase = (await tx.readDoc(`clinic_purchases/${params.purchaseId}`)) as PurchaseRecord | null
+    if (!purchase || purchase.clinicId !== params.clinicId) {
+      throw new Error('PURCHASE_NOT_FOUND')
+    }
+    if (purchase.status !== 'completed') {
+      return { ...purchase, id: params.purchaseId }
+    }
 
-  const nowIso = new Date().toISOString()
+    const nowIso = new Date().toISOString()
 
-  if (purchase.received) {
-    for (const line of purchase.items || []) {
-      const item = await activeStore.readDoc(`clinic_inventory_items/${line.itemId}`)
-      if (item) {
+    // Read all affected inventory items & linked expenses first inside transaction
+    const itemMap = new Map<string, InventoryItem>()
+    if (purchase.received) {
+      for (const line of purchase.items || []) {
+        if (!itemMap.has(line.itemId)) {
+          const item = (await tx.readDoc(`clinic_inventory_items/${line.itemId}`)) as InventoryItem | null
+          if (item) itemMap.set(line.itemId, item)
+        }
+      }
+    }
+
+    const expenseIds = new Set<string>()
+    if (purchase.expenseId) expenseIds.add(purchase.expenseId)
+    for (const h of purchase.paymentHistory || []) {
+      if (h.expenseId) expenseIds.add(h.expenseId)
+    }
+    const expenseDocs = new Map<string, ExpenseRecord>()
+    for (const eid of expenseIds) {
+      const exp = (await tx.readDoc(`clinic_expenses/${eid}`)) as ExpenseRecord | null
+      if (exp && exp.clinicId === params.clinicId && exp.status !== 'cancelled') {
+        expenseDocs.set(eid, exp)
+      }
+    }
+
+    if (purchase.received) {
+      for (const line of purchase.items || []) {
+        const item = itemMap.get(line.itemId)
+        if (!item) continue
         const prevQty = Number(item.quantity || 0)
         const newQty = Math.max(0, Number((prevQty - line.quantity).toFixed(3)))
-        await activeStore.writeDoc(
+        itemMap.set(line.itemId, { ...item, quantity: newQty })
+        tx.setDoc(
           `clinic_inventory_items/${line.itemId}`,
           { quantity: newQty, updatedAt: nowIso },
           true,
+          true,
         )
-        await activeStore.createDoc('clinic_inventory_movements', {
+        const mvId = `mv_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`
+        tx.createOnlyDoc('clinic_inventory_movements', mvId, {
           clinicId: params.clinicId,
           branchId: purchase.branchId || 'main',
           itemId: line.itemId,
@@ -787,24 +1158,33 @@ export async function reversePurchaseServer(params: {
         })
       }
     }
-  }
 
-  if (purchase.expenseId) {
-    await cancelExpenseServer({
-      clinicId: params.clinicId,
-      expenseId: purchase.expenseId,
-      cancelledBy: params.cancelledBy,
-      reason: params.reason || 'إلغاء / مرتجع فاتورة مشتريات',
-    }).catch(() => null)
-  }
+    for (const [eid, exp] of expenseDocs.entries()) {
+      tx.setDoc(
+        `clinic_expenses/${eid}`,
+        {
+          ...exp,
+          id: eid,
+          status: 'cancelled',
+          cancelledAt: nowIso,
+          cancelledBy: params.cancelledBy,
+          cancelReason: params.reason || 'إلغاء / مرتجع فاتورة مشتريات',
+          updatedAt: nowIso,
+        },
+        true,
+        true,
+      )
+    }
 
-  const updated: PurchaseRecord = {
-    ...purchase,
-    id: params.purchaseId,
-    status: 'returned',
-  }
-  await activeStore.writeDoc(`clinic_purchases/${params.purchaseId}`, updated, true)
-  return updated
+    const updated: PurchaseRecord = {
+      ...purchase,
+      id: params.purchaseId,
+      status: 'returned',
+      updatedAt: nowIso,
+    }
+    tx.setDoc(`clinic_purchases/${params.purchaseId}`, updated as Record<string, any>, true, true)
+    return updated
+  })
 }
 
 /* ============================================================================
@@ -816,27 +1196,34 @@ export async function consumeLabSuppliesForOrderServer(params: {
   orderId: string
   actor: string
 }): Promise<{ consumed: boolean; totalCost: number; blockedReason?: string }> {
-  const order = (await activeStore.readDoc(`clinic_lab_orders/${params.orderId}`)) as LabOrder | null
-  if (!order || order.clinicId !== params.clinicId) {
-    throw new Error('LAB_ORDER_NOT_FOUND')
-  }
-  // Never deduct supplies twice!
-  if (order.suppliesConsumed) {
-    return { consumed: false, totalCost: Number(order.suppliesConsumptionCost || 0) }
-  }
+  return runInErpTransaction(async (tx) => {
+    const order = (await tx.readDoc(`clinic_lab_orders/${params.orderId}`)) as LabOrder | null
+    if (!order || order.clinicId !== params.clinicId) {
+      throw new Error('LAB_ORDER_NOT_FOUND')
+    }
+    if (order.suppliesConsumed) {
+      return { consumed: false, totalCost: Number(order.suppliesConsumptionCost || 0) }
+    }
 
-  const today = getCairoTimestampParts().dateYmd
-  const nowIso = new Date().toISOString()
-  let totalCost = 0
+    const today = getCairoTimestampParts().dateYmd
+    const nowIso = new Date().toISOString()
 
-  // Gather required supplies from test definitions
-  const deductions: Array<{ item: InventoryItem; qty: number }> = []
-  for (const t of order.tests || []) {
-    const testDef = (await activeStore.readDoc(`clinic_lab_tests/${t.testId}`)) as LabTestDefinition | null
-    if (!testDef?.supplies?.length) continue
-    for (const sup of testDef.supplies) {
-      const item = (await activeStore.readDoc(`clinic_inventory_items/${sup.itemId}`)) as InventoryItem | null
-      if (!item) continue
+    // Read all test definitions and referenced inventory items inside the atomic transaction
+    const requiredByItem = new Map<string, number>()
+    for (const t of order.tests || []) {
+      const testDef = (await tx.readDoc(`clinic_lab_tests/${t.testId}`)) as LabTestDefinition | null
+      if (!testDef?.supplies?.length) continue
+      for (const sup of testDef.supplies) {
+        const qty = Number(sup.quantity || 0)
+        if (qty <= 0) continue
+        requiredByItem.set(sup.itemId, (requiredByItem.get(sup.itemId) || 0) + qty)
+      }
+    }
+
+    const deductions: Array<{ item: InventoryItem; qty: number }> = []
+    for (const [itemId, qty] of requiredByItem.entries()) {
+      const item = (await tx.readDoc(`clinic_inventory_items/${itemId}`)) as InventoryItem | null
+      if (!item || item.clinicId !== params.clinicId) continue
       if (item.expiryDate && item.expiryDate < today) {
         return {
           consumed: false,
@@ -844,58 +1231,62 @@ export async function consumeLabSuppliesForOrderServer(params: {
           blockedReason: `الصنف «${item.name}» منتهي الصلاحية (${item.expiryDate}) — لا يمكن استخدامه في التحليل.`,
         }
       }
-      if (Number(item.quantity || 0) < Number(sup.quantity || 0)) {
+      if (Number(item.quantity || 0) < qty) {
         return {
           consumed: false,
           totalCost: 0,
           blockedReason: `الكمية المتاحة من «${item.name}» غير كافية في المخزون.`,
         }
       }
-      deductions.push({ item, qty: Number(sup.quantity || 0) })
+      deductions.push({ item, qty })
     }
-  }
 
-  for (const { item, qty } of deductions) {
-    const prevQty = Number(item.quantity || 0)
-    const newQty = Number((prevQty - qty).toFixed(3))
-    const lineCost = Number((qty * Number(item.lastPurchasePrice || 0)).toFixed(2))
-    totalCost += lineCost
+    let totalCost = 0
+    for (const { item, qty } of deductions) {
+      const prevQty = Number(item.quantity || 0)
+      const newQty = Number((prevQty - qty).toFixed(3))
+      const lineCost = Number((qty * Number(item.lastPurchasePrice || 0)).toFixed(2))
+      totalCost += lineCost
 
-    await activeStore.writeDoc(
-      `clinic_inventory_items/${item.id}`,
-      { quantity: newQty, updatedAt: nowIso },
+      tx.setDoc(
+        `clinic_inventory_items/${item.id}`,
+        { quantity: newQty, updatedAt: nowIso },
+        true,
+        true,
+      )
+      const mvId = `mv_${crypto.randomUUID().replace(/-/g, '').slice(0, 20)}`
+      tx.createOnlyDoc('clinic_inventory_movements', mvId, {
+        clinicId: params.clinicId,
+        branchId: order.branchId || 'main',
+        itemId: item.id,
+        itemName: item.name,
+        type: 'lab_consume',
+        quantityDelta: -qty,
+        previousQty: prevQty,
+        newQty,
+        unitCost: Number(item.lastPurchasePrice || 0),
+        totalCost: lineCost,
+        referenceType: 'lab_order',
+        referenceId: params.orderId,
+        createdBy: params.actor,
+        createdAt: nowIso,
+      })
+    }
+
+    totalCost = Number(totalCost.toFixed(2))
+    tx.setDoc(
+      `clinic_lab_orders/${params.orderId}`,
+      {
+        suppliesConsumed: true,
+        suppliesConsumptionCost: totalCost,
+        updatedAt: nowIso,
+      },
+      true,
       true,
     )
-    await activeStore.createDoc('clinic_inventory_movements', {
-      clinicId: params.clinicId,
-      branchId: order.branchId || 'main',
-      itemId: item.id,
-      itemName: item.name,
-      type: 'lab_consume',
-      quantityDelta: -qty,
-      previousQty: prevQty,
-      newQty,
-      unitCost: Number(item.lastPurchasePrice || 0),
-      totalCost: lineCost,
-      referenceType: 'lab_order',
-      referenceId: params.orderId,
-      createdBy: params.actor,
-      createdAt: nowIso,
-    })
-  }
 
-  totalCost = Number(totalCost.toFixed(2))
-  await activeStore.writeDoc(
-    `clinic_lab_orders/${params.orderId}`,
-    {
-      suppliesConsumed: true,
-      suppliesConsumptionCost: totalCost,
-      updatedAt: nowIso,
-    },
-    true,
-  )
-
-  return { consumed: true, totalCost }
+    return { consumed: true, totalCost }
+  })
 }
 
 export async function createLabOrderServer(params: {
@@ -918,6 +1309,7 @@ export async function createLabOrderServer(params: {
   paymentStatus?: 'paid' | 'partial' | 'unpaid'
   paidAmount?: number
   paymentMethod?: PaymentMethodType
+  billedWithAppointment?: boolean
   requestedBy: string
   orderDate?: string
   assignLabQueue?: boolean
@@ -968,6 +1360,20 @@ export async function createLabOrderServer(params: {
     )
   }
 
+  const initialPaymentHistory =
+    paidAmount > 0
+      ? [
+          {
+            id: `labpay_${Date.now()}`,
+            amount: paidAmount,
+            paymentMethod: params.paymentMethod || 'cash',
+            paidAt: ts.iso,
+            paidDate: orderDate,
+            recordedBy: params.requestedBy,
+          },
+        ]
+      : []
+
   const orderData: Omit<LabOrder, 'id'> = {
     orderNumber,
     clinicId: params.clinicId,
@@ -979,12 +1385,14 @@ export async function createLabOrderServer(params: {
     patientPhone: params.patientPhone || '',
     appointmentId: params.appointmentId || '',
     prescriptionId: params.prescriptionId || '',
+    billedWithAppointment: Boolean(params.billedWithAppointment),
     tests: params.tests || [],
     totalPrice,
     paidAmount,
     dueAmount,
-    paymentStatus: pStatus,
+    paymentStatus: dueAmount === 0 && totalPrice > 0 ? 'paid' : paidAmount > 0 ? 'partial' : pStatus,
     paymentMethod: params.paymentMethod || 'cash',
+    paymentHistory: initialPaymentHistory,
     status: 'requested',
     requestedBy: params.requestedBy,
     requestedAt: ts.iso,
@@ -1006,6 +1414,88 @@ export async function createLabOrderServer(params: {
 
   const id = await activeStore.createDoc('clinic_lab_orders', orderData)
   return { id, ...orderData }
+}
+
+export async function collectLabOrderPaymentServer(params: {
+  clinicId: string
+  orderId: string
+  amount?: number
+  paymentMethod?: PaymentMethodType
+  paidDate?: string
+  refund?: boolean
+  actor: string
+}): Promise<LabOrder> {
+  const ts = getCairoTimestampParts()
+  const paidDate =
+    params.paidDate && /^\d{4}-\d{2}-\d{2}$/.test(params.paidDate)
+      ? params.paidDate
+      : ts.dateYmd
+
+  return runInErpTransaction(async (tx) => {
+    const order = (await tx.readDoc(`clinic_lab_orders/${params.orderId}`)) as LabOrder | null
+    if (!order || order.clinicId !== params.clinicId) {
+      throw new Error('LAB_ORDER_NOT_FOUND')
+    }
+    const total = Math.max(0, Number(order.totalPrice || 0))
+    const prevPaid = Math.max(0, Number(order.paidAmount || 0))
+    const history = Array.isArray(order.paymentHistory) ? [...order.paymentHistory] : []
+
+    if (params.refund) {
+      const refundAmt = Number(Math.min(prevPaid || total, Math.max(0, Number(params.amount ?? (prevPaid || total)))).toFixed(2))
+      history.push({
+        id: `labref_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`,
+        amount: refundAmt,
+        paymentMethod: params.paymentMethod || order.paymentMethod || 'cash',
+        paidAt: ts.iso,
+        paidDate,
+        isRefund: true,
+        recordedBy: params.actor,
+      })
+      const updated: LabOrder = {
+        ...order,
+        id: params.orderId,
+        paymentStatus: 'refunded',
+        refundAmount: refundAmt,
+        refundedAt: ts.iso,
+        paymentHistory: history,
+        updatedAt: ts.iso,
+      }
+      tx.setDoc(`clinic_lab_orders/${params.orderId}`, updated as Record<string, any>, true, true)
+      return updated
+    }
+
+    const rawPay = Number(params.amount ?? Math.max(0, total - prevPaid))
+    if (!Number.isFinite(rawPay) || rawPay <= 0) {
+      throw new Error('INVALID_PAYMENT_AMOUNT')
+    }
+    const remaining = Math.max(0, Number((total - prevPaid).toFixed(2)))
+    const appliedPay = Number(Math.min(remaining, rawPay).toFixed(2))
+    const nextPaid = Number((prevPaid + appliedPay).toFixed(2))
+    const nextDue = Number(Math.max(0, total - nextPaid).toFixed(2))
+    const nextStatus: LabOrder['paymentStatus'] = nextDue === 0 ? 'paid' : nextPaid > 0 ? 'partial' : 'unpaid'
+
+    history.push({
+      id: `labpay_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`,
+      amount: appliedPay,
+      paymentMethod: params.paymentMethod || order.paymentMethod || 'cash',
+      paidAt: ts.iso,
+      paidDate,
+      recordedBy: params.actor,
+    })
+
+    const updated: LabOrder = {
+      ...order,
+      id: params.orderId,
+      paidAmount: nextPaid,
+      dueAmount: nextDue,
+      paymentStatus: nextStatus,
+      paymentMethod: params.paymentMethod || order.paymentMethod || 'cash',
+      paymentHistory: history,
+      updatedAt: ts.iso,
+    }
+    tx.setDoc(`clinic_lab_orders/${params.orderId}`, updated as Record<string, any>, true, true)
+    return updated
+  })
 }
 
 export async function transitionLabOrderServer(params: {

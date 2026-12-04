@@ -137,7 +137,10 @@ export interface FinancialReportPrintData {
     instapay: number
     wallet: number
     expenses?: number
+    paidPurchases?: number
+    refunded?: number
     netProfit?: number
+    labCollected?: number
     patientsCount: number
   }
   transactions: Array<{
@@ -150,8 +153,17 @@ export interface FinancialReportPrintData {
     price: number
     discount: number
     netPrice: number
+    paidAmount?: number
+    dueAmount?: number
     paymentMethod: string
     paymentStatus: string
+  }>
+  expensesSummaryList?: Array<{
+    description: string
+    category: string
+    amount: number
+    date: string
+    isPaid?: boolean
   }>
   branchesBreakdown?: Array<{
     name: string
@@ -159,6 +171,8 @@ export interface FinancialReportPrintData {
     revenue: number
     collected: number
     due: number
+    expenses?: number
+    netCashFlow?: number
   }>
 }
 
@@ -958,7 +972,12 @@ export function generateMedicalReportHtml(data: MedicalReportData): string {
  */
 export function generateFinancialReportHtml(data: FinancialReportPrintData): string {
   const totalExpenses = data.totals.expenses || 0
-  const netProfit = data.totals.collected - totalExpenses
+  const paidPurchases = data.totals.paidPurchases || 0
+  const totalRefunded = data.totals.refunded || 0
+  const netProfit =
+    data.totals.netProfit !== undefined
+      ? data.totals.netProfit
+      : Number((data.totals.collected - totalRefunded - totalExpenses - paidPurchases).toFixed(2))
 
   return `<!DOCTYPE html>
 <html dir="rtl" lang="ar">
@@ -1108,7 +1127,7 @@ export function generateFinancialReportHtml(data: FinancialReportPrintData): str
     </div>
   </div>
 
-  <div class="kpi-grid" style="grid-template-columns: repeat(3, 1fr); margin-bottom:10px;">
+  <div class="kpi-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom:10px;">
     <div class="kpi-card">
       <div class="kpi-title">كاش بالعيادة</div>
       <div class="kpi-val">${data.totals.cash.toLocaleString()} ج.م</div>
@@ -1121,7 +1140,33 @@ export function generateFinancialReportHtml(data: FinancialReportPrintData): str
       <div class="kpi-title">محافظ إلكترونية</div>
       <div class="kpi-val">${data.totals.wallet.toLocaleString()} ج.م</div>
     </div>
+    <div class="kpi-card highlight">
+      <div class="kpi-title">صافي التدفق النقدي</div>
+      <div class="kpi-val ${netProfit >= 0 ? 'green' : 'red'}">${netProfit.toLocaleString()} ج.م</div>
+    </div>
   </div>
+  ${
+    totalExpenses > 0 || paidPurchases > 0 || totalRefunded > 0 || (data.totals.labCollected || 0) > 0
+      ? `<div class="kpi-grid" style="grid-template-columns: repeat(4, 1fr); margin-bottom:12px;">
+          <div class="kpi-card">
+            <div class="kpi-title">المصروفات التشغيلية</div>
+            <div class="kpi-val red">${totalExpenses.toLocaleString()} ج.م</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-title">مشتريات مدفوعة</div>
+            <div class="kpi-val red">${paidPurchases.toLocaleString()} ج.م</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-title">المرتجعات المستردة</div>
+            <div class="kpi-val red">${totalRefunded.toLocaleString()} ج.م</div>
+          </div>
+          <div class="kpi-card">
+            <div class="kpi-title">محصل المعمل</div>
+            <div class="kpi-val green">${(data.totals.labCollected || 0).toLocaleString()} ج.م</div>
+          </div>
+        </div>`
+      : ''
+  }
 
   <!-- Transactions Details -->
   <div class="section-title">بيان المعاملات والمدفوعات (${data.transactions.length} عملية)</div>
@@ -1156,7 +1201,17 @@ export function generateFinancialReportHtml(data: FinancialReportPrintData): str
                   <td>${t.discount > 0 ? `-${t.discount}` : '0'}</td>
                   <td><strong>${t.netPrice} ج.م</strong></td>
                   <td>${t.paymentMethod}</td>
-                  <td>${t.paymentStatus === 'paid' ? 'مدفوع' : 'بانتظار التأكيد'}</td>
+                  <td>${
+                    t.paymentStatus === 'paid'
+                      ? 'مدفوع'
+                      : t.paymentStatus === 'partial'
+                      ? `جزئي (${t.paidAmount ?? 0})`
+                      : t.paymentStatus === 'refunded'
+                      ? 'مسترد'
+                      : t.paymentStatus === 'pending_verification'
+                      ? 'بانتظار التأكيد'
+                      : 'غير محصل'
+                  }</td>
                   <td dir="ltr">${t.date}</td>
                 </tr>
               `
@@ -1165,6 +1220,40 @@ export function generateFinancialReportHtml(data: FinancialReportPrintData): str
       }
     </tbody>
   </table>
+
+  ${
+    data.expensesSummaryList && data.expensesSummaryList.length > 0
+      ? `
+      <div class="section-title">المصروفات المسجلة (${data.expensesSummaryList.length})</div>
+      <table class="data-table">
+        <thead>
+          <tr>
+            <th>البيان</th>
+            <th>التصنيف</th>
+            <th>المبلغ</th>
+            <th>السداد</th>
+            <th>التاريخ</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${data.expensesSummaryList
+            .map(
+              (exp) => `
+            <tr>
+              <td><strong>${exp.description}</strong></td>
+              <td>${exp.category}</td>
+              <td>${exp.amount.toLocaleString()} ج.م</td>
+              <td>${exp.isPaid === false ? 'مستحق' : 'مدفوع'}</td>
+              <td dir="ltr">${exp.date}</td>
+            </tr>
+          `,
+            )
+            .join('')}
+        </tbody>
+      </table>
+    `
+      : ''
+  }
 
   ${
     data.branchesBreakdown && data.branchesBreakdown.length > 0
@@ -1178,6 +1267,7 @@ export function generateFinancialReportHtml(data: FinancialReportPrintData): str
             <th>إجمالي المبيعات</th>
             <th>المحصل</th>
             <th>المتبقي</th>
+            <th>صافي التدفق</th>
           </tr>
         </thead>
         <tbody>
@@ -1190,6 +1280,7 @@ export function generateFinancialReportHtml(data: FinancialReportPrintData): str
               <td>${b.revenue.toLocaleString()} ج.م</td>
               <td><strong>${b.collected.toLocaleString()} ج.م</strong></td>
               <td>${b.due.toLocaleString()} ج.م</td>
+              <td><strong>${(b.netCashFlow ?? (b.collected - (b.expenses || 0))).toLocaleString()} ج.م</strong></td>
             </tr>
           `
             )

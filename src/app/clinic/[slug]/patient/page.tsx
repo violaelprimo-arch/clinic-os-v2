@@ -19,6 +19,7 @@ import { ClinicLocationMap } from '@/components/clinic/ClinicLocationMap'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
 import { NotificationCenter } from '@/components/clinic/NotificationCenter'
 import { getPhoneSearchVariants } from '@/lib/countryPhoneHelper'
+import { resolveAppointmentFinancials } from '@/lib/financial-reporting'
 import {
   CalendarCheck,
   FileText,
@@ -288,14 +289,11 @@ export default function PatientDashboardPage() {
     let totalPending = 0
 
     invoiceAppointments.forEach((appt) => {
-      const price = Number(appt.netTotal) || Number(appt.servicePrice) || 250
-      totalBilled += price
-      const isPaid = appt.paymentStatus === 'paid' || appt.status === 'completed'
-      if (isPaid) {
-        totalPaid += price
-      } else {
-        totalPending += price
-      }
+      if (appt.status === 'cancelled' || appt.status === 'rejected') return
+      const fin = resolveAppointmentFinancials(appt)
+      totalBilled += fin.netPrice
+      totalPaid += fin.paidAmt
+      totalPending += fin.dueAmt
     })
 
     return { totalBilled, totalPaid, totalPending }
@@ -303,7 +301,8 @@ export default function PatientDashboardPage() {
 
   // Helper to open invoice modal
   const handleOpenInvoiceModal = (appt: any) => {
-    const isPaid = appt.paymentStatus === 'paid' || appt.status === 'completed'
+    const fin = resolveAppointmentFinancials(appt)
+    const isPaid = fin.effectivePaymentStatus === 'paid'
     const invData: InvoiceData = {
       invoiceNumber: appt.invoiceNumber || `INV-${appt.id.slice(0, 8).toUpperCase()}`,
       clinicName: clinic?.clinicName || 'العيادة الطبية',
@@ -315,9 +314,9 @@ export default function PatientDashboardPage() {
       patientPhone: appt.phone || patient?.phone || '',
       date: appt.date || new Date().toISOString().split('T')[0],
       serviceName: appt.serviceName || 'كشف طبي',
-      servicePrice: Number(appt.servicePrice) || 250,
-      discount: Number(appt.discountApplied) || 0,
-      netTotal: Number(appt.netTotal) || Number(appt.servicePrice) || 250,
+      servicePrice: fin.grossPrice,
+      discount: fin.discount,
+      netTotal: fin.netPrice,
       paymentMethod: appt.paymentMethod || 'cash',
       paymentStatus: (isPaid ? 'paid' : 'pending') as any,
       appointmentId: appt.id,
@@ -1318,12 +1317,13 @@ export default function PatientDashboardPage() {
                           </thead>
                           <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
                             {invoiceAppointments.map((appt) => {
-                              const isPaid = appt.paymentStatus === 'paid' || appt.status === 'completed'
-                              const isPending = appt.paymentStatus === 'pending_verification'
+                              const fin = resolveAppointmentFinancials(appt)
+                              const isPaid = fin.effectivePaymentStatus === 'paid'
+                              const isPending = fin.effectivePaymentStatus === 'pending_verification'
                               const invNumber = appt.invoiceNumber || `INV-${appt.id.slice(0, 8).toUpperCase()}`
-                              const price = Number(appt.servicePrice) || 250
-                              const discount = Number(appt.discountApplied) || 0
-                              const net = Number(appt.netTotal) || price
+                              const price = fin.grossPrice
+                              const discount = fin.discount
+                              const net = fin.netPrice
 
                               return (
                                 <tr key={appt.id} className="hover:bg-slate-50/50 dark:hover:bg-slate-800/30 transition-colors">
@@ -1384,10 +1384,11 @@ export default function PatientDashboardPage() {
                       {/* MOBILE CARDS VIEW (md:hidden) */}
                       <div className="md:hidden space-y-3">
                         {invoiceAppointments.map((appt) => {
-                          const isPaid = appt.paymentStatus === 'paid' || appt.status === 'completed'
-                          const isPending = appt.paymentStatus === 'pending_verification'
+                          const fin = resolveAppointmentFinancials(appt)
+                          const isPaid = fin.effectivePaymentStatus === 'paid'
+                          const isPending = fin.effectivePaymentStatus === 'pending_verification'
                           const invNumber = appt.invoiceNumber || `INV-${appt.id.slice(0, 8).toUpperCase()}`
-                          const net = Number(appt.netTotal) || Number(appt.servicePrice) || 250
+                          const net = fin.netPrice
 
                           return (
                             <div

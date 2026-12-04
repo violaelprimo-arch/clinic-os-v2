@@ -42,7 +42,8 @@ import { FinancialAnalysisCard, FinancialAnalysisData } from '@/components/clini
 import { BranchComparisonCard, BranchComparisonItem } from '@/components/clinic/analytics/BranchComparisonCard'
 import { DataCompletenessCard } from '@/components/clinic/analytics/DataCompletenessCard'
 import { exportAnalyticsToExcel, printAnalyticsReport } from '@/lib/analyticsExportHelper'
-import type { UnifiedFinancialReport } from '@/lib/financial-reporting'
+import { resolveAppointmentFinancials, type UnifiedFinancialReport } from '@/lib/financial-reporting'
+import { subscribeClinicQueueSignal } from '@/lib/queueSync'
 
 export default function AnalyticsClient({ slug }: { slug: string }) {
   const { t, language, isRtl, dir } = useLanguage()
@@ -66,6 +67,10 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
   const [rawAppointments, setRawAppointments] = useState<any[]>([])
   const [rawPrescriptions, setRawPrescriptions] = useState<any[]>([])
   const [unifiedFinanceReport, setUnifiedFinanceReport] = useState<UnifiedFinancialReport | null>(null)
+  const [financeError, setFinanceError] = useState<string | null>(null)
+  const [financeRefreshTick, setFinanceRefreshTick] = useState(0)
+  const financeAbortRef = useRef<AbortController | null>(null)
+  const financeReqSeqRef = useRef(0)
   const [isLoadingData, setIsLoadingData] = useState(true)
   const [lastUpdated, setLastUpdated] = useState<string>('')
   const [heatmapMode, setHeatmapMode] = useState<'booked' | 'actual'>('booked')
@@ -159,10 +164,27 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
 
   // 2.5 Fetch Unified Financial Report (Single Source of Truth matching /admin/finance)
   useEffect(() => {
+    if (!slug) return
+    const bump = () => setFinanceRefreshTick((n) => n + 1)
+    window.addEventListener('clinic_payment_confirmed', bump)
+    window.addEventListener('clinic_erp_updated', bump)
+    const unsubSignal = subscribeClinicQueueSignal(slug, bump)
+    return () => {
+      window.removeEventListener('clinic_payment_confirmed', bump)
+      window.removeEventListener('clinic_erp_updated', bump)
+      unsubSignal()
+    }
+  }, [slug])
+
+  useEffect(() => {
     if (!slug || !canViewFinance) {
       return
     }
-    let cancelled = false
+    if (financeAbortRef.current) financeAbortRef.current.abort()
+    const controller = new AbortController()
+    financeAbortRef.current = controller
+    const seq = ++financeReqSeqRef.current
+
     const params = new URLSearchParams()
     if (dateRange.from) params.set('from', dateRange.from)
     if (dateRange.to) params.set('to', dateRange.to)
@@ -171,16 +193,30 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
     fetch(`/api/clinic/${encodeURIComponent(slug)}/finance?${params.toString()}`, {
       cache: 'no-store',
       credentials: 'same-origin',
+      signal: controller.signal,
     })
-      .then((res) => res.json())
-      .then((data) => {
-        if (!cancelled && data?.success && data?.report) {
+      .then(async (res) => {
+        const data = await res.json().catch(() => ({}))
+        return { ok: res.ok, data }
+      })
+      .then(({ ok, data }) => {
+        if (seq !== financeReqSeqRef.current) return
+        if (ok && data?.success && data?.report) {
           setUnifiedFinanceReport(data.report)
+          setFinanceError(null)
+        } else {
+          setFinanceError(data?.error || 'تعذر مزامنة البيانات المالية الموحدة')
         }
       })
-      .catch(() => {})
-    return () => { cancelled = true }
-  }, [slug, canViewFinance, dateRange.from, dateRange.to, selectedBranchId])
+      .catch((err: any) => {
+        if (err?.name === 'AbortError' || seq !== financeReqSeqRef.current) return
+        setFinanceError('تعذر الاتصال بخدمة التقارير المالية')
+      })
+
+    return () => {
+      controller.abort()
+    }
+  }, [slug, canViewFinance, dateRange.from, dateRange.to, selectedBranchId, financeRefreshTick])
 
   // 2. Real-time Subscription to Appointments & Prescriptions for this Clinic
   useEffect(() => {
@@ -462,32 +498,39 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
     let uncollected = 0
 
     for (const a of currentPeriodAppts) {
-      if (a.status === 'cancelled') continue
+      if (a.status === 'cancelled' || a.status === 'rejected') continue
 
       const rawMethod = (a.paymentMethod || 'cash').toLowerCase()
       const methodKey = rawMethod.includes('insta') ? 'instapay' : rawMethod.includes('wallet') ? 'wallet' : rawMethod.includes('cash') ? 'cash' : 'other'
-      const price = Number(a.servicePrice) || 0
+      const fin = resolveAppointmentFinancials(a)
       const pId = a.phone || a.id
 
-      if (a.paymentStatus === 'paid' || a.status === 'completed') {
+      if (fin.effectivePaymentStatus === 'paid') {
         agg[methodKey].confirmedCount++
-        agg[methodKey].confirmedAmount += price
-        totalConf += price
+        agg[methodKey].confirmedAmount += fin.paidAmt
+        totalConf += fin.paidAmt
         totalConfCount++
         if (pId) agg[methodKey].patientsSet.add(pId)
-      } else if (a.paymentStatus === 'refunded') {
+      } else if (fin.effectivePaymentStatus === 'partial') {
+        agg[methodKey].confirmedCount++
+        agg[methodKey].confirmedAmount += fin.paidAmt
+        totalConf += fin.paidAmt
+        totalConfCount++
+        uncollected += fin.dueAmt
+        if (pId) agg[methodKey].patientsSet.add(pId)
+      } else if (fin.effectivePaymentStatus === 'refunded') {
         agg[methodKey].refundedCount++
-        agg[methodKey].refundedAmount += price
-        totalRef += price
+        agg[methodKey].refundedAmount += fin.refundAmt
+        totalRef += fin.refundAmt
         totalRefCount++
-      } else if (a.paymentStatus === 'pending_verification') {
+      } else if (fin.effectivePaymentStatus === 'pending_verification') {
         agg[methodKey].pendingCount++
-        agg[methodKey].pendingAmount += price
-        totalPending += price
+        agg[methodKey].pendingAmount += fin.netPrice
+        totalPending += fin.netPrice
         totalPendingCount++
       } else {
         // Unpaid
-        uncollected += price
+        uncollected += fin.dueAmt
       }
     }
 
@@ -536,15 +579,12 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
     let conf = 0
     let ref = 0
     for (const a of previousPeriodAppts) {
-      if (a.status === 'cancelled') continue
-      const price = Number(a.servicePrice) || 0
-      if (a.paymentStatus === 'paid' || a.status === 'completed') {
-        conf += price
-      } else if (a.paymentStatus === 'refunded') {
-        ref += price
-      }
+      if (a.status === 'cancelled' || a.status === 'rejected') continue
+      const fin = resolveAppointmentFinancials(a)
+      conf += fin.paidAmt
+      ref += fin.refundAmt
     }
-    return conf - ref
+    return Number((conf - ref).toFixed(2))
   }, [previousPeriodAppts])
 
   // 4. Diagnosis Trends
@@ -693,9 +733,15 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
 
       const completed = branchAppts.filter((a) => a.status === 'completed')
       const pSet = new Set(branchAppts.map((a) => a.phone || a.id).filter(Boolean))
+      const unifiedBranch = unifiedFinanceReport?.branchComparison?.find((ub) => ub.branchId === b.id)
       let coll = 0
-      for (const a of completed) {
-        coll += Number(a.servicePrice) || 0
+      if (unifiedBranch) {
+        coll = unifiedBranch.collected
+      } else {
+        for (const a of branchAppts) {
+          if (a.status === 'cancelled' || a.status === 'rejected') continue
+          coll += resolveAppointmentFinancials(a).paidAmt
+        }
       }
       const timing = computeTimingMetrics(completed)
       const att = computeAttendanceMetrics(branchAppts)
@@ -706,12 +752,12 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
         isMain: !!b.isMain,
         completedVisits: completed.length,
         uniquePatients: pSet.size,
-        confirmedCollections: coll,
+        confirmedCollections: Number(coll.toFixed(2)),
         avgWaitMins: timing.meanWaitingMinutes,
         attendanceRate: att.attendanceRate
       }
     })
-  }, [branches, currentPeriodAppts])
+  }, [branches, currentPeriodAppts, unifiedFinanceReport])
 
   // 11. Data Completeness Report
   const completenessReport = useMemo(() => {
@@ -893,6 +939,7 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
         isLoading={isLoadingData}
         onRefresh={() => {
           setIsLoadingData(true)
+          setFinanceRefreshTick((n) => n + 1)
           setTimeout(() => setIsLoadingData(false), 400)
         }}
         onExportExcel={handleExportExcel}
@@ -901,6 +948,22 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
         isRtl={isRtl}
         language={language}
       />
+
+      {financeError && canViewFinance && (
+        <div className="p-4 rounded-2xl bg-destructive/10 border border-destructive/30 text-destructive flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 text-xs font-bold">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{financeError} — الأرقام المعروضة قد لا تشمل كل المصروفات والمعمل.</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setFinanceRefreshTick((n) => n + 1)}
+            className="px-3 py-1 bg-destructive text-white rounded-lg text-xs font-bold hover:bg-destructive/90 transition cursor-pointer"
+          >
+            إعادة المحاولة
+          </button>
+        </div>
+      )}
 
       {/* 3. Top Core KPI Cards */}
       <AnalyticsKpiCards

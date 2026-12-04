@@ -2,7 +2,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { sameOriginMutation } from '@/lib/server/push-access'
 import { isClinicFeatureEnabled } from '@/lib/feature-flags'
-import { createDocument, queryDocumentsByField, readDocument, writeDocument } from '@/lib/server/firebase-rest'
+import { matchesBranchFilter } from '@/lib/financial-reporting'
+import {
+  createDocument,
+  FirestoreQuotaError,
+  queryAllDocumentsByField,
+  readDocument,
+  writeDocument,
+} from '@/lib/server/firebase-rest'
 import {
   normalizePatientPrivacySettings,
   redactPatientForStaff,
@@ -10,6 +17,7 @@ import {
   type LabTestDefinition,
 } from '@/lib/clinic-erp'
 import {
+  collectLabOrderPaymentServer,
   createLabOrderServer,
   getCairoTimestampParts,
   transitionLabOrderServer,
@@ -23,57 +31,81 @@ export async function GET(
   req: NextRequest,
   context: { params: Promise<{ slug: string }> },
 ) {
-  const { slug } = await context.params
-  const staff = await getCurrentClinicStaff(req, slug)
-  if (!staff) return NextResponse.json({ error: 'غير مصرح' }, { status: 401, headers: noStore })
+  try {
+    const { slug } = await context.params
+    const staff = await getCurrentClinicStaff(req, slug)
+    if (!staff) return NextResponse.json({ error: 'غير مصرح' }, { status: 401, headers: noStore })
 
-  const labEnabled = isClinicFeatureEnabled(staff.clinic, 'lab')
-  const { searchParams } = new URL(req.url)
-  const historyOnly = searchParams.get('historyOnly') === '1'
+    const labEnabled = isClinicFeatureEnabled(staff.clinic, 'lab')
+    const { searchParams } = new URL(req.url)
+    const historyOnly = searchParams.get('historyOnly') === '1'
 
-  if (!labEnabled && !historyOnly) {
+    if (!labEnabled && !historyOnly) {
+      return NextResponse.json(
+        { error: 'نظام المعمل غير مفعل لهذه العيادة', labDisabled: true },
+        { status: 403, headers: noStore },
+      )
+    }
+
+    const [tests, orders, results] = await Promise.all([
+      queryAllDocumentsByField('clinic_lab_tests', 'clinicId', staff.clinicId),
+      queryAllDocumentsByField('clinic_lab_orders', 'clinicId', staff.clinicId),
+      queryAllDocumentsByField('clinic_lab_results', 'clinicId', staff.clinicId),
+    ])
+
+    const requestedBranchId = searchParams.get('branchId') || ''
+    const enforcedBranchId =
+      staff.user.role === 'assistant' && staff.user.branchId
+        ? String(staff.user.branchId)
+        : requestedBranchId
+
+    const privacy = normalizePatientPrivacySettings(staff.clinic?.patientPrivacy)
+    const filteredOrders = (orders as unknown as LabOrder[]).filter((o) =>
+      enforcedBranchId ? matchesBranchFilter(o.branchId, enforcedBranchId) : true,
+    )
+    const allowedOrderIds = new Set(filteredOrders.map((o) => o.id))
+
+    const safeOrders = filteredOrders
+      .map((o) => redactPatientForStaff(o, staff.user.role, privacy))
+      .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
+
+    const safeResults = results
+      .filter((r: any) => !enforcedBranchId || allowedOrderIds.has(String(r.orderId || '')))
+      .map((r: any) => redactPatientForStaff(r, staff.user.role, privacy))
+
+    const today = getCairoTimestampParts().dateYmd
+    const todayOrders = safeOrders.filter((o) => o.orderDate === today)
+
+    const summary = {
+      todayCount: todayOrders.length,
+      waitingCount: todayOrders.filter((o) => o.status === 'requested' || o.status === 'awaiting_sample').length,
+      inProgressCount: todayOrders.filter((o) => o.status === 'sample_collected' || o.status === 'in_analysis').length,
+      readyCount: todayOrders.filter((o) => o.status === 'ready_for_review' || o.status === 'approved').length,
+      completedCount: todayOrders.filter((o) => o.status === 'delivered').length,
+      collectedRevenue: safeOrders.reduce((acc, o) => acc + (Number(o.paidAmount) || 0), 0),
+      dueRevenue: safeOrders.reduce((acc, o) => acc + (Number(o.dueAmount) || 0), 0),
+      suppliesCostTotal: safeOrders.reduce((acc, o) => acc + (Number(o.suppliesConsumptionCost) || 0), 0),
+    }
+
     return NextResponse.json(
-      { error: 'نظام المعمل غير مفعل لهذه العيادة', labDisabled: true },
-      { status: 403, headers: noStore },
+      {
+        success: true,
+        labEnabled,
+        tests: tests as unknown as LabTestDefinition[],
+        orders: safeOrders,
+        results: safeResults,
+        summary,
+      },
+      { headers: noStore },
+    )
+  } catch (err: any) {
+    console.error('Lab GET error:', err?.message || err)
+    const status = err instanceof FirestoreQuotaError ? 503 : 500
+    return NextResponse.json(
+      { error: status === 503 ? 'قاعدة البيانات مزدحمة مؤقتاً' : 'تعذر تحميل بيانات المعمل' },
+      { status, headers: noStore },
     )
   }
-
-  const [tests, orders, results] = await Promise.all([
-    queryDocumentsByField('clinic_lab_tests', 'clinicId', staff.clinicId, 300).catch(() => []),
-    queryDocumentsByField('clinic_lab_orders', 'clinicId', staff.clinicId, 400).catch(() => []),
-    queryDocumentsByField('clinic_lab_results', 'clinicId', staff.clinicId, 400).catch(() => []),
-  ])
-
-  const privacy = normalizePatientPrivacySettings(staff.clinic?.patientPrivacy)
-  const safeOrders = (orders as LabOrder[])
-    .map((o) => redactPatientForStaff(o, staff.user.role, privacy))
-    .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
-
-  const today = getCairoTimestampParts().dateYmd
-  const todayOrders = safeOrders.filter((o) => o.orderDate === today)
-
-  const summary = {
-    todayCount: todayOrders.length,
-    waitingCount: todayOrders.filter((o) => o.status === 'requested' || o.status === 'awaiting_sample').length,
-    inProgressCount: todayOrders.filter((o) => o.status === 'sample_collected' || o.status === 'in_analysis').length,
-    readyCount: todayOrders.filter((o) => o.status === 'ready_for_review' || o.status === 'approved').length,
-    completedCount: todayOrders.filter((o) => o.status === 'delivered').length,
-    collectedRevenue: safeOrders.reduce((acc, o) => acc + (Number(o.paidAmount) || 0), 0),
-    dueRevenue: safeOrders.reduce((acc, o) => acc + (Number(o.dueAmount) || 0), 0),
-    suppliesCostTotal: safeOrders.reduce((acc, o) => acc + (Number(o.suppliesConsumptionCost) || 0), 0),
-  }
-
-  return NextResponse.json(
-    {
-      success: true,
-      labEnabled,
-      tests: tests as LabTestDefinition[],
-      orders: safeOrders,
-      results,
-      summary,
-    },
-    { headers: noStore },
-  )
 }
 
 export async function POST(
@@ -96,6 +128,9 @@ export async function POST(
   const action = String(body?.action || '')
   const actor = String(staff.user.email || staff.user.username || staff.user.role)
   const nowIso = new Date().toISOString()
+  const assistantBranchId =
+    staff.user.role === 'assistant' && staff.user.branchId ? String(staff.user.branchId) : null
+  const effectiveBranchId = assistantBranchId || String(body.branchId || 'main')
 
   try {
     if (action === 'upsert_test') {
@@ -115,6 +150,10 @@ export async function POST(
         updatedAt: nowIso,
       }
       if (body.testId) {
+        const existingTest = await readDocument(`clinic_lab_tests/${String(body.testId)}`)
+        if (!existingTest || existingTest.clinicId !== staff.clinicId) {
+          return NextResponse.json({ error: 'التحليل غير موجود' }, { status: 404, headers: noStore })
+        }
         await writeDocument(`clinic_lab_tests/${body.testId}`, payload, true)
         return NextResponse.json({ success: true, id: body.testId }, { headers: noStore })
       }
@@ -125,13 +164,14 @@ export async function POST(
     if (action === 'create_order') {
       const order = await createLabOrderServer({
         clinicId: staff.clinicId,
-        branchId: body.branchId || 'main',
+        branchId: effectiveBranchId,
         branchName: body.branchName || '',
         patientId: body.patientId,
         patientName: body.patientName,
         patientPhone: body.patientPhone,
         appointmentId: body.appointmentId,
         prescriptionId: body.prescriptionId,
+        billedWithAppointment: Boolean(body.billedWithAppointment),
         tests: body.tests || [],
         paymentStatus: body.paymentStatus || 'unpaid',
         paidAmount: body.paidAmount,
@@ -144,6 +184,12 @@ export async function POST(
     }
 
     if (action === 'transition_order') {
+      if (assistantBranchId) {
+        const orderCheck = await readDocument(`clinic_lab_orders/${String(body.orderId || '')}`)
+        if (orderCheck && orderCheck.clinicId === staff.clinicId && !matchesBranchFilter(String(orderCheck.branchId || ''), assistantBranchId)) {
+          return NextResponse.json({ error: 'غير مصرح بتعديل طلب تحليل لفرع آخر' }, { status: 403, headers: noStore })
+        }
+      }
       const res = await transitionLabOrderServer({
         clinicId: staff.clinicId,
         orderId: String(body.orderId || ''),
@@ -160,29 +206,31 @@ export async function POST(
 
     if (action === 'collect_payment') {
       const orderId = String(body.orderId || '').trim()
-      const order = await readDocument(`clinic_lab_orders/${orderId}`)
-      if (!order || order.clinicId !== staff.clinicId) {
-        return NextResponse.json({ error: 'طلب التحليل غير موجود' }, { status: 404, headers: noStore })
+      if (assistantBranchId) {
+        const orderCheck = await readDocument(`clinic_lab_orders/${orderId}`)
+        if (orderCheck && orderCheck.clinicId === staff.clinicId && !matchesBranchFilter(String(orderCheck.branchId || ''), assistantBranchId)) {
+          return NextResponse.json({ error: 'غير مصرح بتحصيل رسوم لفرع آخر' }, { status: 403, headers: noStore })
+        }
       }
-      const total = Number(order.totalPrice || 0)
-      const amount = Number(body.amount ?? total)
-      const isRefund = body.refund === true
-      const nextPaid = isRefund ? 0 : Math.min(total, Number(order.paidAmount || 0) + Math.max(0, amount))
-      const nextDue = Math.max(0, Number((total - nextPaid).toFixed(2)))
-      const nextStatus = isRefund ? 'refunded' : nextDue === 0 ? 'paid' : nextPaid > 0 ? 'partial' : 'unpaid'
-
-      await writeDocument(
-        `clinic_lab_orders/${orderId}`,
+      const updated = await collectLabOrderPaymentServer({
+        clinicId: staff.clinicId,
+        orderId,
+        amount: body.amount !== undefined ? Number(body.amount) : undefined,
+        paymentMethod: body.paymentMethod,
+        paidDate: body.paidDate,
+        refund: body.refund === true,
+        actor,
+      })
+      return NextResponse.json(
         {
-          paidAmount: nextPaid,
-          dueAmount: nextDue,
-          paymentStatus: nextStatus,
-          paymentMethod: body.paymentMethod || order.paymentMethod || 'cash',
-          updatedAt: nowIso,
+          success: true,
+          order: updated,
+          paidAmount: updated.paidAmount,
+          dueAmount: updated.dueAmount,
+          paymentStatus: updated.paymentStatus,
         },
-        true,
+        { headers: noStore },
       )
-      return NextResponse.json({ success: true, paidAmount: nextPaid, dueAmount: nextDue, paymentStatus: nextStatus }, { headers: noStore })
     }
 
     if (action === 'save_result') {
@@ -190,6 +238,9 @@ export async function POST(
       const order = (await readDocument(`clinic_lab_orders/${orderId}`)) as LabOrder | null
       if (!order || order.clinicId !== staff.clinicId) {
         return NextResponse.json({ error: 'طلب التحليل غير موجود' }, { status: 404, headers: noStore })
+      }
+      if (assistantBranchId && !matchesBranchFilter(order.branchId, assistantBranchId)) {
+        return NextResponse.json({ error: 'غير مصرح بحفظ نتيجة تحليل لفرع آخر' }, { status: 403, headers: noStore })
       }
       const approve = Boolean(body.approve)
       if (approve && staff.user.role !== 'doctor') {
@@ -225,7 +276,15 @@ export async function POST(
 
     return NextResponse.json({ error: 'إجراء غير معروف' }, { status: 400, headers: noStore })
   } catch (err: any) {
-    const status = err?.message === 'FORBIDDEN_RESULT_APPROVAL' ? 403 : 400
+    if (err?.message === 'LAB_ORDER_NOT_FOUND') {
+      return NextResponse.json({ error: 'طلب التحليل غير موجود' }, { status: 404, headers: noStore })
+    }
+    const status =
+      err?.message === 'FORBIDDEN_RESULT_APPROVAL'
+        ? 403
+        : err instanceof FirestoreQuotaError
+        ? 503
+        : 400
     return NextResponse.json({ error: err?.message || 'تعذر تنفيذ العملية' }, { status, headers: noStore })
   }
 }

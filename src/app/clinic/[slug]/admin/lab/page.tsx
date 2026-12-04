@@ -28,6 +28,7 @@ import {
   type LabResultRow,
   type LabTestDefinition,
 } from '@/lib/clinic-erp'
+import { publishClinicQueueSignal } from '@/lib/queueSync'
 
 const LAB_FLOW_ORDER: LabOrderStatus[] = [
   'requested',
@@ -237,6 +238,10 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
       setSelectedPatient(null)
       setManualPatientName('')
       setManualPatientPhone('')
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('clinic_erp_updated', { detail: { type: 'lab_order_created' } }))
+      }
+      publishClinicQueueSignal(slug)
       void loadLab()
     } finally {
       setCreatingOrder(false)
@@ -257,25 +262,47 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
         return
       }
       toast.success(`تم تحديث الحالة إلى: ${LAB_STATUS_LABELS[toStatus]}`)
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('clinic_erp_updated', { detail: { type: 'lab_order_transition' } }))
+      }
+      publishClinicQueueSignal(slug)
       void loadLab()
     } catch {
       toast.error('حدث خطأ أثناء تحديث الحالة')
     }
   }
 
-  const handleCollectPayment = async (orderId: string, amount: number) => {
+  const handleCollectPayment = async (orderId: string, defaultAmount: number, refund = false) => {
+    const raw = refund
+      ? prompt('تأكيد استرداد مبلغ طلب التحليل (اترك القيمة أو عدّل المبلغ المسترد):', String(defaultAmount))
+      : prompt('أدخل المبلغ المحصل الآن (ج.م):', String(defaultAmount))
+    if (raw === null) return
+    const amount = Number(raw)
+    if (!Number.isFinite(amount) || amount <= 0) {
+      toast.error('يرجى إدخال مبلغ صحيح أكبر من صفر')
+      return
+    }
     try {
       const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
-        body: JSON.stringify({ action: 'collect_payment', orderId, amount }),
+        body: JSON.stringify({ action: 'collect_payment', orderId, amount, refund }),
       })
-      if (res.ok) {
-        toast.success('تم تحصيل قيمة التحليل وربطها بحسابات العيادة')
-        void loadLab()
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(data.error || 'تعذر تنفيذ العملية المالية للمعمل')
+        return
       }
-    } catch {}
+      toast.success(refund ? 'تم تسجيل استرداد المبلغ للمريض' : 'تم تحصيل قيمة التحليل وربطها بحسابات العيادة')
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('clinic_erp_updated', { detail: { type: 'lab_payment' } }))
+      }
+      publishClinicQueueSignal(slug)
+      void loadLab()
+    } catch {
+      toast.error('حدث خطأ أثناء تنفيذ العملية المالية')
+    }
   }
 
   const handleSaveResult = async (approve: boolean) => {
@@ -511,12 +538,17 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
                     الإجمالي: {ord.totalPrice} ج.م • المدفوع: {ord.paidAmount} ج.م • المتبقي: {ord.dueAmount} ج.م
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Badge variant="outline">{LAB_STATUS_LABELS[ord.status] || ord.status}</Badge>
-                  {ord.dueAmount > 0 && (
-                    <Button type="button" size="sm" variant="outline" onClick={() => handleCollectPayment(ord.id, ord.dueAmount)} className="h-8 text-xs text-emerald-700 border-emerald-300 gap-1">
+                  {ord.dueAmount > 0 && ord.paymentStatus !== 'refunded' && (
+                    <Button type="button" size="sm" variant="outline" onClick={() => handleCollectPayment(ord.id, ord.dueAmount, false)} className="h-8 text-xs text-emerald-700 border-emerald-300 gap-1">
                       <Wallet className="w-3.5 h-3.5" />
                       <span>تحصيل ({ord.dueAmount})</span>
+                    </Button>
+                  )}
+                  {ord.paidAmount > 0 && ord.paymentStatus !== 'refunded' && (
+                    <Button type="button" size="sm" variant="ghost" onClick={() => handleCollectPayment(ord.id, ord.paidAmount, true)} className="h-8 text-xs text-rose-600">
+                      استرداد
                     </Button>
                   )}
                 </div>

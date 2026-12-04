@@ -1,51 +1,36 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { collection, query, where, getDocs } from 'firebase/firestore'
-import { db } from '@/lib/firebase'
-import { verifySessionToken } from '@/lib/auth-crypto'
+import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { getPhoneSearchVariants, normalizePhoneDigits } from '@/lib/countryPhoneHelper'
 import {
   normalizePatientPrivacySettings,
   normalizeSearchText,
   redactPatientForStaff,
 } from '@/lib/clinic-erp'
-import { queryDocumentsByField } from '@/lib/server/firebase-rest'
+import { matchesBranchFilter } from '@/lib/financial-reporting'
+import { FirestoreQuotaError, queryAllDocumentsByField } from '@/lib/server/firebase-rest'
+
+export const dynamic = 'force-dynamic'
+
+const noStore = { 'Cache-Control': 'no-store' }
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: Promise<{ slug: string }> }
+  { params }: { params: Promise<{ slug: string }> },
 ) {
   try {
-    const resolvedParams = await params
-    const slug = resolvedParams.slug
-
-    // 1. Authenticate user
-    const sessionToken =
-      req.cookies.get('clinic_session')?.value ||
-      req.headers.get('Authorization')?.replace('Bearer ', '')
-
-    if (!sessionToken) {
-      return NextResponse.json({ error: 'غير مصرح بالوصول' }, { status: 401 })
+    const { slug } = await params
+    const staff = await getCurrentClinicStaff(req, slug)
+    if (!staff) {
+      return NextResponse.json({ error: 'غير مصرح بالوصول' }, { status: 401, headers: noStore })
     }
 
-    const session = await verifySessionToken(sessionToken)
-    if (!session.valid || !session.payload) {
-      return NextResponse.json({ error: 'جلسة الدخول منتهية أو غير صحيحة' }, { status: 401 })
-    }
-
-    // 2. Resolve clinic
-    const cQ = query(collection(db, 'clinics'), where('slug', '==', slug))
-    const cSnap = await getDocs(cQ)
-    if (cSnap.empty) {
-      return NextResponse.json({ error: 'العيادة غير موجودة' }, { status: 404 })
-    }
-
-    const clinicDoc = cSnap.docs[0]
-    const clinicId = clinicDoc.id
-
-    // Verify session belongs to this clinic
-    if (session.payload.clinicId && session.payload.clinicId !== clinicId && session.payload.clinicId !== slug) {
-      return NextResponse.json({ error: 'غير مصرح لك بالوصول لبيانات هذه العيادة' }, { status: 403 })
-    }
+    const clinicId = staff.clinicId
+    const privacy = normalizePatientPrivacySettings(staff.clinic?.patientPrivacy)
+    const staffRole = String(staff.user.role || 'assistant')
+    const assistantBranchId =
+      staffRole === 'assistant' && staff.user.branchId ? String(staff.user.branchId) : ''
+    const canSearchPhone = staffRole !== 'assistant' || privacy.showPatientPhone
+    const canSearchName = staffRole !== 'assistant' || privacy.showPatientName
 
     const { searchParams } = new URL(req.url)
     const phoneInput = searchParams.get('phone') || ''
@@ -53,146 +38,129 @@ export async function GET(
 
     const phoneVariants = phoneInput ? getPhoneSearchVariants(phoneInput) : []
     const normalizedDigits = phoneInput ? normalizePhoneDigits(phoneInput).replace(/[^0-9]/g, '') : ''
-
-    // Map to group distinct patients by (phone + lowerCaseName) so family members are preserved separately
-    const patientMap = new Map<string, {
-      name: string
-      phone: string
-      age?: string | null
-      gender?: string | null
-      dob?: string | null
-      residence?: any
-      lastVisit?: string | null
-      visitsCount: number
-      lastService?: string
-    }>()
-
-    // 3. Query appointments collection
-    const apptQ = query(collection(db, 'appointments'), where('clinic_id', '==', clinicId))
-    const apptSnap = await getDocs(apptQ)
-
-    for (const docSnap of apptSnap.docs) {
-      const d = docSnap.data()
-      if (!d.patientName || !d.phone) continue
-
-      const dPhoneNorm = normalizePhoneDigits(String(d.phone)).replace(/[^0-9]/g, '')
-      let isMatch = false
-
-      if (phoneInput) {
-        if (dPhoneNorm === normalizedDigits || phoneVariants.includes(String(d.phone).trim())) {
-          isMatch = true
-        } else if (normalizedDigits.length >= 7 && dPhoneNorm.endsWith(normalizedDigits.slice(-7))) {
-          isMatch = true
-        }
-      } else if (generalQuery) {
-        const qLower = generalQuery.trim().toLowerCase()
-        if (
-          String(d.patientName).toLowerCase().includes(qLower) ||
-          dPhoneNorm.includes(qLower.replace(/[^0-9]/g, ''))
-        ) {
-          isMatch = true
-        }
-      } else {
-        // No filter, take first 50
-        isMatch = true
-      }
-
-      if (isMatch) {
-        const cleanName = String(d.patientName).trim()
-        const key = `${dPhoneNorm}__${cleanName.toLowerCase()}`
-
-        if (!patientMap.has(key)) {
-          patientMap.set(key, {
-            name: cleanName,
-            phone: String(d.phone).trim(),
-            age: d.age ? String(d.age) : null,
-            gender: d.gender || null,
-            dob: d.dob || d.birthDate || null,
-            residence: d.patientResidenceSnapshot || d.residence || null,
-            lastVisit: d.date || null,
-            visitsCount: 1,
-            lastService: d.serviceName || null
-          })
-        } else {
-          const existing = patientMap.get(key)!
-          existing.visitsCount += 1
-          if (d.age && !existing.age) existing.age = String(d.age)
-          if (d.gender && !existing.gender) existing.gender = d.gender
-          if ((d.dob || d.birthDate) && !existing.dob) existing.dob = d.dob || d.birthDate
-          if ((d.patientResidenceSnapshot || d.residence) && !existing.residence) {
-            existing.residence = d.patientResidenceSnapshot || d.residence
-          }
-          if (d.date && (!existing.lastVisit || new Date(d.date) > new Date(existing.lastVisit))) {
-            existing.lastVisit = d.date
-            existing.lastService = d.serviceName || existing.lastService
-          }
-        }
-      }
-    }
-
-    // 4. Query patient_accounts collection as well
-    try {
-      const accQ = query(collection(db, 'patient_accounts'), where('clinic_id', '==', clinicId))
-      const accSnap = await getDocs(accQ)
-
-      for (const docSnap of accSnap.docs) {
-        const d = docSnap.data()
-        if (!d.name || !d.phone) continue
-
-        const dPhoneNorm = normalizePhoneDigits(String(d.phone)).replace(/[^0-9]/g, '')
-        let isMatch = false
-
-        if (phoneInput) {
-          if (dPhoneNorm === normalizedDigits || phoneVariants.includes(String(d.phone).trim())) {
-            isMatch = true
-          } else if (normalizedDigits.length >= 7 && dPhoneNorm.endsWith(normalizedDigits.slice(-7))) {
-            isMatch = true
-          }
-        } else if (generalQuery) {
-          const qLower = generalQuery.trim().toLowerCase()
-          if (
-            String(d.name).toLowerCase().includes(qLower) ||
-            dPhoneNorm.includes(qLower.replace(/[^0-9]/g, ''))
-          ) {
-            isMatch = true
-          }
-        }
-
-        if (isMatch) {
-          const cleanName = String(d.name).trim()
-          const key = `${dPhoneNorm}__${cleanName.toLowerCase()}`
-
-          if (!patientMap.has(key)) {
-            patientMap.set(key, {
-              name: cleanName,
-              phone: String(d.phone).trim(),
-              age: d.age ? String(d.age) : null,
-              gender: d.gender || null,
-              dob: d.dob || d.birthDate || null,
-              residence: d.residence || null,
-              lastVisit: null,
-              visitsCount: 1,
-              lastService: undefined
-            })
-          }
-        }
-      }
-    } catch (e) {
-      console.warn('patient_accounts search warning:', e)
-    }
-
-    const privacy = normalizePatientPrivacySettings(clinicDoc.data()?.patientPrivacy)
-    const staffRole = String(session.payload?.role || 'assistant')
-    const canSearchPhone = staffRole !== 'assistant' || privacy.showPatientPhone
-
-    // 2.5 Query clinic_patients for permanent patientCode or internal ID matching
-    const codePatients = await queryDocumentsByField('clinic_patients', 'clinicId', clinicId, 300).catch(() => [])
     const rawQuery = (generalQuery || phoneInput).trim()
     const qNorm = normalizeSearchText(rawQuery)
     const qDigits = rawQuery.replace(/[^0-9]/g, '')
 
+    const patientMap = new Map<
+      string,
+      {
+        id?: string
+        patientCode?: string
+        name: string
+        phone: string
+        age?: string | null
+        gender?: string | null
+        dob?: string | null
+        residence?: any
+        lastVisit?: string | null
+        visitsCount: number
+        lastService?: string
+      }
+    >()
+
+    const [appts1, appts2, patientAccounts, codePatients] = await Promise.all([
+      queryAllDocumentsByField('appointments', 'clinic_id', clinicId),
+      queryAllDocumentsByField('appointments', 'clinicId', clinicId),
+      queryAllDocumentsByField('patient_accounts', 'clinic_id', clinicId).catch(() => []),
+      queryAllDocumentsByField('clinic_patients', 'clinicId', clinicId),
+    ])
+
+    const seenAppts = new Set<string>()
+    const allAppts: any[] = []
+    for (const a of [...appts1, ...appts2]) {
+      if (a?.id && !seenAppts.has(a.id)) {
+        seenAppts.add(a.id)
+        allAppts.push(a)
+      }
+    }
+
+    const matchesRecordQuery = (nameRaw: unknown, phoneRaw: unknown, patientCodeRaw?: unknown) => {
+      const pStr = String(phoneRaw || '').trim()
+      const dPhoneNorm = normalizePhoneDigits(pStr).replace(/[^0-9]/g, '')
+      const dNameNorm = normalizeSearchText(String(nameRaw || ''))
+      const codeStr = String(patientCodeRaw || '').trim()
+
+      if (phoneInput) {
+        if (!canSearchPhone) return false
+        if (dPhoneNorm === normalizedDigits || phoneVariants.includes(pStr)) return true
+        if (normalizedDigits.length >= 7 && dPhoneNorm.endsWith(normalizedDigits.slice(-7))) return true
+        return false
+      }
+      if (generalQuery) {
+        if (codeStr && (codeStr === qDigits || codeStr.includes(qDigits))) return true
+        if (canSearchName && qNorm && dNameNorm.includes(qNorm)) return true
+        if (canSearchPhone && qDigits.length >= 3 && dPhoneNorm.includes(qDigits)) return true
+        return false
+      }
+      return true
+    }
+
+    for (const d of allAppts) {
+      if (!d.patientName || !d.phone) continue
+      if (assistantBranchId && !matchesBranchFilter(String(d.branchId || d.branch_id || ''), assistantBranchId)) continue
+      if (!matchesRecordQuery(d.patientName, d.phone, d.patientCode)) continue
+
+      const dPhoneNorm = normalizePhoneDigits(String(d.phone)).replace(/[^0-9]/g, '')
+      const cleanName = String(d.patientName).trim()
+      const key = `${dPhoneNorm}__${cleanName.toLowerCase()}`
+
+      if (!patientMap.has(key)) {
+        patientMap.set(key, {
+          name: cleanName,
+          phone: String(d.phone).trim(),
+          patientCode: d.patientCode ? String(d.patientCode) : undefined,
+          age: d.age ? String(d.age) : null,
+          gender: d.gender ? String(d.gender) : null,
+          dob: d.dob || d.birthDate ? String(d.dob || d.birthDate) : null,
+          residence: d.patientResidenceSnapshot || d.residence || null,
+          lastVisit: d.date ? String(d.date) : null,
+          visitsCount: 1,
+          lastService: d.serviceName ? String(d.serviceName) : undefined,
+        })
+      } else {
+        const existing = patientMap.get(key)!
+        existing.visitsCount += 1
+        if (d.patientCode && !existing.patientCode) existing.patientCode = String(d.patientCode)
+        if (d.age && !existing.age) existing.age = String(d.age)
+        if (d.gender && !existing.gender) existing.gender = String(d.gender)
+        if ((d.dob || d.birthDate) && !existing.dob) existing.dob = String(d.dob || d.birthDate)
+        if ((d.patientResidenceSnapshot || d.residence) && !existing.residence) {
+          existing.residence = d.patientResidenceSnapshot || d.residence
+        }
+        if (d.date && (!existing.lastVisit || new Date(String(d.date)) > new Date(existing.lastVisit))) {
+          existing.lastVisit = String(d.date)
+          existing.lastService = d.serviceName ? String(d.serviceName) : existing.lastService
+        }
+      }
+    }
+
+    for (const d of patientAccounts) {
+      if (!d.name || !d.phone) continue
+      if (assistantBranchId && d.branchId && !matchesBranchFilter(String(d.branchId), assistantBranchId)) continue
+      if (!matchesRecordQuery(d.name, d.phone, d.patientCode)) continue
+
+      const dPhoneNorm = normalizePhoneDigits(String(d.phone)).replace(/[^0-9]/g, '')
+      const cleanName = String(d.name).trim()
+      const key = `${dPhoneNorm}__${cleanName.toLowerCase()}`
+      if (!patientMap.has(key)) {
+        patientMap.set(key, {
+          name: cleanName,
+          phone: String(d.phone).trim(),
+          age: d.age ? String(d.age) : null,
+          gender: d.gender ? String(d.gender) : null,
+          dob: d.dob || d.birthDate ? String(d.dob || d.birthDate) : null,
+          residence: d.residence || null,
+          lastVisit: null,
+          visitsCount: 1,
+          lastService: undefined,
+        })
+      }
+    }
+
     for (const cp of codePatients) {
       if (cp.archived) continue
+      if (assistantBranchId && cp.branchId && !matchesBranchFilter(String(cp.branchId), assistantBranchId)) continue
       const cpPhoneNorm = normalizePhoneDigits(String(cp.phone || '')).replace(/[^0-9]/g, '')
       const cpNameNorm = normalizeSearchText(String(cp.name || ''))
       const cpCode = String(cp.patientCode || '').trim()
@@ -201,25 +169,29 @@ export async function GET(
         !qNorm ||
         (rawQuery && String(cp.id) === rawQuery) ||
         (cpCode && (cpCode === qDigits || cpCode.includes(qDigits))) ||
-        (qNorm && cpNameNorm.includes(qNorm)) ||
+        (canSearchName && qNorm && cpNameNorm.includes(qNorm)) ||
         (canSearchPhone && qDigits.length >= 4 && cpPhoneNorm.includes(qDigits))
 
       if (matched) {
         const key = `${cpPhoneNorm}__${String(cp.name || '').trim().toLowerCase()}`
-        if (!patientMap.has(key)) {
+        const existing = patientMap.get(key)
+        if (!existing) {
           patientMap.set(key, {
             id: cp.id,
             patientCode: cpCode,
             name: String(cp.name || '').trim(),
             phone: String(cp.phone || '').trim(),
             age: cp.age ? String(cp.age) : null,
-            gender: cp.gender || null,
-            dob: cp.birthDate || null,
+            gender: cp.gender ? String(cp.gender) : null,
+            dob: cp.birthDate ? String(cp.birthDate) : null,
             residence: cp.residence || null,
             lastVisit: null,
             visitsCount: 0,
             lastService: undefined,
-          } as any)
+          })
+        } else {
+          if (!existing.id) existing.id = cp.id
+          if (!existing.patientCode && cpCode) existing.patientCode = cpCode
         }
       }
     }
@@ -231,19 +203,23 @@ export async function GET(
         }
         return b.visitsCount - a.visitsCount
       })
-      .map((p) => redactPatientForStaff(p, String(session.payload?.role || 'assistant'), privacy))
+      .map((p) => redactPatientForStaff(p, staffRole, privacy))
 
-    return NextResponse.json({
-      success: true,
-      count: patients.length,
-      privacyApplied: session.payload?.role === 'assistant',
-      patients: patients.slice(0, 25)
-    })
+    return NextResponse.json(
+      {
+        success: true,
+        count: patients.length,
+        privacyApplied: staffRole === 'assistant',
+        patients: patients.slice(0, 25),
+      },
+      { headers: noStore },
+    )
   } catch (error: any) {
     console.error('Patient search API error:', error)
+    const status = error instanceof FirestoreQuotaError ? 503 : 500
     return NextResponse.json(
-      { error: 'حدث خطأ أثناء البحث عن المرضى' },
-      { status: 500 }
+      { error: status === 503 ? 'قاعدة البيانات مزدحمة مؤقتاً' : 'حدث خطأ أثناء البحث عن المرضى' },
+      { status, headers: noStore },
     )
   }
 }

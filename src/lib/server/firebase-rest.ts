@@ -327,9 +327,29 @@ async function request(url: string, init: RequestInit = {}) {
   }
   return res
 }
+
+/**
+ * Retries idempotent Firestore REST reads/queries on transient gateway or quota glitches.
+ */
+async function requestWithRetry(url: string, init: RequestInit = {}, maxAttempts = 3) {
+  let lastError: unknown = null
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      const res = await request(url, init)
+      if (![429, 500, 502, 503, 504].includes(res.status) || attempt === maxAttempts - 1) {
+        return res
+      }
+    } catch (err) {
+      lastError = err
+      if (attempt === maxAttempts - 1) throw err
+    }
+    await new Promise((r) => setTimeout(r, 120 * Math.pow(2, attempt)))
+  }
+  throw lastError instanceof Error ? lastError : new Error('FIRESTORE_TRANSIENT_FAILURE')
+}
 export async function readDocument(path: string) {
   const collection = path.split('/').filter(Boolean)[0]
-  const response = await request(documentUrl(path))
+  const response = await requestWithRetry(documentUrl(path))
   if (response.status === 429) throw new FirestoreQuotaError()
   if (response.status === 404) {
     recordFirestoreRead('readDocument', 1, collection)
@@ -623,7 +643,7 @@ export async function queryDocumentsByField(
       typeof value !== 'string' || !value.trim()) {
     throw new Error('INVALID_FIRESTORE_LOOKUP')
   }
-  const response = await request(documentUrl('').replace(/\/$/, '') + ':runQuery', {
+  const response = await requestWithRetry(documentUrl('').replace(/\/$/, '') + ':runQuery', {
     method: 'POST',
     body: JSON.stringify({
       structuredQuery: {
@@ -635,7 +655,7 @@ export async function queryDocumentsByField(
             value: encode(value),
           },
         },
-        limit: Math.max(1, Math.min(100, maxResults)),
+        limit: Math.max(1, Math.min(1000, maxResults)),
       },
     }),
   })
@@ -645,6 +665,184 @@ export async function queryDocumentsByField(
   const docs = rows.flatMap(row => row.document ? [unpack(row.document)] : [])
   recordFirestoreRead('runQuery', Math.max(1, docs.length), collection)
   return docs
+}
+
+/**
+ * Paginated single-field lookup using __name__ cursor so financial, ERP, and appointment
+ * reports never silently truncate records beyond 100 / 500 / 1,000 items.
+ */
+export async function queryAllDocumentsByField(
+  collection: string,
+  field: string,
+  value: string,
+  pageSize = 500,
+) {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(field) ||
+      !/^[A-Za-z_][A-Za-z0-9_]*$/.test(collection) ||
+      typeof value !== 'string' || !value.trim()) {
+    throw new Error('INVALID_FIRESTORE_LOOKUP')
+  }
+  const safePageSize = Math.max(50, Math.min(500, Math.floor(pageSize)))
+  const endpoint = documentUrl('').replace(/\/$/, '') + ':runQuery'
+  const allDocs: Array<Fields & { id: string }> = []
+  const seenIds = new Set<string>()
+  let cursorName: string | null = null
+
+  for (let page = 0; page < 50; page++) {
+    const structuredQuery: Record<string, unknown> = {
+      from: [{ collectionId: collection }],
+      where: {
+        fieldFilter: {
+          field: { fieldPath: field },
+          op: 'EQUAL',
+          value: encode(value),
+        },
+      },
+      orderBy: [{ field: { fieldPath: '__name__' }, direction: 'ASCENDING' }],
+      limit: safePageSize,
+    }
+    if (cursorName) {
+      structuredQuery.startAt = {
+        values: [{ referenceValue: cursorName }],
+        before: false,
+      }
+    }
+
+    const response = await requestWithRetry(endpoint, {
+      method: 'POST',
+      body: JSON.stringify({ structuredQuery }),
+    })
+    if (response.status === 429) throw new FirestoreQuotaError()
+    if (!response.ok) throw new Error(`FIRESTORE_PAGINATED_LOOKUP_FAILED:${collection}`)
+    const rows = (await response.json()) as Array<{ document?: FirestoreDocument }>
+    const pageRawDocs = rows.flatMap((row) => (row.document ? [row.document] : []))
+    recordFirestoreRead('runQuery', Math.max(1, pageRawDocs.length), collection)
+
+    for (const raw of pageRawDocs) {
+      const unpacked = unpack(raw)
+      if (!seenIds.has(unpacked.id)) {
+        seenIds.add(unpacked.id)
+        allDocs.push(unpacked)
+      }
+    }
+
+    if (pageRawDocs.length < safePageSize) break
+    cursorName = pageRawDocs[pageRawDocs.length - 1]?.name || null
+    if (!cursorName) break
+  }
+
+  return allDocs
+}
+
+export interface FirestoreTransactionHandle {
+  readDoc: (path: string) => Promise<(Fields & { id: string }) | null>
+  setDoc: (path: string, data: Fields, merge?: boolean, currentExists?: boolean) => void
+  createOnlyDoc: (collection: string, docId: string, data: Fields) => string
+  deleteDoc: (path: string) => void
+}
+
+/**
+ * Executes a read-write Firestore transaction over REST with automatic retry on 409/412/429.
+ * Used by atomic ERP operations (purchases + linked expenses + inventory increments/consumption).
+ */
+export async function runFirestoreTransaction<T>(
+  work: (tx: FirestoreTransactionHandle) => Promise<T>,
+  maxAttempts = 5,
+): Promise<T> {
+  const endpoint = documentUrl('').replace(/\/$/, '')
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    let transaction = ''
+    let committed = false
+    try {
+      const begin = await requestWithRetry(endpoint + ':beginTransaction', {
+        method: 'POST',
+        body: JSON.stringify({ options: { readWrite: {} } }),
+      })
+      if (!begin.ok) throw new Error('FIRESTORE_TRANSACTION_BEGIN_FAILED')
+      const started = (await begin.json()) as { transaction?: string }
+      if (!started.transaction) throw new Error('FIRESTORE_TRANSACTION_MISSING')
+      transaction = started.transaction
+
+      const writes: Array<Record<string, unknown>> = []
+      const txHandle: FirestoreTransactionHandle = {
+        async readDoc(path: string) {
+          const collection = path.split('/').filter(Boolean)[0]
+          const res = await request(documentUrl(path) + '?transaction=' + encodeURIComponent(transaction))
+          if (res.status === 429) throw new FirestoreQuotaError()
+          if (res.status === 404) {
+            recordFirestoreRead('transactionRead', 1, collection)
+            return null
+          }
+          if (!res.ok) throw new Error('FIRESTORE_TRANSACTION_READ_FAILED')
+          recordFirestoreRead('transactionRead', 1, collection)
+          return unpack((await res.json()) as FirestoreDocument)
+        },
+        setDoc(path: string, data: Fields, merge = false, currentExists?: boolean) {
+          const docName = decodeURIComponent(documentUrl(path).split('/v1/')[1])
+          const writeObj: Record<string, unknown> = {
+            update: {
+              name: docName,
+              fields: (encode(data).mapValue || {}).fields || {},
+            },
+          }
+          if (merge) {
+            writeObj.updateMask = { fieldPaths: Object.keys(data) }
+          }
+          if (currentExists !== undefined) {
+            writeObj.currentDocument = { exists: currentExists }
+          }
+          writes.push(writeObj)
+        },
+        createOnlyDoc(collection: string, docId: string, data: Fields) {
+          const path = `${collection}/${docId}`
+          txHandle.setDoc(path, data, false, false)
+          return docId
+        },
+        deleteDoc(path: string) {
+          const docName = decodeURIComponent(documentUrl(path).split('/v1/')[1])
+          writes.push({ delete: docName })
+        },
+      }
+
+      const result = await work(txHandle)
+      if (writes.length > 0) {
+        const commitRes = await request(endpoint + ':commit', {
+          method: 'POST',
+          body: JSON.stringify({ transaction, writes }),
+        })
+        if (!commitRes.ok) {
+          if ([409, 412, 429].includes(commitRes.status) && attempt < maxAttempts - 1) {
+            throw new Error(`RETRY_TX_${commitRes.status}`)
+          }
+          throw new Error(`FIRESTORE_TRANSACTION_COMMIT_FAILED:${commitRes.status}`)
+        }
+      } else {
+        await request(endpoint + ':rollback', {
+          method: 'POST',
+          body: JSON.stringify({ transaction }),
+        }).catch(() => {})
+      }
+      committed = true
+      return result
+    } catch (err: any) {
+      if (transaction && !committed) {
+        await request(endpoint + ':rollback', {
+          method: 'POST',
+          body: JSON.stringify({ transaction }),
+        }).catch(() => {})
+      }
+      const msg = String(err?.message || '')
+      if (
+        attempt < maxAttempts - 1 &&
+        (msg.startsWith('RETRY_TX_') || err instanceof FirestoreQuotaError)
+      ) {
+        await new Promise((r) => setTimeout(r, 80 * Math.pow(2, attempt)))
+        continue
+      }
+      throw err
+    }
+  }
+  throw new Error('FIRESTORE_TRANSACTION_CONFLICT')
 }
 
 /**

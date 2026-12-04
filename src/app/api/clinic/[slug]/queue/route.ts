@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import {
   isFirestoreQuotaError,
   readDocument,
+  queryAllDocumentsByField,
   queryDocuments,
   queryDocumentsByField,
   queryDocumentsByFields,
@@ -338,22 +339,33 @@ export async function GET(
       snapshotStartedAt
     )
 
+    const hideTvPatientName =
+      clinicData?.tvSettings?.showPatientName === false ||
+      clinicData?.patientPrivacy?.showPatientName === false
+
     let labQueue: any = null
     if (tvOnly && clinicData && isClinicFeatureEnabled(clinicData, 'dualTvScreen')) {
-      const labOrders = await queryDocumentsByField('clinic_lab_orders', 'clinicId', clinicId, 200).catch(() => [])
+      const labOrders = await queryAllDocumentsByField('clinic_lab_orders', 'clinicId', clinicId)
       const todayLabOrders = labOrders
         .filter((o: any) => o && o.orderDate === todayStr && o.status !== 'cancelled' && o.status !== 'approved' && o.status !== 'delivered')
         .filter((o: any) => !branchId || branchId === 'all' || o.branchId === branchId)
         .sort((a: any, b: any) => Number(a.labQueueNumber || 9999) - Number(b.labQueueNumber || 9999))
-      const currentLab = todayLabOrders.find((o: any) => o.status === 'sample_collected' || o.status === 'in_progress') || null
-      const waitingLab = todayLabOrders.filter((o: any) => o.status === 'pending' || o.status === 'requested')
+      const currentLab =
+        todayLabOrders.find(
+          (o: any) => o.status === 'sample_collected' || o.status === 'in_analysis' || o.status === 'in_progress',
+        ) || null
+      const waitingLab = todayLabOrders.filter(
+        (o: any) => o.status === 'requested' || o.status === 'awaiting_sample' || o.status === 'pending',
+      )
       labQueue = {
         currentLabOrder: currentLab
           ? {
               id: currentLab.id,
               labQueueNumber: currentLab.labQueueNumber || currentLab.orderNumber,
-              patientName: currentLab.patientName,
-              patientCode: currentLab.patientCode,
+              patientName: hideTvPatientName
+                ? `معمل #${currentLab.labQueueNumber || currentLab.orderNumber}`
+                : currentLab.patientName,
+              patientCode: clinicData?.patientPrivacy?.showPatientCode === false ? '••••' : currentLab.patientCode,
               status: currentLab.status,
               calledAt: currentLab.updatedAt || currentLab.createdAt,
             }
@@ -361,8 +373,8 @@ export async function GET(
         nextWaitingLabOrders: waitingLab.slice(0, 6).map((o: any) => ({
           id: o.id,
           labQueueNumber: o.labQueueNumber || o.orderNumber,
-          patientName: o.patientName,
-          patientCode: o.patientCode,
+          patientName: hideTvPatientName ? `معمل #${o.labQueueNumber || o.orderNumber}` : o.patientName,
+          patientCode: clinicData?.patientPrivacy?.showPatientCode === false ? '••••' : o.patientCode,
           status: o.status,
         })),
         totalWaitingLab: waitingLab.length,
@@ -392,7 +404,9 @@ export async function GET(
         currentPatient: inProgressAppt ? {
           id: inProgressAppt.id,
           queueNumber: inProgressAppt.queue_number ?? inProgressAppt.queueNumber,
-          patientName: inProgressAppt.patientName,
+          patientName: hideTvPatientName
+            ? `مريض #${inProgressAppt.queue_number ?? inProgressAppt.queueNumber}`
+            : inProgressAppt.patientName,
           status: inProgressAppt.status,
           calledAt: inProgressAppt.calledAt,
           startedAt: inProgressAppt.startedAt,
@@ -404,7 +418,9 @@ export async function GET(
         nextWaitingPatients: waitingAppts.slice(0, 10).map((a: any) => ({
           id: a.id,
           queueNumber: a.queue_number ?? a.queueNumber,
-          patientName: a.patientName,
+          patientName: hideTvPatientName
+            ? `مريض #${a.queue_number ?? a.queueNumber}`
+            : a.patientName,
           status: a.status || 'waiting',
           branchId: a.branch_id || a.branchId || null,
           branchName: a.branchName || '',
