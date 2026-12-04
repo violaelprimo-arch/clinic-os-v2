@@ -23,8 +23,6 @@ jobs:
     environment: production
     env:
       CLOUDFLARE_ACCOUNT_ID: "6bf6307334a641a5b556ab072640ec10"
-      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
-      FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON || secrets.FIREBASE_SERVICE_ACCOUNT }}
 
     steps:
       - uses: actions/checkout@v4
@@ -34,6 +32,9 @@ jobs:
           cache: npm
 
       - name: Confirm production credentials are configured (never print credentials)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON || secrets.FIREBASE_SERVICE_ACCOUNT }}
         shell: bash
         run: |
           set -euo pipefail
@@ -61,9 +62,13 @@ jobs:
           npm run validate:worker
 
       - name: Add missing Firestore patient history index without removing other indexes
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON || secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: node scripts/ensure-patient-history-index.mjs
 
       - name: Deploy the validated Worker to existing Cloudflare routes
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
         shell: bash
         run: |
           set -euo pipefail
