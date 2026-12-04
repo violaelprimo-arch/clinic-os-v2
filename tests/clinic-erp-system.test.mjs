@@ -456,7 +456,9 @@ test('9. Regression BUG-005: All image upload folders enforce unified 2MB (2,097
 })
 
 test('10. Regression BUG-001/002/003/004: staff-profile & public settings allowlists expose ERP & Lab feature flags', () => {
-  const staffProfileSrc = fs.readFileSync(path.resolve('src/app/api/clinic/[slug]/staff-profile/route.ts'), 'utf8')
+  const staffRouteSrc = fs.readFileSync(path.resolve('src/app/api/clinic/[slug]/staff-profile/route.ts'), 'utf8')
+  assert.ok(staffRouteSrc.includes('clinic: toStaffClinicProfile('), 'staff-profile route must use the whitelisted serializer')
+  const staffProfileSrc = fs.readFileSync(path.resolve('src/lib/server/clinic-staff-profile.ts'), 'utf8')
   for (const key of ['labEnabled', 'inventoryEnabled', 'expensesEnabled', 'purchasesEnabled', 'labBookingEnabled', 'dualTvEnabled', 'patientPrivacy']) {
     assert.ok(staffProfileSrc.includes(`'${key}'`), `staff-profile allowlist missing ${key}`)
   }
