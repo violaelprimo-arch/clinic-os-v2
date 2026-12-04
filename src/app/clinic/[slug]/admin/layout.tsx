@@ -40,7 +40,7 @@ export default function AdminLayout({
   const slug = resolvedParams.slug
   const pathname = usePathname()
   const router = useRouter()
-  const navPrefetchTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const navPrefetchTimer = useRef<number | null>(null)
   const prefetchOnIntent = (href: string) => {
     if (navPrefetchTimer.current) window.clearTimeout(navPrefetchTimer.current)
     navPrefetchTimer.current = window.setTimeout(() => router.prefetch(href), 150)
