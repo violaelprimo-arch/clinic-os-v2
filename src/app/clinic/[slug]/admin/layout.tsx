@@ -13,7 +13,7 @@ import { db, auth } from '@/lib/firebase'
 import { collection, query, where, onSnapshot, doc } from 'firebase/firestore'
 import { signOut, signInWithCustomToken } from 'firebase/auth'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
-import { ClinicLoading } from '@/components/clinic/ClinicLoading'
+import { ClinicAdminBootShell } from '@/components/clinic/ClinicAdminBootShell'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { BranchSelector } from '@/components/clinic/BranchSelector'
 import { NotificationCenter } from '@/components/clinic/NotificationCenter'
@@ -72,6 +72,13 @@ export default function AdminLayout({
   useEffect(() => {
     const saved = localStorage.getItem('clinic_selected_branch') || 'all'
     setSelectedBranchId(saved)
+  }, [])
+
+  // Delay the Firestore listeners until the session's Firebase identity is
+  // established. Starting them while signed-out triggers needless work and
+  // permission errors during every hard refresh.
+  useEffect(() => {
+    if (!isAuthenticated) return
 
     const unsubPackages = onSnapshot(collection(db, 'packages'), (snap) => {
       setPackages(snap.docs.map(d => ({ id: d.id, ...d.data() })))
@@ -114,7 +121,7 @@ export default function AdminLayout({
       unsubSettings()
       unsubFallbackSettings?.()
     }
-  }, [])
+  }, [isAuthenticated])
 
   useEffect(() => {
     const handleOpenModal = () => {
@@ -161,7 +168,7 @@ export default function AdminLayout({
         const res = await fetch('/api/auth/session', {
           method: 'POST', credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
-          body: '{}', cache: 'no-store',
+          body: JSON.stringify({ clinicSlug: slug }), cache: 'no-store',
         })
         const data = await res.json().catch(() => ({}))
         if (!active) return
@@ -173,14 +180,12 @@ export default function AdminLayout({
         if (!res.ok || !data.authenticated || !data.firebaseCustomToken) {
           throw new Error(data.error || 'تعذر استعادة جلسة Firebase')
         }
-        // Both calls rely on the verified httpOnly cookie, not on each other.
-        // Fetch staff-safe clinic profile while Firebase establishes its SDK identity.
-        const [, response] = await Promise.all([
-          signInWithCustomToken(auth, data.firebaseCustomToken),
-          fetch(`/api/clinic/${encodeURIComponent(slug)}/staff-profile`, {
-            cache: 'no-store', credentials: 'same-origin',
-          }),
-        ])
+        // Session now supplies a server-verified, explicitly whitelisted clinic
+        // profile. Avoid repeating the same tenant lookup in another API call.
+        if (!data.clinic || !data.clinic.id) {
+          throw new Error('تعذر تحميل بيانات العيادة من الجلسة')
+        }
+        await signInWithCustomToken(auth, data.firebaseCustomToken)
         if (!active) return
         setRole(data.user.role)
         localStorage.setItem('clinic_role', data.user.role)
@@ -192,9 +197,7 @@ export default function AdminLayout({
         } else {
           localStorage.removeItem('clinic_locked_branch')
         }
-        const profile = await response.json().catch(() => ({}))
-        if (!response.ok || !profile.clinic) throw new Error(profile.error || 'تعذر تحميل العيادة')
-        if (active) { setClinic(profile.clinic); setIsAuthenticated(true) }
+        if (active) { setClinic(data.clinic); setIsAuthenticated(true) }
       } catch (error) {
         if (active) setAuthError(error instanceof Error ? error.message : 'تعذر الاتصال بالخادم')
       } finally {
@@ -474,7 +477,7 @@ export default function AdminLayout({
     </div>
   }
   if (loading || !sessionVerified || !isAuthenticated) {
-    return <ClinicLoading fullScreen size="lg" label={t('loading', 'جاري تحميل نظام العيادة...')} />
+    return <ClinicAdminBootShell dir={dir} />
   }
 
   return (
