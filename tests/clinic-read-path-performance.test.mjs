@@ -103,4 +103,8 @@ test('Cloudflare tracing is sampled and Firestore errors omit sensitive URLs and
   assert.match(config, /\[observability\.logs\]\nenabled = true\nhead_sampling_rate = 0\.01/)
   assert.ok(!rest.includes('Request to ${url} failed'))
   assert.ok(!rest.includes('const errorBody = await res.clone().text()'))
+  const queueEndpoint = fs.readFileSync('src/app/api/clinic/[slug]/appointments/day/route.ts', 'utf8')
+  assert.ok(queueEndpoint.includes("'Server-Timing':"), 'queue responses must expose timings')
+  assert.ok(queueEndpoint.includes('authenticationMs.toFixed(1)'))
+  assert.ok(queueEndpoint.includes('queueLoadMs.toFixed(1)'))
 })
