@@ -38,7 +38,8 @@ export default function DoctorLogin({ params }: { params: Promise<{ slug: string
   const [resetOtp, setResetOtp] = useState('')
   const [newPassword, setNewPassword] = useState('')
   const [newPasswordConfirm, setNewPasswordConfirm] = useState('')
-  const [clinicHero, setClinicHero] = useState('https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=1000&auto=format&fit=crop')
+  const [clinicHero, setClinicHero] = useState<string | null>(null)
+  const [heroState, setHeroState] = useState<'loading' | 'ready' | 'empty'>('loading')
   const router = useRouter()
   const googlePopupRef = useRef<Window | null>(null)
   const googleNonceRef = useRef<string | null>(null)
@@ -133,16 +134,27 @@ export default function DoctorLogin({ params }: { params: Promise<{ slug: string
   }
 
   useEffect(() => {
+    let cancelled = false
+    setClinicHero(null)
+    setHeroState('loading')
+
     const fetchClinic = async () => {
       try {
-        const res = await fetch(`/api/clinic/${slug}/settings`)
-        if (res.ok) {
-          const json = await res.json()
-          if (json.clinic?.heroImage) setClinicHero(json.clinic.heroImage)
-        }
-      } catch (err) {}
+        const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/settings`, { cache: 'no-store' })
+        if (!res.ok) throw new Error('CLINIC_PROFILE_LOAD_FAILED')
+        const json = await res.json()
+        if (cancelled) return
+        const image = typeof json.clinic?.heroImage === 'string' && json.clinic.heroImage.trim()
+          ? json.clinic.heroImage
+          : null
+        setClinicHero(image)
+        if (!image) setHeroState('empty')
+      } catch {
+        if (!cancelled) setHeroState('empty')
+      }
     }
-    fetchClinic()
+    void fetchClinic()
+    return () => { cancelled = true }
   }, [slug])
 
 
@@ -307,11 +319,26 @@ export default function DoctorLogin({ params }: { params: Promise<{ slug: string
           {/* Center Doctor Image with Modern Overlay */}
           <div className="relative z-10 my-auto text-center space-y-5">
             <div className="relative w-56 h-64 mx-auto rounded-3xl overflow-hidden shadow-2xl border-2 border-white/20">
-              <img
-                src={clinicHero}
-                alt="Doctor Medical Team"
-                className="w-full h-full object-cover object-top"
-              />
+              {clinicHero && (
+                <img
+                  src={clinicHero}
+                  alt={isRtl ? 'صورة الطبيب' : 'Doctor photo'}
+                  loading="eager"
+                  decoding="async"
+                  onLoad={() => setHeroState('ready')}
+                  onError={() => {
+                    setClinicHero(null)
+                    setHeroState('empty')
+                  }}
+                  className={`w-full h-full object-cover object-top transition-opacity duration-200 ${heroState === 'ready' ? 'opacity-100' : 'opacity-0'}`}
+                />
+              )}
+              {heroState !== 'ready' && (
+                <div
+                  className={`absolute inset-0 bg-[#081B38] ${heroState === 'loading' ? 'animate-pulse' : ''}`}
+                  aria-hidden="true"
+                />
+              )}
               <div className="absolute inset-0 bg-gradient-to-t from-[#061A38] via-transparent to-transparent opacity-80"></div>
             </div>
 
