@@ -34,8 +34,10 @@ export interface QueuePatient {
   durationMinutes?: number
   isUrgent?: boolean
   fivePatientsAlertSent?: boolean
-  status?: 'waiting' | 'in_progress' | 'completed' | 'skipped' | 'no_show' | 'cancelled'
+  status?: 'waiting' | 'in_progress' | 'paused' | 'completed' | 'skipped' | 'no_show' | 'cancelled'
   startedAt?: string
+  pausedAt?: string | null
+  accumulatedPausedMs?: number
   calledAt?: string
   createdAt?: string
   branch_id?: string
@@ -433,7 +435,7 @@ export function simulateQueueTimeline(options: {
     const aBranch = a.branch_id || a.branchId
     if (targetBranchId && aBranch && aBranch !== targetBranchId) return false
     // Only active waiting or in_progress cases occupy queue
-    return a.status === 'waiting' || a.status === 'in_progress' || a.status === 'examining' || !a.status
+    return a.status === 'waiting' || a.status === 'in_progress' || a.status === 'examining' || a.status === 'paused' || !a.status
   })
 
   // 3. Find in-progress examining patient

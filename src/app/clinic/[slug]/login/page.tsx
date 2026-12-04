@@ -86,7 +86,7 @@ export default function DoctorLogin({ params }: { params: Promise<{ slug: string
         localStorage.removeItem('clinic_locked_branch')
         localStorage.removeItem('clinic_locked_branch_name')
         toast.success('تم تسجيل الدخول إلى عيادتك باستخدام Google')
-        router.replace(`/clinic/${slug}/admin`)
+        router.replace(session.readonly ? `/clinic/${slug}/admin/patients` : `/clinic/${slug}/admin/doctor`)
       } catch (err: unknown) {
         setError(err instanceof Error ? err.message : 'تعذر إكمال تسجيل Google في العيادة.')
       } finally {
@@ -255,7 +255,12 @@ export default function DoctorLogin({ params }: { params: Promise<{ slug: string
           localStorage.removeItem('clinic_locked_branch_name')
         }
         toast.success(isRtl ? `مرحباً ${data.user.name}، تم تسجيل الدخول بنجاح` : `Welcome ${data.user.name}, logged in successfully`)
-        router.push(`/clinic/${slug}/admin`)
+        const destination =
+          data.redirectUrl ||
+          (data.user.role === 'doctor'
+            ? (data.readonly ? `/clinic/${slug}/admin/patients` : `/clinic/${slug}/admin/doctor`)
+            : `/clinic/${slug}/admin`)
+        router.push(destination)
         return
       }
 

@@ -33,6 +33,7 @@ export async function POST(
       staff,
       appointmentId: String(data?.appointmentId || ''),
       action: String(data?.action || '') as QueueTransitionAction,
+      allowOverrideActive: data?.allowOverrideActive !== false,
     })
 
     if (!result.ok) {

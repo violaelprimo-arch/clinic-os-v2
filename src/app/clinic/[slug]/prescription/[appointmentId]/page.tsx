@@ -131,6 +131,9 @@ export default function PublicPrescriptionPage({
   const patientAge = prescription?.age || appointment?.age || appointment?.dob || ''
   const rxDate = prescription?.date || appointment?.date || new Date().toISOString().split('T')[0]
   const rxDiagnosis = prescription?.diagnosis || appointment?.diagnosis || ''
+  const rxChiefComplaint = prescription?.chiefComplaint || appointment?.chiefComplaint || ''
+  const rxFollowUpDate = prescription?.followUpDate || prescription?.nextVisitDate || appointment?.followUpDate || ''
+  const rxRadiologyOrders = prescription?.radiologyOrders || appointment?.radiologyOrders || []
   const rxInstructions = prescription?.instructions || appointment?.instructions || ''
   const rxNotes = prescription?.notes || appointment?.notes || ''
   const rxVitalSigns = prescription?.vitalSigns || appointment?.vitalSigns || null
@@ -156,6 +159,9 @@ export default function PublicPrescriptionPage({
       patientAge,
       date: rxDate,
       diagnosis: rxDiagnosis,
+      chiefComplaint: rxChiefComplaint,
+      followUpDate: rxFollowUpDate,
+      radiologyOrders: rxRadiologyOrders,
       instructions: rxInstructions,
       notes: rxNotes,
       vitalSigns: rxVitalSigns,
@@ -426,6 +432,9 @@ export default function PublicPrescriptionPage({
               age={patientAge}
               date={rxDate}
               diagnosis={rxDiagnosis}
+              chiefComplaint={rxChiefComplaint}
+              followUpDate={rxFollowUpDate}
+              radiologyOrders={rxRadiologyOrders}
               drugs={rxDrugs}
               instructions={rxInstructions}
               notes={rxNotes}

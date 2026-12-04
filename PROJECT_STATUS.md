@@ -3,10 +3,38 @@
 **Last Updated:** 2026-12-04 (Africa/Cairo)  
 **Repository:** `violaelprimo-arch/clinic-os-v2`  
 **Production Branch:** `master`  
-**Baseline Commit Recovered From:** `c819a45aa8be822c3c4ed6f1ffaf0eb6c17e969e` (PR #27)  
+**Previous Verified Baseline:** `5a6686e9da02442c8dc8a0f5d62cf6b523bc9025` (PR #28)  
 **Cloudflare Worker:** `clinic-os-v2` (`https://yalla-clinic.com`)  
-**Previous Verified Production Worker Version ID:** `044b8449-bf7e-4854-ba6b-de5971240979` (Build `a89dd698-567d-436a-bae5-5e1313fa193f`)  
+**Previous Verified Production Worker Version ID:** `13142259-771f-4260-a456-76d4ca839384`  
 **Firebase Project:** `clinic-os-d2d1b`  
+
+---
+
+## 0. Doctor Workspace Pro & Premium UI Upgrade (Latest)
+
+### Navigation, Accounts Cards & Login Defaults
+- **Sidebar & Routes (`src/app/clinic/[slug]/admin/layout.tsx`, `src/context/LanguageContext.tsx`, `src/app/clinic/[slug]/admin/expenses/page.tsx`)**:
+  - Renamed `appointments` (`nav_queue`) from `لوحة اليوم` to **`لوحة الاستقبال`** (`Reception Desk`).
+  - Added **`لوحة الدكتور`** (`doctor-workspace`, `/clinic/[slug]/admin/doctor`) directly beneath Reception Desk, gated strictly to `role === 'doctor'`.
+  - Removed standalone `expenses` sidebar link while preserving full ERP expenses under `/clinic/[slug]/admin/accounts?tab=expenses` and redirecting legacy `/clinic/[slug]/admin/expenses`.
+- **Accounts Sub-Tabs (`src/app/clinic/[slug]/admin/accounts/AccountsClient.tsx`)**:
+  - Upgraded plain Revenues / Expenses buttons to interactive Framer Motion cards (with `useReducedMotion`) using Yalla Clinic brand `#086BFA`/`#087CF4` active highlights and live summary counters.
+- **Role-Aware Login Defaults (`api/auth/login`, `api/auth/google-clinic-login`, `clinic/[slug]/login`, `login/page.tsx`, `ClinicPublicAccessGuard.tsx`)**:
+  - Doctors land on `/clinic/[slug]/admin/doctor` (or read-only `/patients` if suspended); assistants land on `/clinic/[slug]/admin`.
+
+### Shared Prescription Editor, Clinical Extensions, Scoped Drafts & Lab Idempotency
+- **`src/components/clinic/PrescriptionEditor.tsx` + `src/app/clinic/[slug]/admin/prescriptions/page.tsx`**:
+  - Extracted full 2,580+ line Rx editor cleanly without removing any capability (Protocols, Egyptian Drug Directory + live sync, Favorites, Allergy conflict guardrails, Voice Dictation, Vitals toggle, A4/A5 Standard & Custom Templates, PDF/PNG/Print/WhatsApp).
+  - Added backward-compatible **`chiefComplaint`** (`الشكوى الرئيسية`), **`medicalHistory`** (`التاريخ المرضي`), **`followUpDate`** (`موعد المتابعة القادم`), and **`radiologyOrders`** (`الأشعة المطلوبة`) across `A4Prescription.tsx`, `printService.ts`, `prescriptions/route.ts`, `prescription/[appointmentId]`, `PatientProfileClient.tsx`, and `VisitDetailsModal.tsx`.
+  - Replaced legacy `yalla_rx_draft_${slug}` browser draft key with composite **`buildPrescriptionDraftScope`** (`clinic + branch + doctor + patient + appointment`) backed by authenticated `/api/clinic/[slug]/prescriptions/drafts` (`GET`/`PUT`/`DELETE`, doctor-only) with live sync states (`جاري الحفظ` / `تم الحفظ` / `توجد تعديلات غير محفوظة` / `تعذر الحفظ` / `غير متصل بالإنترنت`).
+  - Added deterministic **`buildLabOrderIdempotencyKey`** & server deduplication in `erp-store.ts` (`createLabOrderServer`) to prevent duplicate lab orders on repeated Rx saves.
+
+### Doctor Workspace Pro (`/clinic/[slug]/admin/doctor`) & Queue Timer
+- **`src/lib/server/queue-transition.ts` & `src/lib/examTimer.ts`**:
+  - Added **`pause`** and **`resume`** queue actions, `allowOverrideActive` overlap guardrail (`409 ANOTHER_EXAM_IN_PROGRESS`), and accurate pause-excluding server-timestamp consultation duration across browser reloads.
+- **Modular Workspace (`src/components/clinic/doctor/*` + `DoctorWorkspaceClient.tsx`)**:
+  - Compact medical Hero Banner with 3D-style SVG ECG/Rx illustrations respecting `prefers-reduced-motion` + Focus Mode + animation toggle.
+  - Real-time Stats Grid, Current Patient Deck (strictly real fields + allergy/chronic alerts + server timer + full queue transitions), Collapsible Live Queue Sidebar (WebSocket room + HTTP fallback), and 7 stateful tabs kept mounted across switches + safe opt-in keyboard shortcuts (`Alt+1..7`, `Alt+F`, `Alt+N`).
 
 ---
 

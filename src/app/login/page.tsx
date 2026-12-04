@@ -174,7 +174,11 @@ export default function UniversalClinicLogin() {
         }
 
         toast.success(isRtl ? `مرحباً ${data.user.name}، تم تسجيل الدخول بنجاح` : `Welcome ${data.user.name}, logged in successfully`)
-        const destination = data.redirectUrl || `/clinic/${data.user.slug}/admin`
+        const fallbackDestination =
+          data.user?.role === 'doctor'
+            ? `/clinic/${data.user.slug}/admin/doctor`
+            : `/clinic/${data.user.slug}/admin`
+        const destination = data.redirectUrl || fallbackDestination
         router.push(destination)
         return
       }

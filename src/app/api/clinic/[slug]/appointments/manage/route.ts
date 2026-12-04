@@ -16,7 +16,7 @@ const noStore = {
   'Cache-Control': 'private, no-store, no-cache, must-revalidate',
 }
 
-type ManageAction = 'edit_turn' | 'reject_payment' | 'discount' | 'reschedule'
+type ManageAction = 'edit_turn' | 'reject_payment' | 'discount' | 'reschedule' | 'save_clinical_vitals'
 
 export async function POST(
   req: NextRequest,
@@ -38,7 +38,7 @@ export async function POST(
     const action = String(body?.action || '') as ManageAction
     if (
       !/^[A-Za-z0-9_-]{1,128}$/.test(appointmentId) ||
-      !['edit_turn', 'reject_payment', 'discount', 'reschedule'].includes(action)
+      !['edit_turn', 'reject_payment', 'discount', 'reschedule', 'save_clinical_vitals'].includes(action)
     ) {
       return NextResponse.json({ error: 'INVALID_APPOINTMENT_ACTION' }, { status: 400, headers: noStore })
     }
@@ -98,7 +98,7 @@ export async function POST(
         rescheduledAt: now,
         updatedAt: now,
       }
-    } else {
+    } else if (action === 'discount') {
       const origPrice = Number(apptData.originalPrice ?? apptData.servicePrice) || 0
       const discountType = body?.discountType === 'percentage' ? 'percentage' : 'fixed'
       const rawValue = Number(body?.discountValue)
@@ -128,6 +128,31 @@ export async function POST(
             : null,
         updatedAt: now,
       }
+    } else {
+      if (staff.user.role !== 'doctor') {
+        return NextResponse.json({ error: 'DOCTOR_ROLE_REQUIRED' }, { status: 403, headers: noStore })
+      }
+      const nextPatch: Record<string, unknown> = { updatedAt: now }
+      if (body?.vitalSigns !== undefined) {
+        nextPatch.vitalSigns = body.vitalSigns && typeof body.vitalSigns === 'object' ? body.vitalSigns : null
+      }
+      if (typeof body?.allergies === 'string') {
+        nextPatch.allergies = body.allergies.trim()
+      }
+      if (typeof body?.chronicDiseases === 'string') {
+        nextPatch.chronicDiseases = body.chronicDiseases.trim()
+      }
+      if (typeof body?.chiefComplaint === 'string') {
+        nextPatch.chiefComplaint = body.chiefComplaint.trim()
+      }
+      if (typeof body?.medicalHistory === 'string') {
+        nextPatch.medicalHistory = body.medicalHistory.trim()
+      }
+      if (typeof body?.followUpDate === 'string') {
+        nextPatch.followUpDate = body.followUpDate.trim()
+        nextPatch.nextVisitDate = body.followUpDate.trim()
+      }
+      patch = nextPatch
     }
 
     await writeDocument(`appointments/${appointmentId}`, patch, true)

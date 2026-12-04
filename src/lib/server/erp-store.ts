@@ -1313,8 +1313,42 @@ export async function createLabOrderServer(params: {
   requestedBy: string
   orderDate?: string
   assignLabQueue?: boolean
+  idempotencyKey?: string
 }): Promise<LabOrder> {
   const ts = getCairoTimestampParts()
+  const requestedTests = Array.isArray(params.tests) ? params.tests : []
+  const sortedTestSignature = requestedTests
+    .map((t) => String(t.testId || t.testCode || t.testName || '').trim().toLowerCase())
+    .filter(Boolean)
+    .sort()
+    .join(',')
+  const effectiveIdempotencyKey =
+    params.idempotencyKey ||
+    (params.prescriptionId && sortedTestSignature
+      ? `rx_lab:${params.clinicId}:${params.prescriptionId}:${sortedTestSignature}`
+      : undefined)
+
+  if (effectiveIdempotencyKey || params.prescriptionId) {
+    const existingOrders = await activeStore
+      .queryByField('clinic_lab_orders', 'clinicId', params.clinicId, 200)
+      .catch(() => [] as Record<string, any>[])
+    const duplicate = existingOrders.find((ord: any) => {
+      if (!ord || ord.status === 'cancelled') return false
+      if (effectiveIdempotencyKey && ord.idempotencyKey === effectiveIdempotencyKey) return true
+      if (params.prescriptionId && ord.prescriptionId === params.prescriptionId) {
+        const existingSig = (Array.isArray(ord.tests) ? ord.tests : [])
+          .map((t: any) => String(t?.testId || t?.testCode || t?.testName || '').trim().toLowerCase())
+          .filter(Boolean)
+          .sort()
+          .join(',')
+        return Boolean(sortedTestSignature && existingSig === sortedTestSignature)
+      }
+      return false
+    })
+    if (duplicate) {
+      return duplicate as LabOrder
+    }
+  }
   const orderDate =
     params.orderDate && /^\d{4}-\d{2}-\d{2}$/.test(params.orderDate)
       ? params.orderDate
@@ -1398,6 +1432,7 @@ export async function createLabOrderServer(params: {
     requestedAt: ts.iso,
     orderDate,
     ...(labQueueNumber !== undefined ? { labQueueNumber } : {}),
+    ...(effectiveIdempotencyKey ? { idempotencyKey: effectiveIdempotencyKey } : {}),
     suppliesConsumed: false,
     suppliesConsumptionCost: 0,
     transitionHistory: [

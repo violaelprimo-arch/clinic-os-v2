@@ -13,6 +13,7 @@ import {
   computeDocumentContentHash,
 } from '@/lib/server/whatsapp-scheduler'
 import { getClinicDocumentWhatsAppStatus } from '@/lib/server/send-clinic-document'
+import { normalizeRadiologyOrders } from '@/lib/prescription-types'
 
 export const dynamic = 'force-dynamic'
 
@@ -95,6 +96,11 @@ export async function POST(
         }))
     : []
 
+  const cleanRadiologyOrders = normalizeRadiologyOrders(body.radiologyOrders)
+  const chiefComplaint = String(body.chiefComplaint || '').trim()
+  const medicalHistory = String(body.medicalHistory || '').trim()
+  const followUpDate = String(body.followUpDate || body.nextVisitDate || '').trim()
+
   const contentHash = await computeDocumentContentHash({
     patientName,
     patientPhone,
@@ -104,6 +110,10 @@ export async function POST(
     notes: String(body.notes || '').trim(),
     vitalSigns: body.vitalSigns || null,
     drugs: cleanDrugs,
+    ...(chiefComplaint ? { chiefComplaint } : {}),
+    ...(medicalHistory ? { medicalHistory } : {}),
+    ...(followUpDate ? { followUpDate } : {}),
+    ...(cleanRadiologyOrders.length > 0 ? { radiologyOrders: cleanRadiologyOrders } : {}),
   })
 
   const nowIso = new Date().toISOString()
@@ -123,6 +133,11 @@ export async function POST(
     patientPhone,
     age: String(body.age || ''),
     diagnosis: String(body.diagnosis || ''),
+    chiefComplaint,
+    medicalHistory,
+    followUpDate,
+    nextVisitDate: followUpDate,
+    radiologyOrders: cleanRadiologyOrders,
     instructions: String(body.instructions || ''),
     allergies: String(body.allergies || ''),
     chronicDiseases: String(body.chronicDiseases || ''),
@@ -158,6 +173,11 @@ export async function POST(
       `appointments/${appointmentId}`,
       {
         diagnosis: rxPayload.diagnosis,
+        chiefComplaint: rxPayload.chiefComplaint,
+        medicalHistory: rxPayload.medicalHistory,
+        followUpDate: rxPayload.followUpDate,
+        nextVisitDate: rxPayload.nextVisitDate,
+        radiologyOrders: cleanRadiologyOrders,
         instructions: rxPayload.instructions,
         notes: rxPayload.notes,
         vitalSigns: rxPayload.vitalSigns,

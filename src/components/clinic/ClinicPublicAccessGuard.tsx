@@ -54,7 +54,7 @@ export function ClinicPublicAccessGuard({
       .then((session) => {
         if (cancelled) return
         if (session?.authenticated && session.user?.role === 'doctor') {
-          router.replace(`/clinic/${slug}/admin`)
+          router.replace(session.readonly ? `/clinic/${slug}/admin/patients` : `/clinic/${slug}/admin/doctor`)
           return
         }
         setResult({ pathname })
