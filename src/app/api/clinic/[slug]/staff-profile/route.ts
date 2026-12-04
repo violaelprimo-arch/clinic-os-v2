@@ -3,49 +3,10 @@ import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { isCurrentClinicDoctor } from '@/lib/clinic-credential-policy'
 import { authenticateOwnerRequest } from '@/lib/server/owner-access'
 import { queryDocumentsByField } from '@/lib/server/firebase-rest'
+import { toStaffClinicProfile } from '@/lib/server/clinic-staff-profile'
 
 export const dynamic = 'force-dynamic'
 
-// Never send raw clinic documents to tenant browser clients: they may contain
-// credential hashes, API keys, or owner-controlled private metadata.
-const STAFF_VIEW_FIELDS = [
-  'slug', 'clinicName', 'name', 'doctorName', 'doctorTitle', 'specialty',
-  'doctorPhone', 'clinicPhone', 'clinicPhones', 'clinicAddress', 'address',
-  'mapsLink', 'latitude', 'longitude', 'primaryColor', 'secondaryColor',
-  'logoUrl', 'thermalMonoLogoUrl', 'heroImage', 'heroTitle', 'heroSubtitle',
-  'badge1Title', 'badge1Value', 'badge2Title', 'badge2Value',
-  'certificationTitle', 'certificationEntity', 'doctorRating',
-  'experienceYears', 'bookingPageConfig', 'bookingAvailability',
-  'allowFutureBookings', 'weeklySchedule', 'workingHours', 'services',
-  'averageVisitTime', 'maxDailyBookings', 'queueNormal', 'queueConsult',
-  'queueUrgent', 'queuePattern', 'assistantPermissions', 'isActive',
-  'expirationDate', 'activationDate', 'packageName', 'packagePermissions',
-  'branchesEnabled', 'maxBranches', 'branchCreationAllowed',
-  'allowFinance', 'allowDrugs', 'allowPrescriptions', 'allowCustomTemplate',
-  'allowDoctorEditBranding', 'allowOnlineBooking', 'allowTvScreen',
-  'allowAnalytics', 'allowPatientAlerts', 'aiEnabled', 'aiLockedByOwner',
-  'hiddenTabs', 'hiddenSections', 'isClinicOpen', 'showPrices', 'hidePrices',
-  'isCashEnabled', 'isWalletEnabled', 'isInstapayEnabled',
-  'onlinePaymentEnabled', 'walletNumber', 'instapayHandle',
-  'favorite_drugs', 'favoriteDrugs', 'custom_drugs', 'prescriptionTemplateUrl',
-  'slogan', 'receiptHeaderNote', 'receiptFooterNote', 'reportHeaderNote',
-  'supportNumbers', 'branches', 'hiddenProtocolIds', 'doctorEmail',
-  'aiResponsesLimit', 'aiResponsesCount', 'aiKnowledge', 'tvConfig',
-  'allowPatientMedicalView', 'residentialAreas', 'textColor', 'doctorImage',
-  'expensesEnabled', 'inventoryEnabled', 'purchasesEnabled', 'labEnabled',
-  'labBookingEnabled', 'dualTvEnabled', 'patientPrivacyControlsEnabled',
-  'showPatientCodeInBooking', 'patientPrivacy',
-  'allowExpenses', 'allowInventory', 'allowPurchases', 'allowLab',
-  'allowLabBooking', 'allowDualTv', 'allowPatientPrivacyControls',
-] as const
-
-function pickStaffFields(clinic: Record<string, unknown>) {
-  const safe: Record<string, unknown> = {}
-  for (const key of STAFF_VIEW_FIELDS) {
-    if (clinic[key] !== undefined) safe[key] = clinic[key]
-  }
-  return safe
-}
 
 export async function GET(
   req: NextRequest,
@@ -75,13 +36,7 @@ export async function GET(
     return NextResponse.json(
       {
         success: true,
-        clinic: {
-          ...pickStaffFields(clinic!),
-          id: clinicId,
-          hasAiApiKey: Boolean(clinic?.aiApiKey),
-          staffRole: staff ? staff.user.role : 'owner',
-          staffBranchId: staff?.user?.branchId ? String(staff.user.branchId) : '',
-        },
+        clinic: toStaffClinicProfile(clinic!, clinicId, staff ? staff.user.role : 'owner', staff?.user?.branchId),
       },
       { headers: { 'Cache-Control': 'private, no-store' } },
     )
