@@ -17,6 +17,7 @@ import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { ClinicLoading } from '@/components/clinic/ClinicLoading'
 import { watchClinicProfile } from '@/lib/clinic-profile-client'
+import { useClinicProfile } from '@/context/ClinicProfileContext'
 import { extractDayShifts, getCairoDateString, getCairoNow, isAppointmentActive, isDayReceptionEnded } from '@/lib/bookingCapacity'
 import { sortQueue } from '@/lib/queueCalculations'
 import {
@@ -41,7 +42,9 @@ import {
 
 export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
   const systemReduced = useReducedMotion()
-  const [clinic, setClinic] = useState<any>(null)
+  const sharedClinic = useClinicProfile()?.clinic
+  const [standaloneClinic, setStandaloneClinic] = useState<any>(null)
+  const clinic = sharedClinic || standaloneClinic
   const [branches, setBranches] = useState<any[]>([])
   const [rawAppointments, setRawAppointments] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
@@ -83,16 +86,12 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
     return () => window.clearInterval(timer)
   }, [])
 
-  // Watch clinic profile + registered branches
+  // A nested admin page must reuse the verified layout's clinic profile.
+  // Only standalone rendering needs its own profile listener.
   useEffect(() => {
-    if (!slug) return
-    const unsub = watchClinicProfile(
-      slug,
-      (data) => setClinic(data),
-      () => {},
-    )
-    return () => unsub()
-  }, [slug])
+    if (sharedClinic?.id || !slug) return
+    return watchClinicProfile(slug, (data) => setStandaloneClinic(data), () => {})
+  }, [slug, sharedClinic?.id])
 
   useEffect(() => {
     if (!clinic?.slug) return
