@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { createClinicFirebaseCustomToken } from '@/lib/server/firebase-clinic-custom-token'
 import { assertSameOrigin } from '@/lib/server/owner-access'
+import { toStaffClinicProfile } from '@/lib/server/clinic-staff-profile'
 
 export async function GET(req: NextRequest) {
   try {
@@ -19,14 +20,28 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     assertSameOrigin(req)
-    const staff = await getCurrentClinicStaff(req)
+    const body = await req.json().catch(() => ({}))
+    // Include the already-verified clinic profile only for the requested tenant.
+    // Other callers retain the existing minimal session response.
+    const clinicSlug = typeof body?.clinicSlug === 'string' ? body.clinicSlug : ''
+    if (clinicSlug && !/^[a-z0-9][a-z0-9-]{0,62}$/.test(clinicSlug)) {
+      return NextResponse.json({ error: 'INVALID_CLINIC_SLUG' }, { status: 400 })
+    }
+    const staff = await getCurrentClinicStaff(req, clinicSlug || undefined)
     if (!staff) return NextResponse.json({ authenticated: false }, { status: 401 })
     const firebaseCustomToken = await createClinicFirebaseCustomToken({
       clinicId: staff.clinicId, role: staff.user.role, accountKey: staff.accountKey,
       credentialsVersion: Number(staff.clinic.credentialsVersion || 0),
       branchId: staff.user.branchId,
     })
-    return NextResponse.json({ authenticated: true, user: staff.user, firebaseCustomToken }, {
+    return NextResponse.json({
+      authenticated: true,
+      user: staff.user,
+      firebaseCustomToken,
+      ...(clinicSlug ? {
+        clinic: toStaffClinicProfile(staff.clinic, staff.clinicId, staff.user.role, staff.user.branchId),
+      } : {}),
+    }, {
       headers: { 'Cache-Control': 'private, no-store' },
     })
   } catch {
