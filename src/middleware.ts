@@ -33,7 +33,7 @@ async function handleAdminAuth(req: NextRequest, targetClinicSlug: string, subdo
         if (typeof clinicId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(clinicId)) {
           try {
             const record = await readMiddlewareClinic(clinicId)
-            if (record && record.slug === targetClinicSlug) {
+            if (record && record.slug === targetClinicSlug && record.isDeleted !== true && record.status !== 'deleted') {
               isAuthorized = true
               clinicRecord = record
             }

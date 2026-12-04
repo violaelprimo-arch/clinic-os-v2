@@ -321,6 +321,11 @@ export default function DoctorLogin({ params }: { params: Promise<{ slug: string
             <div className="relative w-56 h-64 mx-auto rounded-3xl overflow-hidden shadow-2xl border-2 border-white/20">
               {clinicHero && (
                 <img
+                  ref={(el) => {
+                    if (el && el.complete && el.naturalWidth > 0 && heroState !== 'ready') {
+                      setHeroState('ready')
+                    }
+                  }}
                   src={clinicHero}
                   alt={isRtl ? 'صورة الطبيب' : 'Doctor photo'}
                   loading="eager"

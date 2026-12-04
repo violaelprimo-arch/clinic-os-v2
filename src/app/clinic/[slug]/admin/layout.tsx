@@ -27,6 +27,7 @@ import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { useLanguage } from '@/context/LanguageContext'
 import { ClinicAccessProvider } from '@/context/ClinicAccessContext'
 import { useClinicWhatsAppPolicy } from '@/lib/useClinicWhatsAppPolicy'
+import { loadClinicProfile, invalidateClinicProfileCache } from '@/lib/clinic-profile-client'
 
 export default function AdminLayout({
   children,
@@ -139,16 +140,20 @@ export default function AdminLayout({
     setAuthError(null)
     const initialize = async () => {
       try {
-        // Cookies are shared by the service domain. Firebase persistence is per
-        // origin, so establish its identity before child Firestore listeners.
-        const res = await fetch('/api/auth/session', {
-          method: 'POST', credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: '{}', cache: 'no-store',
-        })
+        // Run session verification and clinic profile fetch in parallel instead of
+        // waiting on Firebase custom-token sign-in before requesting staff-profile.
+        const [res, profileClinic] = await Promise.all([
+          fetch('/api/auth/session', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: '{}', cache: 'no-store',
+          }),
+          loadClinicProfile(slug).catch(() => null),
+        ])
         const data = await res.json().catch(() => ({}))
         if (!active) return
         if (res.status === 401 || (data.user && data.user.slug !== slug)) {
+          invalidateClinicProfileCache(slug)
           localStorage.removeItem('clinic_session_token')
           window.location.href = `/clinic/${slug}/login`
           return
@@ -156,8 +161,6 @@ export default function AdminLayout({
         if (!res.ok || !data.authenticated || !data.firebaseCustomToken) {
           throw new Error(data.error || 'تعذر استعادة جلسة Firebase')
         }
-        await signInWithCustomToken(auth, data.firebaseCustomToken)
-        if (!active) return
         setRole(data.user.role)
         localStorage.setItem('clinic_role', data.user.role)
         setMustChangePassword(data.user.mustChangePassword === true)
@@ -168,12 +171,14 @@ export default function AdminLayout({
         } else {
           localStorage.removeItem('clinic_locked_branch')
         }
-        const response = await fetch(`/api/clinic/${encodeURIComponent(slug)}/staff-profile`, {
-          cache: 'no-store', credentials: 'same-origin',
-        })
-        const profile = await response.json().catch(() => ({}))
-        if (!response.ok || !profile.clinic) throw new Error(profile.error || 'تعذر تحميل العيادة')
-        if (active) { setClinic(profile.clinic); setIsAuthenticated(true) }
+
+        const [, clinicData] = await Promise.all([
+          signInWithCustomToken(auth, data.firebaseCustomToken),
+          profileClinic ? Promise.resolve(profileClinic) : loadClinicProfile(slug, { force: true }),
+        ])
+        if (!active) return
+        setClinic(clinicData)
+        setIsAuthenticated(true)
       } catch (error) {
         if (active) setAuthError(error instanceof Error ? error.message : 'تعذر الاتصال بالخادم')
       } finally {

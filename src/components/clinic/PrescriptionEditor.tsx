@@ -405,6 +405,8 @@ export function PrescriptionEditor({
   }), [clinic, branches, selectedBranchId, selectedBranchName])
 
   const [templateMode, setTemplateMode] = useState<'standard' | 'custom'>('standard')
+  const [templateResolved, setTemplateResolved] = useState(false)
+  const templateUserOverrideRef = useRef(false)
   const [pageSize, setPageSize] = useState<'a4' | 'a5'>('a4')
   const [showHeaderFooter, setShowHeaderFooter] = useState<boolean>(true)
   const [printBackground, setPrintBackground] = useState<boolean>(true)
@@ -503,6 +505,17 @@ export function PrescriptionEditor({
     const unsubClinic = watchClinicProfile(slug, async (data) => {
           setClinic(data)
           setClinicId(data.id)
+          if (!templateUserOverrideRef.current) {
+            const hasCustomUrl = Boolean(typeof data.prescriptionTemplateUrl === 'string' && data.prescriptionTemplateUrl.trim())
+            const canUseCustom = isClinicFeatureEnabled(data, 'customTemplate')
+            const configuredMode = data.prescriptionTemplateMode || data.templateMode
+            if (hasCustomUrl && canUseCustom && configuredMode === 'custom') {
+              setTemplateMode('custom')
+            } else {
+              setTemplateMode('standard')
+            }
+          }
+          setTemplateResolved(true)
           if (data.hiddenProtocolIds && Array.isArray(data.hiddenProtocolIds)) {
             setHiddenBuiltinIds(data.hiddenProtocolIds)
           }
@@ -2676,7 +2689,10 @@ export function PrescriptionEditor({
               <div className="flex items-center gap-1.5 bg-secondary p-1 rounded-xl">
                 <button
                   type="button"
-                  onClick={() => setTemplateMode('standard')}
+                  onClick={() => {
+                    templateUserOverrideRef.current = true
+                    setTemplateMode('standard')
+                  }}
                   className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
                     templateMode === 'standard'
                       ? 'bg-card text-primary shadow-xs ring-1 ring-primary/30'
@@ -2693,6 +2709,7 @@ export function PrescriptionEditor({
                       if (!clinic?.prescriptionTemplateUrl) {
                         toast.info(language === 'en' ? 'No custom prescription design uploaded for this clinic yet from Owner Dashboard' : 'لم يتم رفع تصميم روشتة مخصص لهذه العيادة من لوحة المالك بعد')
                       } else {
+                        templateUserOverrideRef.current = true
                         setTemplateMode('custom')
                       }
                     }}
@@ -2915,35 +2932,57 @@ export function PrescriptionEditor({
                 }}
               >
                 <div ref={sheetRef} className="bg-white">
-                  <A4Prescription
-                    clinic={rxClinic}
-                    patientName={patientName || t('patient_name', 'اسم المريض')}
-                    age={age ? String(age) : ''}
-                    date={dateStr}
-                    diagnosis={diagnosis}
-                    chiefComplaint={chiefComplaint}
-                    followUpDate={followUpDate}
-                    radiologyOrders={normalizeRadiologyOrders(radiologyOrders)}
-                    drugs={drugs.filter(d => d.name && d.name.trim() !== '')}
-                    instructions={instructions}
-                    notes={notes}
-                    vitalSigns={(vitalsBpSys || vitalsBpDia || vitalsPulse || vitalsTemp || vitalsGlucose || vitalsWeight) ? {
-                      bloodPressureSystolic: vitalsBpSys,
-                      bloodPressureDiastolic: vitalsBpDia,
-                      heartRate: vitalsPulse,
-                      temperature: vitalsTemp,
-                      glucoseLevel: vitalsGlucose,
-                      weightKg: vitalsWeight
-                    } : null}
-                    templateMode={templateMode}
-                    topOffset={topOffset}
-                    primaryColor={primaryColor}
-                    secondaryColor={secondaryColor}
-                    branchName={rxClinic.branchName}
-                    pageSize={pageSize}
-                    showHeaderFooter={showHeaderFooter}
-                    printBackground={printBackground}
-                  />
+                  {!templateResolved ? (
+                    <div
+                      data-testid="rx-template-skeleton"
+                      style={{ width: `${naturalWidth}px`, minHeight: `${naturalHeight}px` }}
+                      className="bg-white p-10 flex flex-col justify-between animate-pulse"
+                    >
+                      <div className="flex items-start justify-between pb-6 border-b border-slate-100">
+                        <div className="space-y-3 w-1/2">
+                          <div className="h-7 bg-slate-100 rounded-lg w-3/4" />
+                          <div className="h-4 bg-slate-100 rounded w-1/2" />
+                        </div>
+                        <div className="h-16 w-36 bg-slate-100 rounded-xl" />
+                      </div>
+                      <div className="flex-1 py-10 space-y-5">
+                        <div className="h-12 bg-slate-50 rounded-xl w-full" />
+                        <div className="h-24 bg-slate-50 rounded-xl w-full" />
+                        <div className="h-24 bg-slate-50 rounded-xl w-full" />
+                      </div>
+                      <div className="h-14 bg-slate-50 rounded-xl w-full" />
+                    </div>
+                  ) : (
+                    <A4Prescription
+                      clinic={rxClinic}
+                      patientName={patientName || t('patient_name', 'اسم المريض')}
+                      age={age ? String(age) : ''}
+                      date={dateStr}
+                      diagnosis={diagnosis}
+                      chiefComplaint={chiefComplaint}
+                      followUpDate={followUpDate}
+                      radiologyOrders={normalizeRadiologyOrders(radiologyOrders)}
+                      drugs={drugs.filter(d => d.name && d.name.trim() !== '')}
+                      instructions={instructions}
+                      notes={notes}
+                      vitalSigns={(vitalsBpSys || vitalsBpDia || vitalsPulse || vitalsTemp || vitalsGlucose || vitalsWeight) ? {
+                        bloodPressureSystolic: vitalsBpSys,
+                        bloodPressureDiastolic: vitalsBpDia,
+                        heartRate: vitalsPulse,
+                        temperature: vitalsTemp,
+                        glucoseLevel: vitalsGlucose,
+                        weightKg: vitalsWeight
+                      } : null}
+                      templateMode={templateMode}
+                      topOffset={topOffset}
+                      primaryColor={primaryColor}
+                      secondaryColor={secondaryColor}
+                      branchName={rxClinic.branchName}
+                      pageSize={pageSize}
+                      showHeaderFooter={showHeaderFooter}
+                      printBackground={printBackground}
+                    />
+                  )}
                 </div>
               </div>
             </div>

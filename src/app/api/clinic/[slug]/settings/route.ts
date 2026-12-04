@@ -139,7 +139,14 @@ export async function GET(
       }
     }
     if (!cDoc) {
+      const tombstone = await readDocument(`slug_directory/${slug.toLowerCase()}`).catch(() => null)
+      if (tombstone?.status === 'deleted') {
+        return NextResponse.json({ error: 'تم حذف هذه العيادة نهائياً' }, { status: 410 })
+      }
       return NextResponse.json({ error: 'العيادة غير موجودة' }, { status: 404 })
+    }
+    if (cDoc.isDeleted === true || cDoc.status === 'deleted') {
+      return NextResponse.json({ error: 'تم حذف هذه العيادة نهائياً' }, { status: 410 })
     }
 
     const clinicId = cDoc.id

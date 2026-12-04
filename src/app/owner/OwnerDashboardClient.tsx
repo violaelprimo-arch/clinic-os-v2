@@ -1800,16 +1800,94 @@ function OwnerDashboard() {
     }
   }
 
+  const [deletionModal, setDeletionModal] = useState<{
+    clinicId: string
+    loading: boolean
+    inventory: any | null
+    confirmSlug: string
+    backupVerified: boolean
+    retentionAck: boolean
+    executing: boolean
+    jobResult: any | null
+    error: string | null
+  } | null>(null)
+
   const deleteClinic = async (id: string) => {
-    if (confirm('تحذير نهائي: هل أنت متأكد من حذف هذه العيادة نهائياً من قاعدة البيانات؟')) {
-      try {
-        await deleteDoc(doc(db, 'clinics', id))
-        toast.success('تم حذف العيادة نهائياً')
-        if (editingId === id) cancelEdit()
-        loadClinics()
-      } catch (err) {
-        toast.error('حدث خطأ أثناء الحذف')
+    setDeletionModal({
+      clinicId: id,
+      loading: true,
+      inventory: null,
+      confirmSlug: '',
+      backupVerified: false,
+      retentionAck: false,
+      executing: false,
+      jobResult: null,
+      error: null,
+    })
+    try {
+      const res = await fetch(`/api/owner/clinics/${encodeURIComponent(id)}/delete`, {
+        credentials: 'same-origin',
+        cache: 'no-store',
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.inventory) {
+        setDeletionModal((prev) =>
+          prev ? { ...prev, loading: false, error: data.error || 'تعذر جرد بيانات العيادة' } : null,
+        )
+        return
       }
+      setDeletionModal((prev) =>
+        prev ? { ...prev, loading: false, inventory: data.inventory } : null,
+      )
+    } catch {
+      setDeletionModal((prev) =>
+        prev ? { ...prev, loading: false, error: 'تعذر الاتصال بالخادم لجرد السجلات' } : null,
+      )
+    }
+  }
+
+  const executeAuditedClinicDeletion = async () => {
+    if (!deletionModal?.inventory) return
+    setDeletionModal((prev) => (prev ? { ...prev, executing: true, error: null } : null))
+    try {
+      const res = await fetch(
+        `/api/owner/clinics/${encodeURIComponent(deletionModal.clinicId)}/delete`,
+        {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            confirmSlug: deletionModal.confirmSlug,
+            confirmationToken: deletionModal.inventory.confirmationToken,
+            backupVerified: deletionModal.backupVerified,
+            retentionAcknowledged: deletionModal.retentionAck,
+          }),
+        },
+      )
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.job?.verified || data.job?.status !== 'completed') {
+        setDeletionModal((prev) =>
+          prev
+            ? {
+                ...prev,
+                executing: false,
+                jobResult: data.job || null,
+                error: data.error || 'لم تكتمل عملية التحقق من الحذف الكامل',
+              }
+            : null,
+        )
+        return
+      }
+      setDeletionModal((prev) =>
+        prev ? { ...prev, executing: false, jobResult: data.job } : null,
+      )
+      toast.success('تم الحذف الكامل والتحقق من تنظيف جميع سجلات العيادة وملفاتها')
+      if (editingId === deletionModal.clinicId) cancelEdit()
+      loadClinics()
+    } catch {
+      setDeletionModal((prev) =>
+        prev ? { ...prev, executing: false, error: 'حدث خطأ أثناء تنفيذ الحذف الخادمي' } : null,
+      )
     }
   }
 
@@ -5633,6 +5711,128 @@ function OwnerDashboard() {
           initialClinicId={selectedBranchesModal.clinic?.id}
           onClose={() => setSelectedBranchesModal(null)}
         />
+      )}
+
+      {/* Audited Clinic Deletion Modal */}
+      {deletionModal && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" dir="rtl">
+          <div className="bg-white dark:bg-[#0B192C] border border-red-500/30 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-black text-red-600 dark:text-red-400">
+                الحذف الكامل والموثق للعيادة
+              </h3>
+              <button
+                type="button"
+                disabled={deletionModal.executing}
+                onClick={() => setDeletionModal(null)}
+                className="text-xs font-bold text-slate-400 hover:text-slate-600"
+              >
+                إغلاق
+              </button>
+            </div>
+
+            {deletionModal.loading && (
+              <p className="text-xs font-medium text-slate-500 py-6 text-center">
+                جاري جرد جميع السجلات والملفات والمهام المعلقة المرتبطة بالعيادة...
+              </p>
+            )}
+
+            {deletionModal.error && (
+              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300 font-bold">
+                {deletionModal.error}
+              </div>
+            )}
+
+            {deletionModal.inventory && !deletionModal.jobResult?.verified && (
+              <div className="space-y-3 text-xs">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0E2342] border border-slate-200 dark:border-[#1E3A5F] space-y-1">
+                  <p className="font-black text-slate-800 dark:text-white">
+                    {deletionModal.inventory.clinicName} ({deletionModal.inventory.slug})
+                  </p>
+                  <p className="text-slate-500">
+                    إجمالي السجلات المتأثرة: <strong>{deletionModal.inventory.totalRecords}</strong> | ملفات الوسائط:{' '}
+                    <strong>{deletionModal.inventory.totalMediaFiles}</strong> | مهام معلقة سيتم إلغاؤها:{' '}
+                    <strong>{deletionModal.inventory.pendingTasksCount}</strong>
+                  </p>
+                </div>
+
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={deletionModal.backupVerified}
+                    onChange={(e) =>
+                      setDeletionModal((p) => (p ? { ...p, backupVerified: e.target.checked } : null))
+                    }
+                  />
+                  <span>أؤكد التحقق من وجود نسخة احتياطية معتمدة قبل الحذف النهائي</span>
+                </label>
+
+                <label className="flex items-center gap-2 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={deletionModal.retentionAck}
+                    onChange={(e) =>
+                      setDeletionModal((p) => (p ? { ...p, retentionAck: e.target.checked } : null))
+                    }
+                  />
+                  <span>أوافق على الاحتفاظ بسجل التدقيق القانوني الأدنى لمدة {deletionModal.inventory.retentionPolicy?.auditRetentionDays || 1825} يوماً</span>
+                </label>
+
+                <div className="space-y-1">
+                  <label className="font-bold block">
+                    اكتب معرف الرابط (<code className="font-mono">{deletionModal.inventory.slug}</code>) لتأكيد الحذف:
+                  </label>
+                  <input
+                    type="text"
+                    value={deletionModal.confirmSlug}
+                    onChange={(e) =>
+                      setDeletionModal((p) => (p ? { ...p, confirmSlug: e.target.value } : null))
+                    }
+                    placeholder={deletionModal.inventory.slug}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-[#1E3A5F] bg-transparent font-mono text-xs"
+                  />
+                </div>
+
+                <div className="flex justify-end gap-2 pt-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={deletionModal.executing}
+                    onClick={() => setDeletionModal(null)}
+                  >
+                    إلغاء
+                  </Button>
+                  <Button
+                    size="sm"
+                    disabled={
+                      deletionModal.executing ||
+                      !deletionModal.backupVerified ||
+                      !deletionModal.retentionAck ||
+                      deletionModal.confirmSlug.trim().toLowerCase() !== deletionModal.inventory.slug
+                    }
+                    onClick={executeAuditedClinicDeletion}
+                    className="bg-red-600 hover:bg-red-700 text-white"
+                  >
+                    {deletionModal.executing ? 'جاري التنفيذ والتحقق...' : 'تنفيذ الحذف الكامل'}
+                  </Button>
+                </div>
+              </div>
+            )}
+
+            {deletionModal.jobResult?.verified && (
+              <div className="space-y-3 text-xs">
+                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 font-bold">
+                  تم الحذف الكامل والتحقق من بقاء 0 سجلات نشطة. تم حفظ سجل التدقيق القانوني.
+                </div>
+                <div className="flex justify-end">
+                  <Button size="sm" onClick={() => setDeletionModal(null)}>
+                    تم
+                  </Button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
       )}
 
       {/* Platform Owner Footer */}

@@ -17,8 +17,11 @@ service cloud.firestore {
     function isClinicTenant(clinicId) {
       return isAuthenticated() && (
         isPlatformOwner() ||
-        ((request.auth.token.get('clinic_id', '') == clinicId ||
-          request.auth.token.get('clinicId', '') == clinicId)
+        (exists(/databases/$(database)/documents/clinics/$(clinicId))
+          && get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('isDeleted', false) != true
+          && get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('status', '') != 'deleted'
+          && (request.auth.token.get('clinic_id', '') == clinicId ||
+              request.auth.token.get('clinicId', '') == clinicId)
           && request.auth.token.get('credentialsVersion', 0) ==
             get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('credentialsVersion', 0))
       );
@@ -30,9 +33,13 @@ service cloud.firestore {
     }
 
     function isClinicWritable(clinicId) {
-      return isClinicTenant(clinicId)
-        && exists(/databases/$(database)/documents/clinics/$(clinicId))
-        && get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('isActive', true) != false;
+      return isClinicTenant(clinicId) && (
+        isPlatformOwner() ||
+        (exists(/databases/$(database)/documents/clinics/$(clinicId))
+          && get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('isActive', true) != false
+          && get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('isDeleted', false) != true
+          && get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('status', '') != 'deleted')
+      );
     }
 
     // Platform Owner & Site Settings
@@ -66,6 +73,15 @@ service cloud.firestore {
       ]);
     }
 
+    // Tenant Directory & Deletion Governance (Platform Owner Managed)
+    match /slug_directory/{slug} {
+      allow get: if true;
+      allow list, write: if isPlatformOwner();
+    }
+    match /user_clinic_links/{linkId} { allow read, write: if isPlatformOwner(); }
+    match /deleted_clinics_audit/{clinicId} { allow read, write: if isPlatformOwner(); }
+    match /clinic_deletion_jobs/{jobId} { allow read, write: if isPlatformOwner(); }
+
     // Clinics Collection (STRICT MULTI-TENANT ISOLATION - NO PUBLIC CREDENTIAL EXPOSURE)
     match /clinics/{clinicId} {
       // Firestore does not support field-level redaction: this legacy document
@@ -76,6 +92,116 @@ service cloud.firestore {
       allow update: if isPlatformOwner() ||
         (isClinicWritable(clinicId) && hasNoOwnerOnlyClinicChanges());
       allow delete: if isPlatformOwner();
+
+      // Tenant-scoped public/catalog subcollections
+      match /branches/{id} {
+        allow read: if isPlatformOwner()
+          || (exists(/databases/$(database)/documents/clinics/$(clinicId))
+              && get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('isDeleted', false) != true
+              && get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('status', '') != 'deleted');
+        allow write: if isPlatformOwner() || isClinicWritable(clinicId);
+      }
+      match /services/{id} {
+        allow read: if isPlatformOwner()
+          || (exists(/databases/$(database)/documents/clinics/$(clinicId))
+              && get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('isDeleted', false) != true
+              && get(/databases/$(database)/documents/clinics/$(clinicId)).data.get('status', '') != 'deleted');
+        allow write: if isPlatformOwner() || isClinicWritable(clinicId);
+      }
+
+      // Tenant-scoped doctor-authored clinical subcollections
+      match /prescriptions/{id} {
+        allow read: if isPlatformOwner() || isClinicTenant(clinicId);
+        allow create, update: if isPlatformOwner() || (isClinicWritable(clinicId) && isClinicDoctor(clinicId));
+        allow delete: if isPlatformOwner();
+      }
+      match /rx_protocols/{id} {
+        allow read: if isPlatformOwner() || isClinicTenant(clinicId);
+        allow create, update: if isPlatformOwner() || (isClinicWritable(clinicId) && isClinicDoctor(clinicId));
+        allow delete: if isPlatformOwner();
+      }
+      match /prescription_suggestions/{id} {
+        allow read: if isPlatformOwner() || isClinicTenant(clinicId);
+        allow create, update: if isPlatformOwner() || (isClinicWritable(clinicId) && isClinicDoctor(clinicId));
+        allow delete: if isPlatformOwner();
+      }
+
+      // Tenant-scoped operational subcollections
+      match /appointments/{id} {
+        allow read: if isPlatformOwner() || isClinicTenant(clinicId);
+        allow create, update: if isPlatformOwner() || isClinicWritable(clinicId);
+        allow delete: if isPlatformOwner();
+      }
+      match /invoices/{id} {
+        allow read: if isPlatformOwner() || isClinicTenant(clinicId);
+        allow create, update: if isPlatformOwner() || isClinicWritable(clinicId);
+        allow delete: if isPlatformOwner();
+      }
+      match /patients/{id} {
+        allow read: if isPlatformOwner() || isClinicTenant(clinicId);
+        allow create, update: if isPlatformOwner() || isClinicWritable(clinicId);
+        allow delete: if isPlatformOwner();
+      }
+      match /expenses/{id} {
+        allow read: if isPlatformOwner() || isClinicTenant(clinicId);
+        allow create, update: if isPlatformOwner() || isClinicWritable(clinicId);
+        allow delete: if isPlatformOwner();
+      }
+      match /inventory_items/{id} {
+        allow read: if isPlatformOwner() || isClinicTenant(clinicId);
+        allow create, update: if isPlatformOwner() || isClinicWritable(clinicId);
+        allow delete: if isPlatformOwner();
+      }
+      match /inventory_movements/{id} {
+        allow read: if isPlatformOwner() || isClinicTenant(clinicId);
+        allow create, update: if isPlatformOwner() || isClinicWritable(clinicId);
+        allow delete: if isPlatformOwner();
+      }
+      match /purchases/{id} {
+        allow read: if isPlatformOwner() || isClinicTenant(clinicId);
+        allow create, update: if isPlatformOwner() || isClinicWritable(clinicId);
+        allow delete: if isPlatformOwner();
+      }
+      match /suppliers/{id} {
+        allow read: if isPlatformOwner() || isClinicTenant(clinicId);
+        allow create, update: if isPlatformOwner() || isClinicWritable(clinicId);
+        allow delete: if isPlatformOwner();
+      }
+      match /lab_tests/{id} {
+        allow read: if isPlatformOwner() || isClinicTenant(clinicId);
+        allow create, update: if isPlatformOwner() || isClinicWritable(clinicId);
+        allow delete: if isPlatformOwner();
+      }
+      match /lab_orders/{id} {
+        allow read: if isPlatformOwner() || isClinicTenant(clinicId);
+        allow create, update: if isPlatformOwner() || isClinicWritable(clinicId);
+        allow delete: if isPlatformOwner();
+      }
+      match /lab_results/{id} {
+        allow read: if isPlatformOwner() || isClinicTenant(clinicId);
+        allow create, update: if isPlatformOwner() || isClinicWritable(clinicId);
+        allow delete: if isPlatformOwner();
+      }
+      match /notifications/{id} {
+        allow read: if isPlatformOwner() || isClinicTenant(clinicId);
+        allow create, update: if isPlatformOwner() || isClinicWritable(clinicId);
+        allow delete: if isPlatformOwner();
+      }
+      match /push_subscriptions/{id} {
+        allow read: if isPlatformOwner() || isClinicTenant(clinicId);
+        allow create, update: if isPlatformOwner() || isClinicWritable(clinicId);
+        allow delete: if isPlatformOwner();
+      }
+      match /whatsapp_jobs/{id} {
+        allow read: if isPlatformOwner() || isClinicTenant(clinicId);
+        allow create, update: if isPlatformOwner() || isClinicWritable(clinicId);
+        allow delete: if isPlatformOwner();
+      }
+      match /daily_counters/{id} {
+        allow read: if isPlatformOwner() || isClinicTenant(clinicId);
+        allow create, update: if isPlatformOwner() || isClinicWritable(clinicId);
+        allow delete: if isPlatformOwner();
+      }
     }
 
     // Branches Collection (فروع العيادة)

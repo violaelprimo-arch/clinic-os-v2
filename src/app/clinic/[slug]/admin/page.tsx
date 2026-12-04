@@ -7,6 +7,7 @@ import { ClinicLoading } from '@/components/clinic/ClinicLoading'
 import { Button } from '@/components/ui/button'
 import { Building2, AlertCircle, RefreshCw, Home, LogIn } from 'lucide-react'
 import Link from 'next/link'
+import { loadClinicProfile } from '@/lib/clinic-profile-client'
 
 export default function AdminPage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = use(params)
@@ -28,20 +29,17 @@ export default function AdminPage({ params }: { params: Promise<{ slug: string }
     // contain credential hashes and are deliberately blocked from client SDK.
     const load = async () => {
       try {
-        const response = await fetch(`/api/clinic/${encodeURIComponent(slug)}/staff-profile`, {
-          credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
-        })
-        const data = await response.json().catch(() => ({}))
-        if (cancelled) return
-        if (response.status === 404) {
-          setNotFound(true)
-        } else if (response.ok && data.clinic) {
-          setClinic(data.clinic)
-        } else {
-          setErrorMsg(data.error || (isRtl ? 'تعذر تحميل بيانات العيادة' : 'Unable to load clinic profile'))
-        }
+        const loadedClinic = await loadClinicProfile(slug, retryKey > 0 ? { force: true } : undefined)
+        if (!cancelled) setClinic(loadedClinic)
       } catch (err) {
-        if (!cancelled) setErrorMsg(isRtl ? 'تعذر الاتصال بالخادم' : 'Server connection failed')
+        if (!cancelled) {
+          const msg = err instanceof Error ? err.message : ''
+          if (msg.includes('غير موجودة')) {
+            setNotFound(true)
+          } else {
+            setErrorMsg(msg || (isRtl ? 'تعذر تحميل بيانات العيادة' : 'Unable to load clinic profile'))
+          }
+        }
       } finally {
         if (!cancelled) setLoading(false)
       }

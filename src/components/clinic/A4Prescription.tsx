@@ -87,6 +87,9 @@ export function A4Prescription({
   const pColor = primaryColor || clinic?.primaryColor || '#061A38'
   const sColor = secondaryColor || clinic?.secondaryColor || '#087CF4'
   const isA5 = pageSize === 'a5'
+  const isCustomTemplate = templateMode === 'custom' && !!clinic?.prescriptionTemplateUrl
+  const shouldPrintBg = isCustomTemplate && printBackground
+  const showStandardChrome = showHeaderFooter && !shouldPrintBg
 
   const details = prescriptionClinicDetails(clinic)
   const doctorName = formatPrescriptionDoctorName(clinic?.doctorName, clinic?.doctorTitle || (isRtl ? 'د.' : 'Dr.'))
@@ -147,15 +150,15 @@ export function A4Prescription({
             max-height: ${isA5 ? '210mm' : '297mm'} !important;
             box-sizing: border-box !important;
             padding-top: ${
-              templateMode === 'custom'
+              shouldPrintBg
                 ? `${safeOffset}%`
-                : showHeaderFooter
+                : showStandardChrome
                 ? isA5 ? '10mm' : '14mm'
                 : '10mm'
             } !important;
             padding-left: ${isA5 ? '10mm' : '14mm'} !important;
             padding-right: ${isA5 ? '10mm' : '14mm'} !important;
-            padding-bottom: ${showHeaderFooter ? (isA5 ? '8mm' : '12mm') : '8mm'} !important;
+            padding-bottom: ${showStandardChrome ? (isA5 ? '8mm' : '12mm') : '8mm'} !important;
             max-width: none !important;
             border: none !important;
             box-shadow: none !important;
@@ -166,9 +169,9 @@ export function A4Prescription({
             break-inside: avoid !important;
             page-break-after: avoid !important;
             break-after: avoid !important;
-            ${templateMode === 'custom' && !printBackground ? 'background-image: none !important;' : ''}
+            ${!shouldPrintBg ? 'background-image: none !important;' : ''}
           }
-          ${!showHeaderFooter ? '.rx-header, .rx-footer { display: none !important; }' : ''}
+          ${!showStandardChrome ? '.rx-header, .rx-footer { display: none !important; }' : ''}
         }
       `
         }}
@@ -182,7 +185,7 @@ export function A4Prescription({
         } ${language === 'en' ? 'text-left' : 'text-right'} font-sans transition-all`}
         style={{
           minHeight: isA5 ? '792px' : '1123px',
-          ...(templateMode === 'custom' && clinic?.prescriptionTemplateUrl && printBackground
+          ...(shouldPrintBg
             ? {
                 backgroundImage: `url("${clinic.prescriptionTemplateUrl}")`,
                 backgroundSize: '100% 100%',
@@ -195,7 +198,7 @@ export function A4Prescription({
         dir={language === 'en' ? 'ltr' : 'rtl'}
       >
         {/* Luxury Vector Corner Brackets (Standard Mode) */}
-        {showHeaderFooter && templateMode === 'standard' && (
+        {showStandardChrome && (
           <>
             <svg className="absolute top-2.5 right-2.5 w-4 h-4 pointer-events-none opacity-40" viewBox="0 0 20 20" fill="none" style={{ color: sColor }}>
               <path d="M18 2h-8M18 2v8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -218,7 +221,7 @@ export function A4Prescription({
           {/* =========================================================================
               1. HEADER (Clean Medical Luxury Letterhead)
              ========================================================================= */}
-          {showHeaderFooter && (templateMode === 'standard' || !clinic?.prescriptionTemplateUrl || !printBackground) && (
+          {showStandardChrome && (
             <div className="rx-header mb-3">
               <div className="flex items-start justify-between gap-4 pb-3">
                 {/* Doctor Arabic Details */}
@@ -604,7 +607,7 @@ export function A4Prescription({
         {/* =========================================================================
             5. FOOTER & OFFICIAL DOCTOR STAMP (Vector Official Seal & Certification)
            ========================================================================= */}
-        {showHeaderFooter && (templateMode === 'standard' || !clinic?.prescriptionTemplateUrl || !printBackground) && (
+        {showStandardChrome && (
           <div className="rx-footer mt-4 pt-3 border-t-2 relative z-10" style={{ borderColor: sColor }}>
             <div className="flex items-end justify-between gap-4">
               

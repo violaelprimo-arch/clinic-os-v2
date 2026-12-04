@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { isCurrentClinicDoctor } from '@/lib/clinic-credential-policy'
 import { authenticateOwnerRequest } from '@/lib/server/owner-access'
-import { queryDocumentsByField } from '@/lib/server/firebase-rest'
+import { queryDocumentsByField, readDocument } from '@/lib/server/firebase-rest'
 
 export const dynamic = 'force-dynamic'
 
@@ -67,9 +67,19 @@ export async function GET(
       const owner = await authenticateOwnerRequest(req).catch(() => null)
       if (!owner) return NextResponse.json({ error: 'يرجى تسجيل الدخول' }, { status: 401 })
       const found = (await queryDocumentsByField('clinics', 'slug', slug))[0]
-      if (!found) return NextResponse.json({ error: 'العيادة غير موجودة' }, { status: 404 })
+      if (!found) {
+        const tombstone = await readDocument(`slug_directory/${slug.toLowerCase()}`).catch(() => null)
+        if (tombstone?.status === 'deleted') {
+          return NextResponse.json({ error: 'تم حذف هذه العيادة نهائياً' }, { status: 410 })
+        }
+        return NextResponse.json({ error: 'العيادة غير موجودة' }, { status: 404 })
+      }
       clinicId = String(found.id)
       clinic = found
+    }
+
+    if (clinic?.isDeleted === true || clinic?.status === 'deleted') {
+      return NextResponse.json({ error: 'تم حذف هذه العيادة نهائياً' }, { status: 410 })
     }
 
     return NextResponse.json(
