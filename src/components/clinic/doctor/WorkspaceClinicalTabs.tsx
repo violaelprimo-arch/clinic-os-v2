@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
 import Link from 'next/link'
 import {
@@ -127,6 +127,17 @@ export function WorkspaceClinicalTabs({
     drugsCount: 0,
     radiologyCount: 0,
   })
+
+  // Stable callback: the editor's summary effect depends on its identity.
+  // Avoid scheduling another render when the summary has not changed.
+  const handleClinicalSummarySync = useCallback((patch: Partial<typeof liveSummary>) => {
+    setLiveSummary((prev) => {
+      const next = { ...prev, ...patch }
+      return (Object.keys(next) as Array<keyof typeof next>).every((key) => next[key] === prev[key])
+        ? prev
+        : next
+    })
+  }, [])
 
   // Patient Clinical Flags & Vitals state (synced cleanly per patient selection)
   const [allergiesDraft, setAllergiesDraft] = useState('')
@@ -590,7 +601,7 @@ export function WorkspaceClinicalTabs({
             focusMode={focusMode}
             activeAppointment={selectedPatient}
             externalVitals={externalVitalsForRx}
-            onClinicalSummarySync={(patch) => setLiveSummary((prev) => ({ ...prev, ...patch }))}
+            onClinicalSummarySync={handleClinicalSummarySync}
             onDirtyChange={onDirtyChange}
             onSavedSuccess={onSavedSuccess}
             onSaveAndComplete={onSaveAndComplete}
