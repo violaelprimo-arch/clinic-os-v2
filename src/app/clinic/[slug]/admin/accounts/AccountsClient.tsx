@@ -21,6 +21,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { useClinicReadOnly } from '@/context/ClinicAccessContext'
 import { ExpensesTab } from '@/components/clinic/ExpensesTab'
 import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
+import { useSearchParams } from 'next/navigation'
 
 const InvoiceView = dynamic(
   () => import('@/components/clinic/InvoiceView').then(mod => mod.InvoiceView),
@@ -40,8 +41,11 @@ export default function AccountsClient({ slug }: { slug: string }) {
   const [fromDate, setFromDate] = useState('')
   const [toDate, setToDate] = useState('')
   const [isProcessing, setIsProcessing] = useState(false)
+  const searchParams = useSearchParams()
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceData | null>(null)
-  const [accountsSubTab, setAccountsSubTab] = useState<'revenues' | 'expenses'>('revenues')
+  const [accountsSubTab, setAccountsSubTab] = useState<'revenues' | 'expenses'>(
+    searchParams?.get('tab') === 'expenses' ? 'expenses' : 'revenues'
+  )
   const [currentPage, setCurrentPage] = useState(1)
   const itemsPerPage = 10
 

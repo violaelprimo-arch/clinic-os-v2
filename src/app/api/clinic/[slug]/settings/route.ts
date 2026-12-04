@@ -81,8 +81,20 @@ const PUBLIC_CLINIC_FIELDS = [
   'prescriptionTemplateUrl',
   'aiEnabled',
   'tvConfig',
+  'tvSettings',
   'isActive',
   'expirationDate',
+  'allowTvScreen',
+  'tvLockedByOwner',
+  'allowOnlineBooking',
+  'labEnabled',
+  'labBookingEnabled',
+  'dualTvEnabled',
+  'showPatientCodeInBooking',
+  'allowLab',
+  'allowLabBooking',
+  'allowDualTv',
+  'packagePermissions',
 ] as const
 
 function pickPublicClinicData(cDoc: Record<string, any>, clinicId: string) {

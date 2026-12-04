@@ -7,7 +7,7 @@ import {
   FileText, Users, DollarSign, Calendar, Settings, Bot,
   LogOut, Receipt, Pill, Bell, Search, ExternalLink, Menu,
   X, CheckCircle, ChevronLeft, User, Building2, Sparkles, Clock, Crown, Tv, BarChart3, UserPlus,
-  Package, FlaskConical
+  Package, FlaskConical, Wallet
 } from 'lucide-react'
 import { db, auth } from '@/lib/firebase'
 import { collection, query, where, onSnapshot, doc } from 'firebase/firestore'
@@ -288,6 +288,12 @@ export default function AdminLayout({
       icon: Receipt
     },
     {
+      id: 'expenses',
+      name: t('nav_expenses', 'المصروفات'),
+      href: `/clinic/${slug}/admin/accounts?tab=expenses`,
+      icon: Wallet
+    },
+    {
       id: 'finance',
       name: t('nav_finance', 'التقارير المالية'),
       href: `/clinic/${slug}/admin/finance`,
@@ -343,6 +349,7 @@ export default function AdminLayout({
   const isAnalyticsEnabled = useMemo(() => isClinicFeatureEnabled(clinic, 'analytics', activePackage), [clinic, activePackage])
   const isInventoryEnabled = useMemo(() => isClinicFeatureEnabled(clinic, 'inventory', activePackage) || isClinicFeatureEnabled(clinic, 'purchases', activePackage), [clinic, activePackage])
   const isLabEnabled = useMemo(() => isClinicFeatureEnabled(clinic, 'lab', activePackage), [clinic, activePackage])
+  const isExpensesEnabled = useMemo(() => isClinicFeatureEnabled(clinic, 'expenses', activePackage), [clinic, activePackage])
 
   // Route-level lock detector
   const currentLockedFeature = useMemo<FeatureKey | null>(() => {
@@ -372,7 +379,7 @@ export default function AdminLayout({
       if (!isAnalyticsEnabled) return 'analytics'
     }
     return null
-  }, [pathname, clinic, subscriptionSuspended, isFinanceEnabled, isDrugsEnabled, isPrescriptionsEnabled, isBranchesEnabled, isAiEnabled, isAnalyticsEnabled])
+  }, [pathname, clinic, subscriptionSuspended, isFinanceEnabled, isDrugsEnabled, isPrescriptionsEnabled, isBranchesEnabled, isAiEnabled, isAnalyticsEnabled, isInventoryEnabled, isLabEnabled])
 
   // Filter based on role, assistant permissions, and package feature locks
   const filteredNav = navItems.filter(item => {
@@ -381,6 +388,7 @@ export default function AdminLayout({
     if (activePackage?.hiddenTabs && Array.isArray(activePackage.hiddenTabs) && activePackage.hiddenTabs.includes(item.id)) return false
     if (item.id === 'analytics' && !isAnalyticsEnabled) return false
     if ((item.id === 'accounts' || item.id === 'finance') && !isFinanceEnabled) return false
+    if (item.id === 'expenses' && !isExpensesEnabled) return false
     if (item.id === 'drugs' && !isDrugsEnabled) return false
     if (item.id === 'inventory' && !isInventoryEnabled) return false
     if (item.id === 'lab' && !isLabEnabled) return false

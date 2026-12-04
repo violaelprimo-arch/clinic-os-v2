@@ -2,6 +2,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 
+import fs from 'node:fs'
+import path from 'node:path'
+
 import {
   calculateFinancialSummary,
   autocompleteInventoryItems,
@@ -12,7 +15,8 @@ import {
   normalizeSearchText,
 } from '../src/lib/clinic-erp.ts'
 
-import { isClinicFeatureEnabled } from '../src/lib/featurePermissions.tsx'
+import { isClinicFeatureEnabled } from '../src/lib/feature-flags.ts'
+import { imageLimitMB, MAX_IMAGE_SIZE_BYTES } from '../src/lib/profilePhoto.ts'
 
 import {
   createInMemoryErpStore,
@@ -417,4 +421,45 @@ test('7. Voice announcement text builder respects customization toggles', () => 
   assert.ok(txt.includes('أحمد علي'))
   assert.ok(txt.includes('10008'))
   assert.ok(txt.includes('المعمل'))
+})
+
+test('8. Regression: feature-flags.ts is server-safe (no "use client") and server APIs do not import client featurePermissions', () => {
+  const flagsSource = fs.readFileSync(path.resolve('src/lib/feature-flags.ts'), 'utf8')
+  assert.equal(/^['"]use client['"]/.test(flagsSource.trimStart()), false)
+
+  const serverRoutes = [
+    'src/app/api/clinic/[slug]/expenses/route.ts',
+    'src/app/api/clinic/[slug]/inventory/route.ts',
+    'src/app/api/clinic/[slug]/lab/route.ts',
+    'src/app/api/clinic/[slug]/lab/book/route.ts',
+    'src/app/api/clinic/[slug]/queue/route.ts',
+  ]
+  for (const relPath of serverRoutes) {
+    const content = fs.readFileSync(path.resolve(relPath), 'utf8')
+    assert.equal(
+      content.includes('@/lib/featurePermissions'),
+      false,
+      `${relPath} must import isClinicFeatureEnabled from @/lib/feature-flags, not client @/lib/featurePermissions`,
+    )
+  }
+})
+
+test('9. Regression BUG-005: All image upload folders enforce unified 2MB (2,097,152 bytes) limit', () => {
+  assert.equal(MAX_IMAGE_SIZE_BYTES, 2097152)
+  assert.equal(imageLimitMB('doctor_photos'), 2)
+  assert.equal(imageLimitMB('hero'), 2)
+  assert.equal(imageLimitMB('clinic_logos'), 2)
+  assert.equal(imageLimitMB('prescription_templates'), 2)
+})
+
+test('10. Regression BUG-001/002/003/004: staff-profile & public settings allowlists expose ERP & Lab feature flags', () => {
+  const staffProfileSrc = fs.readFileSync(path.resolve('src/app/api/clinic/[slug]/staff-profile/route.ts'), 'utf8')
+  for (const key of ['labEnabled', 'inventoryEnabled', 'expensesEnabled', 'purchasesEnabled', 'labBookingEnabled', 'dualTvEnabled', 'patientPrivacy']) {
+    assert.ok(staffProfileSrc.includes(`'${key}'`), `staff-profile allowlist missing ${key}`)
+  }
+
+  const publicSettingsSrc = fs.readFileSync(path.resolve('src/app/api/clinic/[slug]/settings/route.ts'), 'utf8')
+  for (const key of ['labEnabled', 'labBookingEnabled', 'dualTvEnabled', 'showPatientCodeInBooking']) {
+    assert.ok(publicSettingsSrc.includes(`'${key}'`), `public settings allowlist missing ${key}`)
+  }
 })

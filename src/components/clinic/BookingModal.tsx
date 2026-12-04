@@ -77,12 +77,19 @@ export function BookingModal({
   const showPrices = clinic?.showPrices !== false && clinic?.hidePrices !== true
   const labBookingEnabled = isClinicFeatureEnabled(clinic, 'labBooking')
   const [bookingMode, setBookingMode] = useState<'choose' | 'clinic' | 'lab'>(
-    labBookingEnabled ? 'choose' : 'clinic'
+    labBookingEnabled && !initialService ? 'choose' : 'clinic'
   )
+  const [labDate, setLabDate] = useState<string>(() => getCairoDateString())
   const [labTests, setLabTests] = useState<any[]>([])
   const [labTestsLoading, setLabTestsLoading] = useState(false)
   const [selectedLabTests, setSelectedLabTests] = useState<any[]>([])
   const [labBookingSubmitting, setLabBookingSubmitting] = useState(false)
+
+  useEffect(() => {
+    if (labBookingEnabled && !initialService) {
+      setBookingMode((prev) => (prev === 'lab' ? 'lab' : 'choose'))
+    }
+  }, [labBookingEnabled, initialService])
 
   // Step 1: Branch, 2: Service, 3: Date & Queue Estimate, 4: Patient Info, 5: Payment, 6: Review
   const [step, setStep] = useState<number>(1)
@@ -930,12 +937,12 @@ export function BookingModal({
             </div>
 
             <div>
-              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">التاريخ</label>
+              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">التاريخ (بتوقيت القاهرة)</label>
               <input
                 type="date"
-                value={selectedDate || getCairoDateString()}
+                value={labDate}
                 min={getCairoDateString()}
-                onChange={(e) => setSelectedDate(e.target.value)}
+                onChange={(e) => setLabDate(e.target.value || getCairoDateString())}
                 className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
               />
             </div>
@@ -944,15 +951,16 @@ export function BookingModal({
               type="button"
               disabled={labBookingSubmitting || !patientName.trim() || !patientPhone.trim()}
               onClick={async () => {
+                const chosenDate = labDate || getCairoDateString()
                 if (isPreview) {
                   setBookingSuccess({
                     appointmentId: 'preview-lab',
-                    patientCode: 1001,
+                    patientCode: 10001,
                     bookingType: 'lab',
                     queueNumber: 1,
                     aheadCount: 0,
                     branchName: selectedBranch?.name || 'الفرع الرئيسي',
-                    date: selectedDate || getCairoDateString(),
+                    date: chosenDate,
                     paymentMethod: 'cash',
                     serviceName: selectedLabTests.map((t) => t.name).join(' + ') || 'تحليل معملي',
                     servicePrice: selectedLabTests.reduce((s, t) => s + Number(t.price || 0), 0),
@@ -969,7 +977,7 @@ export function BookingModal({
                       patientPhone: patientPhone.trim(),
                       branchId: selectedBranch?.id || 'main',
                       branchName: selectedBranch?.name || 'الفرع الرئيسي',
-                      date: selectedDate || getCairoDateString(),
+                      date: chosenDate,
                       tests: selectedLabTests.map((t) => ({
                         testId: t.id,
                         testName: t.name,
@@ -990,7 +998,7 @@ export function BookingModal({
                     queueNumber: Number(data.labQueueNumber || 1),
                     aheadCount: 0,
                     branchName: selectedBranch?.name || 'الفرع الرئيسي',
-                    date: data.orderDate || selectedDate || getCairoDateString(),
+                    date: data.orderDate || chosenDate,
                     paymentMethod: 'cash',
                     serviceName: selectedLabTests.map((t) => t.name).join(' + ') || 'تحليل معملي',
                     servicePrice: selectedLabTests.reduce((s, t) => s + Number(t.price || 0), 0),

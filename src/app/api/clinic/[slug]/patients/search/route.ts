@@ -181,10 +181,15 @@ export async function GET(
       console.warn('patient_accounts search warning:', e)
     }
 
-    // 2.5 Query clinic_patients for permanent patientCode matching
+    const privacy = normalizePatientPrivacySettings(clinicDoc.data()?.patientPrivacy)
+    const staffRole = String(session.payload?.role || 'assistant')
+    const canSearchPhone = staffRole !== 'assistant' || privacy.showPatientPhone
+
+    // 2.5 Query clinic_patients for permanent patientCode or internal ID matching
     const codePatients = await queryDocumentsByField('clinic_patients', 'clinicId', clinicId, 300).catch(() => [])
-    const qNorm = normalizeSearchText(generalQuery || phoneInput)
-    const qDigits = (generalQuery || phoneInput).replace(/[^0-9]/g, '')
+    const rawQuery = (generalQuery || phoneInput).trim()
+    const qNorm = normalizeSearchText(rawQuery)
+    const qDigits = rawQuery.replace(/[^0-9]/g, '')
 
     for (const cp of codePatients) {
       if (cp.archived) continue
@@ -194,9 +199,10 @@ export async function GET(
 
       const matched =
         !qNorm ||
+        (rawQuery && String(cp.id) === rawQuery) ||
         (cpCode && (cpCode === qDigits || cpCode.includes(qDigits))) ||
         (qNorm && cpNameNorm.includes(qNorm)) ||
-        (qDigits.length >= 4 && cpPhoneNorm.includes(qDigits))
+        (canSearchPhone && qDigits.length >= 4 && cpPhoneNorm.includes(qDigits))
 
       if (matched) {
         const key = `${cpPhoneNorm}__${String(cp.name || '').trim().toLowerCase()}`
@@ -218,7 +224,6 @@ export async function GET(
       }
     }
 
-    const privacy = normalizePatientPrivacySettings(clinicDoc.data()?.patientPrivacy)
     const patients = Array.from(patientMap.values())
       .sort((a, b) => {
         if (a.lastVisit && b.lastVisit) {

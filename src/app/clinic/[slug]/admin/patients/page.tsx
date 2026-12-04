@@ -41,7 +41,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
   const isReadOnly = useClinicReadOnly()
   const [clinic, setClinic] = useState<any>(null)
   const [staffRole, setStaffRole] = useState<'doctor' | 'assistant'>('doctor')
-  const [patientCodeByPhone, setPatientCodeByPhone] = useState<Record<string, number>>({})
+  const [patientMetaByPhone, setPatientMetaByPhone] = useState<Record<string, { patientCode?: number; id?: string }>>({})
   const { policy: waPolicy } = useClinicWhatsAppPolicy(slug, clinic)
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -157,11 +157,16 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
           .then((r) => r.json())
           .then((res) => {
             if (Array.isArray(res?.patients)) {
-              const map: Record<string, number> = {}
+              const map: Record<string, { patientCode?: number; id?: string }> = {}
               for (const p of res.patients) {
-                if (p?.phone && p?.patientCode) map[String(p.phone)] = Number(p.patientCode)
+                if (p?.phone) {
+                  map[String(p.phone)] = {
+                    patientCode: p.patientCode ? Number(p.patientCode) : undefined,
+                    id: p.id ? String(p.id) : undefined,
+                  }
+                }
               }
-              setPatientCodeByPhone(map)
+              setPatientMetaByPhone(map)
             }
           })
           .catch(() => {})
@@ -205,7 +210,8 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
           id: d.phone,
           name: d.patientName,
           phone: d.phone,
-          patientCode: d.patientCode || patientCodeByPhone[d.phone] || null,
+          patientCode: d.patientCode || patientMetaByPhone[d.phone]?.patientCode || null,
+          patientRecordId: d.patientId || patientMetaByPhone[d.phone]?.id || null,
           age: d.age || '',
           visitsCount: 1,
           lastVisit: d.date,
@@ -919,11 +925,12 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                   const displayName = redacted.name || (patient.patientCode ? `مريض #${patient.patientCode}` : 'مريض')
                   const displayPhone = redacted.phone || 'مخفي'
                   const canOpenMedicalFile = staffRole !== 'assistant' || privacy.allowOpenMedicalFile
+                  const patientProfileIdentifier = patient.patientRecordId || patient.patientCode || patient.latestApptId || patient.phone
                   return (
                     <tr key={patient.id} className="hover:bg-secondary/40 transition-colors group">
                       {/* Name & Avatar */}
                       <td className="py-3.5 px-4">
-                        <Link href={canOpenMedicalFile ? `/clinic/${slug}/admin/patients/${encodeURIComponent(patient.phone)}` : '#'}>
+                        <Link href={canOpenMedicalFile ? `/clinic/${slug}/admin/patients/${encodeURIComponent(patientProfileIdentifier)}` : '#'}>
                           <div className="flex items-center gap-3 cursor-pointer">
                             <Avatar className="w-9 h-9 border border-primary/20 bg-primary/10 text-primary shrink-0">
                               <AvatarFallback className="font-bold text-xs bg-primary/10 text-primary">
@@ -1025,7 +1032,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                       <td className="py-3.5 px-4 text-center">
                         <div className="flex items-center justify-center gap-1.5">
                           {(staffRole !== 'assistant' || privacy.allowOpenMedicalFile) && (
-                            <Link href={`/clinic/${slug}/admin/patients/${encodeURIComponent(patient.phone)}`}>
+                            <Link href={`/clinic/${slug}/admin/patients/${encodeURIComponent(patientProfileIdentifier)}`}>
                               <Button
                                 size="sm"
                                 variant="outline"

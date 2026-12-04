@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { sameOriginMutation } from '@/lib/server/push-access'
-import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
+import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { createDocument, queryDocumentsByField, readDocument, writeDocument } from '@/lib/server/firebase-rest'
 import {
   normalizePatientPrivacySettings,
