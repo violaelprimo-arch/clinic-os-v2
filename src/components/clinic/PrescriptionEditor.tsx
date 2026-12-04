@@ -938,36 +938,56 @@ export function PrescriptionEditor({
     toast.success('تم مسح المسودة والبدء بروشتة جديدة')
   }
 
-  // 4. Automatic patient allergy & chronic disease lookup when phone is entered
+  // 4. Only read history from the authenticated clinic. A phone number is not
+  // a globally unique patient identifier across different clinic tenants.
   useEffect(() => {
-    if (!patientPhone || patientPhone.trim().length < 10) return
+    const phone = patientPhone.trim()
+    if (!clinicId || phone.length < 10) return
+    let cancelled = false
     const lookupHistory = async () => {
       try {
+        // Do not cap this safety-critical history until an authoritative,
+        // consolidated patient-allergies record is available. The composite
+        // clinic_id + phone index keeps this tenant-scoped query efficient.
         const qAppts = query(
           collection(db, 'appointments'),
-          where('phone', '==', patientPhone.trim())
+          where('clinic_id', '==', clinicId),
+          where('phone', '==', phone),
         )
         const snap = await getDocs(qAppts)
-        if (!snap.empty) {
-          for (const dDoc of snap.docs) {
-            const data = dDoc.data()
-            if (data.allergies && !patientAllergies) {
-              const allg = Array.isArray(data.allergies) ? data.allergies.join('، ') : String(data.allergies)
-              setPatientAllergies(allg)
-              toast.warning(`⚠️ تم العثور على حساسية مسجلة للمريض (${allg})`, { duration: 5000 })
-            }
-            if (data.chronicDiseases && !patientChronicDiseases) {
-              const chr = Array.isArray(data.chronicDiseases) ? data.chronicDiseases.join('، ') : String(data.chronicDiseases)
-              setPatientChronicDiseases(chr)
-            }
-            if (patientAllergies && patientChronicDiseases) break
+        if (cancelled) return
+        // Never discard older allergy records just because a newer visit
+        // contains no allergy information.
+        let allergyFound = Boolean(patientAllergies)
+        let chronicFound = Boolean(patientChronicDiseases)
+        for (const dDoc of snap.docs) {
+          const data = dDoc.data()
+          if (data.allergies && !allergyFound) {
+            const allg = Array.isArray(data.allergies) ? data.allergies.join('، ') : String(data.allergies)
+            allergyFound = true
+            setPatientAllergies(previous => previous || allg)
+            toast.warning(`⚠️ تم العثور على حساسية مسجلة للمريض (${allg})`, { duration: 5000 })
           }
+          if (data.chronicDiseases && !chronicFound) {
+            const chr = Array.isArray(data.chronicDiseases) ? data.chronicDiseases.join('، ') : String(data.chronicDiseases)
+            chronicFound = true
+            setPatientChronicDiseases(previous => previous || chr)
+          }
+          if (allergyFound && chronicFound) break
         }
-      } catch (e) {}
+      } catch {
+        if (!cancelled) {
+          // Never silently suggest a complete allergy review on query failure.
+          toast.error('تعذر مراجعة التاريخ المرضي السابق. يرجى مراجعة ملف المريض يدويًا.')
+        }
+      }
     }
-    const debouncedLookup = setTimeout(lookupHistory, 900)
-    return () => clearTimeout(debouncedLookup)
-  }, [patientPhone])
+    const debouncedLookup = window.setTimeout(() => void lookupHistory(), 900)
+    return () => {
+      cancelled = true
+      window.clearTimeout(debouncedLookup)
+    }
+  }, [clinicId, patientPhone])
 
   // Apply Protocol helper
   const handleApplyProtocol = (protocol: any) => {
