@@ -1,8 +1,8 @@
 'use client'
 import { DynamicTheme } from '@/components/DynamicTheme'
-import { use, useEffect, useState, useMemo } from 'react'
+import { use, useEffect, useState, useMemo, useRef } from 'react'
 import Link from 'next/link'
-import { usePathname } from 'next/navigation'
+import { usePathname, useRouter } from 'next/navigation'
 import {
   FileText, Users, DollarSign, Calendar, Settings, Bot,
   LogOut, Receipt, Pill, Bell, Search, ExternalLink, Menu,
@@ -26,6 +26,7 @@ import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { useLanguage } from '@/context/LanguageContext'
 import { ClinicAccessProvider } from '@/context/ClinicAccessContext'
+import { ClinicProfileProvider } from '@/context/ClinicProfileContext'
 import { useClinicWhatsAppPolicy } from '@/lib/useClinicWhatsAppPolicy'
 
 export default function AdminLayout({
@@ -38,6 +39,15 @@ export default function AdminLayout({
   const resolvedParams = use(params)
   const slug = resolvedParams.slug
   const pathname = usePathname()
+  const router = useRouter()
+  const navPrefetchTimer = useRef<number | null>(null)
+  const prefetchOnIntent = (href: string) => {
+    if (navPrefetchTimer.current) window.clearTimeout(navPrefetchTimer.current)
+    navPrefetchTimer.current = window.setTimeout(() => router.prefetch(href), 150)
+  }
+  const cancelPrefetch = () => {
+    if (navPrefetchTimer.current) window.clearTimeout(navPrefetchTimer.current)
+  }
   const { t, language, dir, isRtl } = useLanguage()
   const [role, setRole] = useState<string | null>(null)
   const [sessionVerified, setSessionVerified] = useState(false)
@@ -55,6 +65,10 @@ export default function AdminLayout({
   // Default to false so packages / upgrade buttons never flash during load if hidden by owner
   const [showPackagesInClinics, setShowPackagesInClinics] = useState<boolean>(false)
 
+  useEffect(() => () => {
+    if (navPrefetchTimer.current) window.clearTimeout(navPrefetchTimer.current)
+  }, [])
+
   useEffect(() => {
     const saved = localStorage.getItem('clinic_selected_branch') || 'all'
     setSelectedBranchId(saved)
@@ -64,6 +78,7 @@ export default function AdminLayout({
     })
 
     // Listen to unified public system/platformSettings first, fallback to platformSettings/main
+    let unsubFallbackSettings: (() => void) | null = null
     const unsubSettings = onSnapshot(
       doc(db, 'system', 'platformSettings'),
       (docSnap) => {
@@ -78,8 +93,9 @@ export default function AdminLayout({
         }
       },
       () => {
-        // Fallback listener
-        onSnapshot(doc(db, 'platformSettings', 'main'), (fallbackSnap) => {
+        // Only create one fallback listener and dispose of it on unmount.
+        if (unsubFallbackSettings) return
+        unsubFallbackSettings = onSnapshot(doc(db, 'platformSettings', 'main'), (fallbackSnap) => {
           if (fallbackSnap.exists()) {
             const data = fallbackSnap.data()
             if (typeof data.showPackagesInClinics === 'boolean') {
@@ -96,6 +112,7 @@ export default function AdminLayout({
     return () => {
       unsubPackages()
       unsubSettings()
+      unsubFallbackSettings?.()
     }
   }, [])
 
@@ -156,7 +173,14 @@ export default function AdminLayout({
         if (!res.ok || !data.authenticated || !data.firebaseCustomToken) {
           throw new Error(data.error || 'تعذر استعادة جلسة Firebase')
         }
-        await signInWithCustomToken(auth, data.firebaseCustomToken)
+        // Both calls rely on the verified httpOnly cookie, not on each other.
+        // Fetch staff-safe clinic profile while Firebase establishes its SDK identity.
+        const [, response] = await Promise.all([
+          signInWithCustomToken(auth, data.firebaseCustomToken),
+          fetch(`/api/clinic/${encodeURIComponent(slug)}/staff-profile`, {
+            cache: 'no-store', credentials: 'same-origin',
+          }),
+        ])
         if (!active) return
         setRole(data.user.role)
         localStorage.setItem('clinic_role', data.user.role)
@@ -168,9 +192,6 @@ export default function AdminLayout({
         } else {
           localStorage.removeItem('clinic_locked_branch')
         }
-        const response = await fetch(`/api/clinic/${encodeURIComponent(slug)}/staff-profile`, {
-          cache: 'no-store', credentials: 'same-origin',
-        })
         const profile = await response.json().catch(() => ({}))
         if (!response.ok || !profile.clinic) throw new Error(profile.error || 'تعذر تحميل العيادة')
         if (active) { setClinic(profile.clinic); setIsAuthenticated(true) }
@@ -443,7 +464,7 @@ export default function AdminLayout({
   const handleGlobalSearch = (e: React.FormEvent) => {
     e.preventDefault()
     if (!searchQuery.trim()) return
-    window.location.href = `/clinic/${slug}/admin/patients?search=${encodeURIComponent(searchQuery)}`
+    router.push(`/clinic/${slug}/admin/patients?search=${encodeURIComponent(searchQuery)}`)
   }
 
   if (authError) {
@@ -538,7 +559,7 @@ export default function AdminLayout({
             }
 
             return (
-              <Link key={item.href} href={item.href} target={(item as any).target} prefetch={true}>
+              <Link key={item.href} href={item.href} target={(item as any).target} prefetch={item.id === 'appointments' || item.id === 'doctor-workspace'} onMouseEnter={() => prefetchOnIntent(item.href)} onMouseLeave={cancelPrefetch} onFocus={() => router.prefetch(item.href)}>
                 <div
                   className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 cursor-pointer ${
                     isActive
@@ -669,7 +690,7 @@ export default function AdminLayout({
                 }
 
                 return (
-                  <Link key={item.href} href={item.href} target={(item as any).target} prefetch={true}>
+                  <Link key={item.href} href={item.href} target={(item as any).target} prefetch={item.id === 'appointments' || item.id === 'doctor-workspace'} onMouseEnter={() => prefetchOnIntent(item.href)} onMouseLeave={cancelPrefetch} onFocus={() => router.prefetch(item.href)}>
                     <div
                       className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all ${
                         isActive
@@ -871,9 +892,11 @@ export default function AdminLayout({
                   الاشتراك منتهي — عرض السجلات السابقة فقط، لا يُسمح بأي تعديل أو إضافة
                 </div>
               )}
-              <ClinicAccessProvider readOnly={subscriptionSuspended}>
-                {children}
-              </ClinicAccessProvider>
+              <ClinicProfileProvider clinic={clinic}>
+                <ClinicAccessProvider readOnly={subscriptionSuspended}>
+                  {children}
+                </ClinicAccessProvider>
+              </ClinicProfileProvider>
             </div>
           )}
         </main>

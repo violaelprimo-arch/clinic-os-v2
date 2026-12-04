@@ -243,7 +243,7 @@ export function A4Prescription({
                 </div>
 
                 {/* Clinic Logo & Brand Identity */}
-                <div className="text-left flex flex-col items-end shrink-0" dir="ltr">
+                <div className="text-left flex flex-col items-start shrink-0 max-w-[200px]" dir="ltr">
                   <img
                     src={safeImageUrl(clinic?.logoUrl) || '/brand/yalla-clinic/logo-light-bg.png'}
                     alt={details.clinicName || 'Yalla Clinic'}
@@ -253,7 +253,7 @@ export function A4Prescription({
                         img.src = '/brand/yalla-clinic/logo-light-bg.png'
                       }
                     }}
-                    className={`${isA5 ? 'h-8 sm:h-9' : 'h-10 sm:h-11'} w-auto max-w-[170px] object-contain mb-1`}
+                    className={`${isA5 ? 'h-10 sm:h-11' : 'h-12 sm:h-14'} w-auto max-w-[200px] object-contain mb-1`}
                   />
                   <span className={`${isA5 ? 'text-[10px]' : 'text-xs'} font-black text-slate-800 mt-0.5`} dir="rtl">
                     {details.clinicName || 'Yalla Clinic'}

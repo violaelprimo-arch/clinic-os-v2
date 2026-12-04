@@ -2,6 +2,7 @@
 import { usePrescriptionBranches } from '@/hooks/usePrescriptionBranches'
 import { prescriptionClinicDetails } from '@/lib/prescription-clinic'
 import { watchClinicProfile } from '@/lib/clinic-profile-client'
+import { useClinicProfile } from '@/context/ClinicProfileContext'
 
 import { use, useState, useEffect, useMemo, useRef } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
@@ -106,6 +107,7 @@ export function PrescriptionEditor({
 }: PrescriptionEditorProps) {
   const searchParams = useSearchParams()
   const { t, tDynamic, dir, isRtl, language } = useLanguage()
+  const sharedClinicProfile = useClinicProfile()
 
   const [savedRxId, setSavedRxId] = useState('')
   const [appointmentId, setAppointmentId] = useState(
@@ -163,6 +165,7 @@ export function PrescriptionEditor({
   const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null)
   const isFormDirtyRef = useRef(false)
   const hydratedScopeRef = useRef<string>('')
+  const [isPreviewHydrated, setIsPreviewHydrated] = useState(false)
   const prevApptSwitchKeyRef = useRef<string>('')
   const submittedLabSignaturesRef = useRef<Set<string>>(new Set())
 
@@ -396,8 +399,8 @@ export function PrescriptionEditor({
 
   const [drugSearch, setDrugSearch] = useState('')
   const [favoriteDrugs, setFavoriteDrugs] = useState<string[]>([])
-  const [clinicId, setClinicId] = useState<string | null>(null)
-  const [clinic, setClinic] = useState<any>(null)
+  const [clinicId, setClinicId] = useState<string | null>(() => sharedClinicProfile?.clinic?.id || null)
+  const [clinic, setClinic] = useState<any>(() => sharedClinicProfile?.clinic || null)
   const branches = usePrescriptionBranches(slug)
   const rxClinic = { ...clinic, ...prescriptionClinicDetails(clinic, branches ?? clinic?.branches, selectedBranchId || clinic?.branchId, selectedBranchName || clinic?.branchName) }
 
@@ -494,37 +497,43 @@ export function PrescriptionEditor({
   const currentScale =
     zoomMode === 'fit' ? fitWidthScale : zoomMode === 'fit-page' ? fitPageScale : manualScale
 
+  // The admin layout already fetched the staff-safe clinic profile. Reuse it
+  // rather than fetching the same document again when opening prescriptions.
   useEffect(() => {
-    const unsubClinic = watchClinicProfile(slug, async (data) => {
-          setClinic(data)
-          setClinicId(data.id)
-          if (data.hiddenProtocolIds && Array.isArray(data.hiddenProtocolIds)) {
-            setHiddenBuiltinIds(data.hiddenProtocolIds)
-          }
-          if (data.primaryColor) setPrimaryColor(data.primaryColor)
-          if (data.secondaryColor) setSecondaryColor(data.secondaryColor)
-          if (data.favorite_drugs && Array.isArray(data.favorite_drugs)) {
-            setFavoriteDrugs(data.favorite_drugs)
-          } else if (data.favoriteDrugs && Array.isArray(data.favoriteDrugs)) {
-            setFavoriteDrugs(data.favoriteDrugs)
-          }
+    const applyProfile = (data: Record<string, any>) => {
+      setClinic((previous: any) => previous === data ? previous : data)
+      setClinicId(String(data.id))
+      if (Array.isArray(data.hiddenProtocolIds)) setHiddenBuiltinIds(data.hiddenProtocolIds)
+      if (data.primaryColor) setPrimaryColor(data.primaryColor)
+      if (data.secondaryColor) setSecondaryColor(data.secondaryColor)
+      if (Array.isArray(data.favorite_drugs)) setFavoriteDrugs(data.favorite_drugs)
+      else if (Array.isArray(data.favoriteDrugs)) setFavoriteDrugs(data.favoriteDrugs)
+    }
 
-          // Fetch today's patients for quick select
-          try {
-            const todayQ = query(
-              collection(db, 'appointments'),
-              where('clinic_id', '==', data.id),
-              where('date', '==', dateStr)
-            )
-            const todaySnap = await getDocs(todayQ)
-            setTodayPatients(todaySnap.docs.map(d => ({ id: d.id, ...d.data() })))
-          } catch (e) {
-            console.error(e)
-          }
-    }, console.error)
+    if (sharedClinicProfile?.clinic?.id) {
+      applyProfile(sharedClinicProfile.clinic)
+      return
+    }
 
-    return () => unsubClinic()
-  }, [slug, dateStr])
+    // Preserve standalone editor behavior outside an admin layout.
+    return watchClinicProfile(slug, applyProfile, console.error)
+  }, [slug, sharedClinicProfile?.clinic])
+
+  // Load today's appointments only on clinic/date changes, not on every
+  // periodic clinic-profile refresh. Avoid updating state after unmount.
+  useEffect(() => {
+    if (!clinicId) return
+    let cancelled = false
+    const todayQ = query(
+      collection(db, 'appointments'),
+      where('clinic_id', '==', clinicId),
+      where('date', '==', dateStr),
+    )
+    void getDocs(todayQ).then((snapshot) => {
+      if (!cancelled) setTodayPatients(snapshot.docs.map(d => ({ id: d.id, ...d.data() })))
+    }).catch(console.error)
+    return () => { cancelled = true }
+  }, [clinicId, dateStr])
 
   const [activeBranchId, setActiveBranchId] = useState<string>(() => {
     if (typeof window !== 'undefined') {
@@ -630,6 +639,7 @@ export function PrescriptionEditor({
 
     stopGlobalVoiceDictation()
     hydratedScopeRef.current = ''
+    setIsPreviewHydrated(false)
     let cancelled = false
     Promise.resolve().then(() => {
       if (cancelled) return
@@ -754,6 +764,7 @@ export function PrescriptionEditor({
       .then((data) => {
         if (cancelled) return
         hydratedScopeRef.current = currentScopeKey
+        setIsPreviewHydrated(true)
         const draft = data?.draft
         if (draft && typeof draft === 'object' && hasMeaningfulPrescriptionDraftContent(draft)) {
           if (draft.patientName && !patientName) setPatientName(String(draft.patientName))
@@ -776,7 +787,7 @@ export function PrescriptionEditor({
           setDraftSavedAt(data?.updatedAt || null)
         }
       })
-      .catch(() => {})
+      .catch(() => { if (!cancelled) setIsPreviewHydrated(true) })
 
     return () => {
       cancelled = true
@@ -2909,7 +2920,7 @@ export function PrescriptionEditor({
                 }}
               >
                 <div ref={sheetRef} className="bg-white">
-                  <A4Prescription
+                  {clinic && isPreviewHydrated ? <A4Prescription
                     clinic={rxClinic}
                     patientName={patientName || t('patient_name', 'اسم المريض')}
                     age={age ? String(age) : ''}
@@ -2937,7 +2948,7 @@ export function PrescriptionEditor({
                     pageSize={pageSize}
                     showHeaderFooter={showHeaderFooter}
                     printBackground={printBackground}
-                  />
+                  /> : <div className="flex min-h-[450px] items-center justify-center bg-white text-slate-500 text-sm" role="status">جارٍ تجهيز قالب الروشتة الحقيقي...</div>}
                 </div>
               </div>
             </div>
