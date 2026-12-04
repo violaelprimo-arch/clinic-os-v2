@@ -34,8 +34,18 @@ binding = "ASSETS"
 [placement]
 mode = "smart"
 
+# Sample only a small fraction to contain observability costs and overhead.
+# No patient identifiers or prescription bodies should enter application logs.
 [observability]
 enabled = true
+
+[observability.logs]
+enabled = true
+head_sampling_rate = 0.01
+
+[observability.traces]
+enabled = true
+head_sampling_rate = 0.01
 
 [vars]
 WPSENDER_LIVE_ENABLED = "false"
