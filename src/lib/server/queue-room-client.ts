@@ -69,27 +69,41 @@ async function invokeRoomRpc<T>(
   }
 }
 
+const SLUG_CACHE_TTL_MS = 30_000
+const META_CACHE_TTL_MS = 5_000
+const isolateSlugCache = new Map<string, { clinicId: string; expiresAt: number }>()
+const isolateMetaCache = new Map<string, { clinic: Record<string, any>; expiresAt: number }>()
+
 export async function resolveClinicSlugFromRoom(slug: string): Promise<string | null> {
+  const cached = isolateSlugCache.get(slug)
+  if (cached && cached.expiresAt > Date.now()) return cached.clinicId
   const stub = await getStubByRoomName(REGISTRY_ROOM_NAME)
   if (!stub) return null
   try {
+    let clinicId: string | null = null
     if (typeof stub.resolveClinicSlug === 'function') {
-      return await stub.resolveClinicSlug(slug)
+      clinicId = await stub.resolveClinicSlug(slug)
+    } else {
+      const res = await stub.fetch('https://queue-room.internal/rpc', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'resolveClinicSlug', params: { slug } }),
+      })
+      if (!res.ok) return null
+      const data = (await res.json()) as { clinicId?: string | null }
+      clinicId = data.clinicId || null
     }
-    const res = await stub.fetch('https://queue-room.internal/rpc', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'resolveClinicSlug', params: { slug } }),
-    })
-    if (!res.ok) return null
-    const data = (await res.json()) as { clinicId?: string | null }
-    return data.clinicId || null
+    if (clinicId) {
+      isolateSlugCache.set(slug, { clinicId, expiresAt: Date.now() + SLUG_CACHE_TTL_MS })
+    }
+    return clinicId
   } catch {
     return null
   }
 }
 
 export async function setClinicSlugInRoom(slug: string, clinicId: string): Promise<void> {
+  isolateSlugCache.set(slug, { clinicId, expiresAt: Date.now() + SLUG_CACHE_TTL_MS })
   const stub = await getStubByRoomName(REGISTRY_ROOM_NAME)
   if (!stub) return
   try {
@@ -110,6 +124,10 @@ export async function getClinicMetaFromRoom(
   forceRefresh = false,
   maxAgeMs?: number,
 ): Promise<Record<string, any> | null> {
+  if (!forceRefresh) {
+    const cached = isolateMetaCache.get(clinicId)
+    if (cached && cached.expiresAt > Date.now()) return cached.clinic
+  }
   const result = await invokeRoomRpc<Record<string, any> | { clinic?: Record<string, any> | null } | null>(
     `clinic:${clinicId}`,
     'getClinicMeta',
@@ -120,10 +138,13 @@ export async function getClinicMetaFromRoom(
     },
   )
   if (!result) return null
-  if ('clinic' in result && Object.keys(result).length === 1) {
-    return result.clinic || null
+  const clinic = 'clinic' in result && Object.keys(result).length === 1
+    ? (result.clinic || null)
+    : (result as Record<string, any>)
+  if (clinic) {
+    isolateMetaCache.set(clinicId, { clinic, expiresAt: Date.now() + META_CACHE_TTL_MS })
   }
-  return result as Record<string, any>
+  return clinic
 }
 
 export async function getOrHydrateDayFromRoom(
@@ -183,6 +204,10 @@ export async function updateClinicMetaInRoom(params: {
   clinic: Record<string, any>
   notifyChanged?: boolean
 }): Promise<{ ok: boolean; closedRevokedCount: number } | null> {
+  isolateMetaCache.delete(params.clinicId)
+  if (typeof params.clinic?.slug === 'string') {
+    isolateSlugCache.delete(params.clinic.slug)
+  }
   return invokeRoomRpc<{ ok: boolean; closedRevokedCount: number }>(
     `clinic:${params.clinicId}`,
     'updateClinicMeta',

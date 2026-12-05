@@ -10,7 +10,7 @@ import {
   Package, FlaskConical, Stethoscope
 } from 'lucide-react'
 import { db, auth } from '@/lib/firebase'
-import { collection, query, where, onSnapshot, doc } from 'firebase/firestore'
+import { collection, doc, getDoc, getDocs } from 'firebase/firestore'
 import { signOut, signInWithCustomToken } from 'firebase/auth'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
 import { ClinicLoading } from '@/components/clinic/ClinicLoading'
@@ -60,43 +60,37 @@ export default function AdminLayout({
     const saved = localStorage.getItem('clinic_selected_branch') || 'all'
     setSelectedBranchId(saved)
 
-    const unsubPackages = onSnapshot(collection(db, 'packages'), (snap) => {
-      setPackages(snap.docs.map(d => ({ id: d.id, ...d.data() })))
-    })
+    let active = true
+    const loadPlatformMeta = async () => {
+      try {
+        const [pkgSnap, sysSnap] = await Promise.all([
+          getDocs(collection(db, 'packages')),
+          getDoc(doc(db, 'system', 'platformSettings')).catch(() => null),
+        ])
+        if (!active) return
+        setPackages(pkgSnap.docs.map(d => ({ id: d.id, ...d.data() })))
 
-    // Listen to unified public system/platformSettings first, fallback to platformSettings/main
-    const unsubSettings = onSnapshot(
-      doc(db, 'system', 'platformSettings'),
-      (docSnap) => {
-        if (docSnap.exists()) {
-          const data = docSnap.data()
-          if (typeof data.showPackagesInClinics === 'boolean') {
+        const applySettings = (data: Record<string, any> | undefined) => {
+          if (data && typeof data.showPackagesInClinics === 'boolean') {
             setShowPackagesInClinics(data.showPackagesInClinics)
-            if (!data.showPackagesInClinics) {
-              setShowUpgradeModal(false)
-            }
+            if (!data.showPackagesInClinics) setShowUpgradeModal(false)
           }
         }
-      },
-      () => {
-        // Fallback listener
-        onSnapshot(doc(db, 'platformSettings', 'main'), (fallbackSnap) => {
-          if (fallbackSnap.exists()) {
-            const data = fallbackSnap.data()
-            if (typeof data.showPackagesInClinics === 'boolean') {
-              setShowPackagesInClinics(data.showPackagesInClinics)
-              if (!data.showPackagesInClinics) {
-                setShowUpgradeModal(false)
-              }
-            }
-          }
-        }, () => {})
-      }
-    )
 
+        if (sysSnap?.exists()) {
+          applySettings(sysSnap.data())
+        } else {
+          const fallbackSnap = await getDoc(doc(db, 'platformSettings', 'main')).catch(() => null)
+          if (active && fallbackSnap?.exists()) {
+            applySettings(fallbackSnap.data())
+          }
+        }
+      } catch {}
+    }
+
+    void loadPlatformMeta()
     return () => {
-      unsubPackages()
-      unsubSettings()
+      active = false
     }
   }, [])
 
@@ -718,9 +712,9 @@ export default function AdminLayout({
           3. MAIN WORKSPACE AREA & TOPBAR
          ========================================================================= */}
       <div className="flex-1 flex flex-col h-screen overflow-hidden print:h-auto print:overflow-visible print:block relative">
-        {/* Subtle Ambient Background Orbs for Clean SaaS Depth */}
-        <div className="fixed top-10 right-60 w-96 h-96 bg-primary/5 dark:bg-primary/10 rounded-full blur-[100px] pointer-events-none z-0 transform-gpu will-change-transform" />
-        <div className="fixed bottom-10 left-20 w-96 h-96 bg-sky-500/5 dark:bg-sky-500/10 rounded-full blur-[120px] pointer-events-none z-0 transform-gpu will-change-transform" />
+        {/* Subtle Ambient Background Orbs for Clean SaaS Depth (desktop only to prevent mobile blur repaint lag) */}
+        <div className="hidden md:block fixed top-10 right-60 w-96 h-96 bg-primary/5 dark:bg-primary/10 rounded-full blur-[100px] pointer-events-none z-0 transform-gpu will-change-transform" />
+        <div className="hidden md:block fixed bottom-10 left-20 w-96 h-96 bg-sky-500/5 dark:bg-sky-500/10 rounded-full blur-[120px] pointer-events-none z-0 transform-gpu will-change-transform" />
 
         {/* Sticky Topbar */}
         <header className="h-16 bg-card/80 backdrop-blur-md border-b border-border/80 px-4 md:px-8 flex items-center justify-between gap-4 z-20 shrink-0 print:hidden transition-colors duration-200">

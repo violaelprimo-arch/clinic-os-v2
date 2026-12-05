@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import Link from 'next/link'
 import { db } from '@/lib/firebase'
-import { collection, query, where, getDocs, addDoc, onSnapshot, doc, deleteDoc, updateDoc } from 'firebase/firestore'
+import { collection, query, where, getDocs, addDoc, onSnapshot, doc, deleteDoc, updateDoc, limit } from 'firebase/firestore'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
@@ -171,7 +171,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
           })
           .catch(() => {})
 
-        const apptQ = query(collection(db, 'appointments'), where('clinic_id', '==', cData.id))
+        const apptQ = query(collection(db, 'appointments'), where('clinic_id', '==', cData.id), limit(500))
         unsubAppts = onSnapshot(apptQ, (apptSnap) => {
           const list = apptSnap.docs.map(doc => doc.data())
           setRawAppointments(list)

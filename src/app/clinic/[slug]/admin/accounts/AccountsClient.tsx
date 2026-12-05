@@ -14,7 +14,7 @@ import {
   ChevronLeft, ChevronRight
 } from 'lucide-react'
 import { db } from '@/lib/firebase'
-import { collection, query, where, onSnapshot } from 'firebase/firestore'
+import { collection, query, where, onSnapshot, limit } from 'firebase/firestore'
 import { toast } from 'sonner'
 import type { InvoiceData } from '@/components/clinic/InvoiceView'
 import { formatCairo12Hour } from '@/lib/queue-calculator'
@@ -175,7 +175,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
 
         if (apiRes.status === 403 && cData?.id) {
           // Clinic without unified finance module: read full un-capped collection directly
-          const apptQ = query(collection(db, 'appointments'), where('clinic_id', '==', cData.id))
+          const apptQ = query(collection(db, 'appointments'), where('clinic_id', '==', cData.id), limit(500))
           unsubscribe = onSnapshot(
             apptQ,
             (snapshot) => {

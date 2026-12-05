@@ -232,8 +232,9 @@ async function fetchAndMergeDrugs(): Promise<EgyptianDrug[]> {
   const result = Array.from(drugMap.values())
   cachedDrugs = result
 
-  // Save to localStorage for instant reload on next visit
-  if (typeof window !== 'undefined') {
+  // Avoid blocking the main thread with 12MB+ synchronous JSON.stringify into localStorage
+  // (browser HTTP cache already caches /data/egyptian-drugs-compact.json).
+  if (typeof window !== 'undefined' && result.length <= 2000) {
     try {
       localStorage.setItem(CACHE_STORAGE_KEY, JSON.stringify(result))
       localStorage.setItem(CACHE_TIMESTAMP_KEY, Date.now().toString())

@@ -188,10 +188,17 @@ export async function GET(
     // Unauthenticated public request: Return strictly minimized allowlist data
     const publicClinic = pickPublicClinicData(cDoc, clinicId)
 
-    return NextResponse.json({
-      success: true,
-      clinic: publicClinic
-    })
+    return NextResponse.json(
+      {
+        success: true,
+        clinic: publicClinic,
+      },
+      {
+        headers: {
+          'Cache-Control': 'public, max-age=10, s-maxage=30, stale-while-revalidate=60',
+        },
+      },
+    )
   } catch (err: any) {
     console.error('Error in settings GET:', err)
     const isQuota = isFirestoreQuotaError(err)

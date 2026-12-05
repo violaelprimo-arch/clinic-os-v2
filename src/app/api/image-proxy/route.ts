@@ -20,6 +20,7 @@ export async function GET(req: NextRequest) {
     }
 
     const res = await fetch(targetUrl, {
+      signal: AbortSignal.timeout(8000),
       headers: {
         'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ClinicOS/2.0'
       }
@@ -36,7 +37,7 @@ export async function GET(req: NextRequest) {
       headers: {
         'Content-Type': contentType,
         'Access-Control-Allow-Origin': '*',
-        'Cache-Control': 'public, max-age=86400, s-maxage=86400'
+        'Cache-Control': 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400'
       }
     })
   } catch (err: any) {
