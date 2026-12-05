@@ -30,6 +30,7 @@ import {
   TEMPLATE_CATALOG,
   TEMPLATE_VARIABLE_DEFS,
   TEMPLATE_ALLOWED_TOKENS_PER_KEY,
+  PRIMARY_TEMPLATE_KEYS,
   WHATSAPP_TEMPLATE_KEYS,
   renderClinicMessage,
   resolveSampleContextForKey,
@@ -155,8 +156,8 @@ export default function ClinicWhatsAppSettingsPage({
   }, [slug])
 
   const visibleTemplateKeys = useMemo(() => {
-    if (!policy) return WHATSAPP_TEMPLATE_KEYS
-    return WHATSAPP_TEMPLATE_KEYS.filter((k) => {
+    if (!policy) return PRIMARY_TEMPLATE_KEYS
+    return PRIMARY_TEMPLATE_KEYS.filter((k) => {
       const pk = templateKeyToPolicyKey(k)
       return policy.features[pk]?.visible !== false
     })
@@ -172,7 +173,7 @@ export default function ClinicWhatsAppSettingsPage({
   const activeText = templates[currentKey] ?? messageDefaults[currentKey]
   const validation = useMemo(() => validateTemplateText(activeText), [activeText])
   const hasUnsavedChanges = useMemo(
-    () => WHATSAPP_TEMPLATE_KEYS.some((k) => templates[k] !== savedTemplates[k]),
+    () => PRIMARY_TEMPLATE_KEYS.some((k) => templates[k] !== savedTemplates[k]),
     [templates, savedTemplates],
   )
 
