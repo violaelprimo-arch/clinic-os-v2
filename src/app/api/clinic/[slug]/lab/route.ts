@@ -22,6 +22,7 @@ import {
   getCairoTimestampParts,
   transitionLabOrderServer,
 } from '@/lib/server/erp-store'
+import { updateClinicMetaInRoom } from '@/lib/server/queue-room-client'
 
 export const dynamic = 'force-dynamic'
 
@@ -210,6 +211,11 @@ export async function POST(
         updatedOrder = res.order
       }
       await writeDocument(`clinic_lab_orders/${orderId}`, { calledAt, updatedAt: calledAt }, true)
+      await updateClinicMetaInRoom({
+        clinicId: staff.clinicId,
+        clinic: staff.clinic,
+        notifyChanged: true,
+      }).catch(() => null)
       return NextResponse.json(
         { success: true, order: { ...updatedOrder, calledAt, updatedAt: calledAt } },
         { headers: noStore },

@@ -346,9 +346,25 @@ export async function GET(
     let labQueue: any = null
     if (tvOnly && clinicData && (isClinicFeatureEnabled(clinicData, 'dualTvScreen') || isClinicFeatureEnabled(clinicData, 'lab') || isClinicFeatureEnabled(clinicData, 'labBooking'))) {
       const labOrders = await queryAllDocumentsByField('clinic_lab_orders', 'clinicId', clinicId)
+      const mainBranchObj = Array.isArray(clinicData?.branches)
+        ? clinicData.branches.find((b: any) => b?.isMain) || clinicData.branches[0]
+        : null
+      const mainBranchId = mainBranchObj?.id ? String(mainBranchObj.id) : ''
+      const isMainFilter = Boolean(branchId && (branchId === 'main' || (mainBranchId && branchId === mainBranchId)))
+
       const todayLabOrders = labOrders
-        .filter((o: any) => o && o.orderDate === todayStr && o.status !== 'cancelled' && o.status !== 'approved' && o.status !== 'delivered')
-        .filter((o: any) => !branchId || branchId === 'all' || o.branchId === branchId)
+        .filter((o: any) => {
+          if (!o) return false
+          const oDate = o.orderDate || (typeof o.createdAt === 'string' ? o.createdAt.slice(0, 10) : '')
+          return oDate === todayStr && o.status !== 'cancelled' && o.status !== 'approved' && o.status !== 'delivered'
+        })
+        .filter((o: any) => {
+          if (!branchId || branchId === 'all') return true
+          const oBranch = String(o.branchId || '')
+          if (oBranch === branchId) return true
+          if (isMainFilter && (!oBranch || oBranch === 'main' || (mainBranchId && oBranch === mainBranchId))) return true
+          return false
+        })
         .sort((a: any, b: any) => Number(a.labQueueNumber || 9999) - Number(b.labQueueNumber || 9999))
       const currentLab =
         todayLabOrders.find(

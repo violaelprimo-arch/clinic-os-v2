@@ -682,9 +682,12 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
 
     const scheduleNext = () => {
       clearScheduled()
-      if (cancelled || wsConnected) return
+      if (cancelled) return
       if (document.visibilityState !== 'visible') return
-      const delayMs = retryingQueue ? 30000 : 4000
+      // Even when WebSocket is connected for clinic appointments, keep a light
+      // 5s poll so independent labQueue updates (which are not in QueueRoomDO)
+      // stay synchronized on the Dual TV screen.
+      const delayMs = retryingQueue ? 30000 : wsConnected ? 5000 : 4000
       scheduledTimer = window.setTimeout(() => void pollTvApi(false), delayMs)
     }
 
@@ -739,31 +742,33 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
       }
       setTotalWaitingCount(typeof data.totalWaiting === 'number' ? data.totalWaiting : null)
       setAppointments(list)
-      if (data.labQueue) {
-        setLabQueue(data.labQueue)
-        const currentLab = data.labQueue.currentLabOrder
-        if (currentLab) {
-          const labKey = `${currentLab.id}_${currentLab.calledAt || currentLab.labQueueNumber}`
-          if (isFirstLabLoadRef.current) {
-            isFirstLabLoadRef.current = false
-            lastLabCallKeyRef.current = labKey
-          } else if (lastLabCallKeyRef.current !== labKey) {
-            lastLabCallKeyRef.current = labKey
-            if (isAudioEnabled) {
-              triggerPatientVoiceCall(
-                currentLab.labQueueNumber,
-                currentLab.patientName,
-                undefined,
-                undefined,
-                { patientCode: currentLab.patientCode, destination: 'lab' }
-              )
+      if (data.labQueue !== undefined) {
+        if (data.labQueue) {
+          setLabQueue(data.labQueue)
+          const currentLab = data.labQueue.currentLabOrder
+          if (currentLab) {
+            const labKey = `${currentLab.id}_${currentLab.calledAt || currentLab.labQueueNumber}`
+            if (isFirstLabLoadRef.current) {
+              isFirstLabLoadRef.current = false
+              lastLabCallKeyRef.current = labKey
+            } else if (lastLabCallKeyRef.current !== labKey) {
+              lastLabCallKeyRef.current = labKey
+              if (isAudioEnabled) {
+                triggerPatientVoiceCall(
+                  currentLab.labQueueNumber,
+                  currentLab.patientName,
+                  undefined,
+                  undefined,
+                  { patientCode: currentLab.patientCode, destination: 'lab' }
+                )
+              }
             }
+          } else {
+            isFirstLabLoadRef.current = false
           }
         } else {
-          isFirstLabLoadRef.current = false
+          setLabQueue(null)
         }
-      } else {
-        setLabQueue(null)
       }
     }
 
