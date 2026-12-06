@@ -26,6 +26,7 @@ import {
   resetEdgeRateLimitsForTesting,
   withCircuitBreaker,
 } from '../src/lib/server/edge-resilience.ts'
+import { containsArabic, translateArabicToEnglish } from '../src/lib/arabic-to-english.ts'
 
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date())
 
@@ -252,4 +253,18 @@ test('6. Edge rate limiter and circuit breaker protect public APIs', async () =>
     () => withCircuitBreaker({ service: 'test_svc', failureThreshold: 2, cooldownMs: 5000 }, async () => 'ok'),
     /CIRCUIT_OPEN:test_svc/,
   )
+})
+
+test('7. translateArabicToEnglish leaves zero Arabic characters in English mode', () => {
+  const samples = [
+    'لوحة الاستقبال • الفرع الرئيسي',
+    'د. أحمد السعيد • 150 ج.م',
+    'إعدادات شاشة النداء',
+    'معمل التحاليل الطبية - دور #١٢',
+  ]
+  for (const s of samples) {
+    const en = translateArabicToEnglish(s)
+    assert.equal(containsArabic(en), false, `Expected no Arabic chars in: ${en}`)
+    assert.ok(en.length > 0)
+  }
 })

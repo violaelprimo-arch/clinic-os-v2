@@ -327,7 +327,7 @@ export default function AdminLayout({
       isAction: true,
       onClick: () => setShowUpgradeModal(true)
     }] : []),
-    ...(role === 'doctor' && waPolicy.sectionVisible ? [{ id:'whatsapp', name:'رسائل واتساب', href:`/clinic/${slug}/admin/whatsapp`, icon:Settings }] : []),
+    ...(role === 'doctor' && waPolicy.sectionVisible ? [{ id:'whatsapp', name: t('nav_whatsapp', 'رسائل واتساب'), href:`/clinic/${slug}/admin/whatsapp`, icon:Settings }] : []),
     {
       id: 'settings',
       name: t('nav_settings', 'الإعدادات'),

@@ -1,6 +1,8 @@
 'use client'
 
 import React, { createContext, useContext, useEffect, useState } from 'react'
+import { containsArabic, translateArabicToEnglish } from '@/lib/arabic-to-english'
+import { GlobalCountUpAndLangBridge } from '@/components/common/AnimatedNumber'
 
 export type Language = 'ar' | 'en'
 
@@ -1575,6 +1577,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     if (langDict && langDict[str]) {
       return langDict[str]
     }
+    if (language === 'en' && containsArabic(str)) {
+      return translateArabicToEnglish(str)
+    }
     return str
   }
 
@@ -1595,6 +1600,12 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       return dyn[fallback]
     }
 
+    // In English mode, never return raw Arabic fallback — auto-translate/transliterate it
+    if (language === 'en') {
+      const candidate = fallback || translations.ar?.[key] || key
+      return containsArabic(candidate) ? translateArabicToEnglish(candidate) : candidate
+    }
+
     // Fallback to Arabic dict if key missing in English
     if (translations.ar && translations.ar[key]) {
       return translations.ar[key]
@@ -1608,6 +1619,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <LanguageContext.Provider value={{ language, dir, isRtl, setLanguage, toggleLanguage, t, tDynamic }}>
+      <GlobalCountUpAndLangBridge language={language} />
       {children}
     </LanguageContext.Provider>
   )
