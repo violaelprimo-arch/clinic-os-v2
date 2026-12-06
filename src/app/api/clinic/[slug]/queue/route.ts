@@ -344,7 +344,7 @@ export async function GET(
       clinicData?.patientPrivacy?.showPatientName === false
 
     let labQueue: any = null
-    if (tvOnly && clinicData && (isClinicFeatureEnabled(clinicData, 'dualTvScreen') || isClinicFeatureEnabled(clinicData, 'lab'))) {
+    if (tvOnly && clinicData && (isClinicFeatureEnabled(clinicData, 'dualTvScreen') || isClinicFeatureEnabled(clinicData, 'lab') || isClinicFeatureEnabled(clinicData, 'labBooking'))) {
       const labOrders = await queryAllDocumentsByField('clinic_lab_orders', 'clinicId', clinicId)
       const todayLabOrders = labOrders
         .filter((o: any) => o && o.orderDate === todayStr && o.status !== 'cancelled' && o.status !== 'approved' && o.status !== 'delivered')

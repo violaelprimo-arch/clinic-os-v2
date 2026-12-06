@@ -164,6 +164,8 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
     totalWaitingLab: number
   } | null>(null)
   const lastLabCallKeyRef = useRef<string | null>(null)
+  const isFirstLabLoadRef = useRef(true)
+  const isSettingsOpenRef = useRef(false)
   const audioQueueRef = useRef<Array<{
     turnNumber: string | number
     patientName?: string
@@ -309,9 +311,13 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
     }
   }, [slug])
 
-  // Sync settings with Firestore clinic doc if available (never overwrite newer local settings)
+  // Sync settings with Firestore clinic doc if available (never overwrite newer local settings or while modal is open)
   useEffect(() => {
-    if (!clinic?.tvSettings) return
+    isSettingsOpenRef.current = isSettingsOpen
+  }, [isSettingsOpen])
+
+  useEffect(() => {
+    if (!clinic?.tvSettings || isSettingsOpenRef.current) return
     let localUpdatedAt = 0
     if (typeof window !== 'undefined') {
       try {
@@ -323,7 +329,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
       } catch {}
     }
     const serverUpdatedAt = Number(clinic.tvSettings.updatedAt || 0)
-    if (localUpdatedAt > 0 && serverUpdatedAt < localUpdatedAt) {
+    if (localUpdatedAt > 0 && serverUpdatedAt <= localUpdatedAt) {
       return
     }
     setTvConfig(prev => ({
@@ -346,6 +352,15 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
       updatedAt: serverUpdatedAt || prev.updatedAt,
     }))
   }, [clinic?.tvSettings, slug])
+
+  // Persist local TV settings immediately whenever changed in modal so 60s polls never revert them
+  useEffect(() => {
+    if (typeof window === 'undefined' || !isSettingsOpen) return
+    try {
+      const next = { ...tvConfig, updatedAt: tvConfig.updatedAt || Date.now() }
+      localStorage.setItem(`clinic_${slug}_tv_settings`, JSON.stringify(next))
+    } catch {}
+  }, [tvConfig, isSettingsOpen, slug])
 
   // Cairo today date string - reactive across midnight Cairo time (A11 Fix)
   const [cairoTodayDate, setCairoTodayDate] = useState<string>(() => {
@@ -510,6 +525,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
       },
       {
         turnNumber: numberToArabicWords(turnNumber),
+        turnPhrase: phraseType === 'patient_number' ? 'مريض رقم' : 'دور رقم',
         patientName: allowedName || undefined,
         patientCode: options?.patientCode !== undefined ? String(options.patientCode) : undefined,
         destination: options?.destination || 'clinic',
@@ -728,7 +744,8 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
         const currentLab = data.labQueue.currentLabOrder
         if (currentLab) {
           const labKey = `${currentLab.id}_${currentLab.calledAt || currentLab.labQueueNumber}`
-          if (lastLabCallKeyRef.current === null) {
+          if (isFirstLabLoadRef.current) {
+            isFirstLabLoadRef.current = false
             lastLabCallKeyRef.current = labKey
           } else if (lastLabCallKeyRef.current !== labKey) {
             lastLabCallKeyRef.current = labKey
@@ -742,6 +759,8 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
               )
             }
           }
+        } else {
+          isFirstLabLoadRef.current = false
         }
       } else {
         setLabQueue(null)
@@ -1271,7 +1290,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
             </div>
           </motion.div>
 
-          {(isClinicFeatureEnabled(clinic, 'dualTvScreen') || isClinicFeatureEnabled(clinic, 'lab')) && labQueue && (
+          {(isClinicFeatureEnabled(clinic, 'dualTvScreen') || isClinicFeatureEnabled(clinic, 'lab') || isClinicFeatureEnabled(clinic, 'labBooking') || (labQueue && (labQueue.currentLabOrder || labQueue.totalWaitingLab > 0))) && labQueue && (
             <div className={`mt-5 rounded-3xl p-5 border-2 shadow-xl transition-colors ${
               isDark
                 ? 'bg-teal-950/70 border-teal-400/50 text-white'
@@ -1805,8 +1824,19 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                 </div>
                 <input
                   type="checkbox"
-                  checked={tvConfig.announceName}
-                  onChange={(e) => setTvConfig({ ...tvConfig, announceName: e.target.checked })}
+                  checked={tvConfig.announceName || Boolean(tvConfig.announcementContent?.includePatientName)}
+                  onChange={(e) => {
+                    const checked = e.target.checked
+                    setTvConfig({
+                      ...tvConfig,
+                      announceName: checked,
+                      announcementContent: {
+                        ...DEFAULT_TV_ANNOUNCEMENT_CONTENT,
+                        ...(tvConfig.announcementContent || {}),
+                        includePatientName: checked,
+                      },
+                    })
+                  }}
                   className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
                 />
               </div>
@@ -1838,17 +1868,19 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
                       type="checkbox"
-                      checked={Boolean(tvConfig.announcementContent?.includePatientName)}
-                      onChange={(e) =>
+                      checked={Boolean(tvConfig.announcementContent?.includePatientName) || tvConfig.announceName}
+                      onChange={(e) => {
+                        const checked = e.target.checked
                         setTvConfig({
                           ...tvConfig,
+                          announceName: checked,
                           announcementContent: {
                             ...DEFAULT_TV_ANNOUNCEMENT_CONTENT,
                             ...(tvConfig.announcementContent || {}),
-                            includePatientName: e.target.checked,
+                            includePatientName: checked,
                           },
                         })
-                      }
+                      }}
                       className="w-3.5 h-3.5 rounded text-blue-600"
                     />
                     اسم المريض
@@ -1917,7 +1949,9 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                     triggerPatientVoiceCall(
                       getPatientQueueDisplay(currentPatient, 5),
                       currentPatient?.patientName || 'أحمد علي',
-                      'female'
+                      'female',
+                      undefined,
+                      { patientCode: currentPatient?.patientCode || '1042', destination: 'clinic' }
                     )
                   }}
                   className="py-2.5 px-3 rounded-2xl bg-purple-600/15 hover:bg-purple-600/25 text-purple-700 dark:text-purple-300 border border-purple-500/30 flex items-center justify-center gap-1.5 font-black cursor-pointer transition-colors"
@@ -1933,7 +1967,9 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                     triggerPatientVoiceCall(
                       getPatientQueueDisplay(currentPatient, 5),
                       currentPatient?.patientName || 'أحمد علي',
-                      'male'
+                      'male',
+                      undefined,
+                      { patientCode: currentPatient?.patientCode || '1042', destination: 'clinic' }
                     )
                   }}
                   className="py-2.5 px-3 rounded-2xl bg-blue-600/15 hover:bg-blue-600/25 text-blue-700 dark:text-blue-300 border border-blue-500/30 flex items-center justify-center gap-1.5 font-black cursor-pointer transition-colors"

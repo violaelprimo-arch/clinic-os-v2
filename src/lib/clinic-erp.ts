@@ -624,18 +624,20 @@ export function buildVoiceAnnouncementText(
   config: TvAnnouncementContentConfig,
   params: {
     turnNumber?: number | string
+    turnPhrase?: string
     patientName?: string
     patientCode?: string
     destination: 'clinic' | 'lab'
   },
 ): string {
   const parts: string[] = []
+  const phrase = params.turnPhrase || 'الدور رقم'
   const destAction = params.destination === 'lab'
     ? 'الرجاء التوجه إلى المعمل'
     : 'الرجاء التوجه إلى غرفة الكشف'
 
   if (config.includeTurnNumber && params.turnNumber !== undefined && params.turnNumber !== null) {
-    parts.push(`الدور رقم ${params.turnNumber}`)
+    parts.push(`${phrase} ${params.turnNumber}`)
   }
   if (config.includePatientCode && params.patientCode) {
     parts.push(`كود المريض ${params.patientCode}`)
@@ -646,7 +648,7 @@ export function buildVoiceAnnouncementText(
 
   // Fallback to turn number if nothing selected
   if (parts.length === 0 && params.turnNumber !== undefined && params.turnNumber !== null) {
-    parts.push(`الدور رقم ${params.turnNumber}`)
+    parts.push(`${phrase} ${params.turnNumber}`)
   }
 
   if (config.includeDestination) {
