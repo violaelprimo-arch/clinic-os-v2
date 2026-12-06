@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
+import { authenticateOwnerRequest } from '@/lib/server/owner-access'
 import { sameOriginMutation } from '@/lib/server/push-access'
 import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { matchesBranchFilter } from '@/lib/financial-reporting'
@@ -7,6 +8,7 @@ import {
   createDocument,
   FirestoreQuotaError,
   queryAllDocumentsByField,
+  queryDocumentsByField,
   readDocument,
   writeDocument,
 } from '@/lib/server/firebase-rest'
@@ -28,13 +30,29 @@ export const dynamic = 'force-dynamic'
 
 const noStore = { 'Cache-Control': 'no-store' }
 
+async function resolveLabActor(req: NextRequest, slug: string) {
+  const staff = await getCurrentClinicStaff(req, slug)
+  if (staff) return staff
+  const owner = await authenticateOwnerRequest(req).catch(() => null)
+  if (!owner) return null
+  const found = (await queryDocumentsByField('clinics', 'slug', slug, 1))[0]
+    || (/^[a-zA-Z0-9_-]{1,128}$/.test(slug) ? await readDocument(`clinics/${slug}`).catch(() => null) : null)
+  if (!found) return null
+  return {
+    user: { role: 'doctor', email: owner.email, username: 'owner', clinicId: String(found.id), slug },
+    clinic: found,
+    clinicId: String(found.id),
+    accountKey: 'owner',
+  }
+}
+
 export async function GET(
   req: NextRequest,
   context: { params: Promise<{ slug: string }> },
 ) {
   try {
     const { slug } = await context.params
-    const staff = await getCurrentClinicStaff(req, slug)
+    const staff = await resolveLabActor(req, slug)
     if (!staff) return NextResponse.json({ error: 'غير مصرح' }, { status: 401, headers: noStore })
 
     const labEnabled = isClinicFeatureEnabled(staff.clinic, 'lab')
@@ -118,7 +136,7 @@ export async function POST(
   }
 
   const { slug } = await context.params
-  const staff = await getCurrentClinicStaff(req, slug)
+  const staff = await resolveLabActor(req, slug)
   if (!staff) return NextResponse.json({ error: 'غير مصرح' }, { status: 401, headers: noStore })
 
   if (!isClinicFeatureEnabled(staff.clinic, 'lab')) {

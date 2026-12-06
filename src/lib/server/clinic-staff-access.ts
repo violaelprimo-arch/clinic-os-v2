@@ -15,10 +15,12 @@ export async function getCurrentClinicStaff(req: NextRequest, expectedSlug?: str
       typeof user.clinicId !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(user.clinicId) ||
       typeof user.slug !== 'string' || (expectedSlug && user.slug !== expectedSlug)) return null
   let clinic = await getClinicMetaFromRoom(user.clinicId)
-  if (!clinic) {
-    clinic = await readDocument(`clinics/${user.clinicId}`)
-    if (clinic) {
-      await updateClinicMetaInRoom({ clinicId: user.clinicId, clinic }).catch(() => null)
+  if (!clinic || clinic.slug !== user.slug ||
+      Number(user.credentialsVersion || 0) !== Number(clinic.credentialsVersion || 0)) {
+    const freshClinic = await readDocument(`clinics/${user.clinicId}`)
+    if (freshClinic) {
+      clinic = freshClinic
+      await updateClinicMetaInRoom({ clinicId: user.clinicId, clinic: freshClinic }).catch(() => null)
     }
   }
   if (!clinic || clinic.slug !== user.slug ||

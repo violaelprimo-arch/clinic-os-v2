@@ -166,6 +166,8 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
   const lastLabCallKeyRef = useRef<string | null>(null)
   const isFirstLabLoadRef = useRef(true)
   const isSettingsOpenRef = useRef(false)
+  const isAudioEnabledRef = useRef(false)
+  const tvConfigRef = useRef<TvConfig | null>(null)
   const audioQueueRef = useRef<Array<{
     turnNumber: string | number
     patientName?: string
@@ -189,9 +191,18 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
   }
   useEffect(() => () => stopVoice(), [])
 
+  useEffect(() => {
+    isAudioEnabledRef.current = isAudioEnabled
+  }, [isAudioEnabled])
+
+  useEffect(() => {
+    tvConfigRef.current = tvConfig
+  }, [tvConfig])
+
   // Toggle audio state with persistent storage
   const setAudioState = (enabled: boolean) => {
     if (!enabled) stopVoice()
+    isAudioEnabledRef.current = enabled
     setIsAudioEnabled(enabled)
     if (typeof window !== 'undefined') {
       localStorage.setItem(`clinic_${slug}_tv_audio`, enabled ? 'true' : 'false')
@@ -267,21 +278,17 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
       }
 
       const savedAudio = localStorage.getItem(`clinic_${slug}_tv_audio`)
-      if (savedAudio === 'true') {
+      if (savedAudio !== 'false') {
+        isAudioEnabledRef.current = true
+        setIsAudioEnabled(true)
         try {
           const AudioCtx = window.AudioContext || (window as any).webkitAudioContext
           if (AudioCtx) {
             if (!audioCtxRef.current || audioCtxRef.current.state === 'closed') {
               audioCtxRef.current = new AudioCtx()
             }
-            if (audioCtxRef.current.state === 'running') {
-              setIsAudioEnabled(true)
-            } else {
-              void audioCtxRef.current.resume().then(() => {
-                if (audioCtxRef.current?.state === 'running') {
-                  setIsAudioEnabled(true)
-                }
-              }).catch(() => {})
+            if (audioCtxRef.current.state === 'suspended') {
+              void audioCtxRef.current.resume().catch(() => {})
             }
           }
         } catch (e) {}
@@ -514,9 +521,9 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
     tone: TvConfig['speechTone'], sequence: number,
     options?: { patientCode?: string | number; destination?: 'clinic' | 'lab' }
   ) {
-    const ctx = audioCtxRef.current
-    if (!ctx || sequence !== voiceSequence.current) return
-    const contentCfg = tvConfig.announcementContent || DEFAULT_TV_ANNOUNCEMENT_CONTENT
+    if (sequence !== voiceSequence.current) return
+    const liveCfg = tvConfigRef.current || tvConfig
+    const contentCfg = liveCfg.announcementContent || DEFAULT_TV_ANNOUNCEMENT_CONTENT
     const allowedName = (callName || contentCfg.includePatientName) ? patientName?.trim() : ''
     const ticket = buildVoiceAnnouncementText(
       {
@@ -533,26 +540,42 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
     )
     const rate = tone === 'calm' ? 0.96 : tone === 'quick' ? 1.05 : 1
     const rateParam = tone === 'calm' ? '-4%' : tone === 'quick' ? '+6%' : '0%'
+    const ttsUrl = `/api/tts?text=${encodeURIComponent(ticket)}&gender=${gender}&tl=ar&rate=${encodeURIComponent(rateParam)}`
     let ttsPlayed = false
 
-    try {
-      const clipBuffer = await loadVoiceClip(
-        `/api/tts?text=${encodeURIComponent(ticket)}&gender=${gender}&tl=ar&rate=${encodeURIComponent(rateParam)}`,
-        ctx,
-      )
-      if (sequence !== voiceSequence.current) return
-      const source = ctx.createBufferSource()
-      source.buffer = clipBuffer
-      source.playbackRate.value = rate
-      source.connect(ctx.destination)
-      playingVoice.current = source
-      await new Promise<void>(resolve => {
-        source.onended = () => { source.disconnect(); resolve() }
-        source.start()
-      })
-      ttsPlayed = true
-    } catch {
-      ttsPlayed = false
+    const ctx = audioCtxRef.current
+    if (ctx && ctx.state === 'running') {
+      try {
+        const clipBuffer = await loadVoiceClip(ttsUrl, ctx)
+        if (sequence !== voiceSequence.current) return
+        const source = ctx.createBufferSource()
+        source.buffer = clipBuffer
+        source.playbackRate.value = rate
+        source.connect(ctx.destination)
+        playingVoice.current = source
+        await new Promise<void>(resolve => {
+          source.onended = () => { source.disconnect(); resolve() }
+          source.start()
+        })
+        ttsPlayed = true
+      } catch {
+        ttsPlayed = false
+      }
+    }
+
+    if (!ttsPlayed && sequence === voiceSequence.current) {
+      try {
+        const audio = new Audio(ttsUrl)
+        audio.playbackRate = rate
+        await new Promise<void>((resolve, reject) => {
+          audio.onended = () => resolve()
+          audio.onerror = () => reject(new Error('AUDIO_PLAY_FAILED'))
+          audio.play().catch(reject)
+        })
+        ttsPlayed = true
+      } catch {
+        ttsPlayed = false
+      }
     }
 
     if (sequence !== voiceSequence.current) return
@@ -586,17 +609,18 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
         if (!nextCall) continue
         const sequence = voiceSequence.current
         resumeTvAudioContext()
-        const chimeType = tvConfig.chimeSound || 'luxury'
+        const liveCfg = tvConfigRef.current || tvConfig
+        const chimeType = liveCfg.chimeSound || 'luxury'
         playChimeSound(chimeType)
         const delayMs = chimeType === 'none' ? 120 : 1050
         await new Promise((r) => setTimeout(r, delayMs))
         await speakAnnouncement(
           nextCall.turnNumber,
           nextCall.patientName,
-          tvConfig.announceName,
-          nextCall.genderOverride || tvConfig.voiceGender,
-          tvConfig.announcementPhrase,
-          nextCall.toneOverride || tvConfig.speechTone,
+          liveCfg.announceName,
+          nextCall.genderOverride || liveCfg.voiceGender,
+          liveCfg.announcementPhrase,
+          nextCall.toneOverride || liveCfg.speechTone,
           sequence,
           { patientCode: nextCall.patientCode, destination: nextCall.destination }
         )
@@ -753,7 +777,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
               lastLabCallKeyRef.current = labKey
             } else if (lastLabCallKeyRef.current !== labKey) {
               lastLabCallKeyRef.current = labKey
-              if (isAudioEnabled) {
+              if (isAudioEnabledRef.current) {
                 triggerPatientVoiceCall(
                   currentLab.labQueueNumber,
                   currentLab.patientName,
