@@ -27,6 +27,7 @@ import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { useLanguage } from '@/context/LanguageContext'
 import { ClinicAccessProvider } from '@/context/ClinicAccessContext'
 import { MotionShell } from '@/components/common/MotionShell'
+import { motion } from 'framer-motion'
 import { useClinicWhatsAppPolicy } from '@/lib/useClinicWhatsAppPolicy'
 import { loadClinicProfile, invalidateClinicProfileCache } from '@/lib/clinic-profile-client'
 
@@ -540,18 +541,25 @@ export default function AdminLayout({
             return (
               <Link key={item.href} href={item.href} target={(item as any).target} prefetch={item.id === 'appointments' || item.id === 'doctor-workspace'}>
                 <div
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 cursor-pointer ${
+                  className={`relative flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-colors duration-200 cursor-pointer ${
                     isActive
-                      ? 'bg-[#0066FF] text-white font-bold shadow-[0_4px_20px_rgba(0,102,255,0.45)] border border-white/20 active:scale-95'
+                      ? 'text-white font-bold'
                       : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70 dark:hover:bg-white/5 font-semibold active:scale-98'
                   }`}
                 >
-                  <div className="flex items-center gap-3">
+                  {isActive && (
+                    <motion.div
+                      layoutId="clinicSidebarActivePill"
+                      transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                      className="absolute inset-0 rounded-xl bg-[#0066FF] shadow-[0_4px_20px_rgba(0,102,255,0.45)] border border-white/20"
+                    />
+                  )}
+                  <div className="relative z-10 flex items-center gap-3">
                     <Icon className={`w-4.5 h-4.5 ${isActive ? 'text-white' : 'text-primary/70 dark:text-muted-foreground'}`} />
                     <span className="text-xs tracking-wide">{item.name}</span>
                   </div>
                   {item.badge && !isActive && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                    <span className="relative z-10 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
                       {item.badge}
                     </span>
                   )}

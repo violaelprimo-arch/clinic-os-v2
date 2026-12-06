@@ -16,6 +16,7 @@ import Link from 'next/link'
 import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { useLanguage } from '@/context/LanguageContext'
+import { MotionShell } from '@/components/common/MotionShell'
 
 export function DoctorLoginClient({ slug, initialHeroImage = null }: { slug: string; initialHeroImage?: string | null }) {
   const { t, dir, isRtl } = useLanguage()
@@ -300,7 +301,8 @@ export function DoctorLoginClient({ slug, initialHeroImage = null }: { slug: str
       </div>
 
       {/* Outer Card Shell with Split-Screen layout matching Mockup */}
-      <div className="w-full max-w-5xl yalla-card rounded-3xl border border-border shadow-2xl overflow-hidden grid lg:grid-cols-12 min-h-[640px]">
+      <MotionShell className="w-full max-w-5xl">
+      <div className="w-full yalla-card rounded-3xl border border-border shadow-2xl overflow-hidden grid lg:grid-cols-12 min-h-[640px]">
         
         {/* Visual Hero Side (Doctor Visual) */}
         <div className="lg:col-span-5 bg-gradient-to-br from-[#061A38] via-[#0E2342] to-[#07162D] relative p-8 flex flex-col justify-between text-white overflow-hidden hidden lg:flex">
@@ -594,6 +596,7 @@ export function DoctorLoginClient({ slug, initialHeroImage = null }: { slug: str
         </div>
 
       </div>
+      </MotionShell>
     </div>
   )
 }
