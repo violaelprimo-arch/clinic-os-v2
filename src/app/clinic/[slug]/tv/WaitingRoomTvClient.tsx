@@ -1,7 +1,7 @@
 'use client'
 
 import { use, useEffect, useState, useMemo, useRef } from 'react'
-import { watchPublicClinicProfile } from '@/lib/clinic-profile-client'
+import { watchPublicClinicProfile, invalidateClinicProfileCache } from '@/lib/clinic-profile-client'
 import { db } from '@/lib/firebase'
 
 import { useSearchParams } from 'next/navigation'
@@ -43,6 +43,7 @@ interface TvConfig {
   chimeSound: 'luxury' | 'classic' | 'none'
   speechTone: 'calm' | 'natural' | 'quick'
   announcementContent?: TvAnnouncementContentConfig
+  updatedAt?: number
 }
 
 // Capped/LRU In-memory cache for decoded audio buffers (max 25 entries)
@@ -308,29 +309,43 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
     }
   }, [slug])
 
-  // Sync settings with Firestore clinic doc if available
+  // Sync settings with Firestore clinic doc if available (never overwrite newer local settings)
   useEffect(() => {
-    if (clinic?.tvSettings) {
-      setTvConfig(prev => ({
-        ...prev,
-        tickerText: clinic.tvSettings.tickerText || prev.tickerText,
-        instructionsText: clinic.tvSettings.instructionsText || prev.instructionsText,
-        showPatientName: clinic.tvSettings.showPatientName !== undefined ? clinic.tvSettings.showPatientName : prev.showPatientName,
-        announceName: clinic.tvSettings.announceName !== undefined ? clinic.tvSettings.announceName : prev.announceName,
-        tickerSpeed: clinic.tvSettings.tickerSpeed || prev.tickerSpeed,
-        tickerDirection: clinic.tvSettings.tickerDirection || prev.tickerDirection || 'rtl',
-        voiceGender: clinic.tvSettings.voiceGender || prev.voiceGender || 'female',
-        announcementPhrase: clinic.tvSettings.announcementPhrase || prev.announcementPhrase || 'patient_number',
-        chimeSound: clinic.tvSettings.chimeSound || prev.chimeSound || 'luxury',
-        speechTone: clinic.tvSettings.speechTone || prev.speechTone || 'calm',
-        announcementContent: {
-          ...DEFAULT_TV_ANNOUNCEMENT_CONTENT,
-          ...(prev.announcementContent || {}),
-          ...(clinic.tvSettings.announcementContent || {}),
-        },
-      }))
+    if (!clinic?.tvSettings) return
+    let localUpdatedAt = 0
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = localStorage.getItem(`clinic_${slug}_tv_settings`)
+        if (raw) {
+          const parsed = JSON.parse(raw)
+          localUpdatedAt = Number(parsed?.updatedAt || 0)
+        }
+      } catch {}
     }
-  }, [clinic?.tvSettings])
+    const serverUpdatedAt = Number(clinic.tvSettings.updatedAt || 0)
+    if (localUpdatedAt > 0 && serverUpdatedAt < localUpdatedAt) {
+      return
+    }
+    setTvConfig(prev => ({
+      ...prev,
+      tickerText: clinic.tvSettings.tickerText !== undefined ? clinic.tvSettings.tickerText : prev.tickerText,
+      instructionsText: clinic.tvSettings.instructionsText !== undefined ? clinic.tvSettings.instructionsText : prev.instructionsText,
+      showPatientName: clinic.tvSettings.showPatientName !== undefined ? clinic.tvSettings.showPatientName : prev.showPatientName,
+      announceName: clinic.tvSettings.announceName !== undefined ? clinic.tvSettings.announceName : prev.announceName,
+      tickerSpeed: clinic.tvSettings.tickerSpeed || prev.tickerSpeed,
+      tickerDirection: clinic.tvSettings.tickerDirection || prev.tickerDirection || 'rtl',
+      voiceGender: clinic.tvSettings.voiceGender || prev.voiceGender || 'female',
+      announcementPhrase: clinic.tvSettings.announcementPhrase || prev.announcementPhrase || 'patient_number',
+      chimeSound: clinic.tvSettings.chimeSound || prev.chimeSound || 'luxury',
+      speechTone: clinic.tvSettings.speechTone || prev.speechTone || 'calm',
+      announcementContent: {
+        ...DEFAULT_TV_ANNOUNCEMENT_CONTENT,
+        ...(prev.announcementContent || {}),
+        ...(clinic.tvSettings.announcementContent || {}),
+      },
+      updatedAt: serverUpdatedAt || prev.updatedAt,
+    }))
+  }, [clinic?.tvSettings, slug])
 
   // Cairo today date string - reactive across midnight Cairo time (A11 Fix)
   const [cairoTodayDate, setCairoTodayDate] = useState<string>(() => {
@@ -487,8 +502,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
     const ctx = audioCtxRef.current
     if (!ctx || sequence !== voiceSequence.current) return
     const contentCfg = tvConfig.announcementContent || DEFAULT_TV_ANNOUNCEMENT_CONTENT
-    const prefix = phraseType === 'turn_number' ? 'دور رقم' : 'مريض رقم'
-    const allowedName = (callName || contentCfg.includePatientName) && tvConfig.showPatientName ? patientName?.trim() : ''
+    const allowedName = (callName || contentCfg.includePatientName) ? patientName?.trim() : ''
     const ticket = buildVoiceAnnouncementText(
       {
         ...contentCfg,
@@ -502,16 +516,17 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
       },
     )
     const rate = tone === 'calm' ? 0.96 : tone === 'quick' ? 1.05 : 1
-    const [number, recording] = await Promise.allSettled([
-      loadVoiceClip(`/api/tts?text=${encodeURIComponent(ticket)}&gender=${gender}&tl=ar`, ctx),
-      loadVoiceClip(`/audio/queue/${gender}.mp3`, ctx)
-    ])
-    if (sequence !== voiceSequence.current) return
-    for (const clip of [number, recording]) {
+    const rateParam = tone === 'calm' ? '-4%' : tone === 'quick' ? '+6%' : '0%'
+    let ttsPlayed = false
+
+    try {
+      const clipBuffer = await loadVoiceClip(
+        `/api/tts?text=${encodeURIComponent(ticket)}&gender=${gender}&tl=ar&rate=${encodeURIComponent(rateParam)}`,
+        ctx,
+      )
       if (sequence !== voiceSequence.current) return
-      if (clip.status !== 'fulfilled') continue
       const source = ctx.createBufferSource()
-      source.buffer = clip.value
+      source.buffer = clipBuffer
       source.playbackRate.value = rate
       source.connect(ctx.destination)
       playingVoice.current = source
@@ -519,14 +534,25 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
         source.onended = () => { source.disconnect(); resolve() }
         source.start()
       })
+      ttsPlayed = true
+    } catch {
+      ttsPlayed = false
     }
+
     if (sequence !== voiceSequence.current) return
     playingVoice.current = null
-    if (number.status === 'rejected' && 'speechSynthesis' in window) {
+    if (!ttsPlayed && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel()
       const utterance = new SpeechSynthesisUtterance(ticket)
       utterance.lang = 'ar-EG'
-      const keywords = gender === 'male' ? /\b(male|shakir|hamed|maged|tarik)\b/i : /\b(female|salma|hoda|laila|zeina)\b/i
-      utterance.voice = window.speechSynthesis.getVoices().find(v => /^ar/i.test(v.lang) && keywords.test(v.name)) || null
+      utterance.rate = rate
+      utterance.pitch = gender === 'male' ? 0.85 : 1.06
+      const voices = window.speechSynthesis.getVoices()
+      const arVoices = voices.filter(v => /^ar/i.test(v.lang))
+      const keywords = gender === 'male'
+        ? /(male|shakir|hamed|maged|tarik|naayf|bassel)/i
+        : /(female|salma|hoda|laila|zeina|mariam|amira)/i
+      utterance.voice = arVoices.find(v => keywords.test(v.name)) || arVoices[0] || null
       await new Promise<void>(resolve => {
         utterance.onend = () => resolve()
         utterance.onerror = () => resolve()
@@ -861,9 +887,12 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
     if (lastAnnouncedCallKeyRef.current !== currentCallKey) {
       if (!isAudioEnabled) return
       lastAnnouncedCallKeyRef.current = currentCallKey
-      triggerPatientVoiceCall(qNum, currentPatient.patientName)
+      triggerPatientVoiceCall(qNum, currentPatient.patientName, undefined, undefined, {
+        patientCode: currentPatient.patientCode,
+        destination: 'clinic',
+      })
     }
-  }, [currentPatient, isAudioEnabled, tvConfig.announceName, tvConfig.voiceGender, tvConfig.announcementPhrase, tvConfig.speechTone, tvConfig.chimeSound])
+  }, [currentPatient, isAudioEnabled])
 
   // Toggle Theme Mode (Dark <-> Light)
   const toggleTheme = () => {
@@ -886,29 +915,30 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
   // Save Settings (Local + Cloud Firestore)
   const handleSaveSettings = async () => {
     setIsSavingSettings(true)
+    const nextConfig: TvConfig = { ...tvConfig, updatedAt: Date.now() }
+    setTvConfig(nextConfig)
     try {
       if (typeof window !== 'undefined') {
-        localStorage.setItem(`clinic_${slug}_tv_settings`, JSON.stringify(tvConfig))
+        localStorage.setItem(`clinic_${slug}_tv_settings`, JSON.stringify(nextConfig))
       }
 
-      const token = typeof window !== 'undefined' ? localStorage.getItem('clinic_session_token') : null
-      if (token && clinic?.id) {
-        const response = await fetch(
-          `/api/clinic/${encodeURIComponent(slug)}/settings`,
-          {
-            method: 'POST',
-            credentials: 'same-origin',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ tvSettings: tvConfig }),
-          },
-        )
-        if (!response.ok) throw new Error('TV_SETTINGS_NOT_SAVED_ON_SERVER')
+      const response = await fetch(
+        `/api/clinic/${encodeURIComponent(slug)}/settings`,
+        {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tvSettings: nextConfig }),
+        },
+      )
+      if (response.ok) {
+        invalidateClinicProfileCache(slug)
         toast.success('تم حفظ إعدادات الشاشة والنداء الصوتي بنجاح')
       } else {
         toast.success('تم حفظ الإعدادات محلياً للشاشة بنجاح')
       }
       setIsSettingsOpen(false)
-    } catch (e) {
+    } catch {
       toast.success('تم حفظ الإعدادات محلياً للشاشة بنجاح')
       setIsSettingsOpen(false)
     } finally {
@@ -1241,16 +1271,17 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
             </div>
           </motion.div>
 
-          {isClinicFeatureEnabled(clinic, 'dualTvScreen') && labQueue && (
+          {(isClinicFeatureEnabled(clinic, 'dualTvScreen') || isClinicFeatureEnabled(clinic, 'lab')) && labQueue && (
             <div className={`mt-5 rounded-3xl p-5 border-2 shadow-xl transition-colors ${
               isDark
-                ? 'bg-teal-950/60 border-teal-500/40 text-white'
-                : 'bg-gradient-to-br from-teal-50 to-emerald-50 border-teal-300 text-teal-950'
+                ? 'bg-teal-950/70 border-teal-400/50 text-white'
+                : 'bg-gradient-to-br from-teal-50 to-emerald-50 border-teal-400 text-teal-950'
             }`}>
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-teal-500/20">
+              <div className="flex items-center justify-between gap-2 pb-3 border-b border-teal-500/25">
                 <div className="flex items-center gap-2">
+                  <span className="w-2.5 h-2.5 rounded-full bg-teal-400 animate-pulse" />
                   <FlaskConical className="w-5 h-5 text-teal-500" />
-                  <span className="text-sm font-black">طابور المعمل والتحاليل</span>
+                  <span className="text-sm font-black">طابور المعمل والتحاليل (دور مستقل)</span>
                 </div>
                 <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-teal-600 text-white">
                   {labQueue.totalWaitingLab} بالانتظار
@@ -1258,12 +1289,17 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
               </div>
               <div className="mt-3 flex items-center justify-between gap-4">
                 <div>
-                  <div className="text-[11px] font-bold opacity-75">الدور الحالي بالمعمل</div>
+                  <div className="text-[11px] font-bold opacity-75">الدور الحالي • الرجاء التوجه للمعمل</div>
                   <div className="text-4xl font-black font-mono text-teal-600 dark:text-teal-300">
                     {labQueue.currentLabOrder ? `#${labQueue.currentLabOrder.labQueueNumber}` : '--'}
                   </div>
                   {labQueue.currentLabOrder && tvConfig.showPatientName && (
                     <div className="text-sm font-bold mt-1">{labQueue.currentLabOrder.patientName}</div>
+                  )}
+                  {labQueue.currentLabOrder && (
+                    <p className="text-xs font-bold text-teal-600 dark:text-teal-300 mt-1">
+                      ✓ الرجاء التوجه للمعمل مباشرة
+                    </p>
                   )}
                 </div>
                 <div className="flex flex-wrap gap-1.5 justify-end">

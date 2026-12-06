@@ -248,6 +248,27 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
     }
   }
 
+  const handleCallLabOrder = async (orderId: string) => {
+    try {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'call_order', orderId }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(data.error || 'تعذر استدعاء المريض للمعمل')
+        return
+      }
+      toast.success(`تم النداء على دور المعمل #${data.order?.labQueueNumber || ''}`)
+      publishClinicQueueSignal(slug)
+      void loadLab()
+    } catch {
+      toast.error('حدث خطأ أثناء إرسال النداء للمعمل')
+    }
+  }
+
   const handleTransition = async (orderId: string, toStatus: LabOrderStatus) => {
     try {
       const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
@@ -411,15 +432,129 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
       </div>
 
       {subTab === 'overview' && (
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">طلبات اليوم</span><span className="text-2xl font-black block mt-1">{summary.todayCount || 0}</span></div>
-          <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">المرضى المنتظرين</span><span className="text-2xl font-black text-amber-600 block mt-1">{summary.waitingCount || 0}</span></div>
-          <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">قيد المعالجة</span><span className="text-2xl font-black text-sky-600 block mt-1">{summary.inProgressCount || 0}</span></div>
-          <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">النتائج الجاهزة</span><span className="text-2xl font-black text-teal-600 block mt-1">{summary.readyCount || 0}</span></div>
-          <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">التحاليل المنتهية</span><span className="text-2xl font-black text-emerald-600 block mt-1">{summary.completedCount || 0}</span></div>
-          <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">المبالغ المحصلة</span><span className="text-2xl font-black text-emerald-600 font-mono block mt-1">{Number(summary.collectedRevenue || 0).toLocaleString('ar-EG')} ج.م</span></div>
-          <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">المبالغ المستحقة</span><span className="text-2xl font-black text-rose-600 font-mono block mt-1">{Number(summary.dueRevenue || 0).toLocaleString('ar-EG')} ج.م</span></div>
-          <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">تكلفة المستلزمات</span><span className="text-2xl font-black text-amber-600 font-mono block mt-1">{Number(summary.suppliesCostTotal || 0).toLocaleString('ar-EG')} ج.م</span></div>
+        <div className="space-y-5">
+          {/* Lab Queue Entry Control Board (Independent from Clinic Exam Queue) */}
+          {(() => {
+            const todaySorted = [...orders]
+              .filter((o) => o.status !== 'cancelled' && o.status !== 'approved' && o.status !== 'delivered')
+              .sort((a, b) => Number(a.labQueueNumber || 9999) - Number(b.labQueueNumber || 9999))
+            const currentLab = todaySorted.find((o) => o.status === 'sample_collected' || o.status === 'in_analysis') || null
+            const waitingLab = todaySorted.filter((o) => o.status === 'requested' || o.status === 'awaiting_sample')
+            const nextWaiting = waitingLab[0] || null
+
+            return (
+              <div className="yalla-card p-5 border-2 border-teal-500/35 bg-gradient-to-br from-teal-500/5 to-emerald-500/5 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h2 className="text-base font-black text-foreground flex items-center gap-2">
+                      <Megaphone className="w-5 h-5 text-teal-600" />
+                      <span>تنظيم دخول مرضى المعمل (دور مستقل عن الكشف)</span>
+                    </h2>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      النداء هنا يوجّه المريض على شاشة الانتظار مباشرة إلى المعمل بلون المعمل المميز.
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {currentLab && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => handleCallLabOrder(currentLab.id)}
+                        className="h-9 text-xs font-black rounded-xl border-teal-500/40 text-teal-700 hover:bg-teal-500/10 gap-1.5"
+                      >
+                        <Megaphone className="w-3.5 h-3.5" />
+                        <span>إعادة النداء (#{currentLab.labQueueNumber})</span>
+                      </Button>
+                    )}
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={!nextWaiting}
+                      onClick={() => nextWaiting && handleCallLabOrder(nextWaiting.id)}
+                      className="h-9 text-xs font-black rounded-xl bg-teal-600 hover:bg-teal-700 text-white gap-1.5"
+                    >
+                      <SkipForward className="w-3.5 h-3.5" />
+                      <span>{nextWaiting ? `استدعاء التالي (#${nextWaiting.labQueueNumber})` : 'لا يوجد منتظرين'}</span>
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="grid md:grid-cols-2 gap-4">
+                  <div className="rounded-2xl border border-teal-500/30 bg-card p-4 flex items-center justify-between gap-3">
+                    <div>
+                      <span className="text-[11px] font-bold text-teal-600 block">الدور الحالي بالمعمل</span>
+                      <div className="text-2xl font-black font-mono text-teal-700 mt-0.5">
+                        {currentLab ? `#${currentLab.labQueueNumber} • ${currentLab.patientName}` : 'لا يوجد مريض حالياً'}
+                      </div>
+                      {currentLab && (
+                        <span className="text-[11px] text-muted-foreground">
+                          {LAB_STATUS_LABELS[currentLab.status]} {currentLab.patientCode ? `• كود ${currentLab.patientCode}` : ''}
+                        </span>
+                      )}
+                    </div>
+                    {currentLab && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() =>
+                          handleTransition(
+                            currentLab.id,
+                            currentLab.status === 'sample_collected' ? 'in_analysis' : 'ready_for_review',
+                          )
+                        }
+                        className="h-8 text-[11px] font-bold rounded-lg border-emerald-500/40 text-emerald-700"
+                      >
+                        {currentLab.status === 'sample_collected' ? 'بدء التحليل' : 'جاهز للمراجعة'}
+                      </Button>
+                    )}
+                  </div>
+
+                  <div className="rounded-2xl border border-border bg-card p-4 space-y-2">
+                    <div className="flex items-center justify-between text-xs font-black">
+                      <span>القادمون في طابور المعمل</span>
+                      <Badge variant="outline" className="font-mono text-[10px]">{waitingLab.length} بالانتظار</Badge>
+                    </div>
+                    {waitingLab.length === 0 ? (
+                      <p className="text-xs text-muted-foreground py-2">لا يوجد مرضى في انتظار المعمل حالياً.</p>
+                    ) : (
+                      <div className="space-y-1.5 max-h-32 overflow-y-auto">
+                        {waitingLab.slice(0, 5).map((ord) => (
+                          <div key={ord.id} className="flex items-center justify-between gap-2 text-xs py-1 border-b border-border/60 last:border-0">
+                            <span className="font-bold truncate">
+                              <span className="font-mono text-teal-700 ml-1">#{ord.labQueueNumber}</span>
+                              {ord.patientName}
+                            </span>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => handleCallLabOrder(ord.id)}
+                              className="h-7 px-2 text-[11px] font-bold rounded-lg border-teal-500/40 text-teal-700"
+                            >
+                              دخول ونداء
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )
+          })()}
+
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">طلبات اليوم</span><span className="text-2xl font-black block mt-1">{summary.todayCount || 0}</span></div>
+            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">المرضى المنتظرين</span><span className="text-2xl font-black text-amber-600 block mt-1">{summary.waitingCount || 0}</span></div>
+            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">قيد المعالجة</span><span className="text-2xl font-black text-sky-600 block mt-1">{summary.inProgressCount || 0}</span></div>
+            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">النتائج الجاهزة</span><span className="text-2xl font-black text-teal-600 block mt-1">{summary.readyCount || 0}</span></div>
+            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">التحاليل المنتهية</span><span className="text-2xl font-black text-emerald-600 block mt-1">{summary.completedCount || 0}</span></div>
+            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">المبالغ المحصلة</span><span className="text-2xl font-black text-emerald-600 font-mono block mt-1">{Number(summary.collectedRevenue || 0).toLocaleString('ar-EG')} ج.م</span></div>
+            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">المبالغ المستحقة</span><span className="text-2xl font-black text-rose-600 font-mono block mt-1">{Number(summary.dueRevenue || 0).toLocaleString('ar-EG')} ج.م</span></div>
+            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">تكلفة المستلزمات</span><span className="text-2xl font-black text-amber-600 font-mono block mt-1">{Number(summary.suppliesCostTotal || 0).toLocaleString('ar-EG')} ج.م</span></div>
+          </div>
         </div>
       )}
 

@@ -55,6 +55,7 @@ const allowedSettings = new Set([
   'instapayHandle', 'isCashEnabled', 'showPrices',
   'isWalletEnabled', 'isInstapayEnabled', 'queueNormal', 'queueConsult',
   'queueUrgent', 'queuePattern', 'assistants', 'favorite_drugs', 'favoriteDrugs', 'custom_drugs',
+  'tvSettings', 'tvConfig',
 ])
 
 // Owner-managed visibility is also a server-side write permission: hidden

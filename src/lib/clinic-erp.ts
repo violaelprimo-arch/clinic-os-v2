@@ -630,25 +630,27 @@ export function buildVoiceAnnouncementText(
   },
 ): string {
   const parts: string[] = []
-  const destLabel = params.destination === 'lab' ? 'المعمل' : 'العيادة'
+  const destAction = params.destination === 'lab'
+    ? 'الرجاء التوجه إلى المعمل'
+    : 'الرجاء التوجه إلى غرفة الكشف'
 
-  if (config.includePatientName && params.patientName) {
-    parts.push(`الأستاذ ${params.patientName}`)
-  }
   if (config.includeTurnNumber && params.turnNumber !== undefined && params.turnNumber !== null) {
     parts.push(`الدور رقم ${params.turnNumber}`)
   }
   if (config.includePatientCode && params.patientCode) {
-    parts.push(`المريض صاحب الكود ${params.patientCode}`)
+    parts.push(`كود المريض ${params.patientCode}`)
+  }
+  if (config.includePatientName && params.patientName) {
+    parts.push(params.patientName)
   }
 
   // Fallback to turn number if nothing selected
-  if (parts.length === 0 && params.turnNumber !== undefined) {
+  if (parts.length === 0 && params.turnNumber !== undefined && params.turnNumber !== null) {
     parts.push(`الدور رقم ${params.turnNumber}`)
   }
 
   if (config.includeDestination) {
-    parts.push(`برجاء التوجه إلى ${destLabel}`)
+    parts.push(destAction)
   }
 
   return parts.join('، ')

@@ -24,36 +24,53 @@ function escapeSsml(str: string): string {
     .replace(/'/g, '&apos;')
 }
 
-// Synthesize authentic natural neural voices via Microsoft Edge Speech Services
+// Synthesize authentic natural neural voices via Microsoft Edge Speech Services.
+// Uses Cloudflare Workers fetch() WebSocket upgrade when available (since standard
+// WebSocket constructor does not accept custom Origin/User-Agent headers).
+async function openEdgeWebSocket(wsUrl: string): Promise<WebSocket> {
+  const headers = {
+    'Upgrade': 'websocket',
+    'Pragma': 'no-cache',
+    'Cache-Control': 'no-cache',
+    'Origin': 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold',
+    'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0',
+  }
+  const httpsUrl = wsUrl.replace(/^wss:\/\//i, 'https://')
+  try {
+    const upgradeRes = await fetch(httpsUrl, { headers })
+    const cfWs = (upgradeRes as unknown as { webSocket?: WebSocket }).webSocket
+    if (cfWs) {
+      ;(cfWs as unknown as { accept?: () => void }).accept?.()
+      return cfWs
+    }
+  } catch {
+    // Fall through to global WebSocket
+  }
+
+  const WS = globalThis.WebSocket as unknown as new (url: string, opts?: unknown) => WebSocket
+  if (!WS) throw new Error('WebSocket not available')
+  return new WS(wsUrl, { headers })
+}
+
 function synthesizeEdgeTTS(text: string, voice: string, rate: string = '0%'): Promise<ArrayBuffer> {
   return new Promise(async (resolve, reject) => {
     try {
       const token = await generateSecMsGecToken()
       const wsUrl = `wss://api.msedgeservices.com/tts/cognitiveservices/websocket/v1?Ocp-Apim-Subscription-Key=${TRUSTED_CLIENT_TOKEN}&Sec-MS-GEC=${token}&Sec-MS-GEC-Version=${SEC_MS_GEC_VERSION}`
 
-      const WS = (globalThis as any).WebSocket
-      if (!WS) {
-        return reject(new Error('WebSocket not available'))
-      }
-
-      const ws = new WS(wsUrl, {
-        headers: {
-          'Pragma': 'no-cache',
-          'Cache-Control': 'no-cache',
-          'Origin': 'chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold',
-          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0'
-        }
-      })
-
+      const ws = await openEdgeWebSocket(wsUrl)
       const audioChunks: Uint8Array[] = []
       ws.binaryType = 'arraybuffer'
+      let settled = false
 
       const timeout = setTimeout(() => {
-        try { ws.close() } catch (e) {}
+        if (settled) return
+        settled = true
+        try { ws.close() } catch {}
         reject(new Error('Edge TTS timeout'))
       }, 5000)
 
-      ws.onopen = () => {
+      const sendPayload = () => {
         const configMsg = 'Content-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n' + JSON.stringify({
           context: {
             synthesis: {
@@ -73,11 +90,19 @@ function synthesizeEdgeTTS(text: string, voice: string, rate: string = '0%'): Pr
         ws.send(ssmlMsg)
       }
 
-      ws.onmessage = (event: any) => {
+      ws.onopen = sendPayload
+      // Cloudflare Workers accepted WebSockets are already open
+      if (ws.readyState === 1) {
+        sendPayload()
+      }
+
+      ws.onmessage = (event: MessageEvent) => {
         if (typeof event.data === 'string') {
           if (event.data.includes('Path:turn.end')) {
+            if (settled) return
+            settled = true
             clearTimeout(timeout)
-            try { ws.close() } catch (e) {}
+            try { ws.close() } catch {}
             const totalLength = audioChunks.reduce((acc, c) => acc + c.byteLength, 0)
             const fullBuf = new Uint8Array(totalLength)
             let offset = 0
@@ -89,7 +114,6 @@ function synthesizeEdgeTTS(text: string, voice: string, rate: string = '0%'): Pr
           }
         } else if (event.data instanceof ArrayBuffer) {
           const u8 = new Uint8Array(event.data)
-          // Search for Path:audio\r\n separator
           const sepBytes = [80, 97, 116, 104, 58, 97, 117, 100, 105, 111, 13, 10]
           let sepIdx = -1
           for (let i = 0; i <= u8.length - sepBytes.length; i++) {
@@ -114,7 +138,9 @@ function synthesizeEdgeTTS(text: string, voice: string, rate: string = '0%'): Pr
         }
       }
 
-      ws.onerror = (e: any) => {
+      ws.onerror = (e: Event) => {
+        if (settled) return
+        settled = true
         clearTimeout(timeout)
         reject(e)
       }

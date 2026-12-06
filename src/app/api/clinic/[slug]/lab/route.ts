@@ -184,6 +184,38 @@ export async function POST(
       return NextResponse.json({ success: true, order }, { headers: noStore })
     }
 
+    if (action === 'call_order') {
+      const orderId = String(body.orderId || '').trim()
+      const existing = (await readDocument(`clinic_lab_orders/${orderId}`)) as LabOrder | null
+      if (!existing || existing.clinicId !== staff.clinicId) {
+        return NextResponse.json({ error: 'طلب التحليل غير موجود' }, { status: 404, headers: noStore })
+      }
+      if (assistantBranchId && !matchesBranchFilter(existing.branchId, assistantBranchId)) {
+        return NextResponse.json({ error: 'غير مصرح بنداء طلب تحليل لفرع آخر' }, { status: 403, headers: noStore })
+      }
+      const calledAt = new Date().toISOString()
+      let updatedOrder: any = existing
+      if (existing.status === 'requested' || existing.status === 'awaiting_sample') {
+        const res = await transitionLabOrderServer({
+          clinicId: staff.clinicId,
+          orderId,
+          toStatus: 'sample_collected',
+          actor,
+          actorRole: String(staff.user.role),
+          notes: body.notes,
+        })
+        if (res.blockedReason) {
+          return NextResponse.json({ error: res.blockedReason, blocked: true }, { status: 409, headers: noStore })
+        }
+        updatedOrder = res.order
+      }
+      await writeDocument(`clinic_lab_orders/${orderId}`, { calledAt, updatedAt: calledAt }, true)
+      return NextResponse.json(
+        { success: true, order: { ...updatedOrder, calledAt, updatedAt: calledAt } },
+        { headers: noStore },
+      )
+    }
+
     if (action === 'transition_order') {
       if (assistantBranchId) {
         const orderCheck = await readDocument(`clinic_lab_orders/${String(body.orderId || '')}`)

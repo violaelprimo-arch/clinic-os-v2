@@ -344,7 +344,7 @@ export async function GET(
       clinicData?.patientPrivacy?.showPatientName === false
 
     let labQueue: any = null
-    if (tvOnly && clinicData && isClinicFeatureEnabled(clinicData, 'dualTvScreen')) {
+    if (tvOnly && clinicData && (isClinicFeatureEnabled(clinicData, 'dualTvScreen') || isClinicFeatureEnabled(clinicData, 'lab'))) {
       const labOrders = await queryAllDocumentsByField('clinic_lab_orders', 'clinicId', clinicId)
       const todayLabOrders = labOrders
         .filter((o: any) => o && o.orderDate === todayStr && o.status !== 'cancelled' && o.status !== 'approved' && o.status !== 'delivered')
@@ -367,7 +367,7 @@ export async function GET(
                 : currentLab.patientName,
               patientCode: clinicData?.patientPrivacy?.showPatientCode === false ? '••••' : currentLab.patientCode,
               status: currentLab.status,
-              calledAt: currentLab.updatedAt || currentLab.createdAt,
+              calledAt: currentLab.calledAt || currentLab.updatedAt || currentLab.createdAt,
             }
           : null,
         nextWaitingLabOrders: waitingLab.slice(0, 6).map((o: any) => ({
@@ -407,6 +407,7 @@ export async function GET(
           patientName: hideTvPatientName
             ? `مريض #${inProgressAppt.queue_number ?? inProgressAppt.queueNumber}`
             : inProgressAppt.patientName,
+          patientCode: clinicData?.patientPrivacy?.showPatientCode === false ? undefined : inProgressAppt.patientCode,
           status: inProgressAppt.status,
           calledAt: inProgressAppt.calledAt,
           startedAt: inProgressAppt.startedAt,
@@ -421,6 +422,7 @@ export async function GET(
           patientName: hideTvPatientName
             ? `مريض #${a.queue_number ?? a.queueNumber}`
             : a.patientName,
+          patientCode: clinicData?.patientPrivacy?.showPatientCode === false ? undefined : a.patientCode,
           status: a.status || 'waiting',
           branchId: a.branch_id || a.branchId || null,
           branchName: a.branchName || '',
