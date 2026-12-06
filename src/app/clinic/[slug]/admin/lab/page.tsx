@@ -48,6 +48,8 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
 
   const [tests, setTests] = useState<LabTestDefinition[]>([])
   const [orders, setOrders] = useState<LabOrder[]>([])
+  const [ordersPage, setOrdersPage] = useState(1)
+  const ORDERS_PAGE_SIZE = 20
   const [summary, setSummary] = useState<any>({})
   const [inventoryItems, setInventoryItems] = useState<InventoryItem[]>([])
 
@@ -726,7 +728,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
           </form>
 
           <div className="lg:col-span-7 space-y-3">
-            {orders.map((ord) => (
+            {orders.slice((ordersPage - 1) * ORDERS_PAGE_SIZE, ordersPage * ORDERS_PAGE_SIZE).map((ord) => (
               <div key={ord.id} className="yalla-card p-4 border border-border flex flex-wrap items-center justify-between gap-3">
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
@@ -757,6 +759,33 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
                 </div>
               </div>
             ))}
+            {orders.length > ORDERS_PAGE_SIZE && (
+              <div className="flex items-center justify-between pt-2 text-xs font-bold">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={ordersPage <= 1}
+                  onClick={() => setOrdersPage((p) => Math.max(1, p - 1))}
+                  className="h-8 rounded-xl"
+                >
+                  السابق
+                </Button>
+                <span className="font-mono text-muted-foreground">
+                  صفحة {ordersPage} من {Math.ceil(orders.length / ORDERS_PAGE_SIZE)} ({orders.length} طلب)
+                </span>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={ordersPage >= Math.ceil(orders.length / ORDERS_PAGE_SIZE)}
+                  onClick={() => setOrdersPage((p) => Math.min(Math.ceil(orders.length / ORDERS_PAGE_SIZE), p + 1))}
+                  className="h-8 rounded-xl"
+                >
+                  التالي
+                </Button>
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -116,12 +116,56 @@ export async function validateMediaFile(
 }
 
 /**
+ * Compress and convert JPEG/PNG images to WebP in browser before upload
+ * (max 1600px dimension, 0.85 quality) while falling back cleanly to the
+ * original file if Canvas/WebP encoding is unavailable or larger.
+ */
+export async function optimizeImageToWebp(
+  file: File,
+  maxDimension = 1600,
+  quality = 0.85,
+): Promise<File> {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return file
+  if (!/^image\/(jpeg|png|webp)$/i.test(file.type || '')) return file
+  if (file.type === 'image/webp' && file.size <= 350 * 1024) return file
+
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, maxDimension / Math.max(bitmap.width, bitmap.height, 1))
+    const targetW = Math.max(1, Math.round(bitmap.width * scale))
+    const targetH = Math.max(1, Math.round(bitmap.height * scale))
+    const canvas = document.createElement('canvas')
+    canvas.width = targetW
+    canvas.height = targetH
+    const ctx = canvas.getContext('2d')
+    if (!ctx) {
+      bitmap.close()
+      return file
+    }
+    ctx.drawImage(bitmap, 0, 0, targetW, targetH)
+    bitmap.close()
+
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/webp', quality),
+    )
+    if (!blob || blob.size === 0 || blob.size >= file.size) {
+      return file
+    }
+    const baseName = (file.name || 'image').replace(/\.[^.]+$/, '')
+    return new File([blob], `${baseName}.webp`, { type: 'image/webp' })
+  } catch {
+    return file
+  }
+}
+
+/**
  * Uploads any media asset to Firebase Storage and returns public HTTPS download URL
  */
 export async function uploadMediaToStorage(
-  file: File,
+  rawFile: File,
   folder = 'general'
 ): Promise<string> {
+  const file = await optimizeImageToWebp(rawFile)
   const cleanName = file.name
     .toLowerCase()
     .replace(/[^a-z0-9.]/g, '_')

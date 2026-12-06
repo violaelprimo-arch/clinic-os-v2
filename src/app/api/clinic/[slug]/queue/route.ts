@@ -24,6 +24,11 @@ import { calculatePatientLivePosition, sortQueue } from '@/lib/queueCalculations
 import { getPhoneSearchVariants, normalizeTrackingPhone } from '@/lib/countryPhoneHelper'
 import { computeQueueWatermark } from '@/lib/queueSync'
 import { isClinicFeatureEnabled } from '@/lib/feature-flags'
+import {
+  checkEdgeRateLimit,
+  getClientIp,
+  startApiTrace,
+} from '@/lib/server/edge-resilience'
 
 export const dynamic = 'force-dynamic'
 
@@ -93,9 +98,26 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  const trace = startApiTrace('api.clinic.queue')
   try {
     const resolvedParams = await params
     const slug = resolvedParams.slug || 'zizo'
+    const rl = checkEdgeRateLimit({
+      key: `queue:${slug}:${getClientIp(req)}`,
+      limit: 150,
+      windowMs: 60_000,
+    })
+    if (!rl.allowed) {
+      return trace.finish(
+        NextResponse.json(
+          { error: 'تم تجاوز الحد المسموح للطلبات، يرجى المحاولة بعد قليل' },
+          {
+            status: 429,
+            headers: { ...noStore, 'Retry-After': String(rl.retryAfterSec) },
+          },
+        ),
+      )
+    }
     const { searchParams } = new URL(req.url)
     const phone = searchParams.get('phone')
     const patientCodeParam = searchParams.get('patientCode')?.trim() || ''

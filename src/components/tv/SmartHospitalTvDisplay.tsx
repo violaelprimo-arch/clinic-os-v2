@@ -714,7 +714,7 @@ export function SmartHospitalTvDisplay({
                 </div>
                 {tvConfig.showBookingQr && (
                   <div className="shrink-0 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm text-center">
-                    <img src={qrImageUrl} alt="QR Booking" className="w-16 h-16 object-contain" />
+                    <img src={qrImageUrl} alt="QR Booking" loading="lazy" decoding="async" className="w-16 h-16 object-contain" />
                     <span className="block text-[9px] font-black text-slate-700 mt-0.5">احجز وتابع دورك</span>
                   </div>
                 )}
@@ -889,7 +889,7 @@ export function SmartHospitalTvDisplay({
                 </div>
                 {tvConfig.showBookingQr && (
                   <div className="shrink-0 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm text-center">
-                    <img src={qrImageUrl} alt="QR Booking" className="w-16 h-16 object-contain" />
+                    <img src={qrImageUrl} alt="QR Booking" loading="lazy" decoding="async" className="w-16 h-16 object-contain" />
                     <span className="block text-[9px] font-black text-slate-700 mt-0.5">احجز الآن</span>
                   </div>
                 )}

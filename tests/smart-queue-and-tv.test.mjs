@@ -19,6 +19,13 @@ import {
 } from '../src/lib/tv-config.ts'
 import { isClinicFeatureEnabled } from '../src/lib/feature-flags.ts'
 import { computeQueueWatermark, shouldAcceptQueueSnapshot } from '../src/lib/queueSync.ts'
+import {
+  checkEdgeRateLimit,
+  getCircuitState,
+  resetCircuitForTesting,
+  resetEdgeRateLimitsForTesting,
+  withCircuitBreaker,
+} from '../src/lib/server/edge-resilience.ts'
 
 const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date())
 
@@ -219,4 +226,30 @@ test('5. mergeTvConfig, owner lab gating, and monotonic watermark protection', (
   const newer = computeQueueWatermark([{ updatedAt: '2026-12-06T12:00:00Z' }], '2026-12-06T12:00:01Z')
   const older = computeQueueWatermark([{ updatedAt: '2026-12-06T11:55:00Z' }], '2026-12-06T11:55:01Z')
   assert.equal(shouldAcceptQueueSnapshot(newer, older, { reqSeq: 2, lastAcceptedSeq: 1 }), false)
+})
+
+test('6. Edge rate limiter and circuit breaker protect public APIs', async () => {
+  resetEdgeRateLimitsForTesting()
+  for (let i = 0; i < 3; i++) {
+    const res = checkEdgeRateLimit({ key: 'ip:test', limit: 3, windowMs: 60_000, nowMs: 1000 })
+    assert.equal(res.allowed, true)
+  }
+  const blocked = checkEdgeRateLimit({ key: 'ip:test', limit: 3, windowMs: 60_000, nowMs: 1000 })
+  assert.equal(blocked.allowed, false)
+  assert.equal(blocked.remaining, 0)
+
+  resetCircuitForTesting('test_svc')
+  for (let i = 0; i < 2; i++) {
+    await assert.rejects(
+      () => withCircuitBreaker({ service: 'test_svc', failureThreshold: 2, cooldownMs: 5000 }, async () => {
+        throw new Error('DOWN')
+      }),
+      /DOWN/,
+    )
+  }
+  assert.equal(getCircuitState('test_svc'), 'open')
+  await assert.rejects(
+    () => withCircuitBreaker({ service: 'test_svc', failureThreshold: 2, cooldownMs: 5000 }, async () => 'ok'),
+    /CIRCUIT_OPEN:test_svc/,
+  )
 })

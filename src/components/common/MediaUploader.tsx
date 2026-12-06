@@ -134,6 +134,8 @@ export function MediaUploader({
               <img
                 src={value}
                 alt="معاينة الصورة"
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-contain"
                 referrerPolicy="no-referrer"
               />

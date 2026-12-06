@@ -16,6 +16,7 @@ import {
   upsertAppointmentInRoom,
 } from '@/lib/server/queue-room-client'
 import { scheduleBackgroundTask } from '@/lib/server/background-task'
+import { checkEdgeRateLimit, getClientIp, logStructuredEvent } from '@/lib/server/edge-resilience'
 import { canonicalizeBranches } from '@/lib/branchCanonical'
 
 import { createServerNotification } from '@/lib/server/clinic-notifications'
@@ -36,6 +37,19 @@ import {
 } from '@/lib/bookingCapacity'
 
 export async function POST(req: NextRequest) {
+  const rl = checkEdgeRateLimit({
+    key: `book:${getClientIp(req)}`,
+    limit: 25,
+    windowMs: 60_000,
+  })
+  if (!rl.allowed) {
+    logStructuredEvent('warn', 'rate_limit.book', { ip: getClientIp(req) })
+    return NextResponse.json(
+      { error: 'تم إرسال عدد كبير من طلبات الحجز، يرجى الانتظار قليلاً' },
+      { status: 429, headers: { 'Retry-After': String(rl.retryAfterSec) } },
+    )
+  }
+
   try {
     const body = await req.json().catch(() => ({}))
     const {

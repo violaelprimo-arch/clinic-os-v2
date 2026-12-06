@@ -4,6 +4,7 @@ import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { isClinicSuspended } from '@/lib/clinicAccessPolicy'
 import { allocateOrGetClinicPatientServer, createLabOrderServer } from '@/lib/server/erp-store'
 import { upsertLabOrderInRoom } from '@/lib/server/queue-room-client'
+import { checkEdgeRateLimit, getClientIp, startApiTrace } from '@/lib/server/edge-resilience'
 
 export const dynamic = 'force-dynamic'
 
@@ -43,6 +44,21 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ slug: string }> },
 ) {
+  const trace = startApiTrace('api.clinic.lab.book')
+  const rl = checkEdgeRateLimit({
+    key: `lab_book:${getClientIp(req)}`,
+    limit: 25,
+    windowMs: 60_000,
+  })
+  if (!rl.allowed) {
+    return trace.finish(
+      NextResponse.json(
+        { error: 'تم إرسال عدد كبير من طلبات حجز المعمل، يرجى الانتظار قليلاً' },
+        { status: 429, headers: { ...noStore, 'Retry-After': String(rl.retryAfterSec) } },
+      ),
+    )
+  }
+
   try {
     const { slug } = await context.params
     const body = await req.json().catch(() => ({}))

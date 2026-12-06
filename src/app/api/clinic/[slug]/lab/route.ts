@@ -97,6 +97,16 @@ export async function GET(
     const today = getCairoTimestampParts().dateYmd
     const todayOrders = safeOrders.filter((o) => o.orderDate === today)
 
+    const pageParam = Number(searchParams.get('page') || 0)
+    const pageSizeParam = Math.min(100, Math.max(1, Number(searchParams.get('pageSize') || 20)))
+    const totalOrders = safeOrders.length
+    const totalPages = Math.max(1, Math.ceil(totalOrders / pageSizeParam))
+    const currentPage = pageParam > 0 ? Math.min(pageParam, totalPages) : 1
+    const pagedOrders =
+      pageParam > 0
+        ? safeOrders.slice((currentPage - 1) * pageSizeParam, currentPage * pageSizeParam)
+        : safeOrders
+
     const summary = {
       todayCount: todayOrders.length,
       waitingCount: todayOrders.filter((o) => o.status === 'requested' || o.status === 'awaiting_sample').length,
@@ -113,7 +123,14 @@ export async function GET(
         success: true,
         labEnabled,
         tests: tests as unknown as LabTestDefinition[],
-        orders: safeOrders,
+        orders: pagedOrders,
+        pagination: {
+          page: currentPage,
+          pageSize: pageSizeParam,
+          total: totalOrders,
+          totalPages,
+          hasMore: currentPage < totalPages,
+        },
         results: safeResults,
         summary,
       },

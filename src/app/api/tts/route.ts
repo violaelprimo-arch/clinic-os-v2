@@ -1,4 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
+import {
+  checkEdgeRateLimit,
+  getClientIp,
+  withCircuitBreaker,
+} from '@/lib/server/edge-resilience'
 
 const TRUSTED_CLIENT_TOKEN = '6A5AA1D4EAFF4E9FB37E23D68491D6F4'
 const CHROMIUM_FULL_VERSION = '143.0.3650.75'
@@ -151,6 +156,18 @@ function synthesizeEdgeTTS(text: string, voice: string, rate: string = '0%'): Pr
 }
 
 export async function GET(req: NextRequest) {
+  const rl = checkEdgeRateLimit({
+    key: `tts:${getClientIp(req)}`,
+    limit: 60,
+    windowMs: 60_000,
+  })
+  if (!rl.allowed) {
+    return new NextResponse('Too many TTS requests', {
+      status: 429,
+      headers: { 'Retry-After': String(rl.retryAfterSec) },
+    })
+  }
+
   const text = req.nextUrl.searchParams.get('text')
   if (!text || !text.trim()) {
     return new NextResponse('Missing text parameter', { status: 400 })
@@ -168,7 +185,10 @@ export async function GET(req: NextRequest) {
   const edgeVoice = gender === 'male' ? 'ar-EG-ShakirNeural' : 'ar-EG-SalmaNeural'
 
   try {
-    const edgeAudioBuffer = await synthesizeEdgeTTS(cleanText, edgeVoice, safeRate)
+    const edgeAudioBuffer = await withCircuitBreaker(
+      { service: 'edge_tts', failureThreshold: 4, cooldownMs: 20_000 },
+      () => synthesizeEdgeTTS(cleanText, edgeVoice, safeRate),
+    )
     if (edgeAudioBuffer && edgeAudioBuffer.byteLength > 1000) {
       return new NextResponse(edgeAudioBuffer, {
         status: 200,
