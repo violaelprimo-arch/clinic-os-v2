@@ -1201,293 +1201,429 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
       )}
 
       {/* MAIN SCREEN BODY */}
-      <main className="relative z-10 flex-1 p-6 md:p-10 grid lg:grid-cols-12 gap-8 items-stretch">
-        
-        {/* RIGHT COLUMN: HERO (الدور الحالي الآن - 7 cols) */}
-        <section className="lg:col-span-7 flex flex-col justify-center">
+      {(() => {
+        const brandPrimary = clinic?.primaryColor || '#087CF4'
+        const brandSecondary = clinic?.secondaryColor || '#061A38'
+        const isDualLabVisible = Boolean(
+          (isClinicFeatureEnabled(clinic, 'dualTvScreen') ||
+            isClinicFeatureEnabled(clinic, 'lab') ||
+            isClinicFeatureEnabled(clinic, 'labBooking') ||
+            (labQueue && (labQueue.currentLabOrder || labQueue.totalWaitingLab > 0))) &&
+          labQueue
+        )
+
+        const ClinicHeroCard = (
           <motion.div
             layout
-            className={`h-full rounded-3xl p-8 sm:p-10 border-2 backdrop-blur-2xl shadow-2xl flex flex-col justify-between relative overflow-hidden transition-colors ${
-              isDark
-                ? 'bg-slate-900/80 border-white/15'
-                : 'bg-white/95 border-slate-200/90'
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: 'spring', stiffness: 180, damping: 20 }}
+            style={{ borderColor: isDark ? `${brandPrimary}55` : `${brandPrimary}40` }}
+            className={`h-full rounded-3xl p-6 sm:p-8 border-2 backdrop-blur-2xl shadow-2xl flex flex-col justify-between relative overflow-hidden transition-colors ${
+              isDark ? 'bg-slate-900/85' : 'bg-white/95'
             }`}
           >
-            {/* Glowing Border Accent */}
-            <div className="absolute top-0 right-0 left-0 h-2 bg-gradient-to-r from-cyan-500 via-blue-500 to-emerald-500" />
+            {/* Branded Top Accent Bar */}
+            <div
+              className="absolute top-0 right-0 left-0 h-2"
+              style={{ background: `linear-gradient(90deg, ${brandPrimary}, #22d3ee, ${brandSecondary})` }}
+            />
+            <div
+              className="absolute -top-24 -left-24 w-64 h-64 rounded-full blur-[90px] pointer-events-none opacity-25"
+              style={{ backgroundColor: brandPrimary }}
+            />
 
             {/* Status Heading */}
-            <div className={`flex items-center justify-between pb-4 border-b ${
+            <div className={`relative z-10 flex items-center justify-between pb-4 border-b ${
               isDark ? 'border-white/10' : 'border-slate-200'
             }`}>
               <div className="flex items-center gap-3">
                 <span className="relative flex h-4 w-4">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.8)]"></span>
+                  <span
+                    className="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75"
+                    style={{ backgroundColor: brandPrimary }}
+                  />
+                  <span
+                    className="relative inline-flex rounded-full h-4 w-4"
+                    style={{ backgroundColor: brandPrimary, boxShadow: `0 0 14px ${brandPrimary}` }}
+                  />
                 </span>
-                <span className="text-xl font-black text-emerald-500 tracking-wider uppercase">
-                  الدور الحالي • تفضل بالدخول الآن
+                <span className="text-lg sm:text-xl font-black tracking-wide" style={{ color: isDark ? '#38bdf8' : brandPrimary }}>
+                  الدور الحالي • غرفة الكشف
                 </span>
               </div>
-              <span className={`text-sm font-bold px-3 py-1 rounded-xl border ${
-                isDark
-                  ? 'bg-white/10 text-slate-300 border-white/10'
-                  : 'bg-slate-100 text-slate-700 border-slate-200'
-              }`}>
+              <span
+                className="text-xs sm:text-sm font-black px-3.5 py-1.5 rounded-xl border flex items-center gap-1.5"
+                style={{
+                  backgroundColor: isDark ? `${brandPrimary}22` : `${brandPrimary}12`,
+                  borderColor: `${brandPrimary}44`,
+                  color: isDark ? '#7dd3fc' : brandPrimary,
+                }}
+              >
+                <Stethoscope className="w-4 h-4" />
                 غرفة الكشف
               </span>
             </div>
 
             {/* Giant Serving Turn Card */}
-            {displayedPatient ? (
-              <div className="py-8 my-auto text-center space-y-6">
-                <div>
-                  <span className={`text-base font-bold block tracking-widest uppercase ${
-                    isDark ? 'text-slate-400' : 'text-slate-500'
-                  }`}>
-                    رقم الدور
-                  </span>
-                  <motion.div
-                    key={displayedPatient.id + '_' + getPatientQueueDisplay(displayedPatient, 1)}
-                    initial={{ scale: 0.85, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ type: 'spring', stiffness: 200, damping: 15 }}
-                    className={`text-8xl sm:text-9xl font-black font-mono my-2 ${
-                      isDark
-                        ? 'text-cyan-400 drop-shadow-[0_0_35px_rgba(34,211,238,0.5)]'
-                        : 'text-blue-600 drop-shadow-md'
-                    }`}
-                  >
-                    #{getPatientQueueDisplay(displayedPatient, 1)}
-                  </motion.div>
-                </div>
-
-                <div className="space-y-3">
-                  {tvConfig.showPatientName && displayedPatient.patientName && (
-                    <h2 className={`text-3xl sm:text-4xl font-black tracking-wide ${
-                      isDark ? 'text-white' : 'text-slate-900'
+            <AnimatePresence mode="wait">
+              {displayedPatient ? (
+                <motion.div
+                  key={displayedPatient.id + '_' + getPatientQueueDisplay(displayedPatient, 1) + '_' + (displayedPatient.calledAt || '')}
+                  initial={{ scale: 0.86, opacity: 0, y: 12 }}
+                  animate={{ scale: 1, opacity: 1, y: 0 }}
+                  exit={{ scale: 0.92, opacity: 0, y: -10 }}
+                  transition={{ type: 'spring', stiffness: 240, damping: 18 }}
+                  className="relative z-10 py-6 my-auto text-center space-y-5"
+                >
+                  <div>
+                    <span className={`text-sm font-bold block tracking-widest uppercase ${
+                      isDark ? 'text-slate-400' : 'text-slate-500'
                     }`}>
-                      {displayedPatient.patientName}
-                    </h2>
-                  )}
-                  <div className="flex items-center justify-center gap-3 flex-wrap">
-                    <span className={`text-lg sm:text-xl font-black px-6 py-2 rounded-2xl border shadow-sm ${
-                      isDark
-                        ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
-                        : 'bg-blue-50 text-blue-700 border-blue-200'
-                    }`}>
-                      {displayedPatient.serviceName || 'كشف طبي'}
+                      رقم دور الكشف
                     </span>
-                    {displayedPatient.branchName && (
-                      <span className={`text-sm font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-                        • {displayedPatient.branchName}
-                      </span>
-                    )}
+                    <div
+                      className={`${isDualLabVisible ? 'text-7xl sm:text-8xl' : 'text-8xl sm:text-9xl'} font-black font-mono my-2`}
+                      style={{
+                        color: isDark ? '#38bdf8' : brandPrimary,
+                        textShadow: isDark ? `0 0 36px ${brandPrimary}80` : `0 4px 20px ${brandPrimary}30`,
+                      }}
+                    >
+                      #{getPatientQueueDisplay(displayedPatient, 1)}
+                    </div>
                   </div>
-                  <p className={`text-sm font-bold ${isDark ? 'text-emerald-400/90' : 'text-emerald-700'}`}>
-                    ✓ يُرجى التوجه لغرفة الكشف مباشرة
+
+                  <div className="space-y-2.5">
+                    {tvConfig.showPatientName && displayedPatient.patientName && (
+                      <h2 className={`text-2xl sm:text-3xl font-black tracking-wide ${
+                        isDark ? 'text-white' : 'text-slate-900'
+                      }`}>
+                        {displayedPatient.patientName}
+                      </h2>
+                    )}
+                    <div className="flex items-center justify-center gap-2.5 flex-wrap">
+                      <span
+                        className="text-base sm:text-lg font-black px-5 py-1.5 rounded-2xl border shadow-sm"
+                        style={{
+                          backgroundColor: isDark ? `${brandPrimary}20` : `${brandPrimary}10`,
+                          borderColor: `${brandPrimary}40`,
+                          color: isDark ? '#bae6fd' : brandPrimary,
+                        }}
+                      >
+                        {displayedPatient.serviceName || 'كشف طبي'}
+                      </span>
+                      {displayedPatient.branchName && (
+                        <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
+                          • {displayedPatient.branchName}
+                        </span>
+                      )}
+                    </div>
+                    <p className="text-sm font-black text-emerald-500">
+                      ✓ الرجاء التوجه إلى غرفة الكشف مباشرة
+                    </p>
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="clinic-empty"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="relative z-10 py-12 my-auto text-center space-y-3"
+                >
+                  <div className={`w-20 h-20 rounded-full border mx-auto flex items-center justify-center ${
+                    isDark ? 'bg-white/5 border-white/10 text-slate-500' : 'bg-slate-100 border-slate-200 text-slate-400'
+                  }`}>
+                    <Stethoscope className="w-10 h-10" />
+                  </div>
+                  <h3 className={`text-xl font-black ${isDark ? 'text-slate-300' : 'text-slate-800'}`}>
+                    غرفة الكشف جاهزة لاستقبال المريض القادم
+                  </h3>
+                  <p className={`text-xs ${isDark ? 'text-slate-500' : 'text-slate-600'}`}>
+                    يرجى متابعة الشاشة والالتزام برقم الدور
                   </p>
-                </div>
-              </div>
-            ) : (
-              <div className="py-16 my-auto text-center space-y-4">
-                <div className={`w-24 h-24 rounded-full border mx-auto flex items-center justify-center ${
-                  isDark ? 'bg-white/5 border-white/10 text-slate-500' : 'bg-slate-100 border-slate-200 text-slate-400'
-                }`}>
-                  <User className="w-12 h-12" />
-                </div>
-                <h3 className={`text-2xl font-black ${isDark ? 'text-slate-300' : 'text-slate-800'}`}>
-                  عيادة الطبيب بانتظار استدعاء المريض القادم
-                </h3>
-                <p className={`text-sm ${isDark ? 'text-slate-500' : 'text-slate-600'}`}>
-                  يرجى من السادة المرضى الكرام التواجد في صالة الانتظار ومتابعة الشاشة
-                </p>
-              </div>
-            )}
+                </motion.div>
+              )}
+            </AnimatePresence>
 
             {/* Doctor Card Footer */}
-            <div className={`pt-4 border-t flex items-center justify-between text-sm ${
+            <div className={`relative z-10 pt-4 border-t flex items-center justify-between text-xs sm:text-sm ${
               isDark ? 'border-white/10 text-slate-400' : 'border-slate-200 text-slate-600'
             }`}>
               <div className="flex items-center gap-2 font-bold">
-                <Stethoscope className={`w-4 h-4 ${isDark ? 'text-cyan-400' : 'text-blue-600'}`} />
+                <Stethoscope className="w-4 h-4" style={{ color: isDark ? '#38bdf8' : brandPrimary }} />
                 <span>{clinic?.doctorName ? `${clinic?.doctorTitle || 'د.'} ${clinic.doctorName}` : (clinic?.clinicName || 'طبيب العيادة')}</span>
               </div>
               <div className="font-mono text-xs font-semibold">
-                {displayedPatient ? 'جارٍ الكشف الآن • يرجى الانتظار' : 'العيادة جاهزة لاستقبال المرضى'}
+                {displayedPatient ? 'جارٍ الكشف الآن' : 'بانتظار الاستدعاء'}
               </div>
             </div>
           </motion.div>
+        )
 
-          {(isClinicFeatureEnabled(clinic, 'dualTvScreen') || isClinicFeatureEnabled(clinic, 'lab') || isClinicFeatureEnabled(clinic, 'labBooking') || (labQueue && (labQueue.currentLabOrder || labQueue.totalWaitingLab > 0))) && labQueue && (
-            <div className={`mt-5 rounded-3xl p-5 border-2 shadow-xl transition-colors ${
+        const LabHeroCard = isDualLabVisible && labQueue && (
+          <motion.div
+            layout
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ type: 'spring', stiffness: 180, damping: 20, delay: 0.06 }}
+            className={`h-full rounded-3xl p-6 sm:p-8 border-2 backdrop-blur-2xl shadow-2xl flex flex-col justify-between relative overflow-hidden transition-colors ${
               isDark
-                ? 'bg-teal-950/70 border-teal-400/50 text-white'
-                : 'bg-gradient-to-br from-teal-50 to-emerald-50 border-teal-400 text-teal-950'
+                ? 'bg-gradient-to-br from-slate-900/90 via-teal-950/60 to-slate-900/90 border-teal-400/50 text-white'
+                : 'bg-gradient-to-br from-white via-teal-50/70 to-emerald-50/60 border-teal-400 text-teal-950'
+            }`}
+          >
+            {/* Distinct Teal/Emerald Top Bar */}
+            <div className="absolute top-0 right-0 left-0 h-2 bg-gradient-to-r from-teal-400 via-emerald-500 to-teal-600" />
+            <div className="absolute -top-24 -right-24 w-64 h-64 rounded-full bg-teal-500/20 blur-[90px] pointer-events-none" />
+
+            {/* Lab Status Heading */}
+            <div className={`relative z-10 flex items-center justify-between pb-4 border-b ${
+              isDark ? 'border-teal-500/20' : 'border-teal-200'
             }`}>
-              <div className="flex items-center justify-between gap-2 pb-3 border-b border-teal-500/25">
-                <div className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-teal-400 animate-pulse" />
-                  <FlaskConical className="w-5 h-5 text-teal-500" />
-                  <span className="text-sm font-black">طابور المعمل والتحاليل (دور مستقل)</span>
-                </div>
-                <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-teal-600 text-white">
-                  {labQueue.totalWaitingLab} بالانتظار
+              <div className="flex items-center gap-3">
+                <span className="relative flex h-4 w-4">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-teal-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-4 w-4 bg-teal-500 shadow-[0_0_14px_rgba(20,184,166,0.9)]" />
+                </span>
+                <span className="text-lg sm:text-xl font-black text-teal-500 dark:text-teal-300 tracking-wide">
+                  الدور الحالي • المعمل والتحاليل
                 </span>
               </div>
-              <div className="mt-3 flex items-center justify-between gap-4">
-                <div>
-                  <div className="text-[11px] font-bold opacity-75">الدور الحالي • الرجاء التوجه للمعمل</div>
-                  <div className="text-4xl font-black font-mono text-teal-600 dark:text-teal-300">
-                    {labQueue.currentLabOrder ? `#${labQueue.currentLabOrder.labQueueNumber}` : '--'}
-                  </div>
-                  {labQueue.currentLabOrder && tvConfig.showPatientName && (
-                    <div className="text-sm font-bold mt-1">{labQueue.currentLabOrder.patientName}</div>
-                  )}
-                  {labQueue.currentLabOrder && (
-                    <p className="text-xs font-bold text-teal-600 dark:text-teal-300 mt-1">
-                      ✓ الرجاء التوجه للمعمل مباشرة
-                    </p>
-                  )}
-                </div>
-                <div className="flex flex-wrap gap-1.5 justify-end">
-                  {(labQueue.nextWaitingLabOrders || []).slice(0, 4).map((o: any) => (
-                    <span
-                      key={o.id}
-                      className="px-2.5 py-1 rounded-xl bg-white/80 dark:bg-teal-900/60 border border-teal-200 dark:border-teal-700 text-xs font-black font-mono"
-                    >
-                      #{o.labQueueNumber}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-        </section>
-
-        {/* LEFT COLUMN: UPCOMING QUEUE (قائمة الانتظار القادمة - 5 cols) */}
-        <section className="lg:col-span-5 flex flex-col justify-between">
-          <div className={`h-full rounded-3xl p-6 sm:p-7 border backdrop-blur-xl shadow-2xl flex flex-col justify-between space-y-4 transition-colors ${
-            isDark
-              ? 'bg-slate-900/60 border-white/10 text-white'
-              : 'bg-white/90 border-slate-200/90 text-slate-900'
-          }`}>
-            
-            {/* Heading */}
-            <div className={`flex items-center justify-between pb-3 border-b ${
-              isDark ? 'border-white/10' : 'border-slate-200'
-            }`}>
-              <div className="flex items-center gap-2">
-                <Clock className="w-5 h-5 text-amber-500" />
-                <h3 className={`text-lg font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                  الأدوار القادمة بالانتظار
-                </h3>
-              </div>
-              <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border font-mono ${
+              <span className={`text-xs sm:text-sm font-black px-3.5 py-1.5 rounded-xl border flex items-center gap-1.5 ${
                 isDark
-                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
-                  : 'bg-amber-50 text-amber-800 border-amber-200'
+                  ? 'bg-teal-500/20 text-teal-300 border-teal-400/40'
+                  : 'bg-teal-100 text-teal-800 border-teal-300'
               }`}>
-                {totalWaitingCount ?? nextWaitingPatients.length} بالانتظار
+                <FlaskConical className="w-4 h-4" />
+                المعمل ({labQueue.totalWaitingLab} بالانتظار)
               </span>
             </div>
 
-            {/* Next Patients List */}
-            <div className="flex-1 space-y-3 overflow-hidden">
-              <AnimatePresence mode="popLayout">
-                {nextWaitingPatients.length > 0 ? (
-                  nextWaitingPatients.map((p, idx) => (
-                    <motion.div
-                      key={p.id}
-                      initial={{ opacity: 0, x: 20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      exit={{ opacity: 0, x: -20 }}
-                      transition={{ delay: idx * 0.08 }}
-                      className={`p-4 rounded-2xl border transition-all flex items-center justify-between ${
-                        idx === 0
-                          ? isDark
-                            ? 'bg-blue-600/20 border-blue-500/40 shadow-lg shadow-blue-600/10'
-                            : 'bg-blue-50/90 border-blue-300 text-blue-950 shadow-sm'
-                          : isDark
-                            ? 'bg-white/5 border-white/10 text-white'
-                            : 'bg-slate-50 border-slate-200 text-slate-800'
+            {/* Giant Serving Lab Turn */}
+            <AnimatePresence mode="wait">
+              {labQueue.currentLabOrder ? (
+                <motion.div
+                  key={labQueue.currentLabOrder.id + '_' + (labQueue.currentLabOrder.calledAt || labQueue.currentLabOrder.labQueueNumber)}
+                  initial={{ scale: 0.86, opacity: 0, y: 12 }}
+                  animate={{ scale: 1, opacity: 1, y: 0 }}
+                  exit={{ scale: 0.92, opacity: 0, y: -10 }}
+                  transition={{ type: 'spring', stiffness: 240, damping: 18 }}
+                  className="relative z-10 py-6 my-auto text-center space-y-5"
+                >
+                  <div>
+                    <span className={`text-sm font-bold block tracking-widest uppercase ${
+                      isDark ? 'text-teal-300/80' : 'text-teal-700'
+                    }`}>
+                      رقم دور المعمل
+                    </span>
+                    <div className="text-7xl sm:text-8xl font-black font-mono my-2 text-teal-500 dark:text-teal-300 drop-shadow-[0_0_30px_rgba(20,184,166,0.45)]">
+                      #{labQueue.currentLabOrder.labQueueNumber}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2.5">
+                    {tvConfig.showPatientName && labQueue.currentLabOrder.patientName && (
+                      <h2 className={`text-2xl sm:text-3xl font-black tracking-wide ${
+                        isDark ? 'text-white' : 'text-teal-950'
+                      }`}>
+                        {labQueue.currentLabOrder.patientName}
+                      </h2>
+                    )}
+                    <div className="flex items-center justify-center gap-2 flex-wrap">
+                      <span className={`text-base sm:text-lg font-black px-5 py-1.5 rounded-2xl border shadow-sm ${
+                        isDark
+                          ? 'bg-teal-500/20 text-teal-200 border-teal-400/35'
+                          : 'bg-teal-100 text-teal-900 border-teal-300'
+                      }`}>
+                        سحب عينة / تحاليل طبية
+                      </span>
+                    </div>
+                    <p className="text-sm font-black text-emerald-500 dark:text-emerald-300">
+                      ✓ الرجاء التوجه إلى المعمل مباشرة
+                    </p>
+                  </div>
+                </motion.div>
+              ) : (
+                <motion.div
+                  key="lab-empty"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="relative z-10 py-12 my-auto text-center space-y-3"
+                >
+                  <div className={`w-20 h-20 rounded-full border mx-auto flex items-center justify-center ${
+                    isDark ? 'bg-teal-500/10 border-teal-500/25 text-teal-400' : 'bg-teal-100/70 border-teal-200 text-teal-600'
+                  }`}>
+                    <FlaskConical className="w-10 h-10" />
+                  </div>
+                  <h3 className={`text-xl font-black ${isDark ? 'text-teal-100' : 'text-teal-900'}`}>
+                    المعمل جاهز لاستقبال المريض القادم
+                  </h3>
+                  <p className={`text-xs ${isDark ? 'text-teal-300/70' : 'text-teal-700'}`}>
+                    {labQueue.totalWaitingLab > 0
+                      ? `يوجد ${labQueue.totalWaitingLab} بالانتظار في طابور المعمل`
+                      : 'لا يوجد مرضى بانتظار المعمل حالياً'}
+                  </p>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
+            {/* Lab Waiting Pills Footer */}
+            <div className={`relative z-10 pt-4 border-t flex items-center justify-between gap-2 text-xs ${
+              isDark ? 'border-teal-500/20 text-teal-200/80' : 'border-teal-200 text-teal-800'
+            }`}>
+              <span className="font-bold">القادمون بالمعمل:</span>
+              <div className="flex flex-wrap gap-1.5 justify-end">
+                {(labQueue.nextWaitingLabOrders || []).length > 0 ? (
+                  (labQueue.nextWaitingLabOrders || []).slice(0, 5).map((o: any) => (
+                    <span
+                      key={o.id}
+                      className={`px-2.5 py-1 rounded-xl border text-xs font-black font-mono ${
+                        isDark
+                          ? 'bg-teal-900/70 border-teal-500/40 text-teal-200'
+                          : 'bg-white border-teal-300 text-teal-800'
                       }`}
                     >
-                      <div className="flex items-center gap-3.5">
-                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-black font-mono text-xl ${
-                          idx === 0
-                            ? 'bg-blue-600 text-white shadow-md shadow-blue-600/30'
-                            : isDark
-                              ? 'bg-white/10 text-slate-300'
-                              : 'bg-slate-200 text-slate-700'
-                        }`}>
-                          #{getPatientQueueDisplay(p, idx + 1)}
-                        </div>
-                        <div>
-                          <h4 className={`text-base font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                            {tvConfig.showPatientName && p.patientName ? p.patientName : ('تذكرة دور #' + getPatientQueueDisplay(p, idx + 1))}
-                          </h4>
-                          <p className={`text-xs font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                            {p.serviceName || 'كشف طبي'}
-                          </p>
-                        </div>
-                      </div>
-
-                      <div className="text-left font-mono">
-                        {idx === 0 ? (
-                          <span className={`text-xs font-bold px-2.5 py-1 rounded-lg border animate-pulse ${
-                            isDark
-                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
-                              : 'bg-amber-100 text-amber-900 border-amber-300'
-                          }`}>
-                            {p.priorityNext ? 'الدور القادم ⚡' : 'التالي في الدور'}
-                          </span>
-                        ) : (
-                          <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                            قريباً
-                          </span>
-                        )}
-                      </div>
-                    </motion.div>
+                      #{o.labQueueNumber}
+                    </span>
                   ))
                 ) : (
-                  <div className={`h-full flex flex-col items-center justify-center text-center p-8 space-y-2 ${
-                    isDark ? 'text-slate-500' : 'text-slate-400'
-                  }`}>
-                    <CheckCircle2 className="w-10 h-10 text-emerald-500/60" />
-                    <p className="text-sm font-bold">لا يوجد مرضى آخرين في قائمة الانتظار حالياً</p>
-                  </div>
+                  <span className="opacity-70 font-semibold">لا يوجد انتظار</span>
                 )}
-              </AnimatePresence>
-            </div>
-
-            {/* Editable Instructions Box with Clear Visuals */}
-            <div className={`p-4 rounded-2xl border text-xs space-y-1.5 transition-colors ${
-              isDark
-                ? 'bg-white/5 border-white/10 text-slate-300'
-                : 'bg-blue-50/70 border-blue-200/80 text-slate-700 shadow-xs'
-            }`}>
-              <div className="flex items-center justify-between font-black">
-                <div className="flex items-center gap-1.5">
-                  <Sparkles className={`w-4 h-4 ${isDark ? 'text-cyan-400' : 'text-blue-600'}`} />
-                  <span className={isDark ? 'text-cyan-300' : 'text-blue-800'}>تعليمات صالة الانتظار:</span>
-                </div>
-                <button
-                  onClick={() => setIsSettingsOpen(true)}
-                  className="text-[10px] text-primary hover:underline cursor-pointer font-bold"
-                >
-                  تعديل ✍️
-                </button>
               </div>
-              <p className="text-xs leading-relaxed font-medium">
-                {activeInstructionsText}
-              </p>
             </div>
+          </motion.div>
+        )
 
-          </div>
-        </section>
+        return (
+          <main className="relative z-10 flex-1 p-5 md:p-8 flex flex-col gap-6">
+            {/* Dual-Stage or Single-Stage Hero */}
+            <div className={`grid gap-6 items-stretch ${isDualLabVisible ? 'lg:grid-cols-2' : 'lg:grid-cols-12'}`}>
+              <section className={isDualLabVisible ? '' : 'lg:col-span-7 flex flex-col justify-center'}>
+                {ClinicHeroCard}
+              </section>
 
-      </main>
+              {isDualLabVisible ? (
+                <section>{LabHeroCard}</section>
+              ) : null}
+
+              {/* Upcoming Clinic Queue Column */}
+              <section className={isDualLabVisible ? 'lg:col-span-2' : 'lg:col-span-5 flex flex-col justify-between'}>
+                <div className={`h-full rounded-3xl p-5 sm:p-6 border backdrop-blur-xl shadow-2xl flex flex-col justify-between space-y-4 transition-colors ${
+                  isDark
+                    ? 'bg-slate-900/60 border-white/10 text-white'
+                    : 'bg-white/90 border-slate-200/90 text-slate-900'
+                }`}>
+                  {/* Heading */}
+                  <div className={`flex items-center justify-between pb-3 border-b ${
+                    isDark ? 'border-white/10' : 'border-slate-200'
+                  }`}>
+                    <div className="flex items-center gap-2">
+                      <Clock className="w-5 h-5 text-amber-500" />
+                      <h3 className={`text-lg font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                        الأدوار القادمة بالانتظار (غرفة الكشف)
+                      </h3>
+                    </div>
+                    <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border font-mono ${
+                      isDark
+                        ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                        : 'bg-amber-50 text-amber-800 border-amber-200'
+                    }`}>
+                      {totalWaitingCount ?? nextWaitingPatients.length} بالانتظار
+                    </span>
+                  </div>
+
+                  {/* Next Patients List */}
+                  <div className={`flex-1 overflow-hidden ${isDualLabVisible ? 'grid sm:grid-cols-2 lg:grid-cols-5 gap-3' : 'space-y-3'}`}>
+                    <AnimatePresence mode="popLayout">
+                      {nextWaitingPatients.length > 0 ? (
+                        nextWaitingPatients.map((p, idx) => (
+                          <motion.div
+                            key={p.id}
+                            initial={{ opacity: 0, x: 20 }}
+                            animate={{ opacity: 1, x: 0 }}
+                            exit={{ opacity: 0, x: -20 }}
+                            transition={{ delay: idx * 0.06 }}
+                            className={`p-3.5 rounded-2xl border transition-all flex items-center justify-between gap-2 ${
+                              idx === 0
+                                ? isDark
+                                  ? 'bg-blue-600/20 border-blue-500/40 shadow-lg shadow-blue-600/10'
+                                  : 'bg-blue-50/90 border-blue-300 text-blue-950 shadow-sm'
+                                : isDark
+                                  ? 'bg-white/5 border-white/10 text-white'
+                                  : 'bg-slate-50 border-slate-200 text-slate-800'
+                            }`}
+                          >
+                            <div className="flex items-center gap-3 min-w-0">
+                              <div
+                                className={`w-11 h-11 rounded-xl flex items-center justify-center font-black font-mono text-lg shrink-0 ${
+                                  idx === 0
+                                    ? 'text-white shadow-md'
+                                    : isDark
+                                      ? 'bg-white/10 text-slate-300'
+                                      : 'bg-slate-200 text-slate-700'
+                                }`}
+                                style={idx === 0 ? { backgroundColor: brandPrimary } : undefined}
+                              >
+                                #{getPatientQueueDisplay(p, idx + 1)}
+                              </div>
+                              <div className="min-w-0">
+                                <h4 className={`text-sm font-bold truncate ${isDark ? 'text-white' : 'text-slate-900'}`}>
+                                  {tvConfig.showPatientName && p.patientName ? p.patientName : ('تذكرة دور #' + getPatientQueueDisplay(p, idx + 1))}
+                                </h4>
+                                <p className={`text-[11px] font-semibold truncate ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                                  {p.serviceName || 'كشف طبي'}
+                                </p>
+                              </div>
+                            </div>
+
+                            {idx === 0 && (
+                              <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border animate-pulse shrink-0 ${
+                                isDark
+                                  ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                                  : 'bg-amber-100 text-amber-900 border-amber-300'
+                              }`}>
+                                التالي ⚡
+                              </span>
+                            )}
+                          </motion.div>
+                        ))
+                      ) : (
+                        <div className={`col-span-full py-6 text-center space-y-1.5 ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+                          <CheckCircle2 className="w-7 h-7 mx-auto text-emerald-500/70" />
+                          <p className="text-sm font-bold">لا يوجد مرضى آخرين في قائمة انتظار الكشف حالياً</p>
+                        </div>
+                      )}
+                    </AnimatePresence>
+                  </div>
+
+                  {/* Editable Instructions Box with Clear Visuals */}
+                  <div className={`p-4 rounded-2xl border text-xs space-y-1.5 transition-colors ${
+                    isDark
+                      ? 'bg-white/5 border-white/10 text-slate-300'
+                      : 'bg-blue-50/70 border-blue-200/80 text-slate-700 shadow-xs'
+                  }`}>
+                    <div className="flex items-center justify-between font-black">
+                      <div className="flex items-center gap-1.5">
+                        <Sparkles className={`w-4 h-4 ${isDark ? 'text-cyan-400' : 'text-blue-600'}`} />
+                        <span className={isDark ? 'text-cyan-300' : 'text-blue-800'}>تعليمات صالة الانتظار:</span>
+                      </div>
+                      <button
+                        onClick={() => setIsSettingsOpen(true)}
+                        className="text-[10px] text-primary hover:underline cursor-pointer font-bold"
+                      >
+                        تعديل ✍️
+                      </button>
+                    </div>
+                    <p className="text-xs leading-relaxed font-medium">
+                      {activeInstructionsText}
+                    </p>
+                  </div>
+                </div>
+              </section>
+            </div>
+          </main>
+        )
+      })()}
 
       {/* BOTTOM TICKER / MARQUEE BANNER (الكلمة اللي ماشية تحت) */}
       <footer className={`relative z-20 border-t px-6 py-3.5 flex items-center overflow-hidden transition-colors ${
