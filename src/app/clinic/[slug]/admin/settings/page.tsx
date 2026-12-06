@@ -2049,15 +2049,35 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
             <p className="text-xs text-muted-foreground">{t('staff_accounts_desc', 'إدارة حسابات الدخول لسكرتارية العيادة وتحديد الأقسام المتاحة لهم')}</p>
           </div>
 
-          {/* Permissions Toggle Matrix */}
+          {/* Permissions Toggle Matrix (Unified Assistant Access) */}
           <div className="p-4 rounded-xl bg-muted/40 border border-border space-y-3">
-            <h4 className="text-xs font-black text-foreground">{t('authorized_sections', 'الأقسام المصرح للمساعد بالوصول إليها:')}</h4>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-xs font-black text-foreground">{t('authorized_sections', 'الأقسام المصرح للمساعد بالوصول إليها (صلاحية موحدة):')}</h4>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAssistantPermissions(['appointments', 'patients', 'accounts'])}
+                  className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 cursor-pointer"
+                >
+                  صلاحية استقبال قياسية
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAssistantPermissions(['appointments', 'patients', 'prescriptions', 'drugs', 'lab', 'inventory', 'accounts', 'finance'])}
+                  className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 cursor-pointer"
+                >
+                  تحديد الكل
+                </button>
+              </div>
+            </div>
             <div className="grid sm:grid-cols-3 gap-3">
               {[
-                { id: 'appointments', label: t('nav_queue', 'دور اليوم والمواعيد') },
+                { id: 'appointments', label: t('nav_queue', 'لوحة الاستقبال والحجز وشاشة النداء') },
                 { id: 'patients', label: t('nav_patients', 'سجل المرضى') },
                 { id: 'prescriptions', label: t('nav_prescriptions', 'الروشتات الطبية') },
                 { id: 'drugs', label: t('nav_drugs', 'دليل الأدوية') },
+                ...(isClinicFeatureEnabled(clinic, 'lab') ? [{ id: 'lab', label: t('nav_lab', 'المعمل والتحاليل') }] : []),
+                ...(isClinicFeatureEnabled(clinic, 'inventory') ? [{ id: 'inventory', label: t('nav_inventory', 'المخزون والمشتريات') }] : []),
                 { id: 'accounts', label: t('nav_accounts', 'الحسابات اليومية') },
                 { id: 'finance', label: t('nav_finance', 'التقارير المالية') },
               ].map(perm => (

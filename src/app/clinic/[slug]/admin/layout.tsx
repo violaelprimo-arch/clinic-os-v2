@@ -26,6 +26,7 @@ import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { useLanguage } from '@/context/LanguageContext'
 import { ClinicAccessProvider } from '@/context/ClinicAccessContext'
+import { MotionShell } from '@/components/common/MotionShell'
 import { useClinicWhatsAppPolicy } from '@/lib/useClinicWhatsAppPolicy'
 import { loadClinicProfile, invalidateClinicProfileCache } from '@/lib/clinic-profile-client'
 
@@ -400,9 +401,9 @@ export default function AdminLayout({
 
     if (role === 'doctor') return true
     if (role === 'assistant') {
-      if (item.id === 'doctor-workspace' || item.id === 'packages' || item.id === 'branches') return false
-      if (item.id === 'in-clinic-booking') {
-        return assistantPermissions.includes('appointments') || assistantPermissions.includes('in-clinic-booking')
+      if (item.id === 'doctor-workspace' || item.id === 'packages' || item.id === 'branches' || item.id === 'settings' || item.id === 'ai-training' || item.id === 'whatsapp') return false
+      if (item.id === 'in-clinic-booking' || item.id === 'waiting-tv') {
+        return assistantPermissions.includes('appointments') || assistantPermissions.includes(item.id)
       }
       if (item.id === 'analytics') {
         return assistantPermissions.includes('analytics') || assistantPermissions.includes('appointments') || assistantPermissions.includes('finance')
@@ -857,6 +858,34 @@ export default function AdminLayout({
                 العودة إلى لوحة الاستقبال
               </Link>
             </div>
+          ) : role === 'assistant' && (
+              pathname.includes('/admin/settings') ||
+              pathname.includes('/admin/branches') ||
+              pathname.includes('/admin/ai-training') ||
+              pathname.includes('/admin/whatsapp') ||
+              (pathname.includes('/admin/patients') && !assistantPermissions.includes('patients')) ||
+              (pathname.includes('/admin/prescriptions') && !assistantPermissions.includes('prescriptions')) ||
+              (pathname.includes('/admin/drugs') && !assistantPermissions.includes('drugs')) ||
+              (pathname.includes('/admin/lab') && !assistantPermissions.includes('lab')) ||
+              (pathname.includes('/admin/inventory') && !assistantPermissions.includes('inventory')) ||
+              (pathname.includes('/admin/accounts') && !assistantPermissions.includes('accounts')) ||
+              (pathname.includes('/admin/finance') && !assistantPermissions.includes('finance'))
+            ) ? (
+            <div className="max-w-lg mx-auto mt-12 p-8 rounded-3xl bg-card border border-rose-500/30 shadow-lg space-y-4 text-center" role="alert">
+              <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto">
+                <Stethoscope className="w-6 h-6" />
+              </div>
+              <h2 className="text-xl font-black text-foreground">هذا القسم غير مصرح به لحساب المساعد</h2>
+              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                صلاحية الوصول إلى هذا القسم غير مفعلة من إعدادات الطبيب. يمكنك العودة للأقسام المصرح لك بها.
+              </p>
+              <Link
+                href={`/clinic/${slug}/admin`}
+                className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold text-sm shadow-sm hover:opacity-90 transition-opacity"
+              >
+                العودة إلى لوحة الاستقبال
+              </Link>
+            </div>
           ) : currentLockedFeature ? (
             <LockedFeatureScreen
               featureKey={currentLockedFeature}
@@ -871,7 +900,9 @@ export default function AdminLayout({
                 </div>
               )}
               <ClinicAccessProvider readOnly={subscriptionSuspended}>
-                {children}
+                <MotionShell motionKey={pathname}>
+                  {children}
+                </MotionShell>
               </ClinicAccessProvider>
             </div>
           )}
