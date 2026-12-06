@@ -21,10 +21,12 @@ import {
 import {
   collectLabOrderPaymentServer,
   createLabOrderServer,
+  executeLabQueueActionServer,
   getCairoTimestampParts,
   transitionLabOrderServer,
+  type LabQueueAction,
 } from '@/lib/server/erp-store'
-import { updateClinicMetaInRoom } from '@/lib/server/queue-room-client'
+import { upsertLabOrderInRoom } from '@/lib/server/queue-room-client'
 
 export const dynamic = 'force-dynamic'
 
@@ -200,10 +202,17 @@ export async function POST(
         assignLabQueue: body.assignLabQueue !== false,
         idempotencyKey: body.idempotencyKey ? String(body.idempotencyKey) : undefined,
       })
+      await upsertLabOrderInRoom({
+        clinicId: staff.clinicId,
+        date: order.orderDate,
+        order: order as unknown as Record<string, any>,
+        clinic: staff.clinic,
+        notifyChanged: true,
+      }).catch(() => null)
       return NextResponse.json({ success: true, order }, { headers: noStore })
     }
 
-    if (action === 'call_order') {
+    if (action === 'call_order' || action === 'queue_action') {
       const orderId = String(body.orderId || '').trim()
       const existing = (await readDocument(`clinic_lab_orders/${orderId}`)) as LabOrder | null
       if (!existing || existing.clinicId !== staff.clinicId) {
@@ -212,30 +221,36 @@ export async function POST(
       if (assistantBranchId && !matchesBranchFilter(existing.branchId, assistantBranchId)) {
         return NextResponse.json({ error: 'غير مصرح بنداء طلب تحليل لفرع آخر' }, { status: 403, headers: noStore })
       }
-      const calledAt = new Date().toISOString()
-      let updatedOrder: any = existing
-      if (existing.status === 'requested' || existing.status === 'awaiting_sample') {
-        const res = await transitionLabOrderServer({
-          clinicId: staff.clinicId,
-          orderId,
-          toStatus: 'sample_collected',
-          actor,
-          actorRole: String(staff.user.role),
-          notes: body.notes,
-        })
-        if (res.blockedReason) {
-          return NextResponse.json({ error: res.blockedReason, blocked: true }, { status: 409, headers: noStore })
-        }
-        updatedOrder = res.order
-      }
-      await writeDocument(`clinic_lab_orders/${orderId}`, { calledAt, updatedAt: calledAt }, true)
-      await updateClinicMetaInRoom({
+      const requestedAction: LabQueueAction =
+        action === 'call_order'
+          ? existing.status === 'sample_collected'
+            ? 'recall'
+            : 'call'
+          : (String(body.queueAction || 'call') as LabQueueAction)
+      const allowConcurrent =
+        Boolean(staff.clinic?.tvSettings?.allowConcurrentLab) || body.allowConcurrent === true
+
+      const res = await executeLabQueueActionServer({
         clinicId: staff.clinicId,
+        orderId,
+        action: requestedAction,
+        actor,
+        actorRole: String(staff.user.role),
+        allowConcurrent,
+        notes: body.notes,
+      })
+      if (res.blockedReason) {
+        return NextResponse.json({ error: res.blockedReason, blocked: true }, { status: 409, headers: noStore })
+      }
+      await upsertLabOrderInRoom({
+        clinicId: staff.clinicId,
+        date: res.order.orderDate,
+        order: res.order as unknown as Record<string, any>,
         clinic: staff.clinic,
         notifyChanged: true,
       }).catch(() => null)
       return NextResponse.json(
-        { success: true, order: { ...updatedOrder, calledAt, updatedAt: calledAt } },
+        { success: true, order: res.order },
         { headers: noStore },
       )
     }
@@ -258,6 +273,13 @@ export async function POST(
       if (res.blockedReason) {
         return NextResponse.json({ error: res.blockedReason, blocked: true }, { status: 409, headers: noStore })
       }
+      await upsertLabOrderInRoom({
+        clinicId: staff.clinicId,
+        date: res.order.orderDate,
+        order: res.order as unknown as Record<string, any>,
+        clinic: staff.clinic,
+        notifyChanged: true,
+      }).catch(() => null)
       return NextResponse.json({ success: true, order: res.order }, { headers: noStore })
     }
 
@@ -328,6 +350,19 @@ export async function POST(
         },
         true,
       )
+      await upsertLabOrderInRoom({
+        clinicId: staff.clinicId,
+        date: order.orderDate,
+        order: {
+          ...order,
+          resultId,
+          resultPdfUrl: String(body.pdfUrl || '').trim(),
+          status: approve ? 'approved' : 'ready_for_review',
+          updatedAt: nowIso,
+        } as unknown as Record<string, any>,
+        clinic: staff.clinic,
+        notifyChanged: true,
+      }).catch(() => null)
       return NextResponse.json({ success: true, resultId }, { headers: noStore })
     }
 

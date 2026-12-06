@@ -1043,11 +1043,11 @@ test('20. Repo Guardrails: zero UTF-8 mojibake, zero status=completed=paid regre
   }
   scanDir(path.join(process.cwd(), 'src'))
 
-  const queueRoute = fs.readFileSync(
-    path.join(process.cwd(), 'src/app/api/clinic/[slug]/queue/route.ts'),
+  const queueProjections = fs.readFileSync(
+    path.join(process.cwd(), 'src/lib/queue-projections.ts'),
     'utf8',
   )
-  assert.ok(queueRoute.includes("'in_analysis'"))
-  assert.ok(queueRoute.includes("'awaiting_sample'"))
-  assert.ok(queueRoute.includes('hideTvPatientName'))
+  assert.ok(queueProjections.includes("'sample_collected'"))
+  assert.ok(queueProjections.includes("'awaiting_sample'"))
+  assert.ok(queueProjections.includes('hideTvPatientName'))
 })

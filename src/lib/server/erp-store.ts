@@ -1586,3 +1586,149 @@ export async function transitionLabOrderServer(params: {
   await activeStore.writeDoc(`clinic_lab_orders/${params.orderId}`, updated, true)
   return { order: updated }
 }
+
+export type LabQueueAction =
+  | 'call'
+  | 'recall'
+  | 'skip'
+  | 'no_show'
+  | 'complete_sample'
+  | 'requeue'
+
+export async function executeLabQueueActionServer(params: {
+  clinicId: string
+  orderId: string
+  action: LabQueueAction
+  actor: string
+  actorRole: string
+  allowConcurrent?: boolean
+  notes?: string
+}): Promise<{ order: LabOrder; blockedReason?: string }> {
+  const nowIso = new Date().toISOString()
+
+  if (params.action === 'complete_sample') {
+    const res = await transitionLabOrderServer({
+      clinicId: params.clinicId,
+      orderId: params.orderId,
+      toStatus: 'in_analysis',
+      actor: params.actor,
+      actorRole: params.actorRole,
+      notes: params.notes || 'انتهاء مرحلة استقبال المريض وسحب العينة',
+    })
+    if (res.blockedReason) return res
+    const completedOrder: LabOrder = {
+      ...res.order,
+      sampleCompletedAt: nowIso,
+      updatedAt: nowIso,
+    }
+    await activeStore.writeDoc(
+      `clinic_lab_orders/${params.orderId}`,
+      { sampleCompletedAt: nowIso, updatedAt: nowIso },
+      true,
+    )
+    return { order: completedOrder }
+  }
+
+  return runInErpTransaction(async (tx) => {
+    const order = (await tx.readDoc(`clinic_lab_orders/${params.orderId}`)) as LabOrder | null
+    if (!order || order.clinicId !== params.clinicId) {
+      throw new Error('LAB_ORDER_NOT_FOUND')
+    }
+
+    const history = Array.isArray(order.transitionHistory) ? [...order.transitionHistory] : []
+    const orderDate =
+      order.orderDate ||
+      (typeof order.createdAt === 'string' ? order.createdAt.slice(0, 10) : getCairoTimestampParts().dateYmd)
+    const branchId = String(order.branchId || 'main')
+
+    if (params.action === 'call' && !params.allowConcurrent) {
+      const sameDayOrders = await activeStore
+        .queryByFields('clinic_lab_orders', { clinicId: params.clinicId, orderDate }, 250)
+        .catch(() => [] as Record<string, any>[])
+      const occupied = sameDayOrders.find(
+        (o) =>
+          o &&
+          String(o.id) !== params.orderId &&
+          String(o.branchId || 'main') === branchId &&
+          o.status === 'sample_collected',
+      )
+      if (occupied) {
+        return {
+          order: { ...order, id: params.orderId },
+          blockedReason: `المعمل مشغول حالياً بالمريض رقم #${occupied.labQueueNumber || occupied.orderNumber}، يرجى إنهاء سحب العينة أولاً أو تخطي الدور.`,
+        }
+      }
+    }
+
+    let nextStatus: LabOrderStatus = order.status
+    const patch: Record<string, any> = { updatedAt: nowIso }
+
+    if (params.action === 'call') {
+      if (
+        order.status === 'requested' ||
+        order.status === 'awaiting_sample' ||
+        order.status === 'skipped' ||
+        order.status === 'no_show'
+      ) {
+        nextStatus = 'sample_collected'
+        history.push({
+          fromStatus: order.status,
+          toStatus: 'sample_collected',
+          at: nowIso,
+          by: params.actor,
+          ...(params.notes ? { notes: params.notes } : {}),
+        })
+      }
+      patch.calledAt = nowIso
+    } else if (params.action === 'recall') {
+      patch.calledAt = nowIso
+    } else if (params.action === 'skip') {
+      nextStatus = 'skipped'
+      patch.skippedAt = nowIso
+      history.push({
+        fromStatus: order.status,
+        toStatus: 'skipped',
+        at: nowIso,
+        by: params.actor,
+        ...(params.notes ? { notes: params.notes } : {}),
+      })
+    } else if (params.action === 'no_show') {
+      nextStatus = 'no_show'
+      patch.noShowAt = nowIso
+      history.push({
+        fromStatus: order.status,
+        toStatus: 'no_show',
+        at: nowIso,
+        by: params.actor,
+        ...(params.notes ? { notes: params.notes } : {}),
+      })
+    } else if (params.action === 'requeue') {
+      nextStatus = 'awaiting_sample'
+      patch.requeuedAt = nowIso
+      history.push({
+        fromStatus: order.status,
+        toStatus: 'awaiting_sample',
+        at: nowIso,
+        by: params.actor,
+        ...(params.notes ? { notes: params.notes } : {}),
+      })
+    }
+
+    patch.status = nextStatus
+    patch.transitionHistory = history
+    if (!order.labQueueNumber) {
+      patch.labQueueNumber = await nextMonotonicCounter(
+        `${params.clinicId}_lab_q_${branchId}_${orderDate}`,
+        0,
+      )
+    }
+
+    const updated: LabOrder = {
+      ...order,
+      ...patch,
+      id: params.orderId,
+    }
+    tx.setDoc(`clinic_lab_orders/${params.orderId}`, patch, true, true)
+    return { order: updated }
+  })
+}

@@ -106,8 +106,14 @@ export default function TrackQueuePage({
       setSearchedOnce(true)
 
       try {
+        const cleanDigits = targetPhone.replace(/\D/g, '')
+        const isPatientCodeQuery =
+          /^\d{4,7}$/.test(cleanDigits) && !cleanDigits.startsWith('0')
+        const queryParam = isPatientCodeQuery
+          ? `patientCode=${encodeURIComponent(cleanDigits)}`
+          : `phone=${encodeURIComponent(targetPhone)}`
         const res = await fetch(
-          `/api/clinic/${encodeURIComponent(slug)}/queue?phone=${encodeURIComponent(targetPhone)}`
+          `/api/clinic/${encodeURIComponent(slug)}/queue?${queryParam}`
         )
         const data = await res.json()
 
@@ -500,10 +506,20 @@ export default function TrackQueuePage({
                     }`}
                   >
                     <div className="space-y-1 min-w-0">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="text-xs font-black text-foreground truncate">
                           {appt.patientName}
                         </span>
+                        <Badge
+                          variant="outline"
+                          className={`text-[10px] py-0 px-1.5 font-bold ${
+                            appt.bookingType === 'lab'
+                              ? 'border-teal-500/40 bg-teal-500/10 text-teal-700 dark:text-teal-300'
+                              : 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300'
+                          }`}
+                        >
+                          {appt.bookingType === 'lab' ? 'معمل التحاليل' : 'غرفة الكشف'}
+                        </Badge>
                         <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-bold">
                           {appt.serviceName}
                         </Badge>

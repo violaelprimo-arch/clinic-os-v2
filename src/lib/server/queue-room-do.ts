@@ -12,9 +12,12 @@ import {
   buildPatientTrackPayload,
   buildStaffQueuePayload,
   buildTvQueuePayload,
+  calculateLabLivePosition,
   sanitizeClinicPublicSummary,
+  sanitizeLabOrderForTracking,
 } from '../queue-projections'
 import { computeQueueWatermark, type QueueWatermark } from '../queueSync'
+import { isClinicFeatureEnabled } from '../feature-flags'
 
 export interface QueueSocketAttachment {
   clinicId: string
@@ -43,6 +46,24 @@ interface DailyQueueRow {
   watermark_json: string
   revision: number
   updated_at: string
+}
+
+interface DailyLabQueueRow {
+  date: string
+  orders_json: string
+  watermark_json: string
+  revision: number
+  updated_at: string
+}
+
+export interface StoredLabDaySnapshot {
+  clinicId: string
+  date: string
+  orders: Array<Record<string, any>>
+  labWatermark: QueueWatermark
+  labRevision: number
+  serverTime: string
+  source: 'do_sqlite' | 'firestore_hydrated' | 'mutation'
 }
 
 interface ClinicMetaRow {
@@ -98,6 +119,7 @@ function isStaffSocketValid(
 
 export class QueueRoomDO extends DurableObject<CloudflareEnv> {
   private inflightHydrations = new Map<string, Promise<StoredDaySnapshot>>()
+  private inflightLabHydrations = new Map<string, Promise<StoredLabDaySnapshot>>()
   private inflightClinicFetch: Promise<Record<string, any> | null> | null = null
 
   constructor(ctx: DurableObjectState, env: CloudflareEnv) {
@@ -108,6 +130,13 @@ export class QueueRoomDO extends DurableObject<CloudflareEnv> {
         CREATE TABLE IF NOT EXISTS daily_queues (
           date TEXT PRIMARY KEY,
           appointments_json TEXT NOT NULL,
+          watermark_json TEXT NOT NULL,
+          revision INTEGER NOT NULL DEFAULT 1,
+          updated_at TEXT NOT NULL
+        );
+        CREATE TABLE IF NOT EXISTS daily_lab_queues (
+          date TEXT PRIMARY KEY,
+          orders_json TEXT NOT NULL,
           watermark_json TEXT NOT NULL,
           revision INTEGER NOT NULL DEFAULT 1,
           updated_at TEXT NOT NULL
@@ -182,6 +211,39 @@ export class QueueRoomDO extends DurableObject<CloudflareEnv> {
          updated_at = excluded.updated_at`,
       date,
       JSON.stringify(appointments),
+      JSON.stringify(watermark),
+      revision,
+      nowIso,
+    )
+  }
+
+  private readDailyLabQueueRow(date: string): DailyLabQueueRow | null {
+    const rows = this.ctx.storage.sql
+      .exec<DailyLabQueueRow>(
+        'SELECT date, orders_json, watermark_json, revision, updated_at FROM daily_lab_queues WHERE date = ?',
+        date,
+      )
+      .toArray()
+    return rows[0] || null
+  }
+
+  private writeDailyLabQueueRow(
+    date: string,
+    orders: Array<Record<string, any>>,
+    watermark: QueueWatermark,
+    revision: number,
+  ): void {
+    const nowIso = new Date().toISOString()
+    this.ctx.storage.sql.exec(
+      `INSERT INTO daily_lab_queues (date, orders_json, watermark_json, revision, updated_at)
+       VALUES (?, ?, ?, ?, ?)
+       ON CONFLICT(date) DO UPDATE SET
+         orders_json = excluded.orders_json,
+         watermark_json = excluded.watermark_json,
+         revision = excluded.revision,
+         updated_at = excluded.updated_at`,
+      date,
+      JSON.stringify(orders),
       JSON.stringify(watermark),
       revision,
       nowIso,
@@ -453,6 +515,181 @@ export class QueueRoomDO extends DurableObject<CloudflareEnv> {
     })
   }
 
+  async getOrHydrateLabDay(params: {
+    clinicId: string
+    date: string
+    forceRehydrate?: boolean
+  }): Promise<StoredLabDaySnapshot> {
+    const clinicId = params.clinicId
+    const date = params.date || getTodayCairoStr()
+
+    if (!params.forceRehydrate) {
+      const existingRow = this.readDailyLabQueueRow(date)
+      if (existingRow) {
+        const orders = JSON.parse(existingRow.orders_json) as Array<Record<string, any>>
+        const labWatermark = JSON.parse(existingRow.watermark_json) as QueueWatermark
+        return {
+          clinicId,
+          date,
+          orders,
+          labWatermark,
+          labRevision: existingRow.revision,
+          serverTime: existingRow.updated_at,
+          source: 'do_sqlite',
+        }
+      }
+    }
+
+    const inflightKey = `lab:${clinicId}:${date}:${Boolean(params.forceRehydrate)}`
+    const pending = this.inflightLabHydrations.get(inflightKey)
+    if (pending) return pending
+
+    const work = (async (): Promise<StoredLabDaySnapshot> => {
+      const snapshotStartedAt = new Date().toISOString()
+      const orders = await queryDocumentsByFields(
+        'clinic_lab_orders',
+        { clinicId, orderDate: date },
+        250,
+      )
+      const existingRow = this.readDailyLabQueueRow(date)
+      const labRevision = (existingRow?.revision || 0) + 1
+      const labWatermark = computeQueueWatermark(orders, snapshotStartedAt)
+      this.writeDailyLabQueueRow(date, orders, labWatermark, labRevision)
+
+      return {
+        clinicId,
+        date,
+        orders,
+        labWatermark,
+        labRevision,
+        serverTime: new Date().toISOString(),
+        source: 'firestore_hydrated',
+      }
+    })().finally(() => {
+      this.inflightLabHydrations.delete(inflightKey)
+    })
+
+    this.inflightLabHydrations.set(inflightKey, work)
+    return work
+  }
+
+  async publishLabDaySnapshot(params: {
+    clinicId: string
+    date: string
+    orders: Array<Record<string, any>>
+    clinic?: Record<string, any> | null
+    commitIso?: string | null
+    notifyChanged?: boolean
+  }): Promise<StoredLabDaySnapshot> {
+    const clinicId = params.clinicId
+    const date = params.date || getTodayCairoStr()
+    const serverTime = new Date().toISOString()
+
+    if (params.clinic) {
+      this.writeClinicMetaRow(clinicId, params.clinic)
+    }
+    const rawClinic = params.clinic || (await this.ensureClinicMeta(clinicId))
+
+    const existingRow = this.readDailyLabQueueRow(date)
+    const incomingWatermark = computeQueueWatermark(
+      params.orders,
+      serverTime,
+      params.commitIso || serverTime,
+    )
+
+    if (existingRow) {
+      try {
+        const existingWatermark = JSON.parse(existingRow.watermark_json) as QueueWatermark
+        const existingCommit = existingWatermark.lastMutationCommitMs ?? 0
+        const incomingCommit = incomingWatermark.lastMutationCommitMs ?? incomingWatermark.snapshotAtMs
+        if (
+          existingCommit > incomingCommit &&
+          incomingWatermark.maxModifiedMs < existingWatermark.maxModifiedMs
+        ) {
+          return {
+            clinicId,
+            date,
+            orders: JSON.parse(existingRow.orders_json),
+            labWatermark: existingWatermark,
+            labRevision: existingRow.revision,
+            serverTime: existingRow.updated_at,
+            source: 'do_sqlite',
+          }
+        }
+      } catch {}
+    }
+
+    const labRevision = (existingRow?.revision || 0) + 1
+    this.writeDailyLabQueueRow(date, params.orders, incomingWatermark, labRevision)
+
+    const apptDay = await this.getOrHydrateDay({ clinicId, date })
+    await this.broadcastUpdate({
+      clinicId,
+      date,
+      clinicDoc: rawClinic,
+      appointments: apptDay.appointments,
+      queueWatermark: apptDay.queueWatermark,
+      revision: apptDay.revision,
+      labOrders: params.orders,
+      labWatermark: incomingWatermark,
+      labRevision,
+      serverTime,
+      notifyChanged: Boolean(params.notifyChanged),
+    })
+
+    return {
+      clinicId,
+      date,
+      orders: params.orders,
+      labWatermark: incomingWatermark,
+      labRevision,
+      serverTime,
+      source: 'mutation',
+    }
+  }
+
+  async upsertLabOrder(params: {
+    clinicId: string
+    date?: string
+    order: Record<string, any>
+    clinic?: Record<string, any> | null
+    commitIso?: string | null
+    notifyChanged?: boolean
+  }): Promise<StoredLabDaySnapshot> {
+    const clinicId = params.clinicId
+    const orderId = String(params.order?.id || '')
+    const date = String(params.date || params.order?.orderDate || getTodayCairoStr())
+
+    if (params.clinic) {
+      this.writeClinicMetaRow(clinicId, params.clinic)
+    }
+
+    const row = this.readDailyLabQueueRow(date)
+    let baseOrders: Array<Record<string, any>>
+    if (row) {
+      baseOrders = JSON.parse(row.orders_json) as Array<Record<string, any>>
+    } else {
+      const hydrated = await this.getOrHydrateLabDay({ clinicId, date })
+      baseOrders = hydrated.orders
+    }
+
+    const filtered = orderId
+      ? baseOrders.filter((o) => String(o.id) !== orderId)
+      : [...baseOrders]
+    if (orderId) {
+      filtered.push(params.order)
+    }
+
+    return this.publishLabDaySnapshot({
+      clinicId,
+      date,
+      orders: filtered,
+      clinic: params.clinic || undefined,
+      commitIso: params.commitIso || new Date().toISOString(),
+      notifyChanged: params.notifyChanged,
+    })
+  }
+
   async updateClinicMeta(params: {
     clinicId: string
     clinic: Record<string, any>
@@ -484,6 +721,7 @@ export class QueueRoomDO extends DurableObject<CloudflareEnv> {
       const watermark = JSON.parse(row.watermark_json) as QueueWatermark
       const revision = row.revision + 1
       this.writeDailyQueueRow(today, appointments, watermark, revision)
+      const labSnap = await this.resolveLabSnapshotIfNeeded(clinicId, today, params.clinic)
       await this.broadcastUpdate({
         clinicId,
         date: today,
@@ -491,6 +729,9 @@ export class QueueRoomDO extends DurableObject<CloudflareEnv> {
         appointments,
         queueWatermark: watermark,
         revision,
+        labOrders: labSnap?.orders,
+        labWatermark: labSnap?.labWatermark,
+        labRevision: labSnap?.labRevision,
         serverTime,
         notifyChanged: Boolean(params.notifyChanged),
       })
@@ -499,17 +740,48 @@ export class QueueRoomDO extends DurableObject<CloudflareEnv> {
     return { ok: true, closedRevokedCount }
   }
 
+  private async resolveLabSnapshotIfNeeded(
+    clinicId: string,
+    date: string,
+    clinicDoc: Record<string, any> | null,
+  ): Promise<StoredLabDaySnapshot | null> {
+    if (
+      !clinicDoc ||
+      (!isClinicFeatureEnabled(clinicDoc, 'dualTvScreen') &&
+        !isClinicFeatureEnabled(clinicDoc, 'lab') &&
+        !isClinicFeatureEnabled(clinicDoc, 'labBooking'))
+    ) {
+      return null
+    }
+    return this.getOrHydrateLabDay({ clinicId, date }).catch(() => null)
+  }
+
   private projectPayloadForAttachment(params: {
     attachment: QueueSocketAttachment
     clinicDoc: Record<string, any> | null
     appointments: Array<Record<string, any>>
     queueWatermark: QueueWatermark
     revision: number
+    labOrders?: Array<Record<string, any>>
+    labWatermark?: QueueWatermark | null
+    labRevision?: number
     serverTime: string
     notifyChanged?: boolean
     messageType: 'snapshot' | 'queue_update'
   }): string {
-    const { attachment, clinicDoc, appointments, queueWatermark, revision, serverTime, notifyChanged, messageType } = params
+    const {
+      attachment,
+      clinicDoc,
+      appointments,
+      queueWatermark,
+      revision,
+      labOrders,
+      labWatermark,
+      labRevision,
+      serverTime,
+      notifyChanged,
+      messageType,
+    } = params
     const publicClinic = sanitizeClinicPublicSummary(clinicDoc, attachment.clinicId)
 
     if (attachment.role === 'staff') {
@@ -533,15 +805,47 @@ export class QueueRoomDO extends DurableObject<CloudflareEnv> {
         date: attachment.date,
         branchId: attachment.branchId,
         appointments,
+        labOrders,
         serverTime,
         queueWatermark,
+        labWatermark,
         revision,
+        labRevision,
       })
       return JSON.stringify({ type: messageType, ...payload })
     }
 
     const apptId = attachment.appointmentId || ''
     const target = appointments.find((a) => String(a.id) === apptId) || null
+    if (!target && Array.isArray(labOrders)) {
+      const targetOrder = labOrders.find((o) => String(o.id) === apptId) || null
+      if (targetOrder) {
+        const todayStr = getTodayCairoStr()
+        const qInfo = calculateLabLivePosition({
+          targetOrder,
+          allTodayLabOrders: labOrders,
+          clinic: publicClinic,
+          todayStr,
+        })
+        const sanitizedOrder = sanitizeLabOrderForTracking(targetOrder, qInfo, todayStr)
+        return JSON.stringify({
+          type: messageType,
+          role: 'patient',
+          clinicId: attachment.clinicId,
+          date: todayStr,
+          branchId: targetOrder.branchId || attachment.branchId,
+          appointmentId: apptId,
+          serverTime,
+          queueWatermark: labWatermark || queueWatermark,
+          revision: labRevision ?? revision,
+          ...(notifyChanged ? { notificationsChanged: true } : {}),
+          clinic: publicClinic,
+          patientQueueInfo: qInfo,
+          patientAppointment: sanitizedOrder,
+        })
+      }
+    }
+
     const payload = buildPatientTrackPayload({
       clinicId: attachment.clinicId,
       clinic: publicClinic,
@@ -565,9 +869,28 @@ export class QueueRoomDO extends DurableObject<CloudflareEnv> {
     appointments: Array<Record<string, any>>
     queueWatermark: QueueWatermark
     revision: number
+    labOrders?: Array<Record<string, any>>
+    labWatermark?: QueueWatermark | null
+    labRevision?: number
     serverTime: string
     notifyChanged?: boolean
   }): Promise<void> {
+    let labOrders = params.labOrders
+    let labWatermark = params.labWatermark
+    let labRevision = params.labRevision
+    if (labOrders === undefined) {
+      const labSnap = await this.resolveLabSnapshotIfNeeded(
+        params.clinicId,
+        params.date,
+        params.clinicDoc,
+      )
+      if (labSnap) {
+        labOrders = labSnap.orders
+        labWatermark = labSnap.labWatermark
+        labRevision = labSnap.labRevision
+      }
+    }
+
     const sockets = this.ctx.getWebSockets()
     for (const ws of sockets) {
       const attachment = ws.deserializeAttachment() as QueueSocketAttachment | null
@@ -592,6 +915,9 @@ export class QueueRoomDO extends DurableObject<CloudflareEnv> {
           appointments: params.appointments,
           queueWatermark: params.queueWatermark,
           revision: params.revision,
+          labOrders,
+          labWatermark,
+          labRevision,
           serverTime: params.serverTime,
           notifyChanged: params.notifyChanged,
           messageType: 'queue_update',
@@ -657,12 +983,19 @@ export class QueueRoomDO extends DurableObject<CloudflareEnv> {
       server.serializeAttachment(attachment)
       this.ctx.acceptWebSocket(server, tags)
 
+      const labSnap = (role === 'tv' || role === 'patient')
+        ? await this.resolveLabSnapshotIfNeeded(clinicId, date, rawClinic)
+        : null
+
       const snapshotJson = this.projectPayloadForAttachment({
         attachment,
         clinicDoc: rawClinic,
         appointments: hydrated.appointments,
         queueWatermark: hydrated.queueWatermark,
         revision: hydrated.revision,
+        labOrders: labSnap?.orders,
+        labWatermark: labSnap?.labWatermark,
+        labRevision: labSnap?.labRevision,
         serverTime: hydrated.serverTime,
         messageType: 'snapshot',
       })
@@ -694,6 +1027,12 @@ export class QueueRoomDO extends DurableObject<CloudflareEnv> {
           return Response.json(await this.publishDaySnapshot(params))
         case 'upsertAppointment':
           return Response.json(await this.upsertAppointment(params))
+        case 'getOrHydrateLabDay':
+          return Response.json(await this.getOrHydrateLabDay(params))
+        case 'publishLabDaySnapshot':
+          return Response.json(await this.publishLabDaySnapshot(params))
+        case 'upsertLabOrder':
+          return Response.json(await this.upsertLabOrder(params))
         case 'updateClinicMeta':
           return Response.json(await this.updateClinicMeta(params))
         default:
@@ -736,6 +1075,9 @@ export class QueueRoomDO extends DurableObject<CloudflareEnv> {
         try { ws.close(4001, 'SESSION_REVOKED') } catch {}
         return
       }
+      const labSnap = (attachment.role === 'tv' || attachment.role === 'patient')
+        ? await this.resolveLabSnapshotIfNeeded(attachment.clinicId, attachment.date, rawClinic)
+        : null
       ws.send(
         this.projectPayloadForAttachment({
           attachment,
@@ -743,6 +1085,9 @@ export class QueueRoomDO extends DurableObject<CloudflareEnv> {
           appointments: hydrated.appointments,
           queueWatermark: hydrated.queueWatermark,
           revision: hydrated.revision,
+          labOrders: labSnap?.orders,
+          labWatermark: labSnap?.labWatermark,
+          labRevision: labSnap?.labRevision,
           serverTime: hydrated.serverTime,
           messageType: 'snapshot',
         }),

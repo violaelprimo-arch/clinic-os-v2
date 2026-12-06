@@ -43,6 +43,9 @@ import { formatWeeklyScheduleSummary, syncClinicScheduleToMainBranch } from '@/l
 import { getClinicWebsiteUrl } from '@/lib/clinicUrls'
 import { MediaUploader } from '@/components/common/MediaUploader'
 import { LiveViewportPreview } from '@/components/shared/LiveViewportPreview'
+import { Tv } from 'lucide-react'
+import { DEFAULT_TV_CONFIG, mergeTvConfig, type TvConfig } from '@/lib/tv-config'
+import { TvSettingsSection } from '@/components/settings/TvSettingsSection'
 
 export const COLOR_PRESETS = [
   { label: 'أزرق ملكي طبي', labelEn: 'Royal Medical Blue', primary: '#087CF4', secondary: '#0284C7' },
@@ -60,7 +63,9 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
   const publicClinicUrl = getClinicWebsiteUrl(slug)
   const { t, tDynamic, dir, isRtl, language } = useLanguage()
 
-  const [activeTab, setActiveTab] = useState<'profile' | 'branding' | 'booking_design' | 'queue' | 'services' | 'payment' | 'staff' | 'print' | 'ai' | 'security'>('profile')
+  const [activeTab, setActiveTab] = useState<'profile' | 'branding' | 'booking_design' | 'queue' | 'tv' | 'services' | 'payment' | 'staff' | 'print' | 'ai' | 'security'>('profile')
+  const [tvSettingsState, setTvSettingsState] = useState<TvConfig>(DEFAULT_TV_CONFIG)
+  const [savingTvSettings, setSavingTvSettings] = useState(false)
   const [logoUrl, setLogoUrl] = useState('')
   const [thermalMonoLogoUrl, setThermalMonoLogoUrl] = useState('')
   const [slogan, setSlogan] = useState('')
@@ -266,6 +271,9 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           if (data.patientPrivacy) {
             setPatientPrivacy(normalizePatientPrivacySettings(data.patientPrivacy))
           }
+          if (data.tvSettings) {
+            setTvSettingsState((prev) => mergeTvConfig(prev, data.tvSettings))
+          }
 
           const loadedServices = (data.services && data.services.length > 0) ? data.services : services
           if (Array.isArray(data.queuePattern) && data.queuePattern.length > 0) {
@@ -398,6 +406,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
         
         assistants: assistants || [],
         patientPrivacy,
+        tvSettings: tvSettingsState,
         updatedAt: new Date().toISOString()
       }
 
@@ -509,6 +518,9 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
       { id: 'booking_design', label: t('tab_booking_design', 'تصميم صفحة الحجز'), icon: Palette }
     ] : []),
     { id: 'queue', label: t('tab_queue', 'المواعيد والدور'), icon: Clock },
+    ...((!clinic || isClinicFeatureEnabled(clinic, 'tvScreen')) ? [
+      { id: 'tv', label: t('tab_tv', 'إعدادات شاشة النداء'), icon: Tv }
+    ] : []),
     { id: 'services', label: t('tab_services', 'الخدمات والأسعار'), icon: ShieldCheck },
     { id: 'payment', label: t('tab_payment', 'طرق الدفع'), icon: Wallet },
     { id: 'staff', label: t('tab_staff', 'المساعدين والصلاحيات'), icon: Users }
@@ -2203,6 +2215,41 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
       )}
 
       {/* TAB 7: AI Assistant */}
+      {activeTab === 'tv' && (
+        <TvSettingsSection
+          slug={slug}
+          clinic={clinic}
+          tvConfig={tvSettingsState}
+          branches={Array.isArray(clinic?.branches) ? clinic.branches : []}
+          onChange={setTvSettingsState}
+          isSaving={savingTvSettings}
+          onSave={async () => {
+            setSavingTvSettings(true)
+            const nextCfg: TvConfig = { ...tvSettingsState, updatedAt: Date.now() }
+            setTvSettingsState(nextCfg)
+            try {
+              if (typeof window !== 'undefined') {
+                localStorage.setItem(`clinic_${slug}_tv_settings`, JSON.stringify(nextCfg))
+              }
+              const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/settings`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tvSettings: nextCfg }),
+              })
+              if (!res.ok) {
+                const err = await res.json().catch(() => ({}))
+                throw new Error(err.error || 'تعذر حفظ إعدادات شاشة النداء')
+              }
+              toast.success('تم حفظ إعدادات شاشة النداء بنجاح')
+            } catch (e: any) {
+              toast.error(e?.message || 'تعذر حفظ إعدادات شاشة النداء')
+            } finally {
+              setSavingTvSettings(false)
+            }
+          }}
+        />
+      )}
+
       {activeTab === 'ai' && isOwnerSectionVisible(clinic, 'settings.ai') && (
         <div className="yalla-card p-6 max-w-3xl space-y-6 text-center">
           <div className="pb-3 border-b border-border">

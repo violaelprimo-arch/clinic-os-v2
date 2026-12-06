@@ -249,23 +249,39 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
   }
 
   const handleCallLabOrder = async (orderId: string) => {
+    await handleLabQueueAction(orderId, 'call', 'تم النداء على دور المعمل')
+  }
+
+  const handleLabQueueAction = async (
+    orderId: string,
+    queueAction: 'call' | 'recall' | 'skip' | 'no_show' | 'complete_sample' | 'requeue',
+    successPrefix?: string,
+  ) => {
     try {
       const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'call_order', orderId }),
+        body: JSON.stringify({ action: 'queue_action', orderId, queueAction }),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || 'تعذر استدعاء المريض للمعمل')
+        toast.error(data.error || 'تعذر تنفيذ إجراء طابور المعمل')
         return
       }
-      toast.success(`تم النداء على دور المعمل #${data.order?.labQueueNumber || ''}`)
+      const labelMap: Record<string, string> = {
+        call: 'تم استدعاء المريض للمعمل',
+        recall: 'تمت إعادة النداء على المريض',
+        skip: 'تم تخطي الدور مؤقتاً',
+        no_show: 'تم تسجيل عدم الحضور',
+        complete_sample: 'تم إنهاء سحب العينة ونقل الطلب للتحليل',
+        requeue: 'تمت إعادة المريض لطابور انتظار المعمل',
+      }
+      toast.success(`${successPrefix || labelMap[queueAction] || 'تم التحديث'} #${data.order?.labQueueNumber || ''}`)
       publishClinicQueueSignal(slug)
       void loadLab()
     } catch {
-      toast.error('حدث خطأ أثناء إرسال النداء للمعمل')
+      toast.error('حدث خطأ أثناء تحديث طابور المعمل')
     }
   }
 
@@ -438,8 +454,10 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
             const todaySorted = [...orders]
               .filter((o) => o.status !== 'cancelled' && o.status !== 'approved' && o.status !== 'delivered')
               .sort((a, b) => Number(a.labQueueNumber || 9999) - Number(b.labQueueNumber || 9999))
-            const currentLab = todaySorted.find((o) => o.status === 'sample_collected' || o.status === 'in_analysis') || null
+            const currentLab = todaySorted.find((o) => o.status === 'sample_collected') || null
             const waitingLab = todaySorted.filter((o) => o.status === 'requested' || o.status === 'awaiting_sample')
+            const skippedLab = todaySorted.filter((o) => o.status === 'skipped' || o.status === 'no_show')
+            const inAnalysisLab = todaySorted.filter((o) => o.status === 'in_analysis')
             const nextWaiting = waitingLab[0] || null
 
             return (
@@ -451,27 +469,38 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
                       <span>تنظيم دخول مرضى المعمل (دور مستقل عن الكشف)</span>
                     </h2>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      النداء هنا يوجّه المريض على شاشة الانتظار مباشرة إلى المعمل بلون المعمل المميز.
+                      النداء هنا يوجّه المريض على شاشة الانتظار مباشرة إلى المعمل بلون المعمل المميز، مع فصل مرحلة سحب العينة عن تنفيذ التحليل.
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {currentLab && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleCallLabOrder(currentLab.id)}
-                        className="h-9 text-xs font-black rounded-xl border-teal-500/40 text-teal-700 hover:bg-teal-500/10 gap-1.5"
-                      >
-                        <Megaphone className="w-3.5 h-3.5" />
-                        <span>إعادة النداء (#{currentLab.labQueueNumber})</span>
-                      </Button>
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleLabQueueAction(currentLab.id, 'recall')}
+                          className="h-9 text-xs font-black rounded-xl border-teal-500/40 text-teal-700 hover:bg-teal-500/10 gap-1.5"
+                        >
+                          <Megaphone className="w-3.5 h-3.5" />
+                          <span>إعادة النداء (#{currentLab.labQueueNumber})</span>
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          onClick={() => handleLabQueueAction(currentLab.id, 'complete_sample')}
+                          className="h-9 text-xs font-black rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span>إنهاء سحب العينة</span>
+                        </Button>
+                      </>
                     )}
                     <Button
                       type="button"
                       size="sm"
                       disabled={!nextWaiting}
-                      onClick={() => nextWaiting && handleCallLabOrder(nextWaiting.id)}
+                      onClick={() => nextWaiting && handleLabQueueAction(nextWaiting.id, 'call')}
                       className="h-9 text-xs font-black rounded-xl bg-teal-600 hover:bg-teal-700 text-white gap-1.5"
                     >
                       <SkipForward className="w-3.5 h-3.5" />
@@ -481,11 +510,11 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
                 </div>
 
                 <div className="grid md:grid-cols-2 gap-4">
-                  <div className="rounded-2xl border border-teal-500/30 bg-card p-4 flex items-center justify-between gap-3">
+                  <div className="rounded-2xl border border-teal-500/30 bg-card p-4 flex flex-col justify-between gap-3">
                     <div>
-                      <span className="text-[11px] font-bold text-teal-600 block">الدور الحالي بالمعمل</span>
+                      <span className="text-[11px] font-bold text-teal-600 block">الدور الحالي داخل المعمل (سحب العينة)</span>
                       <div className="text-2xl font-black font-mono text-teal-700 mt-0.5">
-                        {currentLab ? `#${currentLab.labQueueNumber} • ${currentLab.patientName}` : 'لا يوجد مريض حالياً'}
+                        {currentLab ? `#${currentLab.labQueueNumber} • ${currentLab.patientName}` : 'الغرفة متاحة لاستدعاء المريض التالي'}
                       </div>
                       {currentLab && (
                         <span className="text-[11px] text-muted-foreground">
@@ -494,20 +523,31 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
                       )}
                     </div>
                     {currentLab && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() =>
-                          handleTransition(
-                            currentLab.id,
-                            currentLab.status === 'sample_collected' ? 'in_analysis' : 'ready_for_review',
-                          )
-                        }
-                        className="h-8 text-[11px] font-bold rounded-lg border-emerald-500/40 text-emerald-700"
-                      >
-                        {currentLab.status === 'sample_collected' ? 'بدء التحليل' : 'جاهز للمراجعة'}
-                      </Button>
+                      <div className="flex flex-wrap items-center gap-2 pt-1 border-t border-border/60">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleLabQueueAction(currentLab.id, 'skip')}
+                          className="h-8 text-[11px] font-bold rounded-lg border-amber-500/40 text-amber-700"
+                        >
+                          تخطي الدور
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => handleLabQueueAction(currentLab.id, 'no_show')}
+                          className="h-8 text-[11px] font-bold rounded-lg border-rose-500/40 text-rose-700"
+                        >
+                          لم يحضر
+                        </Button>
+                      </div>
+                    )}
+                    {!currentLab && inAnalysisLab.length > 0 && (
+                      <div className="text-[11px] text-emerald-700 font-bold bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-3 py-1.5">
+                        يوجد {inAnalysisLab.length} طلب قيد التحليل بالمعمل حالياً
+                      </div>
                     )}
                   </div>
 
@@ -520,23 +560,51 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
                       <p className="text-xs text-muted-foreground py-2">لا يوجد مرضى في انتظار المعمل حالياً.</p>
                     ) : (
                       <div className="space-y-1.5 max-h-32 overflow-y-auto">
-                        {waitingLab.slice(0, 5).map((ord) => (
+                        {waitingLab.slice(0, 6).map((ord) => (
                           <div key={ord.id} className="flex items-center justify-between gap-2 text-xs py-1 border-b border-border/60 last:border-0">
                             <span className="font-bold truncate">
                               <span className="font-mono text-teal-700 ml-1">#{ord.labQueueNumber}</span>
                               {ord.patientName}
                             </span>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              onClick={() => handleCallLabOrder(ord.id)}
-                              className="h-7 px-2 text-[11px] font-bold rounded-lg border-teal-500/40 text-teal-700"
-                            >
-                              دخول ونداء
-                            </Button>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleLabQueueAction(ord.id, 'skip')}
+                                className="h-7 px-2 text-[10px] font-bold rounded-lg border-amber-500/30 text-amber-700"
+                              >
+                                تخطي
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => handleLabQueueAction(ord.id, 'call')}
+                                className="h-7 px-2 text-[11px] font-bold rounded-lg border-teal-500/40 text-teal-700"
+                              >
+                                دخول ونداء
+                              </Button>
+                            </div>
                           </div>
                         ))}
+                      </div>
+                    )}
+                    {skippedLab.length > 0 && (
+                      <div className="pt-2 border-t border-border/70 space-y-1">
+                        <span className="text-[10px] font-black text-amber-700 block">متخطون / لم يحضروا ({skippedLab.length})</span>
+                        <div className="flex flex-wrap gap-1.5">
+                          {skippedLab.slice(0, 4).map((ord) => (
+                            <button
+                              key={ord.id}
+                              type="button"
+                              onClick={() => handleLabQueueAction(ord.id, 'requeue')}
+                              className="text-[10px] font-bold px-2 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-800 hover:bg-amber-500/20 cursor-pointer"
+                            >
+                              إعادة #{ord.labQueueNumber} {ord.patientName}
+                            </button>
+                          ))}
+                        </div>
                       </div>
                     )}
                   </div>

@@ -3,7 +3,7 @@ import { queryDocumentsByField, readDocument } from '@/lib/server/firebase-rest'
 import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { isClinicSuspended } from '@/lib/clinicAccessPolicy'
 import { allocateOrGetClinicPatientServer, createLabOrderServer } from '@/lib/server/erp-store'
-import { updateClinicMetaInRoom } from '@/lib/server/queue-room-client'
+import { upsertLabOrderInRoom } from '@/lib/server/queue-room-client'
 
 export const dynamic = 'force-dynamic'
 
@@ -89,8 +89,10 @@ export async function POST(
       assignLabQueue: true,
     })
 
-    await updateClinicMetaInRoom({
+    await upsertLabOrderInRoom({
       clinicId: clinic.id,
+      date: order.orderDate,
+      order: order as unknown as Record<string, any>,
       clinic,
       notifyChanged: true,
     }).catch(() => null)

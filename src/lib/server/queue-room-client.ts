@@ -214,3 +214,55 @@ export async function updateClinicMetaInRoom(params: {
     params as unknown as Record<string, unknown>,
   )
 }
+
+export interface StoredLabDaySnapshotLike {
+  clinicId: string
+  date: string
+  orders: Array<Record<string, any>>
+  labWatermark: QueueWatermark
+  labRevision: number
+  serverTime: string
+  source: 'do_sqlite' | 'firestore_hydrated' | 'mutation'
+}
+
+export async function getOrHydrateLabDayFromRoom(
+  clinicId: string,
+  date: string,
+  forceRehydrate = false,
+): Promise<StoredLabDaySnapshotLike | null> {
+  return invokeRoomRpc<StoredLabDaySnapshotLike>(`clinic:${clinicId}`, 'getOrHydrateLabDay', {
+    clinicId,
+    date,
+    forceRehydrate,
+  })
+}
+
+export async function publishLabDaySnapshotToRoom(params: {
+  clinicId: string
+  date: string
+  orders: Array<Record<string, any>>
+  clinic?: Record<string, any> | null
+  commitIso?: string | null
+  notifyChanged?: boolean
+}): Promise<StoredLabDaySnapshotLike | null> {
+  return invokeRoomRpc<StoredLabDaySnapshotLike>(
+    `clinic:${params.clinicId}`,
+    'publishLabDaySnapshot',
+    params as unknown as Record<string, unknown>,
+  )
+}
+
+export async function upsertLabOrderInRoom(params: {
+  clinicId: string
+  date?: string
+  order: Record<string, any>
+  clinic?: Record<string, any> | null
+  commitIso?: string | null
+  notifyChanged?: boolean
+}): Promise<StoredLabDaySnapshotLike | null> {
+  return invokeRoomRpc<StoredLabDaySnapshotLike>(
+    `clinic:${params.clinicId}`,
+    'upsertLabOrder',
+    params as unknown as Record<string, unknown>,
+  )
+}

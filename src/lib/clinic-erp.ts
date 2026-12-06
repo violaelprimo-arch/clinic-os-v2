@@ -416,16 +416,20 @@ export type LabOrderStatus =
   | 'ready_for_review'
   | 'approved'
   | 'delivered'
+  | 'skipped'
+  | 'no_show'
   | 'cancelled'
 
 export const LAB_STATUS_LABELS: Record<LabOrderStatus, string> = {
   requested: 'مطلوب',
   awaiting_sample: 'بانتظار العينة',
-  sample_collected: 'تم جمع العينة',
-  in_analysis: 'قيد التحليل',
+  sample_collected: 'داخل المعمل (سحب العينة)',
+  in_analysis: 'قيد التحليل بالمعمل',
   ready_for_review: 'النتيجة جاهزة للمراجعة',
   approved: 'تم اعتماد النتيجة',
   delivered: 'تم تسليم النتيجة',
+  skipped: 'تم التخطي',
+  no_show: 'لم يحضر',
   cancelled: 'ملغى',
 }
 
@@ -502,6 +506,13 @@ export interface LabOrder {
   requestedAt: string
   orderDate: string // YYYY-MM-DD
   labQueueNumber?: number
+  calledAt?: string
+  sampleCompletedAt?: string
+  skippedAt?: string
+  noShowAt?: string
+  requeuedAt?: string
+  isUrgent?: boolean
+  priorityNext?: boolean
   suppliesConsumed?: boolean
   suppliesConsumptionCost?: number
   resultId?: string
@@ -633,8 +644,8 @@ export function buildVoiceAnnouncementText(
   const parts: string[] = []
   const phrase = params.turnPhrase || 'الدور رقم'
   const destAction = params.destination === 'lab'
-    ? 'الرجاء التوجه إلى المعمل'
-    : 'الرجاء التوجه إلى غرفة الكشف'
+    ? 'برجاء التوجه إلى المعمل'
+    : 'برجاء التوجه إلى غرفة الكشف'
 
   if (config.includeTurnNumber && params.turnNumber !== undefined && params.turnNumber !== null) {
     parts.push(`${phrase} ${params.turnNumber}`)
