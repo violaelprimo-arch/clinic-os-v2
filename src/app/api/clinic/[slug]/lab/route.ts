@@ -76,7 +76,7 @@ export async function GET(
 
     const requestedBranchId = searchParams.get('branchId') || ''
     const enforcedBranchId =
-      staff.user.role === 'assistant' && staff.user.branchId
+      (staff.user.role === 'assistant' || staff.user.role === 'lab') && staff.user.branchId
         ? String(staff.user.branchId)
         : requestedBranchId
 
@@ -167,7 +167,9 @@ export async function POST(
   const actor = String(staff.user.email || staff.user.username || staff.user.role)
   const nowIso = new Date().toISOString()
   const assistantBranchId =
-    staff.user.role === 'assistant' && staff.user.branchId ? String(staff.user.branchId) : null
+    (staff.user.role === 'assistant' || staff.user.role === 'lab') && staff.user.branchId
+      ? String(staff.user.branchId)
+      : null
   const effectiveBranchId = assistantBranchId || String(body.branchId || 'main')
 
   try {
@@ -178,7 +180,9 @@ export async function POST(
         clinicId: staff.clinicId,
         name,
         code: String(body.code || `T-${Date.now().toString().slice(-4)}`).trim(),
-        sampleType: String(body.sampleType || 'دم').trim(),
+        category: body.category === 'radiology' ? 'radiology' : 'lab',
+        modality: String(body.modality || '').trim(),
+        sampleType: String(body.sampleType || (body.category === 'radiology' ? 'أشعة' : 'دم')).trim(),
         price: Number(body.price || 0),
         expectedDuration: String(body.expectedDuration || '24 ساعة').trim(),
         prepInstructions: String(body.prepInstructions || '').trim(),
@@ -217,6 +221,9 @@ export async function POST(
         requestedBy: actor,
         orderDate: body.orderDate,
         assignLabQueue: body.assignLabQueue !== false,
+        orderType: body.orderType === 'radiology' || body.orderType === 'mixed' ? body.orderType : 'lab',
+        radiologyModality: body.radiologyModality ? String(body.radiologyModality) : undefined,
+        clinicalIndication: body.clinicalIndication ? String(body.clinicalIndication) : undefined,
         idempotencyKey: body.idempotencyKey ? String(body.idempotencyKey) : undefined,
       })
       await upsertLabOrderInRoom({
@@ -339,24 +346,43 @@ export async function POST(
         return NextResponse.json({ error: 'غير مصرح بحفظ نتيجة تحليل لفرع آخر' }, { status: 403, headers: noStore })
       }
       const approve = Boolean(body.approve)
-      if (approve && staff.user.role !== 'doctor') {
-        return NextResponse.json({ error: 'اعتماد النتائج متاح للطبيب فقط' }, { status: 403, headers: noStore })
+      if (approve && staff.user.role !== 'doctor' && staff.user.role !== 'lab') {
+        return NextResponse.json({ error: 'اعتماد النتائج متاح للطبيب أو مسؤول المعمل فقط' }, { status: 403, headers: noStore })
       }
-      const resultId = await createDocument('clinic_lab_results', {
+      const resultPayload = {
         clinicId: staff.clinicId,
         orderId,
         orderNumber: order.orderNumber,
         patientId: order.patientId,
         patientCode: order.patientCode || '',
-        testNames: (order.tests || []).map((t) => t.testName),
+        resultType: body.resultType === 'radiology' ? 'radiology' : 'lab',
+        testNames: Array.isArray(body.testNames) && body.testNames.length
+          ? body.testNames
+          : (order.tests || []).map((t) => t.testName),
         sampleCollectedAt: order.transitionHistory?.find((h) => h.toStatus === 'sample_collected')?.at || order.createdAt,
         issuedAt: nowIso,
         rows: Array.isArray(body.rows) ? body.rows : [],
+        radiologyModality: String(body.radiologyModality || order.radiologyModality || '').trim(),
+        radiologyFindings: String(body.radiologyFindings || '').trim(),
+        radiologyImpression: String(body.radiologyImpression || '').trim(),
+        radiologyRecommendations: String(body.radiologyRecommendations || '').trim(),
+        radiologyAttachments: Array.isArray(body.radiologyAttachments) ? body.radiologyAttachments : [],
         notes: String(body.notes || '').trim(),
         pdfUrl: String(body.pdfUrl || '').trim(),
         approvedBy: approve ? actor : '',
         approvedAt: approve ? nowIso : '',
-      })
+      }
+      let resultId = String(body.resultId || order.resultId || '').trim()
+      if (resultId) {
+        const existingResult = await readDocument(`clinic_lab_results/${resultId}`).catch(() => null)
+        if (existingResult && existingResult.clinicId === staff.clinicId) {
+          await writeDocument(`clinic_lab_results/${resultId}`, resultPayload, true)
+        } else {
+          resultId = await createDocument('clinic_lab_results', resultPayload)
+        }
+      } else {
+        resultId = await createDocument('clinic_lab_results', resultPayload)
+      }
       await writeDocument(
         `clinic_lab_orders/${orderId}`,
         {

@@ -54,7 +54,7 @@ const allowedSettings = new Set([
   'clinicPhones', 'onlinePaymentEnabled', 'walletNumber',
   'instapayHandle', 'isCashEnabled', 'showPrices',
   'isWalletEnabled', 'isInstapayEnabled', 'queueNormal', 'queueConsult',
-  'queueUrgent', 'queuePattern', 'assistants', 'favorite_drugs', 'favoriteDrugs', 'custom_drugs',
+  'queueUrgent', 'queuePattern', 'assistants', 'labAccounts', 'favorite_drugs', 'favoriteDrugs', 'custom_drugs',
   'tvSettings', 'tvConfig',
 ])
 

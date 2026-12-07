@@ -157,6 +157,10 @@ export default function AdminLayout({
         if (!res.ok || !data.authenticated || !data.firebaseCustomToken) {
           throw new Error(data.error || 'تعذر استعادة جلسة Firebase')
         }
+        if (data.user.role === 'lab') {
+          window.location.href = `/clinic/${slug}/lab`
+          return
+        }
         setRole(data.user.role)
         localStorage.setItem('clinic_role', data.user.role)
         setMustChangePassword(data.user.mustChangePassword === true)

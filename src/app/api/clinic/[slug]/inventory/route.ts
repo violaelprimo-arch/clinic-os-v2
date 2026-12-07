@@ -45,7 +45,7 @@ export async function GET(
     const autoQ = searchParams.get('autocomplete')
     const requestedBranchId = searchParams.get('branchId') || ''
     const enforcedBranchId =
-      staff.user.role === 'assistant' && staff.user.branchId
+      (staff.user.role === 'assistant' || staff.user.role === 'lab') && staff.user.branchId
         ? String(staff.user.branchId)
         : requestedBranchId
 
@@ -115,7 +115,9 @@ export async function POST(
   const action = String(body?.action || '')
   const actor = String(staff.user.email || staff.user.username || staff.user.role)
   const assistantBranchId =
-    staff.user.role === 'assistant' && staff.user.branchId ? String(staff.user.branchId) : null
+    (staff.user.role === 'assistant' || staff.user.role === 'lab') && staff.user.branchId
+      ? String(staff.user.branchId)
+      : null
   const effectiveBranchId = assistantBranchId || String(body.branchId || 'main')
 
   try {

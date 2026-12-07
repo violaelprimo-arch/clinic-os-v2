@@ -1312,7 +1312,11 @@ export async function createLabOrderServer(params: {
   billedWithAppointment?: boolean
   requestedBy: string
   orderDate?: string
+  assignedLabQueue?: boolean
   assignLabQueue?: boolean
+  orderType?: 'lab' | 'radiology' | 'mixed'
+  radiologyModality?: string
+  clinicalIndication?: string
   idempotencyKey?: string
 }): Promise<LabOrder> {
   const ts = getCairoTimestampParts()
@@ -1431,6 +1435,9 @@ export async function createLabOrderServer(params: {
     requestedBy: params.requestedBy,
     requestedAt: ts.iso,
     orderDate,
+    ...(params.orderType ? { orderType: params.orderType } : {}),
+    ...(params.radiologyModality ? { radiologyModality: params.radiologyModality } : {}),
+    ...(params.clinicalIndication ? { clinicalIndication: params.clinicalIndication } : {}),
     ...(labQueueNumber !== undefined ? { labQueueNumber } : {}),
     ...(effectiveIdempotencyKey ? { idempotencyKey: effectiveIdempotencyKey } : {}),
     suppliesConsumed: false,

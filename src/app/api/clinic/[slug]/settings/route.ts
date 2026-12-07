@@ -175,12 +175,20 @@ export async function GET(
           })
         : []
 
+      const safeLabAccounts = Array.isArray(rawSafe.labAccounts)
+        ? rawSafe.labAccounts.map((l: any) => {
+            const { password, passwordHash, ...cleanL } = l
+            return cleanL
+          })
+        : []
+
       return NextResponse.json({
         success: true,
         clinic: {
           ...rawSafe,
           id: clinicId,
-          assistants: safeAssistants
+          assistants: safeAssistants,
+          labAccounts: safeLabAccounts
         }
       })
     }
@@ -248,6 +256,21 @@ export async function POST(
       const normalized = await normalizeAssistantAccounts(cleanedPayload.assistants, account.clinic.assistants)
       cleanedPayload.assistants = normalized.accounts
       if (normalized.credentialsChanged) {
+        credentialsVersion = Date.now()
+        cleanedPayload.credentialsVersion = credentialsVersion
+        requiresSessionRefresh = true
+      }
+    }
+    if (Object.hasOwn(cleanedPayload, 'labAccounts')) {
+      const normalizedLab = await normalizeAssistantAccounts(cleanedPayload.labAccounts, account.clinic.labAccounts)
+      cleanedPayload.labAccounts = normalizedLab.accounts
+      if (normalizedLab.accounts.some((l: any) => l.isActive !== false)) {
+        cleanedPayload.featurePermissions = {
+          ...(account.clinic.featurePermissions || {}),
+          lab: true,
+        }
+      }
+      if (normalizedLab.credentialsChanged) {
         credentialsVersion = Date.now()
         cleanedPayload.credentialsVersion = credentialsVersion
         requiresSessionRefresh = true

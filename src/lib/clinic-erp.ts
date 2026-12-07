@@ -445,6 +445,8 @@ export interface LabTestDefinition {
   clinicId: string
   name: string
   code: string
+  category?: 'lab' | 'radiology'
+  modality?: string
   sampleType: string
   price: number
   expectedDuration: string
@@ -502,6 +504,9 @@ export interface LabOrder {
     recordedBy?: string
   }>
   status: LabOrderStatus
+  orderType?: 'lab' | 'radiology' | 'mixed'
+  radiologyModality?: string
+  clinicalIndication?: string
   requestedBy: string
   requestedAt: string
   orderDate: string // YYYY-MM-DD
@@ -527,7 +532,16 @@ export interface LabResultRow {
   value: string
   unit: string
   referenceRange?: string
+  flag?: 'normal' | 'high' | 'low' | 'critical'
+  critical?: boolean
   notes?: string
+}
+
+export interface RadiologyAttachment {
+  url: string
+  name: string
+  type: string
+  uploadedAt: string
 }
 
 export interface LabResultRecord {
@@ -537,10 +551,16 @@ export interface LabResultRecord {
   orderNumber: string
   patientId: string
   patientCode?: string
+  resultType?: 'lab' | 'radiology'
   testNames: string[]
   sampleCollectedAt?: string
   issuedAt: string
   rows: LabResultRow[]
+  radiologyModality?: string
+  radiologyFindings?: string
+  radiologyImpression?: string
+  radiologyRecommendations?: string
+  radiologyAttachments?: RadiologyAttachment[]
   notes?: string
   pdfUrl?: string
   approvedBy: string
@@ -592,7 +612,7 @@ export function redactPatientForStaff<T extends Record<string, any>>(
   role: string,
   privacy: PatientPrivacySettings,
 ): T {
-  if (role === 'doctor' || role === 'owner') return record
+  if (role === 'doctor' || role === 'owner' || role === 'lab') return record
 
   const copy: Record<string, any> = { ...record }
   if (!privacy.showPatientName) {

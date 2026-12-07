@@ -171,6 +171,14 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
   const [assistantPermissions, setAssistantPermissions] = useState<string[]>(['appointments'])
   const [patientPrivacy, setPatientPrivacy] = useState<PatientPrivacySettings>(DEFAULT_PATIENT_PRIVACY_SETTINGS)
 
+  // Dedicated Lab & Radiology Portal Accounts (Doctor-created username & password)
+  const [labAccounts, setLabAccounts] = useState<any[]>([])
+  const [newLabName, setNewLabName] = useState('')
+  const [newLabIdentifier, setNewLabIdentifier] = useState('')
+  const [newLabPassword, setNewLabPassword] = useState('')
+  const [newLabBranchId, setNewLabBranchId] = useState('')
+  const [savingLabAccount, setSavingLabAccount] = useState(false)
+
   // AI Config & Toggle
   const [aiEnabled, setAiEnabled] = useState(true)
   const [aiInstructions, setAiInstructions] = useState(
@@ -304,6 +312,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           }
           
           setAssistants(data.assistants || [])
+          setLabAccounts(data.labAccounts || [])
           if (data.services && data.services.length > 0) {
             setServices(data.services)
           }
@@ -316,6 +325,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
             setBranches(bList)
             if (bList.length > 0) {
               setNewAssistantBranchId(bList[0].id)
+              setNewLabBranchId(bList[0].id)
             }
           } catch (bErr) {
             console.warn('Error fetching branches in settings:', bErr)
@@ -405,6 +415,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
         })),
         
         assistants: assistants || [],
+        labAccounts: labAccounts || [],
         patientPrivacy,
         tvSettings: tvSettingsState,
         updatedAt: new Date().toISOString()
@@ -500,6 +511,72 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
 
   const removeAssistant = (id: string) => {
     setAssistants(assistants.filter(a => a.id !== id))
+  }
+
+  const persistLabAccounts = async (nextAccounts: any[]) => {
+    setSavingLabAccount(true)
+    try {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/settings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ labAccounts: nextAccounts }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(data.error || 'تعذر حفظ حساب المعمل')
+        return false
+      }
+      setLabAccounts(nextAccounts.map(({ password, ...rest }) => rest))
+      return true
+    } catch {
+      toast.error('تعذر الاتصال بالخادم لحفظ حساب المعمل')
+      return false
+    } finally {
+      setSavingLabAccount(false)
+    }
+  }
+
+  const addLabAccount = async () => {
+    const identifier = newLabIdentifier.trim().toLowerCase()
+    const pwd = newLabPassword.trim()
+    if (!identifier || !pwd) {
+      return toast.error('يرجى إدخال اسم المستخدم (أو البريد) وكلمة المرور للمعمل')
+    }
+    if (pwd.length < 6) {
+      return toast.error('كلمة المرور يجب أن تكون 6 أحرف على الأقل')
+    }
+    const isEmail = identifier.includes('@')
+    if (isEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) {
+      return toast.error('صيغة البريد الإلكتروني غير صالحة')
+    }
+    if (!isEmail && !/^[a-z0-9._-]{3,32}$/.test(identifier)) {
+      return toast.error('اسم المستخدم يجب أن يكون 3-32 حرفاً إنجليزياً أو أرقاماً أو (. _ -)')
+    }
+    const targetBranch = branches.find(b => b.id === newLabBranchId) || branches[0]
+    const nextAcc = {
+      id: `lab_${Date.now()}`,
+      name: newLabName.trim() || 'مسؤول المعمل والأشعة',
+      email: isEmail ? identifier : '',
+      username: isEmail ? '' : identifier,
+      password: pwd,
+      branchId: targetBranch?.id || 'main',
+      branchName: targetBranch?.name || 'الفرع الرئيسي',
+      isActive: true,
+    }
+    const nextList = [...labAccounts, nextAcc]
+    const ok = await persistLabAccounts(nextList)
+    if (ok) {
+      setNewLabName('')
+      setNewLabIdentifier('')
+      setNewLabPassword('')
+      toast.success(`تم إنشاء وتفعيل حساب المعمل (${identifier}) بنجاح!`)
+    }
+  }
+
+  const removeLabAccount = async (id: string) => {
+    const nextList = labAccounts.filter(l => l.id !== id)
+    const ok = await persistLabAccounts(nextList)
+    if (ok) toast.info('تم حذف حساب المعمل')
   }
 
   const togglePermission = (permId: string) => {
@@ -2215,6 +2292,120 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 </Button>
               </div>
             ))}
+          </div>
+
+          {/* Dedicated Lab & Radiology Portal Accounts */}
+          <div className="pt-6 mt-6 border-t border-border space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 className="font-black text-sm text-teal-700 dark:text-teal-400">
+                  حسابات بوابة المعمل والأشعة المستقلة
+                </h4>
+                <p className="text-xs text-muted-foreground">
+                  أنشئ اسم مستخدم وكلمة مرور خاصة بفريق المعمل والأشعة. عند الدخول من نفس صفحة تسجيل الدخول سيتم توجيههم تلقائياً إلى لوحة المعمل المستقلة.
+                </p>
+              </div>
+              <a
+                href={`/clinic/${slug}/lab`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-bold text-teal-600 hover:underline shrink-0"
+              >
+                فتح بوابة المعمل ↗
+              </a>
+            </div>
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-teal-500/5 p-4 rounded-xl border border-teal-500/20">
+              <div className="space-y-1">
+                <Label className="text-[11px] font-bold">اسم مسؤول المعمل</Label>
+                <Input
+                  placeholder="مثال: د. سارة (المعمل)"
+                  value={newLabName}
+                  onChange={(e) => setNewLabName(e.target.value)}
+                  className="bg-background h-10 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] font-bold">اسم المستخدم أو البريد</Label>
+                <Input
+                  placeholder="lab_main أو lab@clinic.com"
+                  value={newLabIdentifier}
+                  onChange={(e) => setNewLabIdentifier(e.target.value)}
+                  className="bg-background h-10 text-xs font-mono"
+                  dir="ltr"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] font-bold">كلمة المرور</Label>
+                <Input
+                  type="password"
+                  placeholder="6 أحرف على الأقل"
+                  value={newLabPassword}
+                  onChange={(e) => setNewLabPassword(e.target.value)}
+                  className="bg-background h-10 text-xs font-mono"
+                  dir="ltr"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] font-bold">الفرع المخصص</Label>
+                <select
+                  value={newLabBranchId}
+                  onChange={(e) => setNewLabBranchId(e.target.value)}
+                  className="w-full h-10 rounded-lg border border-border bg-background px-3 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+                >
+                  {branches.length === 0 && <option value="main">الفرع الرئيسي</option>}
+                  {branches.map(b => (
+                    <option key={b.id} value={b.id}>
+                      {b.name} {b.isMain ? '(رئيسي)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="sm:col-span-2 lg:col-span-4 flex justify-end pt-1">
+                <Button
+                  type="button"
+                  disabled={savingLabAccount}
+                  onClick={addLabAccount}
+                  className="h-10 px-6 text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white rounded-xl shadow-xs cursor-pointer"
+                >
+                  <Plus className={`w-4 h-4 ${isRtl ? 'ml-1' : 'mr-1'}`} />
+                  {savingLabAccount ? 'جاري الحفظ...' : 'إنشاء وتفعيل حساب المعمل'}
+                </Button>
+              </div>
+            </div>
+
+            <div className="divide-y divide-border">
+              {labAccounts.length === 0 ? (
+                <p className="text-xs text-muted-foreground py-2">لا توجد حسابات معمل مضافة بعد.</p>
+              ) : (
+                labAccounts.map((labAcc) => (
+                  <div key={labAcc.id} className="py-3 flex items-center justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <p className="font-bold text-xs text-foreground">
+                          {labAcc.name || 'مسؤول المعمل'} ({labAcc.username || labAcc.email})
+                        </p>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/20">
+                          فرع: {labAcc.branchName || 'الفرع الرئيسي'}
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-muted-foreground mt-0.5 block">
+                        صلاحية: بوابة المعمل والأشعة المستقلة (/clinic/{slug}/lab)
+                      </span>
+                    </div>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      disabled={savingLabAccount}
+                      onClick={() => removeLabAccount(labAcc.id)}
+                      className="text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10 cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ))
+              )}
+            </div>
           </div>
         </div>
       )}
