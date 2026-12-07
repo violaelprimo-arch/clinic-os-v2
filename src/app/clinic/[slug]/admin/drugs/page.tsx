@@ -117,26 +117,47 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
         : 'جاري فحص وتحديث أحدث أسعار الأدوية من بوابة الدواء...'
     )
     try {
-      const res = await fetch('/api/sync-daily-prices', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: targetQ || undefined, pages: 3 })
-      })
-      const data = await res.json()
-      if (res.ok && data.success) {
-        if (!targetQ && data.status === 'COMPLETED') setLastSyncDate(data.cairoDate)
-        if (data.addedCount !== undefined) {
-          setSyncStats({
-            added: data.addedCount,
-            updated: data.priceChangedCount ?? data.updatedCount,
-            unchanged: data.verifiedCount ?? data.unchangedCount
-          })
+      let totalAdded = 0
+      let totalUpdated = 0
+      let totalUnchanged = 0
+      let lastData: any = null
+      const maxBatches = targetQ ? 1 : 20
+
+      for (let batch = 0; batch < maxBatches; batch++) {
+        const res = await fetch('/api/sync-daily-prices', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: targetQ || undefined, pages: 3 })
+        })
+        const data = await res.json()
+        lastData = data
+        if (!res.ok || !data.success) {
+          toast.error(data.message || data.error || 'تعذر إكمال التحديث حالياً.')
+          return
         }
-        await refreshDrugs()
-        if (data.status === 'COMPLETED') toast.success(data.message || 'تمت مزامنة الأسعار بنجاح!')
-        else toast.info(data.message || 'التحديث جارٍ ويُستكمل تلقائيًا')
-      } else {
-        toast.error(data.message || data.error || 'تعذر إكمال التحديث حالياً.')
+
+        totalAdded += Number(data.addedCount) || 0
+        totalUpdated += Number(data.priceChangedCount ?? data.updatedCount) || 0
+        totalUnchanged += Number(data.verifiedCount ?? data.unchangedCount) || 0
+        setSyncStats({ added: totalAdded, updated: totalUpdated, unchanged: totalUnchanged })
+
+        if (data.status === 'COMPLETED' || data.status === 'ALREADY_RUNNING') {
+          if (!targetQ && data.status === 'COMPLETED') setLastSyncDate(data.cairoDate)
+          await refreshDrugs()
+          toast.success(
+            targetQ
+              ? (data.message || 'تم تحديث الدواء بنجاح!')
+              : `تمت مزامنة أحدث الأدوية بنجاح (${totalAdded} جديد، ${totalUpdated} تحديث سعر).`
+          )
+          return
+        }
+
+        if (data.status !== 'PARTIAL') break
+      }
+
+      await refreshDrugs()
+      if (lastData?.status === 'PARTIAL') {
+        toast.info(lastData.message || 'التحديث جارٍ ويُستكمل تلقائيًا')
       }
     } catch (e: any) {
       toast.error('حدث خطأ أثناء فحص وتحديث الأسعار: ' + (e.message || ''))

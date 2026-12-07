@@ -177,7 +177,9 @@ export async function POST(req: NextRequest) {
       pages
     })
 
-    if (syncResult.status === 'FAILED') manualSyncRateLimits.delete(rateLimitKey)
+    if (syncResult.status === 'FAILED' || syncResult.status === 'PARTIAL') {
+      manualSyncRateLimits.delete(rateLimitKey)
+    }
     return NextResponse.json({
       success: syncResult.status !== 'FAILED',
       ...syncResult

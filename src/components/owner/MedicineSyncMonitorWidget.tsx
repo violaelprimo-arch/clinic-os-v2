@@ -78,23 +78,44 @@ export function MedicineSyncMonitorWidget() {
       setIsSyncing(true)
       toast.info(isRtl ? 'جاري بدء فحص وتحديث الأسعار من بوابة الدواء...' : 'Starting medicine price sync from DawaaGate...')
 
-      const res = await fetch('/api/sync-daily-prices', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ pages: 3 })
-      })
+      let totalAdded = 0
+      let totalChanged = 0
+      let lastData: any = null
+      const MAX_BATCHES = 20
 
-      const data = await res.json()
-      if (res.ok && data.success && data.status === 'COMPLETED') {
-        toast.success(
-          data.message || (isRtl ? 'تمت مزامنة الأسعار بنجاح!' : 'Price sync completed successfully!')
-        )
+      for (let batch = 0; batch < MAX_BATCHES; batch++) {
+        const res = await fetch('/api/sync-daily-prices', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pages: 3 })
+        })
+
+        const data = await res.json()
+        lastData = data
+        if (!res.ok || !data.success) {
+          toast.error(data.message || data.error || (isRtl ? 'تعذر إتمام المزامنة' : 'Sync failed'))
+          await fetchStatus()
+          return
+        }
+
+        totalAdded += Number(data.addedCount) || 0
+        totalChanged += Number(data.priceChangedCount ?? data.updatedCount) || 0
         await fetchStatus()
-      } else if (res.ok && data.success) {
-        toast.info(data.message || 'تم حفظ دفعة ويُستكمل الباقي تلقائيًا')
-        await fetchStatus()
-      } else {
-        toast.error(data.message || data.error || (isRtl ? 'تعذر إتمام المزامنة' : 'Sync failed'))
+
+        if (data.status === 'COMPLETED' || data.status === 'ALREADY_RUNNING') {
+          toast.success(
+            isRtl
+              ? `تمت مزامنة أحدث الأدوية بنجاح (${totalAdded} جديد، ${totalChanged} تحديث سعر).`
+              : data.message || 'Price sync completed successfully!'
+          )
+          return
+        }
+
+        if (data.status !== 'PARTIAL') break
+      }
+
+      if (lastData?.status === 'PARTIAL') {
+        toast.info(lastData.message || 'تم حفظ الدفعات المتاحة وسيُستكمل الباقي تلقائيًا')
       }
     } catch (err: any) {
       toast.error(isRtl ? `خطأ أثناء المزامنة: ${err.message}` : `Sync error: ${err.message}`)
