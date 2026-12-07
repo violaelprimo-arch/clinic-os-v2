@@ -16,6 +16,7 @@ import {
 import { db } from '@/lib/firebase'
 import { collection, query, where, onSnapshot, limit } from 'firebase/firestore'
 import { toast } from 'sonner'
+import { AnimatedNumber } from '@/components/common/AnimatedNumber'
 import type { InvoiceData } from '@/components/clinic/InvoiceView'
 import { formatCairo12Hour } from '@/lib/queue-calculator'
 import { useLanguage } from '@/context/LanguageContext'
@@ -683,7 +684,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
         <div className="yalla-card p-5 border border-border">
           <p className="text-xs font-bold text-muted-foreground mb-1">{t('collected', 'إجمالي التحصيل الفعلي')}</p>
           <h3 className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
-            {metrics.collected.toLocaleString()} <span className="text-sm font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
+            <AnimatedNumber value={metrics.collected} /> <span className="text-sm font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
           </h3>
           <span className="text-[11px] font-semibold text-emerald-600/80 dark:text-emerald-400/80 mt-1 inline-block">{language === 'en' ? 'Fully Paid Amounts' : 'مبالغ مسددة بالكامل'}</span>
         </div>
@@ -691,7 +692,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
         <div className="yalla-card p-5 border border-border">
           <p className="text-xs font-bold text-muted-foreground mb-1">{t('due_amounts', 'المبالغ المعلقة (الآجلة)')}</p>
           <h3 className="text-2xl font-black text-amber-600 dark:text-amber-400">
-            {metrics.pending.toLocaleString()} <span className="text-sm font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
+            <AnimatedNumber value={metrics.pending} /> <span className="text-sm font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
           </h3>
           <span className="text-[11px] font-semibold text-amber-600/80 dark:text-amber-400/80 mt-1 inline-block">{language === 'en' ? 'Awaiting Collection' : 'في انتظار التحصيل'}</span>
         </div>
@@ -701,7 +702,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
             {fromDate || toDate ? (language === 'en' ? 'Period Revenue' : 'إجمالي إيراد الفترة') : t('total_sales', 'إجمالي إيراد العمليات')}
           </p>
           <h3 className="text-2xl font-black text-primary">
-            {metrics.periodTotal.toLocaleString()} <span className="text-sm font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
+            <AnimatedNumber value={metrics.periodTotal} /> <span className="text-sm font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
           </h3>
           <span className="text-[11px] font-semibold text-primary/80 mt-1 inline-block">
             {fromDate || toDate ? (language === 'en' ? 'By Date Filter' : 'حسب الفرز الزمني') : (language === 'en' ? 'All Operations' : 'كافة العمليات')}
@@ -711,7 +712,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
         <div className="yalla-card p-5 border border-border">
           <p className="text-xs font-bold text-muted-foreground mb-1">{t('total_discounts', 'الخصومات الممنوحة')}</p>
           <h3 className="text-2xl font-black text-rose-600 dark:text-rose-400">
-            {metrics.totalDiscounts.toLocaleString()} <span className="text-sm font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
+            <AnimatedNumber value={metrics.totalDiscounts} /> <span className="text-sm font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
           </h3>
           <span className="text-[11px] font-semibold text-muted-foreground mt-1 inline-block">
             {language === 'en' ? `Out of ${metrics.transactionsCount} transactions` : `من إجمالي ${metrics.transactionsCount} معاملة`}

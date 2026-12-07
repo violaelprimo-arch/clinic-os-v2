@@ -32,6 +32,7 @@ import {
 import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
 import { EXPENSE_CATEGORY_LABELS } from '@/lib/clinic-erp'
 import { subscribeClinicQueueSignal } from '@/lib/queueSync'
+import { AnimatedNumber } from '@/components/common/AnimatedNumber'
 
 export default function FinancePage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = use(params)
@@ -804,7 +805,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
             <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900 p-3">
               <span className="text-muted-foreground font-bold block">إجمالي المقبوضات</span>
               <span className="text-lg font-black text-emerald-700 dark:text-emerald-300 font-mono">
-                {Number(erpSummary.totalRevenueCollected || 0).toLocaleString('ar-EG')} ج.م
+                <AnimatedNumber value={Number(erpSummary.totalRevenueCollected || 0)} suffix=" ج.م" />
               </span>
               {erpSummary.labCollected > 0 && (
                 <span className="text-[10px] text-emerald-600 block mt-0.5">
@@ -819,7 +820,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
             >
               <span className="text-muted-foreground font-bold block">المصروفات التشغيلية (اضغط للتفاصيل)</span>
               <span className="text-lg font-black text-amber-700 dark:text-amber-300 font-mono">
-                {Number(erpSummary.manualExpensesTotal || 0).toLocaleString('ar-EG')} ج.م
+                <AnimatedNumber value={Number(erpSummary.manualExpensesTotal || 0)} suffix=" ج.م" />
               </span>
               <span className="text-[10px] text-amber-600 block mt-0.5">
                 {unifiedReport?.summary.activeExpensesCount || 0} عملية مسجلة
@@ -828,7 +829,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
             <div className="rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-900 p-3">
               <span className="text-muted-foreground font-bold block">إجمالي المدفوعات الخارجة</span>
               <span className="text-lg font-black text-rose-700 dark:text-rose-300 font-mono">
-                {Number(erpSummary.totalCashOutflows || 0).toLocaleString('ar-EG')} ج.م
+                <AnimatedNumber value={Number(erpSummary.totalCashOutflows || 0)} suffix=" ج.م" />
               </span>
               <span className="text-[10px] text-rose-600 block mt-0.5">
                 مشتريات مدفوعة: {Number(erpSummary.paidPurchasesOutflow || 0).toLocaleString('ar-EG')} ج.م
@@ -837,14 +838,14 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
             <div className="rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200/70 dark:border-sky-900 p-3">
               <span className="text-muted-foreground font-bold block">صافي الحركة النقدية</span>
               <span className={`text-lg font-black font-mono ${erpSummary.netCashFlow >= 0 ? 'text-sky-700 dark:text-sky-300' : 'text-rose-600'}`}>
-                {Number(erpSummary.netCashFlow || 0).toLocaleString('ar-EG')} ج.م
+                <AnimatedNumber value={Number(erpSummary.netCashFlow || 0)} suffix=" ج.م" />
               </span>
               <span className="text-[10px] text-muted-foreground block mt-0.5">المقبوضات − المرتجعات − المدفوعات</span>
             </div>
             <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-3">
               <span className="text-muted-foreground font-bold block">المرتجعات / الاستهلاك</span>
               <span className="text-lg font-black text-slate-800 dark:text-slate-200 font-mono">
-                {Number(unifiedReport?.summary.totalRefunded || 0).toLocaleString('ar-EG')} ج.م
+                <AnimatedNumber value={Number(unifiedReport?.summary.totalRefunded || 0)} suffix=" ج.م" />
               </span>
               <span className="text-[10px] text-muted-foreground block mt-0.5">
                 استهلاك معمل: {Number(erpSummary.inventoryConsumptionCost || 0).toLocaleString('ar-EG')} ج.م
@@ -867,7 +868,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
             </div>
           </div>
           <h3 className="text-2xl font-black text-foreground mt-2 font-mono">
-            {totals.revenue.toLocaleString()} <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
+            <AnimatedNumber value={totals.revenue} /> <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
           </h3>
           <span className="text-[11px] font-bold text-primary mt-1 inline-block">{t('total_value', 'القيمة الإجمالية')}</span>
         </div>
@@ -879,7 +880,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
               <Users className="w-4 h-4" />
             </div>
           </div>
-          <h3 className="text-2xl font-black text-cyan-600 dark:text-cyan-400 mt-2 font-mono">{totals.patients}</h3>
+          <h3 className="text-2xl font-black text-cyan-600 dark:text-cyan-400 mt-2 font-mono"><AnimatedNumber value={totals.patients} /></h3>
           <span className="text-[11px] font-bold text-muted-foreground mt-1 inline-block">{t('registered_visit', 'زيارة مسجلة')}</span>
         </div>
 
@@ -891,7 +892,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
             </div>
           </div>
           <h3 className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-2 font-mono">
-            {totals.collected.toLocaleString()} <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
+            <AnimatedNumber value={totals.collected} /> <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
           </h3>
           <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1 inline-block">{t('received_amounts', 'مبالغ مستلمة')}</span>
         </div>
@@ -904,7 +905,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
             </div>
           </div>
           <h3 className="text-2xl font-black text-rose-600 dark:text-rose-400 mt-2 font-mono">
-            {totals.due.toLocaleString()} <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
+            <AnimatedNumber value={totals.due} /> <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
           </h3>
           <span className="text-[11px] font-bold text-rose-500 mt-1 inline-block">{t('due_amounts', 'بانتظار التحصيل')}</span>
         </div>
@@ -917,7 +918,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
             </div>
           </div>
           <h3 className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-2 font-mono">
-            {totals.discounts.toLocaleString()} <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
+            <AnimatedNumber value={totals.discounts} /> <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
           </h3>
           <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-1 inline-block">{language === 'en' ? 'Discounts Granted' : 'خصومات ممنوحة'}</span>
         </div>

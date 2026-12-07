@@ -35,6 +35,7 @@ import {
   subscribeClinicQueueSignal,
   type QueueWatermark,
 } from '@/lib/queueSync'
+import { AnimatedNumber } from '@/components/common/AnimatedNumber'
 
 export function AdminDashboard({ clinic }: { clinic: any }) {
   const { t, tDynamic, language, dir, isRtl } = useLanguage()
@@ -1073,7 +1074,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
               <span className="w-1.5 h-1.5 rounded-full bg-primary" />
               <p className="text-xs font-bold text-muted-foreground">{t('today_bookings', 'إجمالي الحجوزات')}</p>
             </div>
-            <h3 className="text-3xl sm:text-4xl font-black text-foreground tracking-tight">{bookings.length}</h3>
+            <h3 className="text-3xl sm:text-4xl font-black text-foreground tracking-tight"><AnimatedNumber value={bookings.length} /></h3>
             <div className="flex items-center gap-1.5 mt-2">
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20">
                 {t('registered_today', 'حجز مسجل اليوم')}
@@ -1093,7 +1094,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
               <p className="text-xs font-bold text-muted-foreground">{t('waiting_patients', 'في الانتظار')}</p>
             </div>
-            <h3 className="text-3xl sm:text-4xl font-black text-amber-500 tracking-tight">{waitingPatients.length}</h3>
+            <h3 className="text-3xl sm:text-4xl font-black text-amber-500 tracking-tight"><AnimatedNumber value={waitingPatients.length} /></h3>
             <div className="flex items-center gap-1.5 mt-2">
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-500 border border-amber-500/20">
                 {t('waiting_to_enter', 'بانتظار الدخول')}
@@ -1113,7 +1114,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               <p className="text-xs font-bold text-muted-foreground">{t('completed_patients', 'تم الكشف')}</p>
             </div>
-            <h3 className="text-3xl sm:text-4xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight">{completedPatients.length}</h3>
+            <h3 className="text-3xl sm:text-4xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight"><AnimatedNumber value={completedPatients.length} /></h3>
             <div className="flex items-center gap-1.5 mt-2">
               <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                 {t('completed_visits', 'زيارات مكتملة')}
@@ -1135,7 +1136,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                 <p className="text-xs font-bold text-muted-foreground">{t('total_revenue', 'إجمالي الإيرادات')}</p>
               </div>
               <h3 className="text-3xl sm:text-4xl font-black text-foreground tracking-tight">
-                {totalRevenue.toLocaleString()} <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{t('currency_egp', 'ج.م')}</span>
+                <AnimatedNumber value={totalRevenue} /> <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{t('currency_egp', 'ج.م')}</span>
               </h3>
               <div className="flex items-center gap-1.5 mt-2">
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
@@ -1445,7 +1446,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                     )}
                   </svg>
                   <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span className="text-2xl font-black font-mono text-foreground leading-none">{bookings.length}</span>
+                    <span className="text-2xl font-black font-mono text-foreground leading-none"><AnimatedNumber value={bookings.length} /></span>
                     <span className="text-[10px] font-bold text-muted-foreground mt-0.5">{t('total_bookings', 'إجمالي')}</span>
                   </div>
                 </div>
@@ -1456,14 +1457,14 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                       <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
                       {t('completed_patients', 'تم الكشف')}
                     </span>
-                    <span className="font-mono font-black text-emerald-600 dark:text-emerald-400">{completed}</span>
+                    <span className="font-mono font-black text-emerald-600 dark:text-emerald-400"><AnimatedNumber value={completed} /></span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="flex items-center gap-1.5 font-bold text-foreground">
                       <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
                       {t('waiting_patients', 'في الانتظار')}
                     </span>
-                    <span className="font-mono font-black text-amber-500">{waiting}</span>
+                    <span className="font-mono font-black text-amber-500"><AnimatedNumber value={waiting} /></span>
                   </div>
                   {inProgress > 0 && (
                     <div className="flex items-center justify-between">
@@ -1471,7 +1472,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                         <span className="w-2.5 h-2.5 rounded-full bg-primary shrink-0" />
                         {t('inside_now', 'بالداخل')}
                       </span>
-                      <span className="font-mono font-black text-primary">{inProgress}</span>
+                      <span className="font-mono font-black text-primary"><AnimatedNumber value={inProgress} /></span>
                     </div>
                   )}
                   <div className="flex items-center justify-between">
@@ -1479,7 +1480,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                       <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0" />
                       {t('cancelled_skipped', 'ملغي / متخطي')}
                     </span>
-                    <span className="font-mono font-black text-rose-500">{other}</span>
+                    <span className="font-mono font-black text-rose-500"><AnimatedNumber value={other} /></span>
                   </div>
                 </div>
               </div>

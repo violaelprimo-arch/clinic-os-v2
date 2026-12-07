@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { AnimatedNumber } from '@/components/common/AnimatedNumber'
 import {
   Search, Pill, Star, Filter, Plus, FileSignature,
   Building2, Sparkles, Check, ChevronLeft, ChevronRight,
@@ -445,7 +446,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
           </div>
           <div>
             <div className="text-[11px] text-muted-foreground font-semibold">{t('loaded_drugs', 'دليل الأدوية الفوري')}</div>
-            <div className="text-base font-black text-foreground">{allDrugs.length.toLocaleString()} {t('medication', 'دواء')}</div>
+            <div className="text-base font-black text-foreground"><AnimatedNumber value={allDrugs.length} /> {t('medication', 'دواء')}</div>
           </div>
         </div>
 
@@ -455,7 +456,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
           </div>
           <div>
             <div className="text-[11px] text-muted-foreground font-semibold">{t('national_drugs_coverage', 'سجل الأدوية المعتمدة')}</div>
-            <div className="text-base font-black text-foreground">27,600+ {t('medication', 'دواء')}</div>
+            <div className="text-base font-black text-foreground"><AnimatedNumber value={27600} suffix="+" /> {t('medication', 'دواء')}</div>
           </div>
         </div>
 

@@ -29,6 +29,7 @@ import {
   type LabTestDefinition,
 } from '@/lib/clinic-erp'
 import { publishClinicQueueSignal } from '@/lib/queueSync'
+import { AnimatedNumber } from '@/components/common/AnimatedNumber'
 
 const LAB_FLOW_ORDER: LabOrderStatus[] = [
   'requested',
@@ -616,14 +617,14 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
           })()}
 
           <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">طلبات اليوم</span><span className="text-2xl font-black block mt-1">{summary.todayCount || 0}</span></div>
-            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">المرضى المنتظرين</span><span className="text-2xl font-black text-amber-600 block mt-1">{summary.waitingCount || 0}</span></div>
-            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">قيد المعالجة</span><span className="text-2xl font-black text-sky-600 block mt-1">{summary.inProgressCount || 0}</span></div>
-            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">النتائج الجاهزة</span><span className="text-2xl font-black text-teal-600 block mt-1">{summary.readyCount || 0}</span></div>
-            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">التحاليل المنتهية</span><span className="text-2xl font-black text-emerald-600 block mt-1">{summary.completedCount || 0}</span></div>
-            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">المبالغ المحصلة</span><span className="text-2xl font-black text-emerald-600 font-mono block mt-1">{Number(summary.collectedRevenue || 0).toLocaleString('ar-EG')} ج.م</span></div>
-            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">المبالغ المستحقة</span><span className="text-2xl font-black text-rose-600 font-mono block mt-1">{Number(summary.dueRevenue || 0).toLocaleString('ar-EG')} ج.م</span></div>
-            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">تكلفة المستلزمات</span><span className="text-2xl font-black text-amber-600 font-mono block mt-1">{Number(summary.suppliesCostTotal || 0).toLocaleString('ar-EG')} ج.م</span></div>
+            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">طلبات اليوم</span><span className="text-2xl font-black block mt-1"><AnimatedNumber value={summary.todayCount || 0} /></span></div>
+            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">المرضى المنتظرين</span><span className="text-2xl font-black text-amber-600 block mt-1"><AnimatedNumber value={summary.waitingCount || 0} /></span></div>
+            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">قيد المعالجة</span><span className="text-2xl font-black text-sky-600 block mt-1"><AnimatedNumber value={summary.inProgressCount || 0} /></span></div>
+            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">النتائج الجاهزة</span><span className="text-2xl font-black text-teal-600 block mt-1"><AnimatedNumber value={summary.readyCount || 0} /></span></div>
+            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">التحاليل المنتهية</span><span className="text-2xl font-black text-emerald-600 block mt-1"><AnimatedNumber value={summary.completedCount || 0} /></span></div>
+            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">المبالغ المحصلة</span><span className="text-2xl font-black text-emerald-600 font-mono block mt-1"><AnimatedNumber value={Number(summary.collectedRevenue || 0)} suffix=" ج.م" /></span></div>
+            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">المبالغ المستحقة</span><span className="text-2xl font-black text-rose-600 font-mono block mt-1"><AnimatedNumber value={Number(summary.dueRevenue || 0)} suffix=" ج.م" /></span></div>
+            <div className="yalla-card p-5 border border-border"><span className="text-xs text-muted-foreground font-bold">تكلفة المستلزمات</span><span className="text-2xl font-black text-amber-600 font-mono block mt-1"><AnimatedNumber value={Number(summary.suppliesCostTotal || 0)} suffix=" ج.م" /></span></div>
           </div>
         </div>
       )}
