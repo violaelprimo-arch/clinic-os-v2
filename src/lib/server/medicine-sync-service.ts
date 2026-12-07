@@ -86,23 +86,23 @@ export async function runMedicineSync(options: SyncOptions = {}): Promise<SyncRe
     metadata = await readDocument(metadataPath) || {}
     await writeDocument(metadataPath, { lastAttemptDate: date, lastAttemptTimestamp: base.timestamp,
       lastAttemptStatus: 'IN_PROGRESS', lastAttemptTriggeredBy: triggeredBy, lastRunId: runId }, true)
-    const candidate = metadata.checkpoint
+    const candidate = options.force ? null : metadata.checkpoint
     const priorCheckpoint = metadata.pipelineVersion === PIPELINE_VERSION && candidate &&
       /^\d{4}-\d{2}-\d{2}$/.test(String(candidate.cycleDate)) && candidate.cycleDate <= date &&
       /^\d{4}-\d{2}-\d{2}$/.test(String(candidate.sinceDate)) &&
       Number.isInteger(candidate.nextPage) && candidate.nextPage > 0 && candidate.nextPage <= 10000
       ? candidate : null
     const cycleDate = priorCheckpoint?.cycleDate || date
-    // The bundled directory is retained. On the first v2 delta run, backfill a
-    // seven-day overlap; subsequent days resume from the last verified day.
-    const hasCompletedV2 = metadata.pipelineVersion === PIPELINE_VERSION && Boolean(metadata.lastSuccessDate)
+    // The bundled directory is retained. On the first v2 delta run or forced
+    // manual 7-day refresh, backfill seven days; subsequent cron runs resume from the last verified day.
+    const hasCompletedV2 = !options.force && metadata.pipelineVersion === PIPELINE_VERSION && Boolean(metadata.lastSuccessDate)
     const cutoff = priorCheckpoint?.sinceDate || shiftDate(
       hasCompletedV2 ? metadata.lastSuccessDate : date,
       hasCompletedV2 ? -1 : -7)
     let page = Number(priorCheckpoint?.nextPage || 1)
     let complete = Boolean(target)
     let latestSource = String(priorCheckpoint?.newestSourceDate || '')
-    const pageBudget = Math.min(4, Math.max(1, Number(options.pages) || 3))
+    const pageBudget = Math.min(8, Math.max(1, Number(options.pages) || 6))
     for (let batch = 0; batch < (target ? 1 : pageBudget); batch++) {
       let records: DawaaDrug[]
       if (target) {
@@ -129,6 +129,9 @@ export async function runMedicineSync(options: SyncOptions = {}): Promise<SyncRe
         else if (changed) base.priceChangedCount++
         else base.verifiedCount++
         base.totalProcessed++
+        if (old && !changed && (!drug.sourceDate || old.sourceChangeDate === drug.sourceDate) && old.last_verified === date) {
+          return
+        }
         const data: Record<string, unknown> = {
           slug: drug.slug, sourceId: drug.slug, source: 'dawaagate.com',
           sourceUrl: `https://www.dawaagate.com/medicine/${drug.slug}`,
@@ -155,7 +158,7 @@ export async function runMedicineSync(options: SyncOptions = {}): Promise<SyncRe
           sourceDate: drug.sourceDate || null, checkedAt, runId,
         } })
       })
-      await upsertDocumentBatch(writes)
+      if (writes.length) await upsertDocumentBatch(writes)
       // Keep unfinished history across midnight. Once the older cycle ends,
       // revisit the newest pages before claiming today's update is complete.
       const handoffToToday = complete && !target && cycleDate !== date
@@ -169,8 +172,8 @@ export async function runMedicineSync(options: SyncOptions = {}): Promise<SyncRe
           nextPage: page, newestSourceDate: latestSource },
         lastAttemptStatus: complete ? 'COMPLETED' : 'PARTIAL', dataVersion: checkedAt,
       }, true)
-      if (complete || handoffToToday || Date.now() - start > 20000) break
-      await new Promise(r => setTimeout(r, 500))
+      if (complete || handoffToToday || Date.now() - start > 24000) break
+      await new Promise(r => setTimeout(r, 100))
     }
     base.status = complete ? 'COMPLETED' : 'PARTIAL'
     base.updatedCount = base.priceChangedCount; base.unchangedCount = base.verifiedCount

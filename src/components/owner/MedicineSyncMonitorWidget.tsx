@@ -87,7 +87,7 @@ export function MedicineSyncMonitorWidget() {
         const res = await fetch('/api/sync-daily-prices', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ pages: 3 })
+          body: JSON.stringify({ pages: 6, force: batch === 0 })
         })
 
         const data = await res.json()

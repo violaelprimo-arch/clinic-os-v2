@@ -127,7 +127,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
         const res = await fetch('/api/sync-daily-prices', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ query: targetQ || undefined, pages: 3 })
+          body: JSON.stringify({ query: targetQ || undefined, pages: 6, force: !targetQ && batch === 0 })
         })
         const data = await res.json()
         lastData = data

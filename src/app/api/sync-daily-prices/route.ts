@@ -167,14 +167,16 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json().catch(() => ({}))
     const query = typeof body.query === 'string' ? body.query.trim() : undefined
-    const pages = Math.min(Math.max(Number(body.pages) || 3, 1), 10)
+    const pages = Math.min(Math.max(Number(body.pages) || 6, 1), 8)
+    const force = Boolean(body.force)
 
     const triggeredBy = auth.role === 'owner' ? 'manual_owner' : 'manual_doctor'
 
     const syncResult = await runMedicineSync({
       triggeredBy,
       query,
-      pages
+      pages,
+      force
     })
 
     if (syncResult.status === 'FAILED' || syncResult.status === 'PARTIAL') {
