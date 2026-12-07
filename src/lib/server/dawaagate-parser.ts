@@ -47,20 +47,47 @@ export function parsePriceUpdates(html: string, page: number) {
   const $ = cheerio.load(html)
   const drugs: DawaaDrug[] = []
   const seen = new Set<string>()
-  $('table tr').each((_, row) => {
-    const cells = $(row).children('td')
-    const anchor = cells.first().find('a[href*="/medicine/"]').first()
+
+  // Current DawaaGate layout: <li class="v2pu-row">
+  $('li.v2pu-row').each((_, row) => {
+    const anchor = $(row).find('.v2pu-name a[href*="/medicine/"], a[href*="/medicine/"]').first()
     const slug = medicineSlug(anchor.attr('href') || '')
     if (!slug || seen.has(slug)) return
-    const price = parsePrice(cells.eq(2).text())
+    const price = parsePrice($(row).find('.v2pu-price b').first().text())
     const nameAr = anchor.text().trim()
-    const dateText = cells.eq(4).text().trim()
+    const dateText = $(row).find('.v2pu-name small, small').first().text().trim()
     const sourceDate = parseSourceDate(dateText)
     if (!nameAr || !price || !sourceDate) throw new Error('DAWAAGATE_PRICE_ROW_INVALID')
-    drugs.push({ slug, nameAr, nameEn: slug.replace(/-/g, ' '), price,
-      oldPrice: parsePrice(cells.eq(1).text()), dateText, sourceDate })
+    drugs.push({
+      slug,
+      nameAr,
+      nameEn: slug.replace(/-/g, ' '),
+      price,
+      oldPrice: parsePrice($(row).find('.v2pu-price s').first().text()),
+      dateText,
+      sourceDate
+    })
     seen.add(slug)
   })
+
+  // Legacy DawaaGate table layout fallback
+  if (!drugs.length) {
+    $('table tr').each((_, row) => {
+      const cells = $(row).children('td')
+      const anchor = cells.first().find('a[href*="/medicine/"]').first()
+      const slug = medicineSlug(anchor.attr('href') || '')
+      if (!slug || seen.has(slug)) return
+      const price = parsePrice(cells.eq(2).text())
+      const nameAr = anchor.text().trim()
+      const dateText = cells.eq(4).text().trim()
+      const sourceDate = parseSourceDate(dateText)
+      if (!nameAr || !price || !sourceDate) throw new Error('DAWAAGATE_PRICE_ROW_INVALID')
+      drugs.push({ slug, nameAr, nameEn: slug.replace(/-/g, ' '), price,
+        oldPrice: parsePrice(cells.eq(1).text()), dateText, sourceDate })
+      seen.add(slug)
+    })
+  }
+
   if (!drugs.length) throw new Error('DAWAAGATE_PRICE_TABLE_EMPTY_OR_CHANGED')
   const hasNext = $('a[href]').toArray().some(el => {
     try {

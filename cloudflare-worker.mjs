@@ -19,6 +19,7 @@ export default {
   },
 
   async scheduled(event, env, ctx) {
+    syncWorkerEnv(env);
     const taskPromise = handleScheduledEvent(event, env, ctx);
     if (ctx && typeof ctx.waitUntil === 'function') {
       ctx.waitUntil(taskPromise);

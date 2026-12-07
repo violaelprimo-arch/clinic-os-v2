@@ -95,9 +95,10 @@ export async function runMedicineSync(options: SyncOptions = {}): Promise<SyncRe
     const cycleDate = priorCheckpoint?.cycleDate || date
     // The bundled directory is retained. On the first v2 delta run, backfill a
     // seven-day overlap; subsequent days resume from the last verified day.
+    const hasCompletedV2 = metadata.pipelineVersion === PIPELINE_VERSION && Boolean(metadata.lastSuccessDate)
     const cutoff = priorCheckpoint?.sinceDate || shiftDate(
-      metadata.pipelineVersion === PIPELINE_VERSION ? (metadata.lastSuccessDate || date) : date,
-      metadata.pipelineVersion === PIPELINE_VERSION ? -1 : -7)
+      hasCompletedV2 ? metadata.lastSuccessDate : date,
+      hasCompletedV2 ? -1 : -7)
     let page = Number(priorCheckpoint?.nextPage || 1)
     let complete = Boolean(target)
     let latestSource = String(priorCheckpoint?.newestSourceDate || '')
