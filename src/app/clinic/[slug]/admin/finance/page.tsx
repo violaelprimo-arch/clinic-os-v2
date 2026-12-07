@@ -868,7 +868,13 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
             </div>
           </div>
           <h3 className="text-2xl font-black text-foreground mt-2 font-mono">
-            <AnimatedNumber value={totals.revenue} /> <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
+            {isLoading && !unifiedReport ? (
+              <span className="inline-block h-7 w-24 rounded-lg bg-muted/70 animate-pulse align-middle" />
+            ) : (
+              <>
+                <AnimatedNumber value={totals.revenue} /> <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
+              </>
+            )}
           </h3>
           <span className="text-[11px] font-bold text-primary mt-1 inline-block">{t('total_value', 'القيمة الإجمالية')}</span>
         </div>
@@ -880,7 +886,13 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
               <Users className="w-4 h-4" />
             </div>
           </div>
-          <h3 className="text-2xl font-black text-cyan-600 dark:text-cyan-400 mt-2 font-mono"><AnimatedNumber value={totals.patients} /></h3>
+          <h3 className="text-2xl font-black text-cyan-600 dark:text-cyan-400 mt-2 font-mono">
+            {isLoading && !unifiedReport ? (
+              <span className="inline-block h-7 w-16 rounded-lg bg-muted/70 animate-pulse align-middle" />
+            ) : (
+              <AnimatedNumber value={totals.patients} />
+            )}
+          </h3>
           <span className="text-[11px] font-bold text-muted-foreground mt-1 inline-block">{t('registered_visit', 'زيارة مسجلة')}</span>
         </div>
 
@@ -892,7 +904,13 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
             </div>
           </div>
           <h3 className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-2 font-mono">
-            <AnimatedNumber value={totals.collected} /> <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
+            {isLoading && !unifiedReport ? (
+              <span className="inline-block h-7 w-24 rounded-lg bg-muted/70 animate-pulse align-middle" />
+            ) : (
+              <>
+                <AnimatedNumber value={totals.collected} /> <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
+              </>
+            )}
           </h3>
           <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1 inline-block">{t('received_amounts', 'مبالغ مستلمة')}</span>
         </div>
@@ -905,7 +923,13 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
             </div>
           </div>
           <h3 className="text-2xl font-black text-rose-600 dark:text-rose-400 mt-2 font-mono">
-            <AnimatedNumber value={totals.due} /> <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
+            {isLoading && !unifiedReport ? (
+              <span className="inline-block h-7 w-24 rounded-lg bg-muted/70 animate-pulse align-middle" />
+            ) : (
+              <>
+                <AnimatedNumber value={totals.due} /> <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
+              </>
+            )}
           </h3>
           <span className="text-[11px] font-bold text-rose-500 mt-1 inline-block">{t('due_amounts', 'بانتظار التحصيل')}</span>
         </div>
@@ -918,7 +942,13 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
             </div>
           </div>
           <h3 className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-2 font-mono">
-            <AnimatedNumber value={totals.discounts} /> <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
+            {isLoading && !unifiedReport ? (
+              <span className="inline-block h-7 w-24 rounded-lg bg-muted/70 animate-pulse align-middle" />
+            ) : (
+              <>
+                <AnimatedNumber value={totals.discounts} /> <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
+              </>
+            )}
           </h3>
           <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-1 inline-block">{language === 'en' ? 'Discounts Granted' : 'خصومات ممنوحة'}</span>
         </div>

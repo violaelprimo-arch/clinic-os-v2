@@ -6,11 +6,12 @@ import {
   ArrowUpRight, ArrowDownRight, Minus, Lock, AlertCircle
 } from 'lucide-react'
 import { MetricDelta } from '@/lib/analyticsService'
+import { AnimatedNumber } from '@/components/common/AnimatedNumber'
 
 export interface KpiCardData {
   titleAr: string
   titleEn: string
-  value: string | number
+  value: React.ReactNode
   unit?: string
   subtextAr: string
   subtextEn: string
@@ -90,7 +91,7 @@ export function AnalyticsKpiCards({
     {
       titleAr: 'إجمالي المرضى الفريدين',
       titleEn: 'Unique Patients',
-      value: uniquePatients.toLocaleString(),
+      value: <AnimatedNumber value={uniquePatients} />,
       subtextAr: 'مريض فريد بالعيادة (بدون تكرار)',
       subtextEn: 'Deduplicated unique patients',
       delta: uniquePatientsDelta,
@@ -103,7 +104,7 @@ export function AnalyticsKpiCards({
     {
       titleAr: 'الزيارات الطبية المكتملة',
       titleEn: 'Completed Visits',
-      value: completedVisits.toLocaleString(),
+      value: <AnimatedNumber value={completedVisits} />,
       subtextAr: 'كشف مكتمل وموثق في الفترة',
       subtextEn: 'Completed clinical consultations',
       delta: completedVisitsDelta,
@@ -116,7 +117,7 @@ export function AnalyticsKpiCards({
     {
       titleAr: 'نسبة حضور المرضى',
       titleEn: 'Attendance Rate',
-      value: `${attendanceRate}%`,
+      value: <AnimatedNumber value={attendanceRate} suffix="%" />,
       subtextAr: 'من إجمالي المواعيد المحسومة',
       subtextEn: 'Of all resolved bookings',
       delta: attendanceRateDelta,
@@ -129,7 +130,7 @@ export function AnalyticsKpiCards({
     {
       titleAr: 'صافي التحصيل المؤكد',
       titleEn: 'Net Collections',
-      value: canViewFinance ? `${netCollections.toLocaleString()} ج.م` : '••••••',
+      value: canViewFinance ? <AnimatedNumber value={netCollections} suffix={language === 'en' ? ' EGP' : ' ج.م'} /> : '••••••',
       subtextAr: canViewFinance ? 'المحصل فعلياً بعد المرتجعات' : 'خاص بصلاحيات الطبيب والمالية',
       subtextEn: canViewFinance ? 'Confirmed collections net of refunds' : 'Restricted to Finance permission',
       delta: canViewFinance ? netCollectionsDelta : null,
@@ -143,7 +144,7 @@ export function AnalyticsKpiCards({
     {
       titleAr: 'متوسط الانتظار والكشف',
       titleEn: 'Avg Wait & Consultation',
-      value: avgConsultMins !== null ? `${avgConsultMins} دقيقة` : '—',
+      value: avgConsultMins !== null ? <AnimatedNumber value={avgConsultMins} suffix={language === 'en' ? ' mins' : ' دقيقة'} /> : '—',
       subtextAr: avgWaitMins !== null
         ? `انتظار: ${avgWaitMins} د • حساب من ${validTimingCount} كشف`
         : `حساب من ${validTimingCount} كشف مكتمل`,
@@ -160,7 +161,7 @@ export function AnalyticsKpiCards({
     {
       titleAr: 'مؤشر اكتمال السجلات',
       titleEn: 'Data Completeness',
-      value: `${completenessScore}%`,
+      value: <AnimatedNumber value={completenessScore} suffix="%" />,
       subtextAr: 'العمر، المنطقة، التشخيص، التوقيت',
       subtextEn: 'Age, Region, Diagnosis, Timings',
       delta: null,
