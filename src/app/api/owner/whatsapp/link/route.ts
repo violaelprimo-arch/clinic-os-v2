@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authenticateOwnerRequest, readJson, apiFailure } from '@/lib/server/owner-access'
 import { readDocument, writeDocument } from '@/lib/server/firebase-rest'
-import { createWpSenderSession, getWpSenderQrCode } from '@/lib/server/wp-sender'
+import { checkWpSenderSessionHealth, createWpSenderSession, getWpSenderQrCode } from '@/lib/server/wp-sender'
 import { DEFAULT_WHATSAPP_SETTINGS } from '@/lib/server/whatsapp-scheduler'
 
 export const dynamic = 'force-dynamic'
@@ -25,34 +25,71 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Verify clinic exists in database
-    const clinic = await readDocument(`clinics/${clinicId}`)
+    const [clinic, existingConfig] = await Promise.all([
+      readDocument(`clinics/${clinicId}`),
+      readDocument(`clinic_whatsapp_configs/${clinicId}`).catch(() => null),
+    ])
     if (!clinic) {
       return NextResponse.json({ error: 'العيادة غير موجودة' }, { status: 404, headers: noStore })
     }
 
-    // 3. Initialize WP Sender session and retrieve QR code
-    const result = await createWpSenderSession(clinicId, senderNumber)
+    // 3. Prevent duplicate session creation if clinic already has a saved sessionId
+    const persistedConfig = existingConfig
+      ? {
+          clinicId,
+          sessionId: typeof existingConfig.sessionId === 'string' ? existingConfig.sessionId : null,
+          senderNumber: typeof existingConfig.senderNumber === 'string' ? existingConfig.senderNumber : null,
+        }
+      : null
+
+    let result: any
+    if (persistedConfig?.sessionId) {
+      const health = await checkWpSenderSessionHealth(clinicId, { persistedConfig })
+      if (health.connected) {
+        result = {
+          success: true,
+          sessionId: persistedConfig.sessionId,
+          senderNumber: health.senderNumber || persistedConfig.senderNumber,
+          connected: true,
+        }
+      } else {
+        result = await getWpSenderQrCode(clinicId, { persistedConfig })
+      }
+    } else {
+      result = await createWpSenderSession(clinicId, senderNumber, {
+        sessionName: String(clinic.slug || clinicId),
+        persistedConfig,
+      })
+    }
+
     let qr = result.qrCode
-    if (!qr && result.success) {
-      const qrRes = await getWpSenderQrCode(clinicId)
+    if (!qr && result.success && !result.connected) {
+      const qrRes = await getWpSenderQrCode(clinicId, {
+        persistedConfig: {
+          clinicId,
+          sessionId: result.sessionId || persistedConfig?.sessionId || null,
+          senderNumber: result.senderNumber || persistedConfig?.senderNumber || null,
+        },
+      })
       qr = qrRes.qrCode
     }
 
-    // 4. Mark status as 'linking' / update session details in clinic_whatsapp_configs
+    // 4. Persist real sessionId & status in clinic_whatsapp_configs
     const now = new Date().toISOString()
     await writeDocument(
       `clinic_whatsapp_configs/${clinicId}`,
       {
         clinicId,
         clinicSlug: clinic.slug || '',
-        businessName: clinic.name || null,
-        sessionId: result.sessionId || null,
-        senderNumber: result.senderNumber || null,
-        sessionStatus: result.connected ? 'connected' : 'linking',
+        businessName: clinic.clinicName || clinic.name || null,
+        sessionId: result.sessionId || persistedConfig?.sessionId || null,
+        senderNumber: result.senderNumber || persistedConfig?.senderNumber || null,
+        connected: Boolean(result.connected),
+        sessionStatus: result.connected ? 'connected' : 'disconnected',
         status: result.connected ? 'connected' : 'linking',
         lastSyncAt: now,
         lastError: result.error || null,
-        settings: DEFAULT_WHATSAPP_SETTINGS,
+        settings: existingConfig?.settings || DEFAULT_WHATSAPP_SETTINGS,
       },
       true,
     ).catch(() => {})

@@ -1912,21 +1912,26 @@ export function generateA4PrescriptionHtml(data: PrescriptionPrintData): string 
           <div style="padding: 30px; text-align: center; color: #94a3b8; border: 1px dashed #cbd5e1; border-radius: 8px;">
             لم يتم تسجيل أدوية بالروشتة بعد
           </div>
-        ` : validDrugs.map((drug, idx) => `
+        ` : validDrugs.map((drug, idx) => {
+          const cleanNote = String(drug.notes || '')
+            .replace(/(?:السعر\s*:\s*[\d.,]+\s*ج\.م|Price\s*:\s*[\d.,]+\s*EGP)/gi, '')
+            .trim()
+          return `
           <div class="drug-card">
             <div class="drug-badge-num">${idx + 1}</div>
             <div class="drug-content">
               <div class="drug-name-text">${drug.name}</div>
-              ${(drug.dosage || drug.duration || drug.notes) ? `
+              ${(drug.dosage || drug.duration || cleanNote) ? `
                 <div class="drug-pills-row">
                   ${drug.dosage ? `<span class="pill-dosage">الجرعة: ${drug.dosage}</span>` : ''}
                   ${drug.duration ? `<span class="pill-duration">المدة: ${drug.duration}</span>` : ''}
-                  ${drug.notes ? `<span class="pill-notes">(${drug.notes})</span>` : ''}
+                  ${cleanNote ? `<span class="pill-notes">(${cleanNote})</span>` : ''}
                 </div>
               ` : ''}
             </div>
           </div>
-        `).join('')}
+        `
+        }).join('')}
 
         <!-- Page Balance Guidelines -->
         ${validDrugs.length > 0 && validDrugs.length < 4 ? `

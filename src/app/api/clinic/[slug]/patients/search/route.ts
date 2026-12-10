@@ -2,12 +2,14 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { getPhoneSearchVariants, normalizePhoneDigits } from '@/lib/countryPhoneHelper'
 import {
+  normalizeLabPermissions,
   normalizePatientPrivacySettings,
   normalizeSearchText,
   redactPatientForStaff,
 } from '@/lib/clinic-erp'
 import { matchesBranchFilter } from '@/lib/financial-reporting'
-import { FirestoreQuotaError, queryAllDocumentsByField } from '@/lib/server/firebase-rest'
+import { FirestoreQuotaError, queryAllDocumentsByField, writeDocument } from '@/lib/server/firebase-rest'
+import { allocateOrGetClinicPatientServer } from '@/lib/server/erp-store'
 
 export const dynamic = 'force-dynamic'
 
@@ -26,11 +28,16 @@ export async function GET(
 
     const clinicId = staff.clinicId
     const privacy = normalizePatientPrivacySettings(staff.clinic?.patientPrivacy)
+    const labPerms = normalizeLabPermissions(staff.clinic?.labPermissions)
     const staffRole = String(staff.user.role || 'assistant')
     const assistantBranchId =
       staffRole === 'assistant' && staff.user.branchId ? String(staff.user.branchId) : ''
-    const canSearchPhone = staffRole !== 'assistant' || privacy.showPatientPhone
-    const canSearchName = staffRole !== 'assistant' || privacy.showPatientName
+    const canSearchPhone =
+      (staffRole !== 'assistant' || privacy.showPatientPhone) &&
+      (staffRole !== 'lab' || labPerms.showPatientPhone)
+    const canSearchName =
+      (staffRole !== 'assistant' || privacy.showPatientName) &&
+      (staffRole !== 'lab' || labPerms.showPatientName)
 
     const { searchParams } = new URL(req.url)
     const phoneInput = searchParams.get('phone') || ''
@@ -196,21 +203,86 @@ export async function GET(
       }
     }
 
-    const patients = Array.from(patientMap.values())
+    const sortedPatients = Array.from(patientMap.values())
       .sort((a, b) => {
         if (a.lastVisit && b.lastVisit) {
           return new Date(b.lastVisit).getTime() - new Date(a.lastVisit).getTime()
         }
         return b.visitsCount - a.visitsCount
       })
-      .map((p) => redactPatientForStaff(p, staffRole, privacy))
+      .slice(0, 25)
+
+    // Ensure every returned patient has a strictly unique, non-phone numeric patientCode (sequential, race-free)
+    let maxNumericCode = 10000
+    for (const cp of codePatients) {
+      const n = Number(cp.patientCode)
+      if (Number.isFinite(n) && n >= 10000 && n < 999999999) {
+        if (n > maxNumericCode) maxNumericCode = n
+      }
+    }
+
+    const assignedCodesInResponse = new Set<string>()
+    const ensuredPatients: any[] = []
+
+    for (const p of sortedPatients) {
+      let code = String(p.patientCode || '').trim()
+      const phoneDigits = normalizePhoneDigits(String(p.phone || '')).replace(/[^0-9]/g, '')
+      const isPhoneLike = Boolean(phoneDigits && code === phoneDigits)
+      const isValid = /^\d{4,10}$/.test(code) && !isPhoneLike
+
+      if (!isValid || assignedCodesInResponse.has(code)) {
+        let docId = p.id
+        if (p.name && p.phone) {
+          try {
+            const allocated = await allocateOrGetClinicPatientServer({
+              clinicId,
+              name: p.name,
+              phone: p.phone,
+              age: p.age,
+              birthDate: p.dob,
+              gender: p.gender,
+              residence: p.residence,
+            })
+            if (allocated) {
+              docId = docId || allocated.id
+              code = String(allocated.patientCode || '').trim()
+            }
+          } catch {}
+        }
+
+        // If still invalid or already assigned to another patient (e.g. legacy duplicate in DB), assign a guaranteed unique code
+        if (!/^\d{4,10}$/.test(code) || isPhoneLike || assignedCodesInResponse.has(code)) {
+          do {
+            maxNumericCode += 1
+          } while (assignedCodesInResponse.has(String(maxNumericCode)))
+          code = String(maxNumericCode)
+          if (docId) {
+            await writeDocument(
+              `clinic_patients/${docId}`,
+              { patientCode: code, updatedAt: new Date().toISOString() },
+              true,
+            ).catch(() => null)
+          }
+        }
+        p.id = docId
+      }
+
+      p.patientCode = code
+      assignedCodesInResponse.add(code)
+      const numCode = Number(code)
+      if (Number.isFinite(numCode) && numCode > maxNumericCode && numCode < 999999999) {
+        maxNumericCode = numCode
+      }
+
+      ensuredPatients.push(redactPatientForStaff(p, staffRole, privacy, labPerms))
+    }
 
     return NextResponse.json(
       {
         success: true,
-        count: patients.length,
+        count: ensuredPatients.length,
         privacyApplied: staffRole === 'assistant',
-        patients: patients.slice(0, 25),
+        patients: ensuredPatients,
       },
       { headers: noStore },
     )

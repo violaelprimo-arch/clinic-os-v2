@@ -19,14 +19,21 @@ import {
   Stethoscope,
   ExternalLink,
   Microscope,
+  SlidersHorizontal,
+  ClipboardList,
+  TestTube2,
+  Activity,
 } from 'lucide-react'
+import { motion } from 'framer-motion'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
 import { ClinicLoading } from '@/components/clinic/ClinicLoading'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { DynamicTheme } from '@/components/DynamicTheme'
+import { MotionShell } from '@/components/common/MotionShell'
 import { useLanguage } from '@/context/LanguageContext'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
+import { normalizeLabPermissions } from '@/lib/clinic-erp'
 
 export default function LabPortalLayout({
   children,
@@ -100,53 +107,71 @@ export default function LabPortalLayout({
   const navItems = [
     {
       id: 'reception',
-      name: language === 'en' ? 'Lab Reception & Queue' : 'لوحة الاستقبال',
+      name: language === 'en' ? 'Lab Dashboard' : 'لوحة المعمل',
       href: base,
       icon: Calendar,
       badge: language === 'en' ? 'Live' : 'مباشر',
     },
     {
-      id: 'tv',
-      name: language === 'en' ? 'Waiting Screen (TV)' : 'شاشة الانتظار',
-      href: `${base}/tv`,
-      icon: Tv,
-      badge: 'TV',
+      id: 'orders',
+      name: language === 'en' ? 'Lab Orders' : 'طلبات التحاليل',
+      href: `${base}/orders`,
+      icon: ClipboardList,
     },
     {
-      id: 'patients',
-      name: language === 'en' ? 'Patients & Barcodes' : 'سجل المرضى',
-      href: `${base}/patients`,
-      icon: Users,
+      id: 'samples',
+      name: language === 'en' ? 'Samples & Workflow' : 'العينات ومراحل التنفيذ',
+      href: `${base}/samples`,
+      icon: TestTube2,
     },
     {
       id: 'tests',
-      name: language === 'en' ? 'Lab Tests & Results' : 'التحاليل',
+      name: language === 'en' ? 'Lab Results' : 'نتائج التحاليل',
       href: `${base}/tests`,
       icon: FlaskConical,
     },
     {
       id: 'radiology',
-      name: language === 'en' ? 'Radiology & Imaging' : 'الأشعة',
+      name: language === 'en' ? 'Radiology & Imaging' : 'الأشعة والتصوير',
       href: `${base}/radiology`,
       icon: ScanLine,
     },
     {
+      id: 'settings',
+      name: language === 'en' ? 'Tests & Packages' : 'دليل التحاليل والباقات',
+      href: `${base}/settings`,
+      icon: SlidersHorizontal,
+    },
+    {
+      id: 'patients',
+      name: language === 'en' ? 'Lab Patients & QR' : 'سجل مرضى المعمل',
+      href: `${base}/patients`,
+      icon: Users,
+    },
+    {
       id: 'inventory',
-      name: language === 'en' ? 'Inventory & Purchases' : 'المخزون والمشتريات',
+      name: language === 'en' ? 'Inventory & Reagents' : 'المخزون والمستلزمات',
       href: `${base}/inventory`,
       icon: Package,
     },
     {
       id: 'accounts',
-      name: language === 'en' ? 'Accounts & Billing' : 'الحسابات',
+      name: language === 'en' ? 'Accounts & Invoices' : 'الحسابات والفواتير',
       href: `${base}/accounts`,
       icon: Receipt,
     },
     {
       id: 'finance',
-      name: language === 'en' ? 'Financial Reports' : 'التقارير المالية',
+      name: language === 'en' ? 'Reports & Analytics' : 'التقارير والإحصائيات',
       href: `${base}/finance`,
       icon: BarChart3,
+    },
+    {
+      id: 'tv',
+      name: language === 'en' ? 'Lab Call Screen (TV)' : 'شاشة نداء المعمل',
+      href: `${base}/tv`,
+      icon: Tv,
+      badge: 'TV',
     },
     {
       id: 'whatsapp',
@@ -156,36 +181,49 @@ export default function LabPortalLayout({
     },
   ]
 
+  const labPerms = normalizeLabPermissions(clinic?.labPermissions)
+  const visibleNavItems =
+    user?.role === 'lab'
+      ? navItems.filter((item) => item.id === 'reception' || labPerms.modules.includes(item.id))
+      : navItems
+
   const isItemActive = (href: string) => {
     if (href === base) return pathname === base
     return pathname === href || pathname.startsWith(`${href}/`)
   }
 
   const SidebarContent = () => (
-    <div className="flex flex-col h-full bg-card border-e border-border">
-      {/* Lab Portal Brand Header */}
-      <div className="p-4 border-b border-border space-y-3">
+    <div className="flex flex-col h-full bg-gradient-to-b from-[#082544] via-[#0B2E52] to-[#082544] text-white border-e border-white/10">
+      {/* Yalla Lab Brand Header */}
+      <div className="p-4 border-b border-white/10 space-y-3">
         <div className="flex items-center gap-3">
           {clinic?.logoUrl ? (
-            <img src={clinic.logoUrl} alt={clinic.clinicName || 'Clinic'} className="w-10 h-10 rounded-xl object-cover border border-teal-500/30" />
+            <img
+              src={clinic.logoUrl}
+              alt={clinic.clinicName || 'Yalla Clinic'}
+              className="w-10 h-10 rounded-xl object-cover border border-[#06B6D4]/40 shadow-sm bg-white shrink-0"
+            />
           ) : (
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-teal-600 to-emerald-500 text-white flex items-center justify-center shadow-sm">
-              <Microscope className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#087BFF] to-[#0D9488] flex items-center justify-center shadow-md shadow-[#087BFF]/30 shrink-0">
+              <Activity className="w-5 h-5 text-white" />
             </div>
           )}
           <div className="min-w-0 flex-1">
-            <h2 className="text-sm font-black text-foreground truncate">
+            <div className="flex items-center gap-1.5">
+              <h2 className="text-sm font-black text-white truncate">Yalla Lab</h2>
+              <span className="w-2 h-2 rounded-full bg-[#06B6D4] animate-pulse shrink-0" />
+            </div>
+            <p className="text-[10px] font-bold text-cyan-200/80 truncate">
               {clinic?.clinicName || 'Yalla Clinic'}
-            </h2>
-            <span className="inline-flex items-center gap-1 text-[10px] font-black px-2 py-0.5 rounded-full bg-teal-500/15 text-teal-700 dark:text-teal-300 border border-teal-500/25">
-              بوابة المعمل والأشعة
-            </span>
+            </p>
           </div>
         </div>
 
-        <div className="rounded-xl bg-muted/50 px-3 py-2 text-[11px] flex items-center justify-between">
-          <span className="font-bold text-foreground truncate">{user?.name || 'مسؤول المعمل'}</span>
-          <span className="text-[10px] font-bold text-teal-600 dark:text-teal-400">
+        <div className="rounded-xl bg-white/10 border border-white/10 px-3 py-2 text-[11px] flex items-center justify-between gap-2">
+          <span className="font-bold text-white truncate">
+            {user?.name || (clinic?.doctorName ? `د. ${clinic.doctorName}` : 'مسؤول المعمل')}
+          </span>
+          <span className="text-[10px] font-bold text-[#06B6D4] shrink-0">
             {user?.branchName || (user?.role === 'doctor' ? 'كل الفروع' : 'الفرع الرئيسي')}
           </span>
         </div>
@@ -193,29 +231,34 @@ export default function LabPortalLayout({
 
       {/* Navigation Links */}
       <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-        {navItems.map((item) => {
+        {visibleNavItems.map((item) => {
           const Icon = item.icon
           const active = isItemActive(item.href)
           return (
             <Link
               key={item.id}
               href={item.href}
-              className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
+              className={`relative flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
                 active
-                  ? 'bg-gradient-to-l from-teal-600 to-emerald-600 text-white shadow-sm'
-                  : 'text-muted-foreground hover:bg-teal-500/10 hover:text-teal-700 dark:hover:text-teal-300'
+                  ? 'text-white shadow-md shadow-[#087BFF]/30'
+                  : 'text-slate-300 hover:bg-white/10 hover:text-white'
               }`}
             >
-              <span className="flex items-center gap-2.5 min-w-0">
+              {active && (
+                <motion.span
+                  layoutId="lab-sidebar-active"
+                  transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                  className="absolute inset-0 rounded-xl bg-gradient-to-l from-[#087BFF] to-[#0D9488] -z-0"
+                />
+              )}
+              <span className="relative z-10 flex items-center gap-2.5 min-w-0">
                 <Icon className="w-4 h-4 shrink-0" />
                 <span className="truncate">{item.name}</span>
               </span>
               {item.badge && (
                 <span
-                  className={`text-[10px] font-black px-2 py-0.5 rounded-full ${
-                    active
-                      ? 'bg-white/20 text-white'
-                      : 'bg-teal-500/10 text-teal-700 dark:text-teal-300'
+                  className={`relative z-10 text-[10px] font-black px-2 py-0.5 rounded-full ${
+                    active ? 'bg-white/20 text-white' : 'bg-[#06B6D4]/20 text-[#06B6D4]'
                   }`}
                 >
                   {item.badge}
@@ -227,34 +270,37 @@ export default function LabPortalLayout({
       </nav>
 
       {/* Footer Actions */}
-      <div className="p-3 border-t border-border space-y-2">
+      <div className="p-3 border-t border-white/10 space-y-2">
         {user?.role === 'doctor' && (
           <Link
             href={`/clinic/${slug}/admin/doctor`}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold bg-primary/10 text-primary hover:bg-primary/20 transition"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold bg-white/10 text-white hover:bg-white/20 transition"
           >
-            <Stethoscope className="w-4 h-4" />
+            <Stethoscope className="w-4 h-4 text-[#06B6D4]" />
             <span>العودة للوحة العيادة</span>
           </Link>
         )}
         <button
           type="button"
           onClick={handleLogout}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-rose-600 hover:bg-rose-500/10 transition cursor-pointer"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-rose-300 hover:bg-rose-500/20 transition cursor-pointer"
         >
           <LogOut className="w-4 h-4" />
           <span>{language === 'en' ? 'Sign Out' : 'تسجيل الخروج'}</span>
         </button>
+        <div className="pt-1 text-center text-[10px] text-slate-400 font-medium">
+          Yalla Lab • Yalla Clinic 2026
+        </div>
       </div>
     </div>
   )
 
   return (
-    <div dir={dir} className="min-h-screen bg-background text-foreground flex">
+    <div dir={dir} className="min-h-screen bg-[#F1F7FC] dark:bg-slate-950 text-foreground flex">
       <DynamicTheme color={clinic?.primaryColor} />
 
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen">
+      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen print:hidden">
         <SidebarContent />
       </aside>
 
@@ -289,19 +335,19 @@ export default function LabPortalLayout({
               <Menu className="w-4 h-4" />
             </button>
             <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-teal-500 animate-pulse" />
+              <span className="w-2.5 h-2.5 rounded-full bg-primary animate-pulse" />
               <span className="text-xs sm:text-sm font-black text-foreground">
-                {language === 'en' ? 'Yalla Lab & Radiology OS' : 'نظام المعمل والأشعة الذكي'}
+                {clinic?.clinicName ? `${clinic.clinicName} — بوابة المعمل والأشعة` : 'نظام المعمل والأشعة الذكي'}
               </span>
             </div>
           </div>
 
           <div className="flex items-center gap-2">
             <a
-              href={`/clinic/${slug}/tv`}
+              href={`/clinic/${slug}/tv?mode=dual`}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/25 text-xs font-bold hover:bg-teal-500/20 transition"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 text-primary border border-primary/25 text-xs font-bold hover:bg-primary/20 transition"
             >
               <Tv className="w-3.5 h-3.5" />
               <span>فتح شاشة النداء</span>
@@ -312,8 +358,10 @@ export default function LabPortalLayout({
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto">
-          {children}
+        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto print:p-0 print:max-w-none">
+          <MotionShell motionKey={pathname}>
+            {children}
+          </MotionShell>
         </main>
       </div>
     </div>

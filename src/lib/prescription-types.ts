@@ -1,6 +1,11 @@
 export interface RadiologyOrderItem {
   id: string
   name: string
+  type?: 'lab' | 'radiology'
+  testId?: string
+  testCode?: string
+  price?: number
+  sampleType?: string
   region?: string
   instructions?: string
   notes?: string
@@ -62,6 +67,11 @@ export function normalizeRadiologyOrders(raw: unknown): RadiologyOrderItem[] {
       return {
         id: String(entry.id || `rad_${idx + 1}`).trim(),
         name,
+        type: entry.type === 'lab' ? 'lab' : entry.type === 'radiology' ? 'radiology' : undefined,
+        testId: entry.testId ? String(entry.testId).trim() : undefined,
+        testCode: entry.testCode ? String(entry.testCode).trim() : undefined,
+        price: typeof entry.price === 'number' && Number.isFinite(entry.price) ? entry.price : undefined,
+        sampleType: entry.sampleType ? String(entry.sampleType).trim() : undefined,
         region: String(entry.region || '').trim() || undefined,
         instructions: String(entry.instructions || '').trim() || undefined,
         notes: String(entry.notes || '').trim() || undefined,

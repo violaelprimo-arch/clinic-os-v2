@@ -501,28 +501,34 @@ export function A4Prescription({
                       </h3>
                     </div>
 
-                    {/* Dosage, Duration, and Notes Badges (Kept strictly with the drug!) */}
-                    {(drug.dosage || drug.duration || drug.notes) && (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5" dir={isRtl ? 'rtl' : 'ltr'}>
-                        {drug.dosage && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-blue-100/70 text-blue-800 font-bold border border-blue-200 text-[10.5px]">
-                            <Clock className="w-3 h-3 text-blue-600 shrink-0" />
-                            <span>{drug.dosage}</span>
-                          </span>
-                        )}
-                        {drug.duration && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-100/70 text-emerald-800 font-bold border border-emerald-200 text-[10.5px]">
-                            <Calendar className="w-3 h-3 text-emerald-600 shrink-0" />
-                            <span>{drug.duration}</span>
-                          </span>
-                        )}
-                        {drug.notes && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-100/70 text-amber-800 font-semibold border border-amber-200 text-[10.5px] italic">
-                            <span>({drug.notes})</span>
-                          </span>
-                        )}
-                      </div>
-                    )}
+                    {/* Dosage, Duration, and Notes Badges (Kept strictly with the drug, stripping any legacy drug price) */}
+                    {(() => {
+                      const cleanNote = String(drug.notes || '')
+                        .replace(/(?:السعر\s*:\s*[\d.,]+\s*ج\.م|Price\s*:\s*[\d.,]+\s*EGP)/gi, '')
+                        .trim()
+                      if (!drug.dosage && !drug.duration && !cleanNote) return null
+                      return (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5" dir={isRtl ? 'rtl' : 'ltr'}>
+                          {drug.dosage && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-blue-100/70 text-blue-800 font-bold border border-blue-200 text-[10.5px]">
+                              <Clock className="w-3 h-3 text-blue-600 shrink-0" />
+                              <span>{drug.dosage}</span>
+                            </span>
+                          )}
+                          {drug.duration && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-100/70 text-emerald-800 font-bold border border-emerald-200 text-[10.5px]">
+                              <Calendar className="w-3 h-3 text-emerald-600 shrink-0" />
+                              <span>{drug.duration}</span>
+                            </span>
+                          )}
+                          {cleanNote && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-100/70 text-amber-800 font-semibold border border-amber-200 text-[10.5px] italic">
+                              <span>({cleanNote})</span>
+                            </span>
+                          )}
+                        </div>
+                      )
+                    })()}
                   </div>
                 </div>
               ))
@@ -544,12 +550,17 @@ export function A4Prescription({
             <div className={`mt-3 p-3 bg-indigo-50/75 rounded-xl border border-indigo-200/80 ${isA5 ? 'text-[10px]' : 'text-xs'} leading-relaxed`} data-avoid-break="true">
               <div className="flex items-center gap-1.5 font-black text-indigo-900 mb-1.5">
                 <Activity className="w-3.5 h-3.5 text-indigo-600" />
-                <span>{language === 'en' ? 'Requested Radiology & Scans:' : 'الفحوصات والأشعة المطلوبة:'}</span>
+                <span>{language === 'en' ? 'Requested Labs & Radiology:' : 'الأشعة والتحاليل المطلوبة:'}</span>
               </div>
               <div className="space-y-1">
                 {validRadiologyOrders.map((rad, rIdx) => (
                   <div key={rad.id || rIdx} className="flex flex-wrap items-center gap-1.5 text-indigo-950 font-semibold">
                     <span className="font-black">{rIdx + 1}. {rad.name}</span>
+                    {rad.type && (
+                      <span className="px-1.5 py-0.5 rounded bg-white/90 border border-indigo-200 text-[9.5px] font-bold text-indigo-700">
+                        {rad.type === 'lab' ? (language === 'en' ? 'Lab' : 'تحليل') : (language === 'en' ? 'Radiology' : 'أشعة')}
+                      </span>
+                    )}
                     {rad.region && (
                       <span className="px-1.5 py-0.5 rounded bg-white/80 border border-indigo-200 text-[10px] text-indigo-800">
                         {rad.region}

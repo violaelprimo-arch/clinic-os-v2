@@ -40,7 +40,16 @@ export async function POST(req: NextRequest) {
     const config = await readDocument(`clinic_whatsapp_configs/${clinicId}`)
     const clinic = await readDocument(`clinics/${clinicId}`)
 
-    const wp = getWpSenderConfig(clinicId)
+    const wp = getWpSenderConfig(
+      clinicId,
+      config
+        ? {
+            clinicId,
+            sessionId: typeof config.sessionId === 'string' ? config.sessionId : null,
+            senderNumber: typeof config.senderNumber === 'string' ? config.senderNumber : null,
+          }
+        : null,
+    )
     const formattedRecipient = formatToE164(testPhone)
     if (wp) {
       if (!clinic || wp.mode === 'off') {

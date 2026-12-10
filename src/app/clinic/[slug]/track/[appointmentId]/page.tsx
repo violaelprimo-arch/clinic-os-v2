@@ -23,6 +23,7 @@ import {
   UserCheck, ShieldCheck, FileText, Stethoscope
 } from 'lucide-react'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
+import { PatientHeroAura, EcgPulseLine } from '@/components/clinic/patient/YallaPatientMotion'
 import { ClinicLoading } from '@/components/clinic/ClinicLoading'
 import { formatCairo12Hour } from '@/lib/queue-calculator'
 import { InvoiceView } from '@/components/clinic/InvoiceView'
@@ -338,16 +339,17 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
   const expectedClockTime = liveQueue.estimatedEntranceTime12H
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4 font-sans text-foreground transition-colors" dir={dir}>
-      
+    <div className="min-h-screen relative overflow-hidden bg-[#F1F7FC] dark:bg-[#050d1a] flex flex-col items-center justify-center p-4 font-sans text-foreground transition-colors" dir={dir}>
+      <PatientHeroAura />
+
       {/* Top Floating Controls */}
-      <div className="w-full max-w-md flex justify-end gap-2 mb-3">
+      <div className="relative z-10 w-full max-w-md flex justify-end gap-2 mb-3">
         <LanguageToggle />
         <ThemeToggle />
       </div>
 
       {/* Container Card */}
-      <div className="w-full max-w-md bg-card border border-border shadow-2xl rounded-3xl p-6 sm:p-8 space-y-6 text-card-foreground">
+      <div className={`relative z-10 w-full max-w-md bg-card/95 backdrop-blur-md border shadow-2xl rounded-3xl p-6 sm:p-8 space-y-6 text-card-foreground ${isCurrentTurn || isExaminingNow ? 'border-[#0D9488] ring-4 ring-[#0D9488]/20' : 'border-border'}`}>
         
         {/* Brand Top Header */}
         <div className="relative text-center space-y-2 border-b border-border pb-5">
@@ -367,7 +369,18 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
             </div>
           )}
           <ClinicLogo size="md" variant="auto" />
-          <div className="pt-2">
+          <div className="flex items-center justify-center gap-2 pt-1">
+            <span className={`px-3 py-1 rounded-full text-[11px] font-black inline-flex items-center gap-1.5 ${
+              isLabTicket ? 'bg-[#0D9488]/15 text-[#0D9488]' : 'bg-[#087BFF]/15 text-[#087BFF]'
+            }`}>
+              <Navigation className="w-3 h-3" />
+              <span>{isLabTicket ? 'الوجهة: غرفة المعمل' : 'الوجهة: غرفة الكشف'}</span>
+            </span>
+          </div>
+          <div className="flex justify-center opacity-70">
+            <EcgPulseLine height={20} color={isLabTicket ? '#0D9488' : '#087BFF'} />
+          </div>
+          <div className="pt-1">
             <h1 className="text-lg font-black text-foreground">
               {clinic?.clinicName || t('clinic', 'العيادة')}
             </h1>

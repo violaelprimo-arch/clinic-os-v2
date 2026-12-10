@@ -26,14 +26,14 @@ export function formatWhatsAppStatusMeta(status?: string | null) {
     case 'queued':
     case 'pending':
       return {
-        labelAr: 'في طابور الإرسال',
+        labelAr: 'في قائمة الانتظار',
         labelEn: 'Queued',
         classes: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25',
         Icon: Clock,
       }
     case 'waiting_for_connection':
       return {
-        labelAr: 'بانتظار اتصال الواتساب',
+        labelAr: 'في انتظار ربط واتساب',
         labelEn: 'Waiting for Connection',
         classes: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30',
         Icon: WifiOff,
@@ -45,30 +45,45 @@ export function formatWhatsAppStatusMeta(status?: string | null) {
         classes: 'bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 border-indigo-500/25',
         Icon: Loader2,
       }
+    case 'accepted_by_provider':
+      return {
+        labelAr: 'تم قبول الطلب من المزود',
+        labelEn: 'Accepted by Provider',
+        classes: 'bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 border-cyan-500/25',
+        Icon: Check,
+      }
     case 'sent':
       return {
-        labelAr: 'تم الإرسال لمزود الخدمة',
-        labelEn: 'Sent to Provider',
+        labelAr: 'تم الإرسال',
+        labelEn: 'Sent',
         classes: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25',
         Icon: Check,
       }
     case 'delivered':
+    case 'read':
       return {
-        labelAr: 'تم التسليم المؤكد',
+        labelAr: 'تم التسليم',
         labelEn: 'Delivered',
         classes: 'bg-emerald-600/15 text-emerald-800 dark:text-emerald-200 border-emerald-500/40',
         Icon: CheckCheck,
       }
     case 'uncertain':
       return {
-        labelAr: 'رد غير مؤكد (يحتاج مراجعة)',
+        labelAr: 'نتيجة الإرسال غير مؤكدة',
         labelEn: 'Uncertain Outcome',
         classes: 'bg-orange-500/10 text-orange-700 dark:text-orange-300 border-orange-500/30',
         Icon: AlertTriangle,
       }
+    case 'mock_sent':
+      return {
+        labelAr: 'رسالة تجريبية',
+        labelEn: 'Test / Mock Message',
+        classes: 'bg-violet-500/10 text-violet-700 dark:text-violet-300 border-violet-500/30',
+        Icon: Clock,
+      }
     case 'failed':
       return {
-        labelAr: 'تعذر الإرسال',
+        labelAr: 'فشل الإرسال',
         labelEn: 'Failed',
         classes: 'bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30',
         Icon: XCircle,

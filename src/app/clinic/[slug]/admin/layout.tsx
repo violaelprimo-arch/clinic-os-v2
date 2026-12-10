@@ -284,8 +284,9 @@ export default function AdminLayout({
     {
       id: 'lab',
       name: t('nav_lab', 'المعمل'),
-      href: `/clinic/${slug}/admin/lab`,
-      icon: FlaskConical
+      href: `/clinic/${slug}/lab`,
+      icon: FlaskConical,
+      target: '_blank'
     },
     {
       id: 'inventory',
@@ -943,7 +944,7 @@ export default function AdminLayout({
             }
 
             return (
-              <Link key={item.id} href={item.href || '#'} className="flex-1">
+              <Link key={item.id} href={item.href || '#'} target={(item as any).target} className="flex-1">
                 <div
                   className={`flex flex-col items-center justify-center py-1 transition-all ${
                     isActive ? 'text-primary font-bold' : 'text-muted-foreground hover:text-foreground font-medium'

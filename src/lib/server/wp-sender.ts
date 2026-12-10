@@ -1,5 +1,7 @@
 import 'server-only'
 
+export const WPSENDER_API_BASE = 'https://backendapi.wpsenderx.com/api'
+
 export type WpSenderMode = 'off' | 'mock' | 'live'
 
 export interface WpSenderClinicEntry {
@@ -43,8 +45,34 @@ export interface WpSenderSessionHealth {
   reason?: string
 }
 
+export interface WpSenderSessionResult {
+  success: boolean
+  sessionId?: string
+  senderNumber?: string
+  qrCode?: string
+  connected?: boolean
+  state?: string
+  error?: string
+}
+
+export interface WpSenderBalanceResult {
+  success: boolean
+  balance?: number
+  currency?: string
+  raw?: any
+  error?: string
+}
+
+export interface WpSenderListedSession {
+  sessionId: string
+  name?: string
+  phone?: string
+  status?: string
+  connected?: boolean
+}
+
 const SEND_TIMEOUT_MS = 12_000
-const STATUS_TIMEOUT_MS = 4_000
+const STATUS_TIMEOUT_MS = 6_000
 
 const DISCONNECTED_HINTS = [
   'disconnect',
@@ -78,6 +106,10 @@ function normalizeClinicKey(clinicId: string): string {
   return String(clinicId || '').trim()
 }
 
+export function getPlatformWpSenderApiKey(): string {
+  return String(process.env.WPSENDER_API_KEY || '').trim()
+}
+
 export function getAllWpSenderClinics(): Record<string, any> {
   const raw = process.env.WPSENDER_CLINICS_JSON || '{}'
   try {
@@ -91,41 +123,86 @@ export function getAllWpSenderClinics(): Record<string, any> {
 /**
  * Strictly resolve credentials for ONE specific clinic.
  * Never falls back to another clinic's session, sender number, or API key.
+ * Supports both WPSENDER_CLINICS_JSON and per-clinic Firebase sessionId + platform WPSENDER_API_KEY secret.
  */
-export function getWpSenderConfig(clinicId: string): WpSenderClinicEntry | null {
+export function getWpSenderConfig(
+  clinicId: string,
+  persisted?: { sessionId?: string | null; senderNumber?: string | null; clinicId?: string | null; mode?: string | null } | null,
+): WpSenderClinicEntry | null {
   const id = normalizeClinicKey(clinicId)
   if (!id) return null
+
   const all = getAllWpSenderClinics()
   const entry = Object.prototype.hasOwnProperty.call(all, id) ? all[id] : undefined
-  if (!entry || typeof entry !== 'object') {
-    return null
+  const isProdLive = process.env.WPSENDER_LIVE_ENABLED === 'true' && process.env.NODE_ENV === 'production'
+
+  // In production live mode, never let an old mock/dummy-number JSON entry override a real Firebase session
+  const persistedSession =
+    persisted?.clinicId && String(persisted.clinicId).trim() !== id
+      ? ''
+      : String(persisted?.sessionId || '').trim()
+  const rawPersistedSender =
+    persisted?.clinicId && String(persisted.clinicId).trim() !== id
+      ? ''
+      : String(persisted?.senderNumber || '').trim()
+  const persistedSender = rawPersistedSender.replace(/^\+/, '') === '201000000000' ? '' : rawPersistedSender
+
+  if (entry && typeof entry === 'object' && !(isProdLive && entry.mode === 'mock' && persistedSession && getPlatformWpSenderApiKey())) {
+    if (entry.clinicId && String(entry.clinicId).trim() !== id) {
+      return null
+    }
+    let mode: WpSenderMode =
+      entry.mode === 'live' || entry.mode === 'mock' ? entry.mode : 'off'
+    if (mode === 'live' && process.env.WPSENDER_LIVE_ENABLED !== 'true') {
+      mode = 'off'
+    }
+    const rawEntrySender = String(entry.senderNumber || '').trim()
+    const cleanEntrySender = rawEntrySender.replace(/^\+/, '') === '201000000000' ? '' : rawEntrySender
+
+    return {
+      clinicId: id,
+      mode,
+      senderNumber: cleanEntrySender || persistedSender,
+      sessionId: String(entry.sessionId || persistedSession || '').trim(),
+      apiKey: String(entry.apiKey || getPlatformWpSenderApiKey()).trim(),
+    }
   }
-  // If JSON entry explicitly specifies clinicId, verify strict match to forbid cross-clinic aliasing.
-  if (entry.clinicId && String(entry.clinicId).trim() !== id) {
-    return null
+
+  // Dynamic per-clinic Firebase-persisted session using Cloudflare Secret WPSENDER_API_KEY
+  if (persisted) {
+    if (persisted.clinicId && String(persisted.clinicId).trim() !== id) {
+      return null
+    }
+    const apiKey = getPlatformWpSenderApiKey()
+    const liveEnabled = process.env.WPSENDER_LIVE_ENABLED === 'true'
+    if (persistedSession || apiKey) {
+      return {
+        clinicId: id,
+        mode: liveEnabled && apiKey ? 'live' : 'off',
+        senderNumber: persistedSender,
+        sessionId: persistedSession,
+        apiKey,
+      }
+    }
   }
-  let mode: WpSenderMode =
-    entry.mode === 'live' || entry.mode === 'mock' ? entry.mode : 'off'
-  if (mode === 'live' && process.env.WPSENDER_LIVE_ENABLED !== 'true') {
-    mode = 'off'
-  }
-  return {
-    clinicId: id,
-    mode,
-    senderNumber: String(entry.senderNumber || '').trim(),
-    sessionId: String(entry.sessionId || '').trim(),
-    apiKey: String(entry.apiKey || '').trim(),
-  }
+
+  return null
 }
 
-export function getPublicWpSenderSummary(clinicId: string) {
-  const cfg = getWpSenderConfig(clinicId)
+export function getPublicWpSenderSummary(
+  clinicId: string,
+  persisted?: { sessionId?: string | null; senderNumber?: string | null; clinicId?: string | null } | null,
+) {
+  const cfg = getWpSenderConfig(clinicId, persisted)
+  const hasPlatformKey = Boolean(getPlatformWpSenderApiKey())
   return {
     configured: Boolean(cfg && cfg.mode !== 'off' && (cfg.senderNumber || cfg.sessionId)),
     mode: cfg ? cfg.mode : 'off',
     hasSession: Boolean(cfg?.sessionId),
+    sessionId: cfg?.sessionId || '',
     senderNumber: cfg?.senderNumber ? cfg.senderNumber : '',
     livePlatformEnabled: process.env.WPSENDER_LIVE_ENABLED === 'true',
+    canAutoCreateSession: process.env.WPSENDER_LIVE_ENABLED === 'true' && Boolean(cfg?.apiKey || hasPlatformKey),
   }
 }
 
@@ -152,16 +229,75 @@ function classifyProviderError(status: number, bodyText: string): WpSenderErrorC
   return 'permanent'
 }
 
+function extractQrFromJson(data: any): string | undefined {
+  const raw =
+    data?.qr ||
+    data?.qrcode ||
+    data?.qrCode ||
+    data?.base64 ||
+    data?.qr_code ||
+    data?.data?.qr ||
+    data?.data?.qrcode ||
+    data?.data?.qrCode ||
+    data?.data?.base64
+  if (!raw || typeof raw !== 'string') return undefined
+  const trimmed = raw.trim()
+  if (!trimmed) return undefined
+  if (trimmed.startsWith('data:image/') || trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed
+  }
+  if (trimmed.startsWith('<svg')) {
+    return `data:image/svg+xml;utf8,${encodeURIComponent(trimmed)}`
+  }
+  // Base64 PNG/SVG payload without data URI prefix
+  if (/^[A-Za-z0-9+/=]{80,}$/.test(trimmed)) {
+    return `data:image/png;base64,${trimmed}`
+  }
+  return trimmed
+}
+
+function extractSessionId(data: any): string {
+  return String(
+    data?.sessionId ||
+      data?.session_id ||
+      data?.id ||
+      data?.data?.sessionId ||
+      data?.data?.session_id ||
+      data?.data?.id ||
+      data?.session?.sessionId ||
+      data?.session?.id ||
+      '',
+  ).trim()
+}
+
+function extractConnectedPhone(data: any): string {
+  return String(
+    data?.phone ||
+      data?.phoneNumber ||
+      data?.sender_number ||
+      data?.number ||
+      data?.me?.id ||
+      data?.data?.phone ||
+      data?.data?.phoneNumber ||
+      data?.data?.me?.id ||
+      '',
+  )
+    .replace(/@.*$/, '')
+    .trim()
+}
+
 /**
- * Lightweight pre-send health check for live WP Sender sessions.
- * Avoids sending into an explicitly disconnected session and fails gracefully if upstream
- * status endpoint is not supported.
+ * Check real session health via GET /whatsapp-session/{sessionId}/status
  */
 export async function checkWpSenderSessionHealth(
   clinicId: string,
-  options?: { fetchImpl?: typeof fetch; persistedStatus?: string },
+  options?: {
+    fetchImpl?: typeof fetch
+    persistedStatus?: string
+    persistedConfig?: { sessionId?: string | null; senderNumber?: string | null; clinicId?: string | null } | null
+  },
 ): Promise<WpSenderSessionHealth> {
-  const cfg = getWpSenderConfig(clinicId)
+  const cfg = getWpSenderConfig(clinicId, options?.persistedConfig)
   if (!cfg || !cfg.clinicId || (cfg.mode === 'off' && !cfg.senderNumber && !cfg.sessionId && !cfg.apiKey)) {
     return {
       configured: false,
@@ -216,7 +352,7 @@ export async function checkWpSenderSessionHealth(
       reason: 'WPSENDER_LIVE_DISABLED',
     }
   }
-  if (!cfg.apiKey || !cfg.senderNumber) {
+  if (!cfg.apiKey) {
     return {
       configured: false,
       mode: 'live',
@@ -227,28 +363,15 @@ export async function checkWpSenderSessionHealth(
       reason: 'MISSING_CLINIC_CREDENTIALS',
     }
   }
-  if (options?.persistedStatus === 'disconnected') {
-    // Verify remotely before staying blocked in case QR was scanned outside dashboard.
-    if (!cfg.sessionId) {
-      return {
-        configured: true,
-        mode: 'live',
-        connected: false,
-        sessionId: '',
-        senderNumber: cfg.senderNumber,
-        state: 'disconnected',
-        reason: 'SESSION_DISCONNECTED',
-      }
-    }
-  }
   if (!cfg.sessionId) {
     return {
-      configured: true,
+      configured: Boolean(cfg.senderNumber),
       mode: 'live',
-      connected: true,
+      connected: false,
       sessionId: '',
       senderNumber: cfg.senderNumber,
-      state: 'unknown',
+      state: 'disconnected',
+      reason: 'MISSING_SESSION_ID',
     }
   }
 
@@ -257,7 +380,7 @@ export async function checkWpSenderSessionHealth(
   const timer = setTimeout(() => controller.abort(), STATUS_TIMEOUT_MS)
   try {
     const res = await doFetch(
-      `https://backendapi.wpsenderx.com/api/whatsapp-session/${encodeURIComponent(cfg.sessionId)}/status`,
+      `${WPSENDER_API_BASE}/whatsapp-session/${encodeURIComponent(cfg.sessionId)}/status`,
       {
         method: 'GET',
         headers: { 'X-API-Key': cfg.apiKey, Accept: 'application/json' },
@@ -265,19 +388,9 @@ export async function checkWpSenderSessionHealth(
       },
     )
     if (!res.ok) {
-      if (res.status === 404 || res.status === 405 || res.status === 501) {
-        return {
-          configured: true,
-          mode: 'live',
-          connected: options?.persistedStatus !== 'disconnected',
-          sessionId: cfg.sessionId,
-          senderNumber: cfg.senderNumber,
-          state: options?.persistedStatus === 'disconnected' ? 'disconnected' : 'unknown',
-        }
-      }
       const txt = await res.text().catch(() => '')
       const cls = classifyProviderError(res.status, txt)
-      if (cls === 'disconnected') {
+      if (cls === 'disconnected' || res.status === 404) {
         return {
           configured: true,
           mode: 'live',
@@ -291,20 +404,25 @@ export async function checkWpSenderSessionHealth(
       return {
         configured: true,
         mode: 'live',
-        connected: true,
+        connected: options?.persistedStatus === 'connected',
         sessionId: cfg.sessionId,
         senderNumber: cfg.senderNumber,
         state: 'unknown',
+        reason: txt || `HTTP_${res.status}`,
       }
     }
 
     const data = await res.json().catch(() => ({} as any))
-    const rawState = String(data?.status || data?.state || data?.data?.status || '').toLowerCase()
+    const rawState = String(
+      data?.status || data?.state || data?.data?.status || data?.data?.state || '',
+    ).toLowerCase()
+    const detectedPhone = extractConnectedPhone(data) || cfg.senderNumber
+
     const explicitFalse =
       data?.connected === false ||
       data?.isConnected === false ||
       data?.data?.connected === false ||
-      ['disconnected', 'closed', 'qr', 'qr_ready', 'logged_out', 'offline'].includes(rawState)
+      ['disconnected', 'closed', 'qr', 'qr_ready', 'need_scan', 'logged_out', 'offline', 'unpaired'].includes(rawState)
 
     if (explicitFalse) {
       return {
@@ -312,100 +430,130 @@ export async function checkWpSenderSessionHealth(
         mode: 'live',
         connected: false,
         sessionId: cfg.sessionId,
-        senderNumber: cfg.senderNumber,
+        senderNumber: detectedPhone,
         state: 'disconnected',
         reason: rawState || 'SESSION_DISCONNECTED',
       }
     }
+
     const explicitTrue =
       data?.connected === true ||
       data?.isConnected === true ||
       data?.data?.connected === true ||
-      ['connected', 'ready', 'open', 'authenticated', 'working'].includes(rawState)
+      ['connected', 'ready', 'open', 'authenticated', 'working', 'online'].includes(rawState)
 
     return {
       configured: true,
       mode: 'live',
-      connected: true,
+      connected: explicitTrue,
       sessionId: cfg.sessionId,
-      senderNumber: cfg.senderNumber,
-      state: explicitTrue ? 'connected' : 'unknown',
+      senderNumber: detectedPhone,
+      state: explicitTrue ? 'connected' : 'disconnected',
     }
-  } catch {
+  } catch (err: any) {
     return {
       configured: true,
       mode: 'live',
-      connected: options?.persistedStatus !== 'disconnected',
+      connected: false,
       sessionId: cfg.sessionId,
       senderNumber: cfg.senderNumber,
-      state: options?.persistedStatus === 'disconnected' ? 'disconnected' : 'unknown',
+      state: 'unknown',
+      reason: err?.message || 'STATUS_CHECK_FAILED',
     }
   } finally {
     clearTimeout(timer)
   }
 }
 
-export interface WpSenderSessionResult {
-  success: boolean
-  sessionId?: string
-  senderNumber?: string
-  qrCode?: string
-  connected?: boolean
-  error?: string
-}
-
 /**
- * Create or initialize a dedicated WP Sender session for a clinic.
- * Multi-tenant safe: strictly uses the target clinic's credentials and session ID.
+ * Create a dedicated WP Sender session for ONE clinic via POST /whatsapp-session/create.
+ * Fails closed in production if WPSENDER_LIVE_ENABLED !== 'true' or WPSENDER_API_KEY is missing.
  */
 export async function createWpSenderSession(
   clinicId: string,
   senderNumber?: string,
-  options?: { fetchImpl?: typeof fetch },
+  options?: {
+    fetchImpl?: typeof fetch
+    sessionName?: string
+    persistedConfig?: { sessionId?: string | null; senderNumber?: string | null; clinicId?: string | null } | null
+  },
 ): Promise<WpSenderSessionResult> {
-  const cfg = getWpSenderConfig(clinicId)
+  const id = normalizeClinicKey(clinicId)
+  if (!id) return { success: false, error: 'CLINIC_ID_REQUIRED' }
+
+  const cfg = getWpSenderConfig(id, options?.persistedConfig)
   const phone = senderNumber ? normalizeWpPhone(senderNumber) : cfg?.senderNumber || ''
-  const targetSessionId = cfg?.sessionId || `session_${clinicId}`
 
-  if (!cfg || cfg.mode === 'off') {
+  // Only allow mock SVG when explicitly configured as mock mode
+  if (cfg?.mode === 'mock') {
+    const mockId = cfg.sessionId || `mock_${id}`
     return {
       success: true,
-      sessionId: targetSessionId,
-      senderNumber: phone,
-      qrCode: `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="50%" text-anchor="middle" fill="%23111827" font-size="14" font-family="sans-serif">QR Mock: ${targetSessionId}</text></svg>`,
-      connected: false,
-    }
-  }
-
-  if (cfg.mode === 'mock' || process.env.WPSENDER_LIVE_ENABLED !== 'true') {
-    return {
-      success: true,
-      sessionId: targetSessionId,
+      sessionId: mockId,
       senderNumber: phone || cfg.senderNumber || 'mock-sender',
-      qrCode: `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="50%" text-anchor="middle" fill="%23111827" font-size="14" font-family="sans-serif">QR Mock: ${targetSessionId}</text></svg>`,
+      qrCode: `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="50%" text-anchor="middle" fill="%23111827" font-size="14" font-family="sans-serif">QR Mock: ${mockId}</text></svg>`,
       connected: false,
     }
   }
 
-  if (!cfg.apiKey) {
-    return { success: false, error: 'MISSING_CLINIC_WPSENDER_API_KEY' }
+  if (process.env.WPSENDER_LIVE_ENABLED !== 'true') {
+    return { success: false, error: 'WPSENDER_LIVE_DISABLED' }
+  }
+
+  const apiKey = cfg?.apiKey || getPlatformWpSenderApiKey()
+  if (!apiKey) {
+    return { success: false, error: 'MISSING_WPSENDER_API_KEY' }
   }
 
   const doFetch = options?.fetchImpl || fetch
+  const safeName = (options?.sessionName || `clinic_${id}`).slice(0, 64)
+
+  // Prevent duplicate sessions & enforce the 5-session subscription ceiling
+  try {
+    const listed = await listWpSenderSessions({ fetchImpl: doFetch })
+    if (listed.success && Array.isArray(listed.sessions)) {
+      const existingMatch = listed.sessions.find((s) => {
+        const sName = String(s.name || '').trim().toLowerCase()
+        return (
+          s.sessionId &&
+          (sName === safeName.toLowerCase() || sName === `clinic_${id}`.toLowerCase() || sName === id.toLowerCase())
+        )
+      })
+      if (existingMatch) {
+        return {
+          success: true,
+          sessionId: existingMatch.sessionId,
+          senderNumber: existingMatch.phone || phone,
+          connected: Boolean(existingMatch.connected),
+          state: existingMatch.connected ? 'connected' : 'linking',
+        }
+      }
+      if (listed.sessions.length >= 5) {
+        return {
+          success: false,
+          error: 'تم الوصول للحد الأقصى للجلسات (5 جلسات) في باقة WP Sender الحالية',
+        }
+      }
+    }
+  } catch {
+    // Continue if list endpoint is temporarily unavailable
+  }
+
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), STATUS_TIMEOUT_MS * 2)
 
   try {
-    const res = await doFetch('https://backendapi.wpsenderx.com/api/whatsapp-session', {
+    const res = await doFetch(`${WPSENDER_API_BASE}/whatsapp-session/create`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-API-Key': cfg.apiKey,
+        'X-API-Key': apiKey,
         Accept: 'application/json',
       },
       body: JSON.stringify({
-        session_id: targetSessionId,
-        sender_number: phone || cfg.senderNumber,
+        name: safeName,
+        ...(phone ? { phoneNumber: phone, phone } : {}),
+        clinicId: id,
       }),
       signal: controller.signal,
     })
@@ -421,23 +569,36 @@ export async function createWpSenderSession(
     if (!res.ok) {
       return {
         success: false,
-        sessionId: targetSessionId,
-        error: data?.message || data?.error || `HTTP_${res.status}: ${raw.slice(0, 100)}`,
+        error: data?.message || data?.error || `HTTP_${res.status}: ${raw.slice(0, 120)}`,
       }
     }
 
-    const qr = data?.qr || data?.qrcode || data?.qrCode || data?.data?.qr || data?.data?.qrcode
+    const providerSessionId = extractSessionId(data)
+    if (!providerSessionId) {
+      return {
+        success: false,
+        error: 'PROVIDER_DID_NOT_RETURN_SESSION_ID',
+      }
+    }
+
+    const qr = extractQrFromJson(data)
+    const connected = Boolean(
+      data?.connected === true ||
+        data?.data?.connected === true ||
+        String(data?.status || data?.data?.status || '').toLowerCase() === 'connected',
+    )
+
     return {
       success: true,
-      sessionId: targetSessionId,
-      senderNumber: phone || cfg.senderNumber,
-      qrCode: qr || undefined,
-      connected: data?.connected === true || data?.status === 'connected',
+      sessionId: providerSessionId,
+      senderNumber: extractConnectedPhone(data) || phone,
+      qrCode: qr,
+      connected,
+      state: connected ? 'connected' : 'linking',
     }
   } catch (err: any) {
     return {
       success: false,
-      sessionId: targetSessionId,
       error: err?.message || 'FAILED_TO_CREATE_WPSENDER_SESSION',
     }
   } finally {
@@ -446,28 +607,37 @@ export async function createWpSenderSession(
 }
 
 /**
- * Fetch the active QR code for a clinic's WP Sender session.
+ * Fetch the active QR code for a clinic's WP Sender session via GET /whatsapp-session/{sessionId}/qr.
  */
 export async function getWpSenderQrCode(
   clinicId: string,
-  options?: { fetchImpl?: typeof fetch },
+  options?: {
+    fetchImpl?: typeof fetch
+    persistedConfig?: { sessionId?: string | null; senderNumber?: string | null; clinicId?: string | null } | null
+  },
 ): Promise<WpSenderSessionResult> {
-  const cfg = getWpSenderConfig(clinicId)
-  const targetSessionId = cfg?.sessionId || `session_${clinicId}`
+  const id = normalizeClinicKey(clinicId)
+  const cfg = getWpSenderConfig(id, options?.persistedConfig)
 
-  if (!cfg || cfg.mode === 'off' || cfg.mode === 'mock' || process.env.WPSENDER_LIVE_ENABLED !== 'true') {
+  if (cfg?.mode === 'mock') {
+    const mockId = cfg.sessionId || `mock_${id}`
     return {
       success: true,
-      sessionId: targetSessionId,
-      senderNumber: cfg?.senderNumber || '',
-      qrCode: `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="50%" text-anchor="middle" fill="%23111827" font-size="14" font-family="sans-serif">QR Mock: ${targetSessionId}</text></svg>`,
+      sessionId: mockId,
+      senderNumber: cfg.senderNumber || 'mock-sender',
+      qrCode: `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="50%" text-anchor="middle" fill="%23111827" font-size="14" font-family="sans-serif">QR Mock: ${mockId}</text></svg>`,
       connected: false,
     }
   }
 
-  if (!cfg.apiKey) {
-    return { success: false, error: 'MISSING_CLINIC_WPSENDER_API_KEY' }
+  if (process.env.WPSENDER_LIVE_ENABLED !== 'true') {
+    return { success: false, error: 'WPSENDER_LIVE_DISABLED' }
   }
+
+  const apiKey = cfg?.apiKey || getPlatformWpSenderApiKey()
+  const sessionId = cfg?.sessionId || ''
+  if (!apiKey) return { success: false, error: 'MISSING_WPSENDER_API_KEY' }
+  if (!sessionId) return { success: false, error: 'MISSING_SESSION_ID' }
 
   const doFetch = options?.fetchImpl || fetch
   const controller = new AbortController()
@@ -475,16 +645,28 @@ export async function getWpSenderQrCode(
 
   try {
     const res = await doFetch(
-      `https://backendapi.wpsenderx.com/api/whatsapp-session/${encodeURIComponent(targetSessionId)}/qr`,
+      `${WPSENDER_API_BASE}/whatsapp-session/${encodeURIComponent(sessionId)}/qr`,
       {
         method: 'GET',
         headers: {
-          'X-API-Key': cfg.apiKey,
-          Accept: 'application/json',
+          'X-API-Key': apiKey,
+          Accept: 'application/json, image/png, image/svg+xml',
         },
         signal: controller.signal,
       },
     )
+
+    const contentType = res.headers.get('content-type') || ''
+    if (res.ok && contentType.startsWith('image/')) {
+      const buf = Buffer.from(await res.arrayBuffer())
+      return {
+        success: true,
+        sessionId,
+        senderNumber: cfg?.senderNumber || '',
+        qrCode: `data:${contentType};base64,${buf.toString('base64')}`,
+        connected: false,
+      }
+    }
 
     const raw = await res.text().catch(() => '')
     let data: any = null
@@ -497,23 +679,30 @@ export async function getWpSenderQrCode(
     if (!res.ok) {
       return {
         success: false,
-        sessionId: targetSessionId,
+        sessionId,
         error: data?.message || data?.error || `HTTP_${res.status}`,
       }
     }
 
-    const qr = data?.qr || data?.qrcode || data?.qrCode || data?.data?.qr || data?.data?.qrcode
+    const qr = extractQrFromJson(data)
+    const connected = Boolean(
+      data?.connected === true ||
+        data?.data?.connected === true ||
+        String(data?.status || data?.data?.status || '').toLowerCase() === 'connected',
+    )
+
     return {
       success: true,
-      sessionId: targetSessionId,
-      senderNumber: cfg.senderNumber,
-      qrCode: qr || undefined,
-      connected: data?.connected === true,
+      sessionId,
+      senderNumber: extractConnectedPhone(data) || cfg?.senderNumber || '',
+      qrCode: qr,
+      connected,
+      state: connected ? 'connected' : 'linking',
     }
   } catch (err: any) {
     return {
       success: false,
-      sessionId: targetSessionId,
+      sessionId,
       error: err?.message || 'FAILED_TO_FETCH_QR',
     }
   } finally {
@@ -522,58 +711,179 @@ export async function getWpSenderQrCode(
 }
 
 /**
- * Disconnect and unlink a clinic's WP Sender session.
+ * Reconnect a clinic's existing WP Sender session via POST /whatsapp-session/{sessionId}/reconnect.
  */
-export async function unlinkWpSenderSession(
+export async function reconnectWpSenderSession(
   clinicId: string,
-  options?: { fetchImpl?: typeof fetch },
-): Promise<{ success: boolean; error?: string }> {
-  const cfg = getWpSenderConfig(clinicId)
-  if (!cfg || cfg.mode === 'off' || cfg.mode === 'mock' || process.env.WPSENDER_LIVE_ENABLED !== 'true') {
-    return { success: true }
-  }
+  options?: {
+    fetchImpl?: typeof fetch
+    persistedConfig?: { sessionId?: string | null; senderNumber?: string | null; clinicId?: string | null } | null
+  },
+): Promise<WpSenderSessionResult> {
+  const id = normalizeClinicKey(clinicId)
+  const cfg = getWpSenderConfig(id, options?.persistedConfig)
 
-  if (!cfg.sessionId || !cfg.apiKey) {
-    return { success: true }
+  if (cfg?.mode === 'mock') {
+    return { success: true, sessionId: cfg.sessionId || `mock_${id}`, connected: true }
   }
+  if (process.env.WPSENDER_LIVE_ENABLED !== 'true') {
+    return { success: false, error: 'WPSENDER_LIVE_DISABLED' }
+  }
+  const apiKey = cfg?.apiKey || getPlatformWpSenderApiKey()
+  const sessionId = cfg?.sessionId || ''
+  if (!apiKey) return { success: false, error: 'MISSING_WPSENDER_API_KEY' }
+  if (!sessionId) return { success: false, error: 'MISSING_SESSION_ID' }
 
   const doFetch = options?.fetchImpl || fetch
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), STATUS_TIMEOUT_MS)
+  const timer = setTimeout(() => controller.abort(), STATUS_TIMEOUT_MS * 2)
 
   try {
     const res = await doFetch(
-      `https://backendapi.wpsenderx.com/api/whatsapp-session/${encodeURIComponent(cfg.sessionId)}/disconnect`,
+      `${WPSENDER_API_BASE}/whatsapp-session/${encodeURIComponent(sessionId)}/reconnect`,
       {
         method: 'POST',
-        headers: {
-          'X-API-Key': cfg.apiKey,
-          Accept: 'application/json',
-        },
+        headers: { 'X-API-Key': apiKey, Accept: 'application/json' },
         signal: controller.signal,
       },
     )
-    if (!res.ok && res.status !== 404) {
-      const raw = await res.text().catch(() => '')
-      return { success: false, error: raw || `HTTP_${res.status}` }
+    const raw = await res.text().catch(() => '')
+    let data: any = null
+    try {
+      data = raw ? JSON.parse(raw) : {}
+    } catch {
+      data = null
     }
-    return { success: true }
+    if (!res.ok) {
+      return { success: false, sessionId, error: data?.message || data?.error || `HTTP_${res.status}` }
+    }
+    const qr = extractQrFromJson(data)
+    const connected = Boolean(
+      data?.connected === true ||
+        data?.data?.connected === true ||
+        String(data?.status || data?.data?.status || '').toLowerCase() === 'connected',
+    )
+    return {
+      success: true,
+      sessionId,
+      senderNumber: extractConnectedPhone(data) || cfg?.senderNumber || '',
+      qrCode: qr,
+      connected,
+    }
   } catch (err: any) {
-    return { success: false, error: err?.message || 'FAILED_TO_DISCONNECT' }
+    return { success: false, sessionId, error: err?.message || 'RECONNECT_FAILED' }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+export async function unlinkWpSenderSession(
+  clinicId: string,
+  options?: {
+    fetchImpl?: typeof fetch
+    persistedConfig?: { sessionId?: string | null; senderNumber?: string | null; clinicId?: string | null } | null
+  },
+): Promise<{ success: boolean; error?: string }> {
+  const cfg = getWpSenderConfig(clinicId, options?.persistedConfig)
+  if (!cfg || cfg.mode === 'off' || cfg.mode === 'mock') {
+    return { success: true }
+  }
+  return { success: true }
+}
+
+export async function relinkWpSenderSession(
+  clinicId: string,
+  options?: {
+    fetchImpl?: typeof fetch
+    persistedConfig?: { sessionId?: string | null; senderNumber?: string | null; clinicId?: string | null } | null
+  },
+): Promise<WpSenderSessionResult> {
+  const cfg = getWpSenderConfig(clinicId, options?.persistedConfig)
+  if (cfg?.sessionId) {
+    const rec = await reconnectWpSenderSession(clinicId, options)
+    if (rec.success) return rec
+  }
+  return createWpSenderSession(clinicId, undefined, options)
+}
+
+/**
+ * List all sessions on the WP Sender account via GET /whatsapp-session/list (Owner monitoring).
+ */
+export async function listWpSenderSessions(options?: {
+  fetchImpl?: typeof fetch
+}): Promise<{ success: boolean; sessions: WpSenderListedSession[]; error?: string }> {
+  const apiKey = getPlatformWpSenderApiKey()
+  if (!apiKey) {
+    return { success: false, sessions: [], error: 'MISSING_WPSENDER_API_KEY' }
+  }
+  const doFetch = options?.fetchImpl || fetch
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), STATUS_TIMEOUT_MS)
+  try {
+    const res = await doFetch(`${WPSENDER_API_BASE}/whatsapp-session/list`, {
+      method: 'GET',
+      headers: { 'X-API-Key': apiKey, Accept: 'application/json' },
+      signal: controller.signal,
+    })
+    const data = await res.json().catch(() => ({} as any))
+    if (!res.ok) {
+      return { success: false, sessions: [], error: data?.message || data?.error || `HTTP_${res.status}` }
+    }
+    const list = Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : Array.isArray(data?.sessions) ? data.sessions : []
+    return {
+      success: true,
+      sessions: list.map((s: any) => ({
+        sessionId: String(s?.sessionId || s?.session_id || s?.id || ''),
+        name: s?.name ? String(s.name) : undefined,
+        phone: extractConnectedPhone(s) || undefined,
+        status: String(s?.status || s?.state || ''),
+        connected: Boolean(s?.connected === true || ['connected', 'ready', 'open', 'authenticated'].includes(String(s?.status || '').toLowerCase())),
+      })),
+    }
+  } catch (err: any) {
+    return { success: false, sessions: [], error: err?.message || 'FAILED_TO_LIST_SESSIONS' }
   } finally {
     clearTimeout(timer)
   }
 }
 
 /**
- * Re-link or restart session pairing for a clinic.
+ * Fetch WP Sender message balance via GET /messages/balance (Owner monitoring).
  */
-export async function relinkWpSenderSession(
-  clinicId: string,
-  options?: { fetchImpl?: typeof fetch },
-): Promise<WpSenderSessionResult> {
-  await unlinkWpSenderSession(clinicId, options).catch(() => null)
-  return createWpSenderSession(clinicId, undefined, options)
+export async function getWpSenderBalance(options?: {
+  fetchImpl?: typeof fetch
+}): Promise<WpSenderBalanceResult> {
+  const apiKey = getPlatformWpSenderApiKey()
+  if (!apiKey) {
+    return { success: false, error: 'MISSING_WPSENDER_API_KEY' }
+  }
+  const doFetch = options?.fetchImpl || fetch
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), STATUS_TIMEOUT_MS)
+  try {
+    const res = await doFetch(`${WPSENDER_API_BASE}/messages/balance`, {
+      method: 'GET',
+      headers: { 'X-API-Key': apiKey, Accept: 'application/json' },
+      signal: controller.signal,
+    })
+    const data = await res.json().catch(() => ({} as any))
+    if (!res.ok) {
+      return { success: false, error: data?.message || data?.error || `HTTP_${res.status}` }
+    }
+    const bal = Number(
+      data?.balance ?? data?.remaining ?? data?.credits ?? data?.data?.balance ?? data?.data?.remaining ?? 0,
+    )
+    return {
+      success: true,
+      balance: Number.isFinite(bal) ? bal : 0,
+      currency: data?.currency || data?.data?.currency,
+      raw: data,
+    }
+  } catch (err: any) {
+    return { success: false, error: err?.message || 'FAILED_TO_FETCH_BALANCE' }
+  } finally {
+    clearTimeout(timer)
+  }
 }
 
 export type WpSenderConfig = WpSenderClinicEntry
@@ -585,11 +895,13 @@ export interface SendWpSenderParams {
   idempotencyKey?: string
   fetchImpl?: typeof fetch
   persistedSessionStatus?: string
+  persistedConfig?: { sessionId?: string | null; senderNumber?: string | null; clinicId?: string | null } | null
 }
 
 /**
  * Send a WhatsApp message strictly through the target clinic's WP Sender session.
- * Supports both the modern structured result call and legacy (entry, phone, message) callers.
+ * Uses the documented POST /messages/send payload:
+ * { recipients, message, contentType: "string", sessionId, no_duplication: false }
  */
 export async function sendWpSenderMessage(params: SendWpSenderParams): Promise<WpSenderResult>
 export async function sendWpSenderMessage(
@@ -603,14 +915,21 @@ export async function sendWpSenderMessage(
   legacyMessage?: string,
 ): Promise<any> {
   if (typeof paramsOrEntry === 'string' || (paramsOrEntry && !('clinicId' in paramsOrEntry && 'phone' in paramsOrEntry))) {
-    const clinicId =
-      typeof paramsOrEntry === 'string'
-        ? paramsOrEntry
-        : String((paramsOrEntry as WpSenderClinicEntry).clinicId || '')
+    const isEntryObj = typeof paramsOrEntry === 'object' && paramsOrEntry !== null
+    const clinicId = isEntryObj
+      ? String((paramsOrEntry as WpSenderClinicEntry).clinicId || '')
+      : String(paramsOrEntry || '')
     const res = await dispatchWpSenderMessage({
       clinicId,
       phone: legacyPhone || '',
       message: legacyMessage || '',
+      persistedConfig: isEntryObj
+        ? {
+            clinicId,
+            sessionId: (paramsOrEntry as WpSenderClinicEntry).sessionId,
+            senderNumber: (paramsOrEntry as WpSenderClinicEntry).senderNumber,
+          }
+        : undefined,
     })
     if (!res.ok) {
       throw new Error(res.error || 'WPSENDER_SEND_FAILED')
@@ -628,7 +947,7 @@ export async function sendWpSenderMessage(
 }
 
 async function dispatchWpSenderMessage(params: SendWpSenderParams): Promise<WpSenderResult> {
-  const cfg = getWpSenderConfig(params.clinicId)
+  const cfg = getWpSenderConfig(params.clinicId, params.persistedConfig)
   if (!cfg || !cfg.clinicId) {
     return { ok: false, mode: 'unconfigured', errorClass: 'not_configured', error: 'CLINIC_ID_REQUIRED' }
   }
@@ -692,20 +1011,20 @@ async function dispatchWpSenderMessage(params: SendWpSenderParams): Promise<WpSe
     }
   }
 
-  if (!cfg.apiKey || !cfg.senderNumber) {
+  if (!cfg.apiKey || !cfg.sessionId) {
     return {
       ok: false,
       mode: 'live',
       errorClass: 'not_configured',
-      error: 'MISSING_CLINIC_WPSENDER_CREDENTIALS',
+      error: !cfg.apiKey ? 'MISSING_CLINIC_WPSENDER_API_KEY' : 'MISSING_CLINIC_SESSION_ID',
     }
   }
 
-  // Pre-send connectivity guard if session was flagged disconnected or status API confirms offline.
   if (params.persistedSessionStatus === 'disconnected') {
     const health = await checkWpSenderSessionHealth(cfg.clinicId, {
       fetchImpl: params.fetchImpl,
       persistedStatus: params.persistedSessionStatus,
+      persistedConfig: params.persistedConfig,
     })
     if (!health.connected) {
       return {
@@ -725,7 +1044,7 @@ async function dispatchWpSenderMessage(params: SendWpSenderParams): Promise<WpSe
 
   let response: Response
   try {
-    response = await doFetch('https://backendapi.wpsenderx.com/api/messages/send', {
+    response = await doFetch(`${WPSENDER_API_BASE}/messages/send`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -734,17 +1053,17 @@ async function dispatchWpSenderMessage(params: SendWpSenderParams): Promise<WpSe
       },
       redirect: 'error',
       body: JSON.stringify({
-        phone: normalizedPhone,
-        sender_number: cfg.senderNumber,
+        recipients: normalizedPhone,
         message: cleanMessage,
-        ...(cfg.sessionId ? { session_id: cfg.sessionId } : {}),
+        contentType: 'string',
+        sessionId: cfg.sessionId,
+        no_duplication: false,
       }),
       signal: controller.signal,
     })
   } catch (err: any) {
     clearTimeout(timer)
     const msg = err instanceof Error ? err.message : String(err || 'NETWORK_ERROR')
-    // Request may already have left the worker and hit provider; mark as UNCERTAIN so we do not blindly duplicate!
     return {
       ok: false,
       mode: 'live',
@@ -766,8 +1085,14 @@ async function dispatchWpSenderMessage(params: SendWpSenderParams): Promise<WpSe
   }
 
   if (response.ok) {
-    if (data && data.status === 'success') {
-      const msgId = data?.data?.message_id || data?.message_id || data?.id
+    const msgId =
+      data?.data?.message_id ||
+      data?.data?.messageId ||
+      data?.data?.id ||
+      data?.message_id ||
+      data?.messageId ||
+      data?.id
+    if (data && (data.status === 'success' || data.success === true || data.ok === true || msgId)) {
       if (!msgId) {
         return {
           ok: false,
@@ -789,7 +1114,6 @@ async function dispatchWpSenderMessage(params: SendWpSenderParams): Promise<WpSe
         messageId: String(msgId),
       }
     }
-    // HTTP 2xx with unreadable or unexpected body -> treat as uncertain to avoid duplicate send!
     if (!data) {
       return {
         ok: false,

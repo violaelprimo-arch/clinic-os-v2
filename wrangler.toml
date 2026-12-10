@@ -38,7 +38,7 @@ mode = "smart"
 enabled = true
 
 [vars]
-WPSENDER_LIVE_ENABLED = "false"
+WPSENDER_LIVE_ENABLED = "true"
 
 [triggers]
 crons = ["0 3 * * *", "0 4 * * *", "*/15 * * * *", "*/5 * * * *"]

@@ -8,6 +8,8 @@ import { useLanguage } from '@/context/LanguageContext'
 import { BookingModal } from '@/components/clinic/BookingModal'
 import { PatientLiveTurn } from '@/components/clinic/PatientLiveTurn'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
+import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
+import { PatientHeroAura, EcgPulseLine, MedicalHeroIllustration3D } from '@/components/clinic/patient/YallaPatientMotion'
 import { ClinicLocationMap } from '@/components/clinic/ClinicLocationMap'
 import { getClinicBranches, getWeeklyScheduleDisplayGroups, isClinicOpenNow } from '@/lib/branchService'
 import { sanitizeAddress, safeImageUrl } from '@/lib/mapsHelper'
@@ -230,41 +232,27 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
         </div>
       </header>
 
-      {/* Hero Section */}
+      {/* Hero Section (Reference 1 Navy-Blue-Teal Composition) */}
       <section
         id="hero"
-        className="relative pt-10 pb-24 lg:pt-14 lg:pb-28 overflow-hidden bg-gradient-to-b from-[#e8f3ff] via-[#f5faff] to-white dark:from-[#071426] dark:via-[#0a1b33] dark:to-[#071222]"
+        className="relative pt-10 pb-24 lg:pt-14 lg:pb-28 overflow-hidden bg-gradient-to-br from-[#082544] via-[#0a4e99] to-[#0D9488] text-white"
       >
-        <div className="absolute top-1/4 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[650px] h-[350px] bg-gradient-to-tr from-sky-400/15 via-cyan-300/10 to-blue-600/10 rounded-full blur-3xl pointer-events-none animate-pulse" />
+        <PatientHeroAura />
+        <div className="pointer-events-none absolute top-4 left-6 opacity-45 hidden lg:block">
+          <EcgPulseLine height={32} color="#06B6D4" />
+        </div>
 
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-center">
             
-            {/* Visual Column (Doctor Photo & Trust Badges) */}
+            {/* Visual Column (Doctor Photo + 3D Medical Illustration) */}
             <div className={`lg:col-span-6 ${cfg.heroLayout === 'copy_first' ? 'order-2 lg:order-2' : 'order-2 lg:order-1'}`}>
               <div className="flex flex-col sm:flex-row items-center justify-center gap-4 sm:gap-5">
                 
-                {/* 4 Trust Pills */}
-                {cfg.showTrust && (
-                  <div className="grid grid-cols-2 sm:flex sm:flex-col gap-2.5 sm:gap-3 z-20 justify-center w-full sm:w-auto">
-                    {trustLabels.map((label, idx) => {
-                      const Icon = trustIcons[idx % trustIcons.length]
-                      return (
-                        <motion.div
-                          key={idx}
-                          animate={{ y: [0, -5, 0] }}
-                          transition={{ duration: 4 + idx * 0.6, repeat: Infinity, ease: 'easeInOut' }}
-                          className="bg-white/90 dark:bg-slate-800/85 backdrop-blur-md border border-white dark:border-sky-500/20 shadow-md px-3 sm:px-4 py-2 sm:py-3 rounded-xl sm:rounded-2xl flex items-center justify-between gap-2 sm:gap-3 transition-all cursor-default"
-                        >
-                          <span className="font-bold text-slate-800 dark:text-slate-100 text-xs sm:text-sm">{label}</span>
-                          <span className="w-7 h-7 sm:w-8 sm:h-8 rounded-lg sm:rounded-xl bg-sky-100 dark:bg-sky-900/60 text-primary flex items-center justify-center shadow-xs shrink-0">
-                            <Icon className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-                          </span>
-                        </motion.div>
-                      )
-                    })}
-                  </div>
-                )}
+                {/* 3D Animated Medical Clipboard / Stethoscope / Lab Tubes */}
+                <div className="hidden sm:block shrink-0">
+                  <MedicalHeroIllustration3D />
+                </div>
 
                 {/* Doctor Visual Photo */}
                 {cfg.showDoctorPhoto && (
@@ -338,27 +326,27 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
             >
               <motion.div
                 whileHover={{ scale: 1.03 }}
-                className="inline-flex items-center gap-2 px-3.5 py-1 sm:py-1.5 rounded-full bg-sky-100/90 dark:bg-sky-900/50 border border-sky-200 dark:border-sky-700/60 text-sky-700 dark:text-sky-300 text-xs sm:text-sm font-bold shadow-xs cursor-default"
+                className="inline-flex items-center gap-2 px-3.5 py-1 sm:py-1.5 rounded-full bg-white/15 backdrop-blur-md border border-white/25 text-cyan-100 text-xs sm:text-sm font-bold shadow-xs cursor-default"
               >
                 <span className="relative flex h-2 w-2">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-sky-400 opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-2 w-2 bg-sky-500"></span>
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-cyan-300 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-cyan-300"></span>
                 </span>
                 <span>{isRtl ? cfg.badgeAr : cfg.badgeEn}</span>
               </motion.div>
 
-              <h1 className="text-2xl sm:text-3xl md:text-4xl lg:text-5xl font-black text-slate-900 dark:text-white leading-tight tracking-tight">
+              <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-white leading-tight tracking-tight">
                 <span className="block mb-1 sm:mb-2">{isRtl ? cfg.headlineAr : cfg.headlineEn}</span>
-                <span className="bg-gradient-to-l from-slate-900 via-sky-800 to-primary dark:from-white dark:via-sky-200 dark:to-primary bg-clip-text text-transparent text-xl sm:text-2xl md:text-3xl lg:text-4xl block">
+                <span className="text-cyan-200 text-xl sm:text-2xl md:text-3xl block">
                   {clinic?.clinicName ? (isRtl ? `في ${clinic.clinicName}` : `At ${clinic.clinicName}`) : ''}
                 </span>
               </h1>
 
               <div className="space-y-1 sm:space-y-1.5">
-                <p className="text-sm sm:text-base md:text-lg font-bold text-slate-700 dark:text-slate-200">
+                <p className="text-sm sm:text-base md:text-lg font-bold text-sky-100">
                   {clinic?.specialty || ''}
                 </p>
-                <p className="text-xs sm:text-sm md:text-base text-slate-500 dark:text-slate-400 leading-relaxed max-w-xl mx-auto lg:mx-0">
+                <p className="text-xs sm:text-sm md:text-base text-sky-100/80 leading-relaxed max-w-xl mx-auto lg:mx-0">
                   {clinic?.heroSubtitle || ''}
                 </p>
               </div>
@@ -369,9 +357,9 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
                   whileHover={{ scale: 1.03, y: -2 }}
                   whileTap={{ scale: 0.97 }}
                   onClick={() => handleOpenBooking()}
-                  style={{ background: `linear-gradient(135deg, ${primaryCol}, ${secondaryCol})` }}
-                  className="hover:shadow-xl text-white font-extrabold px-5 sm:px-7 md:px-8 py-3 sm:py-3.5 md:py-4 rounded-full text-xs sm:text-sm md:text-base flex items-center gap-2 shadow-lg transition-all cursor-pointer shadow-primary/25"
+                  className="bg-[#087BFF] hover:bg-[#087BFF]/90 text-white font-extrabold px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl text-xs sm:text-sm md:text-base flex items-center gap-2 shadow-xl shadow-black/20 border border-white/20 transition-all cursor-pointer"
                 >
+                  <CalendarCheck className="w-4 h-4" />
                   <span>{isRtl ? cfg.bookLabelAr : cfg.bookLabelEn}</span>
                   {isRtl ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
                 </motion.button>
@@ -381,9 +369,9 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
                     whileHover={{ scale: 1.03, y: -2 }}
                     whileTap={{ scale: 0.97 }}
                     onClick={() => setLiveTurnOpen(true)}
-                    className="bg-white/95 dark:bg-slate-800/90 hover:bg-sky-50 dark:hover:bg-slate-700 text-slate-800 dark:text-white font-extrabold px-4 sm:px-6 md:px-7 py-3 sm:py-3.5 md:py-4 rounded-full text-xs sm:text-sm md:text-base border border-slate-200 dark:border-slate-700 shadow-sm transition-all flex items-center gap-2 cursor-pointer"
+                    className="bg-white/15 hover:bg-white/25 backdrop-blur-md text-white font-extrabold px-5 sm:px-7 py-3.5 sm:py-4 rounded-2xl text-xs sm:text-sm md:text-base border border-white/30 shadow-sm transition-all flex items-center gap-2 cursor-pointer"
                   >
-                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                    <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse"></span>
                     <span>{isRtl ? cfg.trackLabelAr : cfg.trackLabelEn}</span>
                   </motion.button>
                 )}
@@ -392,26 +380,108 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
                   <motion.div whileHover={{ scale: 1.03, y: -2 }} whileTap={{ scale: 0.97 }}>
                     <Link
                       href={patientPortalUrl}
-                      className="bg-white/90 dark:bg-slate-800/90 hover:bg-sky-50 dark:hover:bg-slate-700 text-slate-800 dark:text-white hover:text-primary font-extrabold px-4 sm:px-6 py-3 sm:py-3.5 md:py-4 rounded-full text-xs sm:text-sm md:text-base border border-slate-200 dark:border-slate-700 shadow-sm transition-all flex items-center gap-2"
+                      className="bg-white text-[#082544] hover:bg-sky-50 font-extrabold px-5 sm:px-6 py-3.5 sm:py-4 rounded-2xl text-xs sm:text-sm md:text-base shadow-lg transition-all flex items-center gap-2"
                     >
-                      <User className="w-4 h-4 text-primary" />
+                      <User className="w-4 h-4 text-[#087BFF]" />
                       <span>{isRtl ? cfg.portalLabelAr : cfg.portalLabelEn}</span>
                     </Link>
                   </motion.div>
                 )}
               </div>
+
+              {/* 4 Trust Feature Strip */}
+              {cfg.showTrust && (
+                <div className="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-bold text-sky-100">
+                  {trustLabels.map((label, idx) => {
+                    const Icon = trustIcons[idx % trustIcons.length]
+                    return (
+                      <div key={idx} className="flex items-center gap-1.5 bg-white/10 backdrop-blur-xs border border-white/15 rounded-xl px-2.5 py-2">
+                        <Icon className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+                        <span className="truncate">{label}</span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
             </motion.div>
           </div>
         </div>
       </section>
 
-      {/* Services Section */}
+      {/* Services Showcase (Reference 1 Split Clinic + Lab Cards + Quick-Start Booking) */}
       {cfg.showServices && (
         <section id="services" className="relative z-20 -mt-14 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
-          <div className="bg-white dark:bg-[#081526] rounded-[28px] p-4 sm:p-6 shadow-xl border border-sky-100/80 dark:border-slate-800">
-            <h3 className="text-base font-black text-slate-900 dark:text-white mb-4 px-2">
-              {isRtl ? cfg.servicesTitleAr : cfg.servicesTitleEn}
-            </h3>
+          <div className="bg-white dark:bg-[#081526] rounded-[32px] p-5 sm:p-7 shadow-2xl border border-[#087BFF]/15 dark:border-slate-800 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-lg sm:text-xl font-black text-[#082544] dark:text-white">
+                  {isRtl ? cfg.servicesTitleAr : cfg.servicesTitleEn}
+                </h3>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  {isRtl ? 'كل ما تحتاجه لرعايتك الصحية في مكان واحد' : 'Everything you need for your healthcare in one place'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleOpenBooking()}
+                className="px-4 py-2 rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-md"
+              >
+                <CalendarCheck className="w-3.5 h-3.5" />
+                <span>{isRtl ? 'احجز موعدك الآن' : 'Book Appointment'}</span>
+              </button>
+            </div>
+
+            {/* Dual Feature Cards: Clinic vs Lab */}
+            <div className="grid md:grid-cols-2 gap-4">
+              <motion.div
+                whileHover={{ y: -3 }}
+                onClick={() => handleOpenBooking()}
+                className="cursor-pointer rounded-2xl p-5 bg-gradient-to-br from-[#F1F7FC] to-white dark:from-slate-900 dark:to-slate-800/80 border border-[#087BFF]/25 flex items-center justify-between gap-4 shadow-xs hover:shadow-lg transition-all"
+              >
+                <div className="space-y-2">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#087BFF] text-white text-[11px] font-black">
+                    <Stethoscope className="w-3.5 h-3.5" />
+                    <span>{isRtl ? 'كشف طبي بالعيادة' : 'Medical Consultation'}</span>
+                  </span>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
+                    {isRtl ? 'احجز كشفك الطبي أو استشارتك في أقرب فرع بضغطة واحدة.' : 'Book your clinic consultation in seconds.'}
+                  </p>
+                  <span className="inline-flex items-center gap-1 text-xs font-black text-[#087BFF]">
+                    <span>{isRtl ? 'احجز كشف الآن' : 'Book Consultation'}</span>
+                    <ArrowLeft className="w-3.5 h-3.5" />
+                  </span>
+                </div>
+                <div className="w-14 h-14 rounded-2xl bg-[#087BFF]/10 text-[#087BFF] flex items-center justify-center shrink-0">
+                  <Stethoscope className="w-7 h-7" />
+                </div>
+              </motion.div>
+
+              {isClinicFeatureEnabled(clinic, 'labBooking') && (
+                <motion.div
+                  whileHover={{ y: -3 }}
+                  onClick={() => handleOpenBooking()}
+                  className="cursor-pointer rounded-2xl p-5 bg-gradient-to-br from-teal-50/70 to-white dark:from-slate-900 dark:to-slate-800/80 border border-[#0D9488]/25 flex items-center justify-between gap-4 shadow-xs hover:shadow-lg transition-all"
+                >
+                  <div className="space-y-2">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0D9488] text-white text-[11px] font-black">
+                      <FlaskConical className="w-3.5 h-3.5" />
+                      <span>{isRtl ? 'معمل تحاليل وأشعة' : 'Lab & Radiology'}</span>
+                    </span>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
+                      {isRtl ? 'مجموعة شاملة من التحاليل المعملية والأشعة بجودة وسرعة في النتائج.' : 'Comprehensive lab tests and imaging with fast verified results.'}
+                    </p>
+                    <span className="inline-flex items-center gap-1 text-xs font-black text-[#0D9488]">
+                      <span>{isRtl ? 'احجز تحاليل الآن' : 'Book Lab Test'}</span>
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                  <div className="w-14 h-14 rounded-2xl bg-[#0D9488]/10 text-[#0D9488] flex items-center justify-center shrink-0">
+                    <FlaskConical className="w-7 h-7" />
+                  </div>
+                </motion.div>
+              )}
+            </div>
+
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3.5 sm:gap-4">
               {(services.length ? services : [
                 { id: '1', name: isRtl ? 'كشف عادي' : 'Standard Examination', price: 250, duration: '15 دقيقة' },

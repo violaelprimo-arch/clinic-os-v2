@@ -60,6 +60,7 @@ import {
   fetchPrescriptionSuggestions,
   savePrescriptionSuggestions
 } from '@/lib/prescriptionSuggestions'
+import { searchMasterCatalog } from '@/lib/lab-templates'
 
 export interface PrescriptionEditorProps {
   slug: string
@@ -423,6 +424,9 @@ export function PrescriptionEditor({
   const rxWaPolicy = waPolicy.features.prescription
   const [todayPatients, setTodayPatients] = useState<any[]>([])
   const [labTests, setLabTests] = useState<any[]>([])
+  const [labOrderHistory, setLabOrderHistory] = useState<any[]>([])
+  const [labRadSearch, setLabRadSearch] = useState('')
+  const [showAddTypeMenu, setShowAddTypeMenu] = useState(false)
   const [selectedLabTestIds, setSelectedLabTestIds] = useState<string[]>([])
   const isLabEnabled = Boolean(clinic?.labEnabled === true)
   const dateStr = new Date().toISOString().split('T')[0]
@@ -433,9 +437,108 @@ export function PrescriptionEditor({
       .then((r) => (r.ok ? r.json() : null))
       .then((d) => {
         if (d?.tests) setLabTests(d.tests)
+        if (Array.isArray(d?.orders)) setLabOrderHistory(d.orders)
       })
       .catch(() => null)
   }, [slug, isLabEnabled])
+
+  const mostUsedLabAndRad = useMemo(() => {
+    const counts = new Map<string, { item: any; count: number }>()
+    for (const ord of labOrderHistory) {
+      for (const t of ord?.tests || []) {
+        const name = String(t?.testName || '').trim()
+        if (!name) continue
+        const key = name.toLowerCase()
+        const isRad = ord.orderType === 'radiology'
+        const prev = counts.get(key)
+        if (prev) {
+          prev.count += 1
+        } else {
+          counts.set(key, {
+            count: 1,
+            item: {
+              testId: t.testId,
+              name,
+              type: isRad ? ('radiology' as const) : ('lab' as const),
+              testCode: t.testCode,
+              price: t.price,
+              sampleType: t.sampleType,
+              region: isRad ? t.sampleType || '' : '',
+            },
+          })
+        }
+      }
+    }
+    const ranked = Array.from(counts.values())
+      .sort((a, b) => b.count - a.count)
+      .map((x) => x.item)
+
+    const seen = new Set(ranked.map((x) => String(x.name).toLowerCase()))
+    for (const lt of labTests) {
+      if (ranked.length >= 8) break
+      if (lt?.isActive === false || !lt?.name) continue
+      const key = String(lt.name).trim().toLowerCase()
+      if (seen.has(key)) continue
+      seen.add(key)
+      ranked.push({
+        testId: lt.id,
+        name: lt.name,
+        type: lt.category === 'radiology' ? ('radiology' as const) : ('lab' as const),
+        testCode: lt.code,
+        price: lt.price,
+        sampleType: lt.sampleType,
+        region: lt.category === 'radiology' ? lt.modality || '' : lt.sampleType || '',
+      })
+    }
+
+    if (ranked.length === 0) {
+      return [
+        { name: 'صورة دم كاملة (CBC)', type: 'lab' as const, region: 'دم' },
+        { name: 'وظائف كبد (LFT)', type: 'lab' as const, region: 'دم' },
+        { name: 'وظائف كلى (KFT)', type: 'lab' as const, region: 'دم' },
+        { name: 'تحليل بول كامل', type: 'lab' as const, region: 'بول' },
+        { name: 'Chest X-Ray (PA)', type: 'radiology' as const, region: 'الصدر' },
+        { name: 'Pelvi-Abdominal Ultrasound', type: 'radiology' as const, region: 'البطن والحوض' },
+      ]
+    }
+    return ranked.slice(0, 8)
+  }, [labOrderHistory, labTests])
+
+  const searchedLabAndRad = useMemo(() => {
+    const q = labRadSearch.trim().toLowerCase()
+    if (!q) return []
+    const clinicMatches = labTests
+      .filter((lt) => lt?.isActive !== false && lt?.name)
+      .filter(
+        (lt) =>
+          String(lt.name).toLowerCase().includes(q) ||
+          (lt.code && String(lt.code).toLowerCase().includes(q)),
+      )
+      .map((lt) => ({
+        testId: lt.id,
+        name: lt.name,
+        type: lt.category === 'radiology' ? ('radiology' as const) : ('lab' as const),
+        testCode: lt.code,
+        price: lt.price,
+        sampleType: lt.sampleType,
+        region: lt.category === 'radiology' ? lt.modality || '' : lt.sampleType || '',
+      }))
+
+    const seen = new Set(clinicMatches.map((m) => String(m.name).toLowerCase()))
+    const masterMatches = searchMasterCatalog(q)
+      .filter((m) => !seen.has(m.name.toLowerCase()))
+      .map((m) => ({
+        testId: m.code,
+        name: m.name,
+        type: m.category,
+        testCode: m.code,
+        price: m.price,
+        sampleType: m.sampleType,
+        region: m.category === 'radiology' ? m.modality || '' : m.sampleType || '',
+      }))
+
+    return [...clinicMatches, ...masterMatches].slice(0, 12)
+  }, [labRadSearch, labTests])
 
   const sheetRef = useRef<HTMLDivElement>(null)
   const previewContainerRef = useRef<HTMLDivElement>(null)
@@ -1352,47 +1455,69 @@ export function PrescriptionEditor({
         toast.success('تم حفظ واعتماد الروشتة في الملف الطبي بنجاح!')
       }
 
-      // Create linked Lab Order if doctor selected lab tests in «طلب تحليل» (Idempotent!)
-      if (isLabEnabled && selectedLabTestIds.length > 0 && patientName.trim()) {
-        const chosenTests = labTests
-          .filter((lt) => selectedLabTestIds.includes(lt.id))
-          .map((lt) => ({
-            testId: lt.id,
-            testName: lt.name,
-            testCode: lt.code,
-            price: lt.price,
-            sampleType: lt.sampleType,
-            prepInstructions: lt.prepInstructions,
-          }))
-        const labIdempotencyKey = buildLabOrderIdempotencyKey({
-          clinicId,
-          prescriptionId: nextRxId,
-          appointmentId,
-          testIds: chosenTests.map((t) => String(t.testId)),
-        })
-        if (chosenTests.length > 0 && !submittedLabSignaturesRef.current.has(labIdempotencyKey)) {
-          submittedLabSignaturesRef.current.add(labIdempotencyKey)
-          fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            credentials: 'same-origin',
-            body: JSON.stringify({
-              action: 'create_order',
-              patientName: patientName.trim(),
-              patientPhone: patientPhone.trim(),
-              appointmentId: appointmentId || '',
-              prescriptionId: nextRxId,
-              idempotencyKey: labIdempotencyKey,
-              tests: chosenTests,
-              paymentStatus: 'unpaid',
-              assignLabQueue: false,
-            }),
+      // Create linked Lab & Radiology Orders automatically from the prescription (Idempotent!)
+      const validOrders = normalizeRadiologyOrders(radiologyOrders)
+      if (isLabEnabled && validOrders.length > 0 && patientName.trim()) {
+        const labItems = validOrders.filter((o) => o.type === 'lab')
+        const radItems = validOrders.filter((o) => o.type !== 'lab')
+        const groups: Array<{ orderType: 'lab' | 'radiology'; items: typeof validOrders }> = []
+        if (labItems.length > 0) groups.push({ orderType: 'lab', items: labItems })
+        if (radItems.length > 0) groups.push({ orderType: 'radiology', items: radItems })
+
+        for (const group of groups) {
+          const chosenTests = group.items.map((item) => {
+            const matchedCatalog = labTests.find(
+              (lt) =>
+                lt.id === item.testId ||
+                String(lt.name || '').trim().toLowerCase() === item.name.trim().toLowerCase(),
+            )
+            return {
+              testId: matchedCatalog?.id || item.testId || item.id,
+              testName: item.name,
+              testCode: matchedCatalog?.code || item.testCode || (group.orderType === 'radiology' ? 'RAD' : 'LAB'),
+              price: Number(matchedCatalog?.price ?? item.price ?? 0),
+              sampleType: matchedCatalog?.sampleType || item.region || item.sampleType || (group.orderType === 'radiology' ? 'أشعة' : 'دم'),
+              prepInstructions: matchedCatalog?.prepInstructions || item.instructions || '',
+            }
           })
-            .then((r) => (r.ok ? toast.success('تم إرسال طلب التحليل للمعمل وربطه بسجل المريض') : null))
-            .catch(() => {
-              submittedLabSignaturesRef.current.delete(labIdempotencyKey)
+          const labIdempotencyKey = buildLabOrderIdempotencyKey({
+            clinicId,
+            prescriptionId: nextRxId,
+            appointmentId,
+            testIds: chosenTests.map((t) => `${group.orderType}:${String(t.testId)}`),
+          })
+          if (chosenTests.length > 0 && !submittedLabSignaturesRef.current.has(labIdempotencyKey)) {
+            submittedLabSignaturesRef.current.add(labIdempotencyKey)
+            fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              credentials: 'same-origin',
+              body: JSON.stringify({
+                action: 'create_order',
+                orderType: group.orderType,
+                patientName: patientName.trim(),
+                patientPhone: patientPhone.trim(),
+                appointmentId: appointmentId || '',
+                prescriptionId: nextRxId,
+                idempotencyKey: labIdempotencyKey,
+                tests: chosenTests,
+                paymentStatus: 'unpaid',
+                assignLabQueue: false,
+              }),
             })
-          setSelectedLabTestIds([])
+              .then((r) =>
+                r.ok
+                  ? toast.success(
+                      group.orderType === 'radiology'
+                        ? 'تم إرسال طلب الأشعة للمعمل وربطه بسجل المريض'
+                        : 'تم إرسال طلب التحليل للمعمل وربطه بسجل المريض',
+                    )
+                  : null,
+              )
+              .catch(() => {
+                submittedLabSignaturesRef.current.delete(labIdempotencyKey)
+              })
+          }
         }
       }
       onSavedSuccess?.({ prescriptionId: nextRxId, appointmentId: appointmentId || undefined })
@@ -1542,10 +1667,7 @@ export function PrescriptionEditor({
       defaultDuration = language === 'en' ? 'for 3 days' : 'لمدة 3 أيام'
     }
 
-    const priceVal = d.price_egp || d.price || 0
-    const priceText = priceVal > 0 ? (language === 'en' ? `Price: ${priceVal} EGP` : `السعر: ${priceVal} ج.م`) : ''
-
-    addDrug(displayName, defaultDosage, defaultDuration, priceText)
+    addDrug(displayName, defaultDosage, defaultDuration, '')
     setDrugSearch('')
   }
 
@@ -1555,6 +1677,11 @@ export function PrescriptionEditor({
       {
         id: `rad_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
         name: preset?.name || '',
+        type: preset?.type || 'radiology',
+        testId: preset?.testId,
+        testCode: preset?.testCode,
+        price: preset?.price,
+        sampleType: preset?.sampleType,
         region: preset?.region || '',
         instructions: preset?.instructions || '',
         urgency: preset?.urgency || 'routine',
@@ -2521,124 +2648,224 @@ export function PrescriptionEditor({
             </div>
           </div>
 
-          {/* Radiology & Diagnostic Imaging Section (الأشعة المطلوبة) */}
+          {/* Unified Lab Tests & Radiology Orders Section (الأشعة والتحاليل المطلوبة) */}
           <div className="yalla-card p-5 space-y-3.5 border border-border">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-border">
               <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
                 <Scan className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                <span>{language === 'en' ? 'Radiology & Imaging Orders' : 'الأشعة والفحوصات التصويرية المطلوبة'}</span>
+                <span>{language === 'en' ? 'Requested Labs & Radiology' : 'الأشعة والتحاليل المطلوبة'}</span>
               </h3>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => addRadiologyOrder()}
-                className="h-8 text-xs font-bold border-indigo-500/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/10 rounded-lg gap-1.5 cursor-pointer"
-              >
-                <Plus className="w-3.5 h-3.5" />
-                <span>إضافة أشعة</span>
-              </Button>
+              <div className="relative">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setShowAddTypeMenu((prev) => !prev)}
+                  className="h-8 text-xs font-bold border-indigo-500/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/10 rounded-lg gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>إضافة أشعة أو تحليل</span>
+                </Button>
+                {showAddTypeMenu && (
+                  <div className="absolute left-0 top-9 z-30 w-44 rounded-xl border border-border bg-card shadow-xl p-1.5 space-y-1">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addRadiologyOrder({ type: 'radiology' })
+                        setShowAddTypeMenu(false)
+                      }}
+                      className="w-full text-right px-3 py-2 rounded-lg text-xs font-bold hover:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 flex items-center justify-between cursor-pointer"
+                    >
+                      <span>+ إضافة أشعة</span>
+                      <span className="text-[10px] opacity-75">Radiology</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        addRadiologyOrder({ type: 'lab' })
+                        setShowAddTypeMenu(false)
+                      }}
+                      className="w-full text-right px-3 py-2 rounded-lg text-xs font-bold hover:bg-primary/10 text-primary flex items-center justify-between cursor-pointer"
+                    >
+                      <span>+ إضافة تحليل</span>
+                      <span className="text-[10px] opacity-75">Lab</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              {[
-                { name: 'Chest X-Ray (PA)', region: 'الصدر' },
-                { name: 'Pelvi-Abdominal Ultrasound', region: 'البطن والحوض' },
-                { name: 'CT Scan', region: '' },
-                { name: 'MRI', region: '' },
-                { name: 'Echocardiography', region: 'القلب' },
-              ].map((preset) => (
-                <button
-                  key={preset.name}
-                  type="button"
-                  onClick={() => addRadiologyOrder(preset)}
-                  className="px-2.5 py-1 text-[11px] font-bold rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border border-indigo-500/20 transition-colors cursor-pointer"
-                >
-                  + {preset.name}
-                </button>
-              ))}
+            {/* Search Connected to Lab & Radiology Catalog */}
+            <div className="space-y-2">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-muted-foreground absolute right-3 top-2.5" />
+                <Input
+                  value={labRadSearch}
+                  onChange={(e) => setLabRadSearch(e.target.value)}
+                  placeholder="ابحث عن تحليل أو أشعة من دليل المعمل لإضافته للروشتة..."
+                  className="h-9 pr-9 text-xs bg-background"
+                />
+              </div>
+
+              {labRadSearch.trim() ? (
+                <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-2 rounded-xl bg-muted/40 border border-border">
+                  {searchedLabAndRad.length === 0 ? (
+                    <span className="text-[11px] text-muted-foreground px-1">
+                      لا توجد نتائج مطابقة — يمكنك الضغط على «إضافة أشعة أو تحليل» لكتابته يدوياً.
+                    </span>
+                  ) : (
+                    searchedLabAndRad.map((item, idx) => (
+                      <button
+                        key={`${item.name}-${idx}`}
+                        type="button"
+                        onClick={() => {
+                          addRadiologyOrder(item)
+                          setLabRadSearch('')
+                        }}
+                        className={`px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-colors cursor-pointer flex items-center gap-1.5 ${
+                          item.type === 'lab'
+                            ? 'bg-primary/10 hover:bg-primary/20 text-primary border-primary/20'
+                            : 'bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border-indigo-500/20'
+                        }`}
+                      >
+                        <span>+ {item.name}</span>
+                        <span className="text-[9px] opacity-75 px-1 rounded bg-background/60">
+                          {item.type === 'lab' ? 'تحليل' : 'أشعة'}
+                        </span>
+                      </button>
+                    ))
+                  )}
+                </div>
+              ) : (
+                <div className="space-y-1.5">
+                  <span className="text-[10px] font-bold text-muted-foreground block">
+                    الأكثر استخداماً في العيادة:
+                  </span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {mostUsedLabAndRad.map((preset) => (
+                      <button
+                        key={preset.name}
+                        type="button"
+                        onClick={() => addRadiologyOrder(preset)}
+                        className={`px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-colors cursor-pointer flex items-center gap-1.5 ${
+                          preset.type === 'lab'
+                            ? 'bg-primary/10 hover:bg-primary/20 text-primary border-primary/20'
+                            : 'bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border-indigo-500/20'
+                        }`}
+                      >
+                        <span>+ {preset.name}</span>
+                        <span className="text-[9px] opacity-75 px-1 rounded bg-background/60">
+                          {preset.type === 'lab' ? 'تحليل' : 'أشعة'}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             {radiologyOrders.length > 0 && (
               <div className="space-y-2.5 pt-1">
-                {radiologyOrders.map((rad, rIdx) => (
-                  <div
-                    key={rad.id}
-                    className="p-3 rounded-xl border border-indigo-200/70 dark:border-indigo-800/40 bg-indigo-50/40 dark:bg-indigo-950/20 space-y-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-[11px] font-black text-indigo-700 dark:text-indigo-300">
-                        فحص #{rIdx + 1}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() =>
-                            updateRadiologyOrder(
-                              rad.id,
-                              'urgency',
-                              rad.urgency === 'urgent' ? 'routine' : 'urgent',
-                            )
-                          }
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer border ${
-                            rad.urgency === 'urgent'
-                              ? 'bg-rose-500 text-white border-rose-500'
-                              : 'bg-background text-muted-foreground border-border'
-                          }`}
-                        >
-                          {rad.urgency === 'urgent' ? 'عاجل (Stat)' : 'عادي'}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => removeRadiologyOrder(rad.id)}
-                          className="text-muted-foreground hover:text-rose-500 cursor-pointer"
-                          title="حذف الأشعة"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                {radiologyOrders.map((rad, rIdx) => {
+                  const isLabItem = rad.type === 'lab'
+                  return (
+                    <div
+                      key={rad.id}
+                      className={`p-3 rounded-xl border space-y-2 ${
+                        isLabItem
+                          ? 'border-primary/30 bg-primary/5'
+                          : 'border-indigo-200/70 dark:border-indigo-800/40 bg-indigo-50/40 dark:bg-indigo-950/20'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className={`text-[11px] font-black ${
+                              isLabItem ? 'text-primary' : 'text-indigo-700 dark:text-indigo-300'
+                            }`}
+                          >
+                            {isLabItem ? `تحليل #${rIdx + 1}` : `أشعة #${rIdx + 1}`}
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                              isLabItem
+                                ? 'bg-primary/15 text-primary'
+                                : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
+                            }`}
+                          >
+                            {isLabItem ? 'تحليل' : 'أشعة'}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updateRadiologyOrder(
+                                rad.id,
+                                'urgency',
+                                rad.urgency === 'urgent' ? 'routine' : 'urgent',
+                              )
+                            }
+                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer border ${
+                              rad.urgency === 'urgent'
+                                ? 'bg-rose-500 text-white border-rose-500'
+                                : 'bg-background text-muted-foreground border-border'
+                            }`}
+                          >
+                            {rad.urgency === 'urgent' ? 'عاجل (Stat)' : 'عادي'}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => removeRadiologyOrder(rad.id)}
+                            className="text-muted-foreground hover:text-rose-500 cursor-pointer"
+                            title="حذف"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
                       </div>
-                    </div>
-                    <div className="grid sm:grid-cols-12 gap-2">
-                      <div className="sm:col-span-5">
-                        <Input
-                          value={rad.name}
-                          onChange={(e) => updateRadiologyOrder(rad.id, 'name', e.target.value)}
-                          placeholder="اسم الأشعة (مثال: MRI Lumbar Spine)"
-                          className="h-9 text-xs rounded-lg bg-background border-border"
-                        />
-                      </div>
-                      <div className="sm:col-span-3">
-                        <Input
-                          value={rad.region || ''}
-                          onChange={(e) => updateRadiologyOrder(rad.id, 'region', e.target.value)}
-                          placeholder="المنطقة / الجزء"
-                          className="h-9 text-xs rounded-lg bg-background border-border"
-                        />
-                      </div>
-                      <div className="sm:col-span-4 relative flex items-center">
-                        <Input
-                          value={rad.instructions || ''}
-                          onChange={(e) => updateRadiologyOrder(rad.id, 'instructions', e.target.value)}
-                          placeholder="تعليمات (مع الصبغة / صيام...)"
-                          className="h-9 pe-8 text-xs rounded-lg bg-background border-border"
-                        />
-                        <div className="absolute end-1">
-                          <VoiceDictationButton
-                            fieldId={`rad-inst-${rad.id}`}
-                            fieldLabel={`تعليمات الأشعة #${rIdx + 1}`}
-                            value={rad.instructions || ''}
-                            onChange={(val) => updateRadiologyOrder(rad.id, 'instructions', val)}
-                            language={dictationLang}
-                            onLanguageChange={setDictationLang}
-                            size="sm"
-                            showLanguagePill={false}
-                            showStatusBadge={false}
+                      <div className="grid sm:grid-cols-12 gap-2">
+                        <div className="sm:col-span-5">
+                          <Input
+                            value={rad.name}
+                            onChange={(e) => updateRadiologyOrder(rad.id, 'name', e.target.value)}
+                            placeholder={isLabItem ? 'اسم التحليل (مثال: صورة دم كاملة CBC)' : 'اسم الأشعة (مثال: MRI Lumbar Spine)'}
+                            className="h-9 text-xs rounded-lg bg-background border-border"
                           />
+                        </div>
+                        <div className="sm:col-span-3">
+                          <Input
+                            value={rad.region || ''}
+                            onChange={(e) => updateRadiologyOrder(rad.id, 'region', e.target.value)}
+                            placeholder={isLabItem ? 'نوع العينة (دم / بول...)' : 'المنطقة / الجزء'}
+                            className="h-9 text-xs rounded-lg bg-background border-border"
+                          />
+                        </div>
+                        <div className="sm:col-span-4 relative flex items-center">
+                          <Input
+                            value={rad.instructions || ''}
+                            onChange={(e) => updateRadiologyOrder(rad.id, 'instructions', e.target.value)}
+                            placeholder="تعليمات (صيام / مع الصبغة...)"
+                            className="h-9 pe-8 text-xs rounded-lg bg-background border-border"
+                          />
+                          <div className="absolute end-1">
+                            <VoiceDictationButton
+                              fieldId={`rad-inst-${rad.id}`}
+                              fieldLabel={`تعليمات #${rIdx + 1}`}
+                              value={rad.instructions || ''}
+                              onChange={(val) => updateRadiologyOrder(rad.id, 'instructions', val)}
+                              language={dictationLang}
+                              onLanguageChange={setDictationLang}
+                              size="sm"
+                              showLanguagePill={false}
+                              showStatusBadge={false}
+                            />
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
-                ))}
+                  )
+                })}
               </div>
             )}
           </div>
@@ -2650,39 +2877,6 @@ export function PrescriptionEditor({
           
           {/* Template & Paper Size Designer Controls */}
           <div className="p-3.5 yalla-card rounded-2xl border border-border space-y-3 shadow-2xs">
-            {/* Optional Linked Lab Order Request («طلب تحليل») */}
-            {isLabEnabled && labTests.length > 0 && (
-              <div className="mb-3 p-3 rounded-xl border border-teal-500/30 bg-teal-50/40 dark:bg-teal-950/20 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-teal-800 dark:text-teal-300">طلب تحليل (يرسل للمعمل تلقائيًا عند الحفظ)</span>
-                  <span className="text-[10px] font-bold text-teal-600">{selectedLabTestIds.length} محدد</span>
-                </div>
-                <div className="flex flex-wrap gap-1.5">
-                  {labTests.filter((lt) => lt.isActive !== false).map((lt) => {
-                    const checked = selectedLabTestIds.includes(lt.id)
-                    return (
-                      <button
-                        key={lt.id}
-                        type="button"
-                        onClick={() =>
-                          setSelectedLabTestIds((prev) =>
-                            checked ? prev.filter((id) => id !== lt.id) : [...prev, lt.id],
-                          )
-                        }
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
-                          checked
-                            ? 'bg-teal-600 text-white border-teal-600'
-                            : 'bg-background text-foreground border-border hover:border-teal-400'
-                        }`}
-                      >
-                        {checked ? '✓ ' : '+ '}{lt.name}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            )}
-
             {/* Row 1: Option A vs Option B */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-border">
               <span className="text-xs font-black text-foreground">{t('rx_template', 'قالب الروشتة:')}</span>

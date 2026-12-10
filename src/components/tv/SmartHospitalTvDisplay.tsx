@@ -613,8 +613,8 @@ export function SmartHospitalTvDisplay({
                             String(currentLab.labQueueNumber || currentLab.orderNumber),
                           )}
                         </div>
-                        <span className="px-3.5 py-1 rounded-full text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                          برجاء التوجه إلى معمل التحاليل
+                        <span className="px-4 py-1.5 rounded-full text-xs font-black bg-[#06B6D4]/20 text-cyan-200 border border-[#06B6D4]/40 shadow-sm">
+                          «تفضل بالدخول إلى المعمل»
                         </span>
                       </motion.div>
                     ) : (

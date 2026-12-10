@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
-import { AnimatedNumber } from '@/components/common/AnimatedNumber'
+import { LabKpiCard } from '@/components/clinic/lab/YallaLabMotion'
 import type { InventoryItem, PurchaseRecord, ExpenseRecord } from '@/lib/clinic-erp'
 
 export default function LabInventoryPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -156,8 +156,8 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-xl font-black flex items-center gap-2">
-          <Package className="w-5 h-5 text-teal-600" />
+        <h1 className="text-xl font-black text-[#082544] dark:text-white flex items-center gap-2">
+          <Package className="w-5 h-5 text-[#087BFF]" />
           <span>المخزون والمشتريات ومصروفات المعمل</span>
         </h1>
         <p className="text-xs text-muted-foreground">
@@ -167,25 +167,10 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
 
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <div className="yalla-card p-4">
-          <span className="text-[11px] font-bold text-muted-foreground">أصناف المخزون</span>
-          <div className="text-2xl font-black font-mono mt-1"><AnimatedNumber value={items.length} /></div>
-        </div>
-        <div className="yalla-card p-4">
-          <span className="text-[11px] font-bold text-muted-foreground">قيمة المخزون</span>
-          <div className="text-2xl font-black font-mono text-teal-600 mt-1"><AnimatedNumber value={totalInventoryValue} suffix=" ج.م" /></div>
-        </div>
-        <div className="yalla-card p-4">
-          <span className="text-[11px] font-bold text-muted-foreground">فواتير المشتريات</span>
-          <div className="text-2xl font-black font-mono mt-1"><AnimatedNumber value={purchases.length} /></div>
-        </div>
-        <div className="yalla-card p-4 border-rose-500/25">
-          <span className="text-[11px] font-bold text-rose-600 flex items-center gap-1">
-            <AlertTriangle className="w-3.5 h-3.5" />
-            تنبيهات نقص المخزون
-          </span>
-          <div className="text-2xl font-black font-mono text-rose-600 mt-1"><AnimatedNumber value={alerts.length} /></div>
-        </div>
+        <LabKpiCard label="أصناف المخزون" value={items.length} icon={Package} tone="blue" />
+        <LabKpiCard label="قيمة المخزون" value={totalInventoryValue} suffix=" ج.م" icon={CheckCircle2} tone="teal" delay={0.05} />
+        <LabKpiCard label="فواتير المشتريات" value={purchases.length} icon={ShoppingCart} tone="cyan" delay={0.1} />
+        <LabKpiCard label="تنبيهات نقص المخزون" value={alerts.length} icon={AlertTriangle} tone="rose" delay={0.15} />
       </div>
 
       {/* Low-stock Alert Banner */}
@@ -210,8 +195,8 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
         <button
           type="button"
           onClick={() => setTab('items')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-            tab === 'items' ? 'bg-teal-600 text-white' : 'bg-muted text-muted-foreground'
+          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition ${
+            tab === 'items' ? 'bg-[#087BFF] text-white shadow-xs' : 'bg-white dark:bg-card border border-border text-muted-foreground'
           }`}
         >
           <Package className="w-3.5 h-3.5" />
@@ -220,8 +205,8 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
         <button
           type="button"
           onClick={() => setTab('purchases')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-            tab === 'purchases' ? 'bg-teal-600 text-white' : 'bg-muted text-muted-foreground'
+          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition ${
+            tab === 'purchases' ? 'bg-[#087BFF] text-white shadow-xs' : 'bg-white dark:bg-card border border-border text-muted-foreground'
           }`}
         >
           <ShoppingCart className="w-3.5 h-3.5" />
@@ -230,8 +215,8 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
         <button
           type="button"
           onClick={() => setTab('expenses')}
-          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-            tab === 'expenses' ? 'bg-teal-600 text-white' : 'bg-muted text-muted-foreground'
+          className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer transition ${
+            tab === 'expenses' ? 'bg-[#087BFF] text-white shadow-xs' : 'bg-white dark:bg-card border border-border text-muted-foreground'
           }`}
         >
           <Receipt className="w-3.5 h-3.5" />

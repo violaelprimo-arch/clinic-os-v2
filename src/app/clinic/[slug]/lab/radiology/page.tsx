@@ -12,7 +12,12 @@ import {
   Trash2,
   Sparkles,
   Image as ImageIcon,
+  Eye,
+  X,
+  Plus,
+  Search,
 } from 'lucide-react'
+import { motion } from 'framer-motion'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -20,7 +25,10 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { RADIOLOGY_REPORT_TEMPLATES } from '@/lib/lab-templates'
 import { BarcodeSvg } from '@/components/clinic/lab/BarcodeSvg'
-import type { LabOrder, LabResultRecord, RadiologyAttachment } from '@/lib/clinic-erp'
+import { A4LabReport, ReportDesignControls, type LabReportDesignStyle } from '@/components/clinic/lab/A4LabReport'
+import { loadClinicProfile } from '@/lib/clinic-profile-client'
+import { MotionStagger, MotionStaggerItem } from '@/components/common/MotionShell'
+import { getLabDisplayPatientName, type LabOrder, type LabResultRecord, type LabTestDefinition, type RadiologyAttachment } from '@/lib/clinic-erp'
 
 export default function LabRadiologyPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
@@ -29,6 +37,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
 
   const [orders, setOrders] = useState<LabOrder[]>([])
   const [results, setResults] = useState<LabResultRecord[]>([])
+  const [tests, setTests] = useState<LabTestDefinition[]>([])
   const [selectedOrderId, setSelectedOrderId] = useState<string>('')
   const [modality, setModality] = useState('X-Ray')
   const [findings, setFindings] = useState('')
@@ -38,15 +47,115 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
   const [uploading, setUploading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [sendingWa, setSendingWa] = useState(false)
+  const [clinic, setClinic] = useState<any>(null)
+  const [showDesignPreview, setShowDesignPreview] = useState(false)
+  const [reportTemplateMode, setReportTemplateMode] = useState<'standard' | 'custom'>('standard')
+  const [reportDesignStyle, setReportDesignStyle] = useState<LabReportDesignStyle>('classic')
+  const [reportAccentColor, setReportAccentColor] = useState<string>('')
+  const [reportPageSize, setReportPageSize] = useState<'a4' | 'a5'>('a4')
+  const [showHeaderFooter, setShowHeaderFooter] = useState(true)
+  const [showQrCode, setShowQrCode] = useState(true)
+  const [showSignature, setShowSignature] = useState(true)
+  const [radSearch, setRadSearch] = useState('')
+  const [quickPatientName, setQuickPatientName] = useState('')
+  const [quickPatientPhone, setQuickPatientPhone] = useState('')
+  const [quickStudyId, setQuickStudyId] = useState(RADIOLOGY_REPORT_TEMPLATES[0].id)
+  const [creatingQuick, setCreatingQuick] = useState(false)
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(`clinic_${slug}_lab_report_design`)
+      if (saved) {
+        const parsed = JSON.parse(saved)
+        if (parsed.designStyle) setReportDesignStyle(parsed.designStyle)
+        if (parsed.pageSize) setReportPageSize(parsed.pageSize)
+        if (typeof parsed.accentColor === 'string') setReportAccentColor(parsed.accentColor)
+        if (typeof parsed.showHeaderFooter === 'boolean') setShowHeaderFooter(parsed.showHeaderFooter)
+        if (typeof parsed.showQrCode === 'boolean') setShowQrCode(parsed.showQrCode)
+        if (typeof parsed.showSignature === 'boolean') setShowSignature(parsed.showSignature)
+      }
+    } catch {}
+  }, [slug])
+
+  const radiologyCatalog = useMemo(() => {
+    const q = radSearch.trim().toLowerCase()
+    return tests.filter((t) => {
+      if (t.category !== 'radiology' || t.isActive === false) return false
+      if (!q) return true
+      return (
+        t.name.toLowerCase().includes(q) ||
+        (t.code && t.code.toLowerCase().includes(q)) ||
+        (t.modality && t.modality.toLowerCase().includes(q))
+      )
+    })
+  }, [tests, radSearch])
+
+  const handleQuickCreateRadiology = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!quickPatientName.trim()) return toast.error('يرجى إدخال اسم المريض')
+    const catalogMatch = quickStudyId.startsWith('clinic_rad:')
+      ? radiologyCatalog.find((t) => t.id === quickStudyId.slice('clinic_rad:'.length))
+      : null
+    const tpl = RADIOLOGY_REPORT_TEMPLATES.find((t) => t.id === quickStudyId) || RADIOLOGY_REPORT_TEMPLATES[0]
+    const studyModality = catalogMatch?.modality || tpl.modality
+    const studyName = catalogMatch?.name || tpl.name
+    const studyPrice = catalogMatch ? Number(catalogMatch.price || 0) : 250
+    const studyCode = catalogMatch?.code || studyModality.toUpperCase()
+    setCreatingQuick(true)
+    try {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'create_order',
+          patientName: quickPatientName.trim(),
+          patientPhone: quickPatientPhone.trim(),
+          orderType: 'radiology',
+          radiologyModality: studyModality,
+          tests: [
+            {
+              testId: catalogMatch?.id || tpl.id,
+              testName: studyName,
+              testCode: studyCode,
+              price: studyPrice,
+              sampleType: catalogMatch?.sampleType || studyModality,
+            },
+          ],
+          paymentStatus: 'unpaid',
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) return toast.error(data.error || 'تعذر إنشاء طلب الأشعة')
+      toast.success('تم إنشاء طلب الأشعة وفتح التقرير')
+      setQuickPatientName('')
+      setQuickPatientPhone('')
+      await loadData()
+      if (data.order?.id) setSelectedOrderId(data.order.id)
+    } catch {
+      toast.error('تعذر الاتصال بالخادم')
+    } finally {
+      setCreatingQuick(false)
+    }
+  }
 
   const loadData = async () => {
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store' })
+      const [res, clinicProfile] = await Promise.all([
+        fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store' }),
+        loadClinicProfile(slug).catch(() => null),
+      ])
+      if (clinicProfile) {
+        setClinic(clinicProfile)
+        if (clinicProfile.prescriptionTemplateMode === 'custom' && clinicProfile.prescriptionTemplateUrl) {
+          setReportTemplateMode('custom')
+        }
+      }
       const data = await res.json().catch(() => ({}))
       if (res.ok) {
         const radOrders = ((data.orders || []) as LabOrder[]).filter((o) => o.orderType === 'radiology')
         setOrders(radOrders)
         setResults((data.results || []) as LabResultRecord[])
+        setTests((data.tests || []) as LabTestDefinition[])
         if (queryOrderId && radOrders.some((o) => o.id === queryOrderId)) {
           setSelectedOrderId(queryOrderId)
         } else if (!selectedOrderId && radOrders[0]) {
@@ -198,13 +307,13 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
       </div>
 
       {activeReceptionPatient && (
-        <div className="rounded-2xl border border-cyan-500/40 bg-cyan-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
+        <div className="rounded-2xl border border-primary/40 bg-primary/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
           <div>
-            <span className="text-[11px] font-black text-cyan-700 dark:text-cyan-300 block">
+            <span className="text-[11px] font-black text-primary block">
               مريض داخل غرفة الأشعة الآن (من لوحة الاستقبال):
             </span>
             <span className="text-sm font-black">
-              #{activeReceptionPatient.labQueueNumber} • {activeReceptionPatient.patientName} —{' '}
+              #{activeReceptionPatient.labQueueNumber} • {getLabDisplayPatientName(activeReceptionPatient, clinic?.labPermissions)} —{' '}
               {(activeReceptionPatient.tests || []).map((t) => t.testName).join('، ')}
             </span>
           </div>
@@ -212,20 +321,20 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
             type="button"
             size="sm"
             onClick={() => setSelectedOrderId(activeReceptionPatient.id)}
-            className="rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold cursor-pointer"
+            className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold cursor-pointer"
           >
             فتح تقرير الأشعة
           </Button>
         </div>
       )}
 
-      <div className="grid lg:grid-cols-12 gap-6 items-start">
-        <div className="lg:col-span-4 yalla-card p-4 space-y-2.5 print:hidden">
+      <div className="grid xl:grid-cols-12 gap-5 items-start print:hidden">
+        <div className="xl:col-span-3 yalla-card p-4 space-y-2.5 print:hidden">
           <h3 className="text-xs font-black text-muted-foreground">طلبات الأشعة ({orders.length})</h3>
           <div className="space-y-1.5 max-h-[580px] overflow-y-auto">
             {orders.length === 0 ? (
               <p className="text-xs text-muted-foreground py-6 text-center">
-                لا توجد طلبات أشعة بعد. احجز طلباً من لوحة الاستقبال باختيار «أشعة».
+                لا توجد طلبات أشعة مسجلة بعد. يمكنك إنشاء طلب جديد مباشرة من النافذة المقابلة.
               </p>
             ) : (
               orders.map((ord) => (
@@ -234,13 +343,13 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
                   type="button"
                   onClick={() => setSelectedOrderId(ord.id)}
                   className={`w-full text-right p-3 rounded-2xl border transition cursor-pointer ${
-                    ord.id === selectedOrderId ? 'border-cyan-500 bg-cyan-500/10' : 'border-border hover:bg-muted/40'
+                    ord.id === selectedOrderId ? 'border-primary bg-primary/10 shadow-xs' : 'border-border hover:bg-muted/40'
                   }`}
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-xs truncate">
-                      <span className="font-mono text-cyan-700 ml-1">#{ord.labQueueNumber || '-'}</span>
-                      {ord.patientName}
+                      <span className="font-mono text-primary ml-1">#{ord.labQueueNumber || '-'}</span>
+                      {getLabDisplayPatientName(ord, clinic?.labPermissions)}
                     </span>
                     <Badge variant="outline" className="text-[10px]">
                       {ord.radiologyModality || 'أشعة'}
@@ -255,14 +364,143 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
           </div>
         </div>
 
-        <div className="lg:col-span-8 yalla-card p-5 space-y-5">
+        <div className="xl:col-span-5 yalla-card p-5 space-y-5">
           {!selectedOrder ? (
-            <p className="text-xs text-muted-foreground py-12 text-center">اختر طلب أشعة لكتابة التقرير ورفع الصور.</p>
+            <div className="space-y-6">
+              <form onSubmit={handleQuickCreateRadiology} className="rounded-2xl border border-primary/25 bg-primary/5 p-4 space-y-3">
+                <h3 className="text-sm font-black flex items-center gap-2 text-primary">
+                  <Plus className="w-4 h-4" />
+                  <span>إنشاء طلب وتقرير أشعة جديد مباشرة</span>
+                </h3>
+                <div className="grid sm:grid-cols-3 gap-3">
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-bold">اسم المريض</Label>
+                    <Input
+                      value={quickPatientName}
+                      onChange={(e) => setQuickPatientName(e.target.value)}
+                      placeholder="الاسم بالكامل"
+                      className="h-9 text-xs bg-background"
+                      required
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-bold">رقم الهاتف (اختياري)</Label>
+                    <Input
+                      value={quickPatientPhone}
+                      onChange={(e) => setQuickPatientPhone(e.target.value)}
+                      placeholder="010..."
+                      className="h-9 text-xs bg-background font-mono"
+                      dir="ltr"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <Label className="text-[11px] font-bold">نوع فحص الأشعة</Label>
+                    <select
+                      value={quickStudyId}
+                      onChange={(e) => setQuickStudyId(e.target.value)}
+                      className="w-full h-9 rounded-lg border border-border bg-background px-2.5 text-xs font-bold"
+                    >
+                      {radiologyCatalog.length > 0 && (
+                        <optgroup label={`الأشعة المسجلة في الإعدادات (${radiologyCatalog.length})`}>
+                          {radiologyCatalog.map((t) => (
+                            <option key={t.id} value={`clinic_rad:${t.id}`}>
+                              {t.name} ({t.price} ج.م)
+                            </option>
+                          ))}
+                        </optgroup>
+                      )}
+                      <optgroup label="القوالب التشخيصية الجاهزة">
+                        {RADIOLOGY_REPORT_TEMPLATES.map((tpl) => (
+                          <option key={tpl.id} value={tpl.id}>
+                            {tpl.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    </select>
+                  </div>
+                </div>
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={creatingQuick} className="rounded-xl text-xs font-bold gap-1.5 cursor-pointer">
+                    <Plus className="w-3.5 h-3.5" />
+                    <span>{creatingQuick ? 'جاري الإنشاء...' : 'بدء كتابة التقرير'}</span>
+                  </Button>
+                </div>
+              </form>
+
+              {tests.some((t) => t.category === 'radiology' && t.isActive !== false) && (
+                <div className="space-y-2.5">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <h4 className="text-xs font-black text-primary">
+                      فحوصات الأشعة المسجلة من الإعدادات ({radiologyCatalog.length})
+                    </h4>
+                    <div className="relative w-full sm:w-64">
+                      <Search className="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-2.5" />
+                      <Input
+                        value={radSearch}
+                        onChange={(e) => setRadSearch(e.target.value)}
+                        placeholder="ابحث في فحوصات الأشعة..."
+                        className="h-8 pr-8 text-[11px]"
+                      />
+                    </div>
+                  </div>
+                  <MotionStagger className="grid sm:grid-cols-2 gap-3">
+                    {radiologyCatalog.map((t) => (
+                      <MotionStaggerItem
+                        key={t.id}
+                        className="rounded-2xl border border-primary/20 p-3.5 bg-card hover:border-primary/40 transition flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <p className="text-xs font-black truncate">{t.name}</p>
+                          <p className="text-[10px] text-muted-foreground mt-0.5">
+                            <span className="font-mono font-bold text-primary">{t.price} ج.م</span> • {t.modality || t.sampleType || 'أشعة'}
+                          </p>
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setQuickStudyId(`clinic_rad:${t.id}`)}
+                          className="h-7 px-2.5 rounded-lg text-[10px] font-bold border-primary/30 text-primary shrink-0 cursor-pointer"
+                        >
+                          اختيار
+                        </Button>
+                      </MotionStaggerItem>
+                    ))}
+                  </MotionStagger>
+                </div>
+              )}
+
+              <div className="space-y-2.5">
+                <h4 className="text-xs font-black text-muted-foreground">قوالب الأشعة التشخيصية الجاهزة</h4>
+                <MotionStagger className="grid sm:grid-cols-2 gap-3">
+                  {RADIOLOGY_REPORT_TEMPLATES.map((tpl) => (
+                    <MotionStaggerItem
+                      key={tpl.id}
+                      className="rounded-2xl border border-border p-3.5 bg-card hover:border-primary/40 transition flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-xs font-black truncate">{tpl.name}</p>
+                        <p className="text-[10px] text-muted-foreground mt-0.5">{tpl.modality}</p>
+                      </div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => setQuickStudyId(tpl.id)}
+                        className="h-7 px-2.5 rounded-lg text-[10px] font-bold border-primary/30 text-primary shrink-0 cursor-pointer"
+                      >
+                        اختيار
+                      </Button>
+                    </MotionStaggerItem>
+                  ))}
+                </MotionStagger>
+              </div>
+            </div>
           ) : (
             <>
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4">
                 <div>
-                  <h2 className="text-lg font-black">{selectedOrder.patientName}</h2>
+                  <h2 className="text-lg font-black">{getLabDisplayPatientName(selectedOrder, clinic?.labPermissions)}</h2>
                   <p className="text-xs text-muted-foreground">
                     طلب: <span className="font-mono">{selectedOrder.orderNumber}</span> • التاريخ: {selectedOrder.orderDate}
                   </p>
@@ -270,7 +508,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
                     الفحص المطلوب: {(selectedOrder.tests || []).map((t) => t.testName).join('، ')}
                   </p>
                 </div>
-                <BarcodeSvg value={selectedOrder.patientCode || selectedOrder.orderNumber} height={36} />
+                <BarcodeSvg value={selectedOrder.patientCode || selectedOrder.orderNumber} mode={clinic?.patientCodeType || 'qr'} height={36} />
               </div>
 
               <div className="grid sm:grid-cols-2 gap-3 bg-muted/40 p-3 rounded-2xl print:hidden">
@@ -335,10 +573,10 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
               <div className="space-y-2 border-t border-border pt-4">
                 <div className="flex items-center justify-between">
                   <Label className="text-xs font-black flex items-center gap-1.5">
-                    <ImageIcon className="w-4 h-4 text-cyan-600" />
+                    <ImageIcon className="w-4 h-4 text-primary" />
                     <span>ملفات وصور الأشعة ({attachments.length})</span>
                   </Label>
-                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold cursor-pointer print:hidden">
+                  <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold cursor-pointer print:hidden">
                     <Upload className="w-3.5 h-3.5" />
                     <span>{uploading ? 'جاري الرفع...' : 'رفع صورة أشعة'}</span>
                     <input type="file" accept="image/jpeg,image/png,image/webp" multiple onChange={handleUploadFiles} className="hidden" />
@@ -372,7 +610,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
                     <Save className="w-3.5 h-3.5" />
                     <span>حفظ</span>
                   </Button>
-                  <Button type="button" disabled={saving} onClick={() => handleSave(true)} className="rounded-xl bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold gap-1.5 cursor-pointer">
+                  <Button type="button" disabled={saving} onClick={() => handleSave(true)} className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold gap-1.5 cursor-pointer">
                     <CheckCircle2 className="w-3.5 h-3.5" />
                     <span>حفظ واعتماد الأشعة</span>
                   </Button>
@@ -391,7 +629,87 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
             </>
           )}
         </div>
+
+        {/* Live Radiology Report Preview Panel (inline like PrescriptionEditor) */}
+        <div className="xl:col-span-4 yalla-card p-4 space-y-3 xl:sticky xl:top-20">
+          <div className="flex items-center justify-between border-b border-border pb-2.5">
+            <h3 className="text-xs font-black text-[#082544] dark:text-white flex items-center gap-1.5">
+              <Eye className="w-3.5 h-3.5 text-[#087BFF]" />
+              <span>معاينة وتصميم تقرير الأشعة</span>
+            </h3>
+          </div>
+          <ReportDesignControls
+            clinic={clinic}
+            templateMode={reportTemplateMode}
+            setTemplateMode={setReportTemplateMode}
+            pageSize={reportPageSize}
+            setPageSize={setReportPageSize}
+            showHeaderFooter={showHeaderFooter}
+            setShowHeaderFooter={setShowHeaderFooter}
+            showQrCode={showQrCode}
+            setShowQrCode={setShowQrCode}
+            showSignature={showSignature}
+            setShowSignature={setShowSignature}
+            onPrint={selectedOrder ? () => window.print() : undefined}
+          />
+          {!selectedOrder ? (
+            <p className="text-xs text-muted-foreground py-12 text-center">اختر طلب أشعة لعرض معاينة التقرير.</p>
+          ) : (
+            <div className="rounded-2xl border border-border bg-slate-100 dark:bg-slate-900 p-2 overflow-y-auto max-h-[640px]">
+              <div style={{ zoom: 0.44 }} className="mx-auto">
+                <A4LabReport
+                  clinic={clinic}
+                  reportType="radiology"
+                  patientName={getLabDisplayPatientName(selectedOrder, clinic?.labPermissions)}
+                  patientCode={selectedOrder.patientCode}
+                  orderNumber={selectedOrder.orderNumber}
+                  reportTitle={(selectedOrder.tests || []).map((t) => t.testName).join(' • ')}
+                  date={selectedOrder.orderDate}
+                  approvedBy={existingResult?.approvedBy}
+                  radiologyModality={modality}
+                  radiologyFindings={findings}
+                  radiologyImpression={impression}
+                  radiologyRecommendations={recommendations}
+                  templateMode={reportTemplateMode}
+                  designStyle={reportDesignStyle}
+                  accentColor={reportAccentColor || undefined}
+                  pageSize={reportPageSize}
+                  showHeaderFooter={showHeaderFooter}
+                  showQrCode={showQrCode}
+                  showSignature={showSignature}
+                />
+              </div>
+            </div>
+          )}
+        </div>
       </div>
+
+      {/* Print-Only Prescription-Style A4 Radiology Report */}
+      {selectedOrder && (
+        <div className="hidden print:block">
+          <A4LabReport
+            clinic={clinic}
+            reportType="radiology"
+            patientName={getLabDisplayPatientName(selectedOrder, clinic?.labPermissions)}
+            patientCode={selectedOrder.patientCode}
+            orderNumber={selectedOrder.orderNumber}
+            reportTitle={(selectedOrder.tests || []).map((t) => t.testName).join(' • ')}
+            date={selectedOrder.orderDate}
+            approvedBy={existingResult?.approvedBy}
+            radiologyModality={modality}
+            radiologyFindings={findings}
+            radiologyImpression={impression}
+            radiologyRecommendations={recommendations}
+            templateMode={reportTemplateMode}
+            designStyle={reportDesignStyle}
+            accentColor={reportAccentColor || undefined}
+            pageSize={reportPageSize}
+            showHeaderFooter={showHeaderFooter}
+            showQrCode={showQrCode}
+            showSignature={showSignature}
+          />
+        </div>
+      )}
     </div>
   )
 }

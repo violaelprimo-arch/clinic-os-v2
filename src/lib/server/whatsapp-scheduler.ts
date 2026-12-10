@@ -92,12 +92,14 @@ export type WhatsAppJobStatus =
   | 'pending'
   | 'waiting_for_connection'
   | 'processing'
+  | 'accepted_by_provider'
   | 'sent'
   | 'delivered'
   | 'failed'
   | 'cancelled'
   | 'expired'
   | 'uncertain'
+  | 'mock_sent'
 
 export interface WhatsAppJob {
   id?: string
@@ -578,7 +580,7 @@ export async function getClinicWhatsAppConfig(
 ): Promise<ClinicWhatsAppConfig | null> {
   if (!clinicId) return null
   const doc = await store.readDoc(`clinic_whatsapp_configs/${clinicId}`).catch(() => null)
-  const wp = getWpSenderConfig(clinicId)
+  const wp = getWpSenderConfig(clinicId, doc ? { clinicId, sessionId: doc.sessionId, senderNumber: doc.senderNumber } : null)
   if (!doc && (!wp || wp.mode === 'off')) return null
   const s = (doc?.settings || {}) as Partial<ClinicWhatsAppSettings>
   return {
@@ -875,7 +877,7 @@ export async function executeWhatsAppJob(
     }
 
     // 4. Determine provider & validate template context readiness
-    const wpConfig = getWpSenderConfig(job.clinicId)
+    const wpConfig = getWpSenderConfig(job.clinicId, configResolved ? { clinicId: job.clinicId, sessionId: configResolved.sessionId, senderNumber: configResolved.senderNumber } : null)
     const useWpSender = wpConfig?.mode === 'live' || wpConfig?.mode === 'mock'
 
     const renderedCtx = buildRenderContextFromJob(job)
@@ -922,15 +924,18 @@ export async function executeWhatsAppJob(
         idempotencyKey: job.idempotencyKey || jobId,
         fetchImpl: options?.fetchImpl,
         persistedSessionStatus: configResolved?.sessionStatus,
+        persistedConfig: configResolved ? { clinicId: job.clinicId, sessionId: configResolved.sessionId, senderNumber: configResolved.senderNumber } : null,
       })
 
       if (wpRes.ok) {
+        const finalStatus = wpRes.mocked ? 'mock_sent' : 'accepted_by_provider'
+        const finalProviderStatus = wpRes.mocked ? 'mock_sent' : 'accepted'
         await store.writeDoc(
           jobPath,
           {
-            status: 'sent',
+            status: finalStatus,
             provider: 'wp_sender',
-            providerStatus: 'sent',
+            providerStatus: finalProviderStatus,
             providerMessageId: wpRes.messageId || `wp_${Date.now()}`,
             senderNumber: wpRes.senderNumber || wpConfig?.senderNumber,
             sessionId: wpRes.sessionId || wpConfig?.sessionId,
@@ -942,14 +947,14 @@ export async function executeWhatsAppJob(
           },
           true,
         )
-        if (configResolved?.sessionStatus === 'disconnected') {
+        if (!wpRes.mocked && configResolved?.sessionStatus === 'disconnected') {
           await store.writeDoc(
             `clinic_whatsapp_configs/${job.clinicId}`,
             { sessionStatus: 'connected', lastConnectedAt: nowIso, updatedAt: nowIso },
             true,
           ).catch(() => null)
         }
-        return { outcome: 'sent', status: 'sent', messageId: wpRes.messageId }
+        return { outcome: 'sent', status: finalStatus, messageId: wpRes.messageId }
       }
 
       // Disconnected / waiting for clinic WA session reconnection -> preserve job, do NOT lose or burn retries!
@@ -1031,8 +1036,8 @@ export async function executeWhatsAppJob(
       return { outcome: 'failed', status: 'failed', reason: wpRes.error }
     }
 
-    // Legacy YCloud / unconfigured WP Sender fallback
-    if (configResolved?.phoneNumberId && configResolved?.connected) {
+    // Legacy YCloud fallback (only when YCLOUD_API_KEY is explicitly configured; never simulate!)
+    if (process.env.YCLOUD_API_KEY && configResolved?.phoneNumberId && configResolved?.connected) {
       const recipientPhone = formatToE164(job.patientPhone)
       if (!recipientPhone) {
         await store.writeDoc(jobPath, { status: 'failed', errorClass: 'permanent', lastError: 'INVALID_PHONE_NUMBER', ...releaseLockFields }, true)
@@ -1041,7 +1046,11 @@ export async function executeWhatsAppJob(
       const dateArabic = formatArabicDate(job.appointmentDate)
       const timeArabic = formatArabicTime(job.appointmentTime)
       try {
-        const fromNumber = configResolved?.displayPhoneNumber || configResolved?.senderNumber || '+201000000000'
+        const fromNumber = configResolved?.displayPhoneNumber || configResolved?.senderNumber || ''
+        if (!fromNumber || fromNumber.replace(/\D/g, '') === '201000000000') {
+          await store.writeDoc(jobPath, { status: 'waiting_for_connection', errorClass: 'not_configured', lastError: 'WP_SENDER_NOT_CONNECTED', ...releaseLockFields }, true)
+          return { outcome: 'waiting_for_connection', status: 'waiting_for_connection', reason: 'WP_SENDER_NOT_CONNECTED' }
+        }
         const res = await sendWhatsAppTemplateMessage({
           from: fromNumber,
           to: recipientPhone,
@@ -1850,6 +1859,7 @@ export async function drainPendingWhatsAppJobs(
           const check = await checkWpSenderSessionHealth(job.clinicId, {
             fetchImpl: options?.fetchImpl,
             persistedStatus: cfg?.sessionStatus,
+            persistedConfig: cfg ? { clinicId: job.clinicId, sessionId: cfg.sessionId, senderNumber: cfg.senderNumber } : null,
           })
           healthy = check.connected
           sessionHealthCache.set(job.clinicId, healthy)

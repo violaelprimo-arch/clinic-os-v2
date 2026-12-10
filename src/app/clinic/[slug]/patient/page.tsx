@@ -496,10 +496,10 @@ export default function PatientDashboardPage() {
               <button
                 type="button"
                 onClick={() => setBookingModalOpen(true)}
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-black text-xs sm:text-sm shadow-md hover:opacity-95 transition-all cursor-pointer flex items-center justify-center gap-2"
+                className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#087BFF] to-[#0D9488] text-white font-black text-sm shadow-lg shadow-[#087BFF]/20 hover:opacity-95 transition-all cursor-pointer flex items-center justify-center gap-2"
               >
-                <Plus className="w-4 h-4" />
-                <span>حجز موعد أو كشف جديد</span>
+                <Plus className="w-5 h-5" />
+                <span>احجز موعدك الآن</span>
               </button>
 
               {/* Clinic Fast Info Card */}
@@ -682,26 +682,26 @@ export default function PatientDashboardPage() {
                 </div>
               </div>
             ) : (
-              <div className="p-6 rounded-3xl bg-white dark:bg-[#081526] border border-sky-100 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="p-6 rounded-3xl bg-gradient-to-br from-[#082544] via-[#0a4e99] to-[#0D9488] text-white shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="flex items-center gap-4 text-center sm:text-right">
-                  <div className="w-12 h-12 rounded-2xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
-                    <Calendar className="w-6 h-6" />
+                  <div className="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-md text-cyan-200 flex items-center justify-center shrink-0">
+                    <Calendar className="w-7 h-7" />
                   </div>
                   <div>
-                    <h3 className="font-black text-slate-900 dark:text-white text-sm sm:text-base">
-                      ليس لديك مواعيد قادمة مسجلة حالياً
+                    <h3 className="font-black text-white text-base sm:text-lg">
+                      أهلاً بك{patientName ? `، ${patientName}` : ''} — احجز موعدك القادم بسهولة
                     </h3>
-                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      يمكنك حجز كشف جديد أو استشارة طبية بنقرة واحدة
+                    <p className="text-xs sm:text-sm text-sky-100/85 mt-0.5">
+                      يمكنك حجز كشف بالعيادة أو تحاليل بالمعمل ومتابعة دورك لحظة بلحظة
                     </p>
                   </div>
                 </div>
                 <button
                   type="button"
                   onClick={() => setBookingModalOpen(true)}
-                  className="w-full sm:w-auto px-5 py-3 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs shadow-md transition-all cursor-pointer flex items-center justify-center gap-2"
+                  className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-white text-[#082544] hover:bg-sky-50 font-black text-sm shadow-lg transition-all cursor-pointer flex items-center justify-center gap-2 shrink-0"
                 >
-                  <Plus className="w-4 h-4" />
+                  <Plus className="w-4 h-4 text-[#087BFF]" />
                   <span>احجز موعدك الآن</span>
                 </button>
               </div>
@@ -713,6 +713,54 @@ export default function PatientDashboardPage() {
               {/* TAB: OVERVIEW */}
               {activeTab === 'overview' && (
                 <div className="space-y-6">
+                  {/* Large Senior-Friendly Quick Action Bento Tiles */}
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <button
+                      type="button"
+                      onClick={() => setBookingModalOpen(true)}
+                      className="p-4 rounded-3xl bg-[#087BFF]/10 hover:bg-[#087BFF]/15 border border-[#087BFF]/25 text-right space-y-2 transition-all cursor-pointer"
+                    >
+                      <div className="w-11 h-11 rounded-2xl bg-[#087BFF] text-white flex items-center justify-center shadow-sm">
+                        <Plus className="w-5 h-5" />
+                      </div>
+                      <span className="block font-black text-sm text-[#082544] dark:text-white">حجز جديد</span>
+                      <span className="block text-[11px] text-muted-foreground">كشف أو تحاليل</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('prescriptions')}
+                      className="p-4 rounded-3xl bg-[#0D9488]/10 hover:bg-[#0D9488]/15 border border-[#0D9488]/25 text-right space-y-2 transition-all cursor-pointer"
+                    >
+                      <div className="w-11 h-11 rounded-2xl bg-[#0D9488] text-white flex items-center justify-center shadow-sm">
+                        <FileText className="w-5 h-5" />
+                      </div>
+                      <span className="block font-black text-sm text-[#082544] dark:text-white">الروشتات والنتائج</span>
+                      <span className="block text-[11px] text-muted-foreground">{prescriptions.length} روشتة مسجلة</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('visits')}
+                      className="p-4 rounded-3xl bg-[#06B6D4]/10 hover:bg-[#06B6D4]/15 border border-[#06B6D4]/25 text-right space-y-2 transition-all cursor-pointer"
+                    >
+                      <div className="w-11 h-11 rounded-2xl bg-[#06B6D4] text-white flex items-center justify-center shadow-sm">
+                        <Stethoscope className="w-5 h-5" />
+                      </div>
+                      <span className="block font-black text-sm text-[#082544] dark:text-white">الزيارات السابقة</span>
+                      <span className="block text-[11px] text-muted-foreground">{completedVisits.length} زيارة مكتملة</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('invoices')}
+                      className="p-4 rounded-3xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800/70 dark:hover:bg-slate-800 border border-border text-right space-y-2 transition-all cursor-pointer"
+                    >
+                      <div className="w-11 h-11 rounded-2xl bg-[#082544] text-white flex items-center justify-center shadow-sm">
+                        <Receipt className="w-5 h-5" />
+                      </div>
+                      <span className="block font-black text-sm text-[#082544] dark:text-white">الفواتير والإشعارات</span>
+                      <span className="block text-[11px] text-muted-foreground">سجل المدفوعات</span>
+                    </button>
+                  </div>
+
                   {/* Two columns: Recent Visits & Recent Prescriptions */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Recent Visit Preview */}
@@ -1566,10 +1614,59 @@ export default function PatientDashboardPage() {
         </div>
 
         {/* Footer */}
-        <footer className="mt-12 pt-6 border-t border-sky-100 dark:border-slate-800/80 text-center text-xs text-slate-400 dark:text-slate-500 font-bold">
+        <footer className="mt-12 pt-6 pb-24 lg:pb-8 border-t border-sky-100 dark:border-slate-800/80 text-center text-xs text-slate-400 dark:text-slate-500 font-bold">
           <p>© 2026 Yalla Clinic — تشغيل وتطوير Yalla CodeX. جميع الحقوق محفوظة.</p>
         </footer>
       </main>
+
+      {/* Mobile Senior-Friendly Bottom Navigation Bar */}
+      <nav
+        aria-label="تنقل بوابة المريض"
+        className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#081526]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 py-1.5 flex items-center justify-around shadow-2xl"
+      >
+        {[
+          { id: 'overview', label: 'الرئيسية', Icon: navTabs[0]?.Icon },
+          { id: 'appointments', label: 'مواعيدي', Icon: navTabs[1]?.Icon },
+        ].map(({ id, label, Icon }) => (
+          <button
+            key={`mob-nav-${id}`}
+            type="button"
+            onClick={() => setActiveTab(id as TabType)}
+            className={`flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer ${
+              activeTab === id ? 'text-[#087BFF] bg-[#087BFF]/10' : 'text-slate-500 dark:text-slate-400'
+            }`}
+          >
+            {Icon && <Icon className="w-5 h-5" />}
+            <span>{label}</span>
+          </button>
+        ))}
+
+        <button
+          type="button"
+          onClick={() => setBookingModalOpen(true)}
+          className="-mt-5 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-[#087BFF] to-[#0D9488] text-white font-black text-xs shadow-lg shadow-[#087BFF]/30 flex items-center gap-1.5 cursor-pointer"
+        >
+          <Plus className="w-4 h-4" />
+          <span>احجز</span>
+        </button>
+
+        {[
+          { id: 'prescriptions', label: 'الروشتات', Icon: navTabs[3]?.Icon },
+          { id: 'medical', label: 'الملف', Icon: navTabs[5]?.Icon },
+        ].map(({ id, label, Icon }) => (
+          <button
+            key={`mob-nav-${id}`}
+            type="button"
+            onClick={() => setActiveTab(id as TabType)}
+            className={`flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer ${
+              activeTab === id ? 'text-[#0D9488] bg-[#0D9488]/10' : 'text-slate-500 dark:text-slate-400'
+            }`}
+          >
+            {Icon && <Icon className="w-5 h-5" />}
+            <span>{label}</span>
+          </button>
+        ))}
+      </nav>
 
       {/* ============================================================ */}
       {/* MODALS */}

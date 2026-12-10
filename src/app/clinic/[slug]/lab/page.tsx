@@ -16,6 +16,12 @@ import {
   UserX,
   ArrowRight,
   Microscope,
+  Users,
+  Activity,
+  Package,
+  ClipboardList,
+  TestTube2,
+  Sparkles,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -23,19 +29,30 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import {
+  getLabDisplayPatientName,
   LAB_STATUS_LABELS,
   type LabOrder,
   type LabTestDefinition,
 } from '@/lib/clinic-erp'
 import { publishClinicQueueSignal } from '@/lib/queueSync'
-import { AnimatedNumber } from '@/components/common/AnimatedNumber'
+import { loadClinicProfile } from '@/lib/clinic-profile-client'
+import {
+  EcgPulseLine,
+  LabDailyBarChart,
+  LabKpiCard,
+  LabWorkflowStepper,
+} from '@/components/clinic/lab/YallaLabMotion'
+import { motion, AnimatePresence } from 'framer-motion'
 
 export default function LabReceptionPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
   const [loading, setLoading] = useState(true)
   const [tests, setTests] = useState<LabTestDefinition[]>([])
   const [orders, setOrders] = useState<LabOrder[]>([])
+  const [clinic, setClinic] = useState<any>(null)
   const [summary, setSummary] = useState<any>({})
+  const [stockAlertsCount, setStockAlertsCount] = useState(0)
+  const [elapsedSec, setElapsedSec] = useState(0)
 
   // Quick Registration State
   const [orderType, setOrderType] = useState<'lab' | 'radiology'>('lab')
@@ -50,10 +67,19 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
   const [radiologyModality, setRadiologyModality] = useState('X-Ray')
   const [paymentStatus, setPaymentStatus] = useState<'paid' | 'unpaid'>('unpaid')
   const [creating, setCreating] = useState(false)
+  const [ordersFilter, setOrdersFilter] = useState<'auto' | 'today' | 'all'>('auto')
+  const [catalogQuery, setCatalogQuery] = useState('')
+  const [assignQueue, setAssignQueue] = useState(true)
+  const [checkedRxItems, setCheckedRxItems] = useState<Record<string, boolean>>({})
 
   const loadData = async () => {
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store' })
+      const [res, invRes, prof] = await Promise.all([
+        fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store' }),
+        fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory`, { cache: 'no-store' }).catch(() => null),
+        loadClinicProfile(slug).catch(() => null),
+      ])
+      if (prof) setClinic(prof)
       const data = await res.json().catch(() => ({}))
       if (res.ok) {
         setTests(data.tests || [])
@@ -61,6 +87,10 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
         setSummary(data.summary || {})
       } else {
         toast.error(data.error || 'تعذر تحميل بيانات استقبال المعمل')
+      }
+      if (invRes && invRes.ok) {
+        const inv = await invRes.json().catch(() => ({}))
+        setStockAlertsCount(Array.isArray(inv.alerts) ? inv.alerts.length : 0)
       }
     } catch {
       toast.error('تعذر الاتصال بالخادم')
@@ -96,6 +126,10 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
     return today ? orders.filter((o) => o.orderDate === today) : orders
   }, [orders, summary?.todayDate])
 
+  const effectiveOrdersTab =
+    ordersFilter === 'auto' ? (todayOrders.length > 0 ? 'today' : 'all') : ordersFilter
+  const displayedOrders = effectiveOrdersTab === 'today' ? todayOrders : orders
+
   const currentInRoom = useMemo(
     () => todayOrders.find((o) => o.status === 'sample_collected') || null,
     [todayOrders],
@@ -116,10 +150,67 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
     [todayOrders],
   )
 
-  const filteredCatalog = useMemo(
-    () => tests.filter((t) => (t.category || 'lab') === orderType && t.isActive !== false),
-    [tests, orderType],
-  )
+  useEffect(() => {
+    if (!currentInRoom) {
+      setElapsedSec(0)
+      return
+    }
+    const startMs = Date.parse(currentInRoom.calledAt || currentInRoom.updatedAt || currentInRoom.createdAt || '')
+    const tick = () => {
+      if (Number.isFinite(startMs)) {
+        setElapsedSec(Math.max(0, Math.floor((Date.now() - startMs) / 1000)))
+      } else {
+        setElapsedSec((s) => s + 1)
+      }
+    }
+    tick()
+    const id = setInterval(tick, 1000)
+    return () => clearInterval(id)
+  }, [currentInRoom?.id, currentInRoom?.calledAt])
+
+  const formatElapsed = (sec: number) => {
+    const m = Math.floor(sec / 60)
+    const s = sec % 60
+    return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
+  }
+
+  const filteredCatalog = useMemo(() => {
+    const q = catalogQuery.trim().toLowerCase()
+    return tests.filter((t) => {
+      if ((t.category || 'lab') !== orderType || t.isActive === false) return false
+      if (!q) return true
+      return (
+        t.name.toLowerCase().includes(q) ||
+        (t.code && t.code.toLowerCase().includes(q)) ||
+        (t.sampleType && t.sampleType.toLowerCase().includes(q))
+      )
+    })
+  }, [tests, orderType, catalogQuery])
+
+  const dailyChartBars = useMemo(() => {
+    const map = new Map<string, { label: string; total: number; completed: number }>()
+    for (const o of orders) {
+      const dateStr = o.orderDate || (o.createdAt ? o.createdAt.slice(0, 10) : '')
+      if (!dateStr) continue
+      const label = dateStr.slice(5)
+      const entry = map.get(dateStr) || { label, total: 0, completed: 0 }
+      entry.total += 1
+      if (o.status === 'approved' || o.status === 'delivered' || o.status === 'ready_for_review') {
+        entry.completed += 1
+      }
+      map.set(dateStr, entry)
+    }
+    const sorted = Array.from(map.entries())
+      .sort(([a], [b]) => a.localeCompare(b))
+      .slice(-7)
+      .map(([, v]) => v)
+    if (sorted.length === 0) {
+      return [{ label: summary?.todayDate?.slice(5) || 'اليوم', total: 0, completed: 0 }]
+    }
+    return sorted
+  }, [orders, summary?.todayDate])
+
+  const workflowOrder = currentInRoom || todayOrders[0] || orders[0] || null
 
   const handleQueueAction = async (
     orderId: string,
@@ -155,8 +246,9 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
     const patientPhone = selectedPatient?.phone || manualPhone.trim()
     if (!patientName) return toast.error('يرجى إدخال اسم المريض أو اختياره')
 
-    const chosenTests = tests
-      .filter((t) => selectedTestIds.includes(t.id))
+    const selectedDefs = tests.filter((t) => selectedTestIds.includes(t.id))
+    const labItems = selectedDefs
+      .filter((t) => (t.category || 'lab') !== 'radiology')
       .map((t) => ({
         testId: t.id,
         testName: t.name,
@@ -164,41 +256,69 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
         price: t.price,
         sampleType: t.sampleType,
       }))
+    const radItems = selectedDefs
+      .filter((t) => t.category === 'radiology')
+      .map((t) => ({
+        testId: t.id,
+        testName: t.name,
+        testCode: t.code,
+        price: t.price,
+        sampleType: t.modality || t.sampleType || 'أشعة',
+      }))
 
-    if (!chosenTests.length && customStudyName.trim()) {
-      chosenTests.push({
+    if (customStudyName.trim()) {
+      const customObj = {
         testId: `custom_${Date.now()}`,
         testName: customStudyName.trim(),
         testCode: orderType === 'radiology' ? radiologyModality.toUpperCase() : 'LAB',
         price: Number(customStudyPrice) || 0,
         sampleType: orderType === 'radiology' ? radiologyModality : 'دم',
-      })
+      }
+      if (orderType === 'radiology') radItems.push(customObj)
+      else labItems.push(customObj)
     }
 
-    if (!chosenTests.length) {
-      return toast.error(orderType === 'radiology' ? 'اختر نوع الأشعة أو اكتب اسم الفحص' : 'اختر تحليلاً واحداً على الأقل أو اكتب اسم التحليل')
+    if (!labItems.length && !radItems.length) {
+      return toast.error('اختر تحليلاً أو فحص أشعة واحداً على الأقل')
     }
 
     setCreating(true)
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'create_order',
-          patientId: selectedPatient?.id,
-          patientName,
-          patientPhone,
-          tests: chosenTests,
-          paymentStatus,
-          orderType,
-          radiologyModality: orderType === 'radiology' ? radiologyModality : undefined,
-        }),
-      })
-      const data = await res.json()
-      if (!res.ok) return toast.error(data.error || 'تعذر تسجيل الطلب')
+      const groups: Array<{ type: 'lab' | 'radiology'; items: typeof labItems }> = []
+      if (labItems.length) groups.push({ type: 'lab', items: labItems })
+      if (radItems.length) groups.push({ type: 'radiology', items: radItems })
+
+      let lastQueueNum: any = ''
+      for (const grp of groups) {
+        const total = grp.items.reduce((s, t) => s + (Number(t.price) || 0), 0)
+        const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'create_order',
+            patientId: selectedPatient?.id,
+            patientName,
+            patientPhone,
+            orderType: grp.type,
+            radiologyModality: grp.type === 'radiology' ? radiologyModality : undefined,
+            tests: grp.items,
+            paymentStatus,
+            paidAmount: paymentStatus === 'paid' ? total : 0,
+            assignLabQueue: assignQueue,
+            idempotencyKey: `lab_portal_${slug}_${grp.type}_${Date.now()}`,
+          }),
+        })
+        const data = await res.json()
+        if (!res.ok) return toast.error(data.error || 'تعذر تسجيل الطلب')
+        if (data.order?.labQueueNumber) lastQueueNum = data.order.labQueueNumber
+      }
+
       publishClinicQueueSignal(slug)
-      toast.success(`تم تسجيل الدور #${data.order?.labQueueNumber || ''} بنجاح`)
+      toast.success(
+        assignQueue && lastQueueNum
+          ? `تم تسجيل الطلب وإصدار دور رقم #${lastQueueNum}`
+          : 'تم تسجيل الطلب بنجاح بدون حجز دور انتظار',
+      )
       setSelectedPatient(null)
       setPatientQuery('')
       setManualName('')
@@ -231,182 +351,240 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
 
   return (
     <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl sm:text-2xl font-black text-foreground flex items-center gap-2">
-            <Microscope className="w-6 h-6 text-teal-600" />
-            <span>لوحة استقبال المعمل والأشعة</span>
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            تنظيم دخول المرضى، نداء الدور على شاشة الانتظار المزدوجة، وتسجيل طلبات التحاليل والأشعة.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <Link href={`/clinic/${slug}/lab/tests`}>
-            <Button variant="outline" size="sm" className="rounded-xl text-xs font-bold gap-1.5 border-teal-500/30 text-teal-700 dark:text-teal-300">
-              <FlaskConical className="w-3.5 h-3.5" />
-              <span>قسم التحاليل</span>
-            </Button>
-          </Link>
-          <Link href={`/clinic/${slug}/lab/radiology`}>
-            <Button variant="outline" size="sm" className="rounded-xl text-xs font-bold gap-1.5 border-cyan-500/30 text-cyan-700 dark:text-cyan-300">
-              <ScanLine className="w-3.5 h-3.5" />
-              <span>قسم الأشعة</span>
-            </Button>
-          </Link>
-        </div>
-      </div>
-
-      {/* KPI Strip */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <div className="yalla-card p-4 border-teal-500/20">
-          <span className="text-[11px] font-bold text-muted-foreground">طلبات اليوم</span>
-          <div className="text-2xl font-black font-mono mt-1"><AnimatedNumber value={summary.todayCount || 0} /></div>
-        </div>
-        <div className="yalla-card p-4 border-amber-500/20">
-          <span className="text-[11px] font-bold text-muted-foreground">في الانتظار</span>
-          <div className="text-2xl font-black font-mono text-amber-600 mt-1"><AnimatedNumber value={waitingQueue.length} /></div>
-        </div>
-        <div className="yalla-card p-4 border-cyan-500/20">
-          <span className="text-[11px] font-bold text-muted-foreground">قيد التنفيذ</span>
-          <div className="text-2xl font-black font-mono text-cyan-600 mt-1"><AnimatedNumber value={inAnalysisQueue.length} /></div>
-        </div>
-        <div className="yalla-card p-4 border-emerald-500/20">
-          <span className="text-[11px] font-bold text-muted-foreground">المحصل اليوم</span>
-          <div className="text-2xl font-black font-mono text-emerald-600 mt-1"><AnimatedNumber value={summary.collectedRevenue || 0} suffix=" ج.م" /></div>
-        </div>
-        <div className="yalla-card p-4 border-rose-500/20 col-span-2 md:col-span-1">
-          <span className="text-[11px] font-bold text-muted-foreground">المستحق</span>
-          <div className="text-2xl font-black font-mono text-rose-600 mt-1"><AnimatedNumber value={summary.dueRevenue || 0} suffix=" ج.م" /></div>
-        </div>
-      </div>
-
-      {/* Live Queue Control Card */}
-      <div className="rounded-3xl border border-teal-500/30 bg-gradient-to-br from-teal-500/10 via-card to-emerald-500/5 p-5 space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Welcome & Quick Shortcuts Header */}
+      <motion.section
+        initial={{ opacity: 0, y: 12 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35 }}
+        className="rounded-3xl bg-white dark:bg-card border border-[#087BFF]/15 p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+      >
+        <div className="flex items-center gap-3.5">
+          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#087BFF] to-[#0D9488] text-white flex items-center justify-center shadow-md shadow-[#087BFF]/25 shrink-0">
+            <Microscope className="w-6 h-6" />
+          </div>
           <div>
-            <h2 className="text-sm font-black text-foreground flex items-center gap-2">
-              <Megaphone className="w-4 h-4 text-teal-600" />
-              <span>التحكم في دور المعمل والأشعة (متصل بشاشة الانتظار)</span>
-            </h2>
-            <p className="text-[11px] text-muted-foreground">
-              نداء المريض هنا يظهر فوراً في قسم المعمل على شاشة الانتظار المزدوجة ويسمح بفتح ملفه في التحاليل أو الأشعة.
+            <div className="flex items-center gap-2 flex-wrap">
+              <h1 className="text-lg sm:text-xl font-black text-[#082544] dark:text-white">
+                لوحة المعمل وإدارة الدور
+              </h1>
+              <span className="inline-flex items-center gap-1.5 text-[10px] font-black px-2.5 py-0.5 rounded-full bg-[#0D9488]/10 text-[#0D9488] border border-[#0D9488]/25">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#0D9488] animate-ping" />
+                متصل لحظياً
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              إدارة دخول المرضى، نداء الشاشة المزدوجة، تتبع مراحل العينات، وإصدار النتائج بتصميم Yalla Lab.
             </p>
           </div>
-          <div className="flex items-center gap-2">
-            {currentInRoom && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={() => handleQueueAction(currentInRoom.id, 'recall')}
-                variant="outline"
-                className="h-9 rounded-xl border-teal-500/40 text-teal-700 dark:text-teal-300 font-bold text-xs gap-1.5 cursor-pointer"
-              >
-                <Megaphone className="w-3.5 h-3.5" />
-                <span>إعادة النداء (#{currentInRoom.labQueueNumber})</span>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Link href={`/clinic/${slug}/lab/orders`}>
+            <Button size="sm" variant="outline" className="rounded-xl text-xs font-bold gap-1.5 border-[#087BFF]/30 text-[#087BFF] hover:bg-[#087BFF]/10 cursor-pointer">
+              <ClipboardList className="w-3.5 h-3.5" />
+              <span>طلبات التحاليل</span>
+            </Button>
+          </Link>
+          <Link href={`/clinic/${slug}/lab/samples`}>
+            <Button size="sm" variant="outline" className="rounded-xl text-xs font-bold gap-1.5 border-[#0D9488]/30 text-[#0D9488] hover:bg-[#0D9488]/10 cursor-pointer">
+              <TestTube2 className="w-3.5 h-3.5" />
+              <span>مراحل العينات</span>
+            </Button>
+          </Link>
+          <Link href={`/clinic/${slug}/lab/tests`}>
+            <Button size="sm" variant="outline" className="rounded-xl text-xs font-bold gap-1.5 cursor-pointer">
+              <FlaskConical className="w-3.5 h-3.5" />
+              <span>النتائج</span>
+            </Button>
+          </Link>
+          {stockAlertsCount > 0 && (
+            <Link href={`/clinic/${slug}/lab/inventory`}>
+              <Button size="sm" variant="outline" className="rounded-xl text-xs font-bold gap-1.5 border-amber-500/40 text-amber-700 bg-amber-500/10 cursor-pointer">
+                <Package className="w-3.5 h-3.5" />
+                <span>تنبيهات المخزون ({stockAlertsCount})</span>
               </Button>
+            </Link>
+          )}
+        </div>
+      </motion.section>
+
+      {/* KPI Cards Strip */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
+        <LabKpiCard label="طلبات اليوم" value={summary.todayCount || 0} icon={ClipboardList} tone="blue" delay={0.02} />
+        <LabKpiCard label="في الانتظار" value={waitingQueue.length} icon={Users} tone="amber" delay={0.06} />
+        <LabKpiCard label="قيد التحليل" value={inAnalysisQueue.length} icon={Microscope} tone="cyan" delay={0.1} />
+        <LabKpiCard label="نتائج جاهزة" value={summary.readyCount || 0} icon={CheckCircle2} tone="teal" delay={0.14} />
+        <LabKpiCard label="تم تسليمها" value={summary.completedCount || 0} icon={Sparkles} tone="emerald" delay={0.18} />
+        <LabKpiCard label="المحصل اليوم" value={summary.collectedRevenue || 0} suffix=" ج.م" icon={Wallet} tone="teal" delay={0.22} />
+      </div>
+
+      {/* Main Split: Active Lab Queue Card + Workflow Stepper */}
+      <div className="grid lg:grid-cols-12 gap-5 items-stretch">
+        {/* Dark Navy Active Queue Hero Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4 }}
+          className="lg:col-span-6 rounded-3xl bg-gradient-to-br from-[#082544] via-[#0B3359] to-[#0D5968] text-white p-5 sm:p-6 shadow-xl relative overflow-hidden flex flex-col justify-between gap-4"
+        >
+          {/* Ambient ECG Pulse Line */}
+          <div className="pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 opacity-40 flex justify-center">
+            <EcgPulseLine className="w-full max-w-md" color="#06B6D4" height={54} />
+          </div>
+
+          <div className="relative z-10 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#06B6D4] animate-pulse" />
+              <h2 className="text-sm font-black">طابور المعمل الحالي</h2>
+            </div>
+            {currentInRoom && (
+              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-white/10 text-cyan-200 border border-white/15">
+                <Clock className="w-3 h-3" />
+                {formatElapsed(elapsedSec)}
+              </span>
             )}
+          </div>
+
+          <div className="relative z-10 grid sm:grid-cols-12 gap-4 items-center">
+            {/* Glowing Current Turn Box */}
+            <div className="sm:col-span-8 rounded-2xl border border-[#06B6D4]/40 bg-white/5 backdrop-blur-xs p-4 text-center shadow-inner">
+              <span className="text-[11px] font-bold text-cyan-200 block">الدور الحالي داخل غرفة المعمل</span>
+              <AnimatePresence mode="wait">
+                <motion.div
+                  key={currentInRoom ? currentInRoom.id : 'idle'}
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.9 }}
+                  transition={{ duration: 0.25 }}
+                  className="mt-1"
+                >
+                  {currentInRoom ? (
+                    <>
+                      <div className="text-3xl sm:text-4xl font-black font-mono tracking-wider text-white drop-shadow-[0_0_16px_rgba(6,182,212,0.7)]">
+                        L-{String(currentInRoom.labQueueNumber || 1).padStart(3, '0')}
+                      </div>
+                      <p className="text-sm font-bold text-cyan-100 mt-1 truncate">
+                        {getLabDisplayPatientName(currentInRoom, clinic?.labPermissions)}
+                        {currentInRoom.patientCode ? ` • #${currentInRoom.patientCode}` : ''}
+                      </p>
+                      <p className="text-[11px] text-slate-300 truncate mt-0.5">
+                        {(currentInRoom.tests || []).map((t) => t.testName).join('، ')}
+                      </p>
+                    </>
+                  ) : (
+                    <div className="py-3 text-sm font-bold text-cyan-100/80">
+                      الغرفة جاهزة لاستدعاء الدور التالي
+                    </div>
+                  )}
+                </motion.div>
+              </AnimatePresence>
+            </div>
+
+            {/* Next Turn Box */}
+            <div className="sm:col-span-4 rounded-2xl border border-white/15 bg-white/5 p-3.5 text-center">
+              <span className="text-[10px] font-bold text-slate-300 block">التالي</span>
+              <div className="text-xl font-black font-mono text-[#06B6D4] mt-1">
+                {waitingQueue[0] ? `L-${String(waitingQueue[0].labQueueNumber || 1).padStart(3, '0')}` : '—'}
+              </div>
+              <p className="text-[10px] text-slate-300 truncate mt-0.5">
+                {waitingQueue[0] ? getLabDisplayPatientName(waitingQueue[0], clinic?.labPermissions) : 'لا يوجد منتظرون'}
+              </p>
+            </div>
+          </div>
+
+          {/* Primary Queue Action Buttons */}
+          <div className="relative z-10 flex flex-wrap items-center gap-2 pt-1">
             <Button
               type="button"
               size="sm"
               disabled={!waitingQueue.length}
               onClick={() => waitingQueue[0] && handleQueueAction(waitingQueue[0].id, 'call')}
-              className="h-9 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs gap-1.5 cursor-pointer"
+              className="flex-1 min-w-[130px] h-10 rounded-xl bg-gradient-to-l from-[#087BFF] to-[#06B6D4] hover:opacity-95 text-white font-black text-xs gap-1.5 shadow-lg shadow-[#087BFF]/30 cursor-pointer"
             >
-              <SkipForward className="w-3.5 h-3.5" />
+              <SkipForward className="w-4 h-4" />
               <span>{waitingQueue.length ? `استدعاء التالي (#${waitingQueue[0].labQueueNumber})` : 'لا يوجد منتظرون'}</span>
             </Button>
-          </div>
-        </div>
-
-        <div className="grid md:grid-cols-2 gap-4">
-          {/* Current Patient In Room */}
-          <div className="rounded-2xl border border-teal-500/30 bg-card p-4 flex flex-col justify-between gap-3">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="text-[11px] font-bold text-teal-600">الدور الحالي داخل غرفة المعمل / الأشعة</span>
-                {currentInRoom && (
-                  <Badge className="bg-teal-500/15 text-teal-700 dark:text-teal-300 border-0 text-[10px]">
-                    {currentInRoom.orderType === 'radiology' ? 'أشعة' : 'تحاليل'}
-                  </Badge>
-                )}
-              </div>
-              <div className="text-2xl font-black font-mono text-teal-700 dark:text-teal-300 mt-1">
-                {currentInRoom ? `#${currentInRoom.labQueueNumber} • ${currentInRoom.patientName}` : 'الغرفة متاحة لاستدعاء المريض التالي'}
-              </div>
-              {currentInRoom && (
-                <div className="text-xs text-muted-foreground mt-1">
-                  {(currentInRoom.tests || []).map((t) => t.testName).join('، ')}
-                  {currentInRoom.patientCode ? ` • كود المريض: ${currentInRoom.patientCode}` : ''}
-                </div>
-              )}
-            </div>
-
             {currentInRoom && (
-              <div className="flex flex-wrap items-center gap-2 pt-2 border-t border-border">
+              <>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => handleQueueAction(currentInRoom.id, 'recall')}
+                  className="h-10 rounded-xl bg-[#0D9488] hover:bg-[#0D9488]/90 text-white font-bold text-xs gap-1.5 cursor-pointer"
+                >
+                  <Megaphone className="w-3.5 h-3.5" />
+                  <span>إعادة النداء</span>
+                </Button>
                 <Button
                   type="button"
                   size="sm"
                   onClick={() => handleQueueAction(currentInRoom.id, 'complete_sample')}
-                  className="h-8 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold gap-1 cursor-pointer"
+                  className="h-10 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs gap-1.5 cursor-pointer"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>إتمام السحب / الفحص</span>
+                  <span>إتمام السحب</span>
                 </Button>
                 <Link
                   href={`/clinic/${slug}/lab/${currentInRoom.orderType === 'radiology' ? 'radiology' : 'tests'}?orderId=${currentInRoom.id}`}
                 >
-                  <Button type="button" size="sm" variant="outline" className="h-8 rounded-xl text-xs font-bold gap-1 border-teal-500/40 text-teal-700 cursor-pointer">
-                    <span>فتح التقرير</span>
+                  <Button type="button" size="sm" variant="outline" className="h-10 rounded-xl border-white/25 bg-transparent text-white hover:bg-white/10 text-xs font-bold gap-1 cursor-pointer">
+                    <span>التقرير</span>
                     <ArrowRight className="w-3.5 h-3.5" />
                   </Button>
                 </Link>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleQueueAction(currentInRoom.id, 'skip')}
-                  className="h-8 rounded-xl text-xs font-bold border-amber-500/40 text-amber-700 cursor-pointer"
-                >
-                  تخطي
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => handleQueueAction(currentInRoom.id, 'no_show')}
-                  className="h-8 rounded-xl text-xs font-bold border-rose-500/40 text-rose-700 cursor-pointer"
-                >
-                  <UserX className="w-3.5 h-3.5 ml-1" />
-                  لم يحضر
-                </Button>
-              </div>
+              </>
             )}
           </div>
+        </motion.div>
 
-          {/* Waiting List */}
-          <div className="rounded-2xl border border-border bg-card p-4 space-y-2.5">
-            <div className="flex items-center justify-between text-xs font-black">
-              <span className="flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-amber-600" />
-                القادمون في طابور المعمل والأشعة
-              </span>
-              <Badge variant="outline" className="font-mono text-[10px]">{waitingQueue.length} بالانتظار</Badge>
+        {/* Workflow Stepper + Waiting Queue Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.4, delay: 0.08 }}
+          className="lg:col-span-6 rounded-3xl bg-white dark:bg-card border border-border p-5 shadow-xs flex flex-col justify-between gap-4"
+        >
+          <div className="space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-black text-[#082544] dark:text-white flex items-center gap-2">
+                <Activity className="w-4 h-4 text-[#087BFF]" />
+                <span>سير العمل للطلب الحالي</span>
+              </h3>
+              {workflowOrder && (
+                <span className="text-[11px] font-mono font-bold text-muted-foreground">
+                  {workflowOrder.orderNumber} • {getLabDisplayPatientName(workflowOrder, clinic?.labPermissions)}
+                </span>
+              )}
+            </div>
+            <LabWorkflowStepper
+              status={workflowOrder?.status}
+              history={workflowOrder?.transitionHistory}
+            />
+          </div>
+
+          {/* Waiting Queue List */}
+          <div className="border-t border-border pt-3 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-black text-foreground">القادمون في طابور المعمل</span>
+              <Badge variant="outline" className="text-[10px] font-bold">
+                {waitingQueue.length} بالانتظار
+              </Badge>
             </div>
             {waitingQueue.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-4 text-center">لا يوجد مرضى في الانتظار حالياً.</p>
+              <p className="text-xs text-muted-foreground py-3 text-center">لا يوجد مرضى في الانتظار حالياً.</p>
             ) : (
-              <div className="space-y-1.5 max-h-44 overflow-y-auto">
+              <div className="space-y-1.5 max-h-36 overflow-y-auto">
                 {waitingQueue.map((ord) => (
-                  <div key={ord.id} className="flex items-center justify-between gap-2 text-xs py-1.5 px-2 rounded-xl bg-muted/40 border border-border/60">
+                  <div
+                    key={ord.id}
+                    className="flex items-center justify-between gap-2 rounded-xl border border-border bg-[#F1F7FC]/60 dark:bg-muted/30 px-3 py-2 text-xs"
+                  >
                     <div className="min-w-0">
                       <span className="font-bold truncate block">
-                        <span className="font-mono text-teal-700 dark:text-teal-300 ml-1">#{ord.labQueueNumber}</span>
-                        {ord.patientName}
+                        <span className="font-mono text-[#087BFF] ml-1.5">#{ord.labQueueNumber}</span>
+                        {getLabDisplayPatientName(ord, clinic?.labPermissions)}
                       </span>
                       <span className="text-[10px] text-muted-foreground truncate block">
-                        {ord.orderType === 'radiology' ? 'أشعة: ' : 'تحاليل: '}
                         {(ord.tests || []).map((t) => t.testName).join('، ')}
                       </span>
                     </div>
@@ -424,18 +602,17 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                         type="button"
                         size="sm"
                         onClick={() => handleQueueAction(ord.id, 'call')}
-                        className="h-7 px-2.5 text-[11px] font-bold rounded-lg bg-teal-600 hover:bg-teal-700 text-white cursor-pointer"
+                        className="h-7 px-2.5 text-[11px] font-bold rounded-lg bg-[#087BFF] hover:bg-[#087BFF]/90 text-white cursor-pointer"
                       >
-                        دخول ونداء
+                        نداء
                       </Button>
                     </div>
                   </div>
                 ))}
               </div>
             )}
-
             {skippedQueue.length > 0 && (
-              <div className="pt-2 border-t border-border/70 flex flex-wrap gap-1.5">
+              <div className="pt-1 flex flex-wrap gap-1.5">
                 {skippedQueue.map((ord) => (
                   <button
                     key={ord.id}
@@ -444,38 +621,150 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                     className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-lg bg-amber-500/10 text-amber-700 border border-amber-500/25 hover:bg-amber-500/20 cursor-pointer"
                   >
                     <RotateCcw className="w-3 h-3" />
-                    <span>إعادة #{ord.labQueueNumber} {ord.patientName}</span>
+                    <span>إعادة #{ord.labQueueNumber} {getLabDisplayPatientName(ord, clinic?.labPermissions)}</span>
                   </button>
                 ))}
               </div>
             )}
           </div>
-        </div>
+        </motion.div>
       </div>
 
-      {/* Registration Form + Today Orders */}
+      {/* Analytics Chart + Quick Order Registration */}
       <div className="grid lg:grid-cols-12 gap-6 items-start">
-        <form onSubmit={handleCreateOrder} className="lg:col-span-5 yalla-card p-5 space-y-4">
+        {/* Daily Performance Chart + Latest Orders Table */}
+        <div className="lg:col-span-7 space-y-5">
+          <div className="rounded-3xl bg-white dark:bg-card border border-border p-5 shadow-xs space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-black text-[#082544] dark:text-white">الأداء اليومي للتحاليل والطلبات</h3>
+              <span className="text-[11px] font-bold text-muted-foreground">آخر 7 أيام مسجلة</span>
+            </div>
+            <LabDailyBarChart bars={dailyChartBars} />
+          </div>
+
+          <div className="rounded-3xl bg-white dark:bg-card border border-border p-5 shadow-xs space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-black text-[#082544] dark:text-white">
+                  {effectiveOrdersTab === 'today' ? `طلبات اليوم (${todayOrders.length})` : `كل الطلبات (${orders.length})`}
+                </h3>
+                <div className="flex items-center gap-1 bg-muted p-0.5 rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => setOrdersFilter('today')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      effectiveOrdersTab === 'today'
+                        ? 'bg-[#087BFF] text-white shadow-2xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    اليوم ({todayOrders.length})
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setOrdersFilter('all')}
+                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      effectiveOrdersTab === 'all'
+                        ? 'bg-[#087BFF] text-white shadow-2xs'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    الكل ({orders.length})
+                  </button>
+                </div>
+              </div>
+              <Link href={`/clinic/${slug}/lab/orders`} className="text-xs font-bold text-[#087BFF] hover:underline">
+                عرض كل الطلبات ←
+              </Link>
+            </div>
+
+            {loading ? (
+              <p className="text-xs text-muted-foreground py-8 text-center">جاري التحميل...</p>
+            ) : displayedOrders.length === 0 ? (
+              <p className="text-xs text-muted-foreground py-8 text-center">لا توجد طلبات مسجلة بعد.</p>
+            ) : (
+              <div className="space-y-2 max-h-[420px] overflow-y-auto">
+                <AnimatePresence mode="popLayout">
+                  {displayedOrders.slice(0, 12).map((ord) => (
+                    <motion.div
+                      layout
+                      initial={{ opacity: 0, y: 6 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.96 }}
+                      key={ord.id}
+                      className="p-3 rounded-2xl border border-border bg-[#F1F7FC]/40 dark:bg-muted/20 hover:border-[#087BFF]/40 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-mono font-black text-[#087BFF] text-xs">
+                            #{ord.labQueueNumber || '-'}
+                          </span>
+                          <span className="font-bold text-xs text-foreground">{getLabDisplayPatientName(ord, clinic?.labPermissions)}</span>
+                          <Badge variant="outline" className="text-[10px]">
+                            {ord.orderType === 'radiology' ? `أشعة ${ord.radiologyModality || ''}` : 'تحاليل'}
+                          </Badge>
+                          <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 text-[10px]">
+                            {LAB_STATUS_LABELS[ord.status] || ord.status}
+                          </Badge>
+                          {effectiveOrdersTab === 'all' && ord.orderDate && (
+                            <span className="text-[10px] font-mono text-muted-foreground">{ord.orderDate}</span>
+                          )}
+                        </div>
+                        <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                          {(ord.tests || []).map((t) => t.testName).join('، ')} • الإجمالي: {ord.totalPrice} ج.م
+                          {ord.dueAmount > 0 ? ` (متبقي ${ord.dueAmount} ج.م)` : ' (مدفوع)'}
+                        </p>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        {ord.dueAmount > 0 && (
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => handleCollectPayment(ord)}
+                            className="h-8 text-[11px] font-bold rounded-xl border-emerald-500/40 text-emerald-700 gap-1 cursor-pointer"
+                          >
+                            <Wallet className="w-3 h-3" />
+                            <span>تحصيل</span>
+                          </Button>
+                        )}
+                        <Link href={`/clinic/${slug}/lab/${ord.orderType === 'radiology' ? 'radiology' : 'tests'}?orderId=${ord.id}`}>
+                          <Button type="button" size="sm" className="h-8 text-[11px] font-bold rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white cursor-pointer">
+                            {ord.orderType === 'radiology' ? 'تقرير الأشعة' : 'نتائج التحليل'}
+                          </Button>
+                        </Link>
+                      </div>
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* New Order Registration Card */}
+        <form onSubmit={handleCreateOrder} className="lg:col-span-5 rounded-3xl bg-white dark:bg-card border border-border p-5 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-black flex items-center gap-2">
-              <Plus className="w-4 h-4 text-teal-600" />
+            <h3 className="text-sm font-black text-[#082544] dark:text-white flex items-center gap-2">
+              <Plus className="w-4 h-4 text-[#087BFF]" />
               <span>حجز دور جديد (تحليل / أشعة)</span>
             </h3>
-            <div className="inline-flex rounded-xl bg-muted p-1">
+            <div className="flex items-center gap-1 bg-muted p-1 rounded-xl">
               <button
                 type="button"
-                onClick={() => { setOrderType('lab'); setSelectedTestIds([]) }}
+                onClick={() => setOrderType('lab')}
                 className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                  orderType === 'lab' ? 'bg-teal-600 text-white' : 'text-muted-foreground'
+                  orderType === 'lab' ? 'bg-[#087BFF] text-white' : 'text-muted-foreground'
                 }`}
               >
                 تحاليل
               </button>
               <button
                 type="button"
-                onClick={() => { setOrderType('radiology'); setSelectedTestIds([]) }}
+                onClick={() => setOrderType('radiology')}
                 className={`px-3 py-1 rounded-lg text-xs font-bold transition cursor-pointer ${
-                  orderType === 'radiology' ? 'bg-cyan-600 text-white' : 'text-muted-foreground'
+                  orderType === 'radiology' ? 'bg-[#0D9488] text-white' : 'text-muted-foreground'
                 }`}
               >
                 أشعة
@@ -483,44 +772,93 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
             </div>
           </div>
 
-          {/* Patient Search */}
-          <div className="space-y-1.5">
-            <Label className="text-xs font-bold">بحث عن مريض (بالاسم / الهاتف / الكود / الباركود)</Label>
+          <div className="space-y-1.5 relative">
+            <Label className="text-[11px] font-bold">بحث عن مريض (بالاسم / الهاتف / الكود / QR)</Label>
             <div className="relative">
-              <Search className="w-4 h-4 text-muted-foreground absolute right-3 top-3" />
+              <Search className="w-4 h-4 text-muted-foreground absolute right-3 top-2.5" />
               <Input
                 value={patientQuery}
-                onChange={(e) => setPatientQuery(e.target.value)}
-                placeholder="ابحث أو اقرأ باركود المريض..."
-                className="pr-9 h-10 text-xs"
+                onChange={(e) => {
+                  setPatientQuery(e.target.value)
+                  if (selectedPatient) setSelectedPatient(null)
+                }}
+                placeholder="ابحث أو امسح QR كود المريض..."
+                className="pr-9 h-9 text-xs"
               />
             </div>
             {patientMatches.length > 0 && !selectedPatient && (
-              <div className="border border-border rounded-xl divide-y divide-border max-h-36 overflow-y-auto bg-background">
+              <div className="absolute z-20 inset-x-0 top-16 bg-card border border-border rounded-xl shadow-xl max-h-44 overflow-y-auto divide-y divide-border">
                 {patientMatches.map((p, idx) => (
                   <button
                     key={p.id || idx}
                     type="button"
-                    onClick={() => { setSelectedPatient(p); setPatientQuery(p.name); setPatientMatches([]) }}
-                    className="w-full text-right px-3 py-2 text-xs hover:bg-muted/60 flex items-center justify-between cursor-pointer"
+                    onClick={() => {
+                      setSelectedPatient(p)
+                      setPatientQuery(p.name)
+                      setPatientMatches([])
+                    }}
+                    className="w-full text-right px-3 py-2 text-xs hover:bg-muted flex items-center justify-between cursor-pointer"
                   >
                     <span className="font-bold">{p.name}</span>
-                    <span className="font-mono text-[10px] text-muted-foreground">{p.patientCode || p.phone}</span>
+                    <span className="text-[11px] text-muted-foreground font-mono">
+                      {p.patientCode ? `#${p.patientCode} • ` : ''}
+                      {p.phone}
+                    </span>
                   </button>
                 ))}
               </div>
             )}
-            {selectedPatient && (
-              <div className="flex items-center justify-between px-3 py-2 rounded-xl bg-teal-500/10 border border-teal-500/25 text-xs">
-                <span className="font-bold text-teal-800 dark:text-teal-200">
-                  {selectedPatient.name} {selectedPatient.patientCode ? `(${selectedPatient.patientCode})` : ''}
-                </span>
-                <button type="button" onClick={() => setSelectedPatient(null)} className="text-rose-600 text-[11px] font-bold cursor-pointer">
-                  تغيير
-                </button>
-              </div>
-            )}
           </div>
+
+          {selectedPatient && (() => {
+            const rxOrdersForPatient = orders.filter(
+              (o) =>
+                Boolean(o.prescriptionId) &&
+                ((selectedPatient.patientCode && o.patientCode === selectedPatient.patientCode) ||
+                  (selectedPatient.id && o.patientId === selectedPatient.id) ||
+                  (selectedPatient.phone && o.patientPhone === selectedPatient.phone)),
+            )
+            if (!rxOrdersForPatient.length) return null
+            return (
+              <div className="rounded-2xl border border-[#087BFF]/30 bg-[#087BFF]/5 p-3 space-y-2">
+                <div className="flex items-center justify-between">
+                  <span className="text-[11px] font-black text-[#087BFF]">
+                    طلبات الدكتور من الروشتة للمريض ({rxOrdersForPatient.length})
+                  </span>
+                  <span className="text-[10px] text-muted-foreground">حدد ما سيتم تنفيذه الآن</span>
+                </div>
+                <div className="space-y-1.5 max-h-36 overflow-y-auto">
+                  {rxOrdersForPatient.map((rxOrd) => (
+                    <div key={rxOrd.id} className="rounded-xl bg-background border border-border p-2 space-y-1 text-xs">
+                      <div className="flex items-center justify-between text-[10px] text-muted-foreground font-mono">
+                        <span>{rxOrd.orderNumber} • {rxOrd.orderDate}</span>
+                        <span>{LAB_STATUS_LABELS[rxOrd.status] || rxOrd.status}</span>
+                      </div>
+                      {(rxOrd.tests || []).map((t, ti) => {
+                        const key = `${rxOrd.id}:${ti}`
+                        const isDone = checkedRxItems[key] ?? (rxOrd.status === 'approved' || rxOrd.status === 'delivered')
+                        return (
+                          <div key={key} className="flex items-center justify-between gap-2">
+                            <label className="flex items-center gap-1.5 cursor-pointer font-bold text-[11px]">
+                              <input
+                                type="checkbox"
+                                checked={isDone}
+                                onChange={(e) =>
+                                  setCheckedRxItems((prev) => ({ ...prev, [key]: e.target.checked }))
+                                }
+                              />
+                              <span className={isDone ? 'line-through text-muted-foreground' : ''}>{t.testName}</span>
+                            </label>
+                            <span className="text-[10px] font-mono text-[#0D9488]">{t.price} ج.م</span>
+                          </div>
+                        )
+                      })}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )
+          })()}
 
           {!selectedPatient && (
             <div className="grid grid-cols-2 gap-2">
@@ -554,33 +892,49 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
             </div>
           )}
 
-          {/* Registered Catalog Tests */}
-          {filteredCatalog.length > 0 && (
+          {/* Registered Catalog Tests + Search */}
+          {tests.some((t) => (t.category || 'lab') === orderType && t.isActive !== false) && (
             <div className="space-y-1.5">
-              <Label className="text-[11px] font-bold">
-                {orderType === 'radiology' ? 'اختر من قائمة الأشعة المسجلة' : 'اختر من قائمة التحاليل المسجلة'}
-              </Label>
+              <div className="flex items-center justify-between gap-2">
+                <Label className="text-[11px] font-bold">
+                  {orderType === 'radiology' ? 'اختر من قائمة الأشعة المسجلة' : 'اختر من قائمة التحاليل المسجلة'}
+                </Label>
+                <span className="text-[10px] text-muted-foreground font-mono">({filteredCatalog.length})</span>
+              </div>
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-2.5" />
+                <Input
+                  value={catalogQuery}
+                  onChange={(e) => setCatalogQuery(e.target.value)}
+                  placeholder={orderType === 'radiology' ? 'ابحث في الأشعة المسجلة...' : 'ابحث في التحاليل المسجلة...'}
+                  className="h-8 pr-8 text-[11px]"
+                />
+              </div>
               <div className="grid grid-cols-1 gap-1.5 max-h-36 overflow-y-auto">
-                {filteredCatalog.map((t) => {
-                  const active = selectedTestIds.includes(t.id)
-                  return (
-                    <button
-                      key={t.id}
-                      type="button"
-                      onClick={() =>
-                        setSelectedTestIds((prev) =>
-                          prev.includes(t.id) ? prev.filter((id) => id !== t.id) : [...prev, t.id],
-                        )
-                      }
-                      className={`px-3 py-2 rounded-xl border text-xs flex items-center justify-between transition cursor-pointer ${
-                        active ? 'border-teal-500 bg-teal-500/10 font-bold' : 'border-border hover:bg-muted/50'
-                      }`}
-                    >
-                      <span>{t.name}</span>
-                      <span className="font-mono text-teal-700 dark:text-teal-300">{t.price} ج.م</span>
-                    </button>
-                  )
-                })}
+                {filteredCatalog.length === 0 ? (
+                  <p className="text-[11px] text-muted-foreground text-center py-3">لا توجد نتائج مطابقة للبحث.</p>
+                ) : (
+                  filteredCatalog.map((t) => {
+                    const active = selectedTestIds.includes(t.id)
+                    return (
+                      <button
+                        key={t.id}
+                        type="button"
+                        onClick={() =>
+                          setSelectedTestIds((prev) =>
+                            prev.includes(t.id) ? prev.filter((id) => id !== t.id) : [...prev, t.id],
+                          )
+                        }
+                        className={`px-3 py-2 rounded-xl border text-xs flex items-center justify-between transition cursor-pointer ${
+                          active ? 'border-[#087BFF] bg-[#087BFF]/10 font-bold shadow-xs' : 'border-border hover:bg-muted/50'
+                        }`}
+                      >
+                        <span>{t.name}</span>
+                        <span className="font-mono text-[#0D9488]">{t.price} ج.م</span>
+                      </button>
+                    )
+                  })
+                )}
               </div>
             </div>
           )}
@@ -609,8 +963,24 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-1">
-            <div className="flex items-center gap-2 text-xs">
+          {selectedTestIds.length > 0 && (
+            <div className="rounded-xl bg-[#F1F7FC] dark:bg-muted/40 border border-[#087BFF]/25 px-3 py-2 flex items-center justify-between text-[11px]">
+              <span className="font-bold text-[#082544] dark:text-white">
+                المختار للحجز سوياً: {tests.filter((t) => selectedTestIds.includes(t.id) && (t.category || 'lab') !== 'radiology').length} تحاليل +{' '}
+                {tests.filter((t) => selectedTestIds.includes(t.id) && t.category === 'radiology').length} أشعة
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedTestIds([])}
+                className="text-rose-600 font-bold hover:underline cursor-pointer"
+              >
+                مسح الكل
+              </button>
+            </div>
+          )}
+
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex flex-wrap items-center gap-3 text-xs">
               <label className="flex items-center gap-1.5 cursor-pointer font-bold">
                 <input type="radio" checked={paymentStatus === 'paid'} onChange={() => setPaymentStatus('paid')} />
                 <span>مدفوع</span>
@@ -619,71 +989,16 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                 <input type="radio" checked={paymentStatus === 'unpaid'} onChange={() => setPaymentStatus('unpaid')} />
                 <span>آجل / عند الاستلام</span>
               </label>
+              <label className="flex items-center gap-1.5 cursor-pointer font-bold text-[#087BFF]">
+                <input type="checkbox" checked={assignQueue} onChange={(e) => setAssignQueue(e.target.checked)} />
+                <span>إصدار دور انتظار</span>
+              </label>
             </div>
-            <Button type="submit" disabled={creating} className="rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-xs font-bold px-5 cursor-pointer">
-              {creating ? 'جاري التسجيل...' : 'حجز وإصدار دور'}
+            <Button type="submit" disabled={creating} className="rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white text-xs font-bold px-5 cursor-pointer shadow-sm">
+              {creating ? 'جاري التسجيل...' : assignQueue ? 'حجز وإصدار دور' : 'حفظ الطلب بدون دور'}
             </Button>
           </div>
         </form>
-
-        {/* Today's Orders List */}
-        <div className="lg:col-span-7 yalla-card p-5 space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="text-sm font-black">طلبات اليوم ({todayOrders.length})</h3>
-            <span className="text-[11px] text-muted-foreground">اضغط فتح لكتابة التقرير أو الطباعة</span>
-          </div>
-
-          {loading ? (
-            <p className="text-xs text-muted-foreground py-8 text-center">جاري التحميل...</p>
-          ) : todayOrders.length === 0 ? (
-            <p className="text-xs text-muted-foreground py-8 text-center">لا توجد طلبات مسجلة اليوم بعد.</p>
-          ) : (
-            <div className="space-y-2 max-h-[540px] overflow-y-auto">
-              {todayOrders.map((ord) => (
-                <div key={ord.id} className="p-3 rounded-2xl border border-border bg-muted/20 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
-                      <span className="font-mono font-black text-teal-700 dark:text-teal-300 text-sm">
-                        #{ord.labQueueNumber || '-'}
-                      </span>
-                      <span className="font-bold text-xs text-foreground">{ord.patientName}</span>
-                      <Badge variant="outline" className="text-[10px]">
-                        {ord.orderType === 'radiology' ? `أشعة ${ord.radiologyModality || ''}` : 'تحاليل'}
-                      </Badge>
-                      <Badge variant="secondary" className="text-[10px]">
-                        {LAB_STATUS_LABELS[ord.status] || ord.status}
-                      </Badge>
-                    </div>
-                    <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
-                      {(ord.tests || []).map((t) => t.testName).join('، ')} • الإجمالي: {ord.totalPrice} ج.م
-                      {ord.dueAmount > 0 ? ` (متبقي ${ord.dueAmount} ج.م)` : ' (مدفوع)'}
-                    </p>
-                  </div>
-
-                  <div className="flex items-center gap-1.5 shrink-0">
-                    {ord.dueAmount > 0 && (
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => handleCollectPayment(ord)}
-                        className="h-8 text-[11px] font-bold rounded-xl border-emerald-500/40 text-emerald-700 gap-1 cursor-pointer"
-                      >
-                        <Wallet className="w-3 h-3" />
-                        <span>تحصيل</span>
-                      </Button>
-                    )}
-                    <Link href={`/clinic/${slug}/lab/${ord.orderType === 'radiology' ? 'radiology' : 'tests'}?orderId=${ord.id}`}>
-                      <Button type="button" size="sm" className="h-8 text-[11px] font-bold rounded-xl bg-teal-600 hover:bg-teal-700 text-white cursor-pointer">
-                        {ord.orderType === 'radiology' ? 'تقرير الأشعة' : 'نتائج التحليل'}
-                      </Button>
-                    </Link>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
       </div>
     </div>
   )

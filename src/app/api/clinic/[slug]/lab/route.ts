@@ -6,6 +6,7 @@ import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { matchesBranchFilter } from '@/lib/financial-reporting'
 import {
   createDocument,
+  deleteDocument,
   FirestoreQuotaError,
   queryAllDocumentsByField,
   queryDocumentsByField,
@@ -13,6 +14,7 @@ import {
   writeDocument,
 } from '@/lib/server/firebase-rest'
 import {
+  normalizeLabPermissions,
   normalizePatientPrivacySettings,
   redactPatientForStaff,
   type LabOrder,
@@ -81,18 +83,19 @@ export async function GET(
         : requestedBranchId
 
     const privacy = normalizePatientPrivacySettings(staff.clinic?.patientPrivacy)
+    const labPerms = normalizeLabPermissions(staff.clinic?.labPermissions)
     const filteredOrders = (orders as unknown as LabOrder[]).filter((o) =>
       enforcedBranchId ? matchesBranchFilter(o.branchId, enforcedBranchId) : true,
     )
     const allowedOrderIds = new Set(filteredOrders.map((o) => o.id))
 
     const safeOrders = filteredOrders
-      .map((o) => redactPatientForStaff(o, staff.user.role, privacy))
+      .map((o) => redactPatientForStaff(o, staff.user.role, privacy, labPerms))
       .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
 
     const safeResults = results
       .filter((r: any) => !enforcedBranchId || allowedOrderIds.has(String(r.orderId || '')))
-      .map((r: any) => redactPatientForStaff(r, staff.user.role, privacy))
+      .map((r: any) => redactPatientForStaff(r, staff.user.role, privacy, labPerms))
 
     const today = getCairoTimestampParts().dateYmd
     const todayOrders = safeOrders.filter((o) => o.orderDate === today)
@@ -108,6 +111,7 @@ export async function GET(
         : safeOrders
 
     const summary = {
+      todayDate: today,
       todayCount: todayOrders.length,
       waitingCount: todayOrders.filter((o) => o.status === 'requested' || o.status === 'awaiting_sample').length,
       inProgressCount: todayOrders.filter((o) => o.status === 'sample_collected' || o.status === 'in_analysis').length,
@@ -201,6 +205,64 @@ export async function POST(
       }
       const id = await createDocument('clinic_lab_tests', { ...payload, createdAt: nowIso })
       return NextResponse.json({ success: true, id }, { headers: noStore })
+    }
+
+    if (action === 'bulk_upsert_tests') {
+      const incoming = Array.isArray(body.tests) ? body.tests : []
+      if (!incoming.length) {
+        return NextResponse.json({ error: 'قائمة التحاليل المطلوب إضافتها فارغة' }, { status: 400, headers: noStore })
+      }
+      const existingTests = await queryAllDocumentsByField('clinic_lab_tests', 'clinicId', staff.clinicId)
+      const existingByCode = new Map<string, any>()
+      const existingByName = new Set<string>()
+      for (const t of existingTests) {
+        if (t.code) existingByCode.set(String(t.code).trim().toUpperCase(), t)
+        if (t.name) existingByName.add(String(t.name).trim().toLowerCase())
+      }
+
+      let addedCount = 0
+      let skippedCount = 0
+      for (const item of incoming.slice(0, 100)) {
+        const name = String(item?.name || '').trim()
+        if (!name) continue
+        const code = String(item?.code || `T-${Date.now().toString().slice(-4)}`).trim()
+        if (existingByCode.has(code.toUpperCase()) || existingByName.has(name.toLowerCase())) {
+          skippedCount += 1
+          continue
+        }
+        const payload = {
+          clinicId: staff.clinicId,
+          name,
+          code,
+          category: item?.category === 'radiology' ? 'radiology' : 'lab',
+          modality: String(item?.modality || '').trim(),
+          sampleType: String(item?.sampleType || (item?.category === 'radiology' ? 'أشعة' : 'دم')).trim(),
+          price: Math.max(0, Number(item?.price || 0)),
+          expectedDuration: String(item?.expectedDuration || '24 ساعة').trim(),
+          prepInstructions: String(item?.prepInstructions || '').trim(),
+          requiresFasting: Boolean(item?.requiresFasting),
+          supplies: Array.isArray(item?.supplies) ? item.supplies : [],
+          isActive: true,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        }
+        await createDocument('clinic_lab_tests', payload)
+        existingByCode.set(code.toUpperCase(), payload)
+        existingByName.add(name.toLowerCase())
+        addedCount += 1
+      }
+      return NextResponse.json({ success: true, addedCount, skippedCount }, { headers: noStore })
+    }
+
+    if (action === 'delete_test') {
+      const testId = String(body.testId || '').trim()
+      if (!testId) return NextResponse.json({ error: 'معرف التحليل مطلوب' }, { status: 400, headers: noStore })
+      const existingTest = await readDocument(`clinic_lab_tests/${testId}`)
+      if (!existingTest || existingTest.clinicId !== staff.clinicId) {
+        return NextResponse.json({ error: 'التحليل غير موجود' }, { status: 404, headers: noStore })
+      }
+      await deleteDocument(`clinic_lab_tests/${testId}`)
+      return NextResponse.json({ success: true }, { headers: noStore })
     }
 
     if (action === 'create_order') {

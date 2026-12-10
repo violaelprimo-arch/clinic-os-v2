@@ -11,8 +11,9 @@ import { Badge } from '@/components/ui/badge'
 import {
   Search, UserPlus, Phone, Calendar, Clock, MessageCircle,
   FileText, ChevronLeft, ChevronRight, Filter, User, Plus,
-  FileSignature, ArrowUpDown, MoreVertical, X, Trash2, FileSpreadsheet, Printer, MapPin, AlertCircle
+  FileSignature, ArrowUpDown, MoreVertical, X, Trash2, FileSpreadsheet, Printer, MapPin, AlertCircle, Eye, Users, Activity
 } from 'lucide-react'
+import { AnimatedNumber } from '@/components/common/AnimatedNumber'
 import Link from 'next/link'
 import { db } from '@/lib/firebase'
 import { collection, query, where, getDocs, addDoc, onSnapshot, doc, deleteDoc, updateDoc, limit } from 'firebase/firestore'
@@ -66,6 +67,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
   const [newService, setNewService] = useState('كشف عادي')
   const [newPrice, setNewPrice] = useState(250)
   const [isAdding, setIsAdding] = useState(false)
+  const [quickPreviewPatient, setQuickPreviewPatient] = useState<{ patient: any; profileId: string } | null>(null)
 
   const todayCairoStr = useMemo(() => {
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date())
@@ -761,6 +763,46 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
         </div>
       </div>
 
+      {/* 1.5 KPI Stat Cards */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="yalla-card p-4 border border-[#087BFF]/20 bg-gradient-to-br from-[#087BFF]/8 to-transparent">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-muted-foreground">إجمالي المرضى</span>
+            <Users className="w-4 h-4 text-[#087BFF]" />
+          </div>
+          <p className="text-2xl font-black text-[#082544] dark:text-white mt-1">
+            <AnimatedNumber value={patients.length} />
+          </p>
+        </div>
+        <div className="yalla-card p-4 border border-[#0D9488]/20 bg-gradient-to-br from-[#0D9488]/8 to-transparent">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-muted-foreground">إجمالي الزيارات</span>
+            <Activity className="w-4 h-4 text-[#0D9488]" />
+          </div>
+          <p className="text-2xl font-black text-[#0D9488] mt-1">
+            <AnimatedNumber value={patients.reduce((sum: number, p: any) => sum + Number(p.visitsCount || 0), 0)} />
+          </p>
+        </div>
+        <div className="yalla-card p-4 border border-[#06B6D4]/20 bg-gradient-to-br from-[#06B6D4]/8 to-transparent">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-muted-foreground">نتائج البحث الحالية</span>
+            <Filter className="w-4 h-4 text-[#06B6D4]" />
+          </div>
+          <p className="text-2xl font-black text-[#087BFF] mt-1">
+            <AnimatedNumber value={filtered.length} />
+          </p>
+        </div>
+        <div className="yalla-card p-4 border border-border bg-gradient-to-br from-slate-500/5 to-transparent">
+          <div className="flex items-center justify-between">
+            <span className="text-[11px] font-bold text-muted-foreground">مرضى نشطون</span>
+            <User className="w-4 h-4 text-emerald-600" />
+          </div>
+          <p className="text-2xl font-black text-emerald-600 mt-1">
+            <AnimatedNumber value={patients.filter((p: any) => p.status !== 'خامل').length} />
+          </p>
+        </div>
+      </div>
+
       {/* Date Range Filter Bar */}
       <div className="yalla-card p-4 space-y-3 border border-border">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -1008,7 +1050,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
 
                       {/* Last Service */}
                       <td className="py-3.5 px-4">
-                        <span className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20">
+                        <span className="inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-[#087BFF]/10 text-[#087BFF] border border-[#087BFF]/20">
                           {tDynamic(patient.lastService)}
                         </span>
                       </td>
@@ -1032,15 +1074,27 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                       <td className="py-3.5 px-4 text-center">
                         <div className="flex items-center justify-center gap-1.5">
                           {(staffRole !== 'assistant' || privacy.allowOpenMedicalFile) && (
-                            <Link href={`/clinic/${slug}/admin/patients/${encodeURIComponent(patientProfileIdentifier)}`}>
+                            <>
                               <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-8 px-3 text-xs font-bold text-primary border-border hover:bg-primary/10 rounded-xl"
+                                type="button"
+                                size="icon"
+                                variant="ghost"
+                                onClick={() => setQuickPreviewPatient({ patient, profileId: patientProfileIdentifier })}
+                                className="h-8 w-8 text-[#087BFF] hover:bg-[#087BFF]/10 rounded-xl cursor-pointer"
+                                title="معاينة سريعة للملف"
                               >
-                                {t('patient_profile_btn', 'ملف المريض')}
+                                <Eye className="w-4 h-4" />
                               </Button>
-                            </Link>
+                              <Link href={`/clinic/${slug}/admin/patients/${encodeURIComponent(patientProfileIdentifier)}`}>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="h-8 px-3 text-xs font-bold text-[#087BFF] border-[#087BFF]/30 hover:bg-[#087BFF]/10 rounded-xl cursor-pointer"
+                                >
+                                  {t('patient_profile_btn', 'ملف المريض')}
+                                </Button>
+                              </Link>
+                            </>
                           )}
                           {waPolicy.sectionVisible && waPolicy.serviceEnabled && (
                             <Button
@@ -1164,6 +1218,51 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
         </DialogContent>
       </Dialog>
 
+      {/* Quick Medical File Preview Modal */}
+      {quickPreviewPatient && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setQuickPreviewPatient(null)}>
+          <div className="bg-card border border-border rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl" onClick={(e) => e.stopPropagation()} dir={dir}>
+            <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
+              <div>
+                <span className="text-[10px] font-black text-[#087BFF] uppercase">معاينة سريعة للملف الطبي</span>
+                <h3 className="text-base font-black text-foreground mt-0.5">
+                  {staffRole === 'assistant' && !privacy.showPatientName ? 'مريض (مخفي)' : quickPreviewPatient.patient.name}
+                </h3>
+                <p className="text-xs text-muted-foreground font-mono">
+                  {staffRole === 'assistant' && !privacy.showPatientPhone ? 'مخفي' : quickPreviewPatient.patient.phone}
+                </p>
+              </div>
+              <button type="button" onClick={() => setQuickPreviewPatient(null)} className="p-1.5 rounded-xl hover:bg-muted cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-2 gap-2.5 text-xs">
+              <div className="rounded-xl bg-[#F1F7FC] dark:bg-muted/40 p-3">
+                <span className="text-[10px] text-muted-foreground block">عدد الزيارات</span>
+                <strong className="text-base font-black text-[#087BFF]">{quickPreviewPatient.patient.visitsCount || 0}</strong>
+              </div>
+              <div className="rounded-xl bg-[#F1F7FC] dark:bg-muted/40 p-3">
+                <span className="text-[10px] text-muted-foreground block">آخر زيارة</span>
+                <strong className="text-xs font-mono font-black">{quickPreviewPatient.patient.lastVisit || '—'}</strong>
+              </div>
+              <div className="col-span-2 rounded-xl bg-[#F1F7FC] dark:bg-muted/40 p-3">
+                <span className="text-[10px] text-muted-foreground block">آخر خدمة مسجلة</span>
+                <strong className="text-xs font-bold text-[#0D9488]">{tDynamic(quickPreviewPatient.patient.lastService || 'كشف')}</strong>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 pt-1">
+              <Link href={`/clinic/${slug}/admin/patients/${encodeURIComponent(quickPreviewPatient.profileId)}`} className="flex-1">
+                <Button type="button" className="w-full rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white text-xs font-bold cursor-pointer">
+                  فتح الملف الطبي الكامل
+                </Button>
+              </Link>
+              <Button type="button" variant="outline" onClick={() => setQuickPreviewPatient(null)} className="rounded-xl text-xs font-bold cursor-pointer">
+                إغلاق
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

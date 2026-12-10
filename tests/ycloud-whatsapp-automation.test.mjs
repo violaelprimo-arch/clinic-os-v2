@@ -219,7 +219,7 @@ test('WP Sender modes isolate clinics and keep mock and disabled sends off the n
   })
   process.env.WPSENDER_CLINICS_JSON = JSON.stringify({
     alpha: { mode: 'mock', senderNumber: '201011111111' },
-    beta: { mode: 'live', senderNumber: '201022222222', apiKey: 'test_key' }
+    beta: { mode: 'live', senderNumber: '201022222222', sessionId: 'session_beta', apiKey: 'test_key' }
   })
   process.env.WPSENDER_LIVE_ENABLED = 'false'
   const fetchMock = t.mock.method(globalThis, 'fetch', async (url, options) => {
@@ -227,9 +227,11 @@ test('WP Sender modes isolate clinics and keep mock and disabled sends off the n
     assert.equal(options.headers['X-API-Key'], 'test_key')
     assert.equal(options.redirect, 'error')
     assert.deepEqual(JSON.parse(options.body), {
-      phone: '201033333333',
-      sender_number: '201022222222',
-      message: 'رسالة اختبار'
+      recipients: '201033333333',
+      message: 'رسالة اختبار',
+      contentType: 'string',
+      sessionId: 'session_beta',
+      no_duplication: false,
     })
     return Response.json({ status: 'success', data: { message_id: 'provider-id' } })
   })

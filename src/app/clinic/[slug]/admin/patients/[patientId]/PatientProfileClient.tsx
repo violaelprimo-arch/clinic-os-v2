@@ -14,7 +14,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
-import { Receipt, ExternalLink, Clock, Phone, ArrowRight, User, Calendar, Pill, Printer, Activity, ChevronDown, ChevronUp, Stethoscope, CheckCircle, FileText, Download, MapPin } from 'lucide-react'
+import { Receipt, ExternalLink, Clock, Phone, ArrowRight, User, Calendar, Pill, Printer, Activity, ChevronDown, ChevronUp, Stethoscope, CheckCircle, FileText, Download, MapPin, FlaskConical, ShieldAlert, LayoutGrid } from 'lucide-react'
+import { MedicalTimelineNode } from '@/components/clinic/patient/YallaPatientMotion'
 import Link from 'next/link'
 import { toast } from 'sonner'
 import { generateCleanRxFileName, openWhatsAppRecordShare } from '@/lib/whatsappShare'
@@ -68,6 +69,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
 
   const [sharingApptId, setSharingApptId] = useState<string | null>(null)
   const [downloadingApptId, setDownloadingApptId] = useState<string | null>(null)
+  const [profileTab, setProfileTab] = useState<'overview' | 'visits' | 'prescriptions' | 'labs' | 'chronic' | 'invoices'>('overview')
 
   const branches = usePrescriptionBranches(slug)
 
@@ -427,71 +429,179 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
         </div>
       </div>
 
-      {/* Patient Basic Info */}
-      <div className="yalla-card p-6 border border-border">
-        <div className="flex flex-col md:flex-row items-center gap-6">
-          <div className="w-24 h-24 rounded-3xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-            <User className="w-10 h-10" />
+      {/* 2-Column Split Medical File Workspace */}
+      <div className="grid lg:grid-cols-12 gap-6 items-start">
+      {/* Patient Sticky Summary Sidebar */}
+      <div className="lg:col-span-4 lg:sticky lg:top-20 yalla-card p-6 border border-[#087BFF]/20 bg-gradient-to-b from-[#F1F7FC]/70 to-card dark:from-[#082544]/40 dark:to-card space-y-5">
+        <div className="flex flex-col items-center text-center gap-3">
+          <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-[#087BFF] to-[#0D9488] text-white flex items-center justify-center shrink-0 shadow-lg shadow-[#087BFF]/20">
+            <User className="w-9 h-9" />
           </div>
-          <div className="flex-1 text-center md:text-right space-y-3">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-              <div>
-                <h2 className="text-2xl font-black text-foreground">{patientData.name}</h2>
-                <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 mt-2">
-                  <span className="flex items-center gap-1.5 text-sm font-bold text-muted-foreground">
-                    <Phone className="w-4 h-4 text-muted-foreground/60" />
-                    <span dir="ltr">{patientData.phone}</span>
-                  </span>
-                  {(patientData.age || patientData.dob) && (
-                    <span className="flex items-center gap-1.5 text-sm font-bold text-muted-foreground">
-                      <Calendar className="w-4 h-4 text-muted-foreground/60" />
-                      <span>{patientData.age ? `${patientData.age} سنة` : patientData.dob}</span>
-                    </span>
-                  )}
-                </div>
+          <div>
+            <h2 className="text-xl font-black text-foreground">{patientData.name}</h2>
+            <div className="flex flex-wrap items-center justify-center gap-3 mt-1.5">
+              <span className="flex items-center gap-1 text-xs font-bold text-muted-foreground">
+                <Phone className="w-3.5 h-3.5 text-[#087BFF]" />
+                <span dir="ltr" className="font-mono">{patientData.phone}</span>
+              </span>
+              {(patientData.age || patientData.dob) && (
+                <span className="flex items-center gap-1 text-xs font-bold text-muted-foreground">
+                  <Calendar className="w-3.5 h-3.5 text-[#0D9488]" />
+                  <span>{patientData.age ? `${patientData.age} سنة` : patientData.dob}</span>
+                </span>
+              )}
+            </div>
+            <Badge className="mt-2 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-bold px-3 py-1 text-xs rounded-xl">
+              ملف طبي نشط
+            </Badge>
+          </div>
+        </div>
 
-                {/* Residential Area */}
-                <div className="flex items-center justify-center md:justify-start gap-2 flex-wrap mt-2">
-                  <span className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground bg-secondary/60 px-3 py-1 rounded-xl">
-                    <MapPin className="w-3.5 h-3.5 text-primary" />
-                    <span>
-                      {patientData.residence?.governorateNameAr
-                        ? `${patientData.residence.governorateNameAr} - ${patientData.residence.areaNameAr || patientData.residence.cityNameAr}`
-                        : 'منطقة السكن: غير مسجلة'}
-                    </span>
-                  </span>
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => {
-                      setEditResidenceValue(patientData.residence)
-                      if (!isReadOnly) setIsEditResidenceOpen(true)
-                    }}
-                    className="h-7 text-xs font-bold text-primary hover:bg-primary/10 rounded-lg px-2 cursor-pointer"
-                  >
-                    {patientData.residence?.governorateNameAr ? 'تعديل السكن' : 'استكمال منطقة السكن'}
-                  </Button>
-                </div>
-              </div>
-              <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-bold px-4 py-2 text-sm rounded-xl">
-                مريض نشط
-              </Badge>
-            </div>
-            <div className="flex items-center gap-6 pt-2">
-              <div className="space-y-1">
-                <p className="text-xs font-bold text-muted-foreground">إجمالي الزيارات</p>
-                <p className="text-xl font-black text-foreground">{appointments.length}</p>
-              </div>
-              <div className="space-y-1">
-                <p className="text-xs font-bold text-muted-foreground">آخر زيارة</p>
-                <p className="text-sm font-bold text-primary">{appointments[0]?.date || 'لا يوجد'}</p>
-              </div>
-            </div>
+        {/* Residential Area */}
+        <div className="pt-3 border-t border-border/70 flex flex-col items-center gap-1.5 text-center">
+          <span className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground bg-secondary/60 px-3 py-1.5 rounded-xl w-full justify-center">
+            <MapPin className="w-3.5 h-3.5 text-[#087BFF] shrink-0" />
+            <span className="truncate">
+              {patientData.residence?.governorateNameAr
+                ? `${patientData.residence.governorateNameAr} - ${patientData.residence.areaNameAr || patientData.residence.cityNameAr}`
+                : 'منطقة السكن: غير مسجلة'}
+            </span>
+          </span>
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setEditResidenceValue(patientData.residence)
+              if (!isReadOnly) setIsEditResidenceOpen(true)
+            }}
+            className="h-7 text-xs font-bold text-[#087BFF] hover:bg-[#087BFF]/10 rounded-lg px-2 cursor-pointer"
+          >
+            {patientData.residence?.governorateNameAr ? 'تعديل السكن' : 'استكمال منطقة السكن'}
+          </Button>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2.5 pt-3 border-t border-border/70">
+          <div className="rounded-2xl bg-card border border-border p-3 text-center">
+            <p className="text-[11px] font-bold text-muted-foreground">إجمالي الزيارات</p>
+            <p className="text-xl font-black text-[#087BFF]">{appointments.length}</p>
+          </div>
+          <div className="rounded-2xl bg-card border border-border p-3 text-center">
+            <p className="text-[11px] font-bold text-muted-foreground">آخر زيارة</p>
+            <p className="text-xs font-mono font-black text-[#0D9488] mt-1">{appointments[0]?.date || 'لا يوجد'}</p>
           </div>
         </div>
       </div>
 
+      {/* Main Clinical Workspace (Tabs + Timeline + Sections) */}
+      <div className="lg:col-span-8 space-y-5">
+      {/* Medical File Navigation Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5 bg-card border border-border rounded-2xl p-1.5 shadow-2xs">
+        {[
+          { id: 'overview', label: 'النظرة العامة والخط الزمني', icon: LayoutGrid },
+          { id: 'visits', label: `الزيارات السابقة (${appointments.length})`, icon: Clock },
+          { id: 'prescriptions', label: `الروشتات (${appointments.filter((a) => Array.isArray(a.drugs) && a.drugs.length > 0).length})`, icon: Pill },
+          { id: 'labs', label: 'التحاليل والأشعة', icon: FlaskConical },
+          { id: 'chronic', label: 'الحساسية والأمراض المزمنة', icon: ShieldAlert },
+          { id: 'invoices', label: 'الفواتير والمدفوعات', icon: Receipt },
+        ].map((tabItem) => {
+          const Icon = tabItem.icon
+          const active = profileTab === tabItem.id
+          return (
+            <button
+              key={tabItem.id}
+              type="button"
+              onClick={() => setProfileTab(tabItem.id as any)}
+              className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
+                active
+                  ? 'bg-[#087BFF] text-white shadow-xs'
+                  : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
+              }`}
+            >
+              <Icon className="w-3.5 h-3.5" />
+              <span>{tabItem.label}</span>
+            </button>
+          )
+        })}
+      </div>
+
+      {/* Overview & Visual Medical Timeline */}
+      {profileTab === 'overview' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div className="yalla-card p-4 border border-[#087BFF]/20">
+              <span className="text-[11px] font-bold text-muted-foreground block">إجمالي الزيارات</span>
+              <strong className="text-xl font-black text-[#087BFF]">{appointments.length}</strong>
+            </div>
+            <div className="yalla-card p-4 border border-[#0D9488]/20">
+              <span className="text-[11px] font-bold text-muted-foreground block">الروشتات المصروفة</span>
+              <strong className="text-xl font-black text-[#0D9488]">{appointments.filter((a) => Array.isArray(a.drugs) && a.drugs.length > 0).length}</strong>
+            </div>
+            <div className="yalla-card p-4 border border-[#06B6D4]/20">
+              <span className="text-[11px] font-bold text-muted-foreground block">طلبات الأشعة</span>
+              <strong className="text-xl font-black text-[#06B6D4]">{appointments.reduce((s, a) => s + (Array.isArray(a.radiologyOrders) ? a.radiologyOrders.length : 0), 0)}</strong>
+            </div>
+            <div className="yalla-card p-4 border border-border">
+              <span className="text-[11px] font-bold text-muted-foreground block">إجمالي المدفوع</span>
+              <strong className="text-xl font-black text-emerald-600">
+                {appointments.reduce((s, a) => s + Number(resolveAppointmentFinancials(a).paidAmt || 0), 0)} ج.م
+              </strong>
+            </div>
+          </div>
+
+          <div className="yalla-card p-5 border border-border space-y-4">
+            <h3 className="font-black text-base text-foreground flex items-center gap-2">
+              <Activity className="w-4 h-4 text-[#087BFF]" />
+              <span>التسلسل الزمني الطبي (Medical Timeline)</span>
+            </h3>
+            {appointments.length === 0 ? (
+              <p className="text-xs text-muted-foreground py-6 text-center">لا توجد زيارات مسجلة بعد.</p>
+            ) : (
+              <div>
+                {appointments.map((appt) => (
+                  <MedicalTimelineNode
+                    key={`tl-${appt.id}`}
+                    accent={appt.status === 'completed' ? 'teal' : 'blue'}
+                    dateLabel={appt.date || '—'}
+                    title={appt.serviceName || 'كشف طبي'}
+                    subtitle={appt.diagnosis ? `التشخيص: ${appt.diagnosis}` : appt.chiefComplaint || undefined}
+                    badge={
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setExpandedVisitId(appt.id)
+                          setProfileTab('visits')
+                        }}
+                        className="h-7 px-2.5 rounded-lg text-[11px] font-bold border-[#087BFF]/30 text-[#087BFF] cursor-pointer"
+                      >
+                        عرض التفاصيل
+                      </Button>
+                    }
+                  >
+                    <div className="flex flex-wrap gap-2 text-[11px]">
+                      {Array.isArray(appt.drugs) && appt.drugs.length > 0 && (
+                        <Badge className="bg-[#087BFF]/10 text-[#087BFF] border-0">روشتة ({appt.drugs.length} أدوية)</Badge>
+                      )}
+                      {Array.isArray(appt.radiologyOrders) && appt.radiologyOrders.length > 0 && (
+                        <Badge className="bg-[#0D9488]/10 text-[#0D9488] border-0">أشعة/تحاليل ({appt.radiologyOrders.length})</Badge>
+                      )}
+                      {appt.vitalSigns?.bloodPressureSystolic && (
+                        <Badge variant="outline" className="font-mono">
+                          BP {appt.vitalSigns.bloodPressureSystolic}/{appt.vitalSigns.bloodPressureDiastolic || '--'}
+                        </Badge>
+                      )}
+                    </div>
+                  </MedicalTimelineNode>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Unified Visits Record */}
+      {profileTab === 'visits' && (
       <div className="space-y-4">
         <h3 className="font-black text-lg text-foreground flex items-center gap-2">
           <Clock className="w-5 h-5 text-primary" />
@@ -917,13 +1027,114 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
           </div>
         )}
       </div>
+      )}
+
+      {/* Prescriptions Tab */}
+      {profileTab === 'prescriptions' && (
+        <div className="space-y-3">
+          {appointments.filter((a) => Array.isArray(a.drugs) && a.drugs.length > 0).length === 0 ? (
+            <div className="yalla-card p-8 text-center text-xs text-muted-foreground">لا توجد روشتات مصروفة لهذا المريض بعد.</div>
+          ) : (
+            appointments
+              .filter((a) => Array.isArray(a.drugs) && a.drugs.length > 0)
+              .map((appt) => (
+                <div key={`rx-tab-${appt.id}`} className="yalla-card p-4 border border-border flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-black text-sm text-foreground">{appt.diagnosis || appt.serviceName || 'روشتة طبية'}</p>
+                    <p className="text-xs text-muted-foreground font-mono mt-0.5">{appt.date} • {appt.drugs.length} أدوية</p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button type="button" size="sm" onClick={() => handlePrintRx(appt)} className="h-8 rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white text-xs font-bold gap-1 cursor-pointer">
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>طباعة A4</span>
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => handleDownloadRxPdf(appt)} disabled={downloadingApptId === appt.id} className="h-8 rounded-xl text-xs font-bold gap-1 cursor-pointer">
+                      <Download className="w-3.5 h-3.5" />
+                      <span>{downloadingApptId === appt.id ? 'جاري التحميل...' : 'PDF'}</span>
+                    </Button>
+                  </div>
+                </div>
+              ))
+          )}
+        </div>
+      )}
+
+      {/* Chronic Conditions & Allergies Tab */}
+      {profileTab === 'chronic' && (
+        <div className="yalla-card p-5 border border-border space-y-4">
+          <h3 className="font-black text-base text-foreground flex items-center gap-2">
+            <ShieldAlert className="w-4 h-4 text-rose-500" />
+            <span>الحساسية والأمراض المزمنة المسجلة</span>
+          </h3>
+          <div className="grid sm:grid-cols-2 gap-4">
+            <div className="rounded-2xl bg-rose-500/5 border border-rose-500/20 p-4 space-y-2">
+              <h4 className="text-xs font-black text-rose-700 dark:text-rose-300">الحساسية الدوائية والغذائية</h4>
+              {Array.isArray(patientData.allergies) && patientData.allergies.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {patientData.allergies.map((item: string, i: number) => (
+                    <Badge key={i} className="bg-rose-500/15 text-rose-700 dark:text-rose-300 border-0 text-xs">{item}</Badge>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">لا توجد حساسيات مسجلة حتى الآن.</p>
+              )}
+            </div>
+            <div className="rounded-2xl bg-amber-500/5 border border-amber-500/20 p-4 space-y-2">
+              <h4 className="text-xs font-black text-amber-700 dark:text-amber-300">الأمراض المزمنة</h4>
+              {Array.isArray(patientData.chronicConditions) && patientData.chronicConditions.length > 0 ? (
+                <div className="flex flex-wrap gap-1.5">
+                  {patientData.chronicConditions.map((item: string, i: number) => (
+                    <Badge key={i} className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-0 text-xs">{item}</Badge>
+                  ))}
+                </div>
+              ) : (
+                <p className="text-xs text-muted-foreground">لا توجد أمراض مزمنة مسجلة حتى الآن.</p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Invoices Tab */}
+      {profileTab === 'invoices' && (
+        <div className="space-y-3">
+          {appointments.length === 0 ? (
+            <div className="yalla-card p-8 text-center text-xs text-muted-foreground">لا توجد فواتير مسجلة.</div>
+          ) : (
+            appointments.map((appt) => {
+              const fin = resolveAppointmentFinancials(appt)
+              return (
+                <div key={`inv-tab-${appt.id}`} className="yalla-card p-4 border border-border flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <p className="font-black text-sm text-foreground">{appt.serviceName || 'كشف طبي'}</p>
+                    <p className="text-xs text-muted-foreground font-mono mt-0.5">{appt.date}</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="font-mono font-black text-sm text-[#087BFF]">{fin.netPrice} ج.م</span>
+                    <Badge className={`border-0 text-xs ${fin.effectivePaymentStatus === 'paid' ? 'bg-emerald-500/15 text-emerald-700' : 'bg-amber-500/15 text-amber-700'}`}>
+                      {fin.effectivePaymentStatus === 'paid' ? 'مدفوع' : fin.effectivePaymentStatus === 'partial' ? `جزئي (${fin.paidAmt})` : 'مستحق'}
+                    </Badge>
+                    <Button type="button" size="sm" variant="outline" onClick={() => { setExpandedVisitId(appt.id); setProfileTab('visits') }} className="h-8 rounded-xl text-xs font-bold cursor-pointer">
+                      عرض الإيصال
+                    </Button>
+                  </div>
+                </div>
+              )
+            })
+          )}
+        </div>
+      )}
 
       {/* Lab Orders & Results Section */}
+      {(profileTab === 'overview' || profileTab === 'labs') && (
       <PatientLabResultsSection
         slug={slug}
         patientPhone={phone}
         patientName={patientData?.name}
       />
+      )}
+      </div>
+      </div>
 
       {/* Quick Modal: Complete / Edit Patient Residence */}
       <Dialog open={!isReadOnly && isEditResidenceOpen} onOpenChange={setIsEditResidenceOpen}>

@@ -114,7 +114,12 @@ export async function sendClinicDocument(
     }
   }
 
-  const wp = getWpSenderConfig(clinic.id)
+  const prefs: any = (await readDocument(`clinic_whatsapp_configs/${clinic.id}`).catch(() => null)) || waConfig || {}
+  const wp = getWpSenderConfig(clinic.id, {
+    clinicId: clinic.id,
+    sessionId: prefs?.sessionId,
+    senderNumber: prefs?.senderNumber,
+  })
   if (!wp || wp.mode === 'off') return reply({ error: 'WP Sender غير مفعل لهذه العيادة' }, 403)
 
   const body = await req.json().catch(() => ({}))
@@ -126,8 +131,6 @@ export async function sendClinicDocument(
     String(body.phone || record.patientPhone || record.phone || ''),
   )
   if (!recipient) return reply({ error: 'رقم هاتف المريض غير صالح' }, 400)
-
-  const prefs: any = (await readDocument(`clinic_whatsapp_configs/${clinic.id}`).catch(() => null)) || waConfig || {}
   const templates = (prefs.templates || {}) as Record<string, string>
   const branchName = String(record.branchName || clinic.branchName || '')
   const baseRendered = renderClinicMessage(
@@ -166,6 +169,11 @@ export async function sendClinicDocument(
     message,
     idempotencyKey: jobId,
     persistedSessionStatus: waConfig?.sessionStatus,
+    persistedConfig: {
+      clinicId: clinic.id,
+      sessionId: prefs?.sessionId,
+      senderNumber: prefs?.senderNumber,
+    },
   })
 
   if (!delivery.ok) {

@@ -31,6 +31,9 @@ export function ClinicPublicAccessGuard({
     pathname.startsWith(`/clinic/${slug}/admin`) ||
     pathname === '/admin' ||
     pathname.startsWith('/admin/') ||
+    pathname.startsWith(`/clinic/${slug}/lab`) ||
+    pathname === '/lab' ||
+    pathname.startsWith('/lab/') ||
     pathname === `/clinic/${slug}/login` ||
     pathname === '/login' ||
     pathname.startsWith('/login/') ||

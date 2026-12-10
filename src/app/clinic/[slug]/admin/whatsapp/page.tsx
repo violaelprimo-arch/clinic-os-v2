@@ -102,6 +102,9 @@ export default function ClinicWhatsAppSettingsPage({
   const [sessionStatus, setSessionStatus] = useState<string>('unknown')
   const [senderNumber, setSenderNumber] = useState<string>('')
   const [qrReady, setQrReady] = useState(false)
+  const [canAutoCreateSession, setCanAutoCreateSession] = useState(false)
+  const [sessionId, setSessionId] = useState('')
+  const [linkingSession, setLinkingSession] = useState(false)
   const [qrUrl, setQrUrl] = useState('')
   const [qrConnectedMsg, setQrConnectedMsg] = useState('')
   const [deliverySummary, setDeliverySummary] = useState<Record<string, number>>({})
@@ -140,6 +143,8 @@ export default function ClinicWhatsAppSettingsPage({
       if (data.mode) setMode(data.mode)
       if (data.sessionStatus) setSessionStatus(data.sessionStatus)
       if (data.wpSender?.senderNumber) setSenderNumber(data.wpSender.senderNumber)
+      if (data.wpSender?.sessionId) setSessionId(data.wpSender.sessionId)
+      setCanAutoCreateSession(Boolean(data.wpSender?.canAutoCreateSession))
       setQrReady(Boolean(data.qrReady))
       if (data.deliverySummary) setDeliverySummary(data.deliverySummary)
       if (Array.isArray(data.recentJobs)) setRecentJobs(data.recentJobs)
@@ -337,10 +342,16 @@ export default function ClinicWhatsAppSettingsPage({
         return
       }
       const data = await res.json().catch(() => ({}))
+      if (data.sessionId) setSessionId(data.sessionId)
+      if (data.senderNumber) setSenderNumber(data.senderNumber)
       if (data.connected) {
         setQrConnectedMsg(data.message || 'الجلسة متصلة بالفعل ولا تحتاج إلى مسح QR')
         setSessionStatus('connected')
+        setQrUrl('')
         toast.success('الجلسة متصلة بالفعل')
+      } else if (data.qrCode) {
+        setQrUrl(data.qrCode)
+        toast.info('امسح رمز QR من تطبيق واتساب على هاتف العيادة')
       } else {
         toast.error(data.error || 'تعذر عرض رمز QR حاليًا')
       }
@@ -348,6 +359,97 @@ export default function ClinicWhatsAppSettingsPage({
       toast.error('تعذر جلب رمز QR')
     }
   }
+
+  const handleInitSession = async () => {
+    setLinkingSession(true)
+    setQrConnectedMsg('')
+    try {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/whatsapp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ action: 'init_session' }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.success) {
+        toast.error(data.error || 'تعذر إنشاء جلسة واتساب للعيادة')
+        return
+      }
+      if (data.sessionId) setSessionId(data.sessionId)
+      if (data.senderNumber) setSenderNumber(data.senderNumber)
+      setQrReady(true)
+      if (data.connected) {
+        setSessionStatus('connected')
+        setQrUrl('')
+        setQrConnectedMsg('الجلسة متصلة وجاهزة للإرسال')
+        toast.success('تم ربط جلسة واتساب العيادة بنجاح')
+      } else if (data.qrCode) {
+        setSessionStatus('disconnected')
+        setQrUrl(data.qrCode)
+        toast.info('امسح رمز QR من تطبيق واتساب لربط رقم العيادة')
+      } else {
+        await handleLoadQr()
+      }
+    } catch {
+      toast.error('تعذر الاتصال بالخادم')
+    } finally {
+      setLinkingSession(false)
+    }
+  }
+
+  const handleReconnectSession = async () => {
+    setLinkingSession(true)
+    try {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/whatsapp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ action: 'reconnect_session' }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (data.connected) {
+        setSessionStatus('connected')
+        setQrUrl('')
+        setQrConnectedMsg('تمت إعادة الاتصال بالجلسة بنجاح')
+        toast.success('تمت إعادة الاتصال بنجاح')
+        void loadData()
+      } else if (data.qrCode) {
+        setQrUrl(data.qrCode)
+        toast.info('يرجى مسح رمز QR لإعادة الربط')
+      } else {
+        toast.error(data.error || 'تعذر إعادة الاتصال بالجلسة')
+      }
+    } catch {
+      toast.error('تعذر الاتصال بالخادم')
+    } finally {
+      setLinkingSession(false)
+    }
+  }
+
+  // Auto-poll connection status while QR code is displayed
+  useEffect(() => {
+    if (!qrUrl || sessionStatus === 'connected') return
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/whatsapp`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ action: 'recheck_session' }),
+        })
+        const data = await res.json().catch(() => ({}))
+        if (data?.health?.connected) {
+          setSessionStatus('connected')
+          setQrUrl('')
+          setQrConnectedMsg('تم مسح الكود والاتصال بنجاح!')
+          if (data.health.senderNumber) setSenderNumber(data.health.senderNumber)
+          toast.success('تم ربط واتساب العيادة بنجاح')
+          void loadData()
+        }
+      } catch {}
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [qrUrl, sessionStatus, slug])
 
   if (loading) return <ClinicLoading />
 
@@ -398,24 +500,25 @@ export default function ClinicWhatsAppSettingsPage({
                 <Lock className="w-3.5 h-3.5" />
                 متوقف من إدارة المنصة
               </Badge>
-            ) : sessionStatus === 'disconnected' ? (
-              <Badge className="bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5">
-                <WifiOff className="w-3.5 h-3.5" />
-                الجلسة غير متصلة
+            ) : sessionStatus === 'verification_failed' ? (
+              <Badge className="bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                تعذر التحقق من الاتصال
               </Badge>
             ) : mode === 'mock' ? (
               <Badge className="bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5" />
                 وضع تجريبي (Mock)
               </Badge>
-            ) : mode === 'live' ? (
+            ) : sessionStatus === 'connected' ? (
               <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5">
                 <Wifi className="w-3.5 h-3.5" />
                 متصل وجاهز {senderNumber ? `(${senderNumber})` : ''}
               </Badge>
             ) : (
-              <Badge className="bg-muted text-muted-foreground border-border px-3 py-1.5 rounded-xl font-bold">
-                الخدمة قيد التجهيز
+              <Badge className="bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5">
+                <WifiOff className="w-3.5 h-3.5" />
+                غير متصل
               </Badge>
             )}
 
@@ -750,7 +853,7 @@ export default function ClinicWhatsAppSettingsPage({
                   <div>
                     <p className="text-xs font-bold leading-tight">{sampleContext.clinicName || 'العيادة'}</p>
                     <p className="text-[10px] text-emerald-200 font-mono" dir="ltr">
-                      {senderNumber || '+20 100 000 0000'}
+                      {senderNumber || 'غير مرتبط برقم بعد'}
                     </p>
                   </div>
                 </div>
@@ -804,26 +907,58 @@ export default function ClinicWhatsAppSettingsPage({
 
           {/* QR Session Link Card */}
           <div className="yalla-card p-4 border border-border space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <QrCode className="w-4 h-4 text-primary" />
-                <h3 className="text-xs font-black text-foreground">ربط جلسة واتساب الخاصة بالعيادة</h3>
+                <div>
+                  <h3 className="text-xs font-black text-foreground">ربط جلسة واتساب الخاصة بالعيادة</h3>
+                  {sessionId && (
+                    <span className="text-[10px] font-mono text-muted-foreground block">
+                      Session: {sessionId} {senderNumber ? `• ${senderNumber}` : ''}
+                    </span>
+                  )}
+                </div>
               </div>
-              {qrReady && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleLoadQr}
-                  className="rounded-xl text-xs font-bold h-8"
-                >
-                  عرض رمز QR
-                </Button>
-              )}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {!sessionId && (canAutoCreateSession || policy?.serviceEnabled) && !isOwnerServiceOff && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={linkingSession}
+                    onClick={handleInitSession}
+                    className="rounded-xl bg-[#0D9488] hover:bg-[#0D9488]/90 text-white text-xs font-bold h-8 cursor-pointer"
+                  >
+                    {linkingSession ? 'جاري الإنشاء...' : 'إنشاء وربط جلسة واتساب'}
+                  </Button>
+                )}
+                {sessionId && sessionStatus !== 'connected' && (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleLoadQr}
+                      className="rounded-xl text-xs font-bold h-8 cursor-pointer"
+                    >
+                      عرض / تحديث QR
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={linkingSession}
+                      onClick={handleReconnectSession}
+                      className="rounded-xl text-xs font-bold h-8 cursor-pointer"
+                    >
+                      إعادة الاتصال
+                    </Button>
+                  </>
+                )}
+              </div>
             </div>
-            {!qrReady && (
+            {!qrReady && !sessionId && (
               <p className="text-xs text-muted-foreground">
-                لم يتم تفعيل جلسة WP Sender مستقلة لهذه العيادة بعد. تواصل مع مدير المنصة لربط رقم العيادة.
+                اضغط على «إنشاء وربط جلسة واتساب» لإنشاء جلسة مستقلة لعيادتك ومسح كود QR.
               </p>
             )}
             {qrConnectedMsg && (

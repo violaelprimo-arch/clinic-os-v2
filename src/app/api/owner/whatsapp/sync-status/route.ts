@@ -30,13 +30,40 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'العيادة غير موجودة' }, { status: 404, headers: noStore })
     }
 
+    const persistedCfg = {
+      clinicId,
+      sessionId: typeof config?.sessionId === 'string' ? config.sessionId : null,
+      senderNumber: typeof config?.senderNumber === 'string' ? config.senderNumber : null,
+    }
     const health = await checkWpSenderSessionHealth(clinicId, {
-      persistedStatus: typeof config?.sessionStatus === 'string' ? config.sessionStatus : undefined,
+      persistedConfig: persistedCfg,
     })
 
     const now = new Date().toISOString()
-    const sessionStatus = health.connected ? 'connected' : 'disconnected'
-    const status = health.connected ? 'connected' : config?.status || 'disconnected'
+    const hasDummyNumber = String(config?.senderNumber || '').includes('201000000000')
+    if (hasDummyNumber || (config?.connected && !health.connected)) {
+      await writeDocument(
+        `clinic_whatsapp_configs_backup/${clinicId}_${Date.now()}`,
+        {
+          clinicId,
+          backedUpAt: now,
+          reason: hasDummyNumber ? 'dummy_201000000000_cleanup' : 'stale_connected_reset',
+          previousConfig: config || null,
+        },
+        false,
+      ).catch(() => {})
+    }
+
+    const sessionStatus =
+      health.state === 'unknown'
+        ? 'verification_failed'
+        : health.connected
+        ? 'connected'
+        : 'disconnected'
+    const status = sessionStatus
+    const cleanSenderNumber = health.connected
+      ? health.senderNumber || (hasDummyNumber ? null : config?.senderNumber || null)
+      : null
 
     await writeDocument(
       `clinic_whatsapp_configs/${clinicId}`,
@@ -45,7 +72,7 @@ export async function POST(req: NextRequest) {
         status,
         connected: health.connected,
         sessionId: health.sessionId || config?.sessionId || null,
-        senderNumber: health.senderNumber || config?.senderNumber || null,
+        senderNumber: cleanSenderNumber,
         lastSyncAt: now,
         lastError: health.connected ? null : health.reason || 'DISCONNECTED',
       },
@@ -53,7 +80,7 @@ export async function POST(req: NextRequest) {
     )
 
     let resumedJobs: any = null
-    if (health.connected) {
+    if (health.connected && body?.requeueWaiting === true) {
       resumedJobs = await requeueWaitingJobsForClinic(clinicId, { drainImmediately: true }).catch(() => null)
     }
 
@@ -65,7 +92,7 @@ export async function POST(req: NextRequest) {
         status,
         connected: health.connected,
         sessionId: health.sessionId,
-        senderNumber: health.senderNumber,
+        senderNumber: cleanSenderNumber,
         resumedJobs,
       },
       { status: 200, headers: noStore },

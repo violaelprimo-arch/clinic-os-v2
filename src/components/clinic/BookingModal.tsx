@@ -27,6 +27,9 @@ import {
   FlaskConical
 } from 'lucide-react'
 import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
+import { motion } from 'framer-motion'
+import { BarcodeSvg } from '@/components/clinic/lab/BarcodeSvg'
+import { PatientAnimatedStepPanel, PatientSuccessCheckmark } from '@/components/clinic/patient/YallaPatientMotion'
 import { calculatePatientLivePosition } from '@/lib/queueCalculations'
 import {
   resolveEffectiveDailyLimit,
@@ -783,20 +786,25 @@ export function BookingModal({
   }, [effectiveAllowCash, allowInstapay, allowWallet, paymentMethod])
 
   return (
-    <div dir="rtl" className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-[440px] bg-gradient-to-b from-white via-sky-50/30 to-sky-50/70 dark:from-[#081526] dark:to-[#050d1a] rounded-[36px] p-6 shadow-2xl border border-sky-100 dark:border-slate-800 space-y-5 my-auto">
+    <div dir="rtl" className="fixed inset-0 z-50 bg-[#082544]/75 backdrop-blur-md flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+      <div className="w-full max-w-2xl bg-gradient-to-b from-white via-[#F1F7FC]/60 to-white dark:from-[#081526] dark:to-[#050d1a] rounded-[32px] p-5 sm:p-8 shadow-2xl border border-[#087BFF]/20 dark:border-slate-800 space-y-5 my-auto">
         {/* Header */}
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
+          <div dir="ltr" className="shrink-0">
+            <ClinicLogo size="md" variant="auto" />
+          </div>
+          <div className="text-center hidden sm:block">
+            <h3 className="text-lg font-black text-[#082544] dark:text-white">حجز موعد إلكتروني</h3>
+            {clinic?.clinicName && (
+              <p className="text-[11px] font-bold text-[#087BFF]">{clinic.clinicName}</p>
+            )}
+          </div>
           <button
             onClick={onClose}
             className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center justify-center hover:bg-rose-50 hover:text-rose-500 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
-          <div dir="ltr" className="shrink-0">
-            <ClinicLogo size="md" variant="auto" />
-          </div>
-          <div className="w-9" />
         </div>
 
         {isPreview && (
@@ -805,43 +813,52 @@ export function BookingModal({
           </div>
         )}
 
-        <div className="text-center">
-          <h3 className="text-xl font-black text-slate-900 dark:text-white">حجز موعد جديد</h3>
+        <div className="text-center sm:hidden">
+          <h3 className="text-xl font-black text-[#082544] dark:text-white">حجز موعد إلكتروني</h3>
           {clinic?.clinicName && (
-            <p className="text-xs font-bold text-sky-600 dark:text-sky-400 mt-0.5">{clinic.clinicName}</p>
+            <p className="text-xs font-bold text-[#087BFF] mt-0.5">{clinic.clinicName}</p>
           )}
         </div>
 
         {!bookingSuccess && bookingMode === 'choose' && labBookingEnabled && (
-          <div className="space-y-3 py-2" dir="rtl">
-            <p className="text-xs font-bold text-center text-slate-600 dark:text-slate-300">
-              اختر نوع الحجز المطلوب
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div className="space-y-4 py-2" dir="rtl">
+            <div className="text-center space-y-1">
+              <h4 className="text-base font-black text-[#082544] dark:text-white">
+                ما نوع الخدمة التي ترغب في حجزها؟
+              </h4>
+              <p className="text-xs text-muted-foreground">
+                احجز زيارتك الطبية أو فحوصات المعمل بسهولة وسرعة
+              </p>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <button
                 type="button"
                 onClick={() => setBookingMode('clinic')}
-                className="p-4 rounded-2xl border-2 border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 hover:border-sky-500 transition-all text-right space-y-2 cursor-pointer"
+                className="p-5 rounded-3xl border-2 border-[#087BFF]/25 bg-gradient-to-br from-[#F1F7FC] to-white dark:from-sky-950/30 dark:to-slate-900 hover:border-[#087BFF] hover:shadow-lg transition-all text-right flex items-center gap-4 cursor-pointer"
               >
-                <div className="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center">
-                  <Stethoscope className="w-5 h-5" />
+                <div className="w-14 h-14 rounded-2xl bg-[#087BFF] text-white flex items-center justify-center shrink-0 shadow-md shadow-[#087BFF]/25">
+                  <Stethoscope className="w-7 h-7" />
                 </div>
-                <div className="text-sm font-black text-slate-900 dark:text-white">حجز كشف بالعيادة</div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  حجز موعد كشف طبي مع الطبيب ومتابعة دور العيادة
+                <div className="space-y-1">
+                  <div className="text-base font-black text-[#082544] dark:text-white">زيارة عيادة</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                    حجز موعد كشف طبي مع الطبيب ومتابعة دور العيادة
+                  </div>
                 </div>
               </button>
               <button
                 type="button"
                 onClick={() => setBookingMode('lab')}
-                className="p-4 rounded-2xl border-2 border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/30 hover:border-teal-500 transition-all text-right space-y-2 cursor-pointer"
+                className="p-5 rounded-3xl border-2 border-[#0D9488]/25 bg-gradient-to-br from-teal-50/70 to-white dark:from-teal-950/30 dark:to-slate-900 hover:border-[#0D9488] hover:shadow-lg transition-all text-right flex items-center gap-4 cursor-pointer"
               >
-                <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center">
-                  <FlaskConical className="w-5 h-5" />
+                <div className="w-14 h-14 rounded-2xl bg-[#0D9488] text-white flex items-center justify-center shrink-0 shadow-md shadow-[#0D9488]/25">
+                  <FlaskConical className="w-7 h-7" />
                 </div>
-                <div className="text-sm font-black text-slate-900 dark:text-white">حجز تحليل بالمعمل</div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  حجز تحاليل طبية بطابور مستقل للمعمل وإرشادات التحضير
+                <div className="space-y-1">
+                  <div className="text-base font-black text-[#082544] dark:text-white">خدمة المختبر</div>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                    حجز تحاليل طبية بطابور مستقل للمعمل وإرشادات التحضير
+                  </div>
                 </div>
               </button>
             </div>
@@ -1018,9 +1035,16 @@ export function BookingModal({
 
         {(bookingMode === 'clinic' || bookingSuccess) && (
         <>
-        {/* 6-Step Stepper */}
+        {/* 6-Step Animated Stepper */}
         <div className="flex items-center justify-between relative px-1">
-          <div className="absolute top-4 left-6 right-6 h-0.5 bg-slate-200 dark:bg-slate-700 -z-0" />
+          <div className="absolute top-4 left-6 right-6 h-0.5 bg-slate-200 dark:bg-slate-700 -z-0 overflow-hidden">
+            <motion.div
+              className="h-full bg-gradient-to-l from-[#087BFF] to-[#0D9488]"
+              initial={false}
+              animate={{ width: `${Math.min(100, Math.max(0, ((step - 1) / Math.max(1, stepsMeta.length - 1)) * 100))}%` }}
+              transition={{ duration: 0.3, ease: 'easeOut' }}
+            />
+          </div>
           {stepsMeta.map(({ id, label, Icon }) => {
             const active = step === id
             const done = step > id
@@ -1052,20 +1076,23 @@ export function BookingModal({
 
         {/* Step Content */}
         {bookingSuccess ? (
-          <div className="p-5 rounded-3xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-center space-y-4">
-            <div className="w-14 h-14 rounded-full bg-emerald-500 text-white flex items-center justify-center mx-auto text-2xl shadow-lg shadow-emerald-500/20">
-              <Check className="w-7 h-7" />
+          <div className="p-5 rounded-3xl bg-gradient-to-b from-emerald-50 to-[#F1F7FC] dark:from-emerald-950/40 dark:to-[#081526] border border-emerald-200 dark:border-emerald-800 text-center space-y-4">
+            <div className="flex justify-center">
+              <PatientSuccessCheckmark size={60} />
             </div>
             <div>
-              <h4 className="text-lg font-black text-slate-900 dark:text-white">تم تأكيد حجزك بنجاح!</h4>
+              <span className="inline-block px-3 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[11px] font-black mb-1">
+                تذكرة حجز رقمية معتمدة
+              </span>
+              <h4 className="text-lg font-black text-[#082544] dark:text-white">تم تأكيد حجزك بنجاح!</h4>
               <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
                 فرع: <strong>{bookingSuccess.branchName}</strong> • {bookingSuccess.date}
               </p>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/80 border border-emerald-100 dark:border-emerald-800/60 space-y-2">
+            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/90 border border-dashed border-[#087BFF]/30 space-y-2.5 shadow-xs">
               <div className="flex items-center justify-center gap-2 flex-wrap">
-                <span className="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[11px] font-bold">
+                <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${bookingSuccess.bookingType === 'lab' ? 'bg-[#0D9488]/15 text-[#0D9488]' : 'bg-[#087BFF]/15 text-[#087BFF]'}`}>
                   نوع الحجز: {bookingSuccess.bookingType === 'lab' ? 'معمل تحاليل' : 'كشف بالعيادة'}
                 </span>
                 {bookingSuccess.patientCode && clinic?.showPatientCodeInBooking !== false && (
@@ -1075,21 +1102,30 @@ export function BookingModal({
                 )}
               </div>
               <div className="text-xs font-bold text-slate-500">رقم دورك المعتمد</div>
-              <div className="text-4xl font-black text-sky-600 dark:text-sky-400 font-mono">
+              <div className="text-4xl font-black text-[#087BFF] font-mono">
                 #{bookingSuccess.queueNumber}
               </div>
+              {(bookingSuccess.patientCode || bookingSuccess.appointmentId) && (
+                <div className="flex justify-center py-1">
+                  <BarcodeSvg
+                    value={String(bookingSuccess.patientCode || bookingSuccess.appointmentId)}
+                    mode={clinic?.patientCodeType === 'barcode' ? 'barcode' : 'qr'}
+                    height={34}
+                  />
+                </div>
+              )}
               <div className="text-[11px] text-slate-400">
                 {bookingSuccess.aheadCount === 0
                   ? 'أنت الأول في قائمة الانتظار لهذا اليوم'
                   : `يوجد ${bookingSuccess.aheadCount} في قائمة الانتظار أمامك`}
               </div>
               {bookingSuccess.estimatedEntranceTime12H && (
-                <div className="text-xs font-black text-emerald-600 dark:text-emerald-400 pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-center gap-1.5">
+                <div className="text-xs font-black text-[#0D9488] pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-center gap-1.5">
                   <Clock className="w-3.5 h-3.5" />
                   <span>موعد الدخول المتوقع (تقديري): {bookingSuccess.estimatedEntranceTime12H}</span>
                 </div>
               )}
-              <div className="text-[11px] font-bold text-sky-600 dark:text-sky-400 pt-1 border-t border-slate-100 dark:border-slate-800">
+              <div className="text-[11px] font-bold text-[#087BFF] pt-1 border-t border-slate-100 dark:border-slate-800">
                 طريقة الدفع: {bookingSuccess.paymentMethod}
               </div>
             </div>
@@ -1164,6 +1200,7 @@ export function BookingModal({
           </div>
         ) : (
           <div className="min-h-[290px] flex flex-col justify-between">
+            <PatientAnimatedStepPanel stepKey={step}>
             {/* STEP 1: BRANCH SELECTION (Using Facility Photo, never doctor portrait) */}
             {step === 1 && (
               <div className="space-y-4">
@@ -1747,6 +1784,7 @@ export function BookingModal({
             )}
 
             {/* Footer Navigation Buttons */}
+            </PatientAnimatedStepPanel>
             {step === 6 && (
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={whatsappConsent} onChange={(event) => setWhatsappConsent(event.target.checked)} />

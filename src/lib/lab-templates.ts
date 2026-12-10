@@ -227,3 +227,125 @@ export function evaluateLabFlag(
   }
   return { flag: 'normal', critical: false }
 }
+
+export interface MasterCatalogItem {
+  code: string
+  name: string
+  nameEn: string
+  category: 'lab' | 'radiology'
+  modality?: 'X-Ray' | 'Ultrasound' | 'Doppler' | 'CT' | 'MRI' | 'Echo' | 'Panorama'
+  sampleType: string
+  price: number
+  expectedDuration: string
+  requiresFasting?: boolean
+  prepInstructions?: string
+  specialties: string[]
+}
+
+export interface SpecialtyCatalogPreset {
+  id: string
+  name: string
+  description: string
+  icon: string
+}
+
+export const SPECIALTY_CATALOG_PRESETS: SpecialtyCatalogPreset[] = [
+  { id: 'general', name: 'التحاليل والأشعة الأساسية الشاملة', description: 'صورة دم، وظائف كبد وكلى، سكر، دهون، بول، أشعة صدر وسونار بطن', icon: '🩺' },
+  { id: 'internal', name: 'الباطنة والجهاز الهضمي والغدد', description: 'جرثومة معدة، أنزيمات بنكرياس، غدة درقية، فيروسات كبدية، سونار', icon: '🫀' },
+  { id: 'obgyn', name: 'النساء والتوليد والحمل', description: 'هرمونات خصوبة، حمل رقمي، تورش، سونار حمل ومتابعة تبويض', icon: '🤰' },
+  { id: 'pediatrics', name: 'طب الأطفال وحديثي الولادة', description: 'صفراء، التهاب، كالسيوم، فيتامين د، أشعة صدر، سونار مخ', icon: '👶' },
+  { id: 'cardiology', name: 'القلب والأوعية الدموية', description: 'تروبونين، سيولة، دهون، إيكو على القلب، رسم قلب، دوبلر أوعية', icon: '❤️' },
+  { id: 'orthopedics', name: 'العظام والمفاصل والعمود الفقري', description: 'أملاح، روماتويد، فيتامين د، أشعة عادية، رنين مفاصل وفقرات، هشاشة', icon: '🦴' },
+  { id: 'urology', name: 'المسالك البولية والكلى', description: 'مزرعة بول، سائل منوي، دلالات أورام بروستاتا، سونار كلى ومثانة', icon: '💧' },
+  { id: 'radiology_all', name: 'باقة الأشعة التشخيصية الشاملة', description: 'أشعة عادية، سونار، دوبلر، إيكو، مقطعية، رنين مغناطيسي، بانوراما', icon: '📡' },
+]
+
+export const MASTER_LAB_AND_RADIOLOGY_CATALOG: MasterCatalogItem[] = [
+  // General & Core Lab
+  { code: 'CBC', name: 'صورة دم كاملة (CBC)', nameEn: 'Complete Blood Count', category: 'lab', sampleType: 'دم (EDTA)', price: 150, expectedDuration: '2 ساعة', specialties: ['general', 'internal', 'pediatrics', 'obgyn', 'cardiology'] },
+  { code: 'LFT', name: 'وظائف كبد كاملة (ALT, AST, Bilirubin, Albumin)', nameEn: 'Liver Function Tests', category: 'lab', sampleType: 'دم (Serum)', price: 280, expectedDuration: '4 ساعات', specialties: ['general', 'internal'] },
+  { code: 'KFT', name: 'وظائف كلى كاملة (Creatinine, Urea, Uric Acid)', nameEn: 'Kidney Function Tests', category: 'lab', sampleType: 'دم (Serum)', price: 220, expectedDuration: '4 ساعات', specialties: ['general', 'internal', 'urology', 'cardiology'] },
+  { code: 'LIPID', name: 'دهون كاملة وكوليسترول (Lipid Profile)', nameEn: 'Lipid Profile', category: 'lab', sampleType: 'دم (صائم 12 ساعة)', price: 260, expectedDuration: '4 ساعات', requiresFasting: true, prepInstructions: 'صيام 12 ساعة عن الطعام مع شرب الماء فقط', specialties: ['general', 'internal', 'cardiology'] },
+  { code: 'FBS', name: 'سكر صائم (Fasting Blood Glucose)', nameEn: 'Fasting Blood Sugar', category: 'lab', sampleType: 'دم (صائم 8 ساعات)', price: 80, expectedDuration: '1 ساعة', requiresFasting: true, prepInstructions: 'صيام 8 ساعات', specialties: ['general', 'internal'] },
+  { code: 'PPBS', name: 'سكر فاطر بعد الأكل بساعتين', nameEn: '2h Post-Prandial Glucose', category: 'lab', sampleType: 'دم', price: 80, expectedDuration: '1 ساعة', specialties: ['general', 'internal'] },
+  { code: 'HBA1C', name: 'سكر تراكمي (HbA1c)', nameEn: 'Glycated Hemoglobin', category: 'lab', sampleType: 'دم (EDTA)', price: 200, expectedDuration: '4 ساعات', specialties: ['general', 'internal', 'cardiology'] },
+  { code: 'TSH', name: 'هرمون الغدة الدرقية (TSH)', nameEn: 'Thyroid Stimulating Hormone', category: 'lab', sampleType: 'دم (Serum)', price: 180, expectedDuration: '6 ساعات', specialties: ['general', 'internal', 'obgyn'] },
+  { code: 'THYROID', name: 'وظائف الغدة الدرقية كاملة (TSH, FT3, FT4)', nameEn: 'Full Thyroid Panel', category: 'lab', sampleType: 'دم (Serum)', price: 420, expectedDuration: '6 ساعات', specialties: ['internal', 'obgyn'] },
+  { code: 'URINE', name: 'تحليل بول كامل (Urine Analysis)', nameEn: 'Complete Urine Analysis', category: 'lab', sampleType: 'بول', price: 90, expectedDuration: '2 ساعة', specialties: ['general', 'urology', 'pediatrics', 'obgyn'] },
+  { code: 'STOOL', name: 'تحليل براز كامل (Stool Analysis)', nameEn: 'Stool Analysis', category: 'lab', sampleType: 'براز', price: 90, expectedDuration: '2 ساعة', specialties: ['general', 'internal', 'pediatrics'] },
+  { code: 'CRP', name: 'بروتين سي التفاعلي (CRP Quantitative)', nameEn: 'Quantitative CRP', category: 'lab', sampleType: 'دم (Serum)', price: 160, expectedDuration: '3 ساعات', specialties: ['general', 'pediatrics', 'orthopedics', 'internal'] },
+  { code: 'ESR', name: 'سرعة ترسيب الدم (ESR)', nameEn: 'Erythrocyte Sedimentation Rate', category: 'lab', sampleType: 'دم (Citrate)', price: 90, expectedDuration: '2 ساعة', specialties: ['general', 'orthopedics', 'internal'] },
+  { code: 'VITD', name: 'فيتامين د (Vitamin D 25-OH)', nameEn: 'Vitamin D Total', category: 'lab', sampleType: 'دم (Serum)', price: 480, expectedDuration: '24 ساعة', specialties: ['general', 'orthopedics', 'pediatrics', 'obgyn'] },
+  { code: 'VITB12', name: 'فيتامين ب12 (Vitamin B12)', nameEn: 'Vitamin B12', category: 'lab', sampleType: 'دم (Serum)', price: 380, expectedDuration: '24 ساعة', specialties: ['general', 'internal'] },
+  { code: 'FERRITIN', name: 'مخزون الحديد (Serum Ferritin)', nameEn: 'Serum Ferritin', category: 'lab', sampleType: 'دم (Serum)', price: 290, expectedDuration: '6 ساعات', specialties: ['general', 'obgyn', 'pediatrics'] },
+  { code: 'IRON', name: 'حديد بالدم + TIBC', nameEn: 'Serum Iron & TIBC', category: 'lab', sampleType: 'دم (Serum)', price: 240, expectedDuration: '6 ساعات', specialties: ['internal', 'pediatrics'] },
+
+  // Internal Medicine & GI
+  { code: 'HPYLORI_AG', name: 'جرثومة المعدة بالبراز (H. Pylori Stool Ag)', nameEn: 'H. Pylori Stool Antigen', category: 'lab', sampleType: 'براز', price: 250, expectedDuration: '4 ساعات', specialties: ['internal'] },
+  { code: 'AMYLASE', name: 'أنزيم الأميليز (Serum Amylase)', nameEn: 'Serum Amylase', category: 'lab', sampleType: 'دم (Serum)', price: 180, expectedDuration: '4 ساعات', specialties: ['internal'] },
+  { code: 'LIPASE', name: 'أنزيم الليبيز (Serum Lipase)', nameEn: 'Serum Lipase', category: 'lab', sampleType: 'دم (Serum)', price: 220, expectedDuration: '4 ساعات', specialties: ['internal'] },
+  { code: 'HCV_AB', name: 'أجسام مضادة لفيروس سي (HCV Ab)', nameEn: 'Hepatitis C Antibody', category: 'lab', sampleType: 'دم (Serum)', price: 180, expectedDuration: '4 ساعات', specialties: ['internal'] },
+  { code: 'HBS_AG', name: 'مستضد فيروس بي (HBsAg)', nameEn: 'Hepatitis B Surface Antigen', category: 'lab', sampleType: 'دم (Serum)', price: 180, expectedDuration: '4 ساعات', specialties: ['internal', 'obgyn'] },
+  { code: 'ELEC', name: 'أملاح الدم (Na, K, Cl)', nameEn: 'Serum Electrolytes', category: 'lab', sampleType: 'دم (Serum)', price: 200, expectedDuration: '3 ساعات', specialties: ['internal', 'cardiology', 'urology'] },
+
+  // OBGYN
+  { code: 'BHCG', name: 'اختبار حمل رقمي بالدم (Beta-hCG Quantitative)', nameEn: 'Quantitative Beta-hCG', category: 'lab', sampleType: 'دم (Serum)', price: 220, expectedDuration: '3 ساعات', specialties: ['obgyn'] },
+  { code: 'PROLACTIN', name: 'هرمون اللبن (Prolactin)', nameEn: 'Serum Prolactin', category: 'lab', sampleType: 'دم (Serum)', price: 220, expectedDuration: '6 ساعات', specialties: ['obgyn'] },
+  { code: 'FSH_LH', name: 'هرمونات التبويض (FSH & LH)', nameEn: 'FSH & LH', category: 'lab', sampleType: 'دم (Serum)', price: 360, expectedDuration: '6 ساعات', specialties: ['obgyn'] },
+  { code: 'AMH', name: 'مخزون المبيض (AMH)', nameEn: 'Anti-Mullerian Hormone', category: 'lab', sampleType: 'دم (Serum)', price: 750, expectedDuration: '24 ساعة', specialties: ['obgyn'] },
+  { code: 'TORCH', name: 'تحليل التورش للحمل (TORCH IgG/IgM)', nameEn: 'TORCH Panel', category: 'lab', sampleType: 'دم (Serum)', price: 950, expectedDuration: '24 ساعة', specialties: ['obgyn'] },
+  { code: 'RH_GROUP', name: 'فصيلة الدم وعامل ريساس (ABO & Rh)', nameEn: 'Blood Grouping & Rh', category: 'lab', sampleType: 'دم (EDTA)', price: 90, expectedDuration: '1 ساعة', specialties: ['obgyn', 'general'] },
+
+  // Pediatrics
+  { code: 'BILIRUBIN_NB', name: 'صفراء حديثي الولادة (Total & Direct Bilirubin)', nameEn: 'Neonatal Bilirubin', category: 'lab', sampleType: 'دم', price: 130, expectedDuration: '2 ساعة', specialties: ['pediatrics'] },
+  { code: 'CA_TOTAL', name: 'كالسيوم كلي ومتأين (Calcium Total & Ionized)', nameEn: 'Total & Ionized Calcium', category: 'lab', sampleType: 'دم (Serum)', price: 190, expectedDuration: '3 ساعات', specialties: ['pediatrics', 'orthopedics'] },
+  { code: 'ASOT', name: 'ميكروب سبحي (ASOT)', nameEn: 'Anti-Streptolysin O Titer', category: 'lab', sampleType: 'دم (Serum)', price: 140, expectedDuration: '3 ساعات', specialties: ['pediatrics'] },
+
+  // Cardiology
+  { code: 'TROPONIN', name: 'تروبونين للقلب (Troponin I)', nameEn: 'Cardiac Troponin I', category: 'lab', sampleType: 'دم (Serum)', price: 380, expectedDuration: '1 ساعة', specialties: ['cardiology'] },
+  { code: 'DDIMER', name: 'تحليل الجلطات (D-Dimer)', nameEn: 'D-Dimer Quantitative', category: 'lab', sampleType: 'دم (Citrate)', price: 420, expectedDuration: '2 ساعة', specialties: ['cardiology', 'internal'] },
+  { code: 'COAG', name: 'سيولة الدم كاملة (PT, INR, PTT)', nameEn: 'Coagulation Profile', category: 'lab', sampleType: 'دم (Citrate)', price: 210, expectedDuration: '2 ساعة', specialties: ['cardiology', 'general'] },
+
+  // Orthopedics
+  { code: 'RF', name: 'معامل الروماتويد (Rheumatoid Factor)', nameEn: 'Rheumatoid Factor', category: 'lab', sampleType: 'دم (Serum)', price: 160, expectedDuration: '4 ساعات', specialties: ['orthopedics'] },
+  { code: 'URIC', name: 'حمض البوليك / النقرس (Uric Acid)', nameEn: 'Serum Uric Acid', category: 'lab', sampleType: 'دم (Serum)', price: 95, expectedDuration: '2 ساعة', specialties: ['orthopedics', 'urology'] },
+  { code: 'ALK_PHOS', name: 'الفوسفاتاز القلوي للعظام (ALP)', nameEn: 'Alkaline Phosphatase', category: 'lab', sampleType: 'دم (Serum)', price: 120, expectedDuration: '3 ساعات', specialties: ['orthopedics', 'internal'] },
+
+  // Urology
+  { code: 'URINE_CULTURE', name: 'مزرعة بول وحساسية مضادات حيوية', nameEn: 'Urine Culture & Sensitivity', category: 'lab', sampleType: 'بول (عبوة معقمة)', price: 240, expectedDuration: '48 ساعة', specialties: ['urology', 'obgyn'] },
+  { code: 'SEMEN', name: 'تحليل السائل المنوي (Semen Analysis)', nameEn: 'Semen Analysis', category: 'lab', sampleType: 'عينة خاصة', price: 260, expectedDuration: '4 ساعات', prepInstructions: 'امتناع 3-5 أيام قبل العينة', specialties: ['urology'] },
+  { code: 'PSA', name: 'دلالات أورام البروستاتا (Total & Free PSA)', nameEn: 'PSA Total & Free', category: 'lab', sampleType: 'دم (Serum)', price: 450, expectedDuration: '6 ساعات', specialties: ['urology'] },
+
+  // Radiology Scans
+  { code: 'XR_CHEST', name: 'أشعة عادية على الصدر (Chest X-Ray PA)', nameEn: 'Chest X-Ray', category: 'radiology', modality: 'X-Ray', sampleType: 'أشعة عادية', price: 220, expectedDuration: '30 دقيقة', specialties: ['general', 'pediatrics', 'cardiology', 'radiology_all'] },
+  { code: 'XR_SPINE', name: 'أشعة عادية على الفقرات (Spine X-Ray)', nameEn: 'Spine X-Ray AP/Lat', category: 'radiology', modality: 'X-Ray', sampleType: 'أشعة عادية', price: 280, expectedDuration: '30 دقيقة', specialties: ['orthopedics', 'radiology_all'] },
+  { code: 'XR_KNEE', name: 'أشعة عادية على الركبة والمفاصل (Joint X-Ray)', nameEn: 'Knee/Joint X-Ray', category: 'radiology', modality: 'X-Ray', sampleType: 'أشعة عادية', price: 250, expectedDuration: '30 دقيقة', specialties: ['orthopedics', 'radiology_all'] },
+  { code: 'XR_KUB', name: 'أشعة عادية على المسالك البولية (KUB X-Ray)', nameEn: 'KUB X-Ray', category: 'radiology', modality: 'X-Ray', sampleType: 'أشعة عادية', price: 240, expectedDuration: '30 دقيقة', specialties: ['urology', 'radiology_all'] },
+  { code: 'US_ABDPELV', name: 'سونار على البطن والحوض (Abdominal & Pelvic US)', nameEn: 'Abdominal & Pelvic US', category: 'radiology', modality: 'Ultrasound', sampleType: 'موجات فوق صوتية', price: 320, expectedDuration: '30 دقيقة', requiresFasting: true, prepInstructions: 'صيام 6 ساعات وشرب ماء لملء المثانة', specialties: ['general', 'internal', 'urology', 'radiology_all'] },
+  { code: 'US_OB', name: 'سونار متابعة الحمل والجنين (Obstetric US)', nameEn: 'Obstetric Ultrasound', category: 'radiology', modality: 'Ultrasound', sampleType: 'موجات فوق صوتية', price: 300, expectedDuration: '30 دقيقة', specialties: ['obgyn', 'radiology_all'] },
+  { code: 'US_PELVIC', name: 'سونار على الحوض والرحم والمبايض (Pelvic US)', nameEn: 'Pelvic Ultrasound', category: 'radiology', modality: 'Ultrasound', sampleType: 'موجات فوق صوتية', price: 300, expectedDuration: '30 دقيقة', specialties: ['obgyn', 'radiology_all'] },
+  { code: 'DOP_CAROTID', name: 'دوبلر ملون على الشرايين أو الأوردة (Color Doppler)', nameEn: 'Color Doppler Study', category: 'radiology', modality: 'Doppler', sampleType: 'دوبلر ملون', price: 480, expectedDuration: '45 دقيقة', specialties: ['cardiology', 'internal', 'urology', 'radiology_all'] },
+  { code: 'ECHO_HEART', name: 'إيكو على القلب بالموجات الصوتية (Echocardiogram)', nameEn: 'Transthoracic Echo', category: 'radiology', modality: 'Echo', sampleType: 'إيكو القلب', price: 650, expectedDuration: '45 دقيقة', specialties: ['cardiology', 'radiology_all'] },
+  { code: 'CT_BRAIN', name: 'أشعة مقطعية على المخ (CT Brain)', nameEn: 'CT Brain', category: 'radiology', modality: 'CT', sampleType: 'أشعة مقطعية', price: 850, expectedDuration: '2 ساعة', specialties: ['internal', 'pediatrics', 'radiology_all'] },
+  { code: 'CT_CHEST', name: 'أشعة مقطعية على الصدر (CT Chest)', nameEn: 'CT Chest', category: 'radiology', modality: 'CT', sampleType: 'أشعة مقطعية', price: 950, expectedDuration: '2 ساعة', specialties: ['internal', 'cardiology', 'radiology_all'] },
+  { code: 'MRI_SPINE', name: 'رنين مغناطيسي على الفقرات (MRI Spine)', nameEn: 'MRI Spine', category: 'radiology', modality: 'MRI', sampleType: 'رنين مغناطيسي', price: 1650, expectedDuration: '3 ساعات', specialties: ['orthopedics', 'radiology_all'] },
+  { code: 'MRI_KNEE', name: 'رنين مغناطيسي على الركبة (MRI Knee)', nameEn: 'MRI Knee', category: 'radiology', modality: 'MRI', sampleType: 'رنين مغناطيسي', price: 1550, expectedDuration: '3 ساعات', specialties: ['orthopedics', 'radiology_all'] },
+  { code: 'PANORAMA', name: 'أشعة بانوراما على الفك والأسنان (Dental Panorama)', nameEn: 'Dental Panoramic X-Ray', category: 'radiology', modality: 'Panorama', sampleType: 'بانوراما', price: 280, expectedDuration: '20 دقيقة', specialties: ['radiology_all'] },
+]
+
+export function searchMasterCatalog(
+  query: string,
+  category?: 'lab' | 'radiology',
+): MasterCatalogItem[] {
+  const q = String(query || '').trim().toLowerCase()
+  return MASTER_LAB_AND_RADIOLOGY_CATALOG.filter((item) => {
+    if (category && item.category !== category) return false
+    if (!q) return true
+    return (
+      item.name.toLowerCase().includes(q) ||
+      item.nameEn.toLowerCase().includes(q) ||
+      item.code.toLowerCase().includes(q) ||
+      (item.modality && item.modality.toLowerCase().includes(q))
+    )
+  })
+}

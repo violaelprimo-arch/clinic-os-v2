@@ -607,12 +607,83 @@ export function normalizePatientPrivacySettings(raw: unknown): PatientPrivacySet
   }
 }
 
+export interface LabPermissionsConfig {
+  modules: string[]
+  showPatientName: boolean
+  showPatientPhone: boolean
+  showPatientCode: boolean
+  allowApproveResults: boolean
+}
+
+export const DEFAULT_LAB_PERMISSIONS: LabPermissionsConfig = {
+  modules: ['orders', 'samples', 'tests', 'radiology', 'patients', 'settings', 'inventory', 'accounts', 'finance', 'tv', 'whatsapp'],
+  showPatientName: true,
+  showPatientPhone: true,
+  showPatientCode: true,
+  allowApproveResults: true,
+}
+
+export function normalizeLabPermissions(raw: unknown): LabPermissionsConfig {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_LAB_PERMISSIONS }
+  const r = raw as Record<string, any>
+  return {
+    modules: Array.isArray(r.modules) ? r.modules.map(String) : [...DEFAULT_LAB_PERMISSIONS.modules],
+    showPatientName: r.showPatientName !== false,
+    showPatientPhone: r.showPatientPhone !== false,
+    showPatientCode: r.showPatientCode !== false,
+    allowApproveResults: r.allowApproveResults !== false,
+  }
+}
+
+export function getLabDisplayPatientName(
+  record: {
+    patientName?: string
+    name?: string
+    nameHidden?: boolean
+    labQueueNumber?: number
+    queueNumber?: number
+    patientCode?: string
+  } | null | undefined,
+  labPermissions?: unknown,
+): string {
+  if (!record) return 'مريض'
+  const perms = normalizeLabPermissions(labPermissions)
+  if (!perms.showPatientName || record.nameHidden) {
+    if (record.patientCode && perms.showPatientCode) return `مريض #${record.patientCode}`
+    if (record.labQueueNumber) return `مريض #${record.labQueueNumber}`
+    if (record.queueNumber) return `مريض #${record.queueNumber}`
+    return 'مريض'
+  }
+  return String(record.patientName || record.name || 'مريض')
+}
+
 export function redactPatientForStaff<T extends Record<string, any>>(
   record: T,
   role: string,
   privacy: PatientPrivacySettings,
+  labPrivacy?: Partial<PatientPrivacySettings>,
 ): T {
-  if (role === 'doctor' || role === 'owner' || role === 'lab') return record
+  if (role === 'doctor' || role === 'owner') return record
+  if (role === 'lab') {
+    if (!labPrivacy) return record
+    const copy: Record<string, any> = { ...record }
+    if (labPrivacy.showPatientName === false) {
+      const turnLabel = copy.labQueueNumber ? `مريض #${copy.labQueueNumber}` : copy.queueNumber ? `مريض #${copy.queueNumber}` : 'مريض'
+      copy.name = turnLabel
+      copy.patientName = turnLabel
+      copy.nameHidden = true
+    }
+    if (labPrivacy.showPatientPhone === false) {
+      copy.phone = '••• مخفي •••'
+      copy.patientPhone = '••• مخفي •••'
+      copy.phoneHidden = true
+    }
+    if (labPrivacy.showPatientCode === false) {
+      copy.patientCode = '••••'
+      copy.codeHidden = true
+    }
+    return copy as T
+  }
 
   const copy: Record<string, any> = { ...record }
   if (!privacy.showPatientName) {

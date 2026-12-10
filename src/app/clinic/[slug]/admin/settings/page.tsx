@@ -26,10 +26,14 @@ import BookingPageEditor from '@/components/clinic/BookingPageEditor'
 import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
 import { isOwnerSectionVisible } from '@/lib/clinicAccessPolicy'
 import {
+  DEFAULT_LAB_PERMISSIONS,
   DEFAULT_PATIENT_PRIVACY_SETTINGS,
+  normalizeLabPermissions,
   normalizePatientPrivacySettings,
+  type LabPermissionsConfig,
   type PatientPrivacySettings,
 } from '@/lib/clinic-erp'
+import { BarcodeSvg } from '@/components/clinic/lab/BarcodeSvg'
 import { db } from '@/lib/firebase'
 import { collection, query, where, getDocs, updateDoc, doc, addDoc } from 'firebase/firestore'
 import { Switch } from '@/components/ui/switch'
@@ -178,6 +182,8 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
   const [newLabPassword, setNewLabPassword] = useState('')
   const [newLabBranchId, setNewLabBranchId] = useState('')
   const [savingLabAccount, setSavingLabAccount] = useState(false)
+  const [labPermissions, setLabPermissions] = useState<LabPermissionsConfig>(DEFAULT_LAB_PERMISSIONS)
+  const [patientCodeType, setPatientCodeType] = useState<'qr' | 'barcode'>('qr')
 
   // AI Config & Toggle
   const [aiEnabled, setAiEnabled] = useState(true)
@@ -278,6 +284,12 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           setQueueUrgent(data.queueUrgent ?? 0)
           if (data.patientPrivacy) {
             setPatientPrivacy(normalizePatientPrivacySettings(data.patientPrivacy))
+          }
+          if (data.labPermissions) {
+            setLabPermissions(normalizeLabPermissions(data.labPermissions))
+          }
+          if (data.patientCodeType === 'barcode' || data.patientCodeType === 'qr') {
+            setPatientCodeType(data.patientCodeType)
           }
           if (data.tvSettings) {
             setTvSettingsState((prev) => mergeTvConfig(prev, data.tvSettings))
@@ -416,6 +428,8 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
         
         assistants: assistants || [],
         labAccounts: labAccounts || [],
+        labPermissions,
+        patientCodeType,
         patientPrivacy,
         tvSettings: tvSettingsState,
         updatedAt: new Date().toISOString()
@@ -2405,6 +2419,119 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                   </div>
                 ))
               )}
+            </div>
+
+            {/* Lab Staff Full Permissions (like Assistant) */}
+            <div className="pt-5 mt-5 border-t border-border space-y-4">
+              <div>
+                <h5 className="font-black text-xs text-foreground">صلاحيات فريق المعمل والأشعة (تحكم كامل مثل المساعد)</h5>
+                <p className="text-[11px] text-muted-foreground">
+                  حدد الأقسام والبيانات المسموح لحسابات المعمل بالوصول إليها (بما في ذلك إظهار أو إخفاء اسم المريض ورقم هاتفه).
+                </p>
+              </div>
+
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {[
+                  { key: 'showPatientName' as const, label: 'إظهار اسم المريض' },
+                  { key: 'showPatientPhone' as const, label: 'إظهار رقم الهاتف' },
+                  { key: 'showPatientCode' as const, label: 'إظهار كود المريض' },
+                  { key: 'allowApproveResults' as const, label: 'اعتماد النتائج والتقارير' },
+                ].map((item) => (
+                  <label
+                    key={item.key}
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-border bg-muted/30 cursor-pointer text-xs font-bold"
+                  >
+                    <span>{item.label}</span>
+                    <input
+                      type="checkbox"
+                      checked={labPermissions[item.key]}
+                      onChange={(e) =>
+                        setLabPermissions((prev) => ({ ...prev, [item.key]: e.target.checked }))
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+
+              <div className="grid sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                {[
+                  { id: 'orders', label: 'طلبات التحاليل' },
+                  { id: 'samples', label: 'العينات ومراحل التنفيذ' },
+                  { id: 'tests', label: 'نتائج التحاليل' },
+                  { id: 'radiology', label: 'الأشعة والتصوير' },
+                  { id: 'settings', label: 'دليل التحاليل والأسعار' },
+                  { id: 'patients', label: 'سجل مرضى المعمل' },
+                  { id: 'inventory', label: 'المخزون والمستلزمات' },
+                  { id: 'accounts', label: 'الحسابات والفواتير' },
+                  { id: 'finance', label: 'التقارير المالية' },
+                  { id: 'tv', label: 'شاشة نداء المعمل' },
+                  { id: 'whatsapp', label: 'رسائل الواتساب' },
+                ].map((mod) => {
+                  const checked = labPermissions.modules.includes(mod.id)
+                  return (
+                    <label
+                      key={mod.id}
+                      className={`flex items-center gap-2 p-2 rounded-xl border text-[11px] font-bold cursor-pointer transition ${
+                        checked
+                          ? 'border-primary/40 bg-primary/10 text-primary'
+                          : 'border-border bg-background text-muted-foreground'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setLabPermissions((prev) => ({
+                            ...prev,
+                            modules: checked
+                              ? prev.modules.filter((m) => m !== mod.id)
+                              : [...prev.modules, mod.id],
+                          }))
+                        }
+                      />
+                      <span>{mod.label}</span>
+                    </label>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Patient Code Format Setting (QR vs Barcode + Live Preview) */}
+            <div className="pt-5 mt-5 border-t border-border grid sm:grid-cols-12 gap-4 items-center">
+              <div className="sm:col-span-7 space-y-2">
+                <h5 className="font-black text-xs text-foreground">نظام كود المرضى (العيادة والمعمل)</h5>
+                <p className="text-[11px] text-muted-foreground">
+                  كل مريض في العيادة أو المعمل يحصل على كود رقمي فريد. اختر طريقة عرض وطباعة الكود على الملفات والتقارير والملصقات.
+                </p>
+                <div className="flex gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setPatientCodeType('qr')}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer transition ${
+                      patientCodeType === 'qr'
+                        ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                        : 'bg-background text-muted-foreground border-border'
+                    }`}
+                  >
+                    QR Code (موصى به)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPatientCodeType('barcode')}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer transition ${
+                      patientCodeType === 'barcode'
+                        ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                        : 'bg-background text-muted-foreground border-border'
+                    }`}
+                  >
+                    باركود طولي (Barcode)
+                  </button>
+                </div>
+              </div>
+              <div className="sm:col-span-5 rounded-2xl border border-border bg-muted/30 p-3 flex flex-col items-center justify-center gap-1.5">
+                <span className="text-[10px] font-bold text-muted-foreground">معاينة مباشرة لكود المريض:</span>
+                <BarcodeSvg value="10005" mode={patientCodeType} height={42} />
+              </div>
             </div>
           </div>
         </div>

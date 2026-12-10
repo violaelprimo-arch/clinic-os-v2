@@ -109,6 +109,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
 
   const searchParams = useSearchParams()
   const branchFromUrl = searchParams.get('branch')
+  const modeFromUrl = searchParams.get('mode')
 
   const [clinic, setClinic] = useState<any>(null)
   const [branches, setBranches] = useState<any[]>([])
@@ -1041,7 +1042,11 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
       <SmartHospitalTvDisplay
         slug={slug}
         clinic={clinic}
-        tvConfig={tvConfig}
+        tvConfig={
+          modeFromUrl === 'dual'
+            ? { ...tvConfig, displayMode: 'dual', showLabSection: true }
+            : tvConfig
+        }
         themeMode={themeMode}
         activeBranchName={activeBranchName}
         currentTime={currentTime}

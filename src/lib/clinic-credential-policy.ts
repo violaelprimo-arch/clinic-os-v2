@@ -54,7 +54,7 @@ const allowedSettings = new Set([
   'clinicPhones', 'onlinePaymentEnabled', 'walletNumber',
   'instapayHandle', 'isCashEnabled', 'showPrices',
   'isWalletEnabled', 'isInstapayEnabled', 'queueNormal', 'queueConsult',
-  'queueUrgent', 'queuePattern', 'assistants', 'labAccounts', 'favorite_drugs', 'favoriteDrugs', 'custom_drugs',
+  'queueUrgent', 'queuePattern', 'assistants', 'labAccounts', 'labPermissions', 'labWhatsappTemplate', 'patientCodeType', 'favorite_drugs', 'favoriteDrugs', 'custom_drugs',
   'tvSettings', 'tvConfig',
 ])
 
@@ -95,6 +95,12 @@ const fieldSection: Record<string, string> = {
   services: 'settings.services.catalog',
   assistantPermissions: 'settings.staff.permissions',
   assistants: 'settings.staff.permissions',
+  labAccounts: 'settings.staff.permissions',
+  labPermissions: 'settings.staff.permissions',
+  labWhatsappTemplate: 'settings.staff.permissions',
+  patientCodeType: 'settings.profile',
+  tvSettings: 'tvScreen',
+  tvConfig: 'tvScreen',
   favorite_drugs: 'drugs',
   favoriteDrugs: 'drugs',
   custom_drugs: 'drugs',
