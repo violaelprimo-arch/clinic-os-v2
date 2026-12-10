@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { authenticateOwnerRequest, readJson, apiFailure } from '@/lib/server/owner-access'
 import { readDocument, writeDocument } from '@/lib/server/firebase-rest'
-import { checkWpSenderSessionHealth, createWpSenderSession, getWpSenderQrCode } from '@/lib/server/wp-sender'
+import { checkWpSenderSessionHealth, createWpSenderSession, getWpSenderQrCode, isMockSessionId } from '@/lib/server/wp-sender'
 import { DEFAULT_WHATSAPP_SETTINGS } from '@/lib/server/whatsapp-scheduler'
 
 export const dynamic = 'force-dynamic'
@@ -34,11 +34,13 @@ export async function POST(req: NextRequest) {
     }
 
     // 3. Prevent duplicate session creation if clinic already has a saved sessionId
+    const rawExistingSessionId = typeof existingConfig?.sessionId === 'string' ? existingConfig.sessionId.trim() : ''
+    const cleanExistingSessionId = isMockSessionId(rawExistingSessionId) ? null : (rawExistingSessionId || null)
     const persistedConfig = existingConfig
       ? {
           clinicId,
-          sessionId: typeof existingConfig.sessionId === 'string' ? existingConfig.sessionId : null,
-          senderNumber: typeof existingConfig.senderNumber === 'string' ? existingConfig.senderNumber : null,
+          sessionId: cleanExistingSessionId,
+          senderNumber: typeof existingConfig.senderNumber === 'string' && !existingConfig.senderNumber.includes('201000000000') ? existingConfig.senderNumber : null,
         }
       : null
 

@@ -107,6 +107,16 @@ function normalizeClinicKey(clinicId: string): string {
   return String(clinicId || '').trim()
 }
 
+export function isMockSessionId(sessionId?: string | null): boolean {
+  return /^mock[-_]/i.test(String(sessionId || '').trim())
+}
+
+function maskSensitiveText(text: string): string {
+  return String(text || '')
+    .replace(/(x-api-key|api[_-]?key|bearer|token)\s*[:=]\s*["']?[A-Za-z0-9._-]+["']?/gi, '$1=[REDACTED]')
+    .slice(0, 220)
+}
+
 export function getPlatformWpSenderApiKey(): string {
   return String(process.env.WPSENDER_API_KEY || '').trim()
 }
@@ -139,10 +149,11 @@ export function getWpSenderConfig(
   const liveEnabled = process.env.WPSENDER_LIVE_ENABLED === 'true'
   const isProdLive = liveEnabled && process.env.NODE_ENV === 'production' && Boolean(platformKey)
 
-  const persistedSession =
+  const rawPersistedSession =
     persisted?.clinicId && String(persisted.clinicId).trim() !== id
       ? ''
       : String(persisted?.sessionId || '').trim()
+  const persistedSession = isMockSessionId(rawPersistedSession) ? '' : rawPersistedSession
   const rawPersistedSender =
     persisted?.clinicId && String(persisted.clinicId).trim() !== id
       ? ''
@@ -180,12 +191,14 @@ export function getWpSenderConfig(
     }
     const rawEntrySender = String(entry.senderNumber || '').trim()
     const cleanEntrySender = rawEntrySender.replace(/^\+/, '') === '201000000000' ? '' : rawEntrySender
+    const rawEntrySession = String(entry.sessionId || '').trim()
+    const cleanEntrySession = mode === 'live' && isMockSessionId(rawEntrySession) ? '' : rawEntrySession
 
     return {
       clinicId: id,
       mode,
       senderNumber: cleanEntrySender || persistedSender,
-      sessionId: String(entry.sessionId || persistedSession || '').trim(),
+      sessionId: cleanEntrySession || persistedSession,
       apiKey: String(entry.apiKey || platformKey).trim(),
     }
   }
@@ -397,7 +410,7 @@ export async function checkWpSenderSessionHealth(
       reason: 'MISSING_CLINIC_CREDENTIALS',
     }
   }
-  if (!cfg.sessionId) {
+  if (!cfg.sessionId || isMockSessionId(cfg.sessionId)) {
     return {
       configured: Boolean(cfg.senderNumber),
       mode: 'live',
@@ -634,33 +647,50 @@ export async function createWpSenderSession(
   const timer = setTimeout(() => controller.abort(), STATUS_TIMEOUT_MS * 2)
 
   try {
-    const res = await doFetch(`${WPSENDER_API_BASE}/whatsapp-session/create`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-API-Key': apiKey,
-        Accept: 'application/json',
-      },
-      body: JSON.stringify({
-        name: safeName,
-        ...(phone ? { phoneNumber: phone, phone } : {}),
-        clinicId: id,
-      }),
-      signal: controller.signal,
-    })
+    const attemptCreate = async (payload: Record<string, any>) => {
+      const r = await doFetch(`${WPSENDER_API_BASE}/whatsapp-session/create`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-API-Key': apiKey,
+          Accept: 'application/json',
+        },
+        body: JSON.stringify(payload),
+        signal: controller.signal,
+      })
+      const txt = await r.text().catch(() => '')
+      let parsed: any = null
+      try {
+        parsed = txt ? JSON.parse(txt) : {}
+      } catch {
+        parsed = null
+      }
+      return { res: r, raw: txt, data: parsed }
+    }
 
-    const raw = await res.text().catch(() => '')
-    let data: any = null
-    try {
-      data = raw ? JSON.parse(raw) : {}
-    } catch {
-      data = null
+    const primaryPayload: Record<string, any> = {
+      name: safeName,
+      ...(phone ? { phone_number: phone } : {}),
+    }
+    let { res, raw, data } = await attemptCreate(primaryPayload)
+
+    // Retry with minimal { name } if provider rejects optional phone_number with HTTP 400
+    if (!res.ok && res.status === 400 && phone) {
+      console.warn('[WP Sender] create returned 400 with phone_number, retrying with { name } only:', maskSensitiveText(raw))
+      ;({ res, raw, data } = await attemptCreate({ name: safeName }))
     }
 
     if (!res.ok) {
+      const detail =
+        data?.message ||
+        data?.error ||
+        data?.detail ||
+        (Array.isArray(data?.errors) ? data.errors.map((e: any) => e?.message || e).join(', ') : '') ||
+        maskSensitiveText(raw)
+      console.error('[WP Sender] create session failed:', res.status, maskSensitiveText(raw))
       return {
         success: false,
-        error: data?.message || data?.error || `HTTP_${res.status}: ${raw.slice(0, 120)}`,
+        error: `HTTP_${res.status}${detail ? `: ${maskSensitiveText(String(detail))}` : ''}`,
       }
     }
 
@@ -734,7 +764,7 @@ export async function getWpSenderQrCode(
   }
 
   const apiKey = cfg?.apiKey || getPlatformWpSenderApiKey()
-  const sessionId = cfg?.sessionId || ''
+  const sessionId = cfg?.sessionId && !isMockSessionId(cfg.sessionId) ? cfg.sessionId : ''
   if (!apiKey) return { success: false, error: 'MISSING_WPSENDER_API_KEY' }
   if (!sessionId) return { success: false, error: 'MISSING_SESSION_ID' }
 
@@ -776,10 +806,16 @@ export async function getWpSenderQrCode(
     }
 
     if (!res.ok) {
+      const detail =
+        data?.message ||
+        data?.error ||
+        data?.detail ||
+        maskSensitiveText(raw)
+      console.error('[WP Sender] fetch QR failed:', res.status, sessionId, maskSensitiveText(raw))
       return {
         success: false,
         sessionId,
-        error: data?.message || data?.error || `HTTP_${res.status}`,
+        error: `HTTP_${res.status}${detail ? `: ${maskSensitiveText(String(detail))}` : ''}`,
       }
     }
 
@@ -829,7 +865,7 @@ export async function reconnectWpSenderSession(
     return { success: false, error: 'WPSENDER_LIVE_DISABLED' }
   }
   const apiKey = cfg?.apiKey || getPlatformWpSenderApiKey()
-  const sessionId = cfg?.sessionId || ''
+  const sessionId = cfg?.sessionId && !isMockSessionId(cfg.sessionId) ? cfg.sessionId : ''
   if (!apiKey) return { success: false, error: 'MISSING_WPSENDER_API_KEY' }
   if (!sessionId) return { success: false, error: 'MISSING_SESSION_ID' }
 

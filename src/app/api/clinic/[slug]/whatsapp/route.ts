@@ -9,6 +9,7 @@ import {
   createWpSenderSession,
   getWpSenderQrCode,
   reconnectWpSenderSession,
+  isMockSessionId,
 } from '@/lib/server/wp-sender'
 import {
   DEFAULT_WHATSAPP_SETTINGS,
@@ -56,8 +57,28 @@ export async function GET(
     )
   }
 
+  const rawSessionId = typeof doc?.sessionId === 'string' ? doc.sessionId.trim() : ''
+  const hasMockSession = Boolean(rawSessionId && isMockSessionId(rawSessionId) && process.env.WPSENDER_LIVE_ENABLED === 'true')
+  if (hasMockSession) {
+    const nowIso = new Date().toISOString()
+    await writeDocument(
+      `clinic_whatsapp_configs_backup/${staff.clinicId}_${Date.now()}`,
+      { clinicId: staff.clinicId, backedUpAt: nowIso, reason: 'mock_session_id_cleanup', previousConfig: doc },
+      false,
+    ).catch(() => {})
+    await writeDocument(
+      `clinic_whatsapp_configs/${staff.clinicId}`,
+      { sessionId: null, senderNumber: null, connected: false, sessionStatus: 'disconnected', status: 'disconnected', updatedAt: nowIso },
+      true,
+    ).catch(() => {})
+  }
+
   const persistedCfg = doc
-    ? { clinicId: staff.clinicId, sessionId: doc.sessionId, senderNumber: doc.senderNumber }
+    ? {
+        clinicId: staff.clinicId,
+        sessionId: hasMockSession ? null : doc.sessionId,
+        senderNumber: hasMockSession ? null : doc.senderNumber,
+      }
     : { clinicId: staff.clinicId, sessionId: null, senderNumber: null }
   const entry = getWpSenderConfig(staff.clinicId, persistedCfg)
 
@@ -74,7 +95,7 @@ export async function GET(
     let qrRes = entry.sessionId
       ? await getWpSenderQrCode(staff.clinicId, { persistedConfig: persistedCfg })
       : await createWpSenderSession(staff.clinicId, undefined, { sessionName: slug, persistedConfig: persistedCfg })
-    if (!qrRes.success && (String(qrRes.error || '').includes('404') || String(qrRes.error || '').toLowerCase().includes('not found'))) {
+    if (!qrRes.success && (String(qrRes.error || '').includes('404') || String(qrRes.error || '').includes('400') || String(qrRes.error || '').toLowerCase().includes('not found'))) {
       qrRes = await createWpSenderSession(staff.clinicId, undefined, {
         sessionName: slug,
         persistedConfig: { clinicId: staff.clinicId, sessionId: null, senderNumber: null },

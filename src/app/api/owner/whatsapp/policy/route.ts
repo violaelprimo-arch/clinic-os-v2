@@ -14,7 +14,7 @@ import {
 } from '@/lib/whatsapp-policy'
 import { messageDefaults } from '@/lib/clinic-message-templates'
 import { updateClinicMetaInRoom } from '@/lib/server/queue-room-client'
-import { getPublicWpSenderSummary, getWpSenderConfig, listWpSenderSessions } from '@/lib/server/wp-sender'
+import { getPublicWpSenderSummary, getWpSenderConfig, listWpSenderSessions, isMockSessionId } from '@/lib/server/wp-sender'
 
 export const dynamic = 'force-dynamic'
 
@@ -60,11 +60,12 @@ export async function GET(req: NextRequest) {
           resolvedSenderNumber = null
           // Clean up stale Firebase connected/mock flags if WP Sender confirms not connected
           const hasDummy = String(waConfig?.senderNumber || '').includes('201000000000')
-          if (waConfig && (waConfig.connected === true || waConfig.sessionStatus === 'connected' || hasDummy)) {
+          const hasMockSession = isMockSessionId(waConfig?.sessionId)
+          if (waConfig && (waConfig.connected === true || waConfig.sessionStatus === 'connected' || hasDummy || hasMockSession)) {
             const nowIso = new Date().toISOString()
             await writeDocument(
               `clinic_whatsapp_configs_backup/${c.id}_${Date.now()}`,
-              { clinicId: c.id, backedUpAt: nowIso, reason: hasDummy ? 'dummy_201000000000_cleanup' : 'stale_connected_reset', previousConfig: waConfig },
+              { clinicId: c.id, backedUpAt: nowIso, reason: hasMockSession ? 'mock_session_id_cleanup' : hasDummy ? 'dummy_201000000000_cleanup' : 'stale_connected_reset', previousConfig: waConfig },
               false,
             ).catch(() => {})
             await writeDocument(
@@ -74,7 +75,7 @@ export async function GET(req: NextRequest) {
                 sessionStatus: 'disconnected',
                 status: 'disconnected',
                 ...(hasDummy ? { senderNumber: null } : {}),
-                ...(liveSession ? {} : { sessionId: null }),
+                ...(liveSession && !hasMockSession ? {} : { sessionId: null }),
                 updatedAt: nowIso,
               },
               true,
