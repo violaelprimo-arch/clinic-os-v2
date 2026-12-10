@@ -449,19 +449,7 @@ export async function checkWpSenderSessionHealth(
     )
     if (!res.ok) {
       const txt = await res.text().catch(() => '')
-      const cls = classifyProviderError(res.status, txt)
-      if (cls === 'disconnected' || res.status === 404) {
-        return {
-          configured: true,
-          mode: 'live',
-          connected: false,
-          sessionId: cfg.sessionId,
-          senderNumber: '',
-          state: 'disconnected',
-          reason: res.status === 404 ? 'SESSION_NOT_FOUND_IN_PROVIDER' : txt || `HTTP_${res.status}`,
-        }
-      }
-      const listed = await listWpSenderSessions({ fetchImpl: doFetch }).catch(() => ({ success: false, sessions: [] as WpSenderListedSession[] }))
+      const listed = await listWpSenderSessions({ fetchImpl: doFetch, apiKey: cfg.apiKey }).catch(() => ({ success: false, sessions: [] as WpSenderListedSession[] }))
       if (listed.success) {
         const match = listed.sessions.find((s) => s.sessionId === cfg.sessionId)
         if (!match) {
@@ -478,11 +466,11 @@ export async function checkWpSenderSessionHealth(
         return {
           configured: true,
           mode: 'live',
-          connected: Boolean(match.connected),
+          connected: Boolean(match.connected && match.phone),
           sessionId: match.sessionId,
-          senderNumber: match.connected ? match.phone || cfg.senderNumber : '',
-          state: match.connected ? 'connected' : 'disconnected',
-          reason: match.connected ? undefined : match.status || 'SESSION_DISCONNECTED',
+          senderNumber: match.connected ? match.phone || '' : '',
+          state: match.connected && match.phone ? 'connected' : 'disconnected',
+          reason: match.connected && match.phone ? undefined : match.status || 'SESSION_DISCONNECTED',
         }
       }
       return {
@@ -492,13 +480,16 @@ export async function checkWpSenderSessionHealth(
         sessionId: cfg.sessionId,
         senderNumber: '',
         state: 'unknown',
-        reason: txt || `HTTP_${res.status}`,
+        reason: `WPSENDER_STATUS_HTTP_${res.status}`,
       }
     }
 
     const data = await res.json().catch(() => ({} as any))
+    // The provider wraps the session state in data.status; top-level "success"
+    // only describes the HTTP operation, not whether the phone is paired.
     const rawState = String(
-      data?.status || data?.state || data?.data?.status || data?.data?.state || '',
+      data?.data?.status || data?.data?.state || data?.data?.session?.status ||
+      data?.session?.status || data?.state || data?.status || '',
     ).toLowerCase()
     const detectedPhone = extractConnectedPhone(data) || cfg.senderNumber
 
@@ -506,6 +497,7 @@ export async function checkWpSenderSessionHealth(
       data?.connected === false ||
       data?.isConnected === false ||
       data?.data?.connected === false ||
+      data?.data?.isConnected === false ||
       ['disconnected', 'closed', 'qr', 'qr_ready', 'need_scan', 'logged_out', 'offline', 'unpaired'].includes(rawState)
 
     if (explicitFalse) {
@@ -524,7 +516,19 @@ export async function checkWpSenderSessionHealth(
       data?.connected === true ||
       data?.isConnected === true ||
       data?.data?.connected === true ||
+      data?.data?.isConnected === true ||
       ['connected', 'ready', 'open', 'authenticated', 'working', 'online'].includes(rawState)
+
+    if (!explicitTrue || !detectedPhone) {
+      const listed = await listWpSenderSessions({ fetchImpl: doFetch, apiKey: cfg.apiKey })
+      if (listed.success) {
+        const match = listed.sessions.find(item => item.sessionId === cfg.sessionId)
+        if (!match) return { configured: true, mode: 'live', connected: false, sessionId: cfg.sessionId, senderNumber: '', state: 'disconnected', reason: 'SESSION_NOT_FOUND_IN_PROVIDER' }
+        const connected = Boolean(match.connected && match.phone)
+        return { configured: true, mode: 'live', connected, sessionId: cfg.sessionId, senderNumber: connected ? match.phone! : '', state: connected ? 'connected' : 'disconnected', reason: connected ? undefined : 'SESSION_DISCONNECTED' }
+      }
+      return { configured: true, mode: 'live', connected: false, sessionId: cfg.sessionId, senderNumber: '', state: 'unknown', reason: 'SESSION_STATUS_UNVERIFIED' }
+    }
 
     return {
       configured: true,
@@ -535,7 +539,7 @@ export async function checkWpSenderSessionHealth(
       state: explicitTrue ? 'connected' : 'disconnected',
     }
   } catch (err: any) {
-    const listed = await listWpSenderSessions({ fetchImpl: doFetch }).catch(() => ({ success: false, sessions: [] as WpSenderListedSession[] }))
+    const listed = await listWpSenderSessions({ fetchImpl: doFetch, apiKey: cfg.apiKey }).catch(() => ({ success: false, sessions: [] as WpSenderListedSession[] }))
     if (listed.success) {
       const match = listed.sessions.find((s) => s.sessionId === cfg.sessionId)
       if (!match) {
@@ -552,10 +556,10 @@ export async function checkWpSenderSessionHealth(
       return {
         configured: true,
         mode: 'live',
-        connected: Boolean(match.connected),
+        connected: Boolean(match.connected && match.phone),
         sessionId: match.sessionId,
-        senderNumber: match.connected ? match.phone || cfg.senderNumber : '',
-        state: match.connected ? 'connected' : 'disconnected',
+        senderNumber: match.connected ? match.phone || '' : '',
+        state: match.connected && match.phone ? 'connected' : 'disconnected',
         reason: match.connected ? undefined : match.status || 'SESSION_DISCONNECTED',
       }
     }
@@ -662,7 +666,7 @@ export async function createWpSenderSession(
     const connected = Boolean(
       data?.connected === true ||
         data?.data?.connected === true ||
-        String(data?.status || data?.data?.status || '').toLowerCase() === 'connected',
+        String(data?.data?.status || data?.data?.state || data?.status || '').toLowerCase() === 'connected',
     )
 
     if (!qr && !connected) {
@@ -779,7 +783,7 @@ export async function getWpSenderQrCode(
     const connected = Boolean(
       data?.connected === true ||
         data?.data?.connected === true ||
-        String(data?.status || data?.data?.status || '').toLowerCase() === 'connected',
+        String(data?.data?.status || data?.data?.state || data?.status || '').toLowerCase() === 'connected',
     )
 
     return {
@@ -852,7 +856,7 @@ export async function reconnectWpSenderSession(
     const connected = Boolean(
       data?.connected === true ||
         data?.data?.connected === true ||
-        String(data?.status || data?.data?.status || '').toLowerCase() === 'connected',
+        String(data?.data?.status || data?.data?.state || data?.status || '').toLowerCase() === 'connected',
     )
     return {
       success: true,
