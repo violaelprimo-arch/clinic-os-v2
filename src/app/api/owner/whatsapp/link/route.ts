@@ -52,6 +52,11 @@ export async function POST(req: NextRequest) {
           senderNumber: health.senderNumber || persistedConfig.senderNumber,
           connected: true,
         }
+      } else if (health.reason === 'SESSION_NOT_FOUND_IN_PROVIDER') {
+        result = await createWpSenderSession(clinicId, senderNumber, {
+          sessionName: String(clinic.slug || clinicId),
+          persistedConfig: { clinicId, sessionId: null, senderNumber: null },
+        })
       } else {
         result = await getWpSenderQrCode(clinicId, { persistedConfig })
       }
@@ -72,6 +77,9 @@ export async function POST(req: NextRequest) {
         },
       })
       qr = qrRes.qrCode
+      if (!qr && qrRes.error && !result.error) {
+        result.error = qrRes.error
+      }
     }
 
     // 4. Persist real sessionId & status in clinic_whatsapp_configs
@@ -82,8 +90,8 @@ export async function POST(req: NextRequest) {
         clinicId,
         clinicSlug: clinic.slug || '',
         businessName: clinic.clinicName || clinic.name || null,
-        sessionId: result.sessionId || persistedConfig?.sessionId || null,
-        senderNumber: result.senderNumber || persistedConfig?.senderNumber || null,
+        sessionId: result.sessionId || null,
+        senderNumber: result.connected ? (result.senderNumber || null) : null,
         connected: Boolean(result.connected),
         sessionStatus: result.connected ? 'connected' : 'disconnected',
         status: result.connected ? 'connected' : 'linking',
@@ -96,15 +104,15 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json(
       {
-        success: result.success,
+        success: Boolean(result.success),
         clinicId,
-        sessionId: result.sessionId,
-        senderNumber: result.senderNumber,
-        qrCode: qr,
-        connected: result.connected,
-        error: result.error,
+        sessionId: result.sessionId || null,
+        senderNumber: result.connected ? (result.senderNumber || null) : null,
+        qrCode: qr || null,
+        connected: Boolean(result.connected),
+        error: result.error || null,
       },
-      { status: 200, headers: noStore },
+      { status: result.success ? 200 : 502, headers: noStore },
     )
   } catch (err) {
     return apiFailure(err)

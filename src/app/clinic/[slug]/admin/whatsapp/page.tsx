@@ -160,6 +160,31 @@ export default function ClinicWhatsAppSettingsPage({
     void loadData()
   }, [slug])
 
+  useEffect(() => {
+    if (!qrUrl || sessionStatus === 'connected') return
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/whatsapp?qr=1&t=${Date.now()}`, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        })
+        const data = await res.json().catch(() => ({}))
+        if (data.connected) {
+          setQrUrl('')
+          setSessionStatus('connected')
+          if (data.senderNumber) setSenderNumber(data.senderNumber)
+          if (data.sessionId) setSessionId(data.sessionId)
+          setQrConnectedMsg(`تم ربط واتساب العيادة بنجاح (${data.senderNumber || 'متصل'})`)
+          toast.success('تم ربط جلسة واتساب العيادة بنجاح')
+          void loadData()
+        } else if (data.qrCode && data.qrCode !== qrUrl) {
+          setQrUrl(data.qrCode)
+        }
+      } catch {}
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [qrUrl, sessionStatus, slug])
+
   const visibleTemplateKeys = useMemo(() => {
     if (!policy) return PRIMARY_TEMPLATE_KEYS
     return PRIMARY_TEMPLATE_KEYS.filter((k) => {

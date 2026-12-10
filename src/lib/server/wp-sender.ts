@@ -1,4 +1,5 @@
 import 'server-only'
+import QRCode from 'qrcode'
 
 export const WPSENDER_API_BASE = 'https://backendapi.wpsenderx.com/api'
 
@@ -134,9 +135,10 @@ export function getWpSenderConfig(
 
   const all = getAllWpSenderClinics()
   const entry = Object.prototype.hasOwnProperty.call(all, id) ? all[id] : undefined
-  const isProdLive = process.env.WPSENDER_LIVE_ENABLED === 'true' && process.env.NODE_ENV === 'production'
+  const platformKey = getPlatformWpSenderApiKey()
+  const liveEnabled = process.env.WPSENDER_LIVE_ENABLED === 'true'
+  const isProdLive = liveEnabled && process.env.NODE_ENV === 'production' && Boolean(platformKey)
 
-  // In production live mode, never let an old mock/dummy-number JSON entry override a real Firebase session
   const persistedSession =
     persisted?.clinicId && String(persisted.clinicId).trim() !== id
       ? ''
@@ -147,13 +149,33 @@ export function getWpSenderConfig(
       : String(persisted?.senderNumber || '').trim()
   const persistedSender = rawPersistedSender.replace(/^\+/, '') === '201000000000' ? '' : rawPersistedSender
 
-  if (entry && typeof entry === 'object' && !(isProdLive && entry.mode === 'mock' && persistedSession && getPlatformWpSenderApiKey())) {
+  // In production live mode, never allow old WPSENDER_CLINICS_JSON mock/stale entries to override Firebase sessions
+  if (isProdLive) {
+    if (entry && typeof entry === 'object' && entry.mode === 'off') {
+      return {
+        clinicId: id,
+        mode: 'off',
+        senderNumber: '',
+        sessionId: '',
+        apiKey: '',
+      }
+    }
+    return {
+      clinicId: id,
+      mode: 'live',
+      senderNumber: persistedSender,
+      sessionId: persistedSession,
+      apiKey: platformKey,
+    }
+  }
+
+  if (entry && typeof entry === 'object') {
     if (entry.clinicId && String(entry.clinicId).trim() !== id) {
       return null
     }
     let mode: WpSenderMode =
       entry.mode === 'live' || entry.mode === 'mock' ? entry.mode : 'off'
-    if (mode === 'live' && process.env.WPSENDER_LIVE_ENABLED !== 'true') {
+    if (mode === 'live' && !liveEnabled) {
       mode = 'off'
     }
     const rawEntrySender = String(entry.senderNumber || '').trim()
@@ -164,7 +186,7 @@ export function getWpSenderConfig(
       mode,
       senderNumber: cleanEntrySender || persistedSender,
       sessionId: String(entry.sessionId || persistedSession || '').trim(),
-      apiKey: String(entry.apiKey || getPlatformWpSenderApiKey()).trim(),
+      apiKey: String(entry.apiKey || platformKey).trim(),
     }
   }
 
@@ -173,15 +195,13 @@ export function getWpSenderConfig(
     if (persisted.clinicId && String(persisted.clinicId).trim() !== id) {
       return null
     }
-    const apiKey = getPlatformWpSenderApiKey()
-    const liveEnabled = process.env.WPSENDER_LIVE_ENABLED === 'true'
-    if (persistedSession || apiKey) {
+    if (persistedSession || platformKey) {
       return {
         clinicId: id,
-        mode: liveEnabled && apiKey ? 'live' : 'off',
+        mode: liveEnabled && platformKey ? 'live' : 'off',
         senderNumber: persistedSender,
         sessionId: persistedSession,
-        apiKey,
+        apiKey: platformKey,
       }
     }
   }
@@ -229,6 +249,20 @@ function classifyProviderError(status: number, bodyText: string): WpSenderErrorC
   return 'permanent'
 }
 
+async function resolveQrDataUri(rawQr: string | undefined): Promise<string | undefined> {
+  if (!rawQr) return undefined
+  const trimmed = rawQr.trim()
+  if (!trimmed) return undefined
+  if (trimmed.startsWith('data:image/') || trimmed.startsWith('http://') || trimmed.startsWith('https://')) {
+    return trimmed
+  }
+  try {
+    return await QRCode.toDataURL(trimmed, { width: 280, margin: 2 })
+  } catch {
+    return trimmed
+  }
+}
+
 function extractQrFromJson(data: any): string | undefined {
   const raw =
     data?.qr ||
@@ -250,7 +284,7 @@ function extractQrFromJson(data: any): string | undefined {
     return `data:image/svg+xml;utf8,${encodeURIComponent(trimmed)}`
   }
   // Base64 PNG/SVG payload without data URI prefix
-  if (/^[A-Za-z0-9+/=]{80,}$/.test(trimmed)) {
+  if (/^[A-Za-z0-9+/=]{80,}$/.test(trimmed) && !trimmed.includes('@')) {
     return `data:image/png;base64,${trimmed}`
   }
   return trimmed
@@ -396,17 +430,41 @@ export async function checkWpSenderSessionHealth(
           mode: 'live',
           connected: false,
           sessionId: cfg.sessionId,
-          senderNumber: cfg.senderNumber,
+          senderNumber: '',
           state: 'disconnected',
-          reason: txt || `HTTP_${res.status}`,
+          reason: res.status === 404 ? 'SESSION_NOT_FOUND_IN_PROVIDER' : txt || `HTTP_${res.status}`,
+        }
+      }
+      const listed = await listWpSenderSessions({ fetchImpl: doFetch }).catch(() => ({ success: false, sessions: [] as WpSenderListedSession[] }))
+      if (listed.success) {
+        const match = listed.sessions.find((s) => s.sessionId === cfg.sessionId)
+        if (!match) {
+          return {
+            configured: true,
+            mode: 'live',
+            connected: false,
+            sessionId: cfg.sessionId,
+            senderNumber: '',
+            state: 'disconnected',
+            reason: 'SESSION_NOT_FOUND_IN_PROVIDER',
+          }
+        }
+        return {
+          configured: true,
+          mode: 'live',
+          connected: Boolean(match.connected),
+          sessionId: match.sessionId,
+          senderNumber: match.connected ? match.phone || cfg.senderNumber : '',
+          state: match.connected ? 'connected' : 'disconnected',
+          reason: match.connected ? undefined : match.status || 'SESSION_DISCONNECTED',
         }
       }
       return {
         configured: true,
         mode: 'live',
-        connected: options?.persistedStatus === 'connected',
+        connected: false,
         sessionId: cfg.sessionId,
-        senderNumber: cfg.senderNumber,
+        senderNumber: '',
         state: 'unknown',
         reason: txt || `HTTP_${res.status}`,
       }
@@ -451,12 +509,36 @@ export async function checkWpSenderSessionHealth(
       state: explicitTrue ? 'connected' : 'disconnected',
     }
   } catch (err: any) {
+    const listed = await listWpSenderSessions({ fetchImpl: doFetch }).catch(() => ({ success: false, sessions: [] as WpSenderListedSession[] }))
+    if (listed.success) {
+      const match = listed.sessions.find((s) => s.sessionId === cfg.sessionId)
+      if (!match) {
+        return {
+          configured: true,
+          mode: 'live',
+          connected: false,
+          sessionId: cfg.sessionId,
+          senderNumber: '',
+          state: 'disconnected',
+          reason: 'SESSION_NOT_FOUND_IN_PROVIDER',
+        }
+      }
+      return {
+        configured: true,
+        mode: 'live',
+        connected: Boolean(match.connected),
+        sessionId: match.sessionId,
+        senderNumber: match.connected ? match.phone || cfg.senderNumber : '',
+        state: match.connected ? 'connected' : 'disconnected',
+        reason: match.connected ? undefined : match.status || 'SESSION_DISCONNECTED',
+      }
+    }
     return {
       configured: true,
       mode: 'live',
       connected: false,
       sessionId: cfg.sessionId,
-      senderNumber: cfg.senderNumber,
+      senderNumber: '',
       state: 'unknown',
       reason: err?.message || 'STATUS_CHECK_FAILED',
     }
@@ -520,10 +602,19 @@ export async function createWpSenderSession(
         )
       })
       if (existingMatch) {
+        let existingQr: string | undefined
+        if (!existingMatch.connected) {
+          const qrRes = await getWpSenderQrCode(id, {
+            fetchImpl: doFetch,
+            persistedConfig: { clinicId: id, sessionId: existingMatch.sessionId, senderNumber: existingMatch.phone || phone },
+          }).catch(() => null)
+          existingQr = qrRes?.qrCode
+        }
         return {
           success: true,
           sessionId: existingMatch.sessionId,
           senderNumber: existingMatch.phone || phone,
+          qrCode: existingQr,
           connected: Boolean(existingMatch.connected),
           state: existingMatch.connected ? 'connected' : 'linking',
         }
@@ -581,12 +672,20 @@ export async function createWpSenderSession(
       }
     }
 
-    const qr = extractQrFromJson(data)
+    let qr = await resolveQrDataUri(extractQrFromJson(data))
     const connected = Boolean(
       data?.connected === true ||
         data?.data?.connected === true ||
         String(data?.status || data?.data?.status || '').toLowerCase() === 'connected',
     )
+
+    if (!qr && !connected) {
+      const qrRes = await getWpSenderQrCode(id, {
+        fetchImpl: doFetch,
+        persistedConfig: { clinicId: id, sessionId: providerSessionId, senderNumber: extractConnectedPhone(data) || phone },
+      }).catch(() => null)
+      if (qrRes?.qrCode) qr = qrRes.qrCode
+    }
 
     return {
       success: true,
@@ -684,7 +783,7 @@ export async function getWpSenderQrCode(
       }
     }
 
-    const qr = extractQrFromJson(data)
+    const qr = await resolveQrDataUri(extractQrFromJson(data))
     const connected = Boolean(
       data?.connected === true ||
         data?.data?.connected === true ||

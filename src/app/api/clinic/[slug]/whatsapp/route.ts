@@ -71,7 +71,31 @@ export async function GET(
     if (!entry || entry.mode === 'off') {
       return NextResponse.json({ error: 'الربط غير متاح لهذه العيادة حاليًا' }, { status: 404, headers: noStore })
     }
-    const qrRes = await getWpSenderQrCode(staff.clinicId, { persistedConfig: persistedCfg })
+    let qrRes = entry.sessionId
+      ? await getWpSenderQrCode(staff.clinicId, { persistedConfig: persistedCfg })
+      : await createWpSenderSession(staff.clinicId, undefined, { sessionName: slug, persistedConfig: persistedCfg })
+    if (!qrRes.success && (String(qrRes.error || '').includes('404') || String(qrRes.error || '').toLowerCase().includes('not found'))) {
+      qrRes = await createWpSenderSession(staff.clinicId, undefined, {
+        sessionName: slug,
+        persistedConfig: { clinicId: staff.clinicId, sessionId: null, senderNumber: null },
+      })
+    }
+    if (qrRes.success && qrRes.sessionId && qrRes.sessionId !== entry.sessionId) {
+      const nowIso = new Date().toISOString()
+      await writeDocument(
+        `clinic_whatsapp_configs/${staff.clinicId}`,
+        {
+          clinicId: staff.clinicId,
+          clinicSlug: slug,
+          sessionId: qrRes.sessionId,
+          connected: Boolean(qrRes.connected),
+          sessionStatus: qrRes.connected ? 'connected' : 'disconnected',
+          status: qrRes.connected ? 'connected' : 'linking',
+          updatedAt: nowIso,
+        },
+        true,
+      ).catch(() => {})
+    }
     if (qrRes.connected) {
       const nowIso = new Date().toISOString()
       await writeDocument(
@@ -94,8 +118,8 @@ export async function GET(
         success: qrRes.success,
         qrCode: qrRes.qrCode || null,
         connected: Boolean(qrRes.connected),
-        sessionId: qrRes.sessionId || entry.sessionId,
-        senderNumber: qrRes.senderNumber || entry.senderNumber,
+        sessionId: qrRes.sessionId || entry.sessionId || null,
+        senderNumber: qrRes.connected ? (qrRes.senderNumber || entry.senderNumber || null) : null,
         error: qrRes.error || null,
       },
       { status: qrRes.success ? 200 : 502, headers: noStore },
@@ -176,10 +200,12 @@ export async function GET(
     if (health.state !== 'unknown') {
       resolvedSessionStatus = health.connected ? 'connected' : 'disconnected'
       resolvedSenderNumber = health.connected ? health.senderNumber || null : null
+      const deadSession = health.reason === 'SESSION_NOT_FOUND_IN_PROVIDER'
       if (
+        deadSession ||
         Boolean(doc?.connected) !== health.connected ||
         doc?.sessionStatus !== resolvedSessionStatus ||
-        (health.senderNumber && doc?.senderNumber !== health.senderNumber)
+        (health.connected && health.senderNumber && doc?.senderNumber !== health.senderNumber)
       ) {
         const nowIso = new Date().toISOString()
         await writeDocument(
@@ -187,6 +213,7 @@ export async function GET(
           {
             clinicId: staff.clinicId,
             clinicSlug: slug,
+            ...(deadSession ? { sessionId: null, senderNumber: null } : {}),
             connected: health.connected,
             sessionStatus: resolvedSessionStatus,
             status: resolvedSessionStatus,
@@ -195,6 +222,9 @@ export async function GET(
           },
           true,
         ).catch(() => {})
+      }
+      if (deadSession && entry) {
+        entry.sessionId = ''
       }
     } else {
       resolvedSessionStatus = 'verification_failed'
@@ -319,18 +349,22 @@ export async function POST(
         )
         return NextResponse.json({ success: true, connected: true, sessionId: existingSessionId, senderNumber: health.senderNumber }, { headers: noStore })
       }
-      const qrRes = await getWpSenderQrCode(staff.clinicId, { persistedConfig: persistedCfg })
-      return NextResponse.json(
-        {
-          success: qrRes.success,
-          connected: Boolean(qrRes.connected),
-          sessionId: existingSessionId,
-          senderNumber: qrRes.senderNumber || existingDoc?.senderNumber || '',
-          qrCode: qrRes.qrCode || null,
-          error: qrRes.error || null,
-        },
-        { status: qrRes.success ? 200 : 502, headers: noStore },
-      )
+      if (health.reason !== 'SESSION_NOT_FOUND_IN_PROVIDER') {
+        const qrRes = await getWpSenderQrCode(staff.clinicId, { persistedConfig: persistedCfg })
+        if (qrRes.success) {
+          return NextResponse.json(
+            {
+              success: true,
+              connected: Boolean(qrRes.connected),
+              sessionId: existingSessionId,
+              senderNumber: qrRes.connected ? (qrRes.senderNumber || '') : '',
+              qrCode: qrRes.qrCode || null,
+              error: qrRes.error || null,
+            },
+            { status: 200, headers: noStore },
+          )
+        }
+      }
     }
 
     const created = await createWpSenderSession(staff.clinicId, body?.senderNumber ? String(body.senderNumber) : undefined, {

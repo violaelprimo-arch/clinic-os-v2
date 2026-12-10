@@ -502,13 +502,17 @@ export function OwnerWhatsAppGovernancePanel() {
                 <Badge className="bg-slate-800 text-slate-200 border-slate-700 text-[11px]">
                   وضع WP Sender: {selectedClinicRow.wpSender?.mode || 'off'}
                 </Badge>
-                {selectedClinicRow.sessionStatus === 'disconnected' ? (
-                  <Badge className="bg-amber-500/15 text-amber-300 border-amber-500/30 text-[11px]">
-                    <WifiOff className="w-3 h-3 ml-1" /> غير متصل
+                {selectedClinicRow.sessionStatus === 'connected' ? (
+                  <Badge className="bg-emerald-500/15 text-emerald-300 border-emerald-500/30 text-[11px]">
+                    <Wifi className="w-3 h-3 ml-1" /> متصل بنجاح
+                  </Badge>
+                ) : selectedClinicRow.sessionStatus === 'verification_failed' ? (
+                  <Badge className="bg-rose-500/15 text-rose-300 border-rose-500/30 text-[11px]">
+                    <WifiOff className="w-3 h-3 ml-1" /> تعذر التحقق من الاتصال
                   </Badge>
                 ) : (
-                  <Badge className="bg-emerald-500/15 text-emerald-300 border-emerald-500/30 text-[11px]">
-                    <Wifi className="w-3 h-3 ml-1" /> {selectedClinicRow.sessionStatus || 'جاهز'}
+                  <Badge className="bg-amber-500/15 text-amber-300 border-amber-500/30 text-[11px]">
+                    <WifiOff className="w-3 h-3 ml-1" /> غير متصل
                   </Badge>
                 )}
                 <Button

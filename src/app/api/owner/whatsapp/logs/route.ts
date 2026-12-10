@@ -23,21 +23,31 @@ export async function GET(req: NextRequest) {
       ? await queryDocumentsByField('whatsapp_jobs', 'clinicId', clinicId, 120).catch(() => [])
       : await queryDocuments('whatsapp_jobs').catch(() => [])
 
-    const sorted = jobsRaw
+    const normalized = jobsRaw.map((j: any) => {
+      const isLegacyMock =
+        j.status === 'mock_sent' ||
+        String(j.providerMessageId || '').startsWith('mock_') ||
+        String(j.senderNumber || '').includes('201000000000')
+      return isLegacyMock ? { ...j, status: 'mock_sent' } : j
+    })
+
+    const sorted = normalized
       .sort((a: any, b: any) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')))
     const filtered = statusFilter ? sorted.filter((j: any) => j.status === statusFilter) : sorted
 
     const stats = {
-      total: jobsRaw.length,
-      queued: jobsRaw.filter((j: any) => j.status === 'queued' || j.status === 'pending').length,
-      waiting_for_connection: jobsRaw.filter((j: any) => j.status === 'waiting_for_connection').length,
-      processing: jobsRaw.filter((j: any) => j.status === 'processing').length,
-      sent: jobsRaw.filter((j: any) => j.status === 'sent').length,
-      delivered: jobsRaw.filter((j: any) => j.status === 'delivered').length,
-      failed: jobsRaw.filter((j: any) => j.status === 'failed').length,
-      uncertain: jobsRaw.filter((j: any) => j.status === 'uncertain').length,
-      cancelled: jobsRaw.filter((j: any) => j.status === 'cancelled').length,
-      expired: jobsRaw.filter((j: any) => j.status === 'expired').length,
+      total: normalized.length,
+      queued: normalized.filter((j: any) => j.status === 'queued' || j.status === 'pending').length,
+      waiting_for_connection: normalized.filter((j: any) => j.status === 'waiting_for_connection').length,
+      processing: normalized.filter((j: any) => j.status === 'processing').length,
+      accepted_by_provider: normalized.filter((j: any) => j.status === 'accepted_by_provider').length,
+      sent: normalized.filter((j: any) => j.status === 'sent').length,
+      delivered: normalized.filter((j: any) => j.status === 'delivered' || j.status === 'read').length,
+      failed: normalized.filter((j: any) => j.status === 'failed').length,
+      uncertain: normalized.filter((j: any) => j.status === 'uncertain').length,
+      mock_sent: normalized.filter((j: any) => j.status === 'mock_sent').length,
+      cancelled: normalized.filter((j: any) => j.status === 'cancelled').length,
+      expired: normalized.filter((j: any) => j.status === 'expired').length,
     }
 
     return NextResponse.json(

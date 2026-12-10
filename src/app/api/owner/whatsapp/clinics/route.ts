@@ -42,14 +42,15 @@ export async function GET(req: NextRequest) {
         } catch {}
 
         const wp = getWpSenderConfig(clinicId, waConfig ? { clinicId, sessionId: waConfig.sessionId, senderNumber: waConfig.senderNumber } : null)
-        const liveSession = waConfig?.sessionId ? liveSessionsMap.get(String(waConfig.sessionId)) : undefined
-        const isLinkedFromClinic = Boolean(c.whatsappPhoneNumber)
-        const status = liveSession
+        const liveSession = wp?.sessionId ? liveSessionsMap.get(String(wp.sessionId)) : undefined
+        const status = wp?.mode === 'mock'
+          ? 'connected'
+          : !sessionsRes.success
+          ? 'verification_failed'
+          : liveSession
           ? (liveSession.connected ? 'connected' : 'linking')
-          : wp
-          ? (wp.mode === 'off' ? 'not_linked' : waConfig?.sessionStatus === 'connected' ? 'connected' : waConfig?.sessionId ? 'linking' : 'not_linked')
-          : waConfig?.status || (isLinkedFromClinic ? 'connected' : 'not_linked')
-        const phoneNumber = liveSession?.phone || (wp ? wp.senderNumber || null : null) || waConfig?.phoneNumber || c.whatsappPhoneNumber || null
+          : 'not_linked'
+        const phoneNumber = liveSession?.connected ? (liveSession.phone || wp?.senderNumber || null) : null
 
         return {
           id: clinicId,
