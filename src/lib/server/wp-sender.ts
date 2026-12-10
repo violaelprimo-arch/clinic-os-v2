@@ -647,17 +647,21 @@ export async function createWpSenderSession(
   const timer = setTimeout(() => controller.abort(), STATUS_TIMEOUT_MS * 2)
 
   try {
-    const attemptCreate = async (payload: Record<string, any>) => {
-      const r = await doFetch(`${WPSENDER_API_BASE}/whatsapp-session/create`, {
+    const attemptCreate = async (payload?: Record<string, any>) => {
+      const headers: Record<string, string> = {
+        'X-API-Key': apiKey,
+        Accept: 'application/json',
+      }
+      const init: RequestInit = {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'X-API-Key': apiKey,
-          Accept: 'application/json',
-        },
-        body: JSON.stringify(payload),
+        headers,
         signal: controller.signal,
-      })
+      }
+      if (payload !== undefined) {
+        headers['Content-Type'] = 'application/json'
+        init.body = JSON.stringify(payload)
+      }
+      const r = await doFetch(`${WPSENDER_API_BASE}/whatsapp-session/create`, init)
       const txt = await r.text().catch(() => '')
       let parsed: any = null
       try {
@@ -668,16 +672,12 @@ export async function createWpSenderSession(
       return { res: r, raw: txt, data: parsed }
     }
 
-    const primaryPayload: Record<string, any> = {
-      name: safeName,
-      ...(phone ? { phone_number: phone } : {}),
-    }
-    let { res, raw, data } = await attemptCreate(primaryPayload)
+    // Swagger spec for POST /whatsapp-session/create defines no required body; try { name } first, then empty body on 400
+    let { res, raw, data } = await attemptCreate({ name: safeName })
 
-    // Retry with minimal { name } if provider rejects optional phone_number with HTTP 400
-    if (!res.ok && res.status === 400 && phone) {
-      console.warn('[WP Sender] create returned 400 with phone_number, retrying with { name } only:', maskSensitiveText(raw))
-      ;({ res, raw, data } = await attemptCreate({ name: safeName }))
+    if (!res.ok && res.status === 400) {
+      console.warn('[WP Sender] create with {name} returned 400:', maskSensitiveText(raw))
+      ;({ res, raw, data } = await attemptCreate(undefined))
     }
 
     if (!res.ok) {
