@@ -332,11 +332,13 @@ function extractConnectedPhone(data: any): string {
   return String(
     data?.phone ||
       data?.phoneNumber ||
+      data?.phone_number ||
       data?.sender_number ||
       data?.number ||
       data?.me?.id ||
       data?.data?.phone ||
       data?.data?.phoneNumber ||
+      data?.data?.phone_number ||
       data?.data?.me?.id ||
       '',
   )
@@ -913,11 +915,19 @@ export async function listWpSenderSessions(options?: {
     const res = await doFetch(`${WPSENDER_API_BASE}/whatsapp-session/list`, {
       method: 'GET',
       headers: { 'X-API-Key': apiKey, Accept: 'application/json' },
+      redirect: 'error',
       signal: controller.signal,
     })
-    const data = await res.json().catch(() => ({} as any))
+    const raw = await res.text().catch(() => '')
+    let data: any = null
+    try { data = raw ? JSON.parse(raw) : null } catch { /* response may be a gateway error */ }
     if (!res.ok) {
-      return { success: false, sessions: [], error: `HTTP_${res.status}: ${getSafeWpSenderError(data, '', apiKey)}` }
+      const contentType = (res.headers.get('content-type') || 'unknown').split(';')[0]
+      const detail = data ? getSafeWpSenderError(data, '', apiKey) : 'Non-JSON or empty provider response'
+      const keyFormat = /^wps_[A-Za-z0-9_-]+$/.test(apiKey) ? 'wps-format' : 'unexpected-format'
+      const error = `HTTP_${res.status}: ${detail}; response=${contentType}; keyFormat=${keyFormat}`
+      console.warn('[WP Sender] list request failed:', error)
+      return { success: false, sessions: [], error }
     }
     const list = [data, data?.data, data?.sessions, data?.data?.sessions, data?.data?.data].find(Array.isArray)
     if (!list) return { success: false, sessions: [], error: 'UNRECOGNIZED_SESSION_LIST_RESPONSE' }
@@ -925,7 +935,7 @@ export async function listWpSenderSessions(options?: {
       success: true,
       sessions: list.map((s: any) => ({
         sessionId: String(s?.sessionId || s?.session_id || s?.id || ''),
-        name: s?.name ? String(s.name) : undefined,
+        name: s?.name || s?.pushname ? String(s.name || s.pushname) : undefined,
         phone: extractConnectedPhone(s) || undefined,
         status: String(s?.status || s?.state || ''),
         connected: Boolean(s?.connected === true || ['connected', 'ready', 'open', 'authenticated'].includes(String(s?.status || '').toLowerCase())),
