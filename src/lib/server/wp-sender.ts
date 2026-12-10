@@ -368,13 +368,11 @@ export async function createWpSenderSession(
   const targetSessionId = cfg?.sessionId || `session_${clinicId}`
 
   if (!cfg || cfg.mode === 'off') {
-    return {
-      success: true,
-      sessionId: targetSessionId,
-      senderNumber: phone,
-      qrCode: `data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200"><rect width="100%" height="100%" fill="%23f3f4f6"/><text x="50%" y="50%" text-anchor="middle" fill="%23111827" font-size="14" font-family="sans-serif">QR Mock: ${targetSessionId}</text></svg>`,
-      connected: false,
-    }
+    return { success: false, connected: false, error: 'WPSENDER_NOT_CONFIGURED' }
+  }
+
+  if (cfg.mode === 'mock' && process.env.WPSENDER_LIVE_ENABLED === 'true') {
+    return { success: false, connected: false, error: 'WPSENDER_MOCK_SESSION_NOT_ALLOWED_IN_LIVE_MODE' }
   }
 
   if (cfg.mode === 'mock' || process.env.WPSENDER_LIVE_ENABLED !== 'true') {
@@ -391,22 +389,22 @@ export async function createWpSenderSession(
     return { success: false, error: 'MISSING_CLINIC_WPSENDER_API_KEY' }
   }
 
+  // Do not create another device if a genuine provider ID is already configured.
+  if (cfg.sessionId && !/^mock[-_]/i.test(cfg.sessionId) && cfg.sessionId !== `session_${clinicId}`) {
+    return { success: true, sessionId: cfg.sessionId, connected: false }
+  }
+
   const doFetch = options?.fetchImpl || fetch
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), STATUS_TIMEOUT_MS * 2)
 
   try {
-    const res = await doFetch('https://backendapi.wpsenderx.com/api/whatsapp-session', {
+    const res = await doFetch('https://backendapi.wpsenderx.com/api/whatsapp-session/create', {
       method: 'POST',
       headers: {
-        'Content-Type': 'application/json',
         'X-API-Key': cfg.apiKey,
         Accept: 'application/json',
       },
-      body: JSON.stringify({
-        session_id: targetSessionId,
-        sender_number: phone || cfg.senderNumber,
-      }),
       signal: controller.signal,
     })
 
@@ -421,24 +419,28 @@ export async function createWpSenderSession(
     if (!res.ok) {
       return {
         success: false,
-        sessionId: targetSessionId,
-        error: data?.message || data?.error || `HTTP_${res.status}: ${raw.slice(0, 100)}`,
+        connected: false,
+        error: `WPSENDER_CREATE_HTTP_${res.status}`,
       }
     }
 
+    const providerSessionId = data?.data?.session_id ?? data?.data?.sessionId ?? data?.data?.session?.session_id ?? data?.session_id ?? data?.sessionId
+    if (typeof providerSessionId !== 'string' || !providerSessionId.trim() || /^mock[-_]/i.test(providerSessionId) || providerSessionId === `session_${clinicId}`) {
+      return { success: false, connected: false, error: 'WPSENDER_CREATE_MISSING_PROVIDER_SESSION_ID' }
+    }
     const qr = data?.qr || data?.qrcode || data?.qrCode || data?.data?.qr || data?.data?.qrcode
     return {
       success: true,
-      sessionId: targetSessionId,
-      senderNumber: phone || cfg.senderNumber,
+      sessionId: providerSessionId.trim(),
+      senderNumber: undefined,
       qrCode: qr || undefined,
-      connected: data?.connected === true || data?.status === 'connected',
+      connected: false,
     }
   } catch (err: any) {
     return {
       success: false,
-      sessionId: targetSessionId,
-      error: err?.message || 'FAILED_TO_CREATE_WPSENDER_SESSION',
+      connected: false,
+      error: err?.name === 'AbortError' ? 'WPSENDER_CREATE_TIMEOUT_UNCERTAIN' : 'WPSENDER_CREATE_TRANSPORT_UNCERTAIN',
     }
   } finally {
     clearTimeout(timer)
