@@ -403,6 +403,20 @@ export async function reserveWpSenderUsage(
   return false
 }
 
+// Refund only a reservation for a send that was definitively not attempted.
+async function releaseWpSenderUsage(clinicId: string, now: string, mock: boolean): Promise<void> {
+  if (mock) return
+  const path = `clinics/${clinicId}/wp_sender_usage/${cairoUsageMonth(now)}`
+  for (let i = 0; i < 4; i++) {
+    const ver = await activeStore.readVersionedDoc(path)
+    if (!ver || Number(ver.data.count || 0) <= 0) return
+    const ok = await activeStore.patchDocAtVersion(path, ver.updateTime, {
+      count: Number(ver.data.count) - 1, updatedAt: now,
+    })
+    if (ok) return
+  }
+}
+
 export function formatArabicDate(dateStr: string): string {
   if (!dateStr) return 'قريبًا'
   try {
@@ -959,6 +973,8 @@ export async function executeWhatsAppJob(
 
       // Disconnected / waiting for clinic WA session reconnection -> preserve job, do NOT lose or burn retries!
       if (wpRes.errorClass === 'disconnected' || wpRes.errorClass === 'live_disabled' || wpRes.errorClass === 'not_configured') {
+        // No provider send occurred if the preflight failed (no HTTP response).
+        if (!wpRes.httpStatus) await releaseWpSenderUsage(job.clinicId, nowIso, wpConfig?.mode === 'mock').catch(() => null)
         const retryAt = new Date(Date.now() + 5 * 60_000).toISOString()
         await store.writeDoc(
           jobPath,
