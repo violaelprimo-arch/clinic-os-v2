@@ -117,6 +117,14 @@ function maskSensitiveText(text: string): string {
     .slice(0, 220)
 }
 
+function getSafeWpSenderError(data: any, raw: string, apiKey: string): string {
+  const candidate = [data?.message, data?.error?.message, data?.error, data?.detail, data?.code]
+    .find((v) => typeof v === 'string' && v.trim())
+  let detail = typeof candidate === 'string' ? candidate : (raw && !data ? raw : 'Provider returned no error description')
+  if (apiKey) detail = detail.split(apiKey).join('[REDACTED]')
+  return maskSensitiveText(detail).replace(/\b\+?\d{8,}\b/g, '[REDACTED]').replace(/[A-Za-z0-9_-]{32,}/g, '[REDACTED]')
+}
+
 export function getPlatformWpSenderApiKey(): string {
   return String(process.env.WPSENDER_API_KEY || '').trim()
 }
@@ -307,12 +315,15 @@ function extractSessionId(data: any): string {
   return String(
     data?.sessionId ||
       data?.session_id ||
-      data?.id ||
       data?.data?.sessionId ||
       data?.data?.session_id ||
-      data?.data?.id ||
+      data?.data?.session?.session_id ||
+      data?.data?.session?.sessionId ||
       data?.session?.sessionId ||
+      data?.session?.session_id ||
+      data?.data?.id ||
       data?.session?.id ||
+      data?.id ||
       '',
   ).trim()
 }
@@ -600,102 +611,45 @@ export async function createWpSenderSession(
     return { success: false, error: 'MISSING_WPSENDER_API_KEY' }
   }
 
+  if (cfg?.mode === 'off') return { success: false, error: 'CLINIC_WPSENDER_MODE_OFF' }
   const doFetch = options?.fetchImpl || fetch
-  const safeName = (options?.sessionName || `clinic_${id}`).slice(0, 64)
 
-  // Prevent duplicate sessions & enforce the 5-session subscription ceiling
-  try {
-    const listed = await listWpSenderSessions({ fetchImpl: doFetch })
-    if (listed.success && Array.isArray(listed.sessions)) {
-      const existingMatch = listed.sessions.find((s) => {
-        const sName = String(s.name || '').trim().toLowerCase()
-        return (
-          s.sessionId &&
-          (sName === safeName.toLowerCase() || sName === `clinic_${id}`.toLowerCase() || sName === id.toLowerCase())
-        )
-      })
-      if (existingMatch) {
-        let existingQr: string | undefined
-        if (!existingMatch.connected) {
-          const qrRes = await getWpSenderQrCode(id, {
-            fetchImpl: doFetch,
-            persistedConfig: { clinicId: id, sessionId: existingMatch.sessionId, senderNumber: existingMatch.phone || phone },
-          }).catch(() => null)
-          existingQr = qrRes?.qrCode
-        }
-        return {
-          success: true,
-          sessionId: existingMatch.sessionId,
-          senderNumber: existingMatch.phone || phone,
-          qrCode: existingQr,
-          connected: Boolean(existingMatch.connected),
-          state: existingMatch.connected ? 'connected' : 'linking',
-        }
-      }
-      if (listed.sessions.length >= 5) {
-        return {
-          success: false,
-          error: 'تم الوصول للحد الأقصى للجلسات (5 جلسات) في باقة WP Sender الحالية',
-        }
-      }
-    }
-  } catch {
-    // Continue if list endpoint is temporarily unavailable
+  // A saved provider ID is the only valid identity for reusing a clinic session.
+  // Never adopt a session only because its name matches.
+  if (cfg?.sessionId && !isMockSessionId(cfg.sessionId)) {
+    return getWpSenderQrCode(id, { fetchImpl: doFetch, persistedConfig: options?.persistedConfig })
+  }
+
+  const listed = await listWpSenderSessions({ fetchImpl: doFetch, apiKey })
+  if (!listed.success) {
+    return { success: false, error: `WPSENDER_LIST_FAILED: ${listed.error || 'UNKNOWN'}` }
+  }
+  if (listed.sessions.length >= 5) {
+    return { success: false, error: 'تم الوصول للحد الأقصى للجلسات (5 جلسات) في باقة WP Sender الحالية' }
   }
 
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), STATUS_TIMEOUT_MS * 2)
 
   try {
-    const attemptCreate = async (payload?: Record<string, any>) => {
-      const headers: Record<string, string> = {
-        'X-API-Key': apiKey,
-        Accept: 'application/json',
-      }
-      const init: RequestInit = {
-        method: 'POST',
-        headers,
-        signal: controller.signal,
-      }
-      if (payload !== undefined) {
-        headers['Content-Type'] = 'application/json'
-        init.body = JSON.stringify(payload)
-      }
-      const r = await doFetch(`${WPSENDER_API_BASE}/whatsapp-session/create`, init)
-      const txt = await r.text().catch(() => '')
-      let parsed: any = null
-      try {
-        parsed = txt ? JSON.parse(txt) : {}
-      } catch {
-        parsed = null
-      }
-      return { res: r, raw: txt, data: parsed }
-    }
-
-    // Swagger spec for POST /whatsapp-session/create defines no required body; try { name } first, then empty body on 400
-    let { res, raw, data } = await attemptCreate({ name: safeName })
-
-    if (!res.ok && res.status === 400) {
-      console.warn('[WP Sender] create with {name} returned 400:', maskSensitiveText(raw))
-      ;({ res, raw, data } = await attemptCreate(undefined))
-    }
-
-    if (!res.ok) {
-      const detail =
-        data?.message ||
-        data?.error ||
-        data?.detail ||
-        (Array.isArray(data?.errors) ? data.errors.map((e: any) => e?.message || e).join(', ') : '') ||
-        maskSensitiveText(raw)
-      console.error('[WP Sender] create session failed:', res.status, maskSensitiveText(raw))
-      return {
-        success: false,
-        error: `HTTP_${res.status}${detail ? `: ${maskSensitiveText(String(detail))}` : ''}`,
-      }
+    const res = await doFetch(`${WPSENDER_API_BASE}/whatsapp-session/create`, {
+      method: 'POST',
+      headers: { 'X-API-Key': apiKey, Accept: 'application/json' },
+      redirect: 'error',
+      signal: controller.signal,
+    })
+    const raw = await res.text().catch(() => '')
+    let data: any = null
+    try { data = raw ? JSON.parse(raw) : null } catch { /* malformed provider response */ }
+    if (!res.ok || String(data?.status || '').toLowerCase() === 'error' || data?.success === false) {
+      const detail = getSafeWpSenderError(data, raw, apiKey)
+      const error = `WPSENDER_CREATE_HTTP_${res.status}: ${detail}`
+      console.warn('[WP Sender] create rejected:', error)
+      return { success: false, connected: false, error }
     }
 
     const providerSessionId = extractSessionId(data)
-    if (!providerSessionId) {
+    if (!providerSessionId || isMockSessionId(providerSessionId)) {
       return {
         success: false,
         error: 'PROVIDER_DID_NOT_RETURN_SESSION_ID',
@@ -720,10 +674,10 @@ export async function createWpSenderSession(
     return {
       success: true,
       sessionId: providerSessionId,
-      senderNumber: extractConnectedPhone(data) || phone,
+      senderNumber: connected ? extractConnectedPhone(data) : '',
       qrCode: qr,
-      connected,
-      state: connected ? 'connected' : 'linking',
+      connected: connected && Boolean(extractConnectedPhone(data)),
+      state: connected && extractConnectedPhone(data) ? 'connected' : 'linking',
     }
   } catch (err: any) {
     return {
@@ -946,8 +900,9 @@ export async function relinkWpSenderSession(
  */
 export async function listWpSenderSessions(options?: {
   fetchImpl?: typeof fetch
+  apiKey?: string
 }): Promise<{ success: boolean; sessions: WpSenderListedSession[]; error?: string }> {
-  const apiKey = getPlatformWpSenderApiKey()
+  const apiKey = options?.apiKey || getPlatformWpSenderApiKey()
   if (!apiKey) {
     return { success: false, sessions: [], error: 'MISSING_WPSENDER_API_KEY' }
   }
@@ -962,9 +917,10 @@ export async function listWpSenderSessions(options?: {
     })
     const data = await res.json().catch(() => ({} as any))
     if (!res.ok) {
-      return { success: false, sessions: [], error: data?.message || data?.error || `HTTP_${res.status}` }
+      return { success: false, sessions: [], error: `HTTP_${res.status}: ${getSafeWpSenderError(data, '', apiKey)}` }
     }
-    const list = Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : Array.isArray(data?.sessions) ? data.sessions : []
+    const list = [data, data?.data, data?.sessions, data?.data?.sessions, data?.data?.data].find(Array.isArray)
+    if (!list) return { success: false, sessions: [], error: 'UNRECOGNIZED_SESSION_LIST_RESPONSE' }
     return {
       success: true,
       sessions: list.map((s: any) => ({
