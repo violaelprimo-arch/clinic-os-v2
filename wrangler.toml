@@ -1,7 +1,7 @@
 name = "clinic-os-v2"
 main = "cloudflare-worker.mjs"
 compatibility_date = "2026-09-01"
-compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public", "fetch_redirect_error"]
 workers_dev = false
 preview_urls = false
 keep_vars = true
