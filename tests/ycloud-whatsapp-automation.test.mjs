@@ -265,3 +265,42 @@ test('WP Sender queue messages avoid personal details and use 24-hour and 2-hour
   assert.match(buildWpSenderMessage({ ...job, hasFixedTime: true }), /الساعة 10:00/)
   assert.equal(cairoUsageMonth(new Date('2026-11-30T22:30:00Z')), '2026-12')
 })
+
+
+test('WP Sender create uses documented bodyless request and never adopts another session by name', async () => {
+  const { createWpSenderSession } = await import('../src/lib/server/wp-sender.ts')
+  const keys = ['NODE_ENV', 'WPSENDER_LIVE_ENABLED', 'WPSENDER_API_KEY', 'WPSENDER_CLINICS_JSON']
+  const previous = Object.fromEntries(keys.map(k => [k, process.env[k]]))
+  try {
+    Object.assign(process.env, { NODE_ENV: 'production', WPSENDER_LIVE_ENABLED: 'true', WPSENDER_API_KEY: 'test-secret', WPSENDER_CLINICS_JSON: '{}' })
+    const calls = []
+    const result = await createWpSenderSession('demo', undefined, {
+      persistedConfig: { clinicId: 'demo', sessionId: null },
+      sessionName: 'demo',
+      fetchImpl: async (url, options) => {
+        calls.push([url, options])
+        if (url.endsWith('/list')) return Response.json({ data: { sessions: [{ session_id: 'user_other', name: 'demo', status: 'connected' }] } })
+        assert.equal(url, 'https://backendapi.wpsenderx.com/api/whatsapp-session/create')
+        assert.equal(options.method, 'POST')
+        assert.equal(options.body, undefined)
+        return Response.json({ status: 'success', data: { session: { session_id: 'user_new' }, qr: 'data:image/png;base64,AAAA' } }, { status: 201 })
+      }
+    })
+    assert.equal(result.sessionId, 'user_new')
+    assert.equal(result.connected, false)
+    assert.equal(calls.length, 2)
+    const failed = await createWpSenderSession('demo', undefined, {
+      fetchImpl: async url => url.endsWith('/list')
+        ? Response.json({ data: [] })
+        : Response.json({ message: 'Invalid API key test-secret' }, { status: 400 })
+    })
+    assert.equal(failed.success, false)
+    assert.match(failed.error, /WPSENDER_CREATE_HTTP_400/)
+    assert.doesNotMatch(failed.error, /test-secret/)
+  } finally {
+    for (const k of keys) {
+      if (previous[k] === undefined) delete process.env[k]
+      else process.env[k] = previous[k]
+    }
+  }
+})
