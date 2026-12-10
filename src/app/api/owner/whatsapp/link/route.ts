@@ -69,6 +69,10 @@ export async function POST(req: NextRequest) {
       })
     }
 
+    if (!result.success || !result.sessionId) {
+      return NextResponse.json({ success: false, clinicId, connected: false, error: result.error || 'WPSENDER_LINK_FAILED' }, { status: 502, headers: noStore })
+    }
+
     let qr = result.qrCode
     if (!qr && result.success && !result.connected) {
       const qrRes = await getWpSenderQrCode(clinicId, {
@@ -102,7 +106,7 @@ export async function POST(req: NextRequest) {
         settings: existingConfig?.settings || DEFAULT_WHATSAPP_SETTINGS,
       },
       true,
-    ).catch(() => {})
+    )
 
     return NextResponse.json(
       {
