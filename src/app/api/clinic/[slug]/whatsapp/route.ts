@@ -92,15 +92,11 @@ export async function GET(
     if (!entry || entry.mode === 'off') {
       return NextResponse.json({ error: 'الربط غير متاح لهذه العيادة حاليًا' }, { status: 404, headers: noStore })
     }
-    let qrRes = entry.sessionId
-      ? await getWpSenderQrCode(staff.clinicId, { persistedConfig: persistedCfg })
-      : await createWpSenderSession(staff.clinicId, undefined, { sessionName: slug, persistedConfig: persistedCfg })
-    if (!qrRes.success && (String(qrRes.error || '').includes('404') || String(qrRes.error || '').includes('400') || String(qrRes.error || '').toLowerCase().includes('not found'))) {
-      qrRes = await createWpSenderSession(staff.clinicId, undefined, {
-        sessionName: slug,
-        persistedConfig: { clinicId: staff.clinicId, sessionId: null, senderNumber: null },
-      })
+    // Reading a QR must never allocate a new provider session. Only init_session may create.
+    if (!entry.sessionId) {
+      return NextResponse.json({ success: false, error: 'MISSING_SESSION_ID', connected: false }, { status: 409, headers: noStore })
     }
+    const qrRes = await getWpSenderQrCode(staff.clinicId, { persistedConfig: persistedCfg })
     if (qrRes.success && qrRes.sessionId && qrRes.sessionId !== entry.sessionId) {
       const nowIso = new Date().toISOString()
       await writeDocument(
@@ -346,7 +342,7 @@ export async function POST(
     if (!policy.serviceEnabled) {
       return NextResponse.json({ error: 'خدمة واتساب معطلة من مالك المنصة.' }, { status: 403, headers: noStore })
     }
-    const existingSessionId = String(existingDoc?.sessionId || '').trim()
+    const existingSessionId = String(persistedCfg?.sessionId || '').trim()
     if (existingSessionId) {
       const health = await checkWpSenderSessionHealth(staff.clinicId, {
         persistedStatus: existingDoc?.sessionStatus,
@@ -385,12 +381,13 @@ export async function POST(
             { status: 200, headers: noStore },
           )
         }
+        return NextResponse.json({ success: false, connected: false, error: qrRes.error || 'WPSENDER_QR_UNAVAILABLE' }, { status: 502, headers: noStore })
       }
     }
 
     const created = await createWpSenderSession(staff.clinicId, body?.senderNumber ? String(body.senderNumber) : undefined, {
       sessionName: slug,
-      persistedConfig: persistedCfg,
+      persistedConfig: { clinicId: staff.clinicId, sessionId: null, senderNumber: null },
     })
     if (!created.success || !created.sessionId) {
       return NextResponse.json({ success: false, error: created.error || 'تعذر إنشاء جلسة واتساب' }, { status: 502, headers: noStore })
