@@ -52,39 +52,52 @@ test('2. Verify strict isolation from production database (zero firestore import
   }
 })
 
-test('3. Verify Homepage restores dynamic screenshots showcase and removes embedded demo', () => {
+test('3. Verify Homepage renders the dynamic screenshots gallery (only visible shots) and no embedded demo', () => {
   const landingContent = fs.readFileSync(
     path.resolve(process.cwd(), 'src/components/landing/LandingPageContent.tsx'),
     'utf8',
   )
 
   assert.ok(
-    landingContent.includes("import { ShowcaseLightbox } from '@/components/landing/ShowcaseLightbox'"),
-    'LandingPageContent must import ShowcaseLightbox',
+    landingContent.includes("import { SystemGalleryCarousel } from './SystemGalleryCarousel'"),
+    'LandingPageContent must import SystemGalleryCarousel',
   )
   assert.ok(
     !landingContent.includes('<InteractiveProductDemo'),
     'LandingPageContent must not render <InteractiveProductDemo',
   )
-  assert.ok(
-    landingContent.includes('شوف التفاصيل اللي بتفرق'),
-    'Restored screenshots gallery title must be present in the main showcase section',
+  assert.match(
+    landingContent,
+    /case 'gallery':[\s\S]*?vis\.showScreenshots/,
+    'Gallery section must respect the showScreenshots visibility toggle',
+  )
+  assert.match(
+    landingContent,
+    /visibleScreenshots\s*=\s*config\.screenshots\.filter\(\(shot\)\s*=>\s*shot\.visible !== false\)/,
+    'Gallery must drop screenshots the owner marked as hidden',
   )
   assert.ok(
-    landingContent.includes('visibleScreenshots'),
-    'Showcase section must dynamically filter visible screenshots',
+    landingContent.includes('screenshots={visibleScreenshots}'),
+    'Carousel must receive only the visible screenshots',
   )
+
+  const carousel = fs.readFileSync(
+    path.resolve(process.cwd(), 'src/components/landing/SystemGalleryCarousel.tsx'),
+    'utf8',
+  )
+  assert.ok(carousel.includes('currentItem.altText'), 'Carousel must use the configured altText for accessibility')
 })
 
-test('4. Verify LandingPageConfig schema supports dynamic screenshots with isVisible and altText', () => {
+test('4. Verify LandingPageConfig schema supports dynamic screenshots with visibility and altText', () => {
   const configContent = fs.readFileSync(
     path.resolve(process.cwd(), 'src/lib/landing-config.ts'),
     'utf8',
   )
 
-  assert.ok(configContent.includes('isVisible: z.boolean().default(true)'), 'Schema must support isVisible')
-  assert.ok(configContent.includes('altText: z.string()'), 'Schema must support altText')
-  assert.ok(configContent.includes('ScreenshotItem'), 'Must export ScreenshotItem type')
+  assert.match(configContent, /const screenshot = z\.object\(\{[\s\S]*?visible: z\.boolean\(\)\.default\(true\)/, 'Screenshot schema must support visible flag')
+  assert.match(configContent, /const screenshot = z\.object\(\{[\s\S]*?altText: short\.default\(''\)/, 'Screenshot schema must support altText')
+  assert.ok(configContent.includes('export type ScreenshotItem'), 'Must export ScreenshotItem type')
+  assert.ok(configContent.includes('showScreenshots: z.boolean().default(true)'), 'Section visibility toggle must exist')
 })
 
 test('5. Verify LandingPageManager provides complete showcase management interface', () => {
@@ -93,12 +106,12 @@ test('5. Verify LandingPageManager provides complete showcase management interfa
     'utf8',
   )
 
-  assert.ok(lpmContent.includes('صور استعراض المنصة'), 'LandingPageManager must have Platform Showcase section')
-  assert.ok(lpmContent.includes('handleAddScreenshot'), 'Must support adding screenshots')
-  assert.ok(lpmContent.includes('handleEditScreenshot'), 'Must support editing screenshots')
-  assert.ok(lpmContent.includes('handleDeleteScreenshot'), 'Must support deleting screenshots')
-  assert.ok(lpmContent.includes('handleToggleVisibility'), 'Must support toggling screenshot visibility')
-  assert.ok(lpmContent.includes('handleMoveScreenshot'), 'Must support reordering screenshots')
+  assert.ok(lpmContent.includes('معرض صور واجهات النظام'), 'LandingPageManager must have the system screenshots gallery section')
+  assert.ok(lpmContent.includes("setConfigField('screenshots', [...config.screenshots, newShot])"), 'Must support adding screenshots')
+  assert.ok(lpmContent.includes('config.screenshots.filter((_, i) => i !== idx)'), 'Must support deleting screenshots')
+  assert.ok(lpmContent.includes('checked={shot.visible !== false}'), 'Must support toggling screenshot visibility')
+  assert.ok(lpmContent.includes('disabled={idx === config.screenshots.length - 1}'), 'Must support reordering screenshots')
+  assert.ok(lpmContent.includes('folder="screenshots"'), 'Must support uploading screenshot images')
 })
 
 test('6. Verify in-memory state engine simulates full connected clinic lifecycle', () => {

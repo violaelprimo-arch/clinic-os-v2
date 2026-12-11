@@ -13,6 +13,12 @@ import {
   validateBookingAvailability,
   buildBookingCalendar
 } from '../src/lib/bookingCapacity.ts';
+import { futureSunday, addDays, daysAgo } from './helpers/relative-dates.mjs';
+
+// Every scenario is anchored on a Sunday (D+0) at least a week ahead, so
+// weekday-based schedules stay meaningful and no fixture date drifts into the past.
+const SUNDAY = futureSunday();
+const day = (offset) => addDays(SUNDAY, offset);
 
 test('1. Working day, weekly holiday, and exceptional closure (vacations list)', () => {
   const clinic = {
@@ -20,12 +26,12 @@ test('1. Working day, weekly holiday, and exceptional closure (vacations list)',
       { id: 'sunday', isOpen: true, start: '09:00', end: '22:00' },
       { id: 'friday', isOpen: false, start: '09:00', end: '22:00' }
     ],
-    vacations: ['2026-11-03'] // Tuesday exceptional holiday
+    vacations: [day(2)] // Tuesday exceptional holiday
   };
 
   // Normal working day (future Sunday)
   const sundayEval = evaluateDayAvailability({
-    dateStr: '2026-11-08', // Sunday
+    dateStr: day(7), // Sunday
     clinic,
     limit: 10,
     isRtl: true
@@ -35,7 +41,7 @@ test('1. Working day, weekly holiday, and exceptional closure (vacations list)',
 
   // Weekly day off (Friday)
   const fridayEval = evaluateDayAvailability({
-    dateStr: '2026-11-06', // Friday
+    dateStr: day(5), // Friday
     clinic,
     limit: 10,
     isRtl: true
@@ -44,9 +50,9 @@ test('1. Working day, weekly holiday, and exceptional closure (vacations list)',
   assert.equal(fridayEval.isSelectable, false);
   assert.equal(fridayEval.statusLabel, 'إجازة');
 
-  // Exceptional closure date (Tuesday 2026-11-03)
+  // Exceptional closure date (Tuesday D+2)
   const vacationEval = evaluateDayAvailability({
-    dateStr: '2026-11-03',
+    dateStr: day(2),
     clinic,
     limit: 10,
     isRtl: true
@@ -147,13 +153,13 @@ test('6. Server-side validation rejects past dates, holidays, ended hours, and f
       { id: 'sunday', isOpen: true, start: '10:00', end: '18:00' },
       { id: 'friday', isOpen: false, start: '10:00', end: '18:00' }
     ],
-    vacations: ['2026-11-10'],
+    vacations: [day(9)],
     maxDailyBookings: 1
   };
 
   // Rejection 1: Past date
   const pastRes = validateBookingAvailability({
-    bookingDate: '2026-10-15',
+    bookingDate: daysAgo(30),
     clinic,
     currentActiveBookings: 0
   });
@@ -162,7 +168,7 @@ test('6. Server-side validation rejects past dates, holidays, ended hours, and f
 
   // Rejection 2: Friday day off
   const fridayRes = validateBookingAvailability({
-    bookingDate: '2026-11-06', // Friday
+    bookingDate: day(5), // Friday
     clinic,
     currentActiveBookings: 0
   });
@@ -172,7 +178,7 @@ test('6. Server-side validation rejects past dates, holidays, ended hours, and f
 
   // Rejection 3: Vacation date
   const vacRes = validateBookingAvailability({
-    bookingDate: '2026-11-10',
+    bookingDate: day(9),
     clinic,
     currentActiveBookings: 0
   });
@@ -181,7 +187,7 @@ test('6. Server-side validation rejects past dates, holidays, ended hours, and f
 
   // Rejection 4: Full capacity
   const fullRes = validateBookingAvailability({
-    bookingDate: '2026-11-08', // Sunday
+    bookingDate: day(7), // Sunday
     clinic,
     currentActiveBookings: 1 // limit is 1
   });
@@ -191,7 +197,7 @@ test('6. Server-side validation rejects past dates, holidays, ended hours, and f
 
   // Acceptance: Valid date with capacity
   const validRes = validateBookingAvailability({
-    bookingDate: '2026-11-08', // Sunday
+    bookingDate: day(7), // Sunday
     clinic,
     currentActiveBookings: 0
   });
@@ -209,11 +215,11 @@ test('7. Calendar builder returns each day with its real status badge', () => {
     maxDailyBookings: 2
   };
   const dailyCounts = {
-    '2026-11-01': 2 // Sunday is full
+    [day(0)]: 2 // Sunday is full
   };
 
   const calendar = buildBookingCalendar({
-    startDateStr: '2026-11-01',
+    startDateStr: day(0),
     maxDaysToScan: 3,
     targetCount: 3,
     limit: clinic.maxDailyBookings,
@@ -223,20 +229,20 @@ test('7. Calendar builder returns each day with its real status badge', () => {
   });
 
   assert.equal(calendar.length, 3);
-  // Day 1 (Sunday 2026-11-01): Full
-  assert.equal(calendar[0].iso, '2026-11-01');
+  // Day 1 (Sunday D+0): Full
+  assert.equal(calendar[0].iso, day(0));
   assert.equal(calendar[0].status, 'full');
   assert.equal(calendar[0].statusLabel, 'مكتمل');
   assert.equal(calendar[0].isSelectable, false);
 
-  // Day 2 (Monday 2026-11-02): Holiday
-  assert.equal(calendar[1].iso, '2026-11-02');
+  // Day 2 (Monday D+1): Holiday
+  assert.equal(calendar[1].iso, day(1));
   assert.equal(calendar[1].status, 'holiday');
   assert.equal(calendar[1].statusLabel, 'إجازة');
   assert.equal(calendar[1].isSelectable, false);
 
-  // Day 3 (Tuesday 2026-11-03): Available
-  assert.equal(calendar[2].iso, '2026-11-03');
+  // Day 3 (Tuesday D+2): Available
+  assert.equal(calendar[2].iso, day(2));
   assert.equal(calendar[2].status, 'available');
   assert.equal(calendar[2].statusLabel, 'متاح');
   assert.equal(calendar[2].isSelectable, true);
