@@ -4,6 +4,7 @@ import { queryDocuments, readDocument, writeDocument, createDocument } from '@/l
 import {
   getClinicWhatsAppConfig,
   getPlatformWhatsAppDefaults,
+  resolvePlatformTemplates,
   requeueWaitingJobsForClinic,
 } from '@/lib/server/whatsapp-scheduler'
 import {
@@ -12,7 +13,7 @@ import {
   resolveEffectiveWhatsAppPolicy,
   ALL_WHATSAPP_SUB_FEATURES,
 } from '@/lib/whatsapp-policy'
-import { messageDefaults } from '@/lib/clinic-message-templates'
+import { messageDefaults, WHATSAPP_TEMPLATE_KEYS, normalizeTemplateText, validateTemplateText } from '@/lib/clinic-message-templates'
 import { updateClinicMetaInRoom } from '@/lib/server/queue-room-client'
 import { getPublicWpSenderSummary, getWpSenderConfig, listWpSenderSessions, isMockSessionId } from '@/lib/server/wp-sender'
 
@@ -31,7 +32,7 @@ export async function GET(req: NextRequest) {
     ])
 
     const platformDefaults = normalizePlatformWhatsAppDefaults(platformDoc?.whatsappDefaults)
-    const savedTemplates = platformDoc?.whatsappTemplates || messageDefaults
+    const savedTemplates = resolvePlatformTemplates(platformDoc?.whatsappTemplates)
     const liveSessionsMap = new Map(
       (sessionsRes.sessions || []).filter((s) => s.sessionId).map((s) => [s.sessionId, s]),
     )
@@ -202,12 +203,23 @@ export async function PUT(req: NextRequest) {
 
     // 2. Save platform-wide default message templates or clinic custom templates
     if (body?.scope === 'templates') {
+      const incoming = body.templates
+      if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) return NextResponse.json({ error: 'القوالب غير صالحة' }, { status: 400 })
+      const patch: Record<string, string> = {}
+      for (const key of Object.keys(incoming)) {
+        if (!WHATSAPP_TEMPLATE_KEYS.includes(key as any)) return NextResponse.json({ error: 'نوع قالب غير معروف' }, { status: 400 })
+        const value = normalizeTemplateText(incoming[key])
+        if (!validateTemplateText(value).valid) return NextResponse.json({ error: 'نص القالب أو متغيراته غير صالحة' }, { status: 400 })
+        patch[key] = value
+      }
+
       if (body?.clinicId && typeof body.clinicId === 'string') {
         const clinicId = body.clinicId.trim()
         await writeDocument(
           `clinic_whatsapp_configs/${clinicId}`,
           {
-            templates: body.templates,
+            templates: { ...((await readDocument(`clinic_whatsapp_configs/${clinicId}`))?.templates || {}), ...patch },
+            templateAudit: { ...((await readDocument(`clinic_whatsapp_configs/${clinicId}`))?.templateAudit || {}), ...Object.fromEntries(Object.keys(patch).map(key => [key, { updatedAt: nowIso, updatedBy: owner.uid, updatedByRole: 'owner', mode: 'custom' }])) },
             updatedAt: nowIso,
             updatedBy: owner.uid,
           },
@@ -220,7 +232,7 @@ export async function PUT(req: NextRequest) {
       await writeDocument(
         'platform_config/global',
         {
-          whatsappTemplates: body.templates,
+          whatsappTemplates: { ...((await readDocument('platform_config/global'))?.whatsappTemplates || {}), ...patch },
           updatedAt: nowIso,
           updatedBy: owner.uid,
         },

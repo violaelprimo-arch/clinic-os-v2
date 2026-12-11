@@ -15,6 +15,8 @@ import {
   DEFAULT_WHATSAPP_SETTINGS,
   getClinicWhatsAppConfig,
   getPlatformWhatsAppDefaults,
+  getPlatformWhatsAppTemplates,
+  resolveEffectiveWhatsAppTemplates,
   requeueWaitingJobsForClinic,
 } from '@/lib/server/whatsapp-scheduler'
 import {
@@ -144,18 +146,18 @@ export async function GET(
   }
 
   const savedTemplates = (doc?.templates || {}) as Partial<Record<WhatsAppTemplateKey, string>>
-  const effectiveTemplates = {} as Record<WhatsAppTemplateKey, string>
+  const platformTemplates = await getPlatformWhatsAppTemplates()
+  const effectiveTemplates = resolveEffectiveWhatsAppTemplates(platformTemplates, doc, policy)
   const templateAudit = {} as Record<WhatsAppTemplateKey, WhatsAppTemplateAuditEntry>
 
   for (const key of WHATSAPP_TEMPLATE_KEYS) {
     const custom = savedTemplates[key]
-    effectiveTemplates[key] = custom && normalizeTemplateText(custom) ? custom : messageDefaults[key]
     const existingAudit = doc?.templateAudit?.[key]
     templateAudit[key] = {
       updatedAt: existingAudit?.updatedAt || doc?.updatedAt,
       updatedBy: existingAudit?.updatedBy || doc?.updatedBy,
       updatedByRole: existingAudit?.updatedByRole,
-      mode: custom && normalizeTemplateText(custom) && custom !== messageDefaults[key] ? 'custom' : 'default',
+      mode: effectiveTemplates[key] !== platformTemplates[key] ? 'custom' : 'default',
     }
   }
 
@@ -277,7 +279,7 @@ export async function GET(
   return NextResponse.json(
     {
       templates: effectiveTemplates,
-      defaults: messageDefaults,
+      defaults: platformTemplates,
       templateAudit,
       settings: {
         sendBookingConfirmation: doc?.settings.sendBookingConfirmation ?? true,
@@ -491,6 +493,8 @@ export async function POST(
     return NextResponse.json({ success: false, health }, { status: 200, headers: noStore })
   }
 
+  const platformTemplates = await getPlatformWhatsAppTemplates()
+  const currentEffectiveTemplates = resolveEffectiveWhatsAppTemplates(platformTemplates, existingDoc, policy)
   const existingTemplates = { ...(existingDoc?.templates || {}) } as Partial<Record<WhatsAppTemplateKey, string>>
   const existingAudit = { ...(existingDoc?.templateAudit || {}) } as Partial<Record<WhatsAppTemplateKey, WhatsAppTemplateAuditEntry>>
   const nowIso = new Date().toISOString()
@@ -499,7 +503,8 @@ export async function POST(
   // Support restoring a single template or all templates to default cleanly
   if (body?.restoreAllDefaults === true) {
     for (const key of WHATSAPP_TEMPLATE_KEYS) {
-      existingTemplates[key] = messageDefaults[key]
+      if (currentEffectiveTemplates[key] !== platformTemplates[key] && existingDoc?.templateAudit?.[key]?.updatedByRole === 'owner') continue
+      existingTemplates[key] = platformTemplates[key]
       existingAudit[key] = {
         updatedAt: nowIso,
         updatedBy: actorName,
@@ -531,7 +536,8 @@ export async function POST(
           `المتغيرات التالية غير مدعومة في قالب (${key}): ${check.unknownTokens.join('، ')}`
         return NextResponse.json({ error: msg, code: 'INVALID_TEMPLATE' }, { status: 400, headers: noStore })
       }
-      const isDefault = normalized === normalizeTemplateText(messageDefaults[key])
+      if (normalized === normalizeTemplateText(currentEffectiveTemplates[key])) continue
+      const isDefault = normalized === normalizeTemplateText(platformTemplates[key])
       if (existingTemplates[key] !== normalized) {
         existingAudit[key] = {
           updatedAt: nowIso,
@@ -601,7 +607,8 @@ export async function POST(
   return NextResponse.json(
     {
       success: true,
-      templates: existingTemplates,
+      templates: resolveEffectiveWhatsAppTemplates(platformTemplates, { templates: existingTemplates, templateAudit: existingAudit }, policy),
+      defaults: platformTemplates,
       templateAudit: existingAudit,
       settings: nextSettings,
     },

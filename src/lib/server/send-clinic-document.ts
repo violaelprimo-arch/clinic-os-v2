@@ -8,6 +8,8 @@ import {
   reserveWpSenderUsage,
   DEFAULT_WHATSAPP_SETTINGS,
   getPlatformWhatsAppDefaults,
+  getPlatformWhatsAppTemplates,
+  resolveEffectiveWhatsAppTemplates,
   getClinicWhatsAppConfig,
   computeDocumentContentHash,
   hasWhatsAppConsent,
@@ -131,7 +133,7 @@ export async function sendClinicDocument(
     String(body.phone || record.patientPhone || record.phone || ''),
   )
   if (!recipient) return reply({ error: 'رقم هاتف المريض غير صالح' }, 400)
-  const templates = (prefs.templates || {}) as Record<string, string>
+  const templates = resolveEffectiveWhatsAppTemplates(await getPlatformWhatsAppTemplates(), waConfig, policy)
   const branchName = String(record.branchName || clinic.branchName || '')
   const baseRendered = renderClinicMessage(
     templates[type] || messageDefaults[type],

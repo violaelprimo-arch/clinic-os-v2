@@ -55,6 +55,8 @@ export interface TemplateVariableDef {
     | 'paymentMethod'
     | 'queueNumber'
     | 'documentUrl'
+    | 'trackingUrl'
+    | 'portalUrl'
   labelAr: string
   descriptionAr: string
   sampleValue: string
@@ -62,6 +64,8 @@ export interface TemplateVariableDef {
 }
 
 export const TEMPLATE_VARIABLE_DEFS: TemplateVariableDef[] = [
+  { token: '{رابط_متابعة_الدور}', key: 'trackingUrl', labelAr: 'رابط متابعة الدور', descriptionAr: 'رابط متابعة الحجز الفعلي', sampleValue: 'https://yalla-clinic.com/clinic/clinic-demo/track/sample' },
+  { token: '{رابط_بوابة_المريض}', key: 'portalUrl', labelAr: 'رابط بوابة المريض', descriptionAr: 'بوابة المريض للعيادة الفعلية', sampleValue: 'https://yalla-clinic.com/clinic/clinic-demo/patient' },
   { token: '{المبلغ}', key: 'paymentAmount', labelAr: 'المبلغ المدفوع', descriptionAr: 'المبلغ المسجل بالحسابات', sampleValue: '250' },
   { token: '{طريقة_الدفع}', key: 'paymentMethod', labelAr: 'طريقة الدفع', descriptionAr: 'طريقة الدفع المسجلة', sampleValue: 'نقدي' },
   {
@@ -142,13 +146,13 @@ export const TEMPLATE_VARIABLE_DEFS: TemplateVariableDef[] = [
 export const ALLOWED_TEMPLATE_TOKENS = new Set(TEMPLATE_VARIABLE_DEFS.map((v) => v.token))
 
 export const TEMPLATE_ALLOWED_TOKENS_PER_KEY: Record<string, string[]> = {
-  booking_confirmation: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}', '{رقم_الحجز}'],
-  appointment_reminder: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}', '{رقم_الحجز}'],
-  appointment_rescheduled: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}', '{رقم_الحجز}'],
+  booking_confirmation: ['{رابط_متابعة_الدور}', '{رابط_بوابة_المريض}', '{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}', '{رقم_الحجز}'],
+  appointment_reminder: ['{رابط_متابعة_الدور}', '{رابط_بوابة_المريض}', '{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}', '{رقم_الحجز}'],
+  appointment_rescheduled: ['{رابط_متابعة_الدور}', '{رابط_بوابة_المريض}', '{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}', '{رقم_الحجز}'],
   appointment_cancelled: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}', '{رقم_الحجز}'],
   payment_confirmed: ['{اسم_المريض}', '{اسم_العيادة}', '{المبلغ}', '{طريقة_الدفع}'],
   lab_result_ready: ['{اسم_المريض}', '{اسم_العيادة}'],
-  queue_alert: ['{رابط_المستند}', '{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}', '{رقم_الحجز}'],
+  queue_alert: ['{رابط_متابعة_الدور}', '{رابط_بوابة_المريض}', '{رابط_المستند}', '{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}', '{رقم_الحجز}'],
   prescription: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{رابط_المستند}'],
   invoice: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{رابط_المستند}'],
   prescription_ready: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{رابط_المستند}'],
@@ -285,6 +289,8 @@ export interface WhatsAppMessageRenderContext {
   branchName?: string | null
   link?: string | null
   documentUrl?: string | null
+  trackingUrl?: string | null
+  portalUrl?: string | null
   paymentAmount?: string | null
   paymentMethod?: string | null
   queueNumber?: string | null
@@ -308,6 +314,8 @@ export const TEMPLATE_SAMPLE_CONTEXT: Required<WhatsAppMessageRenderContext> = {
   branchName: 'فرع مدينة نصر',
   link: 'https://yalla-clinic.com/clinic/clinic-demo/prescription/sample',
   documentUrl: 'https://yalla-clinic.com/clinic/clinic-demo/prescription/sample',
+  trackingUrl: 'https://yalla-clinic.com/clinic/clinic-demo/track/sample',
+  portalUrl: 'https://yalla-clinic.com/clinic/clinic-demo/patient',
   paymentAmount: '250',
   paymentMethod: 'نقدي',
   queueNumber: 'A-14',
@@ -381,6 +389,8 @@ function buildContextMap(ctx: WhatsAppMessageRenderContext): Record<string, stri
     '{المبلغ}': String(ctx.paymentAmount ?? '').trim(),
     '{طريقة_الدفع}': String(ctx.paymentMethod ?? '').trim(),
     '{رقم_الحجز}': queueVal,
+    '{رابط_متابعة_الدور}': String(ctx.trackingUrl || '').trim(),
+    '{رابط_بوابة_المريض}': String(ctx.portalUrl || '').trim(),
     '{رابط_المستند}': docUrl,
     '{الرابط}': docUrl,
   }

@@ -476,7 +476,7 @@ export function OwnerWhatsAppManager() {
         credentials: 'same-origin',
         body: JSON.stringify({
           scope: 'templates',
-          templates: nextTemplates,
+          templates: { [activeTemplateKey]: templateDraft },
         }),
       })
       const data = await res.json()
@@ -525,6 +525,8 @@ export function OwnerWhatsAppManager() {
         date: 'الأحد 3 مايو 2026',
         time: '07:30 م',
         queueNumber: 'A-14',
+        trackingUrl: 'https://yalla-clinic.com/clinic/clinic-demo/track/sample',
+        portalUrl: 'https://yalla-clinic.com/clinic/clinic-demo/patient',
         link: 'https://yalla-clinic.com/track/preview-test',
         documentUrl: 'https://yalla-clinic.com/track/preview-test',
       })
@@ -682,6 +684,8 @@ export function OwnerWhatsAppManager() {
       date: 'الأحد 3 مايو 2026',
       time: '07:30 م',
       queueNumber: 'A-14',
+      trackingUrl: 'https://yalla-clinic.com/clinic/clinic-demo/track/sample',
+      portalUrl: 'https://yalla-clinic.com/clinic/clinic-demo/patient',
       link: 'https://yalla-clinic.com/track/rx-sample',
       documentUrl: 'https://yalla-clinic.com/track/rx-sample',
     })

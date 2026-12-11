@@ -93,6 +93,7 @@ export default function ClinicWhatsAppSettingsPage({
 
   const [activeKey, setActiveKey] = useState<WhatsAppTemplateKey>('booking_confirmation')
   const [templates, setTemplates] = useState<Record<WhatsAppTemplateKey, string>>(messageDefaults)
+  const [platformTemplates, setPlatformTemplates] = useState<Record<WhatsAppTemplateKey, string>>(messageDefaults)
   const [savedTemplates, setSavedTemplates] = useState<Record<WhatsAppTemplateKey, string>>(messageDefaults)
   const [templateAudit, setTemplateAudit] = useState<Partial<Record<WhatsAppTemplateKey, WhatsAppTemplateAuditEntry>>>({})
   const [settings, setSettings] = useState<SettingsState>({
@@ -142,6 +143,7 @@ export default function ClinicWhatsAppSettingsPage({
       }
       const data = await res.json()
       setForbidden(false)
+      if (data.defaults) setPlatformTemplates({ ...messageDefaults, ...data.defaults })
       if (data.templates) {
         const merged = { ...messageDefaults, ...data.templates }
         setTemplates(merged)
@@ -310,7 +312,7 @@ export default function ClinicWhatsAppSettingsPage({
   }
 
   const handleRestoreCurrentDefault = () => {
-    setTemplates((prev) => ({ ...prev, [activeKey]: messageDefaults[activeKey] }))
+    setTemplates((prev) => ({ ...prev, [activeKey]: platformTemplates[activeKey] }))
     toast.info(`تم استعادة النص الافتراضي لقالب «${activeMeta.titleAr}». اضغط حفظ للاعتماد.`)
   }
 
@@ -331,7 +333,7 @@ export default function ClinicWhatsAppSettingsPage({
         body: JSON.stringify(
           restoreAll
             ? { restoreAllDefaults: true, ...settings }
-            : { templates, ...settings },
+            : { templates: Object.fromEntries(PRIMARY_TEMPLATE_KEYS.filter(k => templates[k] !== savedTemplates[k]).map(k => [k, templates[k]])), ...settings },
         ),
       })
       const data = await res.json().catch(() => ({}))
@@ -339,6 +341,7 @@ export default function ClinicWhatsAppSettingsPage({
         toast.error(data.error || 'تعذر حفظ التغييرات')
         return
       }
+      if (data.defaults) setPlatformTemplates({ ...messageDefaults, ...data.defaults })
       if (data.templates) {
         const merged = { ...messageDefaults, ...data.templates }
         setTemplates(merged)

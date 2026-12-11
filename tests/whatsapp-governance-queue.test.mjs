@@ -24,6 +24,8 @@ import {
   handleAppointmentCancelled,
   enqueueDocumentWhatsAppJob,
   enqueueTransactionalWhatsApp,
+  resolveEffectiveWhatsAppTemplates,
+  resolvePlatformTemplates,
   requeueWaitingJobsForClinic,
   retryWhatsAppJobById,
   handleWpSenderWebhookEvent,
@@ -811,4 +813,17 @@ test('Clinic queue alert: once per booking, correct number and tracking URL, con
   const job = await store.readDoc('whatsapp_jobs/queue_alert_queue-alert-test_clinic_queue-test')
   assert.equal(job.queueNumber, '12')
   assert.equal(job.documentUrl, params.documentUrl)
+})
+
+
+test('Owner templates propagate to locked clinics while explicitly editable custom templates remain', () => {
+  const platform = resolvePlatformTemplates({ booking_confirmation: 'رسالة المالك الجديدة {اسم_المريض}' })
+  const locked = resolveEffectiveWhatsAppPolicy({platformDefaults: DEFAULT_PLATFORM_WHATSAPP_DEFAULTS, clinic: {whatsappAutomationEnabled: true}, waConfig: null})
+  const local = {templates: {booking_confirmation: 'نسخة العيادة القديمة'}}
+  assert.equal(resolveEffectiveWhatsAppTemplates(platform, local, locked).booking_confirmation, platform.booking_confirmation)
+  const editable = {...locked, features: {...locked.features, booking_confirmation: {...locked.features.booking_confirmation, editPermission: 'editable'}}}
+  assert.equal(resolveEffectiveWhatsAppTemplates(platform, local, editable).booking_confirmation, local.templates.booking_confirmation)
+  assert.equal(resolveEffectiveWhatsAppTemplates(platform, {templates: {booking_confirmation: messageDefaults.booking_confirmation}}, editable).booking_confirmation, platform.booking_confirmation)
+  assert.equal(resolveEffectiveWhatsAppTemplates(platform, {templates: local.templates, templateAudit: {booking_confirmation: {mode: 'default'}}}, editable).booking_confirmation, platform.booking_confirmation)
+  assert.equal(resolveEffectiveWhatsAppTemplates(platform, {templates: local.templates, templateAudit: {booking_confirmation: {mode: 'custom', updatedByRole: 'owner'}}}, locked).booking_confirmation, local.templates.booking_confirmation)
 })

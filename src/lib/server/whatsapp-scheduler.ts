@@ -20,6 +20,9 @@ import {
 import { formatToE164, sendWhatsAppTemplateMessage } from './ycloud-service'
 import {
   messageDefaults,
+  WHATSAPP_TEMPLATE_KEYS,
+  normalizeTemplateText,
+  validateTemplateText,
   renderClinicMessage,
   inspectTemplateContextReadiness,
   type WhatsAppTemplateKey,
@@ -607,6 +610,41 @@ export async function getPlatformWhatsAppDefaults(store: WhatsAppQueueStore = ac
   return normalizePlatformWhatsAppDefaults(doc?.whatsappDefaults)
 }
 
+export async function getPlatformWhatsAppTemplates(store: WhatsAppQueueStore = activeStore) {
+  const doc = await store.readDoc('platform_config/global')
+  return resolvePlatformTemplates(doc?.whatsappTemplates)
+}
+
+export function resolvePlatformTemplates(raw: any): Record<WhatsAppTemplateKey, string> {
+  const result = { ...messageDefaults }
+  for (const key of WHATSAPP_TEMPLATE_KEYS) {
+    const value = normalizeTemplateText(raw?.[key])
+    if (validateTemplateText(value).valid) result[key] = value
+  }
+  return result
+}
+
+/** One canonical template resolution for clinic UI and real dispatch. */
+export function resolveEffectiveWhatsAppTemplates(
+  platform: Record<WhatsAppTemplateKey, string>,
+  config: Pick<ClinicWhatsAppConfig, 'templates' | 'templateAudit'> | null | undefined,
+  policy: ReturnType<typeof resolveEffectiveWhatsAppPolicy>,
+): Record<WhatsAppTemplateKey, string> {
+  const result = { ...platform }
+  for (const key of WHATSAPP_TEMPLATE_KEYS) {
+    const local = normalizeTemplateText(config?.templates?.[key])
+    const audit = config?.templateAudit?.[key]
+    if (!validateTemplateText(local).valid || audit?.mode === 'default') continue
+    const feature = key === 'appointment_rescheduled' || key === 'appointment_cancelled' ? 'reschedule_cancel'
+      : key === 'prescription_ready' ? 'prescription' : key === 'invoice_ready' ? 'invoice' : key
+    const explicitOwner = audit?.mode === 'custom' && audit.updatedByRole === 'owner'
+    const editable = policy.features[feature]?.editPermission === 'editable'
+    // Old clinic snapshots of built-in defaults are inherited, not custom overrides.
+    if ((explicitOwner || editable) && (audit?.mode === 'custom' || local !== normalizeTemplateText(messageDefaults[key]))) result[key] = local
+  }
+  return result
+}
+
 export async function getClinicWhatsAppConfig(
   clinicId: string,
   store: WhatsAppQueueStore = activeStore,
@@ -713,6 +751,8 @@ function buildRenderContextFromJob(job: WhatsAppJob, extraCtx?: Partial<WhatsApp
     link: extraCtx?.link ?? job.documentUrl,
     queueNumber: extraCtx?.queueNumber ?? job.queueNumber,
     appointmentId: job.appointmentId,
+    trackingUrl: job.clinicSlug && job.appointmentId ? `https://yalla-clinic.com/clinic/${encodeURIComponent(job.clinicSlug)}/track/${encodeURIComponent(job.appointmentId)}` : undefined,
+    portalUrl: job.clinicSlug ? `https://yalla-clinic.com/clinic/${encodeURIComponent(job.clinicSlug)}/patient` : undefined,
     paymentAmount: job.paymentAmount,
     paymentMethod: job.paymentMethod,
   }
@@ -953,7 +993,8 @@ export async function executeWhatsAppJob(
 
     const renderedCtx = buildRenderContextFromJob(job)
     const tplKey = jobTypeToTemplateKey(job.jobType)
-    const activeTpl = (configResolved?.templates?.[tplKey] || messageDefaults[tplKey]) as string
+    const effectiveTemplates = resolveEffectiveWhatsAppTemplates(await getPlatformWhatsAppTemplates(store), configResolved, policy)
+    const activeTpl = effectiveTemplates[tplKey]
     const readiness = inspectTemplateContextReadiness(activeTpl, renderedCtx, tplKey)
     if (!readiness.ready && (readiness.missingVariables.includes('{الرابط}') || readiness.missingVariables.includes('{اسم_المريض}'))) {
       await store.writeDoc(
@@ -987,7 +1028,7 @@ export async function executeWhatsAppJob(
         return { outcome: 'failed', status: 'failed', reason: 'MONTHLY_QUOTA_EXCEEDED' }
       }
 
-      const message = buildWpSenderMessage(job, configResolved?.templates, renderedCtx)
+      const message = buildWpSenderMessage(job, effectiveTemplates, renderedCtx)
       const wpRes: WpSenderResult = await sendWpSenderMessage({
         clinicId: job.clinicId,
         phone: job.patientPhone,
