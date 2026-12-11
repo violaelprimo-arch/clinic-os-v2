@@ -96,31 +96,29 @@ export function GlobalCountUpAndLangBridge({ language }: { language: 'ar' | 'en'
   const animatedNodesRef = useRef<WeakSet<Text>>(new WeakSet())
   const activeRafsRef = useRef<Set<number>>(new Set())
 
-  // 1. Automatic English-mode Arabic-to-English Translator (zero Arabic chars in EN mode)
+  // Translate only known UI copy, never phonetic transliteration.
   useEffect(() => {
     if (typeof document === 'undefined') return
 
     const processTextNode = (node: Text) => {
       const parent = node.parentElement
       if (!parent) return
-      if (parent.closest('script, style, textarea, input, select, [contenteditable], [data-no-translate]')) {
+      if (parent.closest('script, style, textarea, input, select, [contenteditable], [data-no-translate], [translate="no"], code, pre')) {
         return
       }
       const val = node.nodeValue || ''
       if (language === 'en') {
         if (containsArabic(val)) {
-          if (!originalsMapRef.current.has(node)) {
-            originalsMapRef.current.set(node, val)
-          }
           const translated = translateArabicToEnglish(val)
           if (translated && translated !== val) {
+            originalsMapRef.current.set(node, val)
             node.nodeValue = translated
           }
         }
       } else {
         const orig = originalsMapRef.current.get(node)
-        if (orig !== undefined && node.nodeValue !== orig) {
-          node.nodeValue = orig
+        if (orig !== undefined) {
+          if (node.nodeValue === translateArabicToEnglish(orig)) node.nodeValue = orig
           originalsMapRef.current.delete(node)
         }
       }

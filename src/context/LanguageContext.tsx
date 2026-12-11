@@ -1600,7 +1600,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
       return dyn[fallback]
     }
 
-    // In English mode, never return raw Arabic fallback — auto-translate/transliterate it
+    // In English mode, use verified UI translations; preserve unknown user content rather than transliterating
     if (language === 'en') {
       const candidate = fallback || translations.ar?.[key] || key
       return containsArabic(candidate) ? translateArabicToEnglish(candidate) : candidate

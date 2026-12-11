@@ -1,3 +1,4 @@
+import englishCatalog from './ui-english-catalog'
 const ARABIC_CHAR_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/
 
 export function containsArabic(text: string): boolean {
@@ -319,49 +320,40 @@ const RAW_PHRASES: Array<[string, string]> = [
   ['حدث خطأ', 'An error occurred'],
 ]
 
-const PHRASE_MAP: Array<[string, string]> = [...RAW_PHRASES].sort((a, b) => b[0].length - a[0].length)
-
-const CHAR_MAP: Record<string, string> = {
-  'ا': 'a', 'أ': 'a', 'إ': 'e', 'آ': 'aa', 'ب': 'b', 'ت': 't', 'ث': 'th',
-  'ج': 'g', 'ح': 'h', 'خ': 'kh', 'د': 'd', 'ذ': 'dh', 'ر': 'r', 'ز': 'z',
-  'س': 's', 'ش': 'sh', 'ص': 's', 'ض': 'd', 'ط': 't', 'ظ': 'z', 'ع': 'a',
-  'غ': 'gh', 'ف': 'f', 'ق': 'q', 'ك': 'k', 'ل': 'l', 'م': 'm', 'ن': 'n',
-  'ه': 'h', 'ة': 'a', 'و': 'w', 'ؤ': 'o', 'ي': 'y', 'ى': 'a', 'ئ': 'e',
-  'ء': '', 'لا': 'la',
-  // Diacritics
-  '\u064B': '', '\u064C': '', '\u064D': '', '\u064E': '', '\u064F': '',
-  '\u0650': '', '\u0651': '', '\u0652': '', '\u0640': '',
+const EXACT_TRANSLATIONS: Record<string, string> = {
+  ...Object.fromEntries(RAW_PHRASES),
+  ...englishCatalog,
 }
 
+const PHRASE_TRANSLATIONS = Object.entries(EXACT_TRANSLATIONS)
+  .filter(([ar, en]) => ar.length > 1 && containsArabic(ar) && !containsArabic(en))
+  .sort((a,b) => b[0].length - a[0].length)
+
+/** Translate known UI copy, never romanize unknown words or patient-entered data. */
 export function translateArabicToEnglish(input: string): string {
   if (!input || !containsArabic(input)) return input
-  let out = input
-
-  // 1. Convert Arabic-Indic digits & punctuation first
-  out = out.replace(/[٠-٩،؟؛]/g, (ch) => ARABIC_INDIC_DIGITS[ch] ?? ch)
-
-  // 2. Replace known Arabic phrases/words (longest first)
-  for (const [ar, en] of PHRASE_MAP) {
-    if (out.includes(ar)) {
-      out = out.split(ar).join(en)
-    }
+  const leading = input.match(/^\s*/)?.[0] || ''
+  const trailing = input.match(/\s*$/)?.[0] || ''
+  const text = input.trim().replace(/\s+/g, ' ')
+  const exact = EXACT_TRANSLATIONS[text] || EXACT_TRANSLATIONS[input.trim()]
+  if (exact) return leading + exact + trailing
+  // Keep template tokens intact; they are persisted identifiers, not visible UI labels.
+  if (/\{[^{}]+\}/.test(text)) return input
+  // Handle known label followed by a number or non-Arabic identifier.
+  const suffix = text.match(/^(.+?)\s*(\([0-9+ .:-]+\)|[0-9]+)$/)
+  if (suffix && EXACT_TRANSLATIONS[suffix[1].trim()]) {
+    return leading + EXACT_TRANSLATIONS[suffix[1].trim()] + ' ' + suffix[2] + trailing
   }
-
-  if (!containsArabic(out)) return out
-
-  // 3. Phonetic transliteration for any remaining Arabic proper nouns / words
-  let result = ''
-  for (let i = 0; i < out.length; i++) {
-    const ch = out[i]
-    if (CHAR_MAP[ch] !== undefined) {
-      result += CHAR_MAP[ch]
-    } else if (ARABIC_CHAR_RE.test(ch)) {
-      // Strip any obscure Arabic unicode symbol cleanly
-      result += ''
-    } else {
-      result += ch
-    }
+  const normalized = input.replace(/[٠-٩،؟؛]/g, (ch) => ARABIC_INDIC_DIGITS[ch] ?? ch)
+  // Full phrases can be composed of known labels, separators and numeric values.
+  // Return the composed translation only when every Arabic word is recognized.
+  let composed = normalized
+  for (const [ar, en] of PHRASE_TRANSLATIONS) {
+    if (!composed.includes(ar)) continue
+    const escaped = ar.replace(/[.*+?^$${}()|[\]\\]/g, '\\$&')
+    composed = composed.replace(new RegExp('(?<![\\p{L}\\p{M}])' + escaped + '(?![\\p{L}\\p{M}])', 'gu'), en)
   }
-
-  return result.replace(/\s{2,}/g, ' ').trim()
+  if (!containsArabic(composed)) return composed
+  // Untranslated text remains in its original language rather than producing gibberish.
+  return normalized
 }

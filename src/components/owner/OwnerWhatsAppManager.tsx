@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { useLanguage } from '@/context/LanguageContext'
 import {
   MessageSquare,
   Radio,
@@ -109,6 +110,7 @@ const MESSAGE_ICONS: Record<string, any> = {
 }
 
 export function OwnerWhatsAppManager() {
+  const { dir } = useLanguage()
   const [activeTab, setActiveTab] = useState<'overview' | 'clinics' | 'messages' | 'templates' | 'logs' | 'security'>('overview')
   const [loading, setLoading] = useState(true)
 
@@ -693,7 +695,7 @@ export function OwnerWhatsAppManager() {
   }, [templateDraft])
 
   return (
-    <div className="space-y-6 text-right" dir="rtl">
+    <div className="space-y-6 text-start" dir={dir}>
       {/* 0. Top Header & Emergency Kill Switch Warning Banner */}
       {platformDefaults.emergencyStop ? (
         <div className="rounded-2xl border-2 border-rose-500 bg-rose-50 p-6 shadow-sm dark:bg-rose-950/40">
@@ -1369,7 +1371,7 @@ export function OwnerWhatsAppManager() {
                   </Badge>
                 </div>
                 <div className="mx-auto max-w-sm rounded-2xl bg-[#efeae2] p-4 shadow-md dark:bg-slate-900 border border-slate-300 dark:border-slate-800">
-                  <div className="rounded-xl bg-white p-3.5 text-slate-900 shadow-sm dark:bg-[#005c4b] dark:text-white text-xs leading-relaxed space-y-1">
+                  <div className="rounded-xl bg-white p-3.5 text-slate-900 shadow-sm dark:bg-[#005c4b] dark:text-white text-xs leading-relaxed space-y-1" data-no-translate dir="auto">
                     {renderedMockupLines.map((line, idx) => {
                       const segments = parseWhatsAppPreviewLine(line)
                       return (
@@ -2136,7 +2138,7 @@ export function OwnerWhatsAppManager() {
       {/* DIALOG 1: Emergency Stop Confirmation                                     */}
       {/* ========================================================================= */}
       <Dialog open={emergencyConfirmOpen} onOpenChange={setEmergencyConfirmOpen}>
-        <DialogContent className="text-right" dir="rtl">
+        <DialogContent className="text-start" dir={dir}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-rose-600">
               <AlertOctagon className="h-6 w-6" />
@@ -2168,7 +2170,7 @@ export function OwnerWhatsAppManager() {
       {/* DIALOG 2: Send Test Preview Message                                       */}
       {/* ========================================================================= */}
       <Dialog open={testPreviewOpen} onOpenChange={setTestPreviewOpen}>
-        <DialogContent className="text-right" dir="rtl">
+        <DialogContent className="text-start" dir={dir}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Send className="h-5 w-5 text-emerald-600" />
@@ -2207,7 +2209,7 @@ export function OwnerWhatsAppManager() {
       {/* DIALOG 3: Batch Apply Defaults Confirmation                               */}
       {/* ========================================================================= */}
       <Dialog open={batchApplyConfirmOpen} onOpenChange={setBatchApplyConfirmOpen}>
-        <DialogContent className="text-right" dir="rtl">
+        <DialogContent className="text-start" dir={dir}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Sliders className="h-5 w-5 text-emerald-600" />
@@ -2237,7 +2239,7 @@ export function OwnerWhatsAppManager() {
       {/* DIALOG 4: Copy Settings Modal                                             */}
       {/* ========================================================================= */}
       <Dialog open={copySettingsOpen} onOpenChange={setCopySettingsOpen}>
-        <DialogContent className="text-right" dir="rtl">
+        <DialogContent className="text-start" dir={dir}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Copy className="h-5 w-5 text-blue-600" />

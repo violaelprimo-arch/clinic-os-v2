@@ -827,3 +827,12 @@ test('Owner templates propagate to locked clinics while explicitly editable cust
   assert.equal(resolveEffectiveWhatsAppTemplates(platform, {templates: local.templates, templateAudit: {booking_confirmation: {mode: 'default'}}}, editable).booking_confirmation, platform.booking_confirmation)
   assert.equal(resolveEffectiveWhatsAppTemplates(platform, {templates: local.templates, templateAudit: {booking_confirmation: {mode: 'custom', updatedByRole: 'owner'}}}, locked).booking_confirmation, local.templates.booking_confirmation)
 })
+
+test('English UI uses semantic translations and never transliterates unknown text or template tokens', async () => {
+  const { translateArabicToEnglish } = await import('../src/lib/arabic-to-english.ts')
+  assert.equal(translateArabicToEnglish('إعدادات وقوالب رسائل واتساب'), 'WhatsApp Message Settings & Templates')
+  assert.equal(translateArabicToEnglish('تلقائي'), 'Automatic')
+  assert.equal(translateArabicToEnglish('متصل وجاهز (201551007018)'), 'Connected & Ready (201551007018)')
+  assert.equal(translateArabicToEnglish('{اسم_المريض}'), '{اسم_المريض}')
+  assert.equal(translateArabicToEnglish('اسم شخص غير معروف تجريبي'), 'اسم شخص غير معروف تجريبي')
+})
