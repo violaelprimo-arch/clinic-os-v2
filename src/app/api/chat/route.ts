@@ -1,74 +1,106 @@
-import { NextResponse } from 'next/server'
-import { db } from '@/lib/firebase'
-import { doc, getDoc, updateDoc, increment } from 'firebase/firestore'
+import { NextRequest, NextResponse } from 'next/server'
 import OpenAI from 'openai'
-import { createClinicNotification } from '@/lib/notificationService'
+import { readDocument, runFirestoreTransaction } from '@/lib/server/firebase-rest'
+import { createServerNotification } from '@/lib/server/clinic-notifications'
+import { getPlatformAiKey, normalizeAiHistory } from '@/lib/server/platform-ai'
+import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 
-export async function POST(request: Request) {
+export const dynamic = 'force-dynamic'
+
+const noStore = { 'Cache-Control': 'private, no-store' }
+const CLINIC_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
+const MAX_MESSAGE_CHARS = 1000
+
+const disabledReply =
+  'خدمة المساعد الذكي معطلة لهذه العيادة حالياً. يرجى التواصل مع العيادة هاتفياً أو عبر واتساب مباشرة.'
+
+function clinicContactPhone(clinic: Record<string, any>): string {
+  const phone = clinic.clinicPhone ||
+    (Array.isArray(clinic.clinicPhones) ? clinic.clinicPhones[0] : '') ||
+    clinic.doctorPhone || ''
+  return typeof phone === 'string' ? phone : ''
+}
+
+/**
+ * Public patient assistant for a clinic. Patients are not signed in, so this
+ * route trusts nothing from the browser except the question and clinic id:
+ * the knowledge base, AI switch and quota all come from the clinic document
+ * on the server, and each reply reserves one unit of quota atomically before
+ * the OpenAI call so concurrent requests cannot overspend the platform key.
+ */
+export async function POST(request: NextRequest) {
+  let body: Record<string, unknown>
   try {
-    const { message, aiKnowledge, clinicId, clinicPhone } = await request.json()
+    const raw = await request.text()
+    if (raw.length > 16_384) {
+      return NextResponse.json({ error: 'PAYLOAD_TOO_LARGE' }, { status: 413, headers: noStore })
+    }
+    body = JSON.parse(raw)
+  } catch {
+    return NextResponse.json({ error: 'INVALID_JSON' }, { status: 400, headers: noStore })
+  }
 
-    // 1. Quota & Limit Enforcement
-    if (clinicId) {
-      const clinicRef = doc(db, 'clinics', clinicId)
-      const clinicSnap = await getDoc(clinicRef)
-      if (clinicSnap.exists()) {
-        const cData = clinicSnap.data()
-        
-        // If AI is disabled by owner
-        if (cData.aiEnabled === false) {
-          return NextResponse.json({
-            reply: 'خدمة المساعد الذكي معطلة لهذه العيادة حالياً. يرجى التواصل مع العيادة هاتفياً أو عبر واتساب مباشرة.'
-          })
-        }
+  const clinicId = typeof body?.clinicId === 'string' ? body.clinicId.trim() : ''
+  const message = typeof body?.message === 'string' ? body.message.trim() : ''
+  if (!CLINIC_ID_PATTERN.test(clinicId)) {
+    return NextResponse.json({ error: 'INVALID_CLINIC' }, { status: 400, headers: noStore })
+  }
+  if (!message || message.length > MAX_MESSAGE_CHARS) {
+    return NextResponse.json({ error: 'INVALID_MESSAGE' }, { status: 400, headers: noStore })
+  }
 
-        const limit = Number(cData.aiResponsesLimit ?? 100)
-        const count = Number(cData.aiResponsesCount ?? 0)
+  try {
+    const clinic = await readDocument(`clinics/${clinicId}`) as Record<string, any> | null
+    if (!clinic) {
+      return NextResponse.json({ error: 'CLINIC_NOT_FOUND' }, { status: 404, headers: noStore })
+    }
+    if (clinic.aiEnabled === false || !isClinicFeatureEnabled(clinic, 'ai')) {
+      return NextResponse.json({ reply: disabledReply }, { headers: noStore })
+    }
 
-        // If limit is reached: bot is disabled, instruct patient, and notify doctor!
-        if (count >= limit) {
-          try {
-            await createClinicNotification({
-              clinicId,
-              recipientType: 'staff',
-              recipientTarget: clinicId,
-              type: 'system',
-              title: '⚠️ تنبيه: انتهاء رصيد ردود المساعد الذكي (AI Bot)',
-              body: `لقد تم استهلاك كامل رصيد الردود المخصص لعيادتكم (${limit} رد). تم إيقاف المساعد الذكي تلقائياً لحين تجديد الباقة أو زيادة الرصيد من مالك المنصة.`,
-              eventId: `ai_quota_${clinicId}_${Math.floor(Date.now() / (1000 * 60 * 60 * 12))}`
-            })
-          } catch (notifErr) {
-            console.warn('Failed to send quota notification:', notifErr)
-          }
+    const aiApiKey = await getPlatformAiKey()
+    if (!aiApiKey) {
+      return NextResponse.json({ reply: disabledReply }, { headers: noStore })
+    }
 
-          const contactPhone = clinicPhone || cData.clinicPhone || cData.clinicPhones?.[0] || cData.doctorPhone || ''
-          return NextResponse.json({
-            reply: `عذراً، تم الوصول للحد الأقصى لخدمة المساعد الذكي مؤقتاً. يرجى التواصل مع العيادة هاتفياً أو عبر واتساب مباشرة${contactPhone ? ` على الرقم: ${contactPhone}` : ''} وسيسعدنا خدمتكم.`
-          })
-        }
+    const quota = await runFirestoreTransaction(async (tx) => {
+      const current = await tx.readDoc(`clinics/${clinicId}`)
+      if (!current) return { ok: false as const, limit: 0 }
+      const limit = Number(current.aiResponsesLimit ?? 100)
+      const count = Number(current.aiResponsesCount ?? 0)
+      if (!(count < limit)) return { ok: false as const, limit }
+      tx.setDoc(`clinics/${clinicId}`, { aiResponsesCount: count + 1 }, true)
+      return { ok: true as const, limit }
+    })
+
+    if (!quota.ok) {
+      try {
+        await createServerNotification({
+          clinicId,
+          recipientType: 'staff',
+          recipientTarget: clinicId,
+          type: 'system',
+          title: '⚠️ تنبيه: انتهاء رصيد ردود المساعد الذكي (AI Bot)',
+          body: `لقد تم استهلاك كامل رصيد الردود المخصص لعيادتكم (${quota.limit} رد). تم إيقاف المساعد الذكي تلقائياً لحين تجديد الباقة أو زيادة الرصيد من مالك المنصة.`,
+          eventId: `ai_quota_${clinicId}_${Math.floor(Date.now() / (1000 * 60 * 60 * 12))}`,
+        })
+      } catch (notifErr) {
+        console.warn('Failed to send AI quota notification:', notifErr instanceof Error ? notifErr.message : 'unknown')
       }
+      const contactPhone = clinicContactPhone(clinic)
+      return NextResponse.json({
+        reply: `عذراً، تم الوصول للحد الأقصى لخدمة المساعد الذكي مؤقتاً. يرجى التواصل مع العيادة هاتفياً أو عبر واتساب مباشرة${contactPhone ? ` على الرقم: ${contactPhone}` : ''} وسيسعدنا خدمتكم.`,
+      }, { headers: noStore })
     }
 
-    // Securely fetch Global API Key from Firestore on the server
-    const configSnap = await getDoc(doc(db, 'system', 'config'));
-    let aiApiKey = '';
-    if (configSnap.exists()) {
-      aiApiKey = configSnap.data().globalAiKey || '';
-    }
-
-    if (!aiApiKey) {
-      aiApiKey = process.env.OPENAI_API_KEY || '';
-    }
-
-    if (!aiApiKey) {
-      return NextResponse.json({ reply: 'يجب على مالك المنصة إعداد مفتاح الذكاء الاصطناعي (OpenAI) المركزي من لوحة التحكم.' })
-    }
+    const knowledge = normalizeAiHistory(clinic.aiKnowledge, { maxTurns: 80, maxTotalChars: 20000 })
+      .map((turn) => ({ role: turn.role === 'assistant' ? 'model' : 'user', text: turn.content }))
 
     const systemPrompt = `
 أنت المساعد الذكي الرسمي للعيادة.
 سترد على استفسارات المرضى بأسلوب احترافي وودود جداً.
 هذه هي معلومات العيادة وتعليمات الطبيب (Knowledge Base):
-${JSON.stringify(aiKnowledge || [])}
+${JSON.stringify(knowledge)}
 
 قواعد صارمة:
 1. أجب فقط بناءً على المعلومات المتوفرة في سجل التعليمات أعلاه.
@@ -77,36 +109,23 @@ ${JSON.stringify(aiKnowledge || [])}
 4. إجابتك يجب أن تكون قصيرة ومباشرة ومفيدة للمريض.
 `
 
-    const openai = new OpenAI({ apiKey: aiApiKey });
-
+    const openai = new OpenAI({ apiKey: aiApiKey })
     const completion = await openai.chat.completions.create({
       model: 'gpt-4o-mini',
       messages: [
         { role: 'system', content: systemPrompt },
-        { role: 'user', content: message }
+        { role: 'user', content: message },
       ],
       temperature: 0.3,
-      max_tokens: 250
-    });
-
-    const replyText = completion.choices[0].message.content || 'لم أتمكن من الرد.';
-
-    // Increment response counter if clinicId is provided
-    if (clinicId) {
-      try {
-        await updateDoc(doc(db, 'clinics', clinicId), {
-          aiResponsesCount: increment(1)
-        })
-      } catch (incErr) {
-        console.warn('Failed to increment AI count:', incErr)
-      }
-    }
-
-    return NextResponse.json({ reply: replyText });
-
-  } catch (error: any) {
-    console.error('Chat API Error:', error);
-    return NextResponse.json({ reply: 'خطأ من الذكاء الاصطناعي (OpenAI): ' + (error.message || 'حدث خطأ في الخادم.') });
+      max_tokens: 250,
+    })
+    const replyText = completion.choices[0]?.message?.content || 'لم أتمكن من الرد.'
+    return NextResponse.json({ reply: replyText }, { headers: noStore })
+  } catch (error) {
+    console.error('Chat API Error:', error instanceof Error ? error.message : 'unknown')
+    return NextResponse.json(
+      { reply: 'عذراً، لم أتمكن من الرد في الوقت الحالي. يرجى مراجعة العيادة مباشرة.' },
+      { status: 502, headers: noStore },
+    )
   }
 }
-
