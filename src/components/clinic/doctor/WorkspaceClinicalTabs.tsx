@@ -29,6 +29,7 @@ import {
 } from 'lucide-react'
 import { collection, getDocs, query, where } from 'firebase/firestore'
 import { toast } from 'sonner'
+import { useLanguage } from '@/context/LanguageContext'
 import { db } from '@/lib/firebase'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -66,16 +67,17 @@ export type WorkspaceTabKey =
 export const WORKSPACE_TABS: Array<{
   key: WorkspaceTabKey
   label: string
+  labelEn: string
   shortcut: string
   icon: any
 }> = [
-  { key: 'exam', label: 'الكشف الطبي', shortcut: 'Alt+1', icon: Stethoscope },
-  { key: 'prescription', label: 'الروشتة الطبية', shortcut: 'Alt+2', icon: FileSignature },
-  { key: 'history', label: 'سجل المريض', shortcut: 'Alt+3', icon: History },
-  { key: 'drugs', label: 'دليل الأدوية', shortcut: 'Alt+4', icon: Pill },
-  { key: 'labs', label: 'التحاليل والأشعة', shortcut: 'Alt+5', icon: FlaskConical },
-  { key: 'vitals', label: 'القياسات الحيوية', shortcut: 'Alt+6', icon: HeartPulse },
-  { key: 'followup', label: 'المتابعة القادمة', shortcut: 'Alt+7', icon: CalendarClock },
+  { key: 'exam', label: 'الكشف الطبي', labelEn: 'Consultation', shortcut: 'Alt+1', icon: Stethoscope },
+  { key: 'prescription', label: 'الروشتة الطبية', labelEn: 'Prescription', shortcut: 'Alt+2', icon: FileSignature },
+  { key: 'history', label: 'سجل المريض', labelEn: 'Patient History', shortcut: 'Alt+3', icon: History },
+  { key: 'drugs', label: 'دليل الأدوية', labelEn: 'Drug Guide', shortcut: 'Alt+4', icon: Pill },
+  { key: 'labs', label: 'التحاليل والأشعة', labelEn: 'Labs & Imaging', shortcut: 'Alt+5', icon: FlaskConical },
+  { key: 'vitals', label: 'القياسات الحيوية', labelEn: 'Vital Signs', shortcut: 'Alt+6', icon: HeartPulse },
+  { key: 'followup', label: 'المتابعة القادمة', labelEn: 'Follow-up', shortcut: 'Alt+7', icon: CalendarClock },
 ]
 
 export interface WorkspaceClinicalTabsProps {
@@ -109,6 +111,8 @@ export function WorkspaceClinicalTabs({
   onPatientClinicalPatch,
   onHistoryLastVisitLoaded,
 }: WorkspaceClinicalTabsProps) {
+  const { isRtl, tDynamic } = useLanguage()
+  const currency = isRtl ? 'ج.م' : 'EGP'
   const clinicId = String(clinic?.id || '')
   const patientPhone = String(selectedPatient?.phone || '').trim()
   const patientId = String(selectedPatient?.patientId || selectedPatient?.patient_id || '').trim()
@@ -283,7 +287,7 @@ export function WorkspaceClinicalTabs({
 
   const saveClinicalPatch = async (extraPatch: Record<string, any>, successMsg: string) => {
     if (!apptId) {
-      toast.info('اختر مريضاً من الطابور أولاً لحفظ التعديلات في ملف الزيارة')
+      toast.info((isRtl ? 'اختر مريضاً من الطابور أولاً لحفظ التعديلات في ملف الزيارة' : 'Select a patient from the queue first to save changes to the visit record'))
       return false
     }
     setSavingClinicalMeta(true)
@@ -311,7 +315,7 @@ export function WorkspaceClinicalTabs({
       toast.success(successMsg)
       return true
     } catch {
-      toast.error('تعذر حفظ البيانات السريرية — أعد المحاولة')
+      toast.error((isRtl ? 'تعذر حفظ البيانات السريرية — أعد المحاولة' : 'Unable to save clinical data — please try again'))
       return false
     } finally {
       setSavingClinicalMeta(false)
@@ -329,7 +333,7 @@ export function WorkspaceClinicalTabs({
       recordedAt: new Date().toISOString(),
     }
     setExternalVitalsForRx(vPayload)
-    await saveClinicalPatch({ vitalSigns: vPayload }, 'تم حفظ القياسات الحيوية ومزامنتها مع الروشتة ✅')
+    await saveClinicalPatch({ vitalSigns: vPayload }, (isRtl ? 'تم حفظ القياسات الحيوية ومزامنتها مع الروشتة ✅' : 'Vital signs saved and synced with the prescription ✅'))
   }
 
   const handleQuickAddDrugToRx = (d: EgyptianDrug | string) => {
@@ -339,7 +343,7 @@ export function WorkspaceClinicalTabs({
           detail: { slug, name: d, dosage: 'قرص كل 12 ساعة', duration: 'لمدة 5 أيام', notes: '' },
         }),
       )
-      toast.success(`تمت إضافة ${d} إلى الروشتة الحالية`)
+      toast.success(isRtl ? `تمت إضافة ${d} إلى الروشتة الحالية` : `${d} added to the current prescription`)
       return
     }
     const tradeEn = (d.commercial_name_en || d.name || '').trim()
@@ -360,16 +364,16 @@ export function WorkspaceClinicalTabs({
         },
       }),
     )
-    toast.success(`تمت إضافة «${displayName}» للروشتة الحالية`)
+    toast.success(isRtl ? `تمت إضافة «${displayName}» للروشتة الحالية` : `"${displayName}" added to the current prescription`)
   }
 
   const handleCreateQuickLabOrder = async () => {
     if (!selectedPatient) {
-      toast.error('اختر مريضاً أولاً لإرسال طلب التحليل')
+      toast.error((isRtl ? 'اختر مريضاً أولاً لإرسال طلب التحليل' : 'Select a patient first to send a lab request'))
       return
     }
     if (quickLabTestIds.length === 0) {
-      toast.error('اختر تحليلاً واحداً على الأقل')
+      toast.error((isRtl ? 'اختر تحليلاً واحداً على الأقل' : 'Select at least one test'))
       return
     }
     setSendingQuickLab(true)
@@ -408,10 +412,10 @@ export function WorkspaceClinicalTabs({
         }),
       })
       if (!res.ok) throw new Error('LAB_ORDER_FAILED')
-      toast.success('تم إرسال طلب التحليل للمعمل وربطه بالزيارة')
+      toast.success((isRtl ? 'تم إرسال طلب التحليل للمعمل وربطه بالزيارة' : 'Lab request sent and linked to the visit'))
       setQuickLabTestIds([])
     } catch {
-      toast.error('تعذر إنشاء طلب التحليل — أعد المحاولة')
+      toast.error((isRtl ? 'تعذر إنشاء طلب التحليل — أعد المحاولة' : 'Unable to create the lab request — please try again'))
     } finally {
       setSendingQuickLab(false)
     }
@@ -452,7 +456,7 @@ export function WorkspaceClinicalTabs({
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" />
-                <span>{tab.label}</span>
+                <span>{isRtl ? tab.label : tab.labelEn}</span>
                 {badgeCount !== null && (
                   <span
                     className={`px-1.5 py-0.2 rounded-md text-[10px] font-mono ${
@@ -475,7 +479,7 @@ export function WorkspaceClinicalTabs({
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-sm font-black text-foreground flex items-center gap-2">
                 <ClipboardList className="w-4.5 h-4.5 text-[#086BFA]" />
-                <span>ملخص الكشف والتقييم الطبي السريع</span>
+                <span>{isRtl ? 'ملخص الكشف والتقييم الطبي السريع' : 'Consultation summary & quick assessment'}</span>
               </h3>
               {isPrescriptionsEnabled && (
                 <Button
@@ -485,22 +489,22 @@ export function WorkspaceClinicalTabs({
                   className="h-8 text-xs font-black yalla-gradient-btn text-white rounded-xl cursor-pointer gap-1.5"
                 >
                   <FileSignature className="w-3.5 h-3.5" />
-                  <span>فتح محرر الروشتة</span>
+                  <span>{isRtl ? 'فتح محرر الروشتة' : 'Open prescription editor'}</span>
                 </Button>
               )}
             </div>
 
             <div className="grid sm:grid-cols-2 gap-3 text-xs">
               <div className="p-3.5 rounded-2xl bg-secondary/40 border border-border/80 space-y-1">
-                <span className="text-[11px] font-bold text-muted-foreground block">الشكوى الرئيسية</span>
+                <span className="text-[11px] font-bold text-muted-foreground block">{isRtl ? 'الشكوى الرئيسية' : 'Chief complaint'}</span>
                 <p className="font-bold text-foreground">
-                  {liveSummary.chiefComplaint || selectedPatient?.chiefComplaint || 'لم تُسجل بعد — أضفها من تبويب الروشتة'}
+                  {liveSummary.chiefComplaint || selectedPatient?.chiefComplaint || (isRtl ? 'لم تُسجل بعد — أضفها من تبويب الروشتة' : 'Not recorded yet — add it from the Prescription tab')}
                 </p>
               </div>
               <div className="p-3.5 rounded-2xl bg-secondary/40 border border-border/80 space-y-1">
-                <span className="text-[11px] font-bold text-muted-foreground block">التشخيص السريري</span>
+                <span className="text-[11px] font-bold text-muted-foreground block">{isRtl ? 'التشخيص السريري' : 'Clinical diagnosis'}</span>
                 <p className="font-bold text-foreground">
-                  {liveSummary.diagnosis || selectedPatient?.diagnosis || 'قيد التشخيص'}
+                  {liveSummary.diagnosis || selectedPatient?.diagnosis || (isRtl ? 'قيد التشخيص' : 'Pending diagnosis')}
                 </p>
               </div>
             </div>
@@ -509,24 +513,24 @@ export function WorkspaceClinicalTabs({
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
                   <AlertTriangle className="w-3.5 h-3.5" />
-                  <span>حساسية الأدوية</span>
+                  <span>{isRtl ? 'حساسية الأدوية' : 'Drug allergies'}</span>
                 </Label>
                 <Input
                   value={allergiesDraft}
                   onChange={(e) => setAllergiesDraft(e.target.value)}
-                  placeholder="مثال: حساسية بنسلين، سلفا..."
+                  placeholder={(isRtl ? 'مثال: حساسية بنسلين، سلفا...' : 'e.g. penicillin, sulfa...')}
                   className="h-9 text-xs rounded-xl bg-background border-border"
                 />
               </div>
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
                   <Activity className="w-3.5 h-3.5" />
-                  <span>الأمراض المزمنة</span>
+                  <span>{isRtl ? 'الأمراض المزمنة' : 'Chronic diseases'}</span>
                 </Label>
                 <Input
                   value={chronicDraft}
                   onChange={(e) => setChronicDraft(e.target.value)}
-                  placeholder="مثال: ضغط الدم، السكري، الربو..."
+                  placeholder={(isRtl ? 'مثال: ضغط الدم، السكري، الربو...' : 'e.g. hypertension, diabetes, asthma...')}
                   className="h-9 text-xs rounded-xl bg-background border-border"
                 />
               </div>
@@ -540,24 +544,24 @@ export function WorkspaceClinicalTabs({
                 onClick={() =>
                   void saveClinicalPatch(
                     { allergies: allergiesDraft, chronicDiseases: chronicDraft },
-                    'تم تحديث المحاذير الطبية للمريض ومزامنتها مع فحص التعارض الدوائي ✅',
+                    (isRtl ? 'تم تحديث المحاذير الطبية للمريض ومزامنتها مع فحص التعارض الدوائي ✅' : 'Patient\'s medical alerts updated and synced with the drug interaction check ✅'),
                   )
                 }
                 className="h-9 px-4 text-xs font-black bg-[#086BFA] hover:bg-[#087CF4] text-white rounded-xl cursor-pointer gap-1.5"
               >
                 <Save className="w-3.5 h-3.5" />
-                <span>حفظ الحساسية والأمراض المزمنة</span>
+                <span>{isRtl ? 'حفظ الحساسية والأمراض المزمنة' : 'Save allergies & chronic diseases'}</span>
               </Button>
 
               <div className="flex flex-wrap gap-1.5">
                 <Button type="button" size="sm" variant="outline" onClick={() => onTabChange('vitals')} className="h-8 text-xs rounded-xl cursor-pointer">
-                  القياسات الحيوية
+                  {isRtl ? 'القياسات الحيوية' : 'Vital signs'}
                 </Button>
                 <Button type="button" size="sm" variant="outline" onClick={() => onTabChange('labs')} className="h-8 text-xs rounded-xl cursor-pointer">
-                  التحاليل والأشعة
+                  {isRtl ? 'التحاليل والأشعة' : 'Labs & imaging'}
                 </Button>
                 <Button type="button" size="sm" variant="outline" onClick={() => onTabChange('history')} className="h-8 text-xs rounded-xl cursor-pointer">
-                  سجل المريض ({patientVisits.length})
+                  {isRtl ? 'سجل المريض' : 'Patient history'} ({patientVisits.length})
                 </Button>
               </div>
             </div>
@@ -566,25 +570,25 @@ export function WorkspaceClinicalTabs({
           <div className="lg:col-span-5 yalla-card p-5 border border-border space-y-3">
             <h3 className="text-sm font-black text-foreground flex items-center gap-2 border-b border-border pb-3">
               <CheckCircle2 className="w-4.5 h-4.5 text-emerald-600" />
-              <span>مؤشرات الجلسة الحالية</span>
+              <span>{isRtl ? 'مؤشرات الجلسة الحالية' : 'Current session indicators'}</span>
             </h3>
             <div className="space-y-2.5 text-xs">
               <div className="flex items-center justify-between p-2.5 rounded-xl bg-secondary/35">
-                <span className="text-muted-foreground font-bold">الأدوية المكتوبة بالروشتة</span>
+                <span className="text-muted-foreground font-bold">{isRtl ? 'الأدوية المكتوبة بالروشتة' : 'Medications on the prescription'}</span>
                 <Badge className="bg-[#086BFA]/10 text-[#086BFA] font-mono">{liveSummary.drugsCount}</Badge>
               </div>
               <div className="flex items-center justify-between p-2.5 rounded-xl bg-secondary/35">
-                <span className="text-muted-foreground font-bold">الأشعة المطلوبة</span>
+                <span className="text-muted-foreground font-bold">{isRtl ? 'الأشعة المطلوبة' : 'Requested imaging'}</span>
                 <Badge className="bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 font-mono">{liveSummary.radiologyCount}</Badge>
               </div>
               <div className="flex items-center justify-between p-2.5 rounded-xl bg-secondary/35">
-                <span className="text-muted-foreground font-bold">موعد المتابعة القادم</span>
+                <span className="text-muted-foreground font-bold">{isRtl ? 'موعد المتابعة القادم' : 'Next follow-up'}</span>
                 <span className="font-mono font-bold text-foreground">
-                  {liveSummary.followUpDate || followUpDraft || 'غير محدد'}
+                  {liveSummary.followUpDate || followUpDraft || (isRtl ? 'غير محدد' : 'Not set')}
                 </span>
               </div>
               <div className="flex items-center justify-between p-2.5 rounded-xl bg-secondary/35">
-                <span className="text-muted-foreground font-bold">زيارات المريض المسجلة سابقاً</span>
+                <span className="text-muted-foreground font-bold">{isRtl ? 'زيارات المريض المسجلة سابقاً' : 'Patient\'s previous visits'}</span>
                 <Badge variant="outline" className="font-mono">{patientVisits.length}</Badge>
               </div>
             </div>
@@ -612,7 +616,7 @@ export function WorkspaceClinicalTabs({
         ) : (
           <div className="yalla-card p-8 border border-border text-center space-y-2">
             <Lock className="w-8 h-8 text-amber-500 mx-auto" />
-            <h3 className="text-sm font-black text-foreground">نظام الروشتات الطبية غير مفعل في باقة العيادة الحالية</h3>
+            <h3 className="text-sm font-black text-foreground">{isRtl ? 'نظام الروشتات الطبية غير مفعل في باقة العيادة الحالية' : 'Prescriptions are not included in the clinic\'s current plan'}</h3>
           </div>
         )}
       </div>
@@ -623,7 +627,7 @@ export function WorkspaceClinicalTabs({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <h3 className="text-sm font-black text-foreground flex items-center gap-2">
               <History className="w-4.5 h-4.5 text-[#086BFA]" />
-              <span>التاريخ المرضي والزيارات السابقة للمريض</span>
+              <span>{isRtl ? 'التاريخ المرضي والزيارات السابقة للمريض' : 'Patient\'s medical history & previous visits'}</span>
             </h3>
             {selectedPatient && (
               <Link
@@ -631,7 +635,7 @@ export function WorkspaceClinicalTabs({
                 target="_blank"
                 className="inline-flex items-center gap-1.5 text-xs font-black text-[#086BFA] hover:underline"
               >
-                <span>فتح الملف الكامل في صفحة مستقلة</span>
+                <span>{isRtl ? 'فتح الملف الكامل في صفحة مستقلة' : 'Open full record in a separate page'}</span>
                 <ExternalLink className="w-3.5 h-3.5" />
               </Link>
             )}
@@ -639,16 +643,16 @@ export function WorkspaceClinicalTabs({
 
           {!selectedPatient ? (
             <p className="text-xs text-muted-foreground py-6 text-center">
-              اختر مريضاً من الطابور لعرض سجل زياراته الطبية السابقة.
+              {isRtl ? 'اختر مريضاً من الطابور لعرض سجل زياراته الطبية السابقة.' : 'Select a patient from the queue to view their previous visits.'}
             </p>
           ) : loadingVisits ? (
             <div className="flex items-center justify-center py-8 gap-2 text-xs text-muted-foreground">
               <Loader2 className="w-4 h-4 animate-spin text-[#086BFA]" />
-              <span>جاري تحميل زيارات المريض السابقة...</span>
+              <span>{isRtl ? 'جاري تحميل زيارات المريض السابقة...' : 'Loading the patient\'s previous visits...'}</span>
             </div>
           ) : patientVisits.length === 0 ? (
             <p className="text-xs text-muted-foreground py-6 text-center">
-              لا توجد زيارات سابقة مسجلة لهذا المريض.
+              {isRtl ? 'لا توجد زيارات سابقة مسجلة لهذا المريض.' : 'No previous visits recorded for this patient.'}
             </p>
           ) : (
             <div className="space-y-2.5">
@@ -661,28 +665,28 @@ export function WorkspaceClinicalTabs({
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono font-black text-xs text-[#086BFA]">{visit.date}</span>
                       <Badge variant="outline" className="text-[10px]">
-                        {visit.serviceName || 'كشف'}
+                        {tDynamic(visit.serviceName) || (isRtl ? 'كشف' : 'Consultation')}
                       </Badge>
                       {visit.id === apptId && (
                         <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px]">
-                          الزيارة الحالية
+                          {isRtl ? 'الزيارة الحالية' : 'Current visit'}
                         </Badge>
                       )}
                       {visit.status && (
                         <span className="text-[10px] text-muted-foreground">
-                          ({visit.status === 'completed' ? 'مكتملة' : visit.status === 'in_progress' ? 'جارية' : visit.status})
+                          ({visit.status === 'completed' ? (isRtl ? 'مكتملة' : 'Completed') : visit.status === 'in_progress' ? (isRtl ? 'جارية' : 'In progress') : visit.status})
                         </span>
                       )}
                     </div>
                     {(visit.chiefComplaint || visit.diagnosis) && (
                       <p className="text-xs font-bold text-foreground truncate">
-                        {visit.chiefComplaint ? `الشكوى: ${visit.chiefComplaint} • ` : ''}
-                        {visit.diagnosis ? `التشخيص: ${visit.diagnosis}` : ''}
+                        {visit.chiefComplaint ? `${isRtl ? 'الشكوى:' : 'Complaint:'} ${visit.chiefComplaint} • ` : ''}
+                        {visit.diagnosis ? `${isRtl ? 'التشخيص:' : 'Diagnosis:'} ${visit.diagnosis}` : ''}
                       </p>
                     )}
                     {Array.isArray(visit.drugs) && visit.drugs.length > 0 && (
                       <p className="text-[11px] text-muted-foreground truncate">
-                        الأدوية: {visit.drugs.map((d: any) => d.name).filter(Boolean).join('، ')}
+                        {isRtl ? 'الأدوية:' : 'Medications:'} {visit.drugs.map((d: any) => d.name).filter(Boolean).join('، ')}
                       </p>
                     )}
                   </div>
@@ -693,7 +697,7 @@ export function WorkspaceClinicalTabs({
                     onClick={() => setSelectedHistoryVisit(visit)}
                     className="h-8 text-xs font-bold rounded-xl shrink-0 cursor-pointer"
                   >
-                    عرض تفاصيل الزيارة
+                    {isRtl ? 'عرض تفاصيل الزيارة' : 'View visit details'}
                   </Button>
                 </div>
               ))}
@@ -716,13 +720,13 @@ export function WorkspaceClinicalTabs({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <h3 className="text-sm font-black text-foreground flex items-center gap-2">
               <Pill className="w-4.5 h-4.5 text-[#086BFA]" />
-              <span>دليل الأدوية المعتمد — إضافة فورية للروشتة</span>
+              <span>{isRtl ? 'دليل الأدوية المعتمد — إضافة فورية للروشتة' : 'Approved drug guide — add instantly to the prescription'}</span>
             </h3>
             <Link
               href={`/clinic/${encodeURIComponent(slug)}/admin/drugs`}
               className="text-xs font-bold text-[#086BFA] hover:underline flex items-center gap-1"
             >
-              <span>فتح الدليل الكامل</span>
+              <span>{isRtl ? 'فتح الدليل الكامل' : 'Open full guide'}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </Link>
           </div>
@@ -730,7 +734,7 @@ export function WorkspaceClinicalTabs({
           {!isDrugsEnabled ? (
             <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20 text-xs text-amber-800 dark:text-amber-300 flex items-center gap-2">
               <Lock className="w-4 h-4 shrink-0" />
-              <span>ميزة دليل الأدوية مقفولة في باقة العيادة الحالية.</span>
+              <span>{isRtl ? 'ميزة دليل الأدوية مقفولة في باقة العيادة الحالية.' : 'The drug guide is locked in the clinic\'s current plan.'}</span>
             </div>
           ) : (
             <>
@@ -738,7 +742,7 @@ export function WorkspaceClinicalTabs({
                 <div className="space-y-2">
                   <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                     <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
-                    <span>الأدوية المفضلة للطبيب</span>
+                    <span>{isRtl ? 'الأدوية المفضلة للطبيب' : 'Doctor\'s favorite medications'}</span>
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {favoriteDrugs.map((fav) => (
@@ -762,7 +766,7 @@ export function WorkspaceClinicalTabs({
                   <Input
                     value={tabDrugSearch}
                     onChange={(e) => setTabDrugSearch(e.target.value)}
-                    placeholder="ابحث باسم الدواء التجاري أو المادة الفعالة (عربي / إنجليزي)..."
+                    placeholder={(isRtl ? 'ابحث باسم الدواء التجاري أو المادة الفعالة (عربي / إنجليزي)...' : 'Search by brand name or active ingredient (Arabic / English)...')}
                     className="h-10 ps-9 text-xs rounded-xl bg-background border-border"
                   />
                 </div>
@@ -773,8 +777,8 @@ export function WorkspaceClinicalTabs({
                     setSyncingDrugTab(true)
                     try {
                       const found = await syncDrugLive(tabDrugSearch)
-                      if (found.length > 0) toast.success(`تم العثور على ${found.length} مستحضر`)
-                      else toast.info('لم يتم العثور على نتائج مطابقة')
+                      if (found.length > 0) toast.success(isRtl ? `تم العثور على ${found.length} مستحضر` : `Found ${found.length} products`)
+                      else toast.info((isRtl ? 'لم يتم العثور على نتائج مطابقة' : 'No matching results found'))
                     } finally {
                       setSyncingDrugTab(false)
                     }
@@ -783,7 +787,7 @@ export function WorkspaceClinicalTabs({
                   className="h-10 text-xs font-bold rounded-xl cursor-pointer gap-1.5"
                 >
                   <Sparkles className="w-3.5 h-3.5 text-[#086BFA]" />
-                  <span>{syncingDrugTab ? 'جاري البحث...' : 'بحث مباشر'}</span>
+                  <span>{syncingDrugTab ? (isRtl ? 'جاري البحث...' : 'Searching...') : (isRtl ? 'بحث مباشر' : 'Live search')}</span>
                 </Button>
               </div>
 
@@ -791,7 +795,7 @@ export function WorkspaceClinicalTabs({
                 <div className="space-y-2 max-h-96 overflow-y-auto">
                   {drugMatches.length === 0 ? (
                     <p className="text-xs text-muted-foreground text-center py-4">
-                      لا توجد نتائج محلية مطابقة — جرب زر «بحث مباشر».
+                      {isRtl ? 'لا توجد نتائج محلية مطابقة — جرب زر «بحث مباشر».' : 'No local matches — try "Live search".'}
                     </p>
                   ) : (
                     drugMatches.map((d, idx) => {
@@ -809,7 +813,7 @@ export function WorkspaceClinicalTabs({
                             {(d.scientific_name || d.activeIngredient || d.price_egp) && (
                               <p className="text-[11px] text-muted-foreground truncate">
                                 {d.scientific_name || d.activeIngredient || ''}
-                                {d.price_egp ? ` • ${d.price_egp} ج.م` : ''}
+                                {d.price_egp ? ` • ${d.price_egp} ${currency}` : ''}
                               </p>
                             )}
                           </div>
@@ -823,7 +827,7 @@ export function WorkspaceClinicalTabs({
                             className="h-8 text-[11px] font-black bg-[#086BFA] hover:bg-[#087CF4] text-white rounded-xl cursor-pointer shrink-0 gap-1"
                           >
                             <Plus className="w-3.5 h-3.5" />
-                            <span>إضافة للروشتة</span>
+                            <span>{isRtl ? 'إضافة للروشتة' : 'Add to prescription'}</span>
                           </Button>
                         </div>
                       )
@@ -842,21 +846,21 @@ export function WorkspaceClinicalTabs({
           {!isLabEnabled ? (
             <div className="yalla-card p-6 border border-border text-xs text-muted-foreground flex items-center gap-2">
               <Lock className="w-4 h-4 text-amber-500" />
-              <span>نظام التحاليل المعملية غير مفعل في باقة العيادة الحالية. يمكنك طلب الأشعة من تبويب الروشتة.</span>
+              <span>{isRtl ? 'نظام التحاليل المعملية غير مفعل في باقة العيادة الحالية. يمكنك طلب الأشعة من تبويب الروشتة.' : 'Lab tests are not included in the clinic\'s current plan. You can request imaging from the Prescription tab.'}</span>
             </div>
           ) : (
             <div className="yalla-card p-5 border border-border space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                 <h3 className="text-sm font-black text-foreground flex items-center gap-2">
                   <FlaskConical className="w-4.5 h-4.5 text-teal-600" />
-                  <span>طلب تحاليل معملية سريعة للمريض</span>
+                  <span>{isRtl ? 'طلب تحاليل معملية سريعة للمريض' : 'Quick lab request for the patient'}</span>
                 </h3>
                 <Badge variant="outline" className="font-mono text-[11px]">
-                  {quickLabTestIds.length} محدد
+                  {quickLabTestIds.length} {isRtl ? 'محدد' : 'selected'}
                 </Badge>
               </div>
               {labTestsCatalog.length === 0 ? (
-                <p className="text-xs text-muted-foreground">لا توجد تحاليل مسجلة في كتالوج المعمل بعد.</p>
+                <p className="text-xs text-muted-foreground">{isRtl ? 'لا توجد تحاليل مسجلة في كتالوج المعمل بعد.' : 'No tests in the lab catalog yet.'}</p>
               ) : (
                 <>
                   <div className="flex flex-wrap gap-1.5">
@@ -878,7 +882,7 @@ export function WorkspaceClinicalTabs({
                           }`}
                         >
                           {checked ? '✓ ' : '+ '}
-                          {lt.name} {lt.price ? `(${lt.price} ج.م)` : ''}
+                          {lt.name} {lt.price ? `(${lt.price} ${currency})` : ''}
                         </button>
                       )
                     })}
@@ -890,7 +894,7 @@ export function WorkspaceClinicalTabs({
                       onClick={() => void handleCreateQuickLabOrder()}
                       className="h-9 px-4 text-xs font-black bg-teal-600 hover:bg-teal-700 text-white rounded-xl cursor-pointer"
                     >
-                      {sendingQuickLab ? 'جاري الإرسال...' : 'إرسال طلب التحليل للمعمل'}
+                      {sendingQuickLab ? (isRtl ? 'جاري الإرسال...' : 'Sending...') : (isRtl ? 'إرسال طلب التحليل للمعمل' : 'Send lab request')}
                     </Button>
                     <Button
                       type="button"
@@ -899,7 +903,7 @@ export function WorkspaceClinicalTabs({
                       className="h-9 text-xs font-bold rounded-xl cursor-pointer gap-1.5"
                     >
                       <Scan className="w-3.5 h-3.5 text-indigo-600" />
-                      <span>إضافة أشعة داخل الروشتة</span>
+                      <span>{isRtl ? 'إضافة أشعة داخل الروشتة' : 'Add imaging to the prescription'}</span>
                     </Button>
                   </div>
                 </>
@@ -923,11 +927,11 @@ export function WorkspaceClinicalTabs({
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <h3 className="text-sm font-black text-foreground flex items-center gap-2">
               <HeartPulse className="w-4.5 h-4.5 text-rose-500" />
-              <span>العلامات والقياسات الحيوية للمريض</span>
+              <span>{isRtl ? 'العلامات والقياسات الحيوية للمريض' : 'Patient\'s vital signs'}</span>
             </h3>
             {previousVitalsRecord?.vitalSigns && (
               <Badge variant="outline" className="text-[11px] font-mono">
-                آخر قياس مسجل ({previousVitalsRecord.date}):
+                {isRtl ? 'آخر قياس مسجل' : 'Last recorded'} ({previousVitalsRecord.date}):
                 {previousVitalsRecord.vitalSigns.bloodPressureSystolic
                   ? ` BP ${previousVitalsRecord.vitalSigns.bloodPressureSystolic}/${previousVitalsRecord.vitalSigns.bloodPressureDiastolic || '--'}`
                   : ''}
@@ -939,7 +943,7 @@ export function WorkspaceClinicalTabs({
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold text-muted-foreground">ضغط الدم الانقباضي (Sys)</Label>
+              <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'ضغط الدم الانقباضي (Sys)' : 'Systolic BP (Sys)'}</Label>
               <Input
                 type="number"
                 value={vitalsDraft.bloodPressureSystolic}
@@ -949,7 +953,7 @@ export function WorkspaceClinicalTabs({
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold text-muted-foreground">ضغط الدم الانبساطي (Dia)</Label>
+              <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'ضغط الدم الانبساطي (Dia)' : 'Diastolic BP (Dia)'}</Label>
               <Input
                 type="number"
                 value={vitalsDraft.bloodPressureDiastolic}
@@ -959,7 +963,7 @@ export function WorkspaceClinicalTabs({
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold text-muted-foreground">نبض القلب (bpm)</Label>
+              <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'نبض القلب (bpm)' : 'Heart rate (bpm)'}</Label>
               <Input
                 type="number"
                 value={vitalsDraft.heartRate}
@@ -969,7 +973,7 @@ export function WorkspaceClinicalTabs({
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold text-muted-foreground">الحرارة (°C)</Label>
+              <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'الحرارة (°C)' : 'Temperature (°C)'}</Label>
               <Input
                 type="number"
                 step="0.1"
@@ -980,7 +984,7 @@ export function WorkspaceClinicalTabs({
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold text-muted-foreground">السكر العشوائي (mg/dL)</Label>
+              <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'السكر العشوائي (mg/dL)' : 'Random blood sugar (mg/dL)'}</Label>
               <Input
                 type="number"
                 value={vitalsDraft.glucoseLevel}
@@ -990,7 +994,7 @@ export function WorkspaceClinicalTabs({
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold text-muted-foreground">الوزن (kg)</Label>
+              <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'الوزن (kg)' : 'Weight (kg)'}</Label>
               <Input
                 type="number"
                 step="0.5"
@@ -1010,7 +1014,7 @@ export function WorkspaceClinicalTabs({
               className="h-9 px-5 text-xs font-black yalla-gradient-btn text-white rounded-xl cursor-pointer gap-1.5"
             >
               <Save className="w-3.5 h-3.5" />
-              <span>حفظ القياسات ومزامنتها مع الروشتة</span>
+              <span>{isRtl ? 'حفظ القياسات ومزامنتها مع الروشتة' : 'Save vitals & sync with prescription'}</span>
             </Button>
           </div>
         </div>
@@ -1022,13 +1026,13 @@ export function WorkspaceClinicalTabs({
           <div className="flex items-center justify-between border-b border-border pb-3">
             <h3 className="text-sm font-black text-foreground flex items-center gap-2">
               <Calendar className="w-4.5 h-4.5 text-emerald-600" />
-              <span>تحديد وإدارة موعد المتابعة القادمة</span>
+              <span>{isRtl ? 'تحديد وإدارة موعد المتابعة القادمة' : 'Set & manage the next follow-up'}</span>
             </h3>
           </div>
 
           <div className="flex flex-col sm:flex-row sm:items-center gap-3">
             <div className="space-y-1">
-              <Label className="text-xs font-bold text-muted-foreground">تاريخ المتابعة القادم</Label>
+              <Label className="text-xs font-bold text-muted-foreground">{isRtl ? 'تاريخ المتابعة القادم' : 'Next follow-up date'}</Label>
               <Input
                 type="date"
                 value={followUpDraft}
@@ -1038,9 +1042,9 @@ export function WorkspaceClinicalTabs({
             </div>
             <div className="flex flex-wrap gap-1.5 sm:pt-5">
               {[
-                { label: 'بعد أسبوع (+7)', days: 7 },
-                { label: 'بعد أسبوعين (+14)', days: 14 },
-                { label: 'بعد شهر (+30)', days: 30 },
+                { label: (isRtl ? 'بعد أسبوع (+7)' : 'In 1 week (+7)'), days: 7 },
+                { label: (isRtl ? 'بعد أسبوعين (+14)' : 'In 2 weeks (+14)'), days: 14 },
+                { label: (isRtl ? 'بعد شهر (+30)' : 'In 1 month (+30)'), days: 30 },
               ].map((opt) => (
                 <button
                   key={opt.days}
@@ -1065,20 +1069,20 @@ export function WorkspaceClinicalTabs({
               onClick={() =>
                 void saveClinicalPatch(
                   { followUpDate: followUpDraft },
-                  'تم حفظ موعد المتابعة ومزامنته مع الروشتة ✅',
+                  (isRtl ? 'تم حفظ موعد المتابعة ومزامنته مع الروشتة ✅' : 'Follow-up date saved and synced with the prescription ✅'),
                 )
               }
               className="h-9 px-5 text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl cursor-pointer gap-1.5"
             >
               <Save className="w-3.5 h-3.5" />
-              <span>حفظ موعد المتابعة</span>
+              <span>{isRtl ? 'حفظ موعد المتابعة' : 'Save follow-up'}</span>
             </Button>
 
             <Link
               href={`/clinic/${encodeURIComponent(slug)}/admin/booking`}
               className="inline-flex items-center gap-1.5 h-9 px-4 text-xs font-bold rounded-xl border border-border hover:bg-secondary text-foreground transition-colors"
             >
-              <span>حجز موعد متابعة فعلي بجدول الاستقبال</span>
+              <span>{isRtl ? 'حجز موعد متابعة فعلي بجدول الاستقبال' : 'Book an actual follow-up in the reception schedule'}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </Link>
           </div>

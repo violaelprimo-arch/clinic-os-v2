@@ -12,6 +12,7 @@ import {
   Users,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { useLanguage } from '@/context/LanguageContext'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -41,6 +42,12 @@ import {
 } from '@/components/clinic/doctor/WorkspaceClinicalTabs'
 
 export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
+  const { isRtl, dir, tDynamic } = useLanguage()
+  // Read inside the long-lived queue subscription without resubscribing on language change.
+  const isRtlRef = useRef(isRtl)
+  useEffect(() => {
+    isRtlRef.current = isRtl
+  }, [isRtl])
   const systemReduced = useReducedMotion()
   const sharedClinic = useClinicProfile()?.clinic
   const [standaloneClinic, setStandaloneClinic] = useState<any>(null)
@@ -219,7 +226,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
         }
       } catch {
         if (active) {
-          setQueueError('تعذر مزامنة الطابور مؤقتاً — نحاول استعادة الاتصال تلقائياً.')
+          setQueueError((isRtlRef.current ? 'تعذر مزامنة الطابور مؤقتاً — نحاول استعادة الاتصال تلقائياً.' : 'Queue sync is temporarily unavailable — reconnecting automatically.'))
           setLoading(false)
         }
       } finally {
@@ -255,7 +262,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
       onAuthRevoked: () => {
         if (active) {
           wsConnected = false
-          setQueueError('انتهت جلسة العمل — يرجى إعادة تسجيل الدخول.')
+          setQueueError((isRtlRef.current ? 'انتهت جلسة العمل — يرجى إعادة تسجيل الدخول.' : 'Your session has ended — please sign in again.'))
         }
       },
     })
@@ -380,14 +387,14 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
     return {
       branchLabel:
         selectedBranchId === 'all'
-          ? 'جميع الفروع'
-          : branchObj?.name || 'الفرع الرئيسي',
+          ? (isRtl ? 'جميع الفروع' : 'All branches')
+          : branchObj?.name ? tDynamic(branchObj.name) : (isRtl ? 'الفرع الرئيسي' : 'Main Branch'),
       dateLabel,
       timeLabel,
       isOpen,
       isPausedReception: Boolean(branchObj?.bookingPaused ?? clinic?.bookingPaused),
     }
-  }, [branches, selectedBranchId, clinic, clockTick])
+  }, [branches, selectedBranchId, clinic, clockTick, isRtl, tDynamic])
 
   const executeTransitionDirect = useCallback(
     async (
@@ -412,9 +419,9 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
         const data = await res.json().catch(() => ({}))
         if (!res.ok) {
           if (data.error === 'ANOTHER_EXAM_IN_PROGRESS') {
-            toast.warning('يوجد كشف آخر نشط حالياً — أنهِ الكشف الحالي أو أوقفه مؤقتاً أولاً')
+            toast.warning((isRtl ? 'يوجد كشف آخر نشط حالياً — أنهِ الكشف الحالي أو أوقفه مؤقتاً أولاً' : 'Another consultation is active — finish or pause it first'))
           } else {
-            toast.error(data.error || 'تعذر تنفيذ العملية على الطابور')
+            toast.error(data.error || (isRtl ? 'تعذر تنفيذ العملية على الطابور' : 'Unable to perform the queue action'))
           }
           return false
         }
@@ -429,13 +436,13 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
         }
         return true
       } catch {
-        toast.error('حدث خطأ في الاتصال بالخادم')
+        toast.error((isRtl ? 'حدث خطأ في الاتصال بالخادم' : 'Server connection error'))
         return false
       } finally {
         setIsBusyQueue(false)
       }
     },
-    [clinic, applyAppointmentsWithWatermark],
+    [clinic, applyAppointmentsWithWatermark, isRtl],
   )
 
   const handleTransitionWithGuard = useCallback(
@@ -443,34 +450,38 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
       const anotherActive = activeInProgressPatients.find((a) => a.id !== appointmentId)
       if ((action === 'start' || action === 'resume') && anotherActive) {
         setPendingActionGuard({
-          title: 'يوجد كشف نشط حالياً',
-          message: `المريض الحالي «${anotherActive.patientName}» لا يزال قيد الكشف. هل تريد إنهاء كشفه والانتقال لهذا المريض؟`,
+          title: (isRtl ? 'يوجد كشف نشط حالياً' : 'A consultation is in progress'),
+          message: isRtl
+            ? `المريض الحالي «${anotherActive.patientName}» لا يزال قيد الكشف. هل تريد إنهاء كشفه والانتقال لهذا المريض؟`
+            : `The current patient "${anotherActive.patientName}" is still in consultation. Finish it and switch to this patient?`,
           targetTransition: { appointmentId, action },
         })
         return
       }
       await executeTransitionDirect(appointmentId, action, false)
     },
-    [activeInProgressPatients, executeTransitionDirect],
+    [activeInProgressPatients, executeTransitionDirect, isRtl],
   )
 
   const handleCallNext = useCallback(async () => {
     if (!nextWaitingPatient) {
-      toast.info('لا يوجد مرضى في قائمة الانتظار حالياً')
+      toast.info((isRtl ? 'لا يوجد مرضى في قائمة الانتظار حالياً' : 'No patients are waiting right now'))
       return
     }
     if (activeInProgressPatients.length > 0) {
       const curr = activeInProgressPatients[0]
       setPendingActionGuard({
-        title: 'إنهاء الكشف الحالي ومناداة التالي',
-        message: `المريض «${curr.patientName}» لا يزال في حالة كشف. هل تريد إنهاء كشفه ومناداة «${nextWaitingPatient.patientName}»؟`,
+        title: (isRtl ? 'إنهاء الكشف الحالي ومناداة التالي' : 'Finish the current consultation and call the next patient'),
+        message: isRtl
+          ? `المريض «${curr.patientName}» لا يزال في حالة كشف. هل تريد إنهاء كشفه ومناداة «${nextWaitingPatient.patientName}»؟`
+          : `"${curr.patientName}" is still in consultation. Finish it and call "${nextWaitingPatient.patientName}"?`,
         targetTransition: { appointmentId: nextWaitingPatient.id, action: 'start' },
       })
       return
     }
     const ok = await executeTransitionDirect(nextWaitingPatient.id, 'start', false)
-    if (ok) toast.success(`تم دخول المريض #${nextWaitingPatient.queue_number} — ${nextWaitingPatient.patientName}`)
-  }, [nextWaitingPatient, activeInProgressPatients, executeTransitionDirect])
+    if (ok) toast.success(isRtl ? `تم دخول المريض #${nextWaitingPatient.queue_number} — ${nextWaitingPatient.patientName}` : `Patient #${nextWaitingPatient.queue_number} — ${nextWaitingPatient.patientName} called in`)
+  }, [nextWaitingPatient, activeInProgressPatients, executeTransitionDirect, isRtl])
 
   const handleCompleteAndCallNext = useCallback(async () => {
     const activeTarget = activeAndPausedPatients.find((a) => a.id === currentPatient?.id) || currentPatient
@@ -480,28 +491,30 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
     if (nextWaitingPatient && nextWaitingPatient.id !== activeTarget.id) {
       const started = await executeTransitionDirect(nextWaitingPatient.id, 'start', true)
       if (started) {
-        toast.success(`تم إنهاء الكشف ودخول #${nextWaitingPatient.queue_number} — ${nextWaitingPatient.patientName}`)
+        toast.success(isRtl ? `تم إنهاء الكشف ودخول #${nextWaitingPatient.queue_number} — ${nextWaitingPatient.patientName}` : `Consultation finished; #${nextWaitingPatient.queue_number} — ${nextWaitingPatient.patientName} called in`)
       }
     } else {
       setSelectedAppointmentId(null)
-      toast.success('تم إنهاء الكشف بنجاح')
+      toast.success((isRtl ? 'تم إنهاء الكشف بنجاح' : 'Consultation finished'))
     }
-  }, [activeAndPausedPatients, currentPatient, nextWaitingPatient, executeTransitionDirect])
+  }, [activeAndPausedPatients, currentPatient, nextWaitingPatient, executeTransitionDirect, isRtl])
 
   const handleSelectPatientWithGuard = useCallback(
     (appt: any) => {
       if (!appt || appt.id === currentPatient?.id) return
       if (hasUnsavedDraftChanges) {
         setPendingActionGuard({
-          title: 'توجد تعديلات روشتة غير محفوظة',
-          message: `يتم حفظ المسودة تلقائياً لملف «${currentPatient?.patientName || 'المريض'}»، لكن يمكنك الانتقال لعرض ملف «${appt.patientName}» الآن.`,
+          title: (isRtl ? 'توجد تعديلات روشتة غير محفوظة' : 'There are unsaved prescription changes'),
+          message: isRtl
+            ? `يتم حفظ المسودة تلقائياً لملف «${currentPatient?.patientName || 'المريض'}»، لكن يمكنك الانتقال لعرض ملف «${appt.patientName}» الآن.`
+            : `The draft is saved automatically for "${currentPatient?.patientName || 'the patient'}", and you can switch to "${appt.patientName}" now.`,
           targetAppointment: appt,
         })
         return
       }
       setSelectedAppointmentId(appt.id)
     },
-    [currentPatient, hasUnsavedDraftChanges],
+    [currentPatient, hasUnsavedDraftChanges, isRtl],
   )
 
   const handleToggleFocusMode = () => {
@@ -541,20 +554,20 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
   }, [handleCallNext])
 
   if (loading && !clinic) {
-    return <ClinicLoading fullScreen size="lg" label="جاري تحضير مساحة عمل الطبيب..." />
+    return <ClinicLoading fullScreen size="lg" label={(isRtl ? 'جاري تحضير مساحة عمل الطبيب...' : 'Preparing the doctor\'s workspace...')} />
   }
 
   return (
-    <div className="p-3 sm:p-5 lg:p-6 space-y-4 max-w-[1600px] mx-auto" dir="rtl">
+    <div className="p-3 sm:p-5 lg:p-6 space-y-4 max-w-[1600px] mx-auto" dir={dir}>
       {/* Compact Focus Mode Bar OR Full Medical Hero Banner */}
       {focusMode ? (
         <div className="sticky top-0 z-20 yalla-card px-4 py-2.5 border border-[#086BFA]/30 bg-card/95 backdrop-blur-md flex flex-wrap items-center justify-between gap-2 shadow-sm">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Badge className="bg-[#086BFA] text-white font-black text-[11px]">وضع التركيز</Badge>
+            <Badge className="bg-[#086BFA] text-white font-black text-[11px]">{isRtl ? 'وضع التركيز' : 'Focus mode'}</Badge>
             <span className="text-xs sm:text-sm font-black text-foreground truncate">
               {currentPatient
                 ? `#${currentPatient.queue_number} — ${currentPatient.patientName}`
-                : 'لا يوجد مريض محدد'}
+                : (isRtl ? 'لا يوجد مريض محدد' : 'No patient selected')}
             </span>
           </div>
           <div className="flex items-center gap-2">
@@ -567,7 +580,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
                 className="h-8 text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl cursor-pointer gap-1"
               >
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>إنهاء ودخول التالي</span>
+                <span>{isRtl ? 'إنهاء ودخول التالي' : 'Finish & call next'}</span>
               </Button>
             )}
             <Button
@@ -578,14 +591,14 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
               className="h-8 text-xs font-bold rounded-xl cursor-pointer gap-1"
             >
               <Minimize2 className="w-3.5 h-3.5" />
-              <span>خروج</span>
+              <span>{isRtl ? 'خروج' : 'Exit'}</span>
             </Button>
           </div>
         </div>
       ) : (
         <DoctorHeroBanner
-          clinicName={clinic?.clinicName || clinic?.name || 'العيادة'}
-          doctorName={clinic?.doctorName || 'الطبيب'}
+          clinicName={clinic?.clinicName || clinic?.name || (isRtl ? 'العيادة' : 'Clinic')}
+          doctorName={clinic?.doctorName || (isRtl ? 'الطبيب' : 'Doctor')}
           specialty={clinic?.specialty}
           branchLabel={scheduleStatus.branchLabel}
           cairoDateLabel={scheduleStatus.dateLabel}
@@ -619,7 +632,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
               className="h-8 text-xs font-bold rounded-xl cursor-pointer gap-1.5"
             >
               <Keyboard className="w-3.5 h-3.5 text-muted-foreground" />
-              <span className="hidden sm:inline">اختصارات لوحة المفاتيح</span>
+              <span className="hidden sm:inline">{isRtl ? 'اختصارات لوحة المفاتيح' : 'Keyboard shortcuts'}</span>
             </Button>
             <Button
               type="button"
@@ -629,7 +642,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
               className="h-8 text-xs font-bold rounded-xl cursor-pointer gap-1.5"
             >
               <Users className="w-3.5 h-3.5 text-[#086BFA]" />
-              <span>{queueCollapsed ? `إظهار الطابور (${waitingPatients.length})` : 'إخفاء الطابور'}</span>
+              <span>{queueCollapsed ? (isRtl ? `إظهار الطابور (${waitingPatients.length})` : `Show queue (${waitingPatients.length})`) : (isRtl ? 'إخفاء الطابور' : 'Hide queue')}</span>
             </Button>
             <Button
               type="button"
@@ -639,7 +652,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
               className="h-8 text-xs font-bold rounded-xl cursor-pointer gap-1.5"
             >
               <Maximize2 className="w-3.5 h-3.5 text-[#086BFA]" />
-              <span>وضع التركيز</span>
+              <span>{isRtl ? 'وضع التركيز' : 'Focus mode'}</span>
             </Button>
           </div>
         </div>
@@ -719,7 +732,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
 
       {/* Unsaved / Active Exam Guardrail Confirmation Modal */}
       <Dialog open={Boolean(pendingActionGuard)} onOpenChange={() => setPendingActionGuard(null)}>
-        <DialogContent className="sm:max-w-md bg-card border border-border" dir="rtl">
+        <DialogContent className="sm:max-w-md bg-card border border-border" dir={dir}>
           <DialogHeader>
             <DialogTitle className="text-base font-black flex items-center gap-2 text-amber-600">
               <AlertTriangle className="w-5 h-5" />
@@ -736,7 +749,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
               onClick={() => setPendingActionGuard(null)}
               className="rounded-xl text-xs font-bold cursor-pointer"
             >
-              إلغاء
+              {isRtl ? 'إلغاء' : 'Cancel'}
             </Button>
             {pendingActionGuard?.targetAppointment ? (
               <Button
@@ -748,7 +761,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
                 }}
                 className="rounded-xl text-xs font-black bg-[#086BFA] hover:bg-[#087CF4] text-white cursor-pointer"
               >
-                متابعة الانتقال للمريض
+                {isRtl ? 'متابعة الانتقال للمريض' : 'Continue to patient'}
               </Button>
             ) : pendingActionGuard?.targetTransition ? (
               <Button
@@ -764,7 +777,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
                 className="rounded-xl text-xs font-black yalla-gradient-btn text-white cursor-pointer gap-1.5"
               >
                 <ArrowRightCircle className="w-4 h-4" />
-                <span>إنهاء النشط والانتقال</span>
+                <span>{isRtl ? 'إنهاء النشط والانتقال' : 'Finish active & switch'}</span>
               </Button>
             ) : null}
           </div>
@@ -773,18 +786,18 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
 
       {/* Keyboard Shortcuts Reference Modal */}
       <Dialog open={showShortcutsModal} onOpenChange={setShowShortcutsModal}>
-        <DialogContent className="sm:max-w-md bg-card border border-border" dir="rtl">
+        <DialogContent className="sm:max-w-md bg-card border border-border" dir={dir}>
           <DialogHeader>
             <DialogTitle className="text-base font-black flex items-center gap-2">
               <Keyboard className="w-5 h-5 text-[#086BFA]" />
-              <span>اختصارات لوحة المفاتيح الآمنة</span>
+              <span>{isRtl ? 'اختصارات لوحة المفاتيح الآمنة' : 'Safe keyboard shortcuts'}</span>
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-2 text-xs">
             {[
-              { keys: 'Alt + 1..7', desc: 'التنقل الفوري بين تبويبات مساحة العمل السبعة' },
-              { keys: 'Alt + F', desc: 'تفعيل أو إغلاق وضع التركيز (Focus Mode)' },
-              { keys: 'Alt + N', desc: 'مناداة ودخول المريض التالي في الطابور' },
+              { keys: 'Alt + 1..7', desc: (isRtl ? 'التنقل الفوري بين تبويبات مساحة العمل السبعة' : 'Jump between the seven workspace tabs') },
+              { keys: 'Alt + F', desc: (isRtl ? 'تفعيل أو إغلاق وضع التركيز (Focus Mode)' : 'Toggle focus mode') },
+              { keys: 'Alt + N', desc: (isRtl ? 'مناداة ودخول المريض التالي في الطابور' : 'Call in the next patient in the queue') },
             ].map((item) => (
               <div key={item.keys} className="flex items-center justify-between p-2.5 rounded-xl bg-secondary/40 border border-border">
                 <span className="font-bold text-foreground">{item.desc}</span>
@@ -794,7 +807,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
               </div>
             ))}
             <p className="text-[11px] text-muted-foreground pt-1">
-              يتم تعطيل الاختصارات تلقائياً أثناء الكتابة داخل الحقول الطبية ولا تقوم أبداً باعتماد أو إرسال روشتة تلقائياً.
+              {isRtl ? 'يتم تعطيل الاختصارات تلقائياً أثناء الكتابة داخل الحقول الطبية ولا تقوم أبداً باعتماد أو إرسال روشتة تلقائياً.' : 'Shortcuts are disabled while typing in medical fields and never approve or send a prescription automatically.'}
             </p>
           </div>
         </DialogContent>

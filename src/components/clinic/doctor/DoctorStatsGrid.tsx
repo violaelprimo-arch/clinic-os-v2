@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
+import { useLanguage } from '@/context/LanguageContext'
 import {
   Activity,
   AlertTriangle,
@@ -31,54 +32,55 @@ export function DoctorStatsGrid({
   compact?: boolean
 }) {
   const reduceMotion = useReducedMotion()
+  const { isRtl } = useLanguage()
 
   const cards = [
     {
       id: 'total',
-      label: 'حجوزات اليوم',
+      label: (isRtl ? 'حجوزات اليوم' : 'Today'),
       value: String(stats.todayTotal),
       icon: Users,
       tone: 'text-[#086BFA] bg-[#086BFA]/10 border-[#086BFA]/20',
     },
     {
       id: 'waiting',
-      label: 'في الانتظار',
+      label: (isRtl ? 'في الانتظار' : 'Waiting'),
       value: String(stats.waitingCount),
       icon: Hourglass,
       tone: 'text-amber-600 dark:text-amber-400 bg-amber-500/10 border-amber-500/20',
     },
     {
       id: 'completed',
-      label: 'تم الكشف',
+      label: (isRtl ? 'تم الكشف' : 'Completed'),
       value: String(stats.completedCount),
       icon: CheckCircle2,
       tone: 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
     },
     {
       id: 'current',
-      label: 'الدور الحالي',
+      label: (isRtl ? 'الدور الحالي' : 'Current turn'),
       value: stats.currentTurnNumber ? `#${stats.currentTurnNumber}` : '—',
       icon: Activity,
       tone: 'text-sky-600 dark:text-sky-400 bg-sky-500/10 border-sky-500/25',
     },
     {
       id: 'urgent',
-      label: 'حالات مستعجلة',
+      label: (isRtl ? 'حالات مستعجلة' : 'Urgent cases'),
       value: String(stats.urgentCount),
       icon: Flame,
       tone: 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/20',
     },
     {
       id: 'priority',
-      label: 'أولوية قصوى / إعادة',
+      label: (isRtl ? 'أولوية قصوى / إعادة' : 'Priority'),
       value: String(stats.priorityNextCount),
       icon: AlertTriangle,
       tone: 'text-violet-600 dark:text-violet-400 bg-violet-500/10 border-violet-500/20',
     },
     {
       id: 'avg',
-      label: 'متوسط مدة الكشف',
-      value: stats.averageExamMinutes !== null ? `${stats.averageExamMinutes} د` : '—',
+      label: (isRtl ? 'متوسط مدة الكشف' : 'Avg. visit'),
+      value: stats.averageExamMinutes !== null ? `${stats.averageExamMinutes} ${isRtl ? 'د' : 'min'}` : '—',
       icon: Clock,
       tone: 'text-teal-600 dark:text-teal-400 bg-teal-500/10 border-teal-500/20',
     },

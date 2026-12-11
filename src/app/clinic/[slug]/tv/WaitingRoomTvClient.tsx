@@ -15,6 +15,7 @@ import {
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { toast } from 'sonner'
+import { useLanguage } from '@/context/LanguageContext'
 import Link from 'next/link'
 import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
 import {
@@ -110,6 +111,8 @@ function getPatientQueueDisplay(p: any, fallbackIndex?: number): string {
 }
 
 export default function WaitingRoomTvClient({ slug }: { slug: string }) {
+  // Visual UI follows the selected language; voice announcements stay Arabic (ar-EG).
+  const { isRtl, dir, tDynamic } = useLanguage()
 
   const searchParams = useSearchParams()
   const branchFromUrl = searchParams.get('branch')
@@ -137,11 +140,15 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
 
   // Default texts
   const defaultTickerText = useMemo(() => {
-    const cName = clinic?.clinicName || 'العيادة الطبية'
-    return `أهلاً بكم في ${cName} • نرجو من السادة المرضى الكرام الالتزام بأرقام الدور الموضحة بالشاشة • نعتذر عن أي انتظار ونتمنى لكم الشفاء العاجل ودوام الصحة والعافية • للاستفسارات والحجز يرجى مراجعة موظف الاستقبال.`
-  }, [clinic?.clinicName])
+    const cName = clinic?.clinicName || (isRtl ? 'العيادة الطبية' : 'the clinic')
+    return isRtl
+      ? `أهلاً بكم في ${cName} • نرجو من السادة المرضى الكرام الالتزام بأرقام الدور الموضحة بالشاشة • نعتذر عن أي انتظار ونتمنى لكم الشفاء العاجل ودوام الصحة والعافية • للاستفسارات والحجز يرجى مراجعة موظف الاستقبال.`
+      : `Welcome to ${cName} • Dear patients, please follow the queue numbers shown on the screen • We apologize for any wait and wish you a speedy recovery and good health • For inquiries and bookings, please see reception.`
+  }, [clinic?.clinicName, isRtl])
 
-  const defaultInstructionsText = 'يُرجى الالتزام بالهدوء داخل صالة الانتظار وتجهيز كارت الكشف أو رسالة الواتساب. سيتم إطلاق تنبيه صوتي والنداء التلقائي على المريض عند استدعاء كل دور.'
+  const defaultInstructionsText = isRtl
+    ? 'يُرجى الالتزام بالهدوء داخل صالة الانتظار وتجهيز كارت الكشف أو رسالة الواتساب. سيتم إطلاق تنبيه صوتي والنداء التلقائي على المريض عند استدعاء كل دور.'
+    : 'Please keep the waiting area quiet and have your booking card or WhatsApp message ready. A chime and an automatic voice call will sound each time a turn is called.'
 
   // TV Screen Config
   const [tvConfig, setTvConfig] = useState<TvConfig>({
@@ -472,7 +479,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
     const cached = getCachedAudio(url)
     if (cached) return cached
     const response = await fetch(url, { signal: AbortSignal.timeout(9000) })
-    if (!response.ok) throw new Error('تعذر تحميل النداء')
+    if (!response.ok) throw new Error('CALL_AUDIO_UNAVAILABLE')
     const buffer = await ctx.decodeAudioData(await response.arrayBuffer())
     setCachedAudio(url, buffer)
     return buffer
@@ -903,13 +910,13 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
           },
         )
         if (!response.ok) throw new Error('TV_SETTINGS_NOT_SAVED_ON_SERVER')
-        toast.success('تم حفظ إعدادات الشاشة والنداء الصوتي بنجاح')
+        toast.success((isRtl ? 'تم حفظ إعدادات الشاشة والنداء الصوتي بنجاح' : 'Screen and voice calling settings saved'))
       } else {
-        toast.success('تم حفظ الإعدادات محلياً للشاشة بنجاح')
+        toast.success((isRtl ? 'تم حفظ الإعدادات محلياً للشاشة بنجاح' : 'Settings saved locally for this screen'))
       }
       setIsSettingsOpen(false)
     } catch (e) {
-      toast.success('تم حفظ الإعدادات محلياً للشاشة بنجاح')
+      toast.success((isRtl ? 'تم حفظ الإعدادات محلياً للشاشة بنجاح' : 'Settings saved locally for this screen'))
       setIsSettingsOpen(false)
     } finally {
       setIsSavingSettings(false)
@@ -926,10 +933,10 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
   const activeBranchName = useMemo(() => {
     if (selectedBranchId !== 'all') {
       const bObj = branches?.find((b: any) => b.id === selectedBranchId) || clinic?.branches?.find((b: any) => b.id === selectedBranchId)
-      return bObj?.name || 'الفرع المحدد'
+      return bObj?.name ? tDynamic(bObj.name) : (isRtl ? 'الفرع المحدد' : 'Selected branch')
     }
-    return clinic?.branchName || 'الفرع الرئيسي'
-  }, [selectedBranchId, branches, clinic])
+    return clinic?.branchName ? tDynamic(clinic.branchName) : (isRtl ? 'الفرع الرئيسي' : 'Main Branch')
+  }, [selectedBranchId, branches, clinic, isRtl, tDynamic])
 
   // Computed display texts
   const activeTickerText = tvConfig.tickerText && tvConfig.tickerText.trim() ? tvConfig.tickerText.trim() : defaultTickerText
@@ -944,15 +951,15 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
     return (
       <div className={`min-h-screen w-full flex flex-col items-center justify-center p-6 text-center select-none ${
         isDark ? 'bg-slate-950 text-white' : 'bg-slate-100 text-slate-900'
-      }`} dir="rtl">
+      }`} dir={dir}>
         <div className="max-w-md w-full p-8 rounded-3xl border border-rose-500/20 bg-rose-500/5 backdrop-blur-xl shadow-2xl space-y-5">
           <div className="w-20 h-20 rounded-3xl bg-rose-500/10 border border-rose-500/30 flex items-center justify-center mx-auto text-rose-500 shadow-lg">
             <Tv className="w-10 h-10" />
           </div>
           <div className="space-y-2">
-            <h2 className="text-xl font-black text-foreground">شاشة التلفزيون الذكية غير مفعلة</h2>
+            <h2 className="text-xl font-black text-foreground">{isRtl ? 'شاشة التلفزيون الذكية غير مفعلة' : 'Smart TV screen is not enabled'}</h2>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              تم إيقاف خدمة شاشة الانتظار والنداء الصوتي لهذه العيادة من قبل إدارة المنصة أو باقة الاشتراك الحالية. يرجى التواصل مع إدارة النظام لتفعيل الشاشة أو ترقية الباقة.
+              {isRtl ? 'تم إيقاف خدمة شاشة الانتظار والنداء الصوتي لهذه العيادة من قبل إدارة المنصة أو باقة الاشتراك الحالية. يرجى التواصل مع إدارة النظام لتفعيل الشاشة أو ترقية الباقة.' : 'The waiting room screen and voice calling are disabled for this clinic by the platform administrator or the current plan. Please contact the system administrator to enable the screen or upgrade your plan.'}
             </p>
           </div>
           <div className="pt-2">
@@ -960,7 +967,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
               href={`/clinic/${slug}`}
               className="inline-flex items-center justify-center w-full h-11 rounded-2xl bg-primary hover:bg-primary-hover text-white text-xs font-black shadow-md transition-all active:scale-95"
             >
-              العودة لصفحة العيادة
+              {isRtl ? 'العودة لصفحة العيادة' : 'Back to clinic page'}
             </Link>
           </div>
         </div>
@@ -970,7 +977,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
 
   return (
     <div
-      dir="rtl"
+      dir={dir}
       className={`min-h-screen font-sans overflow-hidden flex flex-col justify-between select-none relative transition-colors duration-300 ${
         isDark ? 'bg-slate-950 text-white' : 'bg-slate-100 text-slate-900'
       }`}
@@ -1011,7 +1018,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
           <div>
             <div className="flex items-center gap-2.5">
               <h1 className={`text-2xl font-black tracking-wide ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                {clinic?.clinicName || 'العيادة الطبية'}
+                {clinic?.clinicName || (isRtl ? 'العيادة الطبية' : 'Medical Clinic')}
               </h1>
               <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${
                 isDark
@@ -1022,7 +1029,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
               </span>
             </div>
             <p className={`text-sm font-semibold mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-              د. {clinic?.doctorName || 'العيادة'} {clinic?.specialty ? `• ${clinic.specialty}` : ''}
+              {isRtl ? 'د.' : 'Dr.'} {clinic?.doctorName || (isRtl ? 'العيادة' : 'Clinic')} {clinic?.specialty ? `• ${clinic.specialty}` : ''}
             </p>
           </div>
         </div>
@@ -1057,7 +1064,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                     ? 'bg-white/5 border-white/10 text-slate-400 hover:text-white'
                     : 'bg-slate-100 border-slate-200 text-slate-600 hover:text-slate-900'
               }`}
-              title={isAudioEnabled ? 'النداء الصوتي مفعل' : 'تفعيل النداء الصوتي للشاشة'}
+              title={isAudioEnabled ? (isRtl ? 'النداء الصوتي مفعل' : 'Voice calling is on') : (isRtl ? 'تفعيل النداء الصوتي للشاشة' : 'Enable voice calling for this screen')}
             >
               {isAudioEnabled ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
             </button>
@@ -1070,7 +1077,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                   ? 'bg-white/5 hover:bg-white/10 border-white/10 text-amber-300'
                   : 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-amber-600 shadow-xs'
               }`}
-              title={isDark ? 'التحويل إلى الوضع الفاتح (Light Mode)' : 'التحويل إلى الوضع الليلي (Dark Mode)'}
+              title={isDark ? (isRtl ? 'التحويل إلى الوضع الفاتح (Light Mode)' : 'Switch to light mode') : (isRtl ? 'التحويل إلى الوضع الليلي (Dark Mode)' : 'Switch to dark mode')}
             >
               {isDark ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
             </button>
@@ -1083,7 +1090,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                   ? 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-300 hover:text-white'
                   : 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700 shadow-xs'
               }`}
-              title="تخصيص شريط التنبيهات والنداء الصوتي والتعليمات"
+              title={(isRtl ? 'تخصيص شريط التنبيهات والنداء الصوتي والتعليمات' : 'Customize the ticker, voice calling, and instructions')}
             >
               <Settings className="w-5 h-5" />
             </button>
@@ -1096,7 +1103,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                   ? 'bg-white/5 hover:bg-white/10 border-white/10 text-slate-300 hover:text-white'
                   : 'bg-slate-100 hover:bg-slate-200 border-slate-200 text-slate-700 shadow-xs'
               }`}
-              title="ملء الشاشة للتلفزيون"
+              title={(isRtl ? 'ملء الشاشة للتلفزيون' : 'Full screen for TV')}
             >
               {isFullscreen ? <Minimize2 className="w-5 h-5" /> : <Maximize2 className="w-5 h-5" />}
             </button>
@@ -1112,12 +1119,12 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
             : 'bg-blue-50 border-blue-200 text-blue-800'
         }`}>
           <Megaphone className="w-4 h-4 text-blue-500 animate-bounce" />
-          <span>انقر هنا لتفعيل النداء الصوتي الآلي للمرضى والرنين التنبيهي عند استدعاء كل دور 📢</span>
+          <span>{isRtl ? 'انقر هنا لتفعيل النداء الصوتي الآلي للمرضى والرنين التنبيهي عند استدعاء كل دور 📢' : 'Click here to enable automatic voice calling and the alert chime for each turn 📢'}</span>
           <button
             onClick={() => toggleTvAudio(true)}
             className="px-3 py-1 rounded-xl bg-blue-600 text-white font-black text-xs cursor-pointer hover:bg-blue-700 shadow-xs transition-transform active:scale-95"
           >
-            تفعيل النداء الصوتي الآن 🔊
+            {isRtl ? 'تفعيل النداء الصوتي الآن 🔊' : 'Enable voice calling now 🔊'}
           </button>
         </div>
       )}
@@ -1148,7 +1155,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                   <span className="relative inline-flex rounded-full h-4 w-4 bg-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.8)]"></span>
                 </span>
                 <span className="text-xl font-black text-emerald-500 tracking-wider uppercase">
-                  الدور الحالي • تفضل بالدخول الآن
+                  {isRtl ? 'الدور الحالي • تفضل بالدخول الآن' : 'Current turn • Please come in now'}
                 </span>
               </div>
               <span className={`text-sm font-bold px-3 py-1 rounded-xl border ${
@@ -1156,7 +1163,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                   ? 'bg-white/10 text-slate-300 border-white/10'
                   : 'bg-slate-100 text-slate-700 border-slate-200'
               }`}>
-                غرفة الكشف
+                {isRtl ? 'غرفة الكشف' : 'Consultation room'}
               </span>
             </div>
 
@@ -1167,7 +1174,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                   <span className={`text-base font-bold block tracking-widest uppercase ${
                     isDark ? 'text-slate-400' : 'text-slate-500'
                   }`}>
-                    رقم الدور
+                    {isRtl ? 'رقم الدور' : 'Queue No.'}
                   </span>
                   <motion.div
                     key={displayedPatient.id + '_' + getPatientQueueDisplay(displayedPatient, 1)}
@@ -1198,7 +1205,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                         ? 'bg-cyan-500/15 text-cyan-300 border-cyan-500/30'
                         : 'bg-blue-50 text-blue-700 border-blue-200'
                     }`}>
-                      {displayedPatient.serviceName || 'كشف طبي'}
+                      {tDynamic(displayedPatient.serviceName) || (isRtl ? 'كشف طبي' : 'Medical Consultation')}
                     </span>
                     {displayedPatient.branchName && (
                       <span className={`text-sm font-bold ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
@@ -1207,7 +1214,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                     )}
                   </div>
                   <p className={`text-sm font-bold ${isDark ? 'text-emerald-400/90' : 'text-emerald-700'}`}>
-                    ✓ يُرجى التوجه لغرفة الكشف مباشرة
+                    {isRtl ? '✓ يُرجى التوجه لغرفة الكشف مباشرة' : '✓ Please go directly to the consultation room'}
                   </p>
                 </div>
               </div>
@@ -1219,10 +1226,10 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                   <User className="w-12 h-12" />
                 </div>
                 <h3 className={`text-2xl font-black ${isDark ? 'text-slate-300' : 'text-slate-800'}`}>
-                  عيادة الطبيب بانتظار استدعاء المريض القادم
+                  {isRtl ? 'عيادة الطبيب بانتظار استدعاء المريض القادم' : 'The doctor\'s room is waiting to call the next patient'}
                 </h3>
                 <p className={`text-sm ${isDark ? 'text-slate-500' : 'text-slate-600'}`}>
-                  يرجى من السادة المرضى الكرام التواجد في صالة الانتظار ومتابعة الشاشة
+                  {isRtl ? 'يرجى من السادة المرضى الكرام التواجد في صالة الانتظار ومتابعة الشاشة' : 'Dear patients, please stay in the waiting area and follow the screen'}
                 </p>
               </div>
             )}
@@ -1233,10 +1240,10 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
             }`}>
               <div className="flex items-center gap-2 font-bold">
                 <Stethoscope className={`w-4 h-4 ${isDark ? 'text-cyan-400' : 'text-blue-600'}`} />
-                <span>{clinic?.doctorName ? `${clinic?.doctorTitle || 'د.'} ${clinic.doctorName}` : (clinic?.clinicName || 'طبيب العيادة')}</span>
+                <span>{clinic?.doctorName ? `${clinic?.doctorTitle || (isRtl ? 'د.' : 'Dr.')} ${clinic.doctorName}` : (clinic?.clinicName || (isRtl ? 'طبيب العيادة' : 'Clinic doctor'))}</span>
               </div>
               <div className="font-mono text-xs font-semibold">
-                {displayedPatient ? 'جارٍ الكشف الآن • يرجى الانتظار' : 'العيادة جاهزة لاستقبال المرضى'}
+                {displayedPatient ? (isRtl ? 'جارٍ الكشف الآن • يرجى الانتظار' : 'Consultation in progress • Please wait') : (isRtl ? 'العيادة جاهزة لاستقبال المرضى' : 'The clinic is ready to receive patients')}
               </div>
             </div>
           </motion.div>
@@ -1250,15 +1257,15 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
               <div className="flex items-center justify-between gap-2 pb-3 border-b border-teal-500/20">
                 <div className="flex items-center gap-2">
                   <FlaskConical className="w-5 h-5 text-teal-500" />
-                  <span className="text-sm font-black">طابور المعمل والتحاليل</span>
+                  <span className="text-sm font-black">{isRtl ? 'طابور المعمل والتحاليل' : 'Lab & tests queue'}</span>
                 </div>
                 <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-teal-600 text-white">
-                  {labQueue.totalWaitingLab} بالانتظار
+                  {labQueue.totalWaitingLab} {isRtl ? 'بالانتظار' : 'waiting'}
                 </span>
               </div>
               <div className="mt-3 flex items-center justify-between gap-4">
                 <div>
-                  <div className="text-[11px] font-bold opacity-75">الدور الحالي بالمعمل</div>
+                  <div className="text-[11px] font-bold opacity-75">{isRtl ? 'الدور الحالي بالمعمل' : 'Current lab turn'}</div>
                   <div className="text-4xl font-black font-mono text-teal-600 dark:text-teal-300">
                     {labQueue.currentLabOrder ? `#${labQueue.currentLabOrder.labQueueNumber}` : '--'}
                   </div>
@@ -1296,7 +1303,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
               <div className="flex items-center gap-2">
                 <Clock className="w-5 h-5 text-amber-500" />
                 <h3 className={`text-lg font-black ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                  الأدوار القادمة بالانتظار
+                  {isRtl ? 'الأدوار القادمة بالانتظار' : 'Upcoming turns'}
                 </h3>
               </div>
               <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border font-mono ${
@@ -1304,7 +1311,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                   ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
                   : 'bg-amber-50 text-amber-800 border-amber-200'
               }`}>
-                {totalWaitingCount ?? nextWaitingPatients.length} بالانتظار
+                {totalWaitingCount ?? nextWaitingPatients.length} {isRtl ? 'بالانتظار' : 'waiting'}
               </span>
             </div>
 
@@ -1341,26 +1348,26 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                         </div>
                         <div>
                           <h4 className={`text-base font-bold ${isDark ? 'text-white' : 'text-slate-900'}`}>
-                            {tvConfig.showPatientName && p.patientName ? p.patientName : ('تذكرة دور #' + getPatientQueueDisplay(p, idx + 1))}
+                            {tvConfig.showPatientName && p.patientName ? p.patientName : ((isRtl ? 'تذكرة دور #' : 'Ticket #') + getPatientQueueDisplay(p, idx + 1))}
                           </h4>
                           <p className={`text-xs font-semibold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                            {p.serviceName || 'كشف طبي'}
+                            {tDynamic(p.serviceName) || (isRtl ? 'كشف طبي' : 'Medical Consultation')}
                           </p>
                         </div>
                       </div>
 
-                      <div className="text-left font-mono">
+                      <div className="text-end font-mono">
                         {idx === 0 ? (
                           <span className={`text-xs font-bold px-2.5 py-1 rounded-lg border animate-pulse ${
                             isDark
                               ? 'bg-amber-500/20 text-amber-300 border-amber-500/30'
                               : 'bg-amber-100 text-amber-900 border-amber-300'
                           }`}>
-                            {p.priorityNext ? 'الدور القادم ⚡' : 'التالي في الدور'}
+                            {p.priorityNext ? (isRtl ? 'الدور القادم ⚡' : 'Next up ⚡') : (isRtl ? 'التالي في الدور' : 'Next in line')}
                           </span>
                         ) : (
                           <span className={`text-xs font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
-                            قريباً
+                            {isRtl ? 'قريباً' : 'Soon'}
                           </span>
                         )}
                       </div>
@@ -1371,7 +1378,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                     isDark ? 'text-slate-500' : 'text-slate-400'
                   }`}>
                     <CheckCircle2 className="w-10 h-10 text-emerald-500/60" />
-                    <p className="text-sm font-bold">لا يوجد مرضى آخرين في قائمة الانتظار حالياً</p>
+                    <p className="text-sm font-bold">{isRtl ? 'لا يوجد مرضى آخرين في قائمة الانتظار حالياً' : 'No other patients are waiting right now'}</p>
                   </div>
                 )}
               </AnimatePresence>
@@ -1386,13 +1393,13 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
               <div className="flex items-center justify-between font-black">
                 <div className="flex items-center gap-1.5">
                   <Sparkles className={`w-4 h-4 ${isDark ? 'text-cyan-400' : 'text-blue-600'}`} />
-                  <span className={isDark ? 'text-cyan-300' : 'text-blue-800'}>تعليمات صالة الانتظار:</span>
+                  <span className={isDark ? 'text-cyan-300' : 'text-blue-800'}>{isRtl ? 'تعليمات صالة الانتظار:' : 'Waiting room instructions:'}</span>
                 </div>
                 <button
                   onClick={() => setIsSettingsOpen(true)}
                   className="text-[10px] text-primary hover:underline cursor-pointer font-bold"
                 >
-                  تعديل ✍️
+                  {isRtl ? 'تعديل ✍️' : 'Edit ✍️'}
                 </button>
               </div>
               <p className="text-xs leading-relaxed font-medium">
@@ -1415,7 +1422,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
           isDark ? 'text-cyan-400 border-white/10' : 'text-blue-600 border-slate-200'
         }`}>
           <Sparkles className="w-4 h-4" />
-          <span>تنويه العيادة:</span>
+          <span>{isRtl ? 'تنويه العيادة:' : 'Clinic notice:'}</span>
         </div>
         <div className="flex-1 overflow-hidden whitespace-nowrap ps-4">
           <div
@@ -1443,8 +1450,8 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                   <Settings className="w-5 h-5" />
                 </div>
                 <div>
-                  <h3 className="text-base font-black">إعدادات الشاشة الذكية والنداء الصوتي</h3>
-                  <p className="text-xs text-muted-foreground">تخصيص شريط التنبيهات، اتجاه الحركة، وصوت النداء (ذكر / أنثى)</p>
+                  <h3 className="text-base font-black">{isRtl ? 'إعدادات الشاشة الذكية والنداء الصوتي' : 'Smart screen & voice calling settings'}</h3>
+                  <p className="text-xs text-muted-foreground">{isRtl ? 'تخصيص شريط التنبيهات، اتجاه الحركة، وصوت النداء (ذكر / أنثى)' : 'Customize the ticker, scroll direction, and calling voice (male / female)'}</p>
                 </div>
               </div>
               <button
@@ -1461,7 +1468,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
               {/* Ticker Text Input */}
               <div className="space-y-1.5">
                 <label className="text-xs font-bold block">
-                  شريط التنبيهات المتحرك في الأسفل:
+                  {isRtl ? 'شريط التنبيهات المتحرك في الأسفل:' : 'Scrolling ticker at the bottom:'}
                 </label>
                 <textarea
                   rows={2}
@@ -1473,7 +1480,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                   }`}
                 />
                 <p className="text-[11px] text-muted-foreground">
-                  اتركه فارغاً لاستخدام النص الترحيبي الافتراضي باسم العيادة.
+                  {isRtl ? 'اتركه فارغاً لاستخدام النص الترحيبي الافتراضي باسم العيادة.' : 'Leave empty to use the default welcome text with the clinic name.'}
                 </p>
               </div>
 
@@ -1486,7 +1493,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                 }`}>
                   <label className="text-xs font-bold block flex items-center gap-1.5">
                     <ArrowLeftRight className="w-3.5 h-3.5 text-blue-500" />
-                    <span>اتجاه حركة الشريط:</span>
+                    <span>{isRtl ? 'اتجاه حركة الشريط:' : 'Ticker direction:'}</span>
                   </label>
                   <div className="grid grid-cols-2 gap-1.5 pt-0.5">
                     <button
@@ -1500,7 +1507,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                             : 'bg-white border-slate-200 text-slate-700'
                       }`}
                     >
-                      <span>يمين لـ يسار ⬅️</span>
+                      <span>{isRtl ? 'يمين لـ يسار ⬅️' : 'Right to left ⬅️'}</span>
                     </button>
                     <button
                       type="button"
@@ -1513,7 +1520,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                             : 'bg-white border-slate-200 text-slate-700'
                       }`}
                     >
-                      <span>يسار لـ يمين ➡️</span>
+                      <span>{isRtl ? 'يسار لـ يمين ➡️' : 'Left to right ➡️'}</span>
                     </button>
                   </div>
                 </div>
@@ -1522,7 +1529,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                 <div className={`p-3 rounded-2xl border space-y-1.5 ${
                   isDark ? 'bg-slate-800/40 border-white/10' : 'bg-slate-50 border-slate-200'
                 }`}>
-                  <label className="text-xs font-bold block">سرعة حركة الشريط:</label>
+                  <label className="text-xs font-bold block">{isRtl ? 'سرعة حركة الشريط:' : 'Ticker speed:'}</label>
                   <div className="grid grid-cols-3 gap-1 pt-0.5">
                     {(['slow', 'normal', 'fast'] as const).map(speed => (
                       <button
@@ -1537,7 +1544,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                               : 'bg-white border-slate-200 text-slate-700'
                         }`}
                       >
-                        {speed === 'slow' ? 'هادئ 🐢' : speed === 'fast' ? 'سريع ⚡' : 'معتدل 🎯'}
+                        {speed === 'slow' ? (isRtl ? 'هادئ 🐢' : 'Slow 🐢') : speed === 'fast' ? (isRtl ? 'سريع ⚡' : 'Fast ⚡') : (isRtl ? 'معتدل 🎯' : 'Medium 🎯')}
                       </button>
                     ))}
                   </div>
@@ -1554,7 +1561,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                 }`}>
                   <label className="text-xs font-bold block flex items-center gap-1.5">
                     <Mic className="w-3.5 h-3.5 text-purple-500" />
-                    <span>صوت النداء (ذكر / أنثى):</span>
+                    <span>{isRtl ? 'صوت النداء (ذكر / أنثى):' : 'Calling voice (male / female):'}</span>
                   </label>
                   <div className="grid grid-cols-2 gap-1.5 pt-0.5">
                     <button
@@ -1568,7 +1575,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                             : 'bg-white border-slate-200 text-slate-700'
                       }`}
                     >
-                      <span>👩 صوت أنثوي</span>
+                      <span>{isRtl ? '👩 صوت أنثوي' : '👩 Female voice'}</span>
                     </button>
                     <button
                       type="button"
@@ -1581,7 +1588,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                             : 'bg-white border-slate-200 text-slate-700'
                       }`}
                     >
-                      <span>👨 صوت ذكوري</span>
+                      <span>{isRtl ? '👨 صوت ذكوري' : '👨 Male voice'}</span>
                     </button>
                   </div>
                 </div>
@@ -1590,7 +1597,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                 <div className={`p-3 rounded-2xl border space-y-1.5 ${
                   isDark ? 'bg-slate-800/40 border-white/10' : 'bg-slate-50 border-slate-200'
                 }`}>
-                  <label className="text-xs font-bold block">صيغة النداء:</label>
+                  <label className="text-xs font-bold block">{isRtl ? 'صيغة النداء:' : 'Calling phrase:'}</label>
                   <div className="grid grid-cols-2 gap-1.5 pt-0.5">
                     <button
                       type="button"
@@ -1603,7 +1610,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                             : 'bg-white border-slate-200 text-slate-700'
                       }`}
                     >
-                      <span>مريض رقم كذا 🩺</span>
+                      <span>{isRtl ? 'مريض رقم كذا 🩺' : '"Patient number …" 🩺'}</span>
                     </button>
                     <button
                       type="button"
@@ -1616,7 +1623,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                             : 'bg-white border-slate-200 text-slate-700'
                       }`}
                     >
-                      <span>دور رقم كذا 🔢</span>
+                      <span>{isRtl ? 'دور رقم كذا 🔢' : '"Turn number …" 🔢'}</span>
                     </button>
                   </div>
                 </div>
@@ -1631,13 +1638,13 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                   isDark ? 'bg-slate-800/40 border-white/10' : 'bg-slate-50 border-slate-200'
                 }`}>
                   <label className="text-xs font-bold block flex items-center justify-between">
-                    <span>رنين التنبيه قبل النداء:</span>
+                    <span>{isRtl ? 'رنين التنبيه قبل النداء:' : 'Chime before calling:'}</span>
                     <button
                       type="button"
                       onClick={() => playChimeSound(tvConfig.chimeSound || 'luxury')}
                       className="text-[10px] text-blue-500 hover:underline font-bold cursor-pointer"
                     >
-                      تجربة الرنة 🔔
+                      {isRtl ? 'تجربة الرنة 🔔' : 'Test chime 🔔'}
                     </button>
                   </label>
                   <div className="grid grid-cols-3 gap-1 pt-0.5">
@@ -1655,7 +1662,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                             : 'bg-white border-slate-200 text-slate-700'
                       }`}
                     >
-                      <span>فاخر 3 نغمات 🔔</span>
+                      <span>{isRtl ? 'فاخر 3 نغمات 🔔' : 'Premium 3-tone 🔔'}</span>
                     </button>
                     <button
                       type="button"
@@ -1671,7 +1678,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                             : 'bg-white border-slate-200 text-slate-700'
                       }`}
                     >
-                      <span>كلاسيكي 🛎️</span>
+                      <span>{isRtl ? 'كلاسيكي 🛎️' : 'Classic 🛎️'}</span>
                     </button>
                     <button
                       type="button"
@@ -1684,7 +1691,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                             : 'bg-white border-slate-200 text-slate-700'
                       }`}
                     >
-                      <span>بدون رنين 🔕</span>
+                      <span>{isRtl ? 'بدون رنين 🔕' : 'No chime 🔕'}</span>
                     </button>
                   </div>
                 </div>
@@ -1693,7 +1700,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                 <div className={`p-3 rounded-2xl border space-y-1.5 ${
                   isDark ? 'bg-slate-800/40 border-white/10' : 'bg-slate-50 border-slate-200'
                 }`}>
-                  <label className="text-xs font-bold block">نبرة وسرعة النطق:</label>
+                  <label className="text-xs font-bold block">{isRtl ? 'نبرة وسرعة النطق:' : 'Speech tone & speed:'}</label>
                   <div className="grid grid-cols-3 gap-1 pt-0.5">
                     <button
                       type="button"
@@ -1706,7 +1713,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                             : 'bg-white border-slate-200 text-slate-700'
                       }`}
                     >
-                      <span>هادئ وناعم 🌸</span>
+                      <span>{isRtl ? 'هادئ وناعم 🌸' : 'Calm & soft 🌸'}</span>
                     </button>
                     <button
                       type="button"
@@ -1719,7 +1726,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                             : 'bg-white border-slate-200 text-slate-700'
                       }`}
                     >
-                      <span>معتدل إذاعي 🎙️</span>
+                      <span>{isRtl ? 'معتدل إذاعي 🎙️' : 'Natural broadcast 🎙️'}</span>
                     </button>
                     <button
                       type="button"
@@ -1732,7 +1739,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                             : 'bg-white border-slate-200 text-slate-700'
                       }`}
                     >
-                      <span>سريع ⚡</span>
+                      <span>{isRtl ? 'سريع ⚡' : 'Fast ⚡'}</span>
                     </button>
                   </div>
                 </div>
@@ -1744,9 +1751,9 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                 isDark ? 'bg-slate-800/40 border-white/10' : 'bg-slate-50 border-slate-200'
               }`}>
                 <div>
-                  <span className="font-bold text-xs block">إظهار اسم المريض على الشاشة</span>
+                  <span className="font-bold text-xs block">{isRtl ? 'إظهار اسم المريض على الشاشة' : 'Show patient\'s name on screen'}</span>
                   <span className="text-[11px] text-muted-foreground">
-                    {tvConfig.showPatientName ? 'معروض حالياً على الشاشة' : 'مخفي تماماً لحفظ خصوصية المرضى (معروض رقم الدور فقط)'}
+                    {tvConfig.showPatientName ? (isRtl ? 'معروض حالياً على الشاشة' : 'Currently shown on screen') : (isRtl ? 'مخفي تماماً لحفظ خصوصية المرضى (معروض رقم الدور فقط)' : 'Hidden for patient privacy (queue number only)')}
                   </span>
                 </div>
                 <input
@@ -1762,9 +1769,9 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                 isDark ? 'bg-slate-800/40 border-white/10' : 'bg-slate-50 border-slate-200'
               }`}>
                 <div>
-                  <span className="font-bold text-xs block">مناداة اسم المريض بالصوت</span>
+                  <span className="font-bold text-xs block">{isRtl ? 'مناداة اسم المريض بالصوت' : 'Announce the patient\'s name'}</span>
                   <span className="text-[11px] text-muted-foreground">
-                    {tvConfig.announceName ? 'ينطق: مريض رقم 5، [الاسم]، تفضل بالدخول' : 'ينطق: مريض رقم 5، تفضل بالدخول (لحفظ الخصوصية وعدم كشف الاسم)'}
+                    {tvConfig.announceName ? (isRtl ? 'ينطق: مريض رقم 5، [الاسم]، تفضل بالدخول' : 'Says: "Patient number 5, [name], please come in" (in Arabic)') : (isRtl ? 'ينطق: مريض رقم 5، تفضل بالدخول (لحفظ الخصوصية وعدم كشف الاسم)' : 'Says: "Patient number 5, please come in" (in Arabic; keeps the name private)')}
                   </span>
                 </div>
                 <input
@@ -1779,7 +1786,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
               <div className={`p-3 rounded-2xl border space-y-2 ${
                 isDark ? 'bg-slate-800/40 border-white/10' : 'bg-slate-50 border-slate-200'
               }`}>
-                <span className="font-bold text-xs block">ماذا تريد أن يذكر النداء؟</span>
+                <span className="font-bold text-xs block">{isRtl ? 'ماذا تريد أن يذكر النداء؟' : 'What should the call include?'}</span>
                 <div className="grid grid-cols-2 gap-2 text-[11px] font-bold">
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -1797,7 +1804,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                       }
                       className="w-3.5 h-3.5 rounded text-blue-600"
                     />
-                    رقم الدور
+                    {isRtl ? 'رقم الدور' : 'Queue No.'}
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -1815,7 +1822,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                       }
                       className="w-3.5 h-3.5 rounded text-blue-600"
                     />
-                    اسم المريض
+                    {isRtl ? 'اسم المريض' : 'Patient name'}
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -1833,7 +1840,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                       }
                       className="w-3.5 h-3.5 rounded text-blue-600"
                     />
-                    كود المريض
+                    {isRtl ? 'كود المريض' : 'Patient code'}
                   </label>
                   <label className="flex items-center gap-2 cursor-pointer">
                     <input
@@ -1851,7 +1858,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                       }
                       className="w-3.5 h-3.5 rounded text-blue-600"
                     />
-                    الوجهة (العيادة / المعمل)
+                    {isRtl ? 'الوجهة (العيادة / المعمل)' : 'Destination (clinic / lab)'}
                   </label>
                 </div>
               </div>
@@ -1859,7 +1866,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
               {/* Instructions Text Input */}
               <div className="space-y-1.5">
                 <label className="text-xs font-bold block">
-                  تعليمات صالة الانتظار (البطاقة الجانبية بالشاشة):
+                  {isRtl ? 'تعليمات صالة الانتظار (البطاقة الجانبية بالشاشة):' : 'Waiting room instructions (side card on screen):'}
                 </label>
                 <textarea
                   rows={2}
@@ -1887,7 +1894,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                   className="py-2.5 px-3 rounded-2xl bg-purple-600/15 hover:bg-purple-600/25 text-purple-700 dark:text-purple-300 border border-purple-500/30 flex items-center justify-center gap-1.5 font-black cursor-pointer transition-colors"
                 >
                   <Megaphone className="w-4 h-4" />
-                  <span>تجربة صوت أنثوي ناعم 👩</span>
+                  <span>{isRtl ? 'تجربة صوت أنثوي ناعم 👩' : 'Test soft female voice 👩'}</span>
                 </button>
 
                 <button
@@ -1903,7 +1910,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                   className="py-2.5 px-3 rounded-2xl bg-blue-600/15 hover:bg-blue-600/25 text-blue-700 dark:text-blue-300 border border-blue-500/30 flex items-center justify-center gap-1.5 font-black cursor-pointer transition-colors"
                 >
                   <Megaphone className="w-4 h-4" />
-                  <span>تجربة صوت ذكوري وقور 👨</span>
+                  <span>{isRtl ? 'تجربة صوت ذكوري وقور 👨' : 'Test calm male voice 👨'}</span>
                 </button>
               </div>
 
@@ -1928,12 +1935,12 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                     chimeSound: 'luxury',
                     speechTone: 'calm'
                   })
-                  toast.info('تم استعادة النصوص والإعدادات الافتراضية')
+                  toast.info((isRtl ? 'تم استعادة النصوص والإعدادات الافتراضية' : 'Default texts and settings restored'))
                 }}
                 className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer font-bold"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
-                <span>استعادة الافتراضي</span>
+                <span>{isRtl ? 'استعادة الافتراضي' : 'Restore defaults'}</span>
               </button>
 
               <div className="flex items-center gap-2">
@@ -1944,7 +1951,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                     isDark ? 'border-white/10 text-slate-300 hover:bg-white/5' : 'border-slate-200 text-slate-700 hover:bg-slate-50'
                   }`}
                 >
-                  إلغاء
+                  {isRtl ? 'إلغاء' : 'Cancel'}
                 </button>
                 <button
                   type="button"
@@ -1953,7 +1960,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                   className="px-5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-black text-xs flex items-center gap-1.5 shadow-md shadow-blue-600/25 cursor-pointer disabled:opacity-50"
                 >
                   <Save className="w-3.5 h-3.5" />
-                  <span>{isSavingSettings ? 'جاري الحفظ...' : 'حفظ التعديلات'}</span>
+                  <span>{isSavingSettings ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : (isRtl ? 'حفظ التعديلات' : 'Save changes')}</span>
                 </button>
               </div>
             </div>

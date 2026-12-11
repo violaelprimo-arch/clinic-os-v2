@@ -22,6 +22,7 @@ import {
   UserX,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useLanguage } from '@/context/LanguageContext'
 import { Badge } from '@/components/ui/badge'
 import { computeActiveExamElapsedMs, formatExamElapsedClock } from '@/lib/examTimer'
 import type { QueueTransitionAction } from '@/lib/server/queue-transition'
@@ -49,6 +50,7 @@ export function CurrentPatientDeck({
   onCallNext,
   onCompleteAndCallNext,
 }: CurrentPatientDeckProps) {
+  const { isRtl, tDynamic } = useLanguage()
   const [tickNowMs, setTickNowMs] = useState(() => Date.now())
 
   const status = String(patient?.status || 'waiting')
@@ -85,12 +87,12 @@ export function CurrentPatientDeck({
           </div>
           <div>
             <h2 className="text-base sm:text-lg font-black text-foreground">
-              غرفة الكشف جاهزة لاستقبال المريض التالي
+              {isRtl ? 'غرفة الكشف جاهزة لاستقبال المريض التالي' : 'The consultation room is ready for the next patient'}
             </h2>
             <p className="text-xs text-muted-foreground mt-0.5">
               {nextWaitingPatient
-                ? `المريض التالي في الطابور: #${nextWaitingPatient.queue_number} — ${nextWaitingPatient.patientName}`
-                : 'لا توجد حالات في قائمة الانتظار حالياً لهذا الفرع.'}
+                ? (isRtl ? `المريض التالي في الطابور: #${nextWaitingPatient.queue_number} — ${nextWaitingPatient.patientName}` : `Next in queue: #${nextWaitingPatient.queue_number} — ${nextWaitingPatient.patientName}`)
+                : (isRtl ? 'لا توجد حالات في قائمة الانتظار حالياً لهذا الفرع.' : 'No patients are waiting at this branch right now.')}
             </p>
           </div>
         </div>
@@ -102,7 +104,7 @@ export function CurrentPatientDeck({
           className="h-11 px-6 text-sm font-black yalla-gradient-btn text-white rounded-2xl shadow-md cursor-pointer gap-2 shrink-0"
         >
           <ArrowRightCircle className="w-4.5 h-4.5" />
-          <span>دخول المريض التالي</span>
+          <span>{isRtl ? 'دخول المريض التالي' : 'Call next patient'}</span>
         </Button>
       </div>
     )
@@ -142,7 +144,7 @@ export function CurrentPatientDeck({
 
             {patient.patientCode && (
               <Badge variant="outline" className="text-[11px] font-mono font-bold border-border">
-                كود: {patient.patientCode}
+                {isRtl ? 'كود:' : 'Code:'} {patient.patientCode}
               </Badge>
             )}
 
@@ -158,23 +160,23 @@ export function CurrentPatientDeck({
               }`}
             >
               {isExamActive
-                ? 'جاري الكشف الآن'
+                ? (isRtl ? 'جاري الكشف الآن' : 'In consultation')
                 : isExamPaused
-                ? 'الكشف متوقف مؤقتاً'
+                ? (isRtl ? 'الكشف متوقف مؤقتاً' : 'Consultation paused')
                 : status === 'completed'
-                ? 'تم إنهاء الكشف'
-                : 'في الانتظار / محدد'}
+                ? (isRtl ? 'تم إنهاء الكشف' : 'Consultation finished')
+                : (isRtl ? 'في الانتظار / محدد' : 'Waiting / selected')}
             </Badge>
 
             {patient.isUrgent && (
               <Badge variant="destructive" className="text-[11px] font-black">
-                حالة مستعجلة ⚡
+                {isRtl ? 'حالة مستعجلة ⚡' : 'Urgent case ⚡'}
               </Badge>
             )}
 
             {patient.priorityNext && (
               <Badge className="bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/30 text-[11px] font-black">
-                أولوية دخول
+                {isRtl ? 'أولوية دخول' : 'Priority entry'}
               </Badge>
             )}
           </div>
@@ -182,7 +184,7 @@ export function CurrentPatientDeck({
           <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
             <h2 className="text-xl sm:text-2xl font-black text-foreground flex items-center gap-2">
               <User className="w-5 h-5 text-[#086BFA] shrink-0" />
-              <span>{patient.patientName || 'مريض غير مسمى'}</span>
+              <span>{patient.patientName || (isRtl ? 'مريض غير مسمى' : 'Unnamed patient')}</span>
             </h2>
 
             <a
@@ -191,7 +193,7 @@ export function CurrentPatientDeck({
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1 text-xs font-bold text-[#086BFA] hover:underline"
             >
-              <span>ملف المريض الكامل</span>
+              <span>{isRtl ? 'ملف المريض الكامل' : 'Full patient record'}</span>
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
           </div>
@@ -200,12 +202,12 @@ export function CurrentPatientDeck({
           <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
             {patient.age && (
               <span>
-                السن: <strong className="text-foreground">{patient.age}</strong>
+                {isRtl ? 'السن:' : 'Age:'} <strong className="text-foreground">{patient.age}</strong>
               </span>
             )}
             {patient.gender && (
               <span>
-                النوع: <strong className="text-foreground">{patient.gender === 'female' ? 'أنثى' : patient.gender === 'male' ? 'ذكر' : patient.gender}</strong>
+                {isRtl ? 'النوع:' : 'Gender:'} <strong className="text-foreground">{patient.gender === 'female' || patient.gender === 'أنثى' ? (isRtl ? 'أنثى' : 'Female') : patient.gender === 'male' || patient.gender === 'ذكر' ? (isRtl ? 'ذكر' : 'Male') : patient.gender}</strong>
               </span>
             )}
             {patient.phone && (
@@ -216,7 +218,7 @@ export function CurrentPatientDeck({
             )}
             {patient.serviceName && (
               <span>
-                الخدمة: <strong className="text-foreground">{patient.serviceName}</strong>
+                {isRtl ? 'الخدمة:' : 'Service:'} <strong className="text-foreground">{tDynamic(patient.serviceName)}</strong>
               </span>
             )}
             {patient.branchName && (
@@ -234,7 +236,7 @@ export function CurrentPatientDeck({
             {lastVisitDate && (
               <span className="inline-flex items-center gap-1">
                 <Calendar className="w-3.5 h-3.5" />
-                <span>آخر زيارة: <strong className="text-foreground font-mono">{lastVisitDate}</strong></span>
+                <span>{isRtl ? 'آخر زيارة:' : 'Last visit:'} <strong className="text-foreground font-mono">{lastVisitDate}</strong></span>
               </span>
             )}
           </div>
@@ -254,7 +256,7 @@ export function CurrentPatientDeck({
             <Timer className="w-5 h-5 shrink-0" />
             <div>
               <span className="text-[10px] font-bold block leading-none mb-1">
-                {isExamActive ? 'مدة الكشف الفعلية' : isExamPaused ? 'مؤقت متوقف' : 'توقيت الكشف'}
+                {isExamActive ? (isRtl ? 'مدة الكشف الفعلية' : 'Actual consultation time') : isExamPaused ? (isRtl ? 'مؤقت متوقف' : 'Timer paused') : (isRtl ? 'توقيت الكشف' : 'Consultation timer')}
               </span>
               <span className="text-lg font-black font-mono tracking-wider leading-none" dir="ltr">
                 {patient.startedAt ? formattedClock : '00:00'}
@@ -270,12 +272,12 @@ export function CurrentPatientDeck({
           <AlertTriangle className="w-4.5 h-4.5 text-rose-600 dark:text-rose-400 shrink-0" />
           {allergiesText && (
             <span className="font-bold text-rose-800 dark:text-rose-200">
-              حساسية دوائية: <span className="underline">{allergiesText}</span>
+              {isRtl ? 'حساسية دوائية:' : 'Drug allergies:'} <span className="underline">{allergiesText}</span>
             </span>
           )}
           {chronicText && (
             <span className="font-bold text-amber-800 dark:text-amber-200">
-              أمراض مزمنة: {chronicText}
+              {isRtl ? 'أمراض مزمنة:' : 'Chronic diseases:'} {chronicText}
             </span>
           )}
         </div>
@@ -294,7 +296,7 @@ export function CurrentPatientDeck({
                 className="h-10 px-4 text-xs font-black border-amber-500/50 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 rounded-xl cursor-pointer gap-1.5"
               >
                 <Pause className="w-4 h-4" />
-                <span>إيقاف مؤقت</span>
+                <span>{isRtl ? 'إيقاف مؤقت' : 'Pause'}</span>
               </Button>
             ) : (
               <Button
@@ -302,10 +304,10 @@ export function CurrentPatientDeck({
                 disabled={isBusy || hasOtherInProgress}
                 onClick={() => void onTransition(patient.id, 'resume')}
                 className="h-10 px-4 text-xs font-black bg-[#086BFA] hover:bg-[#087CF4] text-white rounded-xl cursor-pointer gap-1.5"
-                title={hasOtherInProgress ? 'يوجد كشف آخر نشط حالياً — أنهِ الكشف النشط أولاً' : undefined}
+                title={hasOtherInProgress ? (isRtl ? 'يوجد كشف آخر نشط حالياً — أنهِ الكشف النشط أولاً' : 'Another consultation is active — finish it first') : undefined}
               >
                 <Play className="w-4 h-4" />
-                <span>استئناف الكشف</span>
+                <span>{isRtl ? 'استئناف الكشف' : 'Resume consultation'}</span>
               </Button>
             )}
 
@@ -316,7 +318,7 @@ export function CurrentPatientDeck({
               className="h-10 px-4 text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-xs cursor-pointer gap-1.5"
             >
               <CheckCircle2 className="w-4 h-4" />
-              <span>إنهاء الكشف</span>
+              <span>{isRtl ? 'إنهاء الكشف' : 'Finish consultation'}</span>
             </Button>
 
             {nextWaitingPatient && (
@@ -327,7 +329,7 @@ export function CurrentPatientDeck({
                 className="h-10 px-4 text-xs font-black yalla-gradient-btn text-white rounded-xl shadow-xs cursor-pointer gap-1.5"
               >
                 <ArrowRightCircle className="w-4 h-4" />
-                <span>إنهاء ودخول التالي (#{nextWaitingPatient.queue_number})</span>
+                <span>{isRtl ? 'إنهاء ودخول التالي' : 'Finish & call next'} (#{nextWaitingPatient.queue_number})</span>
               </Button>
             )}
 
@@ -340,7 +342,7 @@ export function CurrentPatientDeck({
                 className="h-10 px-3.5 text-xs font-bold border-sky-500/40 text-sky-700 dark:text-sky-300 hover:bg-sky-500/10 rounded-xl cursor-pointer gap-1.5"
               >
                 <BellRing className="w-4 h-4" />
-                <span>إعادة النداء</span>
+                <span>{isRtl ? 'إعادة النداء' : 'Recall'}</span>
               </Button>
             )}
 
@@ -352,7 +354,7 @@ export function CurrentPatientDeck({
               className="h-10 px-3.5 text-xs font-bold border-border text-muted-foreground hover:text-foreground rounded-xl cursor-pointer gap-1.5"
             >
               <SkipForward className="w-4 h-4" />
-              <span>تخطي</span>
+              <span>{isRtl ? 'تخطي' : 'Skip'}</span>
             </Button>
 
             <Button
@@ -363,7 +365,7 @@ export function CurrentPatientDeck({
               className="h-10 px-3.5 text-xs font-bold border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 rounded-xl cursor-pointer gap-1.5"
             >
               <UserX className="w-4 h-4" />
-              <span>لم يحضر</span>
+              <span>{isRtl ? 'لم يحضر' : 'No-show'}</span>
             </Button>
           </>
         ) : (
@@ -376,7 +378,7 @@ export function CurrentPatientDeck({
                 className="h-10 px-5 text-xs font-black yalla-gradient-btn text-white rounded-xl shadow-xs cursor-pointer gap-1.5"
               >
                 <UserCheck className="w-4 h-4" />
-                <span>بدء الكشف الآن</span>
+                <span>{isRtl ? 'بدء الكشف الآن' : 'Start consultation now'}</span>
               </Button>
             )}
 
@@ -389,7 +391,7 @@ export function CurrentPatientDeck({
                 className="h-10 px-4 text-xs font-black border-[#086BFA]/40 text-[#086BFA] hover:bg-[#086BFA]/10 rounded-xl cursor-pointer gap-1.5"
               >
                 <ArrowRightCircle className="w-4 h-4" />
-                <span>دخول التالي (#{nextWaitingPatient.queue_number})</span>
+                <span>{isRtl ? 'دخول التالي' : 'Call next'} (#{nextWaitingPatient.queue_number})</span>
               </Button>
             )}
           </>

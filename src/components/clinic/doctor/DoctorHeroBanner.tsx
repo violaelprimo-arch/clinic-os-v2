@@ -13,6 +13,7 @@ import {
   Stethoscope,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
+import { useLanguage } from '@/context/LanguageContext'
 import { Badge } from '@/components/ui/badge'
 
 export interface DoctorHeroBannerProps {
@@ -45,6 +46,7 @@ export function DoctorHeroBanner({
   animationsPaused,
   onToggleAnimations,
 }: DoctorHeroBannerProps) {
+  const { isRtl } = useLanguage()
   const systemReduced = useReducedMotion()
   const reduceMotion = Boolean(systemReduced || animationsPaused)
 
@@ -69,7 +71,7 @@ export function DoctorHeroBanner({
           <div className="flex flex-wrap items-center gap-2">
             <Badge className="bg-white/15 hover:bg-white/20 text-white border-white/20 text-[11px] font-bold backdrop-blur-xs gap-1.5">
               <Stethoscope className="w-3.5 h-3.5 text-[#7DD3FC]" />
-              <span>مساحة عمل الطبيب الذكية</span>
+              <span>{isRtl ? 'مساحة عمل الطبيب الذكية' : 'Smart doctor\'s workspace'}</span>
             </Badge>
             <Badge
               className={`text-[11px] font-bold border ${
@@ -90,10 +92,10 @@ export function DoctorHeroBanner({
                 }`}
               />
               {isPausedReception
-                ? 'استقبال الحجز متوقف مؤقتاً'
+                ? (isRtl ? 'استقبال الحجز متوقف مؤقتاً' : 'Booking intake is paused')
                 : isClinicOpen
-                ? 'العيادة مفتوحة الآن'
-                : 'خارج ساعات العمل'}
+                ? (isRtl ? 'العيادة مفتوحة الآن' : 'The clinic is open now')
+                : (isRtl ? 'خارج ساعات العمل' : 'Outside working hours')}
             </Badge>
             <Badge className="bg-white/10 text-white/95 border-white/15 text-[11px] font-bold gap-1">
               <Building2 className="w-3 h-3 text-[#7DD3FC]" />
@@ -103,11 +105,11 @@ export function DoctorHeroBanner({
 
           <div>
             <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-              أهلاً د. {doctorName} — {clinicName}
+              {isRtl ? 'أهلاً د.' : 'Welcome, Dr.'} {doctorName} — {clinicName}
             </h1>
             <p className="text-xs sm:text-sm text-sky-100/85 mt-1 leading-relaxed">
               {specialty ? `${specialty} • ` : ''}
-              إدارة الكشف الطبي، التوقيت الفعلي للجلسة، الروشتة الذكية، التحاليل والأشعة من شاشة موحدة عالية السرعة.
+              {isRtl ? 'إدارة الكشف الطبي، التوقيت الفعلي للجلسة، الروشتة الذكية، التحاليل والأشعة من شاشة موحدة عالية السرعة.' : 'Manage consultations, live session timing, smart prescriptions, labs, and imaging from one fast screen.'}
             </p>
           </div>
 
@@ -129,7 +131,7 @@ export function DoctorHeroBanner({
               className="h-7 px-2.5 text-[11px] font-bold text-white/90 hover:text-white hover:bg-white/15 rounded-xl cursor-pointer"
             >
               <Sparkles className="w-3 h-3 me-1" />
-              <span>{animationsPaused ? 'تشغيل المؤثرات' : 'إيقاف الحركة'}</span>
+              <span>{animationsPaused ? (isRtl ? 'تشغيل المؤثرات' : 'Enable animations') : (isRtl ? 'إيقاف الحركة' : 'Pause animations')}</span>
             </Button>
 
             <Button
@@ -139,7 +141,7 @@ export function DoctorHeroBanner({
               className="h-7 px-3 text-[11px] font-black bg-white text-[#102B50] hover:bg-sky-50 rounded-xl shadow-xs cursor-pointer gap-1.5"
             >
               {focusMode ? <Minimize2 className="w-3.5 h-3.5" /> : <Focus className="w-3.5 h-3.5" />}
-              <span>وضع التركيز (Focus Mode)</span>
+              <span>{isRtl ? 'وضع التركيز (Focus Mode)' : 'Focus mode'}</span>
             </Button>
           </div>
         </div>
@@ -175,7 +177,7 @@ export function DoctorHeroBanner({
                 transition={{ duration: 3.2, repeat: Infinity, ease: 'easeInOut' }}
               />
             </svg>
-            <span className="text-[10px] font-bold text-white/80">نظم الفحص السريري</span>
+            <span className="text-[10px] font-bold text-white/80">{isRtl ? 'نظم الفحص السريري' : 'Clinical exam workflow'}</span>
           </motion.div>
 
           <motion.div
@@ -187,7 +189,7 @@ export function DoctorHeroBanner({
               <span className="font-serif font-black text-2xl text-white">℞</span>
             </div>
             <span className="text-[10px] font-black text-white/95 text-center leading-tight">
-              روشتة ذكية
+              {isRtl ? 'روشتة ذكية' : 'Smart prescription'}
               <br />
               A4 / A5
             </span>
