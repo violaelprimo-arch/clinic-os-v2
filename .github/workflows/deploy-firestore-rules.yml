@@ -1,0 +1,72 @@
+name: Deploy Firestore security rules (manual)
+
+# Manual only. Run first with apply=false to see the diff between the live
+# production rules and firestore.rules on this commit, then with apply=true.
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: "Release the rules to production (false = diff only)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clinic-os-v2-firestore-rules
+  cancel-in-progress: false
+
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    env:
+      FIREBASE_PROJECT: clinic-os-d2d1b
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Run Firestore rules tests against the emulator
+        run: npm run test:rules
+
+      - name: Write service account to a temporary file (never printed)
+        env:
+          FIREBASE_SERVICE_ACCOUNT_JSON: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_JSON || secrets.FIREBASE_SERVICE_ACCOUNT }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${FIREBASE_SERVICE_ACCOUNT_JSON}" ]]; then
+            echo "::error::Missing secret FIREBASE_SERVICE_ACCOUNT_JSON"
+            exit 1
+          fi
+          sa_file="${RUNNER_TEMP}/firebase-sa.json"
+          umask 077
+          printf '%s' "${FIREBASE_SERVICE_ACCOUNT_JSON}" > "${sa_file}"
+          echo "GOOGLE_APPLICATION_CREDENTIALS=${sa_file}" >> "${GITHUB_ENV}"
+
+      - name: Show diff between live rules and this commit
+        run: node scripts/diff-live-firestore-rules.mjs
+
+      - name: Release rules to production
+        if: ${{ inputs.apply }}
+        run: npx --yes firebase-tools@13.35.1 deploy --only firestore:rules --project "${FIREBASE_PROJECT}" --non-interactive
+
+      - name: Confirm live rules now match this commit
+        if: ${{ inputs.apply }}
+        run: node scripts/diff-live-firestore-rules.mjs --expect-match
+
+      - name: Remove temporary credential
+        if: always()
+        run: rm -f "${RUNNER_TEMP}/firebase-sa.json"
