@@ -200,6 +200,7 @@ function testFirebaseToken(overrides = {}) {
     email_verified: true,
     ownerEmail: OWNER_EMAIL,
     platformOwner: true,
+    ownerUid: 'fixture-owner-uid',
     iat: now - 60,
     auth_time: now - 60,
     exp: now + 3600,
