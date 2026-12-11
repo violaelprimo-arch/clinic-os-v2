@@ -43,6 +43,23 @@ before(async () => {
     await setDoc(doc(db, 'prescriptions/rxA'), {
       clinic_id: 'clinicA', patientName: 'Test', date: '2026-11-09',
     })
+    await setDoc(doc(db, 'appointments/apptMoney'), {
+      clinic_id: 'clinicA', patientName: 'Test', status: 'waiting',
+      price: 300, paymentStatus: 'pending', paidAmount: 0,
+    })
+    await setDoc(doc(db, 'invoices/invA'), {
+      clinic_id: 'clinicA', amount: 300, paymentStatus: 'pending',
+    })
+    await setDoc(doc(db, 'services/svcA'), {
+      clinic_id: 'clinicA', name: 'Consultation', price: 300,
+    })
+    // Never reactivated by any test (clinicStopped is reactivated by the owner test).
+    await setDoc(doc(db, 'clinics/clinicSuspended'), {
+      slug: 'suspended', clinicName: 'Suspended Clinic', isActive: false,
+    })
+    await setDoc(doc(db, 'services/svcSuspended'), {
+      clinic_id: 'clinicSuspended', name: 'Consultation', price: 200,
+    })
     await setDoc(doc(db, 'patient_accounts/stoppedPatient'), {
       clinic_id: 'clinicStopped', phone: '01000000000',
     })
@@ -168,4 +185,91 @@ test('credential version changes revoke old Firestore sessions', async () => {
   await assertSucceeds(getDoc(doc(current, 'appointments/apptA')))
   await assertFails(updateDoc(doc(current, 'clinics/clinicA'), { credentialsVersion: 0 }))
   await env.withSecurityRulesDisabled(ctx => updateDoc(doc(ctx.firestore(), 'clinics/clinicA'), { credentialsVersion: 0 }))
+})
+
+const assistantDb = (clinicId) => authDb(clinicId, 'assistant-1', 'assistant')
+
+test('invoices: doctor creates in own clinic; assistant, other tenants and stopped clinics cannot', async () => {
+  await assertSucceeds(setDoc(doc(authDb('clinicA'), 'invoices/newDoctorInv'), {
+    clinic_id: 'clinicA', amount: 150,
+  }))
+  await assertFails(setDoc(doc(assistantDb('clinicA'), 'invoices/newAssistantInv'), {
+    clinic_id: 'clinicA', amount: 150,
+  }))
+  await assertFails(setDoc(doc(authDb('clinicA'), 'invoices/crossTenantInv'), {
+    clinic_id: 'clinicStopped', amount: 150,
+  }))
+  await assertFails(setDoc(doc(authDb('clinicSuspended', 'doctor-suspended'), 'invoices/stoppedInv'), {
+    clinic_id: 'clinicSuspended', amount: 150,
+  }))
+  await assertFails(setDoc(doc(env.unauthenticatedContext().firestore(), 'invoices/anonInv'), {
+    clinic_id: 'clinicA', amount: 150,
+  }))
+})
+
+test('invoices: doctor updates own clinic invoice but cannot move it; only owner deletes', async () => {
+  await assertSucceeds(updateDoc(doc(authDb('clinicA'), 'invoices/invA'), { paymentStatus: 'paid' }))
+  await assertFails(updateDoc(doc(authDb('clinicA'), 'invoices/invA'), { clinic_id: 'clinicStopped' }))
+  await assertFails(updateDoc(doc(assistantDb('clinicA'), 'invoices/invA'), { amount: 1 }))
+  await assertFails(deleteDoc(doc(authDb('clinicA'), 'invoices/invA')))
+  await assertSucceeds(getDoc(doc(assistantDb('clinicA'), 'invoices/invA')))
+  await assertFails(getDoc(doc(authDb('clinicSuspended', 'doctor-suspended'), 'invoices/invA')))
+  await assertSucceeds(setDoc(doc(ownerDb(), 'invoices/ownerInv'), { clinic_id: 'clinicA', amount: 1 }))
+  await assertSucceeds(deleteDoc(doc(ownerDb(), 'invoices/ownerInv')))
+})
+
+test('services: doctor manages own clinic prices; assistant, other tenants and stopped clinics cannot', async () => {
+  await assertSucceeds(setDoc(doc(authDb('clinicA'), 'services/newSvc'), {
+    clinic_id: 'clinicA', name: 'Follow-up', price: 100,
+  }))
+  await assertSucceeds(updateDoc(doc(authDb('clinicA'), 'services/svcA'), { price: 350 }))
+  await assertFails(updateDoc(doc(authDb('clinicA'), 'services/svcA'), { clinic_id: 'clinicStopped' }))
+  await assertFails(setDoc(doc(assistantDb('clinicA'), 'services/assistantSvc'), {
+    clinic_id: 'clinicA', name: 'Fake', price: 1,
+  }))
+  await assertFails(updateDoc(doc(assistantDb('clinicA'), 'services/svcA'), { price: 1 }))
+  await assertFails(setDoc(doc(authDb('clinicA'), 'services/crossTenantSvc'), {
+    clinic_id: 'clinicStopped', name: 'Fake', price: 1,
+  }))
+  await assertFails(updateDoc(doc(authDb('clinicA'), 'services/svcSuspended'), { price: 1 }))
+  await assertFails(updateDoc(doc(authDb('clinicSuspended', 'doctor-suspended'), 'services/svcSuspended'), { price: 1 }))
+  await assertFails(deleteDoc(doc(assistantDb('clinicA'), 'services/svcA')))
+  await assertSucceeds(deleteDoc(doc(authDb('clinicA'), 'services/newSvc')))
+  await assertSucceeds(getDoc(doc(env.unauthenticatedContext().firestore(), 'services/svcA')))
+})
+
+test('appointments: assistant may record vitals and residence but not financial, clinical or queue fields', async () => {
+  const db = assistantDb('clinicA')
+  await assertSucceeds(updateDoc(doc(db, 'appointments/apptMoney'), {
+    vitalSigns: { heartRate: 80, recordedAt: '2026-12-11T10:00:00.000Z' },
+  }))
+  await assertSucceeds(updateDoc(doc(db, 'appointments/apptMoney'), {
+    address: 'Area', city: 'City', patientResidenceSnapshot: null,
+  }))
+  await assertSucceeds(updateDoc(doc(db, 'appointments/apptMoney'), {
+    fivePatientsAlertSent: true, fivePatientsAlertSentAt: '2026-12-11T10:00:00.000Z',
+  }))
+  await assertFails(updateDoc(doc(db, 'appointments/apptMoney'), { price: 0 }))
+  await assertFails(updateDoc(doc(db, 'appointments/apptMoney'), { paymentStatus: 'paid' }))
+  await assertFails(updateDoc(doc(db, 'appointments/apptMoney'), { paidAmount: 300 }))
+  await assertFails(updateDoc(doc(db, 'appointments/apptMoney'), { discount: 300 }))
+  await assertFails(updateDoc(doc(db, 'appointments/apptMoney'), { diagnosis: 'Forged' }))
+  await assertFails(updateDoc(doc(db, 'appointments/apptMoney'), { status: 'completed' }))
+  await assertFails(updateDoc(doc(db, 'appointments/apptMoney'), {
+    vitalSigns: { heartRate: 90 }, price: 0,
+  }))
+})
+
+test('appointments: doctor may add diagnosis but financial fields stay server-only', async () => {
+  const db = authDb('clinicA')
+  await assertSucceeds(updateDoc(doc(db, 'appointments/apptMoney'), { diagnosis: 'Common cold' }))
+  await assertSucceeds(updateDoc(doc(db, 'appointments/apptMoney'), {
+    vitalSigns: { heartRate: 72 },
+  }))
+  await assertFails(updateDoc(doc(db, 'appointments/apptMoney'), { price: 0 }))
+  await assertFails(updateDoc(doc(db, 'appointments/apptMoney'), { paymentStatus: 'paid' }))
+  await assertFails(updateDoc(doc(authDb('clinicSuspended', 'doctor-suspended'), 'appointments/apptMoney'), {
+    diagnosis: 'Other tenant',
+  }))
+  await assertSucceeds(updateDoc(doc(ownerDb(), 'appointments/apptMoney'), { paymentStatus: 'paid' }))
 })
