@@ -316,7 +316,7 @@ export function PrescriptionEditor({
         'بنسلين', 'أوجمنتين', 'اوجمنتين', 'هاي بيوتك', 'هايبيوتك', 'كيورام', 'اموكسيسيلين', 'يوناسين', 'unasyn'
       ]
       if (penicillinKeywords.some(kw => drugLower.includes(kw))) {
-        return '⚠️ تعارض حرج: هذا الدواء يحتوي على مشتقات البنسلين والمريض مسجل لديه حساسية بنسلين!'
+        return (isRtl ? '⚠️ تعارض حرج: هذا الدواء يحتوي على مشتقات البنسلين والمريض مسجل لديه حساسية بنسلين!' : '⚠️ Critical conflict: this drug contains penicillin derivatives and the patient has a recorded penicillin allergy!')
       }
     }
 
@@ -325,7 +325,7 @@ export function PrescriptionEditor({
     if (hasSulfaAllergy) {
       const sulfaKeywords = ['sulfa', 'bactrim', 'septrin', 'سلفا', 'باكتريم', 'سبترين']
       if (sulfaKeywords.some(kw => drugLower.includes(kw))) {
-        return '⚠️ تعارض حرج: هذا الدواء يحتوي على مشتقات السلفا والمريض مسجل لديه حساسية سلفا!'
+        return (isRtl ? '⚠️ تعارض حرج: هذا الدواء يحتوي على مشتقات السلفا والمريض مسجل لديه حساسية سلفا!' : '⚠️ Critical conflict: this drug contains sulfa derivatives and the patient has a recorded sulfa allergy!')
       }
     }
 
@@ -341,7 +341,7 @@ export function PrescriptionEditor({
         'اسبرين', 'أسبوسيد', 'كيتولاك', 'كتافلام', 'فولتارين', 'بروفين', 'ايبوبروفين'
       ]
       if (nsaidKeywords.some(kw => drugLower.includes(kw))) {
-        return '⚠️ تعارض حرج: هذا الدواء من مضادات الالتهاب غير الستيرويدية (NSAIDs) والمريض مسجل لديه حساسية تجاهه!'
+        return (isRtl ? '⚠️ تعارض حرج: هذا الدواء من مضادات الالتهاب غير الستيرويدية (NSAIDs) والمريض مسجل لديه حساسية تجاهه!' : '⚠️ Critical conflict: this drug is an NSAID and the patient has a recorded allergy to it!')
       }
     }
 
@@ -362,7 +362,7 @@ export function PrescriptionEditor({
   // Save or update vital signs to active appointment
   const handleSaveVitalsOnly = async () => {
     if (!vitalsBpSys && !vitalsBpDia && !vitalsPulse && !vitalsTemp && !vitalsGlucose && !vitalsWeight) {
-      toast.error('يرجى إدخال قياس واحد على الأقل من العلامات الحيوية')
+      toast.error((isRtl ? 'يرجى إدخال قياس واحد على الأقل من العلامات الحيوية' : 'Please enter at least one vital sign'))
       return
     }
     setIsSavingVitals(true)
@@ -381,13 +381,13 @@ export function PrescriptionEditor({
         await updateDoc(doc(db, 'appointments', appointmentId), {
           vitalSigns: vPayload
         })
-        toast.success('تم حفظ وتحديث العلامات الحيوية للكشف بنجاح ✅')
+        toast.success((isRtl ? 'تم حفظ وتحديث العلامات الحيوية للكشف بنجاح ✅' : 'Vital signs saved for this consultation ✅'))
       } else {
-        toast.success('تم تسجيل العلامات الحيوية في مسودة الروشتة الحالية ✅')
+        toast.success((isRtl ? 'تم تسجيل العلامات الحيوية في مسودة الروشتة الحالية ✅' : 'Vital signs added to the current prescription draft ✅'))
       }
     } catch (err: any) {
       console.error(err)
-      toast.error('حدث خطأ أثناء حفظ القياسات: ' + err.message)
+      toast.error((isRtl ? 'حدث خطأ أثناء حفظ القياسات: ' : 'Error saving vitals: ') + err.message)
     } finally {
       setIsSavingVitals(false)
     }
@@ -935,7 +935,7 @@ export function PrescriptionEditor({
     setIsDraftRestored(false)
     setDraftSyncStatus('idle')
     updateDirtyFlag(false)
-    toast.success('تم مسح المسودة والبدء بروشتة جديدة')
+    toast.success((isRtl ? 'تم مسح المسودة والبدء بروشتة جديدة' : 'Draft cleared; started a new prescription'))
   }
 
   // 4. Only read history from the authenticated clinic. A phone number is not
@@ -966,7 +966,7 @@ export function PrescriptionEditor({
             const allg = Array.isArray(data.allergies) ? data.allergies.join('، ') : String(data.allergies)
             allergyFound = true
             setPatientAllergies(previous => previous || allg)
-            toast.warning(`⚠️ تم العثور على حساسية مسجلة للمريض (${allg})`, { duration: 5000 })
+            toast.warning(isRtl ? `⚠️ تم العثور على حساسية مسجلة للمريض (${allg})` : `⚠️ Recorded allergy found for this patient (${allg})`, { duration: 5000 })
           }
           if (data.chronicDiseases && !chronicFound) {
             const chr = Array.isArray(data.chronicDiseases) ? data.chronicDiseases.join('، ') : String(data.chronicDiseases)
@@ -978,7 +978,7 @@ export function PrescriptionEditor({
       } catch {
         if (!cancelled) {
           // Never silently suggest a complete allergy review on query failure.
-          toast.error('تعذر مراجعة التاريخ المرضي السابق. يرجى مراجعة ملف المريض يدويًا.')
+          toast.error((isRtl ? 'تعذر مراجعة التاريخ المرضي السابق. يرجى مراجعة ملف المريض يدويًا.' : 'Unable to check the previous medical history. Please review the patient\'s record manually.'))
         }
       }
     }
@@ -1011,7 +1011,7 @@ export function PrescriptionEditor({
         setDrugs(prev => [...prev, ...formatted])
       }
     }
-    toast.success(`تم تطبيق بروتوكول "${protocol.name}" بنجاح ⚡`)
+    toast.success(isRtl ? `تم تطبيق بروتوكول "${protocol.name}" بنجاح ⚡` : `Template "${protocol.name}" applied ⚡`)
   }
 
   // Open Add Template Modal (Blank)
@@ -1047,7 +1047,7 @@ export function PrescriptionEditor({
   const handleOpenSaveDraftAsTemplate = () => {
     const validDraftDrugs = drugs.filter(d => d.name && d.name.trim() !== '')
     if (validDraftDrugs.length === 0 && !diagnosis.trim()) {
-      return toast.error('يرجى كتابة تشخيص أو إضافة دواء في مسودة الروشتة أولاً لحفظه كقالب')
+      return toast.error((isRtl ? 'يرجى كتابة تشخيص أو إضافة دواء في مسودة الروشتة أولاً لحفظه كقالب' : 'Add a diagnosis or a drug to the draft first to save it as a template'))
     }
     setTemplateToEdit(null)
     setTemplateDraftData({
@@ -1066,8 +1066,8 @@ export function PrescriptionEditor({
 
   // Delete template (built-in or custom) with safety confirm dialog
   const handleDeleteTemplate = async (tmpl: any) => {
-    const templateName = tmpl.name ? tmpl.name.split('(')[0].trim() : 'القالب'
-    const confirmed = window.confirm(`هل تريد حذف قالب «${templateName}»؟ ستبقى الروشتات السابقة محفوظة.`)
+    const templateName = tmpl.name ? tmpl.name.split('(')[0].trim() : (isRtl ? 'القالب' : 'template')
+    const confirmed = window.confirm(isRtl ? `هل تريد حذف قالب «${templateName}»؟ ستبقى الروشتات السابقة محفوظة.` : `Delete the template "${templateName}"? Previous prescriptions will be kept.`)
     if (!confirmed) return
 
     try {
@@ -1080,17 +1080,17 @@ export function PrescriptionEditor({
             hiddenProtocolIds: arrayUnion(tmpl.id)
           })
         }
-        toast.success(`تم حذف قالب «${templateName}» بنجاح`)
+        toast.success(isRtl ? `تم حذف قالب «${templateName}» بنجاح` : `Template "${templateName}" deleted`)
       } else {
         // Custom template: delete doc from rx_protocols
         const { deleteDoc } = await import('firebase/firestore')
         await deleteDoc(doc(db, 'rx_protocols', tmpl.id))
         setCustomProtocols(prev => prev.filter(cp => cp.id !== tmpl.id))
-        toast.success(`تم حذف قالب «${templateName}» بنجاح`)
+        toast.success(isRtl ? `تم حذف قالب «${templateName}» بنجاح` : `Template "${templateName}" deleted`)
       }
     } catch (err) {
       console.error('Failed to delete template:', err)
-      toast.error('حدث خطأ أثناء حذف القالب، يرجى المحاولة مرة أخرى')
+      toast.error((isRtl ? 'حدث خطأ أثناء حذف القالب، يرجى المحاولة مرة أخرى' : 'Something went wrong while deleting the template. Please try again.'))
     }
   }
 
@@ -1199,8 +1199,8 @@ export function PrescriptionEditor({
   // Save Prescription via trusted server endpoint (policy + version/hash dedup + auto-send if enabled)
   const handleSave = async () => {
     stopGlobalVoiceDictation()
-    if (!patientName.trim()) return toast.error('يرجى إدخال اسم المريض')
-    if (!patientPhone.trim()) return toast.error('يرجى إدخال رقم هاتف المريض')
+    if (!patientName.trim()) return toast.error((isRtl ? 'يرجى إدخال اسم المريض' : 'Please enter the patient name'))
+    if (!patientPhone.trim()) return toast.error((isRtl ? 'يرجى إدخال رقم هاتف المريض' : 'Please enter the patient\'s phone number'))
     if (!clinicId) return
 
     setIsSaving(true)
@@ -1258,7 +1258,7 @@ export function PrescriptionEditor({
       })
       const saveData = await saveRes.json().catch(() => ({}))
       if (!saveRes.ok || !saveData.prescriptionId) {
-        toast.error(saveData.error || 'حدث خطأ أثناء حفظ الروشتة')
+        toast.error(saveData.error || (isRtl ? 'حدث خطأ أثناء حفظ الروشتة' : 'Something went wrong while saving the prescription'))
         return
       }
       const nextRxId = String(saveData.prescriptionId)
@@ -1357,11 +1357,11 @@ export function PrescriptionEditor({
       }
 
       if (saveData.whatsappDispatch?.status === 'sent') {
-        toast.success('تم حفظ الروشتة وإرسالها عبر واتساب بنجاح!')
+        toast.success((isRtl ? 'تم حفظ الروشتة وإرسالها عبر واتساب بنجاح!' : 'Prescription saved and sent via WhatsApp!'))
       } else if (saveData.whatsappDispatch?.status === 'waiting_for_connection') {
-        toast.info('تم حفظ الروشتة وجدولتها للإرسال التلقائي فور اتصال الواتساب.')
+        toast.info((isRtl ? 'تم حفظ الروشتة وجدولتها للإرسال التلقائي فور اتصال الواتساب.' : 'Prescription saved and queued to send automatically once WhatsApp is connected.'))
       } else {
-        toast.success('تم حفظ واعتماد الروشتة في الملف الطبي بنجاح!')
+        toast.success((isRtl ? 'تم حفظ واعتماد الروشتة في الملف الطبي بنجاح!' : 'Prescription saved and approved in the patient\'s record!'))
       }
 
       // Create linked Lab Order if doctor selected lab tests in «طلب تحليل» (Idempotent!)
@@ -1400,7 +1400,7 @@ export function PrescriptionEditor({
               assignLabQueue: false,
             }),
           })
-            .then((r) => (r.ok ? toast.success('تم إرسال طلب التحليل للمعمل وربطه بسجل المريض') : null))
+            .then((r) => (r.ok ? toast.success((isRtl ? 'تم إرسال طلب التحليل للمعمل وربطه بسجل المريض' : 'Lab request sent and linked to the patient\'s record')) : null))
             .catch(() => {
               submittedLabSignaturesRef.current.delete(labIdempotencyKey)
             })
@@ -1410,7 +1410,7 @@ export function PrescriptionEditor({
       onSavedSuccess?.({ prescriptionId: nextRxId, appointmentId: appointmentId || undefined })
       return nextRxId
     } catch (error) {
-      toast.error('حدث خطأ أثناء حفظ الروشتة')
+      toast.error((isRtl ? 'حدث خطأ أثناء حفظ الروشتة' : 'Something went wrong while saving the prescription'))
       return null
     } finally {
       setIsSaving(false)
@@ -1426,7 +1426,7 @@ export function PrescriptionEditor({
         target,
       })
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'تعذر مشاركة الروشتة')
+      toast.error(error instanceof Error ? error.message : (isRtl ? 'تعذر مشاركة الروشتة' : 'Unable to share the prescription'))
     } finally {
       setIsSharingPdf(false)
     }
@@ -1444,10 +1444,10 @@ export function PrescriptionEditor({
         fileName,
         { scale: 2.5 }
       )
-      toast.success(`تم تنزيل صورة الروشتة (${fileName}) بنجاح`)
+      toast.success(isRtl ? `تم تنزيل صورة الروشتة (${fileName}) بنجاح` : `Prescription image downloaded (${fileName})`)
     } catch (e) {
       console.error(e)
-      toast.error('تعذر تنزيل صورة الروشتة')
+      toast.error((isRtl ? 'تعذر تنزيل صورة الروشتة' : 'Unable to download the prescription image'))
     } finally {
       setIsDownloadingImage(false)
     }
@@ -1465,10 +1465,10 @@ export function PrescriptionEditor({
         fileName,
         { format: pageSize, orientation: 'portrait' }
       )
-      toast.success(`تم تنزيل ملف الروشتة PDF (${fileName}) بنجاح`)
+      toast.success(isRtl ? `تم تنزيل ملف الروشتة PDF (${fileName}) بنجاح` : `Prescription PDF downloaded (${fileName})`)
     } catch (e) {
       console.error(e)
-      toast.error('تعذر تنزيل ملف الروشتة')
+      toast.error((isRtl ? 'تعذر تنزيل ملف الروشتة' : 'Unable to download the prescription file'))
     } finally {
       setIsDownloadingPdf(false)
     }
@@ -1607,30 +1607,30 @@ export function PrescriptionEditor({
             {draftSyncStatus === 'saving' && (
               <Badge variant="outline" className="text-[10px] font-bold border-sky-400/50 bg-sky-500/10 text-sky-600 dark:text-sky-300 gap-1">
                 <Loader2 className="w-3 h-3 animate-spin" />
-                <span>جاري الحفظ...</span>
+                <span>{isRtl ? 'جاري الحفظ...' : 'Saving...'}</span>
               </Badge>
             )}
             {draftSyncStatus === 'saved' && (
               <Badge variant="outline" className="text-[10px] font-bold border-emerald-400/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 gap-1">
                 <CheckCircle2 className="w-3 h-3" />
-                <span>تم الحفظ</span>
+                <span>{isRtl ? 'تم الحفظ' : 'Saved'}</span>
               </Badge>
             )}
             {draftSyncStatus === 'dirty' && (
               <Badge variant="outline" className="text-[10px] font-bold border-amber-400/50 bg-amber-500/10 text-amber-700 dark:text-amber-300 gap-1">
-                <span>توجد تعديلات غير محفوظة</span>
+                <span>{isRtl ? 'توجد تعديلات غير محفوظة' : 'Unsaved changes'}</span>
               </Badge>
             )}
             {draftSyncStatus === 'error' && (
               <Badge variant="outline" className="text-[10px] font-bold border-rose-400/50 bg-rose-500/10 text-rose-700 dark:text-rose-300 gap-1">
                 <CloudOff className="w-3 h-3" />
-                <span>تعذر الحفظ</span>
+                <span>{isRtl ? 'تعذر الحفظ' : 'Save failed'}</span>
               </Badge>
             )}
             {draftSyncStatus === 'offline' && (
               <Badge variant="outline" className="text-[10px] font-bold border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-200 gap-1">
                 <WifiOff className="w-3 h-3" />
-                <span>غير متصل بالإنترنت</span>
+                <span>{isRtl ? 'غير متصل بالإنترنت' : 'Offline'}</span>
               </Badge>
             )}
           </div>
@@ -1700,7 +1700,7 @@ export function PrescriptionEditor({
             disabled={isSaving || isTransitioningQueue}
             className="h-10 px-4 text-xs font-bold yalla-gradient-btn text-white rounded-xl shadow-md cursor-pointer"
           >
-            {isSaving ? t('saving', 'جاري الحفظ...') : t('save_rx_to_file', 'اعتماد وحفظ بالملف')}
+            {isSaving ? t('saving', (isRtl ? 'جاري الحفظ...' : 'Saving...')) : t('save_rx_to_file', 'اعتماد وحفظ بالملف')}
           </Button>
 
           {embeddedInWorkspace && hasActiveQueuePatient && onSaveAndComplete && (
@@ -1714,7 +1714,7 @@ export function PrescriptionEditor({
               className="h-10 px-4 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-md cursor-pointer"
             >
               <CheckCircle2 className="w-4 h-4 me-1.5" />
-              <span>حفظ وإنهاء الكشف</span>
+              <span>{isRtl ? 'حفظ وإنهاء الكشف' : 'Save & finish consultation'}</span>
             </Button>
           )}
 
@@ -1729,7 +1729,7 @@ export function PrescriptionEditor({
               className="h-10 px-4 text-xs font-bold bg-[#102B50] hover:bg-[#173A69] text-white rounded-xl shadow-md cursor-pointer"
             >
               <ArrowLeftRight className="w-4 h-4 me-1.5" />
-              <span>حفظ ومناداة التالي</span>
+              <span>{isRtl ? 'حفظ ومناداة التالي' : 'Save & call next'}</span>
             </Button>
           )}
         </div>
@@ -1872,11 +1872,13 @@ export function PrescriptionEditor({
                   className="text-xs font-bold text-primary hover:underline flex items-center gap-1.5 cursor-pointer"
                 >
                   <HeartPulse className="w-3.5 h-3.5 text-rose-500" />
-                  <span>{patientAllergies || patientChronicDiseases ? 'تعديل الحساسية والأمراض المزمنة للمريض' : '+ تسجيل حساسية الأدوية والأمراض المزمنة'}</span>
+                  <span>{patientAllergies || patientChronicDiseases
+                    ? (isRtl ? 'تعديل الحساسية والأمراض المزمنة للمريض' : "Edit patient's allergies & chronic diseases")
+                    : (isRtl ? '+ تسجيل حساسية الأدوية والأمراض المزمنة' : '+ Record drug allergies & chronic diseases')}</span>
                 </button>
                 {(patientAllergies || patientChronicDiseases) && (
                   <Badge variant="outline" className="text-[10px] border-rose-500/30 text-rose-600 bg-rose-500/10">
-                    تم تسجيل محاذير طبية
+                    {isRtl ? 'تم تسجيل محاذير طبية' : 'Medical alerts recorded'}
                   </Badge>
                 )}
               </div>
@@ -1886,12 +1888,12 @@ export function PrescriptionEditor({
                   <div className="space-y-1">
                     <Label className="text-[11px] font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1">
                       <AlertTriangle className="w-3 h-3" />
-                      <span>حساسية الأدوية (مثال: بنسلين، سلفا، أسبرين)</span>
+                      <span>{isRtl ? 'حساسية الأدوية (مثال: بنسلين، سلفا، أسبرين)' : 'Drug allergies (e.g. penicillin, sulfa, aspirin)'}</span>
                     </Label>
                     <Input
                       value={patientAllergies}
                       onChange={e => setPatientAllergies(e.target.value)}
-                      placeholder="اكتب أي حساسية دوائية هنا..."
+                      placeholder={(isRtl ? 'اكتب أي حساسية دوائية هنا...' : 'Enter any drug allergies...')}
                       className="h-9 text-xs rounded-lg bg-background border-rose-500/30 text-foreground"
                     />
                   </div>
@@ -1899,12 +1901,12 @@ export function PrescriptionEditor({
                   <div className="space-y-1">
                     <Label className="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
                       <Activity className="w-3 h-3" />
-                      <span>أمراض مزمنة (مثال: ضغط، سكر، ربو، كلى)</span>
+                      <span>{isRtl ? 'أمراض مزمنة (مثال: ضغط، سكر، ربو، كلى)' : 'Chronic diseases (e.g. hypertension, diabetes, asthma, kidney)'}</span>
                     </Label>
                     <Input
                       value={patientChronicDiseases}
                       onChange={e => setPatientChronicDiseases(e.target.value)}
-                      placeholder="اكتب الأمراض المزمنة إن وجدت..."
+                      placeholder={(isRtl ? 'اكتب الأمراض المزمنة إن وجدت...' : 'Enter chronic diseases, if any...')}
                       className="h-9 text-xs rounded-lg bg-background border-border text-foreground"
                     />
                   </div>
@@ -2026,9 +2028,9 @@ export function PrescriptionEditor({
               </div>
               <div className="flex items-center gap-1.5 flex-wrap">
                 {[
-                  { label: '+7 أيام', days: 7 },
-                  { label: '+14 يوم', days: 14 },
-                  { label: '+شهر', days: 30 },
+                  { label: (isRtl ? '+7 أيام' : '+7 days'), days: 7 },
+                  { label: (isRtl ? '+14 يوم' : '+14 days'), days: 14 },
+                  { label: (isRtl ? '+شهر' : '+1 month'), days: 30 },
                 ].map((opt) => (
                   <button
                     key={opt.days}
@@ -2054,7 +2056,7 @@ export function PrescriptionEditor({
                     type="button"
                     onClick={() => setFollowUpDate('')}
                     className="p-1 text-muted-foreground hover:text-rose-500 cursor-pointer"
-                    title="مسح موعد المتابعة"
+                    title={(isRtl ? 'مسح موعد المتابعة' : 'Clear follow-up date')}
                   >
                     <X className="w-3.5 h-3.5" />
                   </button>
@@ -2075,20 +2077,20 @@ export function PrescriptionEditor({
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="font-black text-sm text-rose-700 dark:text-rose-300">
-                      ⚠️ تحذير طبي مشدد: المريض لديه حساسية دوائية مسجلة
+                      {isRtl ? '⚠️ تحذير طبي مشدد: المريض لديه حساسية دوائية مسجلة' : '⚠️ High alert: the patient has a recorded drug allergy'}
                     </span>
                     <Badge variant="destructive" className="animate-pulse text-[10px] font-bold px-1.5 py-0">High Alert</Badge>
                   </div>
                   <p className="text-xs font-bold leading-relaxed">
-                    حساسية مسجلة: <span className="bg-rose-500/20 px-2 py-0.5 rounded-md text-rose-900 dark:text-rose-100 font-black">{patientAllergies}</span>
+                    {isRtl ? 'حساسية مسجلة:' : 'Recorded allergy:'} <span className="bg-rose-500/20 px-2 py-0.5 rounded-md text-rose-900 dark:text-rose-100 font-black">{patientAllergies}</span>
                     {patientChronicDiseases && (
                       <span className="ms-2">
-                        • أمراض مزمنة: <span className="bg-amber-500/20 px-2 py-0.5 rounded-md text-amber-900 dark:text-amber-200 font-bold">{patientChronicDiseases}</span>
+                        • {isRtl ? 'أمراض مزمنة:' : 'Chronic diseases:'} <span className="bg-amber-500/20 px-2 py-0.5 rounded-md text-amber-900 dark:text-amber-200 font-bold">{patientChronicDiseases}</span>
                       </span>
                     )}
                   </p>
                   <p className="text-[11px] text-rose-600/90 dark:text-rose-400/90">
-                    سيقوم النظام تلقائياً بفحص الأدوية وتنبيهك فوراً إذا كان أي دواء يحتوي على مشتقات تتعارض مع هذه الحساسية.
+                    {isRtl ? 'سيقوم النظام تلقائياً بفحص الأدوية وتنبيهك فوراً إذا كان أي دواء يحتوي على مشتقات تتعارض مع هذه الحساسية.' : 'The system automatically checks each drug and alerts you if it contains derivatives that conflict with this allergy.'}
                   </p>
                 </div>
               </div>
@@ -2098,7 +2100,7 @@ export function PrescriptionEditor({
                 onClick={() => setShowAllergiesInput(true)}
                 className="text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-500/20 rounded-lg h-7 px-2 cursor-pointer"
               >
-                تعديل
+                {isRtl ? 'تعديل' : 'Edit'}
               </Button>
             </motion.div>
           )}
@@ -2114,9 +2116,9 @@ export function PrescriptionEditor({
                 {/* Global Prescription Dictation Language Pill */}
                 <div
                   className="flex items-center gap-1 bg-secondary/80 px-2 py-1 rounded-xl border border-border text-[11px]"
-                  title="تغيير لغة الإملاء الصوتي لكافة الحقول (عربي / إنجليزي)"
+                  title={(isRtl ? 'تغيير لغة الإملاء الصوتي لكافة الحقول (عربي / إنجليزي)' : 'Change voice dictation language for all fields (Arabic / English)')}
                 >
-                  <span className="text-muted-foreground font-medium">الإملاء:</span>
+                  <span className="text-muted-foreground font-medium">{isRtl ? 'الإملاء:' : 'Dictation:'}</span>
                   <button
                     type="button"
                     onClick={() => setDictationLang('ar-EG')}
@@ -2126,7 +2128,7 @@ export function PrescriptionEditor({
                         : 'text-muted-foreground hover:text-foreground'
                     }`}
                   >
-                    عربي
+                    {isRtl ? 'عربي' : 'Arabic'}
                   </button>
                   <span className="text-border">|</span>
                   <button
@@ -2223,7 +2225,7 @@ export function PrescriptionEditor({
                     <div className="absolute end-8 flex items-center">
                       <VoiceDictationButton
                         fieldId="drug-search"
-                        fieldLabel="البحث في الأدوية"
+                        fieldLabel={isRtl ? 'البحث في الأدوية' : 'Drug search'}
                         value={drugSearch}
                         onChange={setDrugSearch}
                         language={dictationLang}
@@ -2424,7 +2426,7 @@ export function PrescriptionEditor({
                         <span className="text-xs font-black text-muted-foreground">{t('drug_num', 'دواء')} #{index + 1}</span>
                         <VoiceDictationButton
                           fieldId={`drug-row-${drug.id}`}
-                          fieldLabel={`الدواء #${index + 1}`}
+                          fieldLabel={isRtl ? `الدواء #${index + 1}` : `Drug #${index + 1}`}
                           value={drug.name}
                           onChange={val => updateDrug(drug.id, 'name', val)}
                           language={dictationLang}
@@ -2525,9 +2527,9 @@ export function PrescriptionEditor({
             <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
               <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
               <div className="space-y-0.5">
-                <p className="font-bold">تنبيه طبي لمراجعة الأدوية والجرعات:</p>
+                <p className="font-bold">{isRtl ? 'تنبيه طبي لمراجعة الأدوية والجرعات:' : 'Medical notice — review drugs and doses:'}</p>
                 <p className="text-[11px] opacity-90 leading-relaxed">
-                  يتم تحويل الصوت كما نُطق تماماً دون اختراع أو تعديل تلقائي للجرعات أو الأسماء. يُرجى دائمًا مراجعة وتدقيق أسماء الأدوية والجرعات والتأكد منها قبل اعتماد الروشتة وحفظها.
+                  {isRtl ? 'يتم تحويل الصوت كما نُطق تماماً دون اختراع أو تعديل تلقائي للجرعات أو الأسماء. يُرجى دائمًا مراجعة وتدقيق أسماء الأدوية والجرعات والتأكد منها قبل اعتماد الروشتة وحفظها.' : 'Speech is transcribed exactly as spoken, with no automatic changes to doses or names. Always review drug names and doses before approving and saving the prescription.'}
                 </p>
               </div>
             </div>
@@ -2548,7 +2550,7 @@ export function PrescriptionEditor({
                 className="h-8 text-xs font-bold border-indigo-500/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/10 rounded-lg gap-1.5 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>إضافة أشعة</span>
+                <span>{isRtl ? 'إضافة أشعة' : 'Add imaging'}</span>
               </Button>
             </div>
 
@@ -2580,7 +2582,7 @@ export function PrescriptionEditor({
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="text-[11px] font-black text-indigo-700 dark:text-indigo-300">
-                        فحص #{rIdx + 1}
+                        {isRtl ? 'فحص' : 'Study'} #{rIdx + 1}
                       </span>
                       <div className="flex items-center gap-2">
                         <button
@@ -2598,13 +2600,13 @@ export function PrescriptionEditor({
                               : 'bg-background text-muted-foreground border-border'
                           }`}
                         >
-                          {rad.urgency === 'urgent' ? 'عاجل (Stat)' : 'عادي'}
+                          {rad.urgency === 'urgent' ? (isRtl ? 'عاجل (Stat)' : 'Urgent (Stat)') : (isRtl ? 'عادي' : 'Routine')}
                         </button>
                         <button
                           type="button"
                           onClick={() => removeRadiologyOrder(rad.id)}
                           className="text-muted-foreground hover:text-rose-500 cursor-pointer"
-                          title="حذف الأشعة"
+                          title={(isRtl ? 'حذف الأشعة' : 'Remove imaging')}
                         >
                           <Trash2 className="w-4 h-4" />
                         </button>
@@ -2615,7 +2617,7 @@ export function PrescriptionEditor({
                         <Input
                           value={rad.name}
                           onChange={(e) => updateRadiologyOrder(rad.id, 'name', e.target.value)}
-                          placeholder="اسم الأشعة (مثال: MRI Lumbar Spine)"
+                          placeholder={(isRtl ? 'اسم الأشعة (مثال: MRI Lumbar Spine)' : 'Imaging name (e.g. MRI Lumbar Spine)')}
                           className="h-9 text-xs rounded-lg bg-background border-border"
                         />
                       </div>
@@ -2623,7 +2625,7 @@ export function PrescriptionEditor({
                         <Input
                           value={rad.region || ''}
                           onChange={(e) => updateRadiologyOrder(rad.id, 'region', e.target.value)}
-                          placeholder="المنطقة / الجزء"
+                          placeholder={(isRtl ? 'المنطقة / الجزء' : 'Region / body part')}
                           className="h-9 text-xs rounded-lg bg-background border-border"
                         />
                       </div>
@@ -2631,13 +2633,13 @@ export function PrescriptionEditor({
                         <Input
                           value={rad.instructions || ''}
                           onChange={(e) => updateRadiologyOrder(rad.id, 'instructions', e.target.value)}
-                          placeholder="تعليمات (مع الصبغة / صيام...)"
+                          placeholder={(isRtl ? 'تعليمات (مع الصبغة / صيام...)' : 'Instructions (contrast / fasting...)')}
                           className="h-9 pe-8 text-xs rounded-lg bg-background border-border"
                         />
                         <div className="absolute end-1">
                           <VoiceDictationButton
                             fieldId={`rad-inst-${rad.id}`}
-                            fieldLabel={`تعليمات الأشعة #${rIdx + 1}`}
+                            fieldLabel={isRtl ? `تعليمات الأشعة #${rIdx + 1}` : `Imaging instructions #${rIdx + 1}`}
                             value={rad.instructions || ''}
                             onChange={(val) => updateRadiologyOrder(rad.id, 'instructions', val)}
                             language={dictationLang}
@@ -2666,8 +2668,8 @@ export function PrescriptionEditor({
             {isLabEnabled && labTests.length > 0 && (
               <div className="mb-3 p-3 rounded-xl border border-teal-500/30 bg-teal-50/40 dark:bg-teal-950/20 space-y-2">
                 <div className="flex items-center justify-between">
-                  <span className="text-xs font-black text-teal-800 dark:text-teal-300">طلب تحليل (يرسل للمعمل تلقائيًا عند الحفظ)</span>
-                  <span className="text-[10px] font-bold text-teal-600">{selectedLabTestIds.length} محدد</span>
+                  <span className="text-xs font-black text-teal-800 dark:text-teal-300">{isRtl ? 'طلب تحليل (يرسل للمعمل تلقائيًا عند الحفظ)' : 'Lab request (sent to the lab automatically on save)'}</span>
+                  <span className="text-[10px] font-bold text-teal-600">{selectedLabTestIds.length} {isRtl ? 'محدد' : 'selected'}</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {labTests.filter((lt) => lt.isActive !== false).map((lt) => {
@@ -2858,9 +2860,9 @@ export function PrescriptionEditor({
                     ? 'bg-primary text-primary-foreground shadow-xs'
                     : 'bg-secondary hover:bg-secondary/80 text-muted-foreground'
                 }`}
-                title="عرض الورقة كاملة داخل الإطار"
+                title={(isRtl ? 'عرض الورقة كاملة داخل الإطار' : 'Fit the whole sheet in the frame')}
               >
-                عرض الصفحة كاملة
+                {isRtl ? 'عرض الصفحة كاملة' : 'Show full page'}
               </button>
 
               <button
@@ -2968,7 +2970,7 @@ export function PrescriptionEditor({
                     pageSize={pageSize}
                     showHeaderFooter={showHeaderFooter}
                     printBackground={printBackground}
-                  /> : <div className="flex min-h-[450px] items-center justify-center bg-white text-slate-500 text-sm" role="status">جارٍ تجهيز قالب الروشتة الحقيقي...</div>}
+                  /> : <div className="flex min-h-[450px] items-center justify-center bg-white text-slate-500 text-sm" role="status">{isRtl ? 'جارٍ تجهيز قالب الروشتة الحقيقي...' : 'Preparing the prescription template...'}</div>}
                 </div>
               </div>
             </div>
@@ -2983,11 +2985,11 @@ export function PrescriptionEditor({
                 </div>
                 <div>
                   <h4 className="font-black text-xs text-foreground flex items-center gap-1.5">
-                    <span>قوالب الروشتات الجاهزة بنقرة واحدة (Rx Protocols)</span>
-                    <Badge variant="secondary" className="text-[10px] bg-primary/10 text-primary border-primary/20">سريع ⚡</Badge>
+                    <span>{isRtl ? 'قوالب الروشتات الجاهزة بنقرة واحدة (Rx Protocols)' : 'One-click prescription templates (Rx Protocols)'}</span>
+                    <Badge variant="secondary" className="text-[10px] bg-primary/10 text-primary border-primary/20">{isRtl ? 'سريع ⚡' : 'Quick ⚡'}</Badge>
                   </h4>
                   <p className="text-[11px] text-muted-foreground">
-                    تعبئة أدوية وجرعات وإرشادات الحالات الطبية المتكررة بنقرة واحدة
+                    {isRtl ? 'تعبئة أدوية وجرعات وإرشادات الحالات الطبية المتكررة بنقرة واحدة' : 'Fill drugs, doses, and instructions for common cases in one click'}
                   </p>
                 </div>
               </div>
@@ -2998,10 +3000,10 @@ export function PrescriptionEditor({
                   variant="default"
                   onClick={handleOpenAddTemplate}
                   className="h-8 text-xs font-bold yalla-gradient-btn text-white hover:opacity-95 rounded-xl gap-1.5 shadow-2xs cursor-pointer"
-                  title="إضافة قالب روشتة جديد للعيادة"
+                  title={(isRtl ? 'إضافة قالب روشتة جديد للعيادة' : 'Add a new clinic prescription template')}
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>إضافة قالب</span>
+                  <span>{isRtl ? 'إضافة قالب' : 'Add template'}</span>
                 </Button>
 
                 <Button
@@ -3009,10 +3011,10 @@ export function PrescriptionEditor({
                   variant="outline"
                   onClick={handleOpenSaveDraftAsTemplate}
                   className="h-8 text-xs font-bold border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 rounded-xl gap-1 cursor-pointer"
-                  title="حفظ الأدوية والتشخيص الحالي كقالب جاهز للعيادة"
+                  title={(isRtl ? 'حفظ الأدوية والتشخيص الحالي كقالب جاهز للعيادة' : 'Save the current drugs and diagnosis as a clinic template')}
                 >
                   <BookmarkCheck className="w-3.5 h-3.5" />
-                  <span>حفظ كقالب</span>
+                  <span>{isRtl ? 'حفظ كقالب' : 'Save as template'}</span>
                 </Button>
 
                 <Button
@@ -3020,10 +3022,10 @@ export function PrescriptionEditor({
                   variant="ghost"
                   onClick={handleClearDraft}
                   className="h-8 text-xs font-bold text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 rounded-xl gap-1 cursor-pointer"
-                  title="مسح المسودة والبدء بروشتة فارغة"
+                  title={(isRtl ? 'مسح المسودة والبدء بروشتة فارغة' : 'Clear the draft and start a blank prescription')}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>مسح المسودة</span>
+                  <span>{isRtl ? 'مسح المسودة' : 'Clear draft'}</span>
                 </Button>
               </div>
             </div>
@@ -3039,7 +3041,7 @@ export function PrescriptionEditor({
                     type="button"
                     onClick={() => handleApplyProtocol(p)}
                     className="px-2.5 py-1.5 text-xs font-bold text-foreground hover:text-primary transition-colors cursor-pointer flex items-center gap-1.5 active:scale-95"
-                    title={`تطبيق بروتوكول: ${p.name}`}
+                    title={isRtl ? `تطبيق بروتوكول: ${p.name}` : `Apply template: ${p.name}`}
                   >
                     <span>{p.icon}</span>
                     <span className="truncate max-w-[120px] sm:max-w-[180px]">{p.name.split('(')[0].trim()}</span>
@@ -3055,8 +3057,8 @@ export function PrescriptionEditor({
                         handleOpenEditTemplate(p)
                       }}
                       className="p-1 rounded-md text-muted-foreground hover:text-amber-600 hover:bg-amber-500/15 transition-colors cursor-pointer"
-                      title={`تعديل قالب ${p.name}`}
-                      aria-label={`تعديل قالب ${p.name}`}
+                      title={isRtl ? `تعديل قالب ${p.name}` : `Edit template ${p.name}`}
+                      aria-label={isRtl ? `تعديل قالب ${p.name}` : `Edit template ${p.name}`}
                     >
                       <Pencil className="w-3 h-3" />
                     </button>
@@ -3068,8 +3070,8 @@ export function PrescriptionEditor({
                         handleDeleteTemplate(p)
                       }}
                       className="p-1 rounded-md text-muted-foreground hover:text-rose-500 hover:bg-rose-500/15 transition-colors cursor-pointer"
-                      title={`حذف قالب ${p.name}`}
-                      aria-label={`حذف قالب ${p.name}`}
+                      title={isRtl ? `حذف قالب ${p.name}` : `Delete template ${p.name}`}
+                      aria-label={isRtl ? `حذف قالب ${p.name}` : `Delete template ${p.name}`}
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -3086,7 +3088,7 @@ export function PrescriptionEditor({
                     type="button"
                     onClick={() => handleApplyProtocol(cp)}
                     className="px-2.5 py-1.5 hover:bg-amber-500/20 transition-colors cursor-pointer flex items-center gap-1.5 active:scale-95"
-                    title={`تطبيق بروتوكول: ${cp.name}`}
+                    title={isRtl ? `تطبيق بروتوكول: ${cp.name}` : `Apply template: ${cp.name}`}
                   >
                     <Star className="w-3 h-3 fill-amber-400 text-amber-500 shrink-0" />
                     <span className="truncate max-w-[120px] sm:max-w-[180px]">{cp.name}</span>
@@ -3102,8 +3104,8 @@ export function PrescriptionEditor({
                         handleOpenEditTemplate(cp)
                       }}
                       className="p-1 rounded-md text-muted-foreground hover:text-amber-600 hover:bg-amber-500/20 transition-colors cursor-pointer"
-                      title={`تعديل قالب ${cp.name}`}
-                      aria-label={`تعديل قالب ${cp.name}`}
+                      title={isRtl ? `تعديل قالب ${cp.name}` : `Edit template ${cp.name}`}
+                      aria-label={isRtl ? `تعديل قالب ${cp.name}` : `Edit template ${cp.name}`}
                     >
                       <Pencil className="w-3 h-3" />
                     </button>
@@ -3115,8 +3117,8 @@ export function PrescriptionEditor({
                         handleDeleteTemplate(cp)
                       }}
                       className="p-1 rounded-md text-muted-foreground hover:text-rose-500 hover:bg-rose-500/20 transition-colors cursor-pointer"
-                      title={`حذف قالب ${cp.name}`}
-                      aria-label={`حذف قالب ${cp.name}`}
+                      title={isRtl ? `حذف قالب ${cp.name}` : `Delete template ${cp.name}`}
+                      aria-label={isRtl ? `حذف قالب ${cp.name}` : `Delete template ${cp.name}`}
                     >
                       <Trash2 className="w-3 h-3" />
                     </button>
@@ -3126,7 +3128,7 @@ export function PrescriptionEditor({
 
               {visibleBuiltinProtocols.length === 0 && customProtocols.length === 0 && (
                 <div className="py-2 px-3 text-xs text-muted-foreground rounded-xl bg-muted/30 border border-dashed border-border w-full text-center">
-                  لا توجد قوالب روشتات حالياً. اضغط على «إضافة قالب» لإنشاء أول قالب خاص بالعيادة!
+                  {isRtl ? 'لا توجد قوالب روشتات حالياً. اضغط على «إضافة قالب» لإنشاء أول قالب خاص بالعيادة!' : 'No prescription templates yet. Click "Add template" to create your first one!'}
                 </div>
               )}
             </div>
@@ -3141,11 +3143,11 @@ export function PrescriptionEditor({
                 </div>
                 <div>
                   <h4 className="font-black text-xs text-foreground flex items-center gap-1.5">
-                    <span>العلامات الحيوية (Vital Signs)</span>
-                    <Badge variant="secondary" className="text-[10px] bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20">فحص سريري</Badge>
+                    <span>{isRtl ? 'العلامات الحيوية (Vital Signs)' : 'Vital Signs'}</span>
+                    <Badge variant="secondary" className="text-[10px] bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20">{isRtl ? 'فحص سريري' : 'Clinical exam'}</Badge>
                   </h4>
                   <p className="text-[11px] text-muted-foreground">
-                    ضغط الدم، النبض، الحرارة، السكر العشوائي، والوزن
+                    {isRtl ? 'ضغط الدم، النبض، الحرارة، السكر العشوائي، والوزن' : 'Blood pressure, pulse, temperature, random sugar, and weight'}
                   </p>
                 </div>
               </div>
@@ -3158,10 +3160,10 @@ export function PrescriptionEditor({
                   onClick={handleSaveVitalsOnly}
                   disabled={isSavingVitals}
                   className="h-7 text-[11px] font-bold border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 rounded-xl gap-1 cursor-pointer"
-                  title="حفظ وتحديث العلامات الحيوية للكشف"
+                  title={(isRtl ? 'حفظ وتحديث العلامات الحيوية للكشف' : 'Save vital signs for this consultation')}
                 >
                   <Save className="w-3 h-3" />
-                  <span>{isSavingVitals ? 'جاري الحفظ...' : 'حفظ القياسات'}</span>
+                  <span>{isSavingVitals ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : (isRtl ? 'حفظ القياسات' : 'Save vitals')}</span>
                 </Button>
               </div>
             </div>
@@ -3171,7 +3173,7 @@ export function PrescriptionEditor({
               {/* BP Systolic */}
               <div className="space-y-1">
                 <label className="text-[10.5px] font-bold text-muted-foreground flex items-center justify-between">
-                  <span>ضغط انقباضي (SYS)</span>
+                  <span>{isRtl ? 'ضغط انقباضي (SYS)' : 'Systolic (SYS)'}</span>
                   <span className="text-[9.5px] text-slate-400">mmHg</span>
                 </label>
                 <Input
@@ -3186,7 +3188,7 @@ export function PrescriptionEditor({
               {/* BP Diastolic */}
               <div className="space-y-1">
                 <label className="text-[10.5px] font-bold text-muted-foreground flex items-center justify-between">
-                  <span>ضغط انبساطي (DIA)</span>
+                  <span>{isRtl ? 'ضغط انبساطي (DIA)' : 'Diastolic (DIA)'}</span>
                   <span className="text-[9.5px] text-slate-400">mmHg</span>
                 </label>
                 <Input
@@ -3201,7 +3203,7 @@ export function PrescriptionEditor({
               {/* Heart Rate / Pulse */}
               <div className="space-y-1">
                 <label className="text-[10.5px] font-bold text-muted-foreground flex items-center justify-between">
-                  <span>نبض القلب (HR)</span>
+                  <span>{isRtl ? 'نبض القلب (HR)' : 'Heart rate (HR)'}</span>
                   <span className="text-[9.5px] text-slate-400">bpm</span>
                 </label>
                 <Input
@@ -3216,7 +3218,7 @@ export function PrescriptionEditor({
               {/* Temperature */}
               <div className="space-y-1">
                 <label className="text-[10.5px] font-bold text-muted-foreground flex items-center justify-between">
-                  <span>حرارة الجسم (Temp)</span>
+                  <span>{isRtl ? 'حرارة الجسم (Temp)' : 'Temperature'}</span>
                   <span className="text-[9.5px] text-slate-400">°C</span>
                 </label>
                 <Input
@@ -3232,7 +3234,7 @@ export function PrescriptionEditor({
               {/* Glucose Level */}
               <div className="space-y-1">
                 <label className="text-[10.5px] font-bold text-muted-foreground flex items-center justify-between">
-                  <span>السكر العشوائي</span>
+                  <span>{isRtl ? 'السكر العشوائي' : 'Random blood sugar'}</span>
                   <span className="text-[9.5px] text-slate-400">mg/dL</span>
                 </label>
                 <Input
@@ -3247,7 +3249,7 @@ export function PrescriptionEditor({
               {/* Weight */}
               <div className="space-y-1">
                 <label className="text-[10.5px] font-bold text-muted-foreground flex items-center justify-between">
-                  <span>الوزن (Weight)</span>
+                  <span>{isRtl ? 'الوزن (Weight)' : 'Weight'}</span>
                   <span className="text-[9.5px] text-slate-400">kg</span>
                 </label>
                 <Input
@@ -3264,7 +3266,7 @@ export function PrescriptionEditor({
             {/* Quick Summary Strip if any vital is entered */}
             {(vitalsBpSys || vitalsBpDia || vitalsPulse || vitalsTemp || vitalsGlucose || vitalsWeight) && (
               <div className="pt-2 border-t border-border/70 flex flex-wrap items-center gap-1.5 text-[11px]">
-                <span className="text-[10px] font-bold text-muted-foreground">القياسات المسجلة:</span>
+                <span className="text-[10px] font-bold text-muted-foreground">{isRtl ? 'القياسات المسجلة:' : 'Recorded vitals:'}</span>
                 {(vitalsBpSys || vitalsBpDia) && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20 font-bold font-mono">
                     BP {vitalsBpSys || '--'}/{vitalsBpDia || '--'}

@@ -178,12 +178,12 @@ export default function AdminLayout({
           return
         }
         if (!res.ok || !data.authenticated || !data.firebaseCustomToken) {
-          throw new Error(data.error || 'تعذر استعادة جلسة Firebase')
+          throw new Error(data.error || (isRtl ? 'تعذر استعادة جلسة Firebase' : 'Unable to restore your session'))
         }
         // Session now supplies a server-verified, explicitly whitelisted clinic
         // profile. Avoid repeating the same tenant lookup in another API call.
         if (!data.clinic || !data.clinic.id) {
-          throw new Error('تعذر تحميل بيانات العيادة من الجلسة')
+          throw new Error((isRtl ? 'تعذر تحميل بيانات العيادة من الجلسة' : 'Unable to load clinic data from your session'))
         }
         await signInWithCustomToken(auth, data.firebaseCustomToken)
         if (!active) return
@@ -199,7 +199,7 @@ export default function AdminLayout({
         }
         if (active) { setClinic(data.clinic); setIsAuthenticated(true) }
       } catch (error) {
-        if (active) setAuthError(error instanceof Error ? error.message : 'تعذر الاتصال بالخادم')
+        if (active) setAuthError(error instanceof Error ? error.message : (isRtl ? 'تعذر الاتصال بالخادم' : 'Unable to reach the server'))
       } finally {
         if (active) { setLoading(false); setSessionVerified(true) }
       }
@@ -284,7 +284,7 @@ export default function AdminLayout({
     },
     {
       id: 'patients',
-      name: t('nav_patients', 'سجل المرضى'),
+      name: t('nav_patients', (isRtl ? 'سجل المرضى' : 'Patient Records')),
       href: `/clinic/${slug}/admin/patients`,
       icon: Users
     },
@@ -314,13 +314,13 @@ export default function AdminLayout({
     },
     {
       id: 'accounts',
-      name: t('nav_accounts', 'الحسابات'),
+      name: t('nav_accounts', (isRtl ? 'الحسابات' : 'Accounts')),
       href: `/clinic/${slug}/admin/accounts`,
       icon: Receipt
     },
     {
       id: 'finance',
-      name: t('nav_finance', 'التقارير المالية'),
+      name: t('nav_finance', (isRtl ? 'التقارير المالية' : 'Financial Reports')),
       href: `/clinic/${slug}/admin/finance`,
       icon: DollarSign
     },
@@ -350,7 +350,7 @@ export default function AdminLayout({
       isAction: true,
       onClick: () => setShowUpgradeModal(true)
     }] : []),
-    ...(role === 'doctor' && waPolicy.sectionVisible ? [{ id:'whatsapp', name:'رسائل واتساب', href:`/clinic/${slug}/admin/whatsapp`, icon:Settings }] : []),
+    ...(role === 'doctor' && waPolicy.sectionVisible ? [{ id:'whatsapp', name:(isRtl ? 'رسائل واتساب' : 'WhatsApp Messages'), href:`/clinic/${slug}/admin/whatsapp`, icon:Settings }] : []),
     {
       id: 'settings',
       name: t('nav_settings', 'الإعدادات'),
@@ -440,9 +440,9 @@ export default function AdminLayout({
   // Quick bottom nav shortcuts for mobile
   const bottomNavItems = subscriptionSuspended
     ? [
-        { id: 'patients', name: 'سجل المرضى', href: `/clinic/${slug}/admin/patients`, icon: Users },
-        { id: 'accounts', name: 'الحسابات', href: `/clinic/${slug}/admin/accounts`, icon: Receipt },
-        { id: 'finance', name: 'التقارير المالية', href: `/clinic/${slug}/admin/finance`, icon: DollarSign }
+        { id: 'patients', name: (isRtl ? 'سجل المرضى' : 'Patient Records'), href: `/clinic/${slug}/admin/patients`, icon: Users },
+        { id: 'accounts', name: (isRtl ? 'الحسابات' : 'Accounts'), href: `/clinic/${slug}/admin/accounts`, icon: Receipt },
+        { id: 'finance', name: (isRtl ? 'التقارير المالية' : 'Financial Reports'), href: `/clinic/${slug}/admin/finance`, icon: DollarSign }
       ]
     : [
     { id: 'dashboard', name: t('nav_queue', 'الاستقبال'), href: `/clinic/${slug}/admin`, icon: Calendar },
@@ -459,7 +459,7 @@ export default function AdminLayout({
       ? [{ id: 'prescriptions', name: t('nav_prescriptions', 'الروشتات'), href: `/clinic/${slug}/admin/prescriptions`, icon: FileText }]
       : []),
     ...(isFinanceEnabled && (role === 'doctor' || assistantPermissions.includes('accounts') || assistantPermissions.includes('finance'))
-      ? [{ id: 'accounts', name: t('nav_accounts', 'الحسابات'), href: `/clinic/${slug}/admin/accounts`, icon: Receipt }]
+      ? [{ id: 'accounts', name: t('nav_accounts', (isRtl ? 'الحسابات' : 'Accounts')), href: `/clinic/${slug}/admin/accounts`, icon: Receipt }]
       : []),
     { id: 'more', name: t('actions', 'المزيد'), icon: Menu, isAction: true },
   ]
@@ -473,7 +473,7 @@ export default function AdminLayout({
   if (authError) {
     return <div role="alert" className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center">
       <p>{authError}</p>
-      <button className="rounded-xl bg-primary text-primary-foreground px-6 py-3" onClick={() => window.location.reload()}>إعادة المحاولة</button>
+      <button className="rounded-xl bg-primary text-primary-foreground px-6 py-3" onClick={() => window.location.reload()}>{isRtl ? 'إعادة المحاولة' : 'Retry'}</button>
     </div>
   }
   if (loading || !sessionVerified || !isAuthenticated) {
@@ -506,12 +506,12 @@ export default function AdminLayout({
               </Avatar>
               <div className="overflow-hidden flex-1 text-start">
                 <h3 className="font-bold text-xs text-foreground truncate">
-                  {clinic?.doctorName ? `د. ${clinic.doctorName}` : (clinic?.clinicName || 'العيادة الطبية')}
+                  {clinic?.doctorName ? `${isRtl ? 'د.' : 'Dr.'} ${clinic.doctorName}` : (clinic?.clinicName || 'العيادة الطبية')}
                 </h3>
                 <div className="flex items-center gap-1.5 mt-0.5">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
                   <span className="text-[10px] text-muted-foreground font-medium truncate">
-                    {role === 'assistant' ? t('assistant', 'مساعد العيادة') : t('certified_doctor', 'طبيب معتمد')}
+                    {role === 'assistant' ? t('assistant', (isRtl ? 'مساعد العيادة' : 'Clinic assistant')) : t('certified_doctor', 'طبيب معتمد')}
                   </span>
                 </div>
               </div>
@@ -529,7 +529,7 @@ export default function AdminLayout({
                   {t('upgrade_account', 'ترقية الحساب / الباقات')}
                 </span>
                 <span className="text-[10px] bg-primary/20 text-primary px-1.5 py-0.5 rounded font-mono font-bold">
-                  {clinic?.packageName || 'الأساسية'}
+                  {clinic?.packageName || (isRtl ? 'الأساسية' : 'Basic')}
                 </span>
               </button>
             )}
@@ -656,10 +656,10 @@ export default function AdminLayout({
                 </Avatar>
                 <div className="overflow-hidden flex-1 text-start">
                   <h3 className="font-bold text-xs text-foreground truncate">
-                    {clinic?.doctorName ? `د. ${clinic.doctorName}` : (clinic?.clinicName || 'العيادة الطبية')}
+                    {clinic?.doctorName ? `${isRtl ? 'د.' : 'Dr.'} ${clinic.doctorName}` : (clinic?.clinicName || 'العيادة الطبية')}
                   </h3>
                   <span className="text-[10px] text-muted-foreground font-medium block truncate">
-                    {role === 'assistant' ? t('assistant', 'مساعد العيادة') : t('certified_doctor', 'طبيب معتمد')}
+                    {role === 'assistant' ? t('assistant', (isRtl ? 'مساعد العيادة' : 'Clinic assistant')) : t('certified_doctor', 'طبيب معتمد')}
                   </span>
                 </div>
               </div>
@@ -806,7 +806,7 @@ export default function AdminLayout({
               clinicId={clinic?.id}
               slug={slug}
               recipientTarget={clinic?.id || slug}
-              recipientLabel={role === 'assistant' ? 'مساعد العيادة' : 'إدارة العيادة'}
+              recipientLabel={role === 'assistant' ? (isRtl ? 'مساعد العيادة' : 'Clinic assistant') : (isRtl ? 'إدارة العيادة' : 'Clinic management')}
               recipientType="staff"
               branchId={selectedBranchId !== 'all' ? selectedBranchId : undefined}
             />
@@ -821,7 +821,7 @@ export default function AdminLayout({
               </Avatar>
               <div className="hidden xl:block text-start">
                 <p className="text-xs font-bold text-foreground leading-tight">
-                  {clinic?.doctorName ? `د. ${clinic.doctorName}` : 'الطبيب المسجل'}
+                  {clinic?.doctorName ? `${isRtl ? 'د.' : 'Dr.'} ${clinic.doctorName}` : 'الطبيب المسجل'}
                 </p>
                 <p className="text-[10px] text-muted-foreground font-mono">/clinic/{slug}</p>
               </div>
@@ -838,14 +838,14 @@ export default function AdminLayout({
             return (
               <div className="bg-rose-500 text-white p-2.5 text-center text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs shrink-0">
                 <Bell className="w-4 h-4 animate-bounce shrink-0" />
-                <span>تنبيه هام: اشتراك العيادة الخاص بك سينتهي خلال {days} أيام. يرجى تجديد الاشتراك.</span>
+                <span>{isRtl ? `تنبيه هام: اشتراك العيادة الخاص بك سينتهي خلال ${days} أيام. يرجى تجديد الاشتراك.` : `Important: your clinic subscription expires in ${days} days. Please renew.`}</span>
               </div>
             );
           }
           return (
             <div className="bg-red-600 text-white p-2.5 text-center text-xs sm:text-sm font-bold flex items-center justify-center gap-2 shadow-xs shrink-0">
               <Bell className="w-4 h-4" />
-              تنبيه: لقد انتهى اشتراك العيادة! قد تتوقف بعض الخدمات، يرجى التجديد فوراً.
+              {isRtl ? 'تنبيه: لقد انتهى اشتراك العيادة! قد تتوقف بعض الخدمات، يرجى التجديد فوراً.' : 'Alert: the clinic subscription has expired! Some services may stop; please renew now.'}
             </div>
           );
         })()}
@@ -855,15 +855,16 @@ export default function AdminLayout({
           {subscriptionSuspended && !isHistoricalRoute ? (
             <div className="max-w-xl mx-auto mt-12 p-8 rounded-3xl bg-card border border-amber-300 shadow-lg space-y-5 text-center" role="alert">
               <div className="text-4xl">🔒</div>
-              <h2 className="text-2xl font-black text-foreground">الاشتراك منتهي أو العيادة موقوفة</h2>
+              <h2 className="text-2xl font-black text-foreground">{isRtl ? 'الاشتراك منتهي أو العيادة موقوفة' : 'Subscription expired or clinic suspended'}</h2>
               <p className="text-sm leading-7 text-muted-foreground">
-                تم إيقاف العمليات الجديدة مؤقتًا. يمكنك مراجعة الحسابات والتقارير المالية وسجل المرضى السابق فقط،
-                دون تعديل أو إنشاء بيانات جديدة حتى إعادة التفعيل بواسطة مالك المنصة.
+                {isRtl
+                  ? 'تم إيقاف العمليات الجديدة مؤقتًا. يمكنك مراجعة الحسابات والتقارير المالية وسجل المرضى السابق فقط، دون تعديل أو إنشاء بيانات جديدة حتى إعادة التفعيل بواسطة مالك المنصة.'
+                  : 'New operations are paused. You can only review accounts, financial reports, and past patient records, without editing or creating data, until the platform owner reactivates the clinic.'}
               </p>
               <div className="flex flex-wrap justify-center gap-3">
-                <Link href={`/clinic/${slug}/admin/accounts`} className="px-4 py-2 rounded-xl bg-primary text-primary-foreground font-bold text-sm">الحسابات</Link>
-                <Link href={`/clinic/${slug}/admin/finance`} className="px-4 py-2 rounded-xl border border-border font-bold text-sm">التقارير المالية</Link>
-                <Link href={`/clinic/${slug}/admin/patients`} className="px-4 py-2 rounded-xl border border-border font-bold text-sm">سجل المرضى</Link>
+                <Link href={`/clinic/${slug}/admin/accounts`} className="px-4 py-2 rounded-xl bg-primary text-primary-foreground font-bold text-sm">{isRtl ? 'الحسابات' : 'Accounts'}</Link>
+                <Link href={`/clinic/${slug}/admin/finance`} className="px-4 py-2 rounded-xl border border-border font-bold text-sm">{isRtl ? 'التقارير المالية' : 'Financial Reports'}</Link>
+                <Link href={`/clinic/${slug}/admin/patients`} className="px-4 py-2 rounded-xl border border-border font-bold text-sm">{isRtl ? 'سجل المرضى' : 'Patient Records'}</Link>
               </div>
             </div>
           ) : role === 'assistant' && pathname.includes('/admin/doctor') ? (
@@ -871,15 +872,15 @@ export default function AdminLayout({
               <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto">
                 <Stethoscope className="w-6 h-6" />
               </div>
-              <h2 className="text-xl font-black text-foreground">مساحة عمل الطبيب محمية</h2>
+              <h2 className="text-xl font-black text-foreground">{isRtl ? 'مساحة عمل الطبيب محمية' : 'The doctor\'s workspace is protected'}</h2>
               <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
-                هذا القسم مخصص لحساب الطبيب فقط. يمكنك متابعة تنظيم الطابور والاستقبال من لوحة الاستقبال.
+                {isRtl ? 'هذا القسم مخصص لحساب الطبيب فقط. يمكنك متابعة تنظيم الطابور والاستقبال من لوحة الاستقبال.' : 'This section is for the doctor account only. You can manage the queue and reception from the reception dashboard.'}
               </p>
               <Link
                 href={`/clinic/${slug}/admin`}
                 className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold text-sm shadow-sm hover:opacity-90 transition-opacity"
               >
-                العودة إلى لوحة الاستقبال
+                {isRtl ? 'العودة إلى لوحة الاستقبال' : 'Back to reception dashboard'}
               </Link>
             </div>
           ) : currentLockedFeature ? (
@@ -892,7 +893,7 @@ export default function AdminLayout({
             <div data-clinic-readonly={subscriptionSuspended ? 'true' : 'false'}>
               {subscriptionSuspended && (
                 <div className="sticky top-0 z-10 border-b border-amber-300 bg-amber-50 px-4 py-3 text-center text-xs font-bold text-amber-900">
-                  الاشتراك منتهي — عرض السجلات السابقة فقط، لا يُسمح بأي تعديل أو إضافة
+                  {isRtl ? 'الاشتراك منتهي — عرض السجلات السابقة فقط، لا يُسمح بأي تعديل أو إضافة' : 'Subscription expired — view past records only; no edits or additions allowed'}
                 </div>
               )}
               <ClinicProfileProvider clinic={clinic}>

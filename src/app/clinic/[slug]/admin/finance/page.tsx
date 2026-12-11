@@ -37,6 +37,8 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
   const resolvedParams = use(params)
   const slug = resolvedParams.slug
   const { t, tDynamic, language, dir, isRtl } = useLanguage()
+  const numLocale = isRtl ? 'ar-EG' : 'en-US'
+  const currency = isRtl ? 'ج.م' : 'EGP'
   const isReadOnly = useClinicReadOnly()
 
   const [clinic, setClinic] = useState<any>(null)
@@ -175,9 +177,9 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
         } else {
           const totalColl = s.totalCollected || s.collected || 1
           const defaultPayments = [
-            { name: 'كاش بالعيادة', pct: Math.round(((s.cash || 0) / totalColl) * 100), color: 'bg-emerald-500', amount: s.cash || 0 },
-            { name: 'إنستاباي (InstaPay)', pct: Math.round(((s.instapay || 0) / totalColl) * 100), color: 'bg-purple-600', amount: s.instapay || 0 },
-            { name: 'محافظ إلكترونية', pct: Math.round(((s.wallet || 0) / totalColl) * 100), color: 'bg-amber-500', amount: s.wallet || 0 },
+            { name: isRtl ? 'كاش بالعيادة' : 'Cash at clinic', pct: Math.round(((s.cash || 0) / totalColl) * 100), color: 'bg-emerald-500', amount: s.cash || 0 },
+            { name: isRtl ? 'إنستاباي (InstaPay)' : 'InstaPay', pct: Math.round(((s.instapay || 0) / totalColl) * 100), color: 'bg-purple-600', amount: s.instapay || 0 },
+            { name: isRtl ? 'محافظ إلكترونية' : 'E-wallets', pct: Math.round(((s.wallet || 0) / totalColl) * 100), color: 'bg-amber-500', amount: s.wallet || 0 },
           ].filter((p) => p.amount > 0)
           setPaymentsData(defaultPayments)
         }
@@ -187,20 +189,20 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
         setReport(Array.isArray(apiData.appointments) ? apiData.appointments : [])
         setLoadError(null)
       } else {
-        setLoadError(apiData?.error || 'تعذر تحميل التقرير المالي الموحد')
+        setLoadError(apiData?.error || (isRtl ? 'تعذر تحميل التقرير المالي الموحد' : 'Unable to load the unified financial report'))
       }
     } catch (apiErr: any) {
       if (apiErr?.name === 'AbortError') return
       console.error('Finance server API error:', apiErr)
       if (seq === reqSeqRef.current) {
-        setLoadError('تعذر الاتصال بخدمة التقارير المالية')
+        setLoadError((isRtl ? 'تعذر الاتصال بخدمة التقارير المالية' : 'Unable to reach the financial reports service'))
       }
     } finally {
       if (seq === reqSeqRef.current) {
         setIsLoading(false)
       }
     }
-  }, [slug, fromDate, toDate, selectedBranchId])
+  }, [slug, fromDate, toDate, selectedBranchId, isRtl])
 
   const latestGenerateRef = useRef(generateReport)
   useEffect(() => {
@@ -261,7 +263,9 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
     const rawList = chartViewMode === 'weekly' ? weeklyData : timelineData
     if (!rawList || rawList.length === 0) {
       if (chartViewMode === 'weekly') {
-        const arDays = ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة']
+        const arDays = isRtl
+          ? ['السبت', 'الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة']
+          : ['Sat', 'Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri']
         return arDays.map((d, i) => ({
           key: `empty-${i}`,
           day: d,
@@ -277,12 +281,12 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
       ...item,
       val: chartMetric === 'collected' ? (item.collected || 0) : (item.revenue || 0)
     }))
-  }, [chartViewMode, chartMetric, weeklyData, timelineData])
+  }, [chartViewMode, chartMetric, weeklyData, timelineData, isRtl])
 
   // Chart Statistics (Peak Day, Average, Total with clarified basis)
   const chartStats = useMemo(() => {
     if (!activeChartData || activeChartData.length === 0) {
-      return { peakDay: null, average: 0, total: 0, avgLabel: 'متوسط يومي' }
+      return { peakDay: null, average: 0, total: 0, avgLabel: (isRtl ? 'متوسط يومي' : 'Daily average') }
     }
     let total = 0
     let peak = activeChartData[0]
@@ -294,9 +298,9 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
     })
     const divisor = chartViewMode === 'weekly' ? 7 : Math.max(activeChartData.length, 1)
     const avg = Math.round(total / divisor)
-    const avgLabel = chartViewMode === 'weekly' ? 'متوسط يومي أسبوعي' : `متوسط يومي (${divisor} يوم)`
+    const avgLabel = chartViewMode === 'weekly' ? 'متوسط يومي أسبوعي' : (isRtl ? `متوسط يومي (${divisor} يوم)` : `Daily average (${divisor} days)`)
     return { peakDay: (peak?.val || 0) > 0 ? peak : null, average: avg, total, avgLabel }
-  }, [activeChartData, chartViewMode])
+  }, [activeChartData, chartViewMode, isRtl])
 
   // Authoritative multi-branch breakdown from UnifiedFinancialReport
   const branchBreakdown = useMemo(() => {
@@ -386,7 +390,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
 
     const html = generateFinancialReportHtml(printData)
     printHtmlViaIframe(html, 'a4')
-    toast.success('تم فتح نافذة طباعة التقرير المالي الشامل (A4)')
+    toast.success((isRtl ? 'تم فتح نافذة طباعة التقرير المالي الشامل (A4)' : 'Opened print window for the full financial report (A4)'))
   }
 
   // Multi-Sheet Excel Export Handler
@@ -395,7 +399,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
     const purchasesList = unifiedReport?.details.purchases || []
     const labOrdersList = unifiedReport?.details.labOrders || []
     if (report.length === 0 && expensesList.length === 0 && purchasesList.length === 0 && labOrdersList.length === 0) {
-      return toast.info('لا توجد بيانات مالية لتصديرها')
+      return toast.info((isRtl ? 'لا توجد بيانات مالية لتصديرها' : 'No financial data to export'))
     }
     const selectedBranchObj = branches.find((b) => b.id === selectedBranchId)
     const branchLabel = selectedBranchId === 'all' ? 'جميع الفروع' : (selectedBranchObj?.name || 'الفرع الرئيسي')
@@ -429,7 +433,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
         netProfit: unifiedReport?.summary.netCashFlow ?? erpSummary?.netCashFlow ?? 0,
       }
     })
-    toast.success('تم تصدير ملف الإكسيل المالي متعدد الأوراق بنجاح')
+    toast.success((isRtl ? 'تم تصدير ملف الإكسيل المالي متعدد الأوراق بنجاح' : 'Multi-sheet financial Excel file exported'))
   }
 
   return (
@@ -563,7 +567,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
             onClick={() => generateReport()}
             className="px-3.5 py-1.5 bg-destructive text-white rounded-lg text-xs font-bold hover:bg-destructive/90 transition-all cursor-pointer shrink-0"
           >
-            إعادة المحاولة
+            {isRtl ? 'إعادة المحاولة' : 'Retry'}
           </button>
         </div>
       )}
@@ -571,12 +575,12 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
       {/* 2.4 Financial Section Tabs */}
       <div className="flex flex-wrap items-center gap-2">
         {[
-          { id: 'overview', label: 'الملخص المالي' },
-          { id: 'revenues', label: 'الإيرادات والتحصيلات' },
-          { id: 'expenses', label: 'المصروفات' },
-          { id: 'purchases', label: 'المشتريات والمخزون' },
-          { id: 'lab', label: 'مالية المعمل' },
-          { id: 'details', label: 'التقارير التفصيلية' },
+          { id: 'overview', label: (isRtl ? 'الملخص المالي' : 'Financial summary') },
+          { id: 'revenues', label: (isRtl ? 'الإيرادات والتحصيلات' : 'Revenue & collections') },
+          { id: 'expenses', label: (isRtl ? 'المصروفات' : 'Expenses') },
+          { id: 'purchases', label: (isRtl ? 'المشتريات والمخزون' : 'Purchases & inventory') },
+          { id: 'lab', label: (isRtl ? 'مالية المعمل' : 'Lab finance') },
+          { id: 'details', label: (isRtl ? 'التقارير التفصيلية' : 'Detailed reports') },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -608,30 +612,30 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
       {activeFinanceTab === 'revenues' && (
         <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-black text-foreground">سجل الإيرادات والتحصيلات خلال الفترة ({report.length} حجز)</h3>
+            <h3 className="text-sm font-black text-foreground">{isRtl ? `سجل الإيرادات والتحصيلات خلال الفترة (${report.length} حجز)` : `Revenue & collections in this period (${report.length} bookings)`}</h3>
             <div className="flex flex-wrap gap-2 text-xs font-bold">
               <span className="px-3 py-1 rounded-lg bg-emerald-50 text-emerald-700">
-                محصل العيادة: {(unifiedReport?.summary.clinicCollected ?? totals.collected).toLocaleString('ar-EG')} ج.م
+                {isRtl ? 'محصل العيادة:' : 'Clinic collected:'} {(unifiedReport?.summary.clinicCollected ?? totals.collected).toLocaleString(numLocale)} {currency}
               </span>
               <span className="px-3 py-1 rounded-lg bg-rose-50 text-rose-700">
-                متبقي العيادة: {(unifiedReport?.summary.clinicDue ?? totals.due).toLocaleString('ar-EG')} ج.م
+                {isRtl ? 'متبقي العيادة:' : 'Clinic outstanding:'} {(unifiedReport?.summary.clinicDue ?? totals.due).toLocaleString(numLocale)} {currency}
               </span>
             </div>
           </div>
           {report.length === 0 ? (
-            <p className="text-xs text-muted-foreground">لا توجد معاملات حجز مسجلة في هذه الفترة.</p>
+            <p className="text-xs text-muted-foreground">{isRtl ? 'لا توجد معاملات حجز مسجلة في هذه الفترة.' : 'No booking transactions in this period.'}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-right">
                 <thead className="bg-secondary/60 text-muted-foreground">
                   <tr>
-                    <th className="p-2.5">التاريخ</th>
-                    <th className="p-2.5">المريض</th>
-                    <th className="p-2.5">الخدمة</th>
-                    <th className="p-2.5">الصافي</th>
-                    <th className="p-2.5">المدفوع</th>
-                    <th className="p-2.5">المتبقي</th>
-                    <th className="p-2.5">الحالة</th>
+                    <th className="p-2.5">{isRtl ? 'التاريخ' : 'Date'}</th>
+                    <th className="p-2.5">{isRtl ? 'المريض' : 'Patient'}</th>
+                    <th className="p-2.5">{isRtl ? 'الخدمة' : 'Service'}</th>
+                    <th className="p-2.5">{isRtl ? 'الصافي' : 'Net'}</th>
+                    <th className="p-2.5">{isRtl ? 'المدفوع' : 'Paid'}</th>
+                    <th className="p-2.5">{isRtl ? 'المتبقي' : 'Outstanding'}</th>
+                    <th className="p-2.5">{isRtl ? 'الحالة' : 'Status'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -640,22 +644,22 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                     return (
                       <tr key={a.id}>
                         <td className="p-2.5 font-mono" dir="ltr">{a.date || '—'}</td>
-                        <td className="p-2.5 font-bold">{a.patientName || 'مريض'}</td>
-                        <td className="p-2.5">{a.serviceName || 'كشف'}</td>
-                        <td className="p-2.5 font-mono font-bold">{fin.netPrice.toLocaleString('ar-EG')} ج.م</td>
-                        <td className="p-2.5 font-mono text-emerald-600 font-bold">{fin.paidAmt.toLocaleString('ar-EG')} ج.م</td>
-                        <td className="p-2.5 font-mono text-amber-600 font-bold">{fin.dueAmt.toLocaleString('ar-EG')} ج.م</td>
+                        <td className="p-2.5 font-bold">{a.patientName || (isRtl ? 'مريض' : 'Patient')}</td>
+                        <td className="p-2.5">{tDynamic(a.serviceName) || (isRtl ? 'كشف' : 'Consultation')}</td>
+                        <td className="p-2.5 font-mono font-bold">{fin.netPrice.toLocaleString(numLocale)} {currency}</td>
+                        <td className="p-2.5 font-mono text-emerald-600 font-bold">{fin.paidAmt.toLocaleString(numLocale)} {currency}</td>
+                        <td className="p-2.5 font-mono text-amber-600 font-bold">{fin.dueAmt.toLocaleString(numLocale)} {currency}</td>
                         <td className="p-2.5">
                           <Badge variant={fin.effectivePaymentStatus === 'refunded' ? 'destructive' : 'outline'}>
                             {fin.effectivePaymentStatus === 'paid'
-                              ? 'مدفوع'
+                              ? (isRtl ? 'مدفوع' : 'Paid')
                               : fin.effectivePaymentStatus === 'partial'
-                              ? 'جزئي'
+                              ? (isRtl ? 'جزئي' : 'Partial')
                               : fin.effectivePaymentStatus === 'refunded'
-                              ? 'مسترد'
+                              ? (isRtl ? 'مسترد' : 'Refunded')
                               : fin.effectivePaymentStatus === 'pending_verification'
-                              ? 'بانتظار التأكيد'
-                              : 'غير محصل'}
+                              ? (isRtl ? 'بانتظار التأكيد' : 'Pending confirmation')
+                              : (isRtl ? 'غير محصل' : 'Not collected')}
                           </Badge>
                         </td>
                       </tr>
@@ -671,35 +675,35 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
       {activeFinanceTab === 'purchases' && unifiedReport && (
         <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-black text-foreground">المشتريات والمخزون خلال الفترة</h3>
+            <h3 className="text-sm font-black text-foreground">{isRtl ? 'المشتريات والمخزون خلال الفترة' : 'Purchases & inventory in this period'}</h3>
             <div className="flex flex-wrap gap-2 text-xs font-bold">
               <span className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">
-                قيمة المشتريات: {unifiedReport.summary.totalPurchasesValue.toLocaleString('ar-EG')} ج.م
+                {isRtl ? 'قيمة المشتريات:' : 'Purchases value:'} {unifiedReport.summary.totalPurchasesValue.toLocaleString(numLocale)} {currency}
               </span>
               <span className="px-3 py-1 rounded-lg bg-emerald-50 text-emerald-700">
-                المدفوع للموردين: {unifiedReport.summary.paidToSuppliersTotal.toLocaleString('ar-EG')} ج.م
+                {isRtl ? 'المدفوع للموردين:' : 'Paid to suppliers:'} {unifiedReport.summary.paidToSuppliersTotal.toLocaleString(numLocale)} {currency}
               </span>
               <span className="px-3 py-1 rounded-lg bg-amber-50 text-amber-700">
-                متبقي للموردين: {unifiedReport.summary.supplierPayablesDue.toLocaleString('ar-EG')} ج.م
+                {isRtl ? 'متبقي للموردين:' : 'Due to suppliers:'} {unifiedReport.summary.supplierPayablesDue.toLocaleString(numLocale)} {currency}
               </span>
               <span className="px-3 py-1 rounded-lg bg-sky-50 text-sky-700">
-                قيمة المخزون المتبقي: {unifiedReport.summary.remainingInventoryValue.toLocaleString('ar-EG')} ج.م
+                {isRtl ? 'قيمة المخزون المتبقي:' : 'Remaining inventory value:'} {unifiedReport.summary.remainingInventoryValue.toLocaleString(numLocale)} {currency}
               </span>
             </div>
           </div>
           {unifiedReport.details.purchases.length === 0 ? (
-            <p className="text-xs text-muted-foreground">لا توجد فواتير مشتريات في هذه الفترة.</p>
+            <p className="text-xs text-muted-foreground">{isRtl ? 'لا توجد فواتير مشتريات في هذه الفترة.' : 'No purchase invoices in this period.'}</p>
           ) : (
             <div className="overflow-x-auto">
               <table className="w-full text-xs text-right">
                 <thead className="bg-secondary/60 text-muted-foreground">
                   <tr>
-                    <th className="p-2.5">رقم الفاتورة</th>
-                    <th className="p-2.5">المورد</th>
-                    <th className="p-2.5">الإجمالي</th>
-                    <th className="p-2.5">المدفوع</th>
-                    <th className="p-2.5">المتبقي</th>
-                    <th className="p-2.5">الحالة</th>
+                    <th className="p-2.5">{isRtl ? 'رقم الفاتورة' : 'Invoice No.'}</th>
+                    <th className="p-2.5">{isRtl ? 'المورد' : 'Supplier'}</th>
+                    <th className="p-2.5">{isRtl ? 'الإجمالي' : 'Total'}</th>
+                    <th className="p-2.5">{isRtl ? 'المدفوع' : 'Paid'}</th>
+                    <th className="p-2.5">{isRtl ? 'المتبقي' : 'Outstanding'}</th>
+                    <th className="p-2.5">{isRtl ? 'الحالة' : 'Status'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -707,17 +711,17 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                     <tr key={p.id}>
                       <td className="p-2.5 font-mono font-bold">{p.invoiceNumber}</td>
                       <td className="p-2.5">{p.supplierName || '—'}</td>
-                      <td className="p-2.5 font-mono font-bold">{Number(p.totalAmount).toLocaleString('ar-EG')} ج.م</td>
-                      <td className="p-2.5 font-mono text-emerald-600 font-bold">{Number(p.paidAmount).toLocaleString('ar-EG')} ج.م</td>
-                      <td className="p-2.5 font-mono text-amber-600 font-bold">{Number(p.dueAmount).toLocaleString('ar-EG')} ج.م</td>
+                      <td className="p-2.5 font-mono font-bold">{Number(p.totalAmount).toLocaleString(numLocale)} {currency}</td>
+                      <td className="p-2.5 font-mono text-emerald-600 font-bold">{Number(p.paidAmount).toLocaleString(numLocale)} {currency}</td>
+                      <td className="p-2.5 font-mono text-amber-600 font-bold">{Number(p.dueAmount).toLocaleString(numLocale)} {currency}</td>
                       <td className="p-2.5">
                         {p.status === 'returned'
-                          ? 'مرتجع / ملغاة'
+                          ? (isRtl ? 'مرتجع / ملغاة' : 'Returned / cancelled')
                           : p.paymentStatus === 'paid'
-                          ? 'مدفوعة'
+                          ? (isRtl ? 'مدفوعة' : 'Paid')
                           : p.paymentStatus === 'partial'
-                          ? 'جزئي'
-                          : 'آجل'}
+                          ? (isRtl ? 'جزئي' : 'Partial')
+                          : (isRtl ? 'آجل' : 'On credit')}
                       </td>
                     </tr>
                   ))}
@@ -730,27 +734,27 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
 
       {activeFinanceTab === 'lab' && unifiedReport && (
         <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
-          <h3 className="text-sm font-black text-foreground">مالية المعمل والتحاليل</h3>
+          <h3 className="text-sm font-black text-foreground">{isRtl ? 'مالية المعمل والتحاليل' : 'Lab & tests finance'}</h3>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
             <div className="p-3 rounded-xl bg-teal-50/70 border border-teal-200">
-              <span className="text-muted-foreground block">إيرادات المعمل</span>
-              <strong className="text-base font-black text-teal-800">{unifiedReport.summary.labRevenue.toLocaleString('ar-EG')} ج.م</strong>
+              <span className="text-muted-foreground block">{isRtl ? 'إيرادات المعمل' : 'Lab revenue'}</span>
+              <strong className="text-base font-black text-teal-800">{unifiedReport.summary.labRevenue.toLocaleString(numLocale)} {currency}</strong>
             </div>
             <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
-              <span className="text-muted-foreground block">المحصّل بالمعمل</span>
-              <strong className="text-base font-black text-emerald-700">{unifiedReport.summary.labCollected.toLocaleString('ar-EG')} ج.م</strong>
+              <span className="text-muted-foreground block">{isRtl ? 'المحصّل بالمعمل' : 'Lab collected'}</span>
+              <strong className="text-base font-black text-emerald-700">{unifiedReport.summary.labCollected.toLocaleString(numLocale)} {currency}</strong>
             </div>
             <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200">
-              <span className="text-muted-foreground block">مديونيات المعمل</span>
-              <strong className="text-base font-black text-amber-700">{unifiedReport.summary.labDue.toLocaleString('ar-EG')} ج.م</strong>
+              <span className="text-muted-foreground block">{isRtl ? 'مديونيات المعمل' : 'Lab receivables'}</span>
+              <strong className="text-base font-black text-amber-700">{unifiedReport.summary.labDue.toLocaleString(numLocale)} {currency}</strong>
             </div>
             <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200">
-              <span className="text-muted-foreground block">مصروفات المعمل</span>
-              <strong className="text-base font-black text-rose-700">{unifiedReport.departmentComparison.labExpenses.toLocaleString('ar-EG')} ج.م</strong>
+              <span className="text-muted-foreground block">{isRtl ? 'مصروفات المعمل' : 'Lab expenses'}</span>
+              <strong className="text-base font-black text-rose-700">{unifiedReport.departmentComparison.labExpenses.toLocaleString(numLocale)} {currency}</strong>
             </div>
             <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <span className="text-muted-foreground block">تكلفة المستلزمات المستهلكة</span>
-              <strong className="text-base font-black text-slate-800">{unifiedReport.summary.inventoryConsumptionCost.toLocaleString('ar-EG')} ج.م</strong>
+              <span className="text-muted-foreground block">{isRtl ? 'تكلفة المستلزمات المستهلكة' : 'Cost of consumed supplies'}</span>
+              <strong className="text-base font-black text-slate-800">{unifiedReport.summary.inventoryConsumptionCost.toLocaleString(numLocale)} {currency}</strong>
             </div>
           </div>
         </div>
@@ -758,27 +762,27 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
 
       {activeFinanceTab === 'details' && unifiedReport && (
         <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
-          <h3 className="text-sm font-black text-foreground">التقارير التفصيلية حسب التصنيف والفروع</h3>
+          <h3 className="text-sm font-black text-foreground">{isRtl ? 'التقارير التفصيلية حسب التصنيف والفروع' : 'Detailed reports by category and branch'}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
             <div className="space-y-2">
-              <h4 className="font-black text-slate-700 dark:text-slate-200">توزيع المصروفات حسب التصنيف</h4>
+              <h4 className="font-black text-slate-700 dark:text-slate-200">{isRtl ? 'توزيع المصروفات حسب التصنيف' : 'Expenses by category'}</h4>
               {unifiedReport.expensesByCategory.length === 0 ? (
-                <p className="text-muted-foreground">لا توجد مصروفات في الفترة.</p>
+                <p className="text-muted-foreground">{isRtl ? 'لا توجد مصروفات في الفترة.' : 'No expenses in this period.'}</p>
               ) : (
                 unifiedReport.expensesByCategory.map((c) => (
                   <div key={c.category} className="flex items-center justify-between p-2.5 rounded-xl bg-secondary/50">
                     <span className="font-bold">{(EXPENSE_CATEGORY_LABELS as Record<string, string>)[c.category] || c.category} ({c.count})</span>
-                    <span className="font-mono font-black">{c.amount.toLocaleString('ar-EG')} ج.م ({c.pct}%)</span>
+                    <span className="font-mono font-black">{c.amount.toLocaleString(numLocale)} {currency} ({c.pct}%)</span>
                   </div>
                 ))
               )}
             </div>
             <div className="space-y-2">
-              <h4 className="font-black text-slate-700 dark:text-slate-200">مقارنة الفروع</h4>
+              <h4 className="font-black text-slate-700 dark:text-slate-200">{isRtl ? 'مقارنة الفروع' : 'Branch comparison'}</h4>
               {unifiedReport.branchComparison.map((b) => (
                 <div key={b.branchId} className="flex items-center justify-between p-2.5 rounded-xl bg-secondary/50">
                   <span className="font-bold">{b.branchName}</span>
-                  <span className="font-mono font-black">صافي: {b.netCashFlow.toLocaleString('ar-EG')} ج.م</span>
+                  <span className="font-mono font-black">{isRtl ? 'صافي:' : 'Net:'} {b.netCashFlow.toLocaleString(numLocale)} {currency}</span>
                 </div>
               ))}
             </div>
@@ -792,23 +796,23 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-black text-foreground flex items-center gap-2">
               <Wallet className="w-4 h-4 text-primary" />
-              <span>ملخص التدفق النقدي والمصروفات الشامل (العيادة + المعمل + المشتريات)</span>
+              <span>{isRtl ? 'ملخص التدفق النقدي والمصروفات الشامل (العيادة + المعمل + المشتريات)' : 'Full cash flow & expenses summary (clinic + lab + purchases)'}</span>
             </h3>
             {erpSummary.accountingProfit !== null && (
               <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 font-black text-xs px-3 py-1">
-                الربح التشغيلي: {Number(erpSummary.accountingProfit).toLocaleString('ar-EG')} ج.م
+                {isRtl ? 'الربح التشغيلي:' : 'Operating profit:'} {Number(erpSummary.accountingProfit).toLocaleString(numLocale)} {currency}
               </Badge>
             )}
           </div>
           <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
             <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900 p-3">
-              <span className="text-muted-foreground font-bold block">إجمالي المقبوضات</span>
+              <span className="text-muted-foreground font-bold block">{isRtl ? 'إجمالي المقبوضات' : 'Total receipts'}</span>
               <span className="text-lg font-black text-emerald-700 dark:text-emerald-300 font-mono">
-                {Number(erpSummary.totalRevenueCollected || 0).toLocaleString('ar-EG')} ج.م
+                {Number(erpSummary.totalRevenueCollected || 0).toLocaleString(numLocale)} {currency}
               </span>
               {erpSummary.labCollected > 0 && (
                 <span className="text-[10px] text-emerald-600 block mt-0.5">
-                  منها معمل: {Number(erpSummary.labCollected).toLocaleString('ar-EG')} ج.م
+                  {isRtl ? 'منها معمل:' : 'Of which lab:'} {Number(erpSummary.labCollected).toLocaleString(numLocale)} {currency}
                 </span>
               )}
             </div>
@@ -817,37 +821,37 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
               onClick={() => setActiveFinanceTab('expenses')}
               className="text-right rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900 p-3 hover:border-amber-500 transition cursor-pointer"
             >
-              <span className="text-muted-foreground font-bold block">المصروفات التشغيلية (اضغط للتفاصيل)</span>
+              <span className="text-muted-foreground font-bold block">{isRtl ? 'المصروفات التشغيلية (اضغط للتفاصيل)' : 'Operating expenses (click for details)'}</span>
               <span className="text-lg font-black text-amber-700 dark:text-amber-300 font-mono">
-                {Number(erpSummary.manualExpensesTotal || 0).toLocaleString('ar-EG')} ج.م
+                {Number(erpSummary.manualExpensesTotal || 0).toLocaleString(numLocale)} {currency}
               </span>
               <span className="text-[10px] text-amber-600 block mt-0.5">
-                {unifiedReport?.summary.activeExpensesCount || 0} عملية مسجلة
+                {unifiedReport?.summary.activeExpensesCount || 0} {isRtl ? 'عملية مسجلة' : 'recorded transactions'}
               </span>
             </button>
             <div className="rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-900 p-3">
-              <span className="text-muted-foreground font-bold block">إجمالي المدفوعات الخارجة</span>
+              <span className="text-muted-foreground font-bold block">{isRtl ? 'إجمالي المدفوعات الخارجة' : 'Total outgoing payments'}</span>
               <span className="text-lg font-black text-rose-700 dark:text-rose-300 font-mono">
-                {Number(erpSummary.totalCashOutflows || 0).toLocaleString('ar-EG')} ج.م
+                {Number(erpSummary.totalCashOutflows || 0).toLocaleString(numLocale)} {currency}
               </span>
               <span className="text-[10px] text-rose-600 block mt-0.5">
-                مشتريات مدفوعة: {Number(erpSummary.paidPurchasesOutflow || 0).toLocaleString('ar-EG')} ج.م
+                {isRtl ? 'مشتريات مدفوعة:' : 'Paid purchases:'} {Number(erpSummary.paidPurchasesOutflow || 0).toLocaleString(numLocale)} {currency}
               </span>
             </div>
             <div className="rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200/70 dark:border-sky-900 p-3">
-              <span className="text-muted-foreground font-bold block">صافي الحركة النقدية</span>
+              <span className="text-muted-foreground font-bold block">{isRtl ? 'صافي الحركة النقدية' : 'Net cash flow'}</span>
               <span className={`text-lg font-black font-mono ${erpSummary.netCashFlow >= 0 ? 'text-sky-700 dark:text-sky-300' : 'text-rose-600'}`}>
-                {Number(erpSummary.netCashFlow || 0).toLocaleString('ar-EG')} ج.م
+                {Number(erpSummary.netCashFlow || 0).toLocaleString(numLocale)} {currency}
               </span>
-              <span className="text-[10px] text-muted-foreground block mt-0.5">المقبوضات − المرتجعات − المدفوعات</span>
+              <span className="text-[10px] text-muted-foreground block mt-0.5">{isRtl ? 'المقبوضات − المرتجعات − المدفوعات' : 'Receipts − refunds − payments'}</span>
             </div>
             <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-3">
-              <span className="text-muted-foreground font-bold block">المرتجعات / الاستهلاك</span>
+              <span className="text-muted-foreground font-bold block">{isRtl ? 'المرتجعات / الاستهلاك' : 'Refunds / consumption'}</span>
               <span className="text-lg font-black text-slate-800 dark:text-slate-200 font-mono">
-                {Number(unifiedReport?.summary.totalRefunded || 0).toLocaleString('ar-EG')} ج.م
+                {Number(unifiedReport?.summary.totalRefunded || 0).toLocaleString(numLocale)} {currency}
               </span>
               <span className="text-[10px] text-muted-foreground block mt-0.5">
-                استهلاك معمل: {Number(erpSummary.inventoryConsumptionCost || 0).toLocaleString('ar-EG')} ج.م
+                {isRtl ? 'استهلاك معمل:' : 'Lab consumption:'} {Number(erpSummary.inventoryConsumptionCost || 0).toLocaleString(numLocale)} {currency}
               </span>
             </div>
           </div>
@@ -1064,12 +1068,12 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                           {hoveredNode.day}
                         </div>
                         <div className="text-base font-black font-mono mt-0.5 text-white">
-                          {(hoveredNode.val || 0).toLocaleString()} <span className="text-[10px] font-bold text-slate-300">ج.م</span>
+                          {(hoveredNode.val || 0).toLocaleString()} <span className="text-[10px] font-bold text-slate-300">{currency}</span>
                         </div>
                         <div className="text-[10px] text-slate-300 mt-0.5 flex items-center justify-center gap-1.5 font-bold">
-                          <span>{hoveredNode.count || 0} كشف</span>
+                          <span>{hoveredNode.count || 0} {isRtl ? 'كشف' : 'consultations'}</span>
                           <span>•</span>
-                          <span>محصل: {(hoveredNode.collected || 0).toLocaleString()} ج.م</span>
+                          <span>{isRtl ? 'محصل:' : 'Collected:'} {(hoveredNode.collected || 0).toLocaleString()} {currency}</span>
                         </div>
                       </div>
                     </div>
@@ -1197,7 +1201,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                             {item.val ? item.val.toLocaleString() : '0'}
                           </span>
                           <span className="text-[9px] font-bold text-muted-foreground/80 block mt-0.5">
-                            {item.count ? `${item.count} كشف` : '-'}
+                            {item.count ? `${item.count} ${isRtl ? 'كشف' : 'consultations'}` : '-'}
                           </span>
                         </div>
                       )
@@ -1287,8 +1291,8 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                   <th className="py-3 px-4">{t('total_sales', 'إجمالي المبيعات')}</th>
                   <th className="py-3 px-4">{t('collected', 'المحصل')}</th>
                   <th className="py-3 px-4">{t('due_amounts', 'المستحق')}</th>
-                  <th className="py-3 px-4">المصروفات / المرتجع</th>
-                  <th className="py-3 px-4">صافي التدفق</th>
+                  <th className="py-3 px-4">{isRtl ? 'المصروفات / المرتجع' : 'Expenses / refunds'}</th>
+                  <th className="py-3 px-4">{isRtl ? 'صافي التدفق' : 'Net flow'}</th>
                   <th className="py-3 px-4 text-center">{language === 'en' ? 'Collection Rate' : 'نسبة التحصيل'}</th>
                 </tr>
               </thead>
