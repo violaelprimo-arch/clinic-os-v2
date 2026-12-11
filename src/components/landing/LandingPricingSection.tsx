@@ -11,7 +11,7 @@ interface LandingPricingSectionProps {
 }
 
 export function LandingPricingSection({ plans, onSelectPlan }: LandingPricingSectionProps) {
-  const { isRtl } = useLanguage()
+  const { isRtl, tDynamic } = useLanguage()
 
   if (!plans || plans.length === 0) return null
 
@@ -51,7 +51,7 @@ export function LandingPricingSection({ plans, onSelectPlan }: LandingPricingSec
               {isPop && (
                 <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-gradient-to-r from-sky-600 to-indigo-600 text-white text-[11px] font-black shadow-md flex items-center gap-1.5 animate-pulse">
                   <Sparkles className="w-3 h-3 text-amber-300" />
-                  <span>{plan.badge || (isRtl ? 'الباقة الأكثر طلباً' : 'Most Popular')}</span>
+                  <span>{(plan.badge && tDynamic(plan.badge)) || (isRtl ? 'الباقة الأكثر طلباً' : 'Most Popular')}</span>
                 </div>
               )}
 
@@ -72,7 +72,7 @@ export function LandingPricingSection({ plans, onSelectPlan }: LandingPricingSec
 
                 {/* Features list */}
                 <div className="pt-4 border-t border-slate-100 dark:border-slate-800 space-y-3">
-                  {(plan.features || []).map((feat, fIdx) => (
+                  {(isRtl || !plan.featuresEn?.length ? plan.features || [] : plan.featuresEn).map((feat, fIdx) => (
                     <div key={fIdx} className="flex items-start gap-2.5 text-xs font-medium text-slate-700 dark:text-slate-300">
                       <span className="w-4 h-4 rounded-full bg-sky-100 dark:bg-sky-950 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0 mt-0.5 font-bold">
                         ✓

@@ -30,6 +30,7 @@ import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { WhatsAppDeliveryBadge } from '@/components/clinic/WhatsAppDeliveryBadge'
+import { useLanguage } from '@/context/LanguageContext'
 
 interface ClinicPolicyRow {
   clinicId: string
@@ -47,6 +48,7 @@ interface ClinicPolicyRow {
 }
 
 export function OwnerWhatsAppGovernancePanel() {
+  const { isRtl } = useLanguage()
   const [subTab, setSubTab] = useState<'platform' | 'clinics' | 'queue'>('platform')
   const [loading, setLoading] = useState(true)
   const [savingPlatform, setSavingPlatform] = useState(false)
@@ -86,7 +88,7 @@ export function OwnerWhatsAppGovernancePanel() {
         }
       }
     } catch {
-      toast.error('تعذر تحميل سياسات واتساب من الخادم')
+      toast.error((isRtl ? 'تعذر تحميل سياسات واتساب من الخادم' : 'Could not load WhatsApp policies from the server'))
     } finally {
       setLoading(false)
     }
@@ -107,7 +109,7 @@ export function OwnerWhatsAppGovernancePanel() {
       if (data.stats) setQueueStats(data.stats)
       if (Array.isArray(data.jobs)) setJobs(data.jobs)
     } catch {
-      toast.error('تعذر تحميل سجل طابور الرسائل')
+      toast.error((isRtl ? 'تعذر تحميل سجل طابور الرسائل' : 'Could not load the message queue log'))
     } finally {
       setLogsLoading(false)
     }
@@ -144,13 +146,13 @@ export function OwnerWhatsAppGovernancePanel() {
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || 'تعذر حفظ سياسة المنصة')
+        toast.error(data.error || (isRtl ? 'تعذر حفظ سياسة المنصة' : 'Could not save the platform policy'))
         return
       }
-      toast.success('تم تحديث السياسة الافتراضية للمنصة بنجاح')
+      toast.success((isRtl ? 'تم تحديث السياسة الافتراضية للمنصة بنجاح' : 'Platform default policy updated'))
       void fetchGovernance()
     } catch {
-      toast.error('خطأ في الاتصال بالخادم')
+      toast.error((isRtl ? 'خطأ في الاتصال بالخادم' : 'Server connection error'))
     } finally {
       setSavingPlatform(false)
     }
@@ -168,13 +170,13 @@ export function OwnerWhatsAppGovernancePanel() {
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || 'تعذر حفظ صلاحيات العيادة')
+        toast.error(data.error || (isRtl ? 'تعذر حفظ صلاحيات العيادة' : 'Could not save clinic permissions'))
         return
       }
-      toast.success('تم حفظ صلاحيات وميزات واتساب لهذه العيادة')
+      toast.success((isRtl ? 'تم حفظ صلاحيات وميزات واتساب لهذه العيادة' : 'This clinic\'s WhatsApp permissions and features were saved'))
       void fetchGovernance()
     } catch {
-      toast.error('خطأ في الاتصال بالخادم')
+      toast.error((isRtl ? 'خطأ في الاتصال بالخادم' : 'Server connection error'))
     } finally {
       setSavingClinicId(null)
     }
@@ -184,7 +186,7 @@ export function OwnerWhatsAppGovernancePanel() {
     const isUncertain = job.status === 'uncertain' || job.uncertainOutcome === true
     if (isUncertain) {
       const confirmed = window.confirm(
-        'هذه الرسالة انتهت بحالة غير مؤكدة من مزود الخدمة (احتمال وصولها وارد). هل أنت متأكد أنك تريد إعادة إرسالها؟',
+        (isRtl ? 'هذه الرسالة انتهت بحالة غير مؤكدة من مزود الخدمة (احتمال وصولها وارد). هل أنت متأكد أنك تريد إعادة إرسالها؟' : 'This message ended with an unconfirmed status from the provider (it may have been delivered). Are you sure you want to resend it?'),
       )
       if (!confirmed) return
     }
@@ -202,13 +204,13 @@ export function OwnerWhatsAppGovernancePanel() {
       })
       const data = await res.json().catch(() => ({}))
       if (data.success) {
-        toast.success('تمت إعادة إرسال الرسالة بنجاح')
+        toast.success((isRtl ? 'تمت إعادة إرسال الرسالة بنجاح' : 'Message resent'))
       } else {
-        toast.warning(`حالة التنفيذ: ${data.result?.reason || data.result?.outcome || 'لم تُرسل'}`)
+        toast.warning(`${isRtl ? 'حالة التنفيذ' : 'Result'}: ${data.result?.reason || data.result?.outcome || (isRtl ? 'لم تُرسل' : 'Not sent')}`)
       }
       void fetchLogs()
     } catch {
-      toast.error('تعذر تنفيذ إعادة المحاولة')
+      toast.error((isRtl ? 'تعذر تنفيذ إعادة المحاولة' : 'Could not retry'))
     } finally {
       setRetryingJobId(null)
     }
@@ -225,11 +227,11 @@ export function OwnerWhatsAppGovernancePanel() {
       })
       const data = await res.json().catch(() => ({}))
       toast.success(
-        `تم فحص ${data.result?.processed || 0} رسالة (أُرسل: ${data.result?.sent || 0} • منتظر اتصال: ${data.result?.waiting || 0})`,
+        (isRtl ? `تم فحص ${data.result?.processed || 0} رسالة (أُرسل: ${data.result?.sent || 0} • منتظر اتصال: ${data.result?.waiting || 0})` : `Checked ${data.result?.processed || 0} messages (sent: ${data.result?.sent || 0} • waiting for connection: ${data.result?.waiting || 0})`),
       )
       void fetchLogs()
     } catch {
-      toast.error('تعذر تشغيل المعالج السحابي')
+      toast.error((isRtl ? 'تعذر تشغيل المعالج السحابي' : 'Could not run the cloud processor'))
     } finally {
       setDraining(false)
     }
@@ -247,15 +249,15 @@ export function OwnerWhatsAppGovernancePanel() {
       if (data.success) {
         toast.success(
           data.resumed?.requeued > 0
-            ? `الجلسة متصلة وتم استئناف ${data.resumed.requeued} رسالة`
-            : 'جلسة WP Sender متصلة',
+            ? (isRtl ? `الجلسة متصلة وتم استئناف ${data.resumed.requeued} رسالة` : `Session connected; ${data.resumed.requeued} messages resumed`)
+            : (isRtl ? 'جلسة WP Sender متصلة' : 'WP Sender session connected'),
         )
       } else {
-        toast.warning('الجلسة غير متصلة حاليًا')
+        toast.warning((isRtl ? 'الجلسة غير متصلة حاليًا' : 'The session is currently disconnected'))
       }
       void fetchGovernance()
     } catch {
-      toast.error('تعذر فحص حالة الجلسة')
+      toast.error((isRtl ? 'تعذر فحص حالة الجلسة' : 'Could not check the session status'))
     }
   }
 
@@ -317,9 +319,9 @@ export function OwnerWhatsAppGovernancePanel() {
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-base font-black text-white">حوكمة وصلاحيات واتساب + مراقب الطابور السحابي</h3>
+            <h3 className="text-base font-black text-white">{isRtl ? 'حوكمة وصلاحيات واتساب + مراقب الطابور السحابي' : 'WhatsApp Governance & Permissions + Cloud Queue Monitor'}</h3>
             <p className="text-xs text-slate-400">
-              تحكم مركزي على مستوى المنصة ولكل عيادة دون حذف نصوص القوالب، مع متابعة الطابور وإعادة المحاولة.
+              {isRtl ? 'تحكم مركزي على مستوى المنصة ولكل عيادة دون حذف نصوص القوالب، مع متابعة الطابور وإعادة المحاولة.' : 'Central control at the platform and clinic level without deleting template text, with queue monitoring and retries.'}
             </p>
           </div>
         </div>
@@ -334,8 +336,8 @@ export function OwnerWhatsAppGovernancePanel() {
                 : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
             }`}
           >
-            <Sliders className="w-3.5 h-3.5 inline ml-1" />
-            سياسة المنصة
+            <Sliders className="w-3.5 h-3.5 inline me-1" />
+            {isRtl ? 'سياسة المنصة' : 'Platform policy'}
           </button>
           <button
             type="button"
@@ -346,8 +348,8 @@ export function OwnerWhatsAppGovernancePanel() {
                 : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
             }`}
           >
-            <Building2 className="w-3.5 h-3.5 inline ml-1" />
-            تحكم كل عيادة
+            <Building2 className="w-3.5 h-3.5 inline me-1" />
+            {isRtl ? 'تحكم كل عيادة' : 'Per-clinic control'}
           </button>
           <button
             type="button"
@@ -358,8 +360,8 @@ export function OwnerWhatsAppGovernancePanel() {
                 : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
             }`}
           >
-            <RefreshCw className="w-3.5 h-3.5 inline ml-1" />
-            الطابور السحابي وسجل الإرسال
+            <RefreshCw className="w-3.5 h-3.5 inline me-1" />
+            {isRtl ? 'الطابور السحابي وسجل الإرسال' : 'Cloud queue & send log'}
           </button>
         </div>
       </div>
@@ -370,8 +372,8 @@ export function OwnerWhatsAppGovernancePanel() {
           <div className="grid sm:grid-cols-2 gap-3">
             <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-950/60 border border-slate-800">
               <div>
-                <p className="text-xs font-black text-white">إظهار قسم واتساب افتراضيًا في العيادات</p>
-                <p className="text-[11px] text-slate-400">عند الإخفاء يختفي القسم والأزرار للدكتور والسكرتيرة ويُرفض الوصول API</p>
+                <p className="text-xs font-black text-white">{isRtl ? 'إظهار قسم واتساب افتراضيًا في العيادات' : 'Show the WhatsApp section in clinics by default'}</p>
+                <p className="text-[11px] text-slate-400">{isRtl ? 'عند الإخفاء يختفي القسم والأزرار للدكتور والسكرتيرة ويُرفض الوصول API' : 'When hidden, the section and buttons disappear for doctors and assistants and API access is denied'}</p>
               </div>
               <Switch
                 checked={platformDefaults.sectionVisible}
@@ -381,8 +383,8 @@ export function OwnerWhatsAppGovernancePanel() {
 
             <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-950/60 border border-slate-800">
               <div>
-                <p className="text-xs font-black text-white">تشغيل خدمة الإرسال على مستوى المنصة</p>
-                <p className="text-[11px] text-slate-400">إيقاف مؤقت آمن بدون حذف أي قوالب أو إعدادات للعيادات</p>
+                <p className="text-xs font-black text-white">{isRtl ? 'تشغيل خدمة الإرسال على مستوى المنصة' : 'Enable sending platform-wide'}</p>
+                <p className="text-[11px] text-slate-400">{isRtl ? 'إيقاف مؤقت آمن بدون حذف أي قوالب أو إعدادات للعيادات' : 'Safe pause without deleting any clinic templates or settings'}</p>
               </div>
               <Switch
                 checked={platformDefaults.serviceEnabled}
@@ -393,7 +395,7 @@ export function OwnerWhatsAppGovernancePanel() {
 
           <div className="grid md:grid-cols-2 gap-3">
             <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
-              <p className="text-xs font-black text-white">سياسة إعادة الإرسال عند تعديل الروشتة</p>
+              <p className="text-xs font-black text-white">{isRtl ? 'سياسة إعادة الإرسال عند تعديل الروشتة' : 'Resend policy when a prescription is edited'}</p>
               <select
                 value={platformDefaults.prescriptionResendOnEdit}
                 onChange={(e) =>
@@ -404,13 +406,13 @@ export function OwnerWhatsAppGovernancePanel() {
                 }
                 className="w-full h-9 px-3 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-100"
               >
-                <option value="none">إرسال أول نسخة معتمدة فقط (منع التكرار عند التعديل)</option>
-                <option value="new_version">إرسال نسخة جديدة عند تغيّر محتوى الروشتة فعليًا</option>
+                <option value="none">{isRtl ? 'إرسال أول نسخة معتمدة فقط (منع التكرار عند التعديل)' : 'Send the first approved version only (no duplicates on edit)'}</option>
+                <option value="new_version">{isRtl ? 'إرسال نسخة جديدة عند تغيّر محتوى الروشتة فعليًا' : 'Send a new version when the prescription content actually changes'}</option>
               </select>
             </div>
 
             <div className="p-3.5 rounded-xl bg-slate-950/60 border border-slate-800 space-y-2">
-              <p className="text-xs font-black text-white">سياسة إعادة الإرسال عند تعديل الفاتورة</p>
+              <p className="text-xs font-black text-white">{isRtl ? 'سياسة إعادة الإرسال عند تعديل الفاتورة' : 'Resend policy when an invoice is edited'}</p>
               <select
                 value={platformDefaults.invoiceResendOnEdit}
                 onChange={(e) =>
@@ -421,8 +423,8 @@ export function OwnerWhatsAppGovernancePanel() {
                 }
                 className="w-full h-9 px-3 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-100"
               >
-                <option value="none">إرسال عند إصدار الفاتورة أول مرة فقط</option>
-                <option value="new_version">إرسال نسخة محدثة عند تعديل بيانات الفاتورة</option>
+                <option value="none">{isRtl ? 'إرسال عند إصدار الفاتورة أول مرة فقط' : 'Send only when the invoice is first issued'}</option>
+                <option value="new_version">{isRtl ? 'إرسال نسخة محدثة عند تعديل بيانات الفاتورة' : 'Send an updated version when invoice details change'}</option>
               </select>
             </div>
           </div>
@@ -437,8 +439,8 @@ export function OwnerWhatsAppGovernancePanel() {
                   className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-950/60 border border-slate-800"
                 >
                   <div>
-                    <p className="text-xs font-black text-white">{info.titleAr}</p>
-                    <p className="text-[11px] text-slate-400">{info.descAr}</p>
+                    <p className="text-xs font-black text-white">{isRtl ? info.titleAr : info.titleEn}</p>
+                    <p className="text-[11px] text-slate-400">{isRtl ? info.descAr : info.descEn}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-3">
                     <label className="flex items-center gap-1.5 text-[11px] text-slate-300 cursor-pointer">
@@ -446,7 +448,7 @@ export function OwnerWhatsAppGovernancePanel() {
                         checked={feat.visible}
                         onCheckedChange={(v) => setPlatformFeature(key, { visible: v })}
                       />
-                      <span>{feat.visible ? 'ظاهرة' : 'مخفية'}</span>
+                      <span>{feat.visible ? (isRtl ? 'ظاهرة' : 'Visible') : (isRtl ? 'مخفية' : 'Hidden')}</span>
                     </label>
                     <select
                       value={feat.mode}
@@ -457,9 +459,9 @@ export function OwnerWhatsAppGovernancePanel() {
                       }}
                       className="h-8 px-2.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-100 disabled:opacity-40"
                     >
-                      <option value="auto">إرسال تلقائي</option>
-                      <option value="manual">إرسال يدوي فقط</option>
-                      <option value="disabled">معطّلة</option>
+                      <option value="auto">{isRtl ? 'إرسال تلقائي' : 'Automatic'}</option>
+                      <option value="manual">{isRtl ? 'إرسال يدوي فقط' : 'Manual only'}</option>
+                      <option value="disabled">{isRtl ? 'معطّلة' : 'Disabled'}</option>
                     </select>
                   </div>
                 </div>
@@ -474,8 +476,8 @@ export function OwnerWhatsAppGovernancePanel() {
               disabled={savingPlatform || loading}
               className="rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white"
             >
-              <Save className="w-3.5 h-3.5 ml-1.5" />
-              {savingPlatform ? 'جاري الحفظ...' : 'حفظ سياسة المنصة الافتراضية'}
+              <Save className="w-3.5 h-3.5 me-1.5" />
+              {savingPlatform ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : (isRtl ? 'حفظ سياسة المنصة الافتراضية' : 'Save platform default policy')}
             </Button>
           </div>
         </div>
@@ -500,15 +502,15 @@ export function OwnerWhatsAppGovernancePanel() {
             {selectedClinicRow && (
               <div className="flex flex-wrap items-center gap-2">
                 <Badge className="bg-slate-800 text-slate-200 border-slate-700 text-[11px]">
-                  وضع WP Sender: {selectedClinicRow.wpSender?.mode || 'off'}
+                  {isRtl ? 'وضع WP Sender' : 'WP Sender mode'}: {selectedClinicRow.wpSender?.mode || 'off'}
                 </Badge>
                 {selectedClinicRow.sessionStatus === 'disconnected' ? (
                   <Badge className="bg-amber-500/15 text-amber-300 border-amber-500/30 text-[11px]">
-                    <WifiOff className="w-3 h-3 ml-1" /> غير متصل
+                    <WifiOff className="w-3 h-3 me-1" /> {isRtl ? 'غير متصل' : 'Disconnected'}
                   </Badge>
                 ) : (
                   <Badge className="bg-emerald-500/15 text-emerald-300 border-emerald-500/30 text-[11px]">
-                    <Wifi className="w-3 h-3 ml-1" /> {selectedClinicRow.sessionStatus || 'جاهز'}
+                    <Wifi className="w-3 h-3 me-1" /> {selectedClinicRow.sessionStatus || (isRtl ? 'جاهز' : 'Ready')}
                   </Badge>
                 )}
                 <Button
@@ -518,8 +520,8 @@ export function OwnerWhatsAppGovernancePanel() {
                   onClick={() => handleRecheckClinicSession(selectedClinicRow.clinicId)}
                   className="h-8 text-[11px] rounded-lg"
                 >
-                  <RefreshCw className="w-3 h-3 ml-1" />
-                  فحص واستئناف
+                  <RefreshCw className="w-3 h-3 me-1" />
+                  {isRtl ? 'فحص واستئناف' : 'Check & resume'}
                 </Button>
               </div>
             )}
@@ -530,8 +532,8 @@ export function OwnerWhatsAppGovernancePanel() {
               <div className="grid sm:grid-cols-2 gap-3">
                 <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-950/60 border border-slate-800">
                   <div>
-                    <p className="text-xs font-black text-white">إظهار قسم واتساب لهذه العيادة</p>
-                    <p className="text-[11px] text-slate-400">يخفي التبويب والأزرار ويحظر الـ API فورًا للدكتور والسكرتيرة</p>
+                    <p className="text-xs font-black text-white">{isRtl ? 'إظهار قسم واتساب لهذه العيادة' : 'Show the WhatsApp section for this clinic'}</p>
+                    <p className="text-[11px] text-slate-400">{isRtl ? 'يخفي التبويب والأزرار ويحظر الـ API فورًا للدكتور والسكرتيرة' : 'Hides the tab and buttons and blocks the API immediately for doctors and assistants'}</p>
                   </div>
                   <Switch
                     checked={clinicDraft.sectionVisible ?? platformDefaults.sectionVisible}
@@ -540,8 +542,8 @@ export function OwnerWhatsAppGovernancePanel() {
                 </div>
                 <div className="flex items-center justify-between p-3.5 rounded-xl bg-slate-950/60 border border-slate-800">
                   <div>
-                    <p className="text-xs font-black text-white">تفعيل خدمة الإرسال للعيادة</p>
-                    <p className="text-[11px] text-slate-400">يمكن التعطيل بدون مسح أي نصوص أو إعدادات</p>
+                    <p className="text-xs font-black text-white">{isRtl ? 'تفعيل خدمة الإرسال للعيادة' : 'Enable sending for this clinic'}</p>
+                    <p className="text-[11px] text-slate-400">{isRtl ? 'يمكن التعطيل بدون مسح أي نصوص أو إعدادات' : 'Can be disabled without erasing any text or settings'}</p>
                   </div>
                   <Switch
                     checked={clinicDraft.serviceEnabled ?? platformDefaults.serviceEnabled}
@@ -552,7 +554,7 @@ export function OwnerWhatsAppGovernancePanel() {
 
               <div className="grid sm:grid-cols-2 gap-3">
                 <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1.5">
-                  <p className="text-xs font-bold text-slate-200">سياسة تعديل الروشتة</p>
+                  <p className="text-xs font-bold text-slate-200">{isRtl ? 'سياسة تعديل الروشتة' : 'Prescription edit policy'}</p>
                   <select
                     value={clinicDraft.prescriptionResendOnEdit || platformDefaults.prescriptionResendOnEdit}
                     onChange={(e) =>
@@ -563,12 +565,12 @@ export function OwnerWhatsAppGovernancePanel() {
                     }
                     className="w-full h-9 px-2.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-100"
                   >
-                    <option value="none">إرسال النسخة الأولى فقط</option>
-                    <option value="new_version">إرسال نسخة جديدة عند التعديل</option>
+                    <option value="none">{isRtl ? 'إرسال النسخة الأولى فقط' : 'Send the first version only'}</option>
+                    <option value="new_version">{isRtl ? 'إرسال نسخة جديدة عند التعديل' : 'Send a new version on edit'}</option>
                   </select>
                 </div>
                 <div className="p-3 rounded-xl bg-slate-950/60 border border-slate-800 space-y-1.5">
-                  <p className="text-xs font-bold text-slate-200">سياسة تعديل الفاتورة</p>
+                  <p className="text-xs font-bold text-slate-200">{isRtl ? 'سياسة تعديل الفاتورة' : 'Invoice edit policy'}</p>
                   <select
                     value={clinicDraft.invoiceResendOnEdit || platformDefaults.invoiceResendOnEdit}
                     onChange={(e) =>
@@ -579,8 +581,8 @@ export function OwnerWhatsAppGovernancePanel() {
                     }
                     className="w-full h-9 px-2.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-100"
                   >
-                    <option value="none">إرسال عند الإنشاء فقط</option>
-                    <option value="new_version">إرسال نسخة جديدة عند التعديل</option>
+                    <option value="none">{isRtl ? 'إرسال عند الإنشاء فقط' : 'Send on creation only'}</option>
+                    <option value="new_version">{isRtl ? 'إرسال نسخة جديدة عند التعديل' : 'Send a new version on edit'}</option>
                   </select>
                 </div>
               </div>
@@ -597,7 +599,7 @@ export function OwnerWhatsAppGovernancePanel() {
                       key={key}
                       className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl bg-slate-950/60 border border-slate-800"
                     >
-                      <span className="text-xs font-bold text-white">{info.titleAr}</span>
+                      <span className="text-xs font-bold text-white">{isRtl ? info.titleAr : info.titleEn}</span>
                       <div className="flex items-center gap-3">
                         <button
                           type="button"
@@ -607,7 +609,7 @@ export function OwnerWhatsAppGovernancePanel() {
                           }`}
                         >
                           {vis ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
-                          {vis ? 'ظاهرة' : 'مخفية'}
+                          {vis ? (isRtl ? 'ظاهرة' : 'Visible') : (isRtl ? 'مخفية' : 'Hidden')}
                         </button>
                         <select
                           value={vis ? mod : 'disabled'}
@@ -618,9 +620,9 @@ export function OwnerWhatsAppGovernancePanel() {
                           }}
                           className="h-8 px-2.5 rounded-lg bg-slate-900 border border-slate-700 text-xs text-slate-100 disabled:opacity-40"
                         >
-                          <option value="auto">تلقائي</option>
-                          <option value="manual">يدوي</option>
-                          <option value="disabled">معطّلة</option>
+                          <option value="auto">{isRtl ? 'تلقائي' : 'Automatic'}</option>
+                          <option value="manual">{isRtl ? 'يدوي' : 'Manual'}</option>
+                          <option value="disabled">{isRtl ? 'معطّلة' : 'Disabled'}</option>
                         </select>
                       </div>
                     </div>
@@ -635,8 +637,8 @@ export function OwnerWhatsAppGovernancePanel() {
                   disabled={savingClinicId === selectedClinicId}
                   className="rounded-xl text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white"
                 >
-                  <Save className="w-3.5 h-3.5 ml-1.5" />
-                  {savingClinicId === selectedClinicId ? 'جاري الحفظ...' : 'اعتماد صلاحيات العيادة'}
+                  <Save className="w-3.5 h-3.5 me-1.5" />
+                  {savingClinicId === selectedClinicId ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : (isRtl ? 'اعتماد صلاحيات العيادة' : 'Apply clinic permissions')}
                 </Button>
               </div>
             </div>
@@ -654,7 +656,7 @@ export function OwnerWhatsAppGovernancePanel() {
                 onChange={(e) => setLogClinicFilter(e.target.value)}
                 className="h-9 px-3 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-100"
               >
-                <option value="">كل العيادات</option>
+                <option value="">{isRtl ? 'كل العيادات' : 'All clinics'}</option>
                 {clinicRows.map((c) => (
                   <option key={c.clinicId} value={c.clinicId}>
                     {c.clinicName}
@@ -667,15 +669,15 @@ export function OwnerWhatsAppGovernancePanel() {
                 onChange={(e) => setLogStatusFilter(e.target.value)}
                 className="h-9 px-3 rounded-xl bg-slate-950 border border-slate-700 text-xs text-slate-100"
               >
-                <option value="">كل الحالات ({queueStats.total || 0})</option>
-                <option value="queued">في الانتظار ({queueStats.queued || 0})</option>
-                <option value="waiting_for_connection">بانتظار الاتصال ({queueStats.waiting_for_connection || 0})</option>
-                <option value="sent">مُرسل للمزود ({queueStats.sent || 0})</option>
-                <option value="delivered">تم التسليم المؤكد ({queueStats.delivered || 0})</option>
-                <option value="failed">فشل ({queueStats.failed || 0})</option>
-                <option value="uncertain">غير مؤكد ({queueStats.uncertain || 0})</option>
-                <option value="cancelled">ملغي ({queueStats.cancelled || 0})</option>
-                <option value="expired">منتهي ({queueStats.expired || 0})</option>
+                <option value="">{isRtl ? 'كل الحالات' : 'All statuses'} ({queueStats.total || 0})</option>
+                <option value="queued">{isRtl ? 'في الانتظار' : 'Queued'} ({queueStats.queued || 0})</option>
+                <option value="waiting_for_connection">{isRtl ? 'بانتظار الاتصال' : 'Waiting for connection'} ({queueStats.waiting_for_connection || 0})</option>
+                <option value="sent">{isRtl ? 'مُرسل للمزود' : 'Sent to provider'} ({queueStats.sent || 0})</option>
+                <option value="delivered">{isRtl ? 'تم التسليم المؤكد' : 'Delivered (confirmed)'} ({queueStats.delivered || 0})</option>
+                <option value="failed">{isRtl ? 'فشل' : 'Failed'} ({queueStats.failed || 0})</option>
+                <option value="uncertain">{isRtl ? 'غير مؤكد' : 'Uncertain'} ({queueStats.uncertain || 0})</option>
+                <option value="cancelled">{isRtl ? 'ملغي' : 'Cancelled'} ({queueStats.cancelled || 0})</option>
+                <option value="expired">{isRtl ? 'منتهي' : 'Expired'} ({queueStats.expired || 0})</option>
               </select>
             </div>
 
@@ -688,8 +690,8 @@ export function OwnerWhatsAppGovernancePanel() {
                 disabled={logsLoading}
                 className="h-9 text-xs rounded-xl"
               >
-                <RefreshCw className={`w-3.5 h-3.5 ml-1.5 ${logsLoading ? 'animate-spin' : ''}`} />
-                تحديث السجل
+                <RefreshCw className={`w-3.5 h-3.5 me-1.5 ${logsLoading ? 'animate-spin' : ''}`} />
+                {isRtl ? 'تحديث السجل' : 'Refresh log'}
               </Button>
               <Button
                 type="button"
@@ -698,8 +700,8 @@ export function OwnerWhatsAppGovernancePanel() {
                 disabled={draining}
                 className="h-9 text-xs font-black rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white"
               >
-                <Play className="w-3.5 h-3.5 ml-1.5" />
-                {draining ? 'جاري التشغيل...' : 'تشغيل الطابور الآن'}
+                <Play className="w-3.5 h-3.5 me-1.5" />
+                {draining ? (isRtl ? 'جاري التشغيل...' : 'Running...') : (isRtl ? 'تشغيل الطابور الآن' : 'Run queue now')}
               </Button>
             </div>
           </div>
@@ -708,19 +710,19 @@ export function OwnerWhatsAppGovernancePanel() {
             <table className="w-full text-xs">
               <thead>
                 <tr className="border-b border-slate-800 text-slate-400 text-right">
-                  <th className="py-2.5 px-3 font-bold">العيادة</th>
-                  <th className="py-2.5 px-3 font-bold">المريض</th>
-                  <th className="py-2.5 px-3 font-bold">النوع</th>
-                  <th className="py-2.5 px-3 font-bold">الحالة</th>
-                  <th className="py-2.5 px-3 font-bold">السبب / المعرف</th>
-                  <th className="py-2.5 px-3 font-bold">إجراء</th>
+                  <th className="py-2.5 px-3 font-bold">{isRtl ? 'العيادة' : 'Clinic'}</th>
+                  <th className="py-2.5 px-3 font-bold">{isRtl ? 'المريض' : 'Patient'}</th>
+                  <th className="py-2.5 px-3 font-bold">{isRtl ? 'النوع' : 'Type'}</th>
+                  <th className="py-2.5 px-3 font-bold">{isRtl ? 'الحالة' : 'Status'}</th>
+                  <th className="py-2.5 px-3 font-bold">{isRtl ? 'السبب / المعرف' : 'Reason / ID'}</th>
+                  <th className="py-2.5 px-3 font-bold">{isRtl ? 'إجراء' : 'Action'}</th>
                 </tr>
               </thead>
               <tbody>
                 {jobs.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-6 text-center text-slate-400">
-                      لا توجد سجلات مطابقة في الطابور السحابي
+                      {isRtl ? 'لا توجد سجلات مطابقة في الطابور السحابي' : 'No matching records in the cloud queue'}
                     </td>
                   </tr>
                 ) : (
@@ -757,9 +759,9 @@ export function OwnerWhatsAppGovernancePanel() {
                               onClick={() => handleRetryJob(j)}
                               className="h-7 px-2.5 text-[11px] rounded-lg"
                             >
-                              {j.status === 'uncertain' && <AlertTriangle className="w-3 h-3 ml-1 text-amber-400" />}
-                              <RotateCcw className="w-3 h-3 ml-1" />
-                              إعادة
+                              {j.status === 'uncertain' && <AlertTriangle className="w-3 h-3 me-1 text-amber-400" />}
+                              <RotateCcw className="w-3 h-3 me-1" />
+                              {isRtl ? 'إعادة' : 'Retry'}
                             </Button>
                           ) : (
                             <span className="text-[11px] text-slate-500">—</span>

@@ -38,6 +38,7 @@ import {
   Trash2,
   Plus,
 } from 'lucide-react'
+import { useLanguage } from '@/context/LanguageContext'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -108,6 +109,7 @@ const MESSAGE_ICONS: Record<string, any> = {
 }
 
 export function OwnerWhatsAppManager() {
+  const { isRtl, dir } = useLanguage()
   const [activeTab, setActiveTab] = useState<'overview' | 'clinics' | 'messages' | 'templates' | 'logs' | 'security'>('overview')
   const [loading, setLoading] = useState(true)
 
@@ -176,7 +178,7 @@ export function OwnerWhatsAppManager() {
         headers: { 'Cache-Control': 'no-store' },
         credentials: 'same-origin',
       })
-      if (!res.ok) throw new Error('فشل تحميل سياسات واتساب من الخادم')
+      if (!res.ok) throw new Error((isRtl ? 'فشل تحميل سياسات واتساب من الخادم' : 'Failed to load WhatsApp policies from the server'))
       const data = await res.json()
       if (data.platformDefaults) {
         setPlatformDefaults(data.platformDefaults)
@@ -192,7 +194,7 @@ export function OwnerWhatsAppManager() {
         setAuditLogs(data.auditLogs)
       }
     } catch (err: any) {
-      toast.error(err.message || 'حدث خطأ أثناء تحميل البيانات')
+      toast.error(err.message || (isRtl ? 'حدث خطأ أثناء تحميل البيانات' : 'An error occurred while loading data'))
     } finally {
       setLoading(false)
     }
@@ -214,7 +216,7 @@ export function OwnerWhatsAppManager() {
       if (data.stats) setQueueStats(data.stats)
       if (Array.isArray(data.jobs)) setJobs(data.jobs)
     } catch {
-      toast.error('تعذر تحميل سجل الرسائل')
+      toast.error((isRtl ? 'تعذر تحميل سجل الرسائل' : 'Could not load the message log'))
     } finally {
       setLogsLoading(false)
     }
@@ -292,13 +294,13 @@ export function OwnerWhatsAppManager() {
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'تعذر تعديل حالة الطوارئ')
+      if (!res.ok) throw new Error(data.error || (isRtl ? 'تعذر تعديل حالة الطوارئ' : 'Could not change the emergency status'))
       setPlatformDefaults((prev) => ({ ...prev, emergencyStop: nextState }))
       setEmergencyConfirmOpen(false)
-      toast.success(nextState ? 'تم تفعيل إيقاف الطوارئ العام وإيقاف جميع الإرسال فورًا!' : 'تم استئناف إرسال واتساب للمنصة بنجاح.')
+      toast.success(nextState ? (isRtl ? 'تم تفعيل إيقاف الطوارئ العام وإيقاف جميع الإرسال فورًا!' : 'Global emergency stop enabled; all sending stopped immediately!') : (isRtl ? 'تم استئناف إرسال واتساب للمنصة بنجاح.' : 'Platform WhatsApp sending resumed.'))
       fetchData()
     } catch (err: any) {
-      toast.error(err.message || 'حدث خطأ أثناء تنفيذ الإجراء')
+      toast.error(err.message || (isRtl ? 'حدث خطأ أثناء تنفيذ الإجراء' : 'An error occurred while performing the action'))
     } finally {
       setTogglingEmergency(false)
     }
@@ -324,18 +326,18 @@ export function OwnerWhatsAppManager() {
         body: JSON.stringify({ clinicId }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'فشل توليد رمز QR')
+      if (!res.ok) throw new Error(data.error || (isRtl ? 'فشل توليد رمز QR' : 'Failed to generate the QR code'))
       if (data.qrCode) {
         setQrCodeData(data.qrCode)
-        toast.success('تم تحميل رمز QR لجلسة العيادة بنجاح')
+        toast.success((isRtl ? 'تم تحميل رمز QR لجلسة العيادة بنجاح' : 'Clinic session QR code loaded'))
       } else if (data.connected) {
-        toast.success('الرقم متصل بالفعل بهذه الجلسة!')
+        toast.success((isRtl ? 'الرقم متصل بالفعل بهذه الجلسة!' : 'This number is already connected to this session!'))
       } else {
-        toast.info('تم إنشاء الجلسة، بانتظار مسح الرمز من تطبيق واتساب.')
+        toast.info((isRtl ? 'تم إنشاء الجلسة، بانتظار مسح الرمز من تطبيق واتساب.' : 'Session created; waiting for the code to be scanned in WhatsApp.'))
       }
       fetchData()
     } catch (err: any) {
-      toast.error(err.message || 'تعذر جلب رمز QR')
+      toast.error(err.message || (isRtl ? 'تعذر جلب رمز QR' : 'Could not fetch the QR code'))
     } finally {
       setLoadingQr(false)
     }
@@ -351,21 +353,21 @@ export function OwnerWhatsAppManager() {
         body: JSON.stringify({ clinicId }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'فشل فحص الاتصال')
+      if (!res.ok) throw new Error(data.error || (isRtl ? 'فشل فحص الاتصال' : 'Connection check failed'))
       if (data.connected) {
-        toast.success(`الجلسة متصلة بنجاح (${data.senderNumber || 'متصل'})`)
+        toast.success(isRtl ? `الجلسة متصلة بنجاح (${data.senderNumber || 'متصل'})` : `Session connected (${data.senderNumber || 'Connected'})`)
       } else {
-        toast.warning('الجلسة غير متصلة حاليًا أو تتطلب إعادة الربط')
+        toast.warning((isRtl ? 'الجلسة غير متصلة حاليًا أو تتطلب إعادة الربط' : 'The session is not connected or needs to be re-linked'))
       }
       fetchData()
     } catch (err: any) {
-      toast.error(err.message || 'حدث خطأ أثناء فحص الاتصال')
+      toast.error(err.message || (isRtl ? 'حدث خطأ أثناء فحص الاتصال' : 'An error occurred while checking the connection'))
     }
   }
 
   // Unlink Clinic Session
   const handleUnlinkClinic = async (clinicId: string) => {
-    if (!confirm('هل أنت متأكد من رغبتك في فصل رقم واتساب لهذه العيادة وإلغاء الجلسة؟')) return
+    if (!confirm((isRtl ? 'هل أنت متأكد من رغبتك في فصل رقم واتساب لهذه العيادة وإلغاء الجلسة؟' : 'Are you sure you want to disconnect this clinic\'s WhatsApp number and end the session?'))) return
     try {
       const res = await fetch('/api/owner/whatsapp/unlink', {
         method: 'POST',
@@ -374,12 +376,12 @@ export function OwnerWhatsAppManager() {
         body: JSON.stringify({ clinicId }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'فشل فصل الرقم')
-      toast.success('تم فصل رقم العيادة وإلغاء الجلسة بنجاح')
+      if (!res.ok) throw new Error(data.error || (isRtl ? 'فشل فصل الرقم' : 'Failed to disconnect the number'))
+      toast.success((isRtl ? 'تم فصل رقم العيادة وإلغاء الجلسة بنجاح' : 'Clinic number disconnected and session ended'))
       setQrCodeData(null)
       fetchData()
     } catch (err: any) {
-      toast.error(err.message || 'حدث خطأ أثناء فصل الرقم')
+      toast.error(err.message || (isRtl ? 'حدث خطأ أثناء فصل الرقم' : 'An error occurred while disconnecting the number'))
     }
   }
 
@@ -400,11 +402,11 @@ export function OwnerWhatsAppManager() {
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'تعذر حفظ إعدادات العيادة')
-      toast.success(`تم حفظ إعدادات واتساب لعيادة «${drawerClinic.clinicName}» بنجاح`)
+      if (!res.ok) throw new Error(data.error || (isRtl ? 'تعذر حفظ إعدادات العيادة' : 'Could not save clinic settings'))
+      toast.success(isRtl ? `تم حفظ إعدادات واتساب لعيادة «${drawerClinic.clinicName}» بنجاح` : `WhatsApp settings saved for “${drawerClinic.clinicName}”`)
       fetchData()
     } catch (err: any) {
-      toast.error(err.message || 'حدث خطأ أثناء الحفظ')
+      toast.error(err.message || (isRtl ? 'حدث خطأ أثناء الحفظ' : 'An error occurred while saving'))
     } finally {
       setSavingDrawer(false)
     }
@@ -423,11 +425,11 @@ export function OwnerWhatsAppManager() {
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'تعذر حفظ سياسة المنصة')
-      toast.success('تم حفظ السياسة الافتراضية لمنصة Yalla Clinic بنجاح')
+      if (!res.ok) throw new Error(data.error || (isRtl ? 'تعذر حفظ سياسة المنصة' : 'Could not save the platform policy'))
+      toast.success((isRtl ? 'تم حفظ السياسة الافتراضية لمنصة Yalla Clinic بنجاح' : 'Yalla Clinic default platform policy saved'))
       fetchData()
     } catch (err: any) {
-      toast.error(err.message || 'حدث خطأ أثناء حفظ السياسة')
+      toast.error(err.message || (isRtl ? 'حدث خطأ أثناء حفظ السياسة' : 'An error occurred while saving the policy'))
     }
   }
 
@@ -449,11 +451,11 @@ export function OwnerWhatsAppManager() {
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'تعذر حفظ القوالب')
+      if (!res.ok) throw new Error(data.error || (isRtl ? 'تعذر حفظ القوالب' : 'Could not save templates'))
       setTemplates(nextTemplates)
-      toast.success('تم حفظ قوالب رسائل المنصة الافتراضية بنجاح')
+      toast.success((isRtl ? 'تم حفظ قوالب رسائل المنصة الافتراضية بنجاح' : 'Default platform message templates saved'))
     } catch (err: any) {
-      toast.error(err.message || 'حدث خطأ أثناء الحفظ')
+      toast.error(err.message || (isRtl ? 'حدث خطأ أثناء الحفظ' : 'An error occurred while saving'))
     } finally {
       setSavingTemplates(false)
     }
@@ -481,7 +483,7 @@ export function OwnerWhatsAppManager() {
   // Send Test Preview Message (Tab 4)
   const handleSendTestPreview = async () => {
     if (!testPhone.trim()) {
-      toast.error('يرجى إدخال رقم هاتف لاستلام رسالة المعاينة')
+      toast.error((isRtl ? 'يرجى إدخال رقم هاتف لاستلام رسالة المعاينة' : 'Please enter a phone number to receive the preview message'))
       return
     }
     setSendingTest(true)
@@ -508,11 +510,11 @@ export function OwnerWhatsAppManager() {
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'فشل إرسال رسالة المعاينة')
-      toast.success(`تم إرسال رسالة المعاينة بنجاح إلى ${testPhone}`)
+      if (!res.ok) throw new Error(data.error || (isRtl ? 'فشل إرسال رسالة المعاينة' : 'Failed to send the preview message'))
+      toast.success(isRtl ? `تم إرسال رسالة المعاينة بنجاح إلى ${testPhone}` : `Preview message sent to ${testPhone}`)
       setTestPreviewOpen(false)
     } catch (err: any) {
-      toast.error(err.message || 'حدث خطأ أثناء إرسال المعاينة')
+      toast.error(err.message || (isRtl ? 'حدث خطأ أثناء إرسال المعاينة' : 'An error occurred while sending the preview'))
     } finally {
       setSendingTest(false)
     }
@@ -532,12 +534,12 @@ export function OwnerWhatsAppManager() {
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'فشل التطبيق الجماعي')
-      toast.success(`تم تطبيق السياسة الافتراضية بنجاح على ${data.updatedCount || 'جميع'} عيادة`)
+      if (!res.ok) throw new Error(data.error || (isRtl ? 'فشل التطبيق الجماعي' : 'Batch apply failed'))
+      toast.success(isRtl ? `تم تطبيق السياسة الافتراضية بنجاح على ${data.updatedCount || 'جميع'} عيادة` : `Default policy applied to ${data.updatedCount || 'all'} clinics`)
       setBatchApplyConfirmOpen(false)
       fetchData()
     } catch (err: any) {
-      toast.error(err.message || 'حدث خطأ أثناء التطبيق')
+      toast.error(err.message || (isRtl ? 'حدث خطأ أثناء التطبيق' : 'An error occurred while applying'))
     } finally {
       setApplyingBatch(false)
     }
@@ -546,11 +548,11 @@ export function OwnerWhatsAppManager() {
   // Copy Settings from Clinic A to B (Tab 6)
   const handleCopySettings = async () => {
     if (!copySourceId || !copyTargetId) {
-      toast.error('يرجى تحديد العيادة المصدر والعيادة الهدف')
+      toast.error((isRtl ? 'يرجى تحديد العيادة المصدر والعيادة الهدف' : 'Please select the source and target clinics'))
       return
     }
     if (copySourceId === copyTargetId) {
-      toast.error('لا يمكن نسخ الإعدادات لنفس العيادة')
+      toast.error((isRtl ? 'لا يمكن نسخ الإعدادات لنفس العيادة' : 'Settings cannot be copied to the same clinic'))
       return
     }
     setCopyingSettings(true)
@@ -566,12 +568,12 @@ export function OwnerWhatsAppManager() {
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'فشل نسخ الإعدادات')
-      toast.success('تم نسخ إعدادات وقوالب الرسائل إلى العيادة الهدف بنجاح دون المساس بالجلسة')
+      if (!res.ok) throw new Error(data.error || (isRtl ? 'فشل نسخ الإعدادات' : 'Failed to copy settings'))
+      toast.success((isRtl ? 'تم نسخ إعدادات وقوالب الرسائل إلى العيادة الهدف بنجاح دون المساس بالجلسة' : 'Message settings and templates copied to the target clinic without touching its session'))
       setCopySettingsOpen(false)
       fetchData()
     } catch (err: any) {
-      toast.error(err.message || 'حدث خطأ أثناء النسخ')
+      toast.error(err.message || (isRtl ? 'حدث خطأ أثناء النسخ' : 'An error occurred while copying'))
     } finally {
       setCopyingSettings(false)
     }
@@ -588,11 +590,11 @@ export function OwnerWhatsAppManager() {
         body: JSON.stringify({ action: 'retry_job', jobId, allowUncertainRetry: true }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'فشلت إعادة محاولة الإرسال')
-      toast.success('تمت إعادة إرسال الرسالة بنجاح')
+      if (!res.ok) throw new Error(data.error || (isRtl ? 'فشلت إعادة محاولة الإرسال' : 'Failed to retry sending'))
+      toast.success((isRtl ? 'تمت إعادة إرسال الرسالة بنجاح' : 'Message resent successfully'))
       fetchLogs()
     } catch (err: any) {
-      toast.error(err.message || 'تعذر إعادة الإرسال')
+      toast.error(err.message || (isRtl ? 'تعذر إعادة الإرسال' : 'Could not resend'))
     } finally {
       setRetryingJobId(null)
     }
@@ -600,7 +602,7 @@ export function OwnerWhatsAppManager() {
 
   // Cancel Job (Tab 5)
   const handleCancelJob = async (jobId: string) => {
-    if (!confirm('هل أنت متأكد من إلغاء هذه الرسالة المعلقة؟')) return
+    if (!confirm((isRtl ? 'هل أنت متأكد من إلغاء هذه الرسالة المعلقة؟' : 'Are you sure you want to cancel this pending message?'))) return
     setCancellingJobId(jobId)
     try {
       const res = await fetch('/api/owner/whatsapp/logs', {
@@ -610,11 +612,11 @@ export function OwnerWhatsAppManager() {
         body: JSON.stringify({ action: 'cancel_job', jobId }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'فشل إلغاء الرسالة')
-      toast.success('تم إلغاء الرسالة المعلقة بنجاح')
+      if (!res.ok) throw new Error(data.error || (isRtl ? 'فشل إلغاء الرسالة' : 'Failed to cancel the message'))
+      toast.success((isRtl ? 'تم إلغاء الرسالة المعلقة بنجاح' : 'Pending message cancelled'))
       fetchLogs()
     } catch (err: any) {
-      toast.error(err.message || 'تعذر إلغاء الرسالة')
+      toast.error(err.message || (isRtl ? 'تعذر إلغاء الرسالة' : 'Could not cancel the message'))
     } finally {
       setCancellingJobId(null)
     }
@@ -631,11 +633,11 @@ export function OwnerWhatsAppManager() {
         body: JSON.stringify({ action: 'drain_due' }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || 'فشل تفريغ الطابور')
-      toast.success(`تم فحص ومعالجة الرسائل المستحقة (تمت معالجة: ${data.result?.processed || 0})`)
+      if (!res.ok) throw new Error(data.error || (isRtl ? 'فشل تفريغ الطابور' : 'Failed to flush the queue'))
+      toast.success(isRtl ? `تم فحص ومعالجة الرسائل المستحقة (تمت معالجة: ${data.result?.processed || 0})` : `Due messages checked and processed (processed: ${data.result?.processed || 0})`)
       fetchLogs()
     } catch (err: any) {
-      toast.error(err.message || 'حدث خطأ أثناء المعالجة')
+      toast.error(err.message || (isRtl ? 'حدث خطأ أثناء المعالجة' : 'An error occurred while processing'))
     } finally {
       setDrainingQueue(false)
     }
@@ -658,7 +660,7 @@ export function OwnerWhatsAppManager() {
   }, [templateDraft])
 
   return (
-    <div className="space-y-6 text-right" dir="rtl">
+    <div className="space-y-6 text-start" dir={dir}>
       {/* 0. Top Header & Emergency Kill Switch Warning Banner */}
       {platformDefaults.emergencyStop ? (
         <div className="rounded-2xl border-2 border-rose-500 bg-rose-50 p-6 shadow-sm dark:bg-rose-950/40">
@@ -669,10 +671,10 @@ export function OwnerWhatsAppManager() {
               </div>
               <div>
                 <h2 className="text-xl font-bold text-rose-900 dark:text-rose-200">
-                  خدمة واتساب موقوفة كليًا بواسطة زر إيقاف الطوارئ (Emergency Stop)
+                  {isRtl ? 'خدمة واتساب موقوفة كليًا بواسطة زر إيقاف الطوارئ (Emergency Stop)' : 'WhatsApp is fully stopped by the Emergency Stop switch'}
                 </h2>
                 <p className="text-sm text-rose-700 dark:text-rose-300">
-                  جميع عمليات الإرسال التلقائي واليدوي متوقفة حاليًا عبر كامل المنصة لحماية الحسابات.
+                  {isRtl ? 'جميع عمليات الإرسال التلقائي واليدوي متوقفة حاليًا عبر كامل المنصة لحماية الحسابات.' : 'All automatic and manual sending is currently stopped across the whole platform to protect accounts.'}
                 </p>
               </div>
             </div>
@@ -681,7 +683,7 @@ export function OwnerWhatsAppManager() {
               className="bg-emerald-600 font-bold text-white hover:bg-emerald-700"
             >
               <Play className="ml-2 h-4 w-4" />
-              استئناف خدمة واتساب للمنصة
+              {isRtl ? 'استئناف خدمة واتساب للمنصة' : 'Resume platform WhatsApp service'}
             </Button>
           </div>
         </div>
@@ -692,10 +694,10 @@ export function OwnerWhatsAppManager() {
         <div>
           <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
             <MessageSquare className="h-7 w-7 text-emerald-600" />
-            إدارة واتساب المركزية — منصة Yalla Clinic
+            {isRtl ? 'إدارة واتساب المركزية — منصة Yalla Clinic' : 'Central WhatsApp Management — Yalla Clinic Platform'}
           </h1>
           <p className="text-sm text-slate-500 dark:text-slate-400">
-            تحكم كامل في ربط الأرقام، السياسات، القوالب، التذكيرات، وسجل الرسائل لجميع العيادات عبر WP Sender.
+            {isRtl ? 'تحكم كامل في ربط الأرقام، السياسات، القوالب، التذكيرات، وسجل الرسائل لجميع العيادات عبر WP Sender.' : 'Full control over number linking, policies, templates, reminders and the message log for all clinics via WP Sender.'}
           </p>
         </div>
 
@@ -707,7 +709,7 @@ export function OwnerWhatsAppManager() {
             className="font-semibold shadow-sm"
           >
             <ShieldAlert className="ml-2 h-4 w-4" />
-            إيقاف طوارئ عام (Kill Switch)
+            {isRtl ? 'إيقاف طوارئ عام (Kill Switch)' : 'Global Emergency Stop (Kill Switch)'}
           </Button>
         )}
       </div>
@@ -715,12 +717,12 @@ export function OwnerWhatsAppManager() {
       {/* Top 6 Navigation Tabs */}
       <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-100 p-1.5 dark:bg-slate-900">
         {[
-          { id: 'overview', label: 'نظرة عامة', icon: Radio },
-          { id: 'clinics', label: 'واتساب العيادات', icon: Building2 },
-          { id: 'messages', label: 'الرسائل والتذكيرات', icon: Sliders },
-          { id: 'templates', label: 'قوالب الرسائل (Studio)', icon: Sparkles },
-          { id: 'logs', label: 'سجل الرسائل والطابور', icon: Clock },
-          { id: 'security', label: 'الأمان والتحكم الجماعي', icon: ShieldAlert },
+          { id: 'overview', label: (isRtl ? 'نظرة عامة' : 'Overview'), icon: Radio },
+          { id: 'clinics', label: (isRtl ? 'واتساب العيادات' : 'Clinic WhatsApp'), icon: Building2 },
+          { id: 'messages', label: (isRtl ? 'الرسائل والتذكيرات' : 'Messages & Reminders'), icon: Sliders },
+          { id: 'templates', label: (isRtl ? 'قوالب الرسائل (Studio)' : 'Message Templates (Studio)'), icon: Sparkles },
+          { id: 'logs', label: (isRtl ? 'سجل الرسائل والطابور' : 'Message Log & Queue'), icon: Clock },
+          { id: 'security', label: (isRtl ? 'الأمان والتحكم الجماعي' : 'Security & Bulk Controls'), icon: ShieldAlert },
         ].map((tab) => {
           const Icon = tab.icon
           const isActive = activeTab === tab.id
@@ -752,7 +754,7 @@ export function OwnerWhatsAppManager() {
               <div className="flex items-center gap-3">
                 <AlertTriangle className="h-5 w-5 text-amber-600" />
                 <span className="font-semibold text-sm">
-                  يوجد {overviewStats.disconnected} عيادة جلستها غير متصلة أو بحاجة لمسح رمز QR لإعادة الربط.
+                  {isRtl ? `يوجد ${overviewStats.disconnected} عيادة جلستها غير متصلة أو بحاجة لمسح رمز QR لإعادة الربط.` : `${overviewStats.disconnected} clinics have a disconnected session or need a QR scan to re-link.`}
                 </span>
               </div>
               <Button
@@ -761,7 +763,7 @@ export function OwnerWhatsAppManager() {
                 onClick={() => setActiveTab('clinics')}
                 className="border-amber-300 bg-white text-amber-900 hover:bg-amber-100 dark:bg-slate-900 dark:text-amber-200"
               >
-                مراجعة العيادات المنقطعة
+                {isRtl ? 'مراجعة العيادات المنقطعة' : 'Review disconnected clinics'}
               </Button>
             </div>
           )}
@@ -771,7 +773,7 @@ export function OwnerWhatsAppManager() {
               <div className="flex items-center gap-3">
                 <XCircle className="h-5 w-5 text-rose-600" />
                 <span className="font-semibold text-sm">
-                  يوجد {overviewStats.failedToday} رسالة فاشلة أو غير مؤكدة بحاجة لفحص سبب الفشل وإعادة المحاولة.
+                  {isRtl ? `يوجد ${overviewStats.failedToday} رسالة فاشلة أو غير مؤكدة بحاجة لفحص سبب الفشل وإعادة المحاولة.` : `${overviewStats.failedToday} failed or unconfirmed messages need their failure reason checked and a retry.`}
                 </span>
               </div>
               <Button
@@ -780,7 +782,7 @@ export function OwnerWhatsAppManager() {
                 onClick={() => setActiveTab('logs')}
                 className="border-rose-300 bg-white text-rose-900 hover:bg-rose-100 dark:bg-slate-900 dark:text-rose-200"
               >
-                فتح سجل الرسائل
+                {isRtl ? 'فتح سجل الرسائل' : 'Open message log'}
               </Button>
             </div>
           )}
@@ -789,79 +791,79 @@ export function OwnerWhatsAppManager() {
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
             <div className="rounded-xl border bg-white p-5 shadow-sm dark:bg-slate-900">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500">العيادات المفعلة</span>
+                <span className="text-xs font-semibold text-slate-500">{isRtl ? 'العيادات المفعلة' : 'Enabled clinics'}</span>
                 <Building2 className="h-5 w-5 text-emerald-600" />
               </div>
               <div className="mt-3 flex items-baseline gap-2">
                 <span className="text-2xl font-bold text-slate-900 dark:text-white">{overviewStats.active}</span>
-                <span className="text-xs text-slate-400">من إجمالي {overviewStats.total}</span>
+                <span className="text-xs text-slate-400">{isRtl ? 'من إجمالي' : 'out of'} {overviewStats.total}</span>
               </div>
             </div>
 
             <div className="rounded-xl border bg-white p-5 shadow-sm dark:bg-slate-900">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500">الجلسات المتصلة</span>
+                <span className="text-xs font-semibold text-slate-500">{isRtl ? 'الجلسات المتصلة' : 'Connected sessions'}</span>
                 <Wifi className="h-5 w-5 text-emerald-600" />
               </div>
               <div className="mt-3 flex items-baseline gap-2">
                 <span className="text-2xl font-bold text-emerald-600">{overviewStats.connected}</span>
-                <span className="text-xs text-slate-400">جلسة متصلة</span>
+                <span className="text-xs text-slate-400">{isRtl ? 'جلسة متصلة' : 'connected sessions'}</span>
               </div>
             </div>
 
             <div className="rounded-xl border bg-white p-5 shadow-sm dark:bg-slate-900">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500">الجلسات غير المتصلة</span>
+                <span className="text-xs font-semibold text-slate-500">{isRtl ? 'الجلسات غير المتصلة' : 'Disconnected sessions'}</span>
                 <WifiOff className="h-5 w-5 text-rose-600" />
               </div>
               <div className="mt-3 flex items-baseline gap-2">
                 <span className="text-2xl font-bold text-rose-600">{overviewStats.disconnected}</span>
-                <span className="text-xs text-slate-400">تتطلب فحص QR</span>
+                <span className="text-xs text-slate-400">{isRtl ? 'تتطلب فحص QR' : 'Need QR check'}</span>
               </div>
             </div>
 
             <div className="rounded-xl border bg-white p-5 shadow-sm dark:bg-slate-900">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500">رسائل اليوم المقبولة</span>
+                <span className="text-xs font-semibold text-slate-500">{isRtl ? 'رسائل اليوم المقبولة' : 'Today\'s accepted messages'}</span>
                 <MessageSquare className="h-5 w-5 text-blue-600" />
               </div>
               <div className="mt-3 flex items-baseline gap-2">
                 <span className="text-2xl font-bold text-blue-600">{overviewStats.sentToday}</span>
-                <span className="text-xs text-slate-400">رسالة مقبولة</span>
+                <span className="text-xs text-slate-400">{isRtl ? 'رسالة مقبولة' : 'accepted messages'}</span>
               </div>
             </div>
 
             <div className="rounded-xl border bg-white p-5 shadow-sm dark:bg-slate-900">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500">المعلقة في الطابور</span>
+                <span className="text-xs font-semibold text-slate-500">{isRtl ? 'المعلقة في الطابور' : 'Pending in queue'}</span>
                 <Clock className="h-5 w-5 text-amber-600" />
               </div>
               <div className="mt-3 flex items-baseline gap-2">
                 <span className="text-2xl font-bold text-amber-600">{overviewStats.queuedToday}</span>
-                <span className="text-xs text-slate-400">بانتظار وقتها/الاتصال</span>
+                <span className="text-xs text-slate-400">{isRtl ? 'بانتظار وقتها/الاتصال' : 'Waiting for their time / connection'}</span>
               </div>
             </div>
 
             <div className="rounded-xl border bg-white p-5 shadow-sm dark:bg-slate-900">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500">الرسائل الفاشلة</span>
+                <span className="text-xs font-semibold text-slate-500">{isRtl ? 'الرسائل الفاشلة' : 'Failed messages'}</span>
                 <XCircle className="h-5 w-5 text-rose-600" />
               </div>
               <div className="mt-3 flex items-baseline gap-2">
                 <span className="text-2xl font-bold text-rose-600">{overviewStats.failedToday}</span>
-                <span className="text-xs text-slate-400">تحتاج مراجعة</span>
+                <span className="text-xs text-slate-400">{isRtl ? 'تحتاج مراجعة' : 'Need review'}</span>
               </div>
             </div>
 
             <div className="col-span-2 rounded-xl border bg-white p-5 shadow-sm dark:bg-slate-900">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-500">نسبة النجاح المؤكدة الحقيقية</span>
+                <span className="text-xs font-semibold text-slate-500">{isRtl ? 'نسبة النجاح المؤكدة الحقيقية' : 'Real confirmed success rate'}</span>
                 <CheckCircle2 className="h-5 w-5 text-emerald-600" />
               </div>
               <div className="mt-3 flex items-baseline gap-3">
                 <span className="text-3xl font-extrabold text-emerald-600">{overviewStats.successRate}%</span>
                 <span className="text-xs text-slate-500">
-                  (بناءً على تأكيد التسليم الفعلي Delivered مقابل المقبول من المزود Sent)
+                  {isRtl ? '(بناءً على تأكيد التسليم الفعلي Delivered مقابل المقبول من المزود Sent)' : '(Based on actual Delivered confirmations versus provider-accepted Sent)'}
                 </span>
               </div>
             </div>
@@ -869,39 +871,39 @@ export function OwnerWhatsAppManager() {
 
           {/* Quick Actions Card */}
           <div className="rounded-xl border bg-white p-6 shadow-sm dark:bg-slate-900">
-            <h3 className="text-base font-bold text-slate-900 dark:text-white mb-4">إجراءات سريعة لمالك المنصة</h3>
+            <h3 className="text-base font-bold text-slate-900 dark:text-white mb-4">{isRtl ? 'إجراءات سريعة لمالك المنصة' : 'Platform owner quick actions'}</h3>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Button
                 variant="outline"
                 onClick={() => setActiveTab('clinics')}
-                className="justify-start gap-2 h-auto py-3 text-right"
+                className="justify-start gap-2 h-auto py-3 text-start"
               >
                 <Building2 className="h-5 w-5 text-emerald-600" />
                 <div>
-                  <div className="font-semibold text-sm">إدارة واتساب العيادات</div>
-                  <div className="text-xs text-slate-500">ربط وفصل الأرقام ومسح QR Code</div>
+                  <div className="font-semibold text-sm">{isRtl ? 'إدارة واتساب العيادات' : 'Manage clinic WhatsApp'}</div>
+                  <div className="text-xs text-slate-500">{isRtl ? 'ربط وفصل الأرقام ومسح QR Code' : 'Link / unlink numbers and scan QR codes'}</div>
                 </div>
               </Button>
               <Button
                 variant="outline"
                 onClick={() => setActiveTab('messages')}
-                className="justify-start gap-2 h-auto py-3 text-right"
+                className="justify-start gap-2 h-auto py-3 text-start"
               >
                 <Sliders className="h-5 w-5 text-blue-600" />
                 <div>
-                  <div className="font-semibold text-sm">حوكمة الرسائل والتذكيرات</div>
-                  <div className="text-xs text-slate-500">تحديد التلقائي/اليدوي وصلاحيات التعديل</div>
+                  <div className="font-semibold text-sm">{isRtl ? 'حوكمة الرسائل والتذكيرات' : 'Message & reminder governance'}</div>
+                  <div className="text-xs text-slate-500">{isRtl ? 'تحديد التلقائي/اليدوي وصلاحيات التعديل' : 'Set auto/manual and edit permissions'}</div>
                 </div>
               </Button>
               <Button
                 variant="outline"
                 onClick={() => setActiveTab('templates')}
-                className="justify-start gap-2 h-auto py-3 text-right"
+                className="justify-start gap-2 h-auto py-3 text-start"
               >
                 <Sparkles className="h-5 w-5 text-purple-600" />
                 <div>
-                  <div className="font-semibold text-sm">محرر قوالب الرسائل (Studio)</div>
-                  <div className="text-xs text-slate-500">تعديل القوالب وتجربة المعاينة الحية</div>
+                  <div className="font-semibold text-sm">{isRtl ? 'محرر قوالب الرسائل (Studio)' : 'Message template editor (Studio)'}</div>
+                  <div className="text-xs text-slate-500">{isRtl ? 'تعديل القوالب وتجربة المعاينة الحية' : 'Edit templates and test the live preview'}</div>
                 </div>
               </Button>
             </div>
@@ -919,23 +921,23 @@ export function OwnerWhatsAppManager() {
             <div className="relative flex-1">
               <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-slate-400" />
               <Input
-                placeholder="بحث باسم العيادة، الدكتور، رقم الهاتف، أو Session ID..."
+                placeholder={(isRtl ? 'بحث باسم العيادة، الدكتور، رقم الهاتف، أو Session ID...' : 'Search by clinic, doctor, phone number or Session ID...')}
                 value={clinicSearchQuery}
                 onChange={(e) => setClinicSearchQuery(e.target.value)}
                 className="pr-9"
               />
             </div>
             <div className="flex items-center gap-2">
-              <Label className="text-xs text-slate-500 shrink-0">تصفية:</Label>
+              <Label className="text-xs text-slate-500 shrink-0">{isRtl ? 'تصفية:' : 'Filter:'}</Label>
               <select
                 value={clinicStatusFilter}
                 onChange={(e) => setClinicStatusFilter(e.target.value as any)}
                 className="rounded-lg border bg-white px-3 py-2 text-sm shadow-sm dark:bg-slate-900"
               >
-                <option value="all">جميع الحالات</option>
-                <option value="connected">الجلسات المتصلة فقط</option>
-                <option value="disconnected">الجلسات المنقطعة</option>
-                <option value="disabled">الخدمة معطلة</option>
+                <option value="all">{isRtl ? 'جميع الحالات' : 'All statuses'}</option>
+                <option value="connected">{isRtl ? 'الجلسات المتصلة فقط' : 'Connected sessions only'}</option>
+                <option value="disconnected">{isRtl ? 'الجلسات المنقطعة' : 'Disconnected sessions'}</option>
+                <option value="disabled">{isRtl ? 'الخدمة معطلة' : 'Service disabled'}</option>
               </select>
             </div>
           </div>
@@ -945,13 +947,13 @@ export function OwnerWhatsAppManager() {
             <table className="w-full text-sm">
               <thead className="border-b bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 <tr>
-                  <th className="py-3 px-4 text-right font-semibold">العيادة والطبيب</th>
-                  <th className="py-3 px-4 text-right font-semibold">رقم الهاتف</th>
-                  <th className="py-3 px-4 text-right font-semibold">Session ID</th>
-                  <th className="py-3 px-4 text-right font-semibold">حالة الاتصال</th>
-                  <th className="py-3 px-4 text-right font-semibold">حالة الخدمة</th>
-                  <th className="py-3 px-4 text-right font-semibold">الرسائل</th>
-                  <th className="py-3 px-4 text-center font-semibold">إجراءات</th>
+                  <th className="py-3 px-4 text-start font-semibold">{isRtl ? 'العيادة والطبيب' : 'Clinic & Doctor'}</th>
+                  <th className="py-3 px-4 text-start font-semibold">{isRtl ? 'رقم الهاتف' : 'Phone number'}</th>
+                  <th className="py-3 px-4 text-start font-semibold">Session ID</th>
+                  <th className="py-3 px-4 text-start font-semibold">{isRtl ? 'حالة الاتصال' : 'Connection status'}</th>
+                  <th className="py-3 px-4 text-start font-semibold">{isRtl ? 'حالة الخدمة' : 'Service status'}</th>
+                  <th className="py-3 px-4 text-start font-semibold">{isRtl ? 'الرسائل' : 'Messages'}</th>
+                  <th className="py-3 px-4 text-center font-semibold">{isRtl ? 'إجراءات' : 'Actions'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y text-slate-800 dark:divide-slate-800 dark:text-slate-200">
@@ -975,26 +977,26 @@ export function OwnerWhatsAppManager() {
                       <td className="py-3 px-4">
                         {isConnected ? (
                           <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 gap-1">
-                            <Wifi className="h-3 w-3" /> متصل
+                            <Wifi className="h-3 w-3" /> {isRtl ? 'متصل' : 'Connected'}
                           </Badge>
                         ) : clinic.sessionStatus === 'linking' ? (
                           <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300 gap-1">
-                            <QrCode className="h-3 w-3" /> جارٍ الربط
+                            <QrCode className="h-3 w-3" /> {isRtl ? 'جارٍ الربط' : 'Linking'}
                           </Badge>
                         ) : (
                           <Badge variant="destructive" className="gap-1">
-                            <WifiOff className="h-3 w-3" /> غير متصل
+                            <WifiOff className="h-3 w-3" /> {isRtl ? 'غير متصل' : 'Disconnected'}
                           </Badge>
                         )}
                       </td>
                       <td className="py-3 px-4">
                         {isServiceEnabled ? (
                           <Badge variant="outline" className="border-emerald-500 text-emerald-600 font-medium">
-                            مفعلة
+                            {isRtl ? 'مفعلة' : 'Enabled'}
                           </Badge>
                         ) : (
                           <Badge variant="outline" className="border-slate-300 text-slate-400">
-                            معطلة
+                            {isRtl ? 'معطلة' : 'Disabled'}
                           </Badge>
                         )}
                       </td>
@@ -1009,7 +1011,7 @@ export function OwnerWhatsAppManager() {
                           className="gap-1.5 font-semibold text-emerald-700 hover:text-emerald-800 hover:bg-emerald-50 dark:text-emerald-400"
                         >
                           <Sliders className="h-3.5 w-3.5" />
-                          إدارة العيادة
+                          {isRtl ? 'إدارة العيادة' : 'Manage clinic'}
                         </Button>
                       </td>
                     </tr>
@@ -1018,7 +1020,7 @@ export function OwnerWhatsAppManager() {
                 {filteredClinics.length === 0 && (
                   <tr>
                     <td colSpan={7} className="py-8 text-center text-slate-400">
-                      لا توجد عيادات مطابقة للبحث أو التصفية الحالية.
+                      {isRtl ? 'لا توجد عيادات مطابقة للبحث أو التصفية الحالية.' : 'No clinics match the current search or filter.'}
                     </td>
                   </tr>
                 )}
@@ -1037,14 +1039,14 @@ export function OwnerWhatsAppManager() {
           <div className="rounded-xl border border-blue-200 bg-blue-50 p-4 text-blue-900 dark:border-blue-900 dark:bg-blue-950/40 dark:text-blue-200">
             <h4 className="font-bold text-sm flex items-center gap-2 mb-1">
               <Sliders className="h-4 w-4 text-blue-600" />
-              محددات الحوكمة للمنصة:
+              {isRtl ? 'محددات الحوكمة للمنصة:' : 'Platform governance rules:'}
             </h4>
             <p className="text-xs leading-relaxed">
-              • إخفاء الميزة عن الدكتور لا يعني بالضرورة إيقاف الإرسال التلقائي: يمكنك تشغيل الإرسال التلقائي دون إظهار الإعدادات في لوحة العيادة.
+              {isRtl ? '• إخفاء الميزة عن الدكتور لا يعني بالضرورة إيقاف الإرسال التلقائي: يمكنك تشغيل الإرسال التلقائي دون إظهار الإعدادات في لوحة العيادة.' : '• Hiding the feature from the doctor does not necessarily stop automatic sending: you can run automatic sending without showing the settings in the clinic dashboard.'}
               <br />
-              • العيادات الجديدة: يتم افتراضيًا إخفاء وتعطيل كافة إعدادات واتساب حتى يقرر مالك المنصة تفعيلها.
+              {isRtl ? '• العيادات الجديدة: يتم افتراضيًا إخفاء وتعطيل كافة إعدادات واتساب حتى يقرر مالك المنصة تفعيلها.' : '• New clinics: all WhatsApp settings are hidden and disabled by default until the platform owner decides to enable them.'}
               <br />
-              • «قراءة فقط»: تظهر نصوص الرسائل للدكتور مع شارة محددة من الإدارة دون تمكينه من تعديل النص.
+              {isRtl ? '• «قراءة فقط»: تظهر نصوص الرسائل للدكتور مع شارة محددة من الإدارة دون تمكينه من تعديل النص.' : '• “Read only”: message texts are shown to the doctor with an admin-set badge, without letting them edit the text.'}
             </p>
           </div>
 
@@ -1052,8 +1054,8 @@ export function OwnerWhatsAppManager() {
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-xl border bg-white p-5 shadow-sm dark:bg-slate-900">
             <div className="flex items-center justify-between">
               <div>
-                <Label className="font-bold text-sm">إظهار قسم واتساب في لوحة الأطباء افتراضيًا</Label>
-                <p className="text-xs text-slate-500">تمكين العيادات من رؤية تبويب رسائل واتساب</p>
+                <Label className="font-bold text-sm">{isRtl ? 'إظهار قسم واتساب في لوحة الأطباء افتراضيًا' : 'Show the WhatsApp section in doctors\' dashboards by default'}</Label>
+                <p className="text-xs text-slate-500">{isRtl ? 'تمكين العيادات من رؤية تبويب رسائل واتساب' : 'Let clinics see the WhatsApp messages tab'}</p>
               </div>
               <Switch
                 checked={platformDefaults.sectionVisible}
@@ -1062,8 +1064,8 @@ export function OwnerWhatsAppManager() {
             </div>
             <div className="flex items-center justify-between">
               <div>
-                <Label className="font-bold text-sm">تفعيل خدمة واتساب للمنصة افتراضيًا</Label>
-                <p className="text-xs text-slate-500">تشغيل معالجة وإرسال الرسائل عبر WP Sender</p>
+                <Label className="font-bold text-sm">{isRtl ? 'تفعيل خدمة واتساب للمنصة افتراضيًا' : 'Enable platform WhatsApp service by default'}</Label>
+                <p className="text-xs text-slate-500">{isRtl ? 'تشغيل معالجة وإرسال الرسائل عبر WP Sender' : 'Run message processing and sending via WP Sender'}</p>
               </div>
               <Switch
                 checked={platformDefaults.serviceEnabled}
@@ -1077,10 +1079,10 @@ export function OwnerWhatsAppManager() {
             <table className="w-full text-sm">
               <thead className="border-b bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 <tr>
-                  <th className="py-3 px-4 text-right font-semibold">نوع الرسالة</th>
-                  <th className="py-3 px-4 text-right font-semibold">الظهور في لوحة العيادة</th>
-                  <th className="py-3 px-4 text-right font-semibold">طريقة الإرسال (Execution Mode)</th>
-                  <th className="py-3 px-4 text-right font-semibold">صلاحية التعديل للطبيب</th>
+                  <th className="py-3 px-4 text-start font-semibold">{isRtl ? 'نوع الرسالة' : 'Message type'}</th>
+                  <th className="py-3 px-4 text-start font-semibold">{isRtl ? 'الظهور في لوحة العيادة' : 'Visibility in clinic dashboard'}</th>
+                  <th className="py-3 px-4 text-start font-semibold">{isRtl ? 'طريقة الإرسال (Execution Mode)' : 'Sending method (Execution Mode)'}</th>
+                  <th className="py-3 px-4 text-start font-semibold">{isRtl ? 'صلاحية التعديل للطبيب' : 'Doctor edit permission'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y text-slate-800 dark:divide-slate-800 dark:text-slate-200">
@@ -1102,8 +1104,8 @@ export function OwnerWhatsAppManager() {
                             <Icon className="h-4 w-4" />
                           </div>
                           <div>
-                            <div className="font-bold text-slate-900 dark:text-white">{label.titleAr}</div>
-                            <div className="text-xs text-slate-500">{label.descAr}</div>
+                            <div className="font-bold text-slate-900 dark:text-white">{isRtl ? label.titleAr : label.titleEn}</div>
+                            <div className="text-xs text-slate-500">{isRtl ? label.descAr : label.descEn}</div>
                           </div>
                         </div>
                       </td>
@@ -1125,9 +1127,9 @@ export function OwnerWhatsAppManager() {
                           />
                           <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
                             {feat.visible ? (
-                              <span className="flex items-center gap-1 text-emerald-600"><Eye className="h-3.5 w-3.5" /> ظاهر</span>
+                              <span className="flex items-center gap-1 text-emerald-600"><Eye className="h-3.5 w-3.5" />{isRtl ? 'ظاهر' : 'Visible'}</span>
                             ) : (
-                              <span className="flex items-center gap-1 text-slate-400"><EyeOff className="h-3.5 w-3.5" /> مخفي</span>
+                              <span className="flex items-center gap-1 text-slate-400"><EyeOff className="h-3.5 w-3.5" />{isRtl ? 'مخفي' : 'Hidden'}</span>
                             )}
                           </span>
                         </div>
@@ -1159,9 +1161,9 @@ export function OwnerWhatsAppManager() {
                               : 'border-slate-300 bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400'
                           }`}
                         >
-                          <option value="auto">تلقائي فور الحفظ (Auto)</option>
-                          <option value="manual">يدوي بنقرة زر فقط (Manual)</option>
-                          <option value="disabled">معطل نهائيًا (Disabled)</option>
+                          <option value="auto">{isRtl ? 'تلقائي فور الحفظ (Auto)' : 'Automatic on save (Auto)'}</option>
+                          <option value="manual">{isRtl ? 'يدوي بنقرة زر فقط (Manual)' : 'Manual, on button click only (Manual)'}</option>
+                          <option value="disabled">{isRtl ? 'معطل نهائيًا (Disabled)' : 'Permanently disabled (Disabled)'}</option>
                         </select>
                       </td>
 
@@ -1181,8 +1183,8 @@ export function OwnerWhatsAppManager() {
                           }}
                           className="rounded-lg border bg-white px-3 py-1.5 text-xs shadow-sm dark:bg-slate-900"
                         >
-                          <option value="read_only">🔒 قراءة فقط (محدد بواسطة المنصة)</option>
-                          <option value="editable">✏️ قابل للتعديل بواسطة الدكتور</option>
+                          <option value="read_only">{isRtl ? '🔒 قراءة فقط (محدد بواسطة المنصة)' : '🔒 Read only (set by the platform)'}</option>
+                          <option value="editable">{isRtl ? '✏️ قابل للتعديل بواسطة الدكتور' : '✏️ Editable by the doctor'}</option>
                         </select>
                       </td>
                     </tr>
@@ -1198,7 +1200,7 @@ export function OwnerWhatsAppManager() {
               className="bg-emerald-600 font-bold text-white hover:bg-emerald-700"
             >
               <CheckCircle2 className="ml-2 h-4 w-4" />
-              حفظ السياسة الافتراضية للمنصة
+              {isRtl ? 'حفظ السياسة الافتراضية للمنصة' : 'Save platform default policy'}
             </Button>
           </div>
         </div>
@@ -1212,7 +1214,7 @@ export function OwnerWhatsAppManager() {
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
             {/* Right List: Select Message Type */}
             <div className="lg:col-span-4 space-y-2">
-              <Label className="text-xs font-bold text-slate-500">اختر نوع الرسالة لتحرير القالب:</Label>
+              <Label className="text-xs font-bold text-slate-500">{isRtl ? 'اختر نوع الرسالة لتحرير القالب:' : 'Choose a message type to edit its template:'}</Label>
               <div className="space-y-1.5 rounded-xl border bg-white p-2 shadow-sm dark:bg-slate-900">
                 {PRIMARY_TEMPLATE_KEYS.map((key) => {
                   const cat = TEMPLATE_CATALOG[key]
@@ -1222,7 +1224,7 @@ export function OwnerWhatsAppManager() {
                     <button
                       key={key}
                       onClick={() => setActiveTemplateKey(key)}
-                      className={`flex w-full items-center gap-3 rounded-lg p-3 text-right transition-all ${
+                      className={`flex w-full items-center gap-3 rounded-lg p-3 text-start transition-all ${
                         isCurrent
                           ? 'bg-emerald-50 text-emerald-800 font-bold dark:bg-emerald-950/70 dark:text-emerald-300'
                           : 'text-slate-700 hover:bg-slate-50 dark:text-slate-300 dark:hover:bg-slate-800'
@@ -1230,7 +1232,7 @@ export function OwnerWhatsAppManager() {
                     >
                       <Icon className="h-4 w-4 shrink-0 text-emerald-600" />
                       <div className="flex-1">
-                        <div className="text-sm">{cat?.titleAr || key}</div>
+                        <div className="text-sm">{(isRtl ? cat?.titleAr : cat?.titleEn || cat?.titleAr) || key}</div>
                         <div className="text-xs text-slate-400 font-normal">{cat?.categoryAr}</div>
                       </div>
                     </button>
@@ -1245,21 +1247,21 @@ export function OwnerWhatsAppManager() {
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                      قالب: {TEMPLATE_CATALOG[activeTemplateKey]?.titleAr || activeTemplateKey}
+                      {isRtl ? 'قالب:' : 'Template:'} {(isRtl ? TEMPLATE_CATALOG[activeTemplateKey]?.titleAr : TEMPLATE_CATALOG[activeTemplateKey]?.titleEn || TEMPLATE_CATALOG[activeTemplateKey]?.titleAr) || activeTemplateKey}
                     </h3>
                     <p className="text-xs text-slate-500">
-                      {TEMPLATE_CATALOG[activeTemplateKey]?.subtitleAr}
+                      {isRtl ? TEMPLATE_CATALOG[activeTemplateKey]?.subtitleAr : TEMPLATE_CATALOG[activeTemplateKey]?.subtitleEn || TEMPLATE_CATALOG[activeTemplateKey]?.subtitleAr}
                     </p>
                   </div>
                   <span className="text-xs text-slate-400">
-                    {templateDraft.length} / 1000 حرف
+                    {templateDraft.length} / 1000 {isRtl ? 'حرف' : 'characters'}
                   </span>
                 </div>
 
                 {/* Variable Pills Toolbar (Only supported variables for this message type!) */}
                 <div>
                   <Label className="text-xs font-bold text-slate-500 mb-1.5 block">
-                    المتغيرات المدعومة لهذا النوع (انقر للإدراج عند المؤشر):
+                    {isRtl ? 'المتغيرات المدعومة لهذا النوع (انقر للإدراج عند المؤشر):' : 'Supported variables for this type (click to insert at the cursor):'}
                   </Label>
                   <div className="flex flex-wrap gap-1.5">
                     {(TEMPLATE_ALLOWED_TOKENS_PER_KEY[activeTemplateKey] || []).map((token) => (
@@ -1297,7 +1299,7 @@ export function OwnerWhatsAppManager() {
                     className="text-xs text-slate-600"
                   >
                     <RotateCcw className="ml-1.5 h-3.5 w-3.5" />
-                    استعادة القالب الأصلي
+                    {isRtl ? 'استعادة القالب الأصلي' : 'Restore original template'}
                   </Button>
 
                   <div className="flex items-center gap-2">
@@ -1309,7 +1311,7 @@ export function OwnerWhatsAppManager() {
                       className="text-xs text-emerald-700 border-emerald-200 hover:bg-emerald-50"
                     >
                       <Send className="ml-1.5 h-3.5 w-3.5" />
-                      تجربة إرسال معاينة
+                      {isRtl ? 'تجربة إرسال معاينة' : 'Send a test preview'}
                     </Button>
                     <Button
                       type="button"
@@ -1319,7 +1321,7 @@ export function OwnerWhatsAppManager() {
                       className="bg-emerald-600 text-xs font-bold text-white hover:bg-emerald-700"
                     >
                       <CheckCircle2 className="ml-1.5 h-3.5 w-3.5" />
-                      حفظ كقالب افتراضي
+                      {isRtl ? 'حفظ كقالب افتراضي' : 'Save as default template'}
                     </Button>
                   </div>
                 </div>
@@ -1328,9 +1330,9 @@ export function OwnerWhatsAppManager() {
               {/* WhatsApp Live Mockup Chat Preview */}
               <div className="rounded-xl border bg-slate-100 p-5 shadow-sm dark:bg-slate-950">
                 <div className="flex items-center justify-between mb-3">
-                  <span className="text-xs font-bold text-slate-500">معاينة حية لشكل الرسالة في واتساب:</span>
+                  <span className="text-xs font-bold text-slate-500">{isRtl ? 'معاينة حية لشكل الرسالة في واتساب:' : 'Live preview of the message in WhatsApp:'}</span>
                   <Badge variant="outline" className="border-emerald-600 text-emerald-700 text-[10px]">
-                    معاينة تلقائية
+                    {isRtl ? 'معاينة تلقائية' : 'Automatic preview'}
                   </Badge>
                 </div>
                 <div className="mx-auto max-w-sm rounded-2xl bg-[#efeae2] p-4 shadow-md dark:bg-slate-900 border border-slate-300 dark:border-slate-800">
@@ -1375,7 +1377,7 @@ export function OwnerWhatsAppManager() {
           {/* Explanation Banner */}
           <div className="rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400 flex items-center justify-between">
             <div>
-              <strong>توضيح لحالات الإرسال:</strong> «تم الإرسال (Sent)» تعني قبول المزود للرسالة بنجاح، بينما «تم التسليم (Delivered)» تؤكد استلام هاتف المريض للرسالة فعليًا.
+              <strong>{isRtl ? 'توضيح لحالات الإرسال:' : 'Sending status guide:'}</strong> {isRtl ? '«تم الإرسال (Sent)» تعني قبول المزود للرسالة بنجاح، بينما «تم التسليم (Delivered)» تؤكد استلام هاتف المريض للرسالة فعليًا.' : '“Sent” means the provider accepted the message, while “Delivered” confirms it actually reached the patient\'s phone.'}
             </div>
             <div className="flex items-center gap-2">
               <Button
@@ -1386,7 +1388,7 @@ export function OwnerWhatsAppManager() {
                 className="gap-1.5 text-xs"
               >
                 <RefreshCw className={`h-3.5 w-3.5 ${logsLoading ? 'animate-spin' : ''}`} />
-                تحديث السجل
+                {isRtl ? 'تحديث السجل' : 'Refresh log'}
               </Button>
               <Button
                 size="sm"
@@ -1395,7 +1397,7 @@ export function OwnerWhatsAppManager() {
                 className="bg-emerald-600 text-xs text-white hover:bg-emerald-700 gap-1.5"
               >
                 <Play className="h-3.5 w-3.5" />
-                معالجة الرسائل المستحقة الآن
+                {isRtl ? 'معالجة الرسائل المستحقة الآن' : 'Process due messages now'}
               </Button>
             </div>
           </div>
@@ -1407,7 +1409,7 @@ export function OwnerWhatsAppManager() {
               onChange={(e) => setLogClinicFilter(e.target.value)}
               className="rounded-lg border bg-white px-3 py-1.5 text-xs shadow-sm dark:bg-slate-900"
             >
-              <option value="">جميع العيادات</option>
+              <option value="">{isRtl ? 'جميع العيادات' : 'All clinics'}</option>
               {clinics.map((c) => (
                 <option key={c.clinicId} value={c.clinicId}>
                   {c.clinicName}
@@ -1420,14 +1422,14 @@ export function OwnerWhatsAppManager() {
               onChange={(e) => setLogStatusFilter(e.target.value)}
               className="rounded-lg border bg-white px-3 py-1.5 text-xs shadow-sm dark:bg-slate-900"
             >
-              <option value="">جميع الحالات</option>
-              <option value="queued">في الطابور (Queued)</option>
-              <option value="waiting_for_connection">بانتظار الاتصال (Waiting)</option>
-              <option value="sent">تم القبول (Sent)</option>
-              <option value="delivered">تم التسليم للمريض (Delivered)</option>
-              <option value="failed">فشلت (Failed)</option>
-              <option value="uncertain">غير مؤكدة (Uncertain)</option>
-              <option value="cancelled">ملغاة (Cancelled)</option>
+              <option value="">{isRtl ? 'جميع الحالات' : 'All statuses'}</option>
+              <option value="queued">{isRtl ? 'في الطابور (Queued)' : 'Queued'}</option>
+              <option value="waiting_for_connection">{isRtl ? 'بانتظار الاتصال (Waiting)' : 'Waiting for connection (Waiting)'}</option>
+              <option value="sent">{isRtl ? 'تم القبول (Sent)' : 'Accepted (Sent)'}</option>
+              <option value="delivered">{isRtl ? 'تم التسليم للمريض (Delivered)' : 'Delivered to patient (Delivered)'}</option>
+              <option value="failed">{isRtl ? 'فشلت (Failed)' : 'Failed'}</option>
+              <option value="uncertain">{isRtl ? 'غير مؤكدة (Uncertain)' : 'Uncertain'}</option>
+              <option value="cancelled">{isRtl ? 'ملغاة (Cancelled)' : 'Cancelled'}</option>
             </select>
           </div>
 
@@ -1436,13 +1438,13 @@ export function OwnerWhatsAppManager() {
             <table className="w-full text-sm">
               <thead className="border-b bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 <tr>
-                  <th className="py-3 px-4 text-right font-semibold">المريض</th>
-                  <th className="py-3 px-4 text-right font-semibold">العيادة</th>
-                  <th className="py-3 px-4 text-right font-semibold">نوع الرسالة</th>
-                  <th className="py-3 px-4 text-right font-semibold">وقت الجدولة (القاهرة)</th>
-                  <th className="py-3 px-4 text-right font-semibold">الحالة</th>
-                  <th className="py-3 px-4 text-right font-semibold">المحاولات والسبب</th>
-                  <th className="py-3 px-4 text-center font-semibold">إجراء</th>
+                  <th className="py-3 px-4 text-start font-semibold">{isRtl ? 'المريض' : 'Patient'}</th>
+                  <th className="py-3 px-4 text-start font-semibold">{isRtl ? 'العيادة' : 'Clinic'}</th>
+                  <th className="py-3 px-4 text-start font-semibold">{isRtl ? 'نوع الرسالة' : 'Message type'}</th>
+                  <th className="py-3 px-4 text-start font-semibold">{isRtl ? 'وقت الجدولة (القاهرة)' : 'Scheduled time (Cairo)'}</th>
+                  <th className="py-3 px-4 text-start font-semibold">{isRtl ? 'الحالة' : 'Status'}</th>
+                  <th className="py-3 px-4 text-start font-semibold">{isRtl ? 'المحاولات والسبب' : 'Attempts & reason'}</th>
+                  <th className="py-3 px-4 text-center font-semibold">{isRtl ? 'إجراء' : 'Action'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y text-slate-800 dark:divide-slate-800 dark:text-slate-200">
@@ -1458,7 +1460,7 @@ export function OwnerWhatsAppManager() {
                       </td>
                       <td className="py-3 px-4">
                         <Badge variant="outline" className="text-xs">
-                          {WHATSAPP_SUB_FEATURE_LABELS[job.jobType as WhatsAppSubFeatureKey]?.titleAr || job.jobType}
+                          {(isRtl ? WHATSAPP_SUB_FEATURE_LABELS[job.jobType as WhatsAppSubFeatureKey]?.titleAr : WHATSAPP_SUB_FEATURE_LABELS[job.jobType as WhatsAppSubFeatureKey]?.titleEn) || job.jobType}
                         </Badge>
                       </td>
                       <td className="py-3 px-4 text-xs font-mono text-slate-500">
@@ -1467,32 +1469,32 @@ export function OwnerWhatsAppManager() {
                       <td className="py-3 px-4">
                         {job.status === 'delivered' ? (
                           <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300">
-                            تم التسليم للمريض
+                            {isRtl ? 'تم التسليم للمريض' : 'Delivered to patient'}
                           </Badge>
                         ) : job.status === 'sent' ? (
                           <Badge className="bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300">
-                            تم الإرسال (مقبول)
+                            {isRtl ? 'تم الإرسال (مقبول)' : 'Sent (accepted)'}
                           </Badge>
                         ) : job.status === 'waiting_for_connection' ? (
                           <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-300">
-                            بانتظار الاتصال
+                            {isRtl ? 'بانتظار الاتصال' : 'Waiting for connection'}
                           </Badge>
                         ) : job.status === 'queued' ? (
                           <Badge variant="outline" className="text-slate-600">
-                            في الطابور
+                            {isRtl ? 'في الطابور' : 'Queued'}
                           </Badge>
                         ) : job.status === 'failed' ? (
-                          <Badge variant="destructive">فشلت</Badge>
+                          <Badge variant="destructive">{isRtl ? 'فشلت' : 'Failed'}</Badge>
                         ) : job.status === 'uncertain' ? (
                           <Badge className="bg-purple-100 text-purple-800 dark:bg-purple-950 dark:text-purple-300">
-                            غير مؤكدة
+                            {isRtl ? 'غير مؤكدة' : 'Uncertain'}
                           </Badge>
                         ) : (
                           <Badge variant="outline" className="text-slate-400">{job.status}</Badge>
                         )}
                       </td>
                       <td className="py-3 px-4 text-xs text-slate-500">
-                        <div>محاولات: {job.attempts || 0}</div>
+                        <div>{isRtl ? 'محاولات:' : 'Attempts:'} {job.attempts || 0}</div>
                         {job.lastError && (
                           <div className="text-rose-500 text-[11px] truncate max-w-[200px]" title={job.lastError}>
                             {job.lastError}
@@ -1509,7 +1511,7 @@ export function OwnerWhatsAppManager() {
                               disabled={retryingJobId === job.id}
                               className="h-7 px-2 text-xs"
                             >
-                              إعادة المحاولة
+                              {isRtl ? 'إعادة المحاولة' : 'Retry'}
                             </Button>
                           )}
                           {(job.status === 'queued' || job.status === 'waiting_for_connection') && (
@@ -1520,7 +1522,7 @@ export function OwnerWhatsAppManager() {
                               disabled={cancellingJobId === job.id}
                               className="h-7 px-2 text-xs text-rose-600 hover:bg-rose-50"
                             >
-                              إلغاء
+                              {isRtl ? 'إلغاء' : 'Cancel'}
                             </Button>
                           )}
                         </div>
@@ -1531,7 +1533,7 @@ export function OwnerWhatsAppManager() {
                 {jobs.length === 0 && (
                   <tr>
                     <td colSpan={7} className="py-8 text-center text-slate-400">
-                      لا توجد رسائل مطابقة للتصفية في الطابور.
+                      {isRtl ? 'لا توجد رسائل مطابقة للتصفية في الطابور.' : 'No queued messages match the filter.'}
                     </td>
                   </tr>
                 )}
@@ -1552,10 +1554,10 @@ export function OwnerWhatsAppManager() {
               <div>
                 <h3 className="text-base font-bold text-rose-900 dark:text-rose-200 flex items-center gap-2">
                   <ShieldAlert className="h-5 w-5 text-rose-600" />
-                  مفتاح إيقاف الطوارئ الشامل (Global Emergency Kill Switch)
+                  {isRtl ? 'مفتاح إيقاف الطوارئ الشامل (Global Emergency Kill Switch)' : 'Global Emergency Kill Switch'}
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  يقوم بتعطيل فوري لجميع عمليات الإرسال التلقائي واليدوي عبر جميع عيادات المنصة بزر واحد، ويمنع أي خروج للرسائل.
+                  {isRtl ? 'يقوم بتعطيل فوري لجميع عمليات الإرسال التلقائي واليدوي عبر جميع عيادات المنصة بزر واحد، ويمنع أي خروج للرسائل.' : 'Instantly disables all automatic and manual sending across every clinic on the platform with one button, and blocks any outgoing messages.'}
                 </p>
               </div>
               <Button
@@ -1563,7 +1565,7 @@ export function OwnerWhatsAppManager() {
                 onClick={() => setEmergencyConfirmOpen(true)}
                 className="font-bold shadow-sm"
               >
-                {platformDefaults.emergencyStop ? 'استئناف الإرسال في المنصة' : 'إيقاف الطوارئ الفوري'}
+                {platformDefaults.emergencyStop ? (isRtl ? 'استئناف الإرسال في المنصة' : 'Resume platform sending') : (isRtl ? 'إيقاف الطوارئ الفوري' : 'Emergency stop now')}
               </Button>
             </div>
           </div>
@@ -1574,10 +1576,10 @@ export function OwnerWhatsAppManager() {
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                   <Moon className="h-5 w-5 text-indigo-600" />
-                  ساعات عدم الإزعاج (Quiet Hours)
+                  {isRtl ? 'ساعات عدم الإزعاج (Quiet Hours)' : 'Quiet Hours'}
                 </h3>
                 <p className="text-xs text-slate-500 mt-1">
-                  منع إرسال أي تذكيرات أو رسائل تلقائية في ساعات الليل وتأجيلها للصباح (بتوقيت القاهرة).
+                  {isRtl ? 'منع إرسال أي تذكيرات أو رسائل تلقائية في ساعات الليل وتأجيلها للصباح (بتوقيت القاهرة).' : 'Block reminders and automatic messages during night hours and postpone them to the morning (Cairo time).'}
                 </p>
               </div>
               <Switch
@@ -1598,7 +1600,7 @@ export function OwnerWhatsAppManager() {
             {platformDefaults.quietHours?.enabled && (
               <div className="flex items-center gap-4 pt-3 border-t">
                 <div className="flex items-center gap-2">
-                  <Label className="text-xs text-slate-500">من الساعة:</Label>
+                  <Label className="text-xs text-slate-500">{isRtl ? 'من الساعة:' : 'From:'}</Label>
                   <select
                     value={platformDefaults.quietHours?.startCairoHour}
                     onChange={(e) => {
@@ -1612,13 +1614,13 @@ export function OwnerWhatsAppManager() {
                   >
                     {Array.from({ length: 24 }).map((_, i) => (
                       <option key={i} value={i}>
-                        {i === 0 ? '12:00 منتصف الليل' : i < 12 ? `${i}:00 صباحًا` : i === 12 ? '12:00 ظهرًا' : `${i - 12}:00 مساءً`}
+                        {i === 0 ? (isRtl ? '12:00 منتصف الليل' : '12:00 midnight') : i < 12 ? `${i}:00 ${isRtl ? 'صباحًا' : 'AM'}` : i === 12 ? (isRtl ? '12:00 ظهرًا' : '12:00 noon') : `${i - 12}:00 ${isRtl ? 'مساءً' : 'PM'}`}
                       </option>
                     ))}
                   </select>
                 </div>
                 <div className="flex items-center gap-2">
-                  <Label className="text-xs text-slate-500">إلى الساعة:</Label>
+                  <Label className="text-xs text-slate-500">{isRtl ? 'إلى الساعة:' : 'To:'}</Label>
                   <select
                     value={platformDefaults.quietHours?.endCairoHour}
                     onChange={(e) => {
@@ -1632,13 +1634,13 @@ export function OwnerWhatsAppManager() {
                   >
                     {Array.from({ length: 24 }).map((_, i) => (
                       <option key={i} value={i}>
-                        {i === 0 ? '12:00 منتصف الليل' : i < 12 ? `${i}:00 صباحًا` : i === 12 ? '12:00 ظهرًا' : `${i - 12}:00 مساءً`}
+                        {i === 0 ? (isRtl ? '12:00 منتصف الليل' : '12:00 midnight') : i < 12 ? `${i}:00 ${isRtl ? 'صباحًا' : 'AM'}` : i === 12 ? (isRtl ? '12:00 ظهرًا' : '12:00 noon') : `${i - 12}:00 ${isRtl ? 'مساءً' : 'PM'}`}
                       </option>
                     ))}
                   </select>
                 </div>
                 <Button size="sm" onClick={handleSavePlatformDefaults} className="bg-indigo-600 text-xs text-white">
-                  حفظ ساعات الهدوء
+                  {isRtl ? 'حفظ ساعات الهدوء' : 'Save quiet hours'}
                 </Button>
               </div>
             )}
@@ -1649,34 +1651,34 @@ export function OwnerWhatsAppManager() {
             <div className="rounded-xl border bg-white p-6 shadow-sm dark:bg-slate-900 space-y-3">
               <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Sliders className="h-5 w-5 text-emerald-600" />
-                تطبيق الإعدادات الافتراضية جماعيًا (Batch Apply)
+                {isRtl ? 'تطبيق الإعدادات الافتراضية جماعيًا (Batch Apply)' : 'Batch Apply Defaults'}
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
-                تطبيق السياسة الافتراضية الحالية للمنصة على كافة العيادات بنقرة واحدة لتوحيد المعايير.
+                {isRtl ? 'تطبيق السياسة الافتراضية الحالية للمنصة على كافة العيادات بنقرة واحدة لتوحيد المعايير.' : 'Apply the platform\'s current default policy to all clinics in one click to unify standards.'}
               </p>
               <Button
                 variant="outline"
                 onClick={() => setBatchApplyConfirmOpen(true)}
                 className="w-full border-emerald-300 text-emerald-700 hover:bg-emerald-50 text-xs font-bold"
               >
-                تطبيق سياسة المنصة على جميع العيادات
+                {isRtl ? 'تطبيق سياسة المنصة على جميع العيادات' : 'Apply platform policy to all clinics'}
               </Button>
             </div>
 
             <div className="rounded-xl border bg-white p-6 shadow-sm dark:bg-slate-900 space-y-3">
               <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Copy className="h-5 w-5 text-blue-600" />
-                نسخ الإعدادات بين العيادات (Copy Settings)
+                {isRtl ? 'نسخ الإعدادات بين العيادات (Copy Settings)' : 'Copy Settings Between Clinics'}
               </h3>
               <p className="text-xs text-slate-500 leading-relaxed">
-                نسخ حوكمة الرسائل ومواعيد التذكيرات من عيادة إلى أخرى بأمان تام دون المساس ببيانات الاتصال.
+                {isRtl ? 'نسخ حوكمة الرسائل ومواعيد التذكيرات من عيادة إلى أخرى بأمان تام دون المساس ببيانات الاتصال.' : 'Copy message governance and reminder schedules from one clinic to another safely, without touching connection data.'}
               </p>
               <Button
                 variant="outline"
                 onClick={() => setCopySettingsOpen(true)}
                 className="w-full border-blue-300 text-blue-700 hover:bg-blue-50 text-xs font-bold"
               >
-                نسخ إعدادات عيادة إلى عيادة أخرى
+                {isRtl ? 'نسخ إعدادات عيادة إلى عيادة أخرى' : 'Copy one clinic\'s settings to another'}
               </Button>
             </div>
           </div>
@@ -1685,15 +1687,15 @@ export function OwnerWhatsAppManager() {
           <div className="rounded-xl border bg-white p-6 shadow-sm dark:bg-slate-900 space-y-3">
             <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <History className="h-5 w-5 text-slate-600" />
-              سجل التدقيق والتغييرات (Owner Audit Trail)
+              {isRtl ? 'سجل التدقيق والتغييرات (Owner Audit Trail)' : 'Owner Audit Trail'}
             </h3>
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead className="border-b bg-slate-50 text-slate-500 dark:bg-slate-800">
                   <tr>
-                    <th className="py-2.5 px-3 text-right">الوقت (بتوقيت القاهرة)</th>
-                    <th className="py-2.5 px-3 text-right">الإجراء</th>
-                    <th className="py-2.5 px-3 text-right">المستخدم المسؤول</th>
+                    <th className="py-2.5 px-3 text-start">{isRtl ? 'الوقت (بتوقيت القاهرة)' : 'Time (Cairo)'}</th>
+                    <th className="py-2.5 px-3 text-start">{isRtl ? 'الإجراء' : 'Action'}</th>
+                    <th className="py-2.5 px-3 text-start">{isRtl ? 'المستخدم المسؤول' : 'Responsible user'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y text-slate-700 dark:divide-slate-800 dark:text-slate-300">
@@ -1713,7 +1715,7 @@ export function OwnerWhatsAppManager() {
                   {auditLogs.length === 0 && (
                     <tr>
                       <td colSpan={3} className="py-4 text-center text-slate-400">
-                        لا توجد سجلات تدقيق سابقة.
+                        {isRtl ? 'لا توجد سجلات تدقيق سابقة.' : 'No previous audit records.'}
                       </td>
                     </tr>
                   )}
@@ -1742,7 +1744,7 @@ export function OwnerWhatsAppManager() {
               <div className="flex items-center justify-between border-b p-5">
                 <div>
                   <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                    إدارة واتساب عيادة: {drawerClinic.clinicName}
+                    {isRtl ? 'إدارة واتساب عيادة:' : 'Clinic WhatsApp management:'} {drawerClinic.clinicName}
                   </h2>
                   <p className="text-xs text-slate-500">
                     {drawerClinic.doctorName} • {drawerClinic.slug}
@@ -1761,11 +1763,11 @@ export function OwnerWhatsAppManager() {
               {/* Drawer Sub-navigation */}
               <div className="flex items-center gap-1 border-b bg-slate-50 p-2 dark:bg-slate-800 text-xs font-semibold overflow-x-auto">
                 {[
-                  { id: 'conn', label: 'الاتصال و QR' },
-                  { id: 'msgs', label: 'الرسائل المسموحة' },
-                  { id: 'reminders', label: 'التذكيرات' },
-                  { id: 'perms', label: 'صلاحيات الدكتور' },
-                  { id: 'logs', label: 'سجل العيادة' },
+                  { id: 'conn', label: (isRtl ? 'الاتصال و QR' : 'Connection & QR') },
+                  { id: 'msgs', label: (isRtl ? 'الرسائل المسموحة' : 'Allowed messages') },
+                  { id: 'reminders', label: (isRtl ? 'التذكيرات' : 'Reminders') },
+                  { id: 'perms', label: (isRtl ? 'صلاحيات الدكتور' : 'Doctor permissions') },
+                  { id: 'logs', label: (isRtl ? 'سجل العيادة' : 'Clinic log') },
                 ].map((st) => (
                   <button
                     key={st.id}
@@ -1788,14 +1790,14 @@ export function OwnerWhatsAppManager() {
                   <div className="space-y-5">
                     <div className="rounded-xl border bg-slate-50 p-4 dark:bg-slate-800 space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-xs font-bold text-slate-500">حالة الجلسة:</span>
+                        <span className="text-xs font-bold text-slate-500">{isRtl ? 'حالة الجلسة:' : 'Session status:'}</span>
                         {drawerClinic.sessionStatus === 'connected' ? (
                           <Badge className="bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 gap-1">
-                            <Wifi className="h-3 w-3" /> متصل بنجاح
+                            <Wifi className="h-3 w-3" /> {isRtl ? 'متصل بنجاح' : 'Connected'}
                           </Badge>
                         ) : (
                           <Badge variant="destructive" className="gap-1">
-                            <WifiOff className="h-3 w-3" /> غير متصل
+                            <WifiOff className="h-3 w-3" /> {isRtl ? 'غير متصل' : 'Disconnected'}
                           </Badge>
                         )}
                       </div>
@@ -1803,15 +1805,15 @@ export function OwnerWhatsAppManager() {
                         Session ID: {`session_${drawerClinic.clinicId.slice(0, 8)}`}
                       </div>
                       <div className="text-xs font-mono text-slate-600 dark:text-slate-300">
-                        رقم المرسل: {drawerClinic.wpSender?.senderNumber || drawerClinic.phone || 'غير محدد'}
+                        {isRtl ? 'رقم المرسل:' : 'Sender number:'} {drawerClinic.wpSender?.senderNumber || drawerClinic.phone || (isRtl ? 'غير محدد' : 'Not set')}
                       </div>
                     </div>
 
                     {/* QR Code Container */}
                     <div className="rounded-xl border p-5 text-center space-y-3 bg-white dark:bg-slate-950">
-                      <h4 className="font-bold text-sm text-slate-900 dark:text-white">رمز QR لربط واتساب بالهاتف</h4>
+                      <h4 className="font-bold text-sm text-slate-900 dark:text-white">{isRtl ? 'رمز QR لربط واتساب بالهاتف' : 'QR code to link WhatsApp to the phone'}</h4>
                       <p className="text-xs text-slate-500">
-                        امسح الرمز من تطبيق WhatsApp Business في هاتف العيادة (الأجهزة المرتبطة).
+                        {isRtl ? 'امسح الرمز من تطبيق WhatsApp Business في هاتف العيادة (الأجهزة المرتبطة).' : 'Scan the code with WhatsApp Business on the clinic\'s phone (Linked devices).'}
                       </p>
 
                       <div className="flex justify-center p-3">
@@ -1843,7 +1845,7 @@ export function OwnerWhatsAppManager() {
                           className="bg-emerald-600 text-xs font-semibold text-white"
                         >
                           <RefreshCw className={`ml-1.5 h-3.5 w-3.5 ${loadingQr ? 'animate-spin' : ''}`} />
-                          توليد / تحديث رمز QR
+                          {isRtl ? 'توليد / تحديث رمز QR' : 'Generate / refresh QR code'}
                         </Button>
                         <Button
                           size="sm"
@@ -1851,7 +1853,7 @@ export function OwnerWhatsAppManager() {
                           onClick={() => handleCheckHealth(drawerClinic.clinicId)}
                           className="text-xs"
                         >
-                          فحص الاتصال
+                          {isRtl ? 'فحص الاتصال' : 'Check connection'}
                         </Button>
                       </div>
                     </div>
@@ -1865,7 +1867,7 @@ export function OwnerWhatsAppManager() {
                         className="text-xs"
                       >
                         <Unlink className="ml-1.5 h-3.5 w-3.5" />
-                        فصل الرقم وإلغاء الجلسة
+                        {isRtl ? 'فصل الرقم وإلغاء الجلسة' : 'Disconnect number and end session'}
                       </Button>
                     </div>
                   </div>
@@ -1875,7 +1877,7 @@ export function OwnerWhatsAppManager() {
                 {drawerSubTab === 'msgs' && (
                   <div className="space-y-4">
                     <p className="text-xs text-slate-500">
-                      حدد الرسائل المسموح بإرسالها لهذه العيادة وطريقة الإرسال (تلقائي / يدوي / معطل):
+                      {isRtl ? 'حدد الرسائل المسموح بإرسالها لهذه العيادة وطريقة الإرسال (تلقائي / يدوي / معطل):' : 'Choose which messages this clinic may send and how (auto / manual / disabled):'}
                     </p>
                     <div className="space-y-3">
                       {PRIMARY_WHATSAPP_SUB_FEATURES.map((featKey) => {
@@ -1888,8 +1890,8 @@ export function OwnerWhatsAppManager() {
                         return (
                           <div key={featKey} className="flex items-center justify-between rounded-xl border p-3.5">
                             <div>
-                              <div className="font-bold text-sm text-slate-900 dark:text-white">{label.titleAr}</div>
-                              <div className="text-xs text-slate-500">{label.descAr}</div>
+                              <div className="font-bold text-sm text-slate-900 dark:text-white">{isRtl ? label.titleAr : label.titleEn}</div>
+                              <div className="text-xs text-slate-500">{isRtl ? label.descAr : label.descEn}</div>
                             </div>
                             <select
                               value={feat.mode}
@@ -1905,9 +1907,9 @@ export function OwnerWhatsAppManager() {
                               }}
                               className="rounded-lg border px-2.5 py-1 text-xs font-semibold"
                             >
-                              <option value="auto">تلقائي (Auto)</option>
-                              <option value="manual">يدوي (Manual)</option>
-                              <option value="disabled">معطل (Disabled)</option>
+                              <option value="auto">{isRtl ? 'تلقائي (Auto)' : 'Auto'}</option>
+                              <option value="manual">{isRtl ? 'يدوي (Manual)' : 'Manual'}</option>
+                              <option value="disabled">{isRtl ? 'معطل (Disabled)' : 'Disabled'}</option>
                             </select>
                           </div>
                         )
@@ -1920,7 +1922,7 @@ export function OwnerWhatsAppManager() {
                 {drawerSubTab === 'reminders' && (
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
-                      <Label className="text-sm font-bold text-slate-900 dark:text-white">قواعد التذكيرات المجدولة:</Label>
+                      <Label className="text-sm font-bold text-slate-900 dark:text-white">{isRtl ? 'قواعد التذكيرات المجدولة:' : 'Scheduled reminder rules:'}</Label>
                       <Button
                         size="sm"
                         variant="outline"
@@ -1931,7 +1933,7 @@ export function OwnerWhatsAppManager() {
                         }}
                         className="text-xs gap-1"
                       >
-                        <Plus className="h-3 w-3" /> إضافة موعد تذكير
+                        <Plus className="h-3 w-3" /> {isRtl ? 'إضافة موعد تذكير' : 'Add reminder time'}
                       </Button>
                     </div>
 
@@ -1942,7 +1944,7 @@ export function OwnerWhatsAppManager() {
                         return (
                           <div key={rIdx} className="flex items-center justify-between rounded-xl border p-3">
                             <span className="text-xs font-semibold text-slate-700 dark:text-slate-300">
-                              تذكير قبل الموعد بـ:
+                              {isRtl ? 'تذكير قبل الموعد بـ:' : 'Remind before the appointment by:'}
                             </span>
                             <div className="flex items-center gap-2">
                               <Input
@@ -1968,9 +1970,9 @@ export function OwnerWhatsAppManager() {
                                 }}
                                 className="rounded-lg border px-2 py-1 text-xs"
                               >
-                                <option value="minute">دقيقة</option>
-                                <option value="hour">ساعة</option>
-                                <option value="day">يوم</option>
+                                <option value="minute">{isRtl ? 'دقيقة' : 'minutes'}</option>
+                                <option value="hour">{isRtl ? 'ساعة' : 'hours'}</option>
+                                <option value="day">{isRtl ? 'يوم' : 'days'}</option>
                               </select>
                               <Button
                                 size="icon"
@@ -1996,8 +1998,8 @@ export function OwnerWhatsAppManager() {
                   <div className="space-y-5">
                     <div className="flex items-center justify-between rounded-xl border p-4">
                       <div>
-                        <Label className="font-bold text-sm">إظهار قسم واتساب في لوحة تحكم الطبيب</Label>
-                        <p className="text-xs text-slate-500">تمكين الطاقم الطبي من رؤية التبويب</p>
+                        <Label className="font-bold text-sm">{isRtl ? 'إظهار قسم واتساب في لوحة تحكم الطبيب' : 'Show the WhatsApp section in the doctor dashboard'}</Label>
+                        <p className="text-xs text-slate-500">{isRtl ? 'تمكين الطاقم الطبي من رؤية التبويب' : 'Let the medical staff see the tab'}</p>
                       </div>
                       <Switch
                         checked={drawerPolicyDraft.sectionVisible ?? drawerClinic.effectivePolicy.sectionVisible}
@@ -2007,8 +2009,8 @@ export function OwnerWhatsAppManager() {
 
                     <div className="flex items-center justify-between rounded-xl border p-4">
                       <div>
-                        <Label className="font-bold text-sm">تفعيل إرسال الرسائل الحية للعيادة</Label>
-                        <p className="text-xs text-slate-500">إيقاف الخدمة يمنع الإرسال مع الاحتفاظ بالقوالب</p>
+                        <Label className="font-bold text-sm">{isRtl ? 'تفعيل إرسال الرسائل الحية للعيادة' : 'Enable live message sending for the clinic'}</Label>
+                        <p className="text-xs text-slate-500">{isRtl ? 'إيقاف الخدمة يمنع الإرسال مع الاحتفاظ بالقوالب' : 'Stopping the service blocks sending but keeps the templates'}</p>
                       </div>
                       <Switch
                         checked={drawerPolicyDraft.serviceEnabled ?? drawerClinic.effectivePolicy.serviceEnabled}
@@ -2017,13 +2019,13 @@ export function OwnerWhatsAppManager() {
                     </div>
 
                     <div className="space-y-3 pt-2">
-                      <Label className="text-xs font-bold text-slate-500 block">إمكانية تعديل النصوص للطبيب:</Label>
+                      <Label className="text-xs font-bold text-slate-500 block">{isRtl ? 'إمكانية تعديل النصوص للطبيب:' : 'Doctor can edit texts:'}</Label>
                       {PRIMARY_WHATSAPP_SUB_FEATURES.map((fk) => {
                         const feat = drawerPolicyDraft.features?.[fk] || drawerClinic.effectivePolicy.features[fk]
                         const label = WHATSAPP_SUB_FEATURE_LABELS[fk]
                         return (
                           <div key={fk} className="flex items-center justify-between rounded-lg border p-3 text-xs">
-                            <span className="font-semibold text-slate-800 dark:text-slate-200">{label.titleAr}</span>
+                            <span className="font-semibold text-slate-800 dark:text-slate-200">{isRtl ? label.titleAr : label.titleEn}</span>
                             <select
                               value={feat?.editPermission || 'read_only'}
                               onChange={(e) => {
@@ -2038,8 +2040,8 @@ export function OwnerWhatsAppManager() {
                               }}
                               className="rounded border px-2 py-1 text-xs"
                             >
-                              <option value="read_only">🔒 قراءة فقط</option>
-                              <option value="editable">✏️ قابل للتعديل</option>
+                              <option value="read_only">{isRtl ? '🔒 قراءة فقط' : '🔒 Read only'}</option>
+                              <option value="editable">{isRtl ? '✏️ قابل للتعديل' : '✏️ Editable'}</option>
                             </select>
                           </div>
                         )
@@ -2051,7 +2053,7 @@ export function OwnerWhatsAppManager() {
                 {/* 5. Clinic-specific Logs Sub-tab */}
                 {drawerSubTab === 'logs' && (
                   <div className="space-y-3">
-                    <p className="text-xs text-slate-500">رسائل الطابور الخاصة بهذه العيادة فقط:</p>
+                    <p className="text-xs text-slate-500">{isRtl ? 'رسائل الطابور الخاصة بهذه العيادة فقط:' : 'This clinic\'s queued messages only:'}</p>
                     <div className="space-y-2">
                       {jobs
                         .filter((j) => j.clinicId === drawerClinic.clinicId)
@@ -2074,7 +2076,7 @@ export function OwnerWhatsAppManager() {
               {/* Drawer Footer */}
               <div className="border-t p-4 flex items-center justify-end gap-2 bg-slate-50 dark:bg-slate-800">
                 <Button variant="outline" size="sm" onClick={() => setDrawerClinic(null)}>
-                  إلغاء
+                  {isRtl ? 'إلغاء' : 'Cancel'}
                 </Button>
                 <Button
                   size="sm"
@@ -2083,7 +2085,7 @@ export function OwnerWhatsAppManager() {
                   className="bg-emerald-600 text-white font-bold hover:bg-emerald-700"
                 >
                   <CheckCircle2 className="ml-1.5 h-4 w-4" />
-                  حفظ تغييرات العيادة
+                  {isRtl ? 'حفظ تغييرات العيادة' : 'Save clinic changes'}
                 </Button>
               </div>
             </div>
@@ -2095,21 +2097,21 @@ export function OwnerWhatsAppManager() {
       {/* DIALOG 1: Emergency Stop Confirmation                                     */}
       {/* ========================================================================= */}
       <Dialog open={emergencyConfirmOpen} onOpenChange={setEmergencyConfirmOpen}>
-        <DialogContent className="text-right" dir="rtl">
+        <DialogContent className="text-start" dir={dir}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-rose-600">
               <AlertOctagon className="h-6 w-6" />
-              {platformDefaults.emergencyStop ? 'استئناف إرسال واتساب للمنصة' : 'تأكيد إيقاف الطوارئ العام (Kill Switch)'}
+              {platformDefaults.emergencyStop ? (isRtl ? 'استئناف إرسال واتساب للمنصة' : 'Resume platform WhatsApp sending') : (isRtl ? 'تأكيد إيقاف الطوارئ العام (Kill Switch)' : 'Confirm global emergency stop (Kill Switch)')}
             </DialogTitle>
-            <DialogDescription className="text-right text-sm pt-2">
+            <DialogDescription className="text-start text-sm pt-2">
               {platformDefaults.emergencyStop
-                ? 'هل تريد استئناف خدمة واتساب لجميع العيادات والسماح بخروج الرسائل المجدولة والجديدة؟'
-                : 'سيؤدي هذا الإجراء إلى تجميد فوري لجميع عمليات الإرسال التلقائي واليدوي عبر كامل المنصة، ولن يتم إرسال أي رسالة لحين استئناف الخدمة.'}
+                ? (isRtl ? 'هل تريد استئناف خدمة واتساب لجميع العيادات والسماح بخروج الرسائل المجدولة والجديدة؟' : 'Resume WhatsApp for all clinics and allow scheduled and new messages to go out?')
+                : (isRtl ? 'سيؤدي هذا الإجراء إلى تجميد فوري لجميع عمليات الإرسال التلقائي واليدوي عبر كامل المنصة، ولن يتم إرسال أي رسالة لحين استئناف الخدمة.' : 'This will immediately freeze all automatic and manual sending across the whole platform; no message will be sent until the service is resumed.')}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setEmergencyConfirmOpen(false)}>
-              إلغاء
+              {isRtl ? 'إلغاء' : 'Cancel'}
             </Button>
             <Button
               variant={platformDefaults.emergencyStop ? 'default' : 'destructive'}
@@ -2117,7 +2119,7 @@ export function OwnerWhatsAppManager() {
               disabled={togglingEmergency}
               className="font-bold"
             >
-              {platformDefaults.emergencyStop ? 'تأكيد الاستئناف الآن' : 'تأكيد الإيقاف الفوري'}
+              {platformDefaults.emergencyStop ? (isRtl ? 'تأكيد الاستئناف الآن' : 'Confirm resume now') : (isRtl ? 'تأكيد الإيقاف الفوري' : 'Confirm immediate stop')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2127,20 +2129,20 @@ export function OwnerWhatsAppManager() {
       {/* DIALOG 2: Send Test Preview Message                                       */}
       {/* ========================================================================= */}
       <Dialog open={testPreviewOpen} onOpenChange={setTestPreviewOpen}>
-        <DialogContent className="text-right" dir="rtl">
+        <DialogContent className="text-start" dir={dir}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Send className="h-5 w-5 text-emerald-600" />
-              تجربة إرسال رسالة معاينة لرقمك
+              {isRtl ? 'تجربة إرسال رسالة معاينة لرقمك' : 'Send a preview message to your number'}
             </DialogTitle>
-            <DialogDescription className="text-right text-xs pt-1">
-              أدخل رقم الهاتف لتجربة استلام القالب الحالي كما سيظهر للمريض دون التأثير على الحجوزات أو قاعدة البيانات.
+            <DialogDescription className="text-start text-xs pt-1">
+              {isRtl ? 'أدخل رقم الهاتف لتجربة استلام القالب الحالي كما سيظهر للمريض دون التأثير على الحجوزات أو قاعدة البيانات.' : 'Enter a phone number to receive the current template as the patient would see it, without affecting bookings or the database.'}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-3 py-2">
-            <Label className="text-xs font-bold text-slate-700">رقم الهاتف المستلم (مع كود الدولة):</Label>
+            <Label className="text-xs font-bold text-slate-700">{isRtl ? 'رقم الهاتف المستلم (مع كود الدولة):' : 'Recipient phone number (with country code):'}</Label>
             <Input
-              placeholder="مثال: 01012345678 أو 201012345678"
+              placeholder={(isRtl ? 'مثال: 01012345678 أو 201012345678' : 'e.g. 01012345678 or 201012345678')}
               value={testPhone}
               onChange={(e) => setTestPhone(e.target.value)}
               className="font-mono text-left"
@@ -2149,14 +2151,14 @@ export function OwnerWhatsAppManager() {
           </div>
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setTestPreviewOpen(false)}>
-              إلغاء
+              {isRtl ? 'إلغاء' : 'Cancel'}
             </Button>
             <Button
               onClick={handleSendTestPreview}
               disabled={sendingTest}
               className="bg-emerald-600 font-bold text-white hover:bg-emerald-700"
             >
-              {sendingTest ? 'جاري الإرسال...' : 'إرسال المعاينة الآن'}
+              {sendingTest ? (isRtl ? 'جاري الإرسال...' : 'Sending...') : (isRtl ? 'إرسال المعاينة الآن' : 'Send preview now')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2166,27 +2168,27 @@ export function OwnerWhatsAppManager() {
       {/* DIALOG 3: Batch Apply Defaults Confirmation                               */}
       {/* ========================================================================= */}
       <Dialog open={batchApplyConfirmOpen} onOpenChange={setBatchApplyConfirmOpen}>
-        <DialogContent className="text-right" dir="rtl">
+        <DialogContent className="text-start" dir={dir}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Sliders className="h-5 w-5 text-emerald-600" />
-              تطبيق السياسة الافتراضية على جميع العيادات
+              {isRtl ? 'تطبيق السياسة الافتراضية على جميع العيادات' : 'Apply default policy to all clinics'}
             </DialogTitle>
-            <DialogDescription className="text-right text-xs pt-2 leading-relaxed">
-              سيتم تعميم إعدادات المنصة الحالية لرسائل واتساب على جميع العيادات ({clinics.length} عيادة).
-              لن يتم حذف أرقام الربط أو الجلسات الحالية.
+            <DialogDescription className="text-start text-xs pt-2 leading-relaxed">
+              {isRtl ? `سيتم تعميم إعدادات المنصة الحالية لرسائل واتساب على جميع العيادات (${clinics.length} عيادة).` : `The platform's current WhatsApp settings will be applied to all clinics (${clinics.length} clinics).`}
+              {isRtl ? 'لن يتم حذف أرقام الربط أو الجلسات الحالية.' : 'Existing linked numbers and sessions will not be deleted.'}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setBatchApplyConfirmOpen(false)}>
-              إلغاء
+              {isRtl ? 'إلغاء' : 'Cancel'}
             </Button>
             <Button
               onClick={handleBatchApply}
               disabled={applyingBatch}
               className="bg-emerald-600 font-bold text-white hover:bg-emerald-700"
             >
-              {applyingBatch ? 'جاري التطبيق...' : 'تأكيد التطبيق على الجميع'}
+              {applyingBatch ? (isRtl ? 'جاري التطبيق...' : 'Applying...') : (isRtl ? 'تأكيد التطبيق على الجميع' : 'Confirm apply to all')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -2196,25 +2198,25 @@ export function OwnerWhatsAppManager() {
       {/* DIALOG 4: Copy Settings Modal                                             */}
       {/* ========================================================================= */}
       <Dialog open={copySettingsOpen} onOpenChange={setCopySettingsOpen}>
-        <DialogContent className="text-right" dir="rtl">
+        <DialogContent className="text-start" dir={dir}>
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2">
               <Copy className="h-5 w-5 text-blue-600" />
-              نسخ إعدادات وقوالب الرسائل بين عيادتين
+              {isRtl ? 'نسخ إعدادات وقوالب الرسائل بين عيادتين' : 'Copy message settings and templates between two clinics'}
             </DialogTitle>
-            <DialogDescription className="text-right text-xs pt-1">
-              يتم نسخ السياسات ومواعيد التذكيرات والقوالب فقط، مع الحفاظ الكامل على جلسة ورقم العيادة الهدف.
+            <DialogDescription className="text-start text-xs pt-1">
+              {isRtl ? 'يتم نسخ السياسات ومواعيد التذكيرات والقوالب فقط، مع الحفاظ الكامل على جلسة ورقم العيادة الهدف.' : 'Only policies, reminder schedules and templates are copied; the target clinic\'s session and number are fully preserved.'}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-3">
             <div>
-              <Label className="text-xs font-bold text-slate-700 block mb-1">العيادة المصدر (Source):</Label>
+              <Label className="text-xs font-bold text-slate-700 block mb-1">{isRtl ? 'العيادة المصدر (Source):' : 'Source clinic:'}</Label>
               <select
                 value={copySourceId}
                 onChange={(e) => setCopySourceId(e.target.value)}
                 className="w-full rounded-lg border bg-white p-2.5 text-xs shadow-sm dark:bg-slate-900"
               >
-                <option value="">اختر العيادة المصدر...</option>
+                <option value="">{isRtl ? 'اختر العيادة المصدر...' : 'Choose the source clinic...'}</option>
                 {clinics.map((c) => (
                   <option key={c.clinicId} value={c.clinicId}>
                     {c.clinicName} ({c.doctorName || c.slug})
@@ -2223,13 +2225,13 @@ export function OwnerWhatsAppManager() {
               </select>
             </div>
             <div>
-              <Label className="text-xs font-bold text-slate-700 block mb-1">العيادة الهدف (Target):</Label>
+              <Label className="text-xs font-bold text-slate-700 block mb-1">{isRtl ? 'العيادة الهدف (Target):' : 'Target clinic:'}</Label>
               <select
                 value={copyTargetId}
                 onChange={(e) => setCopyTargetId(e.target.value)}
                 className="w-full rounded-lg border bg-white p-2.5 text-xs shadow-sm dark:bg-slate-900"
               >
-                <option value="">اختر العيادة الهدف...</option>
+                <option value="">{isRtl ? 'اختر العيادة الهدف...' : 'Choose the target clinic...'}</option>
                 {clinics.map((c) => (
                   <option key={c.clinicId} value={c.clinicId}>
                     {c.clinicName} ({c.doctorName || c.slug})
@@ -2240,14 +2242,14 @@ export function OwnerWhatsAppManager() {
           </div>
           <DialogFooter className="gap-2 sm:gap-0">
             <Button variant="outline" onClick={() => setCopySettingsOpen(false)}>
-              إلغاء
+              {isRtl ? 'إلغاء' : 'Cancel'}
             </Button>
             <Button
               onClick={handleCopySettings}
               disabled={copyingSettings}
               className="bg-blue-600 font-bold text-white hover:bg-blue-700"
             >
-              {copyingSettings ? 'جاري النسخ...' : 'تأكيد النسخ الآن'}
+              {copyingSettings ? (isRtl ? 'جاري النسخ...' : 'Copying...') : (isRtl ? 'تأكيد النسخ الآن' : 'Confirm copy now')}
             </Button>
           </DialogFooter>
         </DialogContent>

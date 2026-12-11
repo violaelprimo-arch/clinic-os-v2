@@ -139,7 +139,7 @@ export function LandingHeroSection({
   }
 
   return (
-    <section aria-label="القسم الرئيسي" className="pt-8 sm:pt-14 pb-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+    <section aria-label={(isRtl ? 'القسم الرئيسي' : 'Hero section')} className="pt-8 sm:pt-14 pb-16 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       <div className="text-center max-w-4xl mx-auto space-y-6 sm:space-y-7">
         {/* Hero Badge */}
         {badge && (
@@ -172,7 +172,7 @@ export function LandingHeroSection({
             <span>{effectiveTrialText}</span>
             {effectiveDaysCount > 0 && (
               <span className="px-2.5 py-0.5 rounded-lg bg-white/20 text-white text-xs font-mono font-bold">
-                {effectiveDaysCount} يوم مجاناً
+                {effectiveDaysCount} {isRtl ? 'يوم مجاناً' : 'days free'}
               </span>
             )}
             {isRtl ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
@@ -192,17 +192,17 @@ export function LandingHeroSection({
         <div className="pt-2 flex flex-wrap items-center justify-center gap-4 sm:gap-6 text-xs font-bold text-slate-500 dark:text-slate-400">
           <span className="flex items-center gap-1.5">
             <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-            <span>بدون كارت فيزا للتجربة</span>
+            <span>{isRtl ? 'بدون كارت فيزا للتجربة' : 'No credit card needed for the trial'}</span>
           </span>
           <span className="hidden sm:inline">•</span>
           <span className="flex items-center gap-1.5">
             <CalendarCheck className="w-4 h-4 text-sky-500 shrink-0" />
-            <span>تفعيل فوري لعيادتك</span>
+            <span>{isRtl ? 'تفعيل فوري لعيادتك' : 'Instant activation for your clinic'}</span>
           </span>
           <span className="hidden sm:inline">•</span>
           <span className="flex items-center gap-1.5">
             <ShieldCheck className="w-4 h-4 text-indigo-500 shrink-0" />
-            <span>خصوصية وسرية تامة للملفات الطبية</span>
+            <span>{isRtl ? 'خصوصية وسرية تامة للملفات الطبية' : 'Full privacy and confidentiality for medical records'}</span>
           </span>
         </div>
       </div>
@@ -229,7 +229,7 @@ export function LandingHeroSection({
             <div className="w-3 h-3 rounded-full bg-amber-500/80" />
             <div className="w-3 h-3 rounded-full bg-emerald-500/80" />
             <span className="text-xs font-mono text-slate-400 mr-2 hidden sm:inline">
-              yalla-clinic.com — يلا كلينيك OS
+              {isRtl ? 'yalla-clinic.com — يلا كلينيك OS' : 'yalla-clinic.com — Yalla Clinic OS'}
             </span>
           </div>
 
@@ -245,7 +245,7 @@ export function LandingHeroSection({
               }`}
             >
               <Sparkles className="w-3.5 h-3.5" />
-              <span>مشهد 3D التفاعلي</span>
+              <span>{isRtl ? 'مشهد 3D التفاعلي' : 'Interactive 3D scene'}</span>
             </button>
             <button
               type="button"
@@ -257,14 +257,14 @@ export function LandingHeroSection({
               }`}
             >
               <Layers className="w-3.5 h-3.5" />
-              <span>معمارية النظام</span>
+              <span>{isRtl ? 'معمارية النظام' : 'System architecture'}</span>
             </button>
           </div>
 
           <div className="flex items-center gap-3 text-xs text-slate-400 font-bold hidden md:flex">
             <span className="inline-flex items-center gap-1.5 text-sky-400">
               <span className="w-2 h-2 rounded-full bg-sky-400 animate-pulse" />
-              المنظومة الطبية الموحدة
+              {isRtl ? 'المنظومة الطبية الموحدة' : 'Unified medical system'}
             </span>
           </div>
         </div>
@@ -281,7 +281,7 @@ export function LandingHeroSection({
                 <div className="relative group">
                   <img
                     src={heroImage}
-                    alt="شاشة نظام يلا كلينيك لإدارة العيادات والمراكز الطبية"
+                    alt={isRtl ? 'شاشة نظام يلا كلينيك لإدارة العيادات والمراكز الطبية' : 'Yalla Clinic system screen for managing clinics and medical centers'}
                     className="w-full h-auto object-cover max-h-[600px]"
                   />
                 </div>
@@ -292,36 +292,36 @@ export function LandingHeroSection({
                       <div className="w-8 h-8 rounded-xl bg-sky-500/10 text-sky-400 flex items-center justify-center font-bold">
                         <Calendar className="w-4 h-4" />
                       </div>
-                      <h4 className="text-sm font-black text-white">حجز سريع ومتابعة الدور</h4>
+                      <h4 className="text-sm font-black text-white">{isRtl ? 'حجز سريع ومتابعة الدور' : 'Fast booking & queue tracking'}</h4>
                       <p className="text-xs text-slate-400 leading-relaxed font-medium">
-                        حجز فوري برقم الموبايل بدون OTP مع تتبع مباشر لرقم الدور والوقت المتوقع.
+                        {isRtl ? 'حجز فوري برقم الموبايل بدون OTP مع تتبع مباشر لرقم الدور والوقت المتوقع.' : 'Instant booking by mobile number without OTP, with live tracking of queue number and expected time.'}
                       </p>
                     </div>
                     <div className="p-4 rounded-2xl bg-slate-800/50 border border-slate-700/60 space-y-2">
                       <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold">
                         <Tv className="w-4 h-4" />
                       </div>
-                      <h4 className="text-sm font-black text-white">شاشة تلفزيون الانتظار</h4>
+                      <h4 className="text-sm font-black text-white">{isRtl ? 'شاشة تلفزيون الانتظار' : 'Waiting room TV screen'}</h4>
                       <p className="text-xs text-slate-400 leading-relaxed font-medium">
-                        عرض الدور اللحظي على شاشات Smart TV في صالة العيادة مع نداء صوتي وتنبيه بالاسم.
+                        {isRtl ? 'عرض الدور اللحظي على شاشات Smart TV في صالة العيادة مع نداء صوتي وتنبيه بالاسم.' : 'Live queue on Smart TV screens in the waiting room, with voice calls and name alerts.'}
                       </p>
                     </div>
                     <div className="p-4 rounded-2xl bg-slate-800/50 border border-slate-700/60 space-y-2">
                       <div className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center font-bold">
                         <FileText className="w-4 h-4" />
                       </div>
-                      <h4 className="text-sm font-black text-white">السجل الطبي والروشتة A4</h4>
+                      <h4 className="text-sm font-black text-white">{isRtl ? 'السجل الطبي والروشتة A4' : 'Medical record & A4 prescription'}</h4>
                       <p className="text-xs text-slate-400 leading-relaxed font-medium">
-                        تاريخ الزيارات السابقة، دليل الأدوية المصري، قوالب Rx بضغطة زر وطباعة رسمية معتمدة.
+                        {isRtl ? 'تاريخ الزيارات السابقة، دليل الأدوية المصري، قوالب Rx بضغطة زر وطباعة رسمية معتمدة.' : 'Past visit history, the Egyptian drug directory, one-click Rx templates and official printing.'}
                       </p>
                     </div>
                     <div className="p-4 rounded-2xl bg-slate-800/50 border border-slate-700/60 space-y-2">
                       <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center font-bold">
                         <BadgePercent className="w-4 h-4" />
                       </div>
-                      <h4 className="text-sm font-black text-white">حسابات وفواتير دقيقة</h4>
+                      <h4 className="text-sm font-black text-white">{isRtl ? 'حسابات وفواتير دقيقة' : 'Accurate accounts & invoices'}</h4>
                       <p className="text-xs text-slate-400 leading-relaxed font-medium">
-                        حصر الإيراد اليومي لكل فرع، سندات القبض، ودعم الكاش والمحافظ الإلكترونية وانستاباي.
+                        {isRtl ? 'حصر الإيراد اليومي لكل فرع، سندات القبض، ودعم الكاش والمحافظ الإلكترونية وانستاباي.' : 'Daily revenue per branch, receipts, and support for cash, e-wallets and InstaPay.'}
                       </p>
                     </div>
                   </div>
@@ -333,7 +333,7 @@ export function LandingHeroSection({
           <div className="relative group">
             <img
               src={heroImage}
-              alt="شاشة نظام يلا كلينيك لإدارة العيادات والمراكز الطبية"
+              alt={isRtl ? 'شاشة نظام يلا كلينيك لإدارة العيادات والمراكز الطبية' : 'Yalla Clinic system screen for managing clinics and medical centers'}
               className="w-full h-auto object-cover max-h-[600px]"
             />
           </div>
@@ -348,10 +348,10 @@ export function LandingHeroSection({
                 </div>
                 <div>
                   <div className="text-xs font-bold text-sky-400 uppercase tracking-wider">
-                    واجهة العمل الطبية السحابية
+                    {isRtl ? 'واجهة العمل الطبية السحابية' : 'Cloud medical workspace'}
                   </div>
                   <h3 className="text-lg sm:text-xl font-black text-white">
-                    يلا كلينيك — Yalla Clinic OS
+                    {isRtl ? 'يلا كلينيك — Yalla Clinic OS' : 'Yalla Clinic OS'}
                   </h3>
                 </div>
               </div>
@@ -359,7 +359,7 @@ export function LandingHeroSection({
               <div className="flex items-center gap-2">
                 <span className="px-3 py-1.5 rounded-xl bg-slate-800/80 border border-slate-700/80 text-xs font-bold text-slate-300 flex items-center gap-1.5">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>تطوير Yalla CodeX</span>
+                  <span>{isRtl ? 'تطوير Yalla CodeX' : 'Built by Yalla CodeX'}</span>
                 </span>
               </div>
             </div>
@@ -371,9 +371,9 @@ export function LandingHeroSection({
                 <div className="w-8 h-8 rounded-xl bg-sky-500/10 text-sky-400 flex items-center justify-center font-bold">
                   <Calendar className="w-4 h-4" />
                 </div>
-                <h4 className="text-sm font-black text-white">حجز سريع ومتابعة الدور</h4>
+                <h4 className="text-sm font-black text-white">{isRtl ? 'حجز سريع ومتابعة الدور' : 'Fast booking & queue tracking'}</h4>
                 <p className="text-xs text-slate-400 leading-relaxed font-medium">
-                  حجز فوري برقم الموبايل للمريض بدون OTP مع تتبع مباشر لرقم الدور والوقت المتوقع.
+                  {isRtl ? 'حجز فوري برقم الموبايل للمريض بدون OTP مع تتبع مباشر لرقم الدور والوقت المتوقع.' : 'Instant booking by the patient\'s mobile number without OTP, with live tracking of queue number and expected time.'}
                 </p>
               </div>
 
@@ -382,9 +382,9 @@ export function LandingHeroSection({
                 <div className="w-8 h-8 rounded-xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center font-bold">
                   <Tv className="w-4 h-4" />
                 </div>
-                <h4 className="text-sm font-black text-white">شاشة تلفزيون الانتظار</h4>
+                <h4 className="text-sm font-black text-white">{isRtl ? 'شاشة تلفزيون الانتظار' : 'Waiting room TV screen'}</h4>
                 <p className="text-xs text-slate-400 leading-relaxed font-medium">
-                  عرض الدور اللحظي على شاشات Smart TV في صالة العيادة مع نداء صوتي وتنبيه بالاسم.
+                  {isRtl ? 'عرض الدور اللحظي على شاشات Smart TV في صالة العيادة مع نداء صوتي وتنبيه بالاسم.' : 'Live queue on Smart TV screens in the waiting room, with voice calls and name alerts.'}
                 </p>
               </div>
 
@@ -393,9 +393,9 @@ export function LandingHeroSection({
                 <div className="w-8 h-8 rounded-xl bg-indigo-500/10 text-indigo-400 flex items-center justify-center font-bold">
                   <FileText className="w-4 h-4" />
                 </div>
-                <h4 className="text-sm font-black text-white">السجل الطبي والروشتة A4</h4>
+                <h4 className="text-sm font-black text-white">{isRtl ? 'السجل الطبي والروشتة A4' : 'Medical record & A4 prescription'}</h4>
                 <p className="text-xs text-slate-400 leading-relaxed font-medium">
-                  تاريخ الزيارات السابقة، دليل الأدوية المصري، قوالب Rx بضغطة زر وطباعة رسمية معتمدة.
+                  {isRtl ? 'تاريخ الزيارات السابقة، دليل الأدوية المصري، قوالب Rx بضغطة زر وطباعة رسمية معتمدة.' : 'Past visit history, the Egyptian drug directory, one-click Rx templates and official printing.'}
                 </p>
               </div>
 
@@ -404,9 +404,9 @@ export function LandingHeroSection({
                 <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-400 flex items-center justify-center font-bold">
                   <BadgePercent className="w-4 h-4" />
                 </div>
-                <h4 className="text-sm font-black text-white">حسابات وفواتير دقيقة</h4>
+                <h4 className="text-sm font-black text-white">{isRtl ? 'حسابات وفواتير دقيقة' : 'Accurate accounts & invoices'}</h4>
                 <p className="text-xs text-slate-400 leading-relaxed font-medium">
-                  حصر الإيراد اليومي لكل فرع، سندات القبض، ودعم الكاش والمحافظ الإلكترونية وانستاباي.
+                  {isRtl ? 'حصر الإيراد اليومي لكل فرع، سندات القبض، ودعم الكاش والمحافظ الإلكترونية وانستاباي.' : 'Daily revenue per branch, receipts, and support for cash, e-wallets and InstaPay.'}
                 </p>
               </div>
             </div>
@@ -414,14 +414,14 @@ export function LandingHeroSection({
             {/* Bottom Invitation to View Authentic Gallery */}
             <div className="pt-2 flex flex-col sm:flex-row items-center justify-between gap-4 border-t border-slate-800/60 text-xs">
               <span className="text-slate-400 font-medium">
-                استكشف الشاشات الحقيقية الكاملة للنظام المستخدمة يوميًا في العيادات
+                {isRtl ? 'استكشف الشاشات الحقيقية الكاملة للنظام المستخدمة يوميًا في العيادات' : 'Explore the real system screens clinics use every day'}
               </span>
               <button
                 type="button"
                 onClick={scrollToGallery}
                 className="inline-flex items-center gap-1.5 text-sky-400 hover:text-sky-300 font-bold underline cursor-pointer"
               >
-                <span>معاينة شاشات النظام في المعرض</span>
+                <span>{isRtl ? 'معاينة شاشات النظام في المعرض' : 'Preview system screens in the gallery'}</span>
                 {isRtl ? <ChevronLeft className="w-4 h-4" /> : <ChevronRight className="w-4 h-4" />}
               </button>
             </div>

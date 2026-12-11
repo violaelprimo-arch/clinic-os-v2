@@ -66,12 +66,12 @@ export function LandingCtaSection({
           <div className="pt-2 flex items-center justify-center gap-4 text-xs text-sky-100 font-bold">
             <span className="flex items-center gap-1">
               <CheckCircle2 className="w-3.5 h-3.5" />
-              <span>بدون بطاقة ائتمان</span>
+              <span>{isRtl ? 'بدون بطاقة ائتمان' : 'No credit card'}</span>
             </span>
             <span>•</span>
             <span className="flex items-center gap-1">
               <ShieldCheck className="w-3.5 h-3.5" />
-              <span>إلغاء في أي وقت</span>
+              <span>{isRtl ? 'إلغاء في أي وقت' : 'Cancel anytime'}</span>
             </span>
           </div>
         </div>

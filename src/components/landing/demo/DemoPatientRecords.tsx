@@ -56,7 +56,7 @@ export function DemoPatientRecords({
       phone: patient.phone,
       age: patient.age,
       serviceId: 'srv-1',
-      notes: 'حجز مباشر من الملف الطبي',
+      notes: isRtl ? 'حجز مباشر من الملف الطبي' : 'Booked directly from the medical record',
     })
     toast.success(
       copy(
@@ -106,7 +106,7 @@ export function DemoPatientRecords({
         ) : (
           filteredPatients.map((patient) => {
             const hasAllergies =
-              patient.allergies && !patient.allergies.includes('لا توجد')
+              patient.allergies && !/لا توجد|^None|^No known/.test(patient.allergies)
             const patientPrescriptions = demo.prescriptions.filter(
               (rx) => rx.patientId === patient.id || rx.patientName === patient.name,
             )

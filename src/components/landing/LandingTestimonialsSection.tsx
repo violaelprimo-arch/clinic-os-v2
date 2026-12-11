@@ -49,7 +49,7 @@ export function LandingTestimonialsSection({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!authorName.trim() || !clinicName.trim() || !comment.trim()) {
-      toast.error('يرجى ملء جميع الحقول المطلوبة')
+      toast.error((isRtl ? 'يرجى ملء جميع الحقول المطلوبة' : 'Please fill in all required fields'))
       return
     }
 
@@ -70,7 +70,7 @@ export function LandingTestimonialsSection({
 
       const data = await res.json()
       if (!res.ok) {
-        throw new Error(data?.error || 'تعذر إرسال التقييم')
+        throw new Error(data?.error || (isRtl ? 'تعذر إرسال التقييم' : 'Could not send the review'))
       }
 
       setSubmitted(true)
@@ -81,7 +81,7 @@ export function LandingTestimonialsSection({
       )
     } catch (err: any) {
       console.error('Feedback submit error:', err)
-      toast.error(err?.message || 'تعذر إرسال التقييم، يرجى المحاولة ثانيةً')
+      toast.error(err?.message || (isRtl ? 'تعذر إرسال التقييم، يرجى المحاولة ثانيةً' : 'Could not send the review. Please try again.'))
     } finally {
       setIsSubmitting(false)
     }
@@ -290,7 +290,7 @@ export function LandingTestimonialsSection({
                   }}
                   className="px-6 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs"
                 >
-                  إغلاق
+                  {isRtl ? 'إغلاق' : 'Close'}
                 </button>
               </div>
             </div>
@@ -299,27 +299,27 @@ export function LandingTestimonialsSection({
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    اسم الطبيب / الاستشاري *
+                    {isRtl ? 'اسم الطبيب / الاستشاري *' : 'Doctor / consultant name *'}
                   </label>
                   <input
                     type="text"
                     required
                     value={authorName}
                     onChange={(e) => setAuthorName(e.target.value)}
-                    placeholder="د. أحمد مصطفى"
+                    placeholder={(isRtl ? 'د. أحمد مصطفى' : 'Dr. Ahmed Mostafa')}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500"
                   />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    اسم العيادة / المركز *
+                    {isRtl ? 'اسم العيادة / المركز *' : 'Clinic / center name *'}
                   </label>
                   <input
                     type="text"
                     required
                     value={clinicName}
                     onChange={(e) => setClinicName(e.target.value)}
-                    placeholder="عيادة الشفاء التخصصية"
+                    placeholder={(isRtl ? 'عيادة الشفاء التخصصية' : 'Al-Shifa Specialty Clinic')}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500"
                   />
                 </div>
@@ -327,13 +327,13 @@ export function LandingTestimonialsSection({
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  التخصص الطبي
+                  {isRtl ? 'التخصص الطبي' : 'Specialty'}
                 </label>
                 <input
                   type="text"
                   value={specialty}
                   onChange={(e) => setSpecialty(e.target.value)}
-                  placeholder="استشاري الباطنة والقلب"
+                  placeholder={(isRtl ? 'استشاري الباطنة والقلب' : 'Internal medicine & cardiology consultant')}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500"
                 />
               </div>
@@ -341,7 +341,7 @@ export function LandingTestimonialsSection({
               {/* Star Rating Selector */}
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-                  التقييم العام
+                  {isRtl ? 'التقييم العام' : 'Overall rating'}
                 </label>
                 <div className="flex items-center gap-2">
                   {[1, 2, 3, 4, 5].map((star) => (
@@ -361,21 +361,21 @@ export function LandingTestimonialsSection({
                     </button>
                   ))}
                   <span className="text-xs font-bold text-slate-500 mr-2">
-                    ({rating} من 5)
+                    ({rating} {isRtl ? 'من' : 'of'} 5)
                   </span>
                 </div>
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  رأيك وتقييمك للتجربة *
+                  {isRtl ? 'رأيك وتقييمك للتجربة *' : 'Your review of the experience *'}
                 </label>
                 <textarea
                   required
                   rows={4}
                   value={comment}
                   onChange={(e) => setComment(e.target.value)}
-                  placeholder="شاركنا رأيك في تجربة استخدام النظام: حجز المواعيد، متابعة الدور، الروشتات، تنظيم العيادة..."
+                  placeholder={(isRtl ? 'شاركنا رأيك في تجربة استخدام النظام: حجز المواعيد، متابعة الدور، الروشتات، تنظيم العيادة...' : 'Share your experience with the system: booking, queue tracking, prescriptions, clinic organization...')}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white outline-none focus:border-sky-500 resize-none"
                 />
               </div>
@@ -397,7 +397,7 @@ export function LandingTestimonialsSection({
                   onClick={() => setModalOpen(false)}
                   className="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold cursor-pointer"
                 >
-                  إلغاء
+                  {isRtl ? 'إلغاء' : 'Cancel'}
                 </button>
                 <button
                   type="submit"
@@ -405,7 +405,7 @@ export function LandingTestimonialsSection({
                   className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white text-xs font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shadow-md"
                 >
                   {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                  <span>إرسال التقييم</span>
+                  <span>{isRtl ? 'إرسال التقييم' : 'Send review'}</span>
                 </button>
               </div>
             </form>

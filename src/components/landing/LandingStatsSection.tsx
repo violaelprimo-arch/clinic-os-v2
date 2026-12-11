@@ -164,9 +164,9 @@ function StatCard({ stat, index = 0 }: { stat: StatItem; index?: number }) {
         ) : (
           <span
             className="truncate"
-            title={stat.sourceNote || description || (isRtl ? 'إحصائية موثقة' : 'Verified Statistic')}
+            title={(isRtl ? stat.sourceNote || description : description) || (isRtl ? 'إحصائية موثقة' : 'Verified Statistic')}
           >
-            {stat.sourceNote || description || (isRtl ? 'إحصائية موثقة' : 'Verified Statistic')}
+            {(isRtl ? stat.sourceNote || description : description) || (isRtl ? 'إحصائية موثقة' : 'Verified Statistic')}
           </span>
         )}
       </div>
@@ -175,11 +175,12 @@ function StatCard({ stat, index = 0 }: { stat: StatItem; index?: number }) {
 }
 
 export function LandingStatsSection({ stats }: LandingStatsSectionProps) {
+  const { isRtl } = useLanguage()
   const visibleStats = (stats || []).filter((s) => s.visible !== false)
   if (visibleStats.length === 0) return null
 
   return (
-    <section aria-label="إحصائيات المنصة" className="py-8 sm:py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
+    <section aria-label={(isRtl ? 'إحصائيات المنصة' : 'Platform statistics')} className="py-8 sm:py-12 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto">
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
         {visibleStats.map((stat, idx) => (
           <StatCard key={stat.id || idx} stat={stat} index={idx} />

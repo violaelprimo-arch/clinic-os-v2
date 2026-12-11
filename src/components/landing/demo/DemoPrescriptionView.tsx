@@ -26,6 +26,7 @@ import { DemoClinicHookReturn } from './useDemoClinic'
 import { A4Prescription } from '@/components/clinic/A4Prescription'
 import { generateA4PrescriptionHtml, printHtmlViaIframe } from '@/lib/printService'
 import { useLanguage } from '@/context/LanguageContext'
+import { localizeDemo } from './demoLocale'
 
 interface DemoPrescriptionViewProps {
   demo: DemoClinicHookReturn
@@ -74,14 +75,14 @@ export function DemoPrescriptionView({
   const activePatient =
     demo.patients.find((p) => p.id === selectedPatientId) || demo.patients[0]
 
-  const [diagnosis, setDiagnosis] = useState(
-    'جفاف القرنية المزمن وإجهاد بصري ناتج عن الشاشات',
+  const [diagnosis, setDiagnosis] = useState(() =>
+    copy('جفاف القرنية المزمن وإجهاد بصري ناتج عن الشاشات', localizeDemo('جفاف القرنية المزمن وإجهاد بصري ناتج عن الشاشات')),
   )
-  const [instructions, setInstructions] = useState(
-    'استخدام قطرات الترطيب بانتظام، وأخذ فترات راحة كل 20 دقيقة أمام شاشة الحاسوب.',
+  const [instructions, setInstructions] = useState(() =>
+    localizeDemo('استخدام قطرات الترطيب بانتظام، وأخذ فترات راحة كل 20 دقيقة أمام شاشة الحاسوب.'),
   )
 
-  const [drugs, setDrugs] = useState<DemoPrescriptionDrug[]>([
+  const [drugs, setDrugs] = useState<DemoPrescriptionDrug[]>(() => (isRtl ? (x: DemoPrescriptionDrug[]) => x : localizeDemo<DemoPrescriptionDrug[]>)([
     {
       name: 'Systane Ultra Eye Drops',
       dosage: 'نقطة واحدة في كل عين 3 مرات يومياً',
@@ -94,7 +95,7 @@ export function DemoPrescriptionView({
       duration: '5 أيام فقط',
       notes: 'لتهدئة تهيج العين والسطح الخارجي',
     },
-  ])
+  ]))
 
   // New drug input state
   const [newDrugName, setNewDrugName] = useState('')
@@ -112,8 +113,8 @@ export function DemoPrescriptionView({
       ...prev,
       {
         name: newDrugName.trim(),
-        dosage: newDrugDosage.trim() || 'نقطة واحدة 3 مرات يومياً',
-        duration: newDrugDuration.trim() || 'أسبوع',
+        dosage: newDrugDosage.trim() || copy('نقطة واحدة 3 مرات يومياً', 'One drop 3 times daily'),
+        duration: newDrugDuration.trim() || copy('أسبوع', '1 week'),
         notes: newDrugNotes.trim(),
       },
     ])
@@ -291,7 +292,7 @@ export function DemoPrescriptionView({
             >
               {demo.patients.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} ({p.age} سنة) - {p.phone}
+                  {p.name} ({p.age} {copy('سنة', 'yrs')}) - {p.phone}
                 </option>
               ))}
             </select>
@@ -312,7 +313,7 @@ export function DemoPrescriptionView({
 
             {/* Quick chips */}
             <div className="flex flex-wrap gap-1.5 pt-1">
-              {DIAGNOSIS_PRESETS.map((preset, i) => (
+              {(isRtl ? DIAGNOSIS_PRESETS : localizeDemo(DIAGNOSIS_PRESETS)).map((preset, i) => (
                 <button
                   key={i}
                   type="button"
@@ -338,7 +339,7 @@ export function DemoPrescriptionView({
 
             {/* Quick Suggestions Chips */}
             <div className="flex flex-wrap gap-1 text-[10px]">
-              {COMMON_DRUGS_SUGGESTIONS.slice(0, 4).map((d, i) => (
+              {(isRtl ? COMMON_DRUGS_SUGGESTIONS : localizeDemo(COMMON_DRUGS_SUGGESTIONS)).slice(0, 4).map((d, i) => (
                 <button
                   key={i}
                   type="button"
