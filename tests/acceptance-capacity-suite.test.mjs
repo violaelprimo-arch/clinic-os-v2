@@ -8,17 +8,25 @@ import {
   findNearestAvailableDate,
   CAPACITY_FULL_MESSAGE
 } from '../src/lib/bookingCapacity.ts';
+import { futureSunday, addDays, daysAgo } from './helpers/relative-dates.mjs';
+
+// Every scenario is anchored on a Sunday (D+0) at least a week ahead, so
+// weekday-based schedules stay meaningful and no fixture date drifts into the past.
+const SUNDAY = futureSunday();
+const day = (offset) => addDays(SUNDAY, offset);
+const PAST_VISIT_1 = daysAgo(30);
+const PAST_VISIT_2 = daysAgo(25);
 
 test('Acceptance 1: Set limit to 1 - after first booking, day is closed and auto-advances to nearest available day', () => {
   const clinic = { maxDailyBookings: 1 };
-  const dailyCounts = { '2026-11-01': 1 }; // 1 booking made
+  const dailyCounts = { [day(0)]: 1 }; // 1 booking made
   const schedule = [
     { id: 'sunday', isOpen: true },
     { id: 'monday', isOpen: true }
   ];
 
   const available = filterAvailableDays({
-    startDateStr: '2026-11-01',
+    startDateStr: day(0),
     maxDaysToScan: 5,
     targetCount: 3,
     limit: clinic.maxDailyBookings,
@@ -27,13 +35,13 @@ test('Acceptance 1: Set limit to 1 - after first booking, day is closed and auto
     isRtl: true
   });
 
-  // Closed: Sunday 2026-11-01 is NOT available
-  assert.equal(available.some(d => d.iso === '2026-11-01'), false);
-  // Auto-advance target: Monday 2026-11-02
-  assert.equal(available[0].iso, '2026-11-02');
+  // Closed: Sunday D+0 is NOT available
+  assert.equal(available.some(d => d.iso === day(0)), false);
+  // Auto-advance target: Monday D+1
+  assert.equal(available[0].iso, day(1));
 
   const nearest = findNearestAvailableDate({
-    requestedDateStr: '2026-11-01',
+    requestedDateStr: day(0),
     schedule,
     dailyCounts,
     limit: clinic.maxDailyBookings,
@@ -41,14 +49,14 @@ test('Acceptance 1: Set limit to 1 - after first booking, day is closed and auto
   });
 
   assert.ok(nearest);
-  assert.equal(nearest.iso, '2026-11-02');
+  assert.equal(nearest.iso, day(1));
   assert.equal(nearest.wasRequestedDateFull, true);
 });
 
 test('Acceptance 2: Two consecutive full days with a scheduled holiday in between', () => {
   const dailyCounts = {
-    '2026-11-01': 2, // Day 1: full (limit 2)
-    '2026-11-02': 2  // Day 2: full (limit 2)
+    [day(0)]: 2, // Day 1: full (limit 2)
+    [day(1)]: 2  // Day 2: full (limit 2)
   };
   const schedule = [
     { id: 'sunday', isOpen: true },
@@ -58,7 +66,7 @@ test('Acceptance 2: Two consecutive full days with a scheduled holiday in betwee
   ];
 
   const nearest = findNearestAvailableDate({
-    requestedDateStr: '2026-11-01',
+    requestedDateStr: day(0),
     limit: 2,
     dailyCounts,
     schedule,
@@ -66,8 +74,8 @@ test('Acceptance 2: Two consecutive full days with a scheduled holiday in betwee
   });
 
   assert.ok(nearest);
-  // Must skip 2026-11-01 (full), 2026-11-02 (full), 2026-11-03 (Tuesday holiday), landing on 2026-11-04 (Wed)
-  assert.equal(nearest.iso, '2026-11-04');
+  // Must skip D+0 (full), D+1 (full), D+2 (Tuesday holiday), landing on D+3 (Wed)
+  assert.equal(nearest.iso, day(3));
 });
 
 test('Acceptance 3: Last remaining slot with two concurrent booking attempts', async () => {
@@ -116,9 +124,9 @@ test('Acceptance 4: Limit update from settings is immediately active on other cl
 test('Acceptance 5: In-clinic and online bookings share the same capacity and cancellation frees capacity', () => {
   const limit = 3;
   const appointments = [
-    { id: '1', date: '2026-11-01', status: 'waiting', source: 'online' },
-    { id: '2', date: '2026-11-01', status: 'in_progress', source: 'in_clinic' },
-    { id: '3', date: '2026-11-01', status: 'waiting', source: 'online' }
+    { id: '1', date: day(0), status: 'waiting', source: 'online' },
+    { id: '2', date: day(0), status: 'in_progress', source: 'in_clinic' },
+    { id: '3', date: day(0), status: 'waiting', source: 'online' }
   ];
 
   // 3 active bookings: capacity reached
@@ -144,31 +152,31 @@ test('Acceptance 6: Two different clinics have completely independent limits and
   assert.equal(limit2, 50);
 
   // Clinic 1 has 1 booking -> full
-  const clinic1Count = { '2026-11-01': 1 };
+  const clinic1Count = { [day(0)]: 1 };
   // Clinic 2 has 1 booking -> NOT full (1/50)
-  const clinic2Count = { '2026-11-01': 1 };
+  const clinic2Count = { [day(0)]: 1 };
 
   const availableClinic1 = filterAvailableDays({
-    startDateStr: '2026-11-01',
+    startDateStr: day(0),
     limit: limit1,
     dailyCounts: clinic1Count,
     schedule: [{ id: 'sunday', isOpen: true }]
   });
   const availableClinic2 = filterAvailableDays({
-    startDateStr: '2026-11-01',
+    startDateStr: day(0),
     limit: limit2,
     dailyCounts: clinic2Count,
     schedule: [{ id: 'sunday', isOpen: true }]
   });
 
-  assert.equal(availableClinic1.some(d => d.iso === '2026-11-01'), false, 'Clinic 1 is full on 2026-11-01');
-  assert.equal(availableClinic2.some(d => d.iso === '2026-11-01'), true, 'Clinic 2 is OPEN on 2026-11-01');
+  assert.equal(availableClinic1.some(d => d.iso === day(0)), false, 'Clinic 1 is full on D+0');
+  assert.equal(availableClinic2.some(d => d.iso === day(0)), true, 'Clinic 2 is OPEN on D+0');
 });
 
 test('Acceptance 7: Date calculation and auto-advance never alters existing booked appointments', () => {
   const existingHistoricalAppts = [
-    { id: 'past-1', date: '2026-10-15', patientName: 'سارة محمد', queue_number: 1 },
-    { id: 'past-2', date: '2026-10-20', patientName: 'أحمد محمود', queue_number: 2 }
+    { id: 'past-1', date: PAST_VISIT_1, patientName: 'سارة محمد', queue_number: 1 },
+    { id: 'past-2', date: PAST_VISIT_2, patientName: 'أحمد محمود', queue_number: 2 }
   ];
 
   // Deep clone to verify immutability
@@ -176,14 +184,14 @@ test('Acceptance 7: Date calculation and auto-advance never alters existing book
 
   // Run date search for a new patient
   const nearest = findNearestAvailableDate({
-    requestedDateStr: '2026-11-01',
+    requestedDateStr: day(0),
     limit: 1,
-    dailyCounts: { '2026-11-01': 1 },
+    dailyCounts: { [day(0)]: 1 },
     schedule: [{ id: 'sunday', isOpen: true }, { id: 'monday', isOpen: true }]
   });
 
   assert.ok(nearest);
   // Verify existing appointments remained 100% untouched
   assert.equal(JSON.stringify(existingHistoricalAppts), originalSnapshot);
-  assert.equal(existingHistoricalAppts[0].date, '2026-10-15');
+  assert.equal(existingHistoricalAppts[0].date, PAST_VISIT_1);
 });

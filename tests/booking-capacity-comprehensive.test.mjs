@@ -9,18 +9,11 @@ import {
   CAPACITY_FULL_MESSAGE
 } from '../src/lib/bookingCapacity.ts';
 
-// Use a future fixture Sunday so this suite never breaks when old dates pass.
-function nextFixtureSunday() {
-  const now = new Date()
-  const date = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
-  date.setUTCDate(date.getUTCDate() + ((7 - date.getUTCDay()) % 7) + 7)
-  return date.toISOString().slice(0, 10)
-}
-function fixtureDateOffset(iso, days) {
-  const date = new Date(iso + 'T00:00:00.000Z')
-  date.setUTCDate(date.getUTCDate() + days)
-  return date.toISOString().slice(0, 10)
-}
+import { futureSunday, addDays } from './helpers/relative-dates.mjs';
+
+// Every scenario is anchored on a Sunday (D+0) at least a week ahead, so
+// weekday-based schedules stay meaningful and no fixture date drifts into the past.
+const day = (offset) => addDays(futureSunday(), offset);
 
 test('1. Cairo timezone formatting produces valid YYYY-MM-DD regardless of system offset', () => {
   const cairoToday = getCairoDateString();
@@ -79,8 +72,8 @@ test('4. Active appointments counting: waiting, in_progress, and completed count
 });
 
 test('5. When day reaches limit (1 booking), it is completely excluded from availableDays and cannot be selected', () => {
-  const todayStr = nextFixtureSunday()
-  const monday = fixtureDateOffset(todayStr, 1)
+  const todayStr = futureSunday()
+  const monday = addDays(todayStr, 1)
   const dailyCounts = { [todayStr]: 1 }
   const schedule = [
     { id: 'sunday', isOpen: true },
@@ -103,9 +96,9 @@ test('5. When day reaches limit (1 booking), it is completely excluded from avai
 })
 
 test('6. Auto-advance: correctly skips multiple full days and weekly holidays to find nearest date', () => {
-  const todayStr = nextFixtureSunday()
-  const monday = fixtureDateOffset(todayStr, 1)
-  const wednesday = fixtureDateOffset(todayStr, 3)
+  const todayStr = futureSunday()
+  const monday = addDays(todayStr, 1)
+  const wednesday = addDays(todayStr, 3)
   const dailyCounts = {
     [todayStr]: 1,
     [monday]: 1,
@@ -130,7 +123,7 @@ test('6. Auto-advance: correctly skips multiple full days and weekly holidays to
 })
 
 test('7. Empty horizon returns null / empty list when all days in range are full', () => {
-  const todayStr = nextFixtureSunday();
+  const todayStr = futureSunday();
   const dailyCounts = {};
   for (let i = 0; i < 21; i++) {
     const d = new Date(new Date(todayStr).getTime() + i * 86400000);
@@ -204,20 +197,20 @@ test('8. Concurrency & atomic quota check prevents race conditions', async () =>
 test('9. In-clinic and online bookings share the same capacity bucket', () => {
   const clinic = { maxDailyBookings: 2 };
   const dailyCounts = {
-    '2026-11-01': 0
+    [day(0)]: 0
   };
 
   // Online booking arrives
-  dailyCounts['2026-11-01'] += 1; // 1 online
-  assert.equal(dailyCounts['2026-11-01'] >= clinic.maxDailyBookings, false);
+  dailyCounts[day(0)] += 1; // 1 online
+  assert.equal(dailyCounts[day(0)] >= clinic.maxDailyBookings, false);
 
   // In-clinic booking arrives
-  dailyCounts['2026-11-01'] += 1; // 1 in-clinic -> total 2
-  assert.equal(dailyCounts['2026-11-01'] >= clinic.maxDailyBookings, true);
+  dailyCounts[day(0)] += 1; // 1 in-clinic -> total 2
+  assert.equal(dailyCounts[day(0)] >= clinic.maxDailyBookings, true);
 
   // Day is now full for BOTH online and in-clinic
   const available = filterAvailableDays({
-    startDateStr: '2026-11-01',
+    startDateStr: day(0),
     maxDaysToScan: 3,
     targetCount: 2,
     limit: clinic.maxDailyBookings,
@@ -225,7 +218,9 @@ test('9. In-clinic and online bookings share the same capacity bucket', () => {
     schedule: [{ id: 'sunday', isOpen: true }, { id: 'monday', isOpen: true }]
   });
 
-  assert.equal(available.some(d => d.iso === '2026-11-01'), false, 'Day must close after 1 online + 1 in-clinic reached limit of 2');
+  assert.equal(available.some(d => d.iso === day(0)), false, 'Day must close after 1 online + 1 in-clinic reached limit of 2');
+  // Guard against a vacuous pass: the following Monday must still be offered.
+  assert.equal(available[0]?.iso, day(1), 'Next open day (Monday) must remain bookable');
 });
 
 test('10. Two different clinics have fully isolated limits and counters', () => {
