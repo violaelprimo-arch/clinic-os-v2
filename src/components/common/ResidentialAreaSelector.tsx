@@ -22,6 +22,7 @@ import {
   CityItem,
   AreaItem
 } from '@/data/egyptGeographicData'
+import { useLanguage } from '@/context/LanguageContext'
 
 export interface ResidentialAreaValue {
   governorateId?: string
@@ -51,13 +52,17 @@ export interface ResidentialAreaSelectorProps {
 export function ResidentialAreaSelector({
   value,
   onChange,
-  isRtl = true,
-  language = 'ar',
+  isRtl: isRtlProp,
+  language: languageProp,
   disabled = false,
   showLocationButton = true,
   compact = false,
   defaultSource = 'manual'
 }: ResidentialAreaSelectorProps) {
+  // Explicit props win; otherwise follow the active UI language.
+  const languageContext = useLanguage()
+  const language = languageProp ?? languageContext.language
+  const isRtl = isRtlProp ?? (languageProp ? languageProp !== 'en' : languageContext.isRtl)
   const isEn = language === 'en'
 
   // Internal state reflecting selection

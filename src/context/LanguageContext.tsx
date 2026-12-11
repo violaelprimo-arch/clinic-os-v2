@@ -127,6 +127,13 @@ const dynamicTerms: Record<Language, Record<string, string>> = {
     'نقابة الأطباء المصرية': 'Egyptian Medical Syndicate',
     'استشاري الطب الباطني والجهاز الهضمي': 'Consultant of Internal Medicine & Gastroenterology',
     'استشاري الطب المتخصص': 'Consultant Specialist Physician',
+
+    // Default booking services & durations
+    'استشارة ومتابعة': 'Consultation & Follow-up',
+    'كشف مستعجل / طوارئ': 'Urgent / Emergency Consultation',
+    'تحليل معملي': 'Lab Test',
+    '15 دقيقة': '15 minutes',
+    'فوري مباشر': 'Immediate',
   },
   ar: {
     'Regular Consultation': 'كشف عادي',

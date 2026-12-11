@@ -9,6 +9,8 @@ import { db } from '@/lib/firebase'
 import { collection, query, where, getDocs, onSnapshot } from 'firebase/firestore'
 import { PatientLiveTurn } from '@/components/clinic/PatientLiveTurn'
 import { BookingModal } from '@/components/clinic/BookingModal'
+import { useLanguage } from '@/context/LanguageContext'
+import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { A4Prescription } from '@/components/clinic/A4Prescription'
 import { InvoiceView, InvoiceData } from '@/components/clinic/InvoiceView'
 import { VisitDetailsModal } from '@/components/clinic/VisitDetailsModal'
@@ -66,6 +68,9 @@ export default function PatientDashboardPage() {
   const router = useRouter()
   const params = useParams()
   const slug = (params?.slug as string) || 'zizo'
+  const { isRtl, dir, tDynamic } = useLanguage()
+  const currency = isRtl ? 'ج.م' : 'EGP'
+  const dr = isRtl ? 'د.' : 'Dr.'
   const prescriptionBranches = usePrescriptionBranches(slug)
 
   // Patient session state
@@ -200,13 +205,13 @@ export default function PatientDashboardPage() {
   // Logout Handler
   const handleLogout = () => {
     localStorage.removeItem('patient_auth')
-    toast.success('تم تسجيل الخروج بنجاح')
+    toast.success((isRtl ? 'تم تسجيل الخروج بنجاح' : 'Signed out successfully'))
     router.push(`/clinic/${slug}/patient/login`)
   }
 
   // Cancel Appointment Handler
   const handleCancelAppointment = async (apptId: string) => {
-    if (!confirm('هل أنت متأكد من رغبتك في إلغاء هذا الحجز؟')) return
+    if (!confirm((isRtl ? 'هل أنت متأكد من رغبتك في إلغاء هذا الحجز؟' : 'Are you sure you want to cancel this booking?'))) return
     setCancellingId(apptId)
     try {
       const res = await fetch('/api/patient/appointments/cancel', {
@@ -220,13 +225,13 @@ export default function PatientDashboardPage() {
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'CANCELLATION_FAILED')
       }
-      toast.success('تم إلغاء الموعد بنجاح')
+      toast.success((isRtl ? 'تم إلغاء الموعد بنجاح' : 'Appointment cancelled successfully'))
       setAppointments((prev) =>
         prev.map((a) => (a.id === apptId ? { ...a, ...(data.appointment || {}), status: 'cancelled' } : a))
       )
     } catch (e) {
       console.error('Error cancelling appointment:', e)
-      toast.error('تعذر إلغاء الحجز، يرجى التواصل مع إدارة العيادة')
+      toast.error((isRtl ? 'تعذر إلغاء الحجز، يرجى التواصل مع إدارة العيادة' : 'Unable to cancel the booking. Please contact the clinic.'))
     } finally {
       setCancellingId(null)
     }
@@ -242,10 +247,10 @@ export default function PatientDashboardPage() {
         `Rx_${selectedRx.patientName || patient?.name || 'patient'}_${selectedRx.date || 'visit'}.pdf`,
         { format: 'a4', orientation: 'portrait' }
       )
-      toast.success('تم تحميل الروشتة الطبية بصيغة PDF بنجاح')
+      toast.success((isRtl ? 'تم تحميل الروشتة الطبية بصيغة PDF بنجاح' : 'Prescription downloaded as PDF'))
     } catch (e) {
       console.error(e)
-      toast.error('تعذر تحميل الروشتة بصيغة PDF')
+      toast.error((isRtl ? 'تعذر تحميل الروشتة بصيغة PDF' : 'Unable to download the prescription as PDF'))
     } finally {
       setIsDownloadingPdf(false)
     }
@@ -327,18 +332,18 @@ export default function PatientDashboardPage() {
 
   if (loading) {
     return (
-      <div dir="rtl" className="min-h-screen bg-slate-50 dark:bg-[#050d1a] flex items-center justify-center p-4">
+      <div dir={dir} className="min-h-screen bg-slate-50 dark:bg-[#050d1a] flex items-center justify-center p-4">
         <div className="flex flex-col items-center gap-3">
           <Loader2 className="w-9 h-9 animate-spin text-sky-600" />
           <span className="text-sm font-bold text-slate-600 dark:text-slate-300">
-            جاري تحميل لوحة تحكم المريض...
+            {isRtl ? 'جاري تحميل لوحة تحكم المريض...' : 'Loading patient dashboard...'}
           </span>
         </div>
       </div>
     )
   }
 
-  const patientName = patient?.name || 'المريض'
+  const patientName = patient?.name || (isRtl ? 'المريض' : 'Patient')
   const patientPhone = patient?.phone || ''
   const patientAge = patient?.age || appointments[0]?.age || ''
   const nextAppt = upcomingAppointments[0]
@@ -347,17 +352,17 @@ export default function PatientDashboardPage() {
 
   // Nav Items config
   const navTabs = [
-    { id: 'overview', label: 'لوحة التحكم', Icon: LayoutDashboard },
-    { id: 'appointments', label: 'المواعيد', Icon: CalendarCheck, count: upcomingAppointments.length },
-    { id: 'visits', label: 'سجل الزيارات', Icon: Stethoscope, count: completedVisits.length },
-    { id: 'prescriptions', label: 'الروشتات', Icon: FileText, count: prescriptions.length },
-    { id: 'invoices', label: 'الفواتير', Icon: Receipt, count: invoiceAppointments.length },
-    { id: 'medical', label: 'الملف الطبي', Icon: ClipboardList },
-    { id: 'location', label: 'الخريطة والفروع', Icon: MapPin }
+    { id: 'overview', label: (isRtl ? 'لوحة التحكم' : 'Dashboard'), Icon: LayoutDashboard },
+    { id: 'appointments', label: (isRtl ? 'المواعيد' : 'Appointments'), Icon: CalendarCheck, count: upcomingAppointments.length },
+    { id: 'visits', label: (isRtl ? 'سجل الزيارات' : 'Visit History'), Icon: Stethoscope, count: completedVisits.length },
+    { id: 'prescriptions', label: (isRtl ? 'الروشتات' : 'Prescriptions'), Icon: FileText, count: prescriptions.length },
+    { id: 'invoices', label: (isRtl ? 'الفواتير' : 'Invoices'), Icon: Receipt, count: invoiceAppointments.length },
+    { id: 'medical', label: (isRtl ? 'الملف الطبي' : 'Medical Profile'), Icon: ClipboardList },
+    { id: 'location', label: (isRtl ? 'الخريطة والفروع' : 'Map & Branches'), Icon: MapPin }
   ]
 
   return (
-    <div dir="rtl" className="min-h-screen bg-[#f8fbff] dark:bg-[#050d1a] text-slate-900 dark:text-white antialiased transition-colors">
+    <div dir={dir} className="min-h-screen bg-[#f8fbff] dark:bg-[#050d1a] text-slate-900 dark:text-white antialiased transition-colors">
       {/* Top Mobile & Desktop Navigation Header */}
       <header className="sticky top-0 z-30 bg-white/80 dark:bg-[#081526]/80 backdrop-blur-md border-b border-sky-100 dark:border-slate-800 shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
@@ -365,12 +370,12 @@ export default function PatientDashboardPage() {
             <Link href={`/clinic/${slug}`} className="flex items-center shrink-0" dir="ltr">
               <ClinicLogo size="md" variant="auto" />
             </Link>
-            <div className="hidden sm:block border-r border-slate-200 dark:border-slate-700 pr-3 mr-1">
+            <div className="hidden sm:block border-s border-slate-200 dark:border-slate-700 ps-3 ms-1">
               <h1 className="text-sm font-black text-slate-900 dark:text-white leading-tight">
-                {clinic?.clinicName || 'بوابة المريض الذكية'}
+                {clinic?.clinicName || (isRtl ? 'بوابة المريض الذكية' : 'Smart Patient Portal')}
               </h1>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                {clinic?.doctorName ? `د. ${clinic.doctorName}` : 'لوحة تحكم المريض الرسمية'}
+                {clinic?.doctorName ? `${dr} ${clinic.doctorName}` : (isRtl ? 'لوحة تحكم المريض الرسمية' : 'Official Patient Dashboard')}
               </p>
             </div>
           </div>
@@ -382,11 +387,13 @@ export default function PatientDashboardPage() {
               target="_blank"
               rel="noreferrer"
               className="h-9 px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 text-xs font-bold flex items-center gap-1.5 hover:bg-emerald-100 transition-colors"
-              title="تواصل واتساب مع العيادة"
+              title={(isRtl ? 'تواصل واتساب مع العيادة' : 'Contact the clinic on WhatsApp')}
             >
               <MessageCircle className="w-4 h-4" />
-              <span className="hidden md:inline">محادثة العيادة</span>
+              <span className="hidden md:inline">{isRtl ? 'محادثة العيادة' : 'Chat with Clinic'}</span>
             </a>
+
+            <LanguageToggle variant="icon" />
 
             {/* Notifications */}
             {patientPhone && (
@@ -401,7 +408,7 @@ export default function PatientDashboardPage() {
             <button
               onClick={handleLogout}
               className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-500 hover:bg-rose-100 dark:hover:bg-rose-900/50 border border-rose-200 dark:border-rose-800 flex items-center justify-center transition-colors cursor-pointer"
-              title="تسجيل الخروج"
+              title={(isRtl ? 'تسجيل الخروج' : 'Sign out')}
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -432,7 +439,7 @@ export default function PatientDashboardPage() {
                     </h2>
                     <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 text-[10px] font-extrabold border border-emerald-200 dark:border-emerald-800 shrink-0 flex items-center gap-0.5">
                       <ShieldCheck className="w-3 h-3" />
-                      <span>موثق</span>
+                      <span>{isRtl ? 'موثق' : 'Verified'}</span>
                     </span>
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 mt-1 font-mono" dir="ltr">
@@ -441,7 +448,7 @@ export default function PatientDashboardPage() {
                   </p>
                   {patientAge && (
                     <span className="inline-block mt-1 text-[11px] text-slate-600 dark:text-slate-300 font-bold bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
-                      {patientAge} سنة
+                      {patientAge} {isRtl ? 'سنة' : 'years'}
                     </span>
                   )}
                 </div>
@@ -454,7 +461,7 @@ export default function PatientDashboardPage() {
                   onClick={handleLogout}
                   className="text-slate-500 dark:text-slate-400 font-bold hover:text-rose-500 cursor-pointer"
                 >
-                  تبديل الحساب
+                  {isRtl ? 'تبديل الحساب' : 'Switch account'}
                 </button>
               </div>
             </div>
@@ -499,17 +506,17 @@ export default function PatientDashboardPage() {
                 className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-black text-xs sm:text-sm shadow-md hover:opacity-95 transition-all cursor-pointer flex items-center justify-center gap-2"
               >
                 <Plus className="w-4 h-4" />
-                <span>حجز موعد أو كشف جديد</span>
+                <span>{isRtl ? 'حجز موعد أو كشف جديد' : 'Book a new appointment'}</span>
               </button>
 
               {/* Clinic Fast Info Card */}
               <div className="bg-sky-50/60 dark:bg-sky-950/30 rounded-2xl p-4 border border-sky-100 dark:border-sky-800/50 space-y-2 text-xs">
                 <div className="flex items-center gap-2 text-sky-700 dark:text-sky-300 font-extrabold">
                   <Building2 className="w-4 h-4" />
-                  <span>معلومات العيادة</span>
+                  <span>{isRtl ? 'معلومات العيادة' : 'Clinic Information'}</span>
                 </div>
                 <p className="text-[11px] text-slate-600 dark:text-slate-300 font-medium">
-                  {clinic?.clinicAddress || 'العنوان متاح عبر صفحة الخريطة والفروع'}
+                  {clinic?.clinicAddress || (isRtl ? 'العنوان متاح عبر صفحة الخريطة والفروع' : 'The address is available on the Map & Branches page')}
                 </p>
                 <button
                   type="button"
@@ -517,7 +524,7 @@ export default function PatientDashboardPage() {
                   className="text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1"
                 >
                   <MapPin className="w-3 h-3" />
-                  <span>عرض الفروع ومواعيد العمل</span>
+                  <span>{isRtl ? 'عرض الفروع ومواعيد العمل' : 'View branches & working hours'}</span>
                 </button>
               </div>
             </div>
@@ -567,7 +574,7 @@ export default function PatientDashboardPage() {
                     {upcomingAppointments.length}
                   </span>
                   <span className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-bold">
-                    مواعيد قادمة
+                    {isRtl ? 'مواعيد قادمة' : 'Upcoming appointments'}
                   </span>
                 </div>
               </div>
@@ -581,7 +588,7 @@ export default function PatientDashboardPage() {
                     {completedVisits.length}
                   </span>
                   <span className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-bold">
-                    زيارات مسجلة
+                    {isRtl ? 'زيارات مسجلة' : 'Recorded visits'}
                   </span>
                 </div>
               </div>
@@ -595,7 +602,7 @@ export default function PatientDashboardPage() {
                     {prescriptions.length}
                   </span>
                   <span className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-bold">
-                    روشتات معتمدة
+                    {isRtl ? 'روشتات معتمدة' : 'Issued prescriptions'}
                   </span>
                 </div>
               </div>
@@ -606,10 +613,10 @@ export default function PatientDashboardPage() {
                 </div>
                 <div>
                   <span className="text-base sm:text-lg font-black text-slate-900 dark:text-white font-mono block leading-none truncate">
-                    {financialMetrics.totalPaid} ج.م
+                    {financialMetrics.totalPaid} {currency}
                   </span>
                   <span className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-bold">
-                    إجمالي المسدد
+                    {isRtl ? 'إجمالي المسدد' : 'Total paid'}
                   </span>
                 </div>
               </div>
@@ -622,23 +629,23 @@ export default function PatientDashboardPage() {
                   <div className="space-y-1">
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-sm text-white text-xs font-black">
                       <Hourglass className="w-3.5 h-3.5 animate-spin" />
-                      <span>موعدك القادم بالعيادة</span>
+                      <span>{isRtl ? 'موعدك القادم بالعيادة' : 'Your next clinic appointment'}</span>
                     </span>
                     <h3 className="text-base sm:text-lg font-black">
-                      {nextAppt.serviceName || 'كشف طبي'} {nextAppt.isUrgent && '• مستعجل'}
+                      {tDynamic(nextAppt.serviceName) || (isRtl ? 'كشف طبي' : 'Medical Consultation')} {nextAppt.isUrgent && (isRtl ? '• مستعجل' : '• Urgent')}
                     </h3>
                     <p className="text-xs text-sky-100 flex items-center gap-2">
                       <Calendar className="w-3.5 h-3.5" />
                       <span>{nextAppt.date} {nextAppt.time ? `• ${nextAppt.time}` : ''}</span>
                       <span>•</span>
                       <Building2 className="w-3.5 h-3.5" />
-                      <span>{nextAppt.branchName || 'الفرع الرئيسي'}</span>
+                      <span>{tDynamic(nextAppt.branchName) || (isRtl ? 'الفرع الرئيسي' : 'Main Branch')}</span>
                     </p>
                   </div>
 
                   <div className="flex flex-col sm:items-end gap-1 shrink-0">
-                    <div className="text-right sm:text-left">
-                      <span className="text-[11px] text-sky-200 block">رقم الدور</span>
+                    <div className="text-start sm:text-end">
+                      <span className="text-[11px] text-sky-200 block">{isRtl ? 'رقم الدور' : 'Queue No.'}</span>
                       <span className="text-2xl font-black font-mono">
                         #{nextAppt.queue_number || '—'}
                       </span>
@@ -656,7 +663,7 @@ export default function PatientDashboardPage() {
                     className="flex-1 min-w-[200px] py-2.5 px-4 rounded-xl bg-white text-sky-800 hover:bg-sky-50 font-black text-xs shadow-sm flex items-center justify-center gap-2 cursor-pointer transition-all"
                   >
                     <Hourglass className="w-4 h-4 text-sky-600" />
-                    <span>متابعة الدور وتتبع الانتظار اللحظي</span>
+                    <span>{isRtl ? 'متابعة الدور وتتبع الانتظار اللحظي' : 'Track your live turn & wait time'}</span>
                   </button>
 
                   <button
@@ -668,7 +675,7 @@ export default function PatientDashboardPage() {
                     className="py-2.5 px-4 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-all cursor-pointer"
                   >
                     <MapPin className="w-3.5 h-3.5" />
-                    <span>خريطة الفرع</span>
+                    <span>{isRtl ? 'خريطة الفرع' : 'Branch map'}</span>
                   </button>
 
                   <button
@@ -677,22 +684,22 @@ export default function PatientDashboardPage() {
                     onClick={() => handleCancelAppointment(nextAppt.id)}
                     className="py-2.5 px-3 rounded-xl bg-rose-500/20 hover:bg-rose-500/40 text-rose-100 font-bold text-xs transition-all cursor-pointer disabled:opacity-50"
                   >
-                    {cancellingId === nextAppt.id ? 'جاري الإلغاء...' : 'إلغاء الحجز'}
+                    {cancellingId === nextAppt.id ? (isRtl ? 'جاري الإلغاء...' : 'Cancelling...') : (isRtl ? 'إلغاء الحجز' : 'Cancel booking')}
                   </button>
                 </div>
               </div>
             ) : (
               <div className="p-6 rounded-3xl bg-white dark:bg-[#081526] border border-sky-100 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
-                <div className="flex items-center gap-4 text-center sm:text-right">
+                <div className="flex items-center gap-4 text-center sm:text-start">
                   <div className="w-12 h-12 rounded-2xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
                     <Calendar className="w-6 h-6" />
                   </div>
                   <div>
                     <h3 className="font-black text-slate-900 dark:text-white text-sm sm:text-base">
-                      ليس لديك مواعيد قادمة مسجلة حالياً
+                      {isRtl ? 'ليس لديك مواعيد قادمة مسجلة حالياً' : 'You have no upcoming appointments'}
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-                      يمكنك حجز كشف جديد أو استشارة طبية بنقرة واحدة
+                      {isRtl ? 'يمكنك حجز كشف جديد أو استشارة طبية بنقرة واحدة' : 'Book a new consultation or follow-up in one tap'}
                     </p>
                   </div>
                 </div>
@@ -702,7 +709,7 @@ export default function PatientDashboardPage() {
                   className="w-full sm:w-auto px-5 py-3 rounded-2xl bg-sky-600 hover:bg-sky-500 text-white font-black text-xs shadow-md transition-all cursor-pointer flex items-center justify-center gap-2"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>احجز موعدك الآن</span>
+                  <span>{isRtl ? 'احجز موعدك الآن' : 'Book an appointment now'}</span>
                 </button>
               </div>
             )}
@@ -720,14 +727,14 @@ export default function PatientDashboardPage() {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2 font-black text-slate-900 dark:text-white text-sm">
                           <Stethoscope className="w-4 h-4 text-sky-600" />
-                          <span>آخر زيارة للعيادة</span>
+                          <span>{isRtl ? 'آخر زيارة للعيادة' : 'Last clinic visit'}</span>
                         </div>
                         <button
                           type="button"
                           onClick={() => setActiveTab('visits')}
                           className="text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-0.5"
                         >
-                          <span>كل الزيارات ({completedVisits.length})</span>
+                          <span>{isRtl ? 'كل الزيارات' : 'All visits'} ({completedVisits.length})</span>
                           <ChevronLeft className="w-3.5 h-3.5" />
                         </button>
                       </div>
@@ -737,20 +744,20 @@ export default function PatientDashboardPage() {
                           <div className="flex items-start justify-between">
                             <div>
                               <span className="text-xs font-black text-slate-900 dark:text-white block">
-                                {lastVisit.serviceName || 'كشف طبي'}
+                                {tDynamic(lastVisit.serviceName) || (isRtl ? 'كشف طبي' : 'Medical Consultation')}
                               </span>
                               <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                                {lastVisit.date} • د. {lastVisit.doctorName || clinic?.doctorName || 'طبيب العيادة'}
+                                {lastVisit.date} • {dr} {lastVisit.doctorName || clinic?.doctorName || (isRtl ? 'طبيب العيادة' : 'Clinic doctor')}
                               </span>
                             </div>
                             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
-                              تم الكشف
+                              {isRtl ? 'تم الكشف' : 'Completed'}
                             </span>
                           </div>
 
                           {lastVisit.diagnosis && (
                             <div className="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-xs">
-                              <span className="text-[10px] text-slate-400 font-bold block">التشخيص:</span>
+                              <span className="text-[10px] text-slate-400 font-bold block">{isRtl ? 'التشخيص:' : 'Diagnosis:'}</span>
                               <span className="font-bold text-slate-800 dark:text-slate-200">{lastVisit.diagnosis}</span>
                             </div>
                           )}
@@ -761,13 +768,13 @@ export default function PatientDashboardPage() {
                             className="w-full py-2 rounded-xl bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-slate-700 font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <Eye className="w-3.5 h-3.5" />
-                            <span>عرض تفاصيل الزيارة والتوصيات</span>
+                            <span>{isRtl ? 'عرض تفاصيل الزيارة والتوصيات' : 'View visit details & recommendations'}</span>
                           </button>
                         </div>
                       ) : (
                         <div className="p-6 text-center text-slate-400 text-xs space-y-2">
                           <Stethoscope className="w-8 h-8 mx-auto opacity-30" />
-                          <p>لا توجد زيارات سابقة مسجلة حتى الآن</p>
+                          <p>{isRtl ? 'لا توجد زيارات سابقة مسجلة حتى الآن' : 'No previous visits recorded yet'}</p>
                         </div>
                       )}
                     </div>
@@ -777,14 +784,14 @@ export default function PatientDashboardPage() {
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2 font-black text-slate-900 dark:text-white text-sm">
                           <FileText className="w-4 h-4 text-emerald-600" />
-                          <span>آخر روشتة معتمدة</span>
+                          <span>{isRtl ? 'آخر روشتة معتمدة' : 'Latest prescription'}</span>
                         </div>
                         <button
                           type="button"
                           onClick={() => setActiveTab('prescriptions')}
                           className="text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-0.5"
                         >
-                          <span>كل الروشتات ({prescriptions.length})</span>
+                          <span>{isRtl ? 'كل الروشتات' : 'All prescriptions'} ({prescriptions.length})</span>
                           <ChevronLeft className="w-3.5 h-3.5" />
                         </button>
                       </div>
@@ -794,10 +801,10 @@ export default function PatientDashboardPage() {
                           <div className="flex items-start justify-between">
                             <div>
                               <span className="text-xs font-black text-slate-900 dark:text-white block">
-                                روشتة علاجية ({lastRx.drugs?.length || 0} أدوية)
+                                {isRtl ? `روشتة علاجية (${lastRx.drugs?.length || 0} أدوية)` : `Prescription (${lastRx.drugs?.length || 0} medications)`}
                               </span>
                               <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                                {lastRx.date} • {lastRx.doctorName ? `د. ${lastRx.doctorName}` : clinic?.doctorName ? `د. ${clinic.doctorName}` : 'الطبيب المعالج'}
+                                {lastRx.date} • {lastRx.doctorName ? `${dr} ${lastRx.doctorName}` : clinic?.doctorName ? `${dr} ${clinic.doctorName}` : (isRtl ? 'الطبيب المعالج' : 'Treating physician')}
                               </span>
                             </div>
                             <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
@@ -817,7 +824,7 @@ export default function PatientDashboardPage() {
                               ))}
                               {lastRx.drugs.length > 3 && (
                                 <span className="text-[10px] text-slate-400 font-bold self-center">
-                                  +{lastRx.drugs.length - 3} المزيد
+                                  +{lastRx.drugs.length - 3} {isRtl ? 'المزيد' : 'more'}
                                 </span>
                               )}
                             </div>
@@ -829,13 +836,13 @@ export default function PatientDashboardPage() {
                             className="w-full py-2 rounded-xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-bold text-xs shadow-xs hover:opacity-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <Download className="w-3.5 h-3.5" />
-                            <span>عرض وتحميل الروشتة PDF</span>
+                            <span>{isRtl ? 'عرض وتحميل الروشتة PDF' : 'View & download prescription PDF'}</span>
                           </button>
                         </div>
                       ) : (
                         <div className="p-6 text-center text-slate-400 text-xs space-y-2">
                           <FileText className="w-8 h-8 mx-auto opacity-30" />
-                          <p>لا توجد روشتات صادرة حتى الآن</p>
+                          <p>{isRtl ? 'لا توجد روشتات صادرة حتى الآن' : 'No prescriptions issued yet'}</p>
                         </div>
                       )}
                     </div>
@@ -846,35 +853,35 @@ export default function PatientDashboardPage() {
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 font-black text-slate-900 dark:text-white text-sm">
                         <Receipt className="w-4 h-4 text-sky-600" />
-                        <span>الملخص المالي والفواتير</span>
+                        <span>{isRtl ? 'الملخص المالي والفواتير' : 'Billing summary & invoices'}</span>
                       </div>
                       <button
                         type="button"
                         onClick={() => setActiveTab('invoices')}
                         className="text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-0.5"
                       >
-                        <span>عرض جدول الفواتير</span>
+                        <span>{isRtl ? 'عرض جدول الفواتير' : 'View invoices'}</span>
                         <ChevronLeft className="w-3.5 h-3.5" />
                       </button>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60">
-                        <span className="text-[11px] text-slate-400 block font-bold">إجمالي المطالبات</span>
+                        <span className="text-[11px] text-slate-400 block font-bold">{isRtl ? 'إجمالي المطالبات' : 'Total billed'}</span>
                         <span className="text-lg font-black text-slate-900 dark:text-white font-mono mt-1 block">
-                          {financialMetrics.totalBilled} ج.م
+                          {financialMetrics.totalBilled} {currency}
                         </span>
                       </div>
                       <div className="p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-800/40">
-                        <span className="text-[11px] text-emerald-600 dark:text-emerald-400 block font-bold">المبالغ المسددة</span>
+                        <span className="text-[11px] text-emerald-600 dark:text-emerald-400 block font-bold">{isRtl ? 'المبالغ المسددة' : 'Amount paid'}</span>
                         <span className="text-lg font-black text-emerald-700 dark:text-emerald-300 font-mono mt-1 block">
-                          {financialMetrics.totalPaid} ج.م
+                          {financialMetrics.totalPaid} {currency}
                         </span>
                       </div>
                       <div className="p-4 rounded-2xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-800/40">
-                        <span className="text-[11px] text-amber-600 dark:text-amber-400 block font-bold">بانتظار التأكيد / متبقي</span>
+                        <span className="text-[11px] text-amber-600 dark:text-amber-400 block font-bold">{isRtl ? 'بانتظار التأكيد / متبقي' : 'Pending / outstanding'}</span>
                         <span className="text-lg font-black text-amber-700 dark:text-amber-300 font-mono mt-1 block">
-                          {financialMetrics.totalPending} ج.م
+                          {financialMetrics.totalPending} {currency}
                         </span>
                       </div>
                     </div>
@@ -888,10 +895,10 @@ export default function PatientDashboardPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <h3 className="font-black text-slate-900 dark:text-white text-base">
-                        مواعيدي في العيادة
+                        {isRtl ? 'مواعيدي في العيادة' : 'My clinic appointments'}
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        متابعة قائمة الانتظار، حجز كشف جديد، وإلغاء المواعيد
+                        {isRtl ? 'متابعة قائمة الانتظار، حجز كشف جديد، وإلغاء المواعيد' : 'Follow the queue, book a new consultation, or cancel appointments'}
                       </p>
                     </div>
                     <button
@@ -900,7 +907,7 @@ export default function PatientDashboardPage() {
                       className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
-                      <span>حجز جديد</span>
+                      <span>{isRtl ? 'حجز جديد' : 'New booking'}</span>
                     </button>
                   </div>
 
@@ -908,17 +915,17 @@ export default function PatientDashboardPage() {
                     <div className="p-12 text-center bg-white dark:bg-[#081526] rounded-3xl border border-sky-100 dark:border-slate-800 space-y-3">
                       <Calendar className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto" />
                       <h4 className="font-bold text-slate-700 dark:text-slate-200 text-sm">
-                        لا توجد مواعيد مسجلة حتى الآن
+                        {isRtl ? 'لا توجد مواعيد مسجلة حتى الآن' : 'No appointments yet'}
                       </h4>
                       <p className="text-xs text-slate-400 max-w-sm mx-auto">
-                        احجز كشفك الآن بسهولة للاستفادة من المتابعة اللحظية للدور بدون انتظار طويل
+                        {isRtl ? 'احجز كشفك الآن بسهولة للاستفادة من المتابعة اللحظية للدور بدون انتظار طويل' : 'Book your consultation now and follow your turn live without a long wait'}
                       </p>
                       <button
                         type="button"
                         onClick={() => setBookingModalOpen(true)}
                         className="px-5 py-2.5 rounded-xl bg-sky-600 text-white font-black text-xs"
                       >
-                        احجز كشفك الآن
+                        {isRtl ? 'احجز كشفك الآن' : 'Book your consultation now'}
                       </button>
                     </div>
                   ) : (
@@ -942,7 +949,7 @@ export default function PatientDashboardPage() {
                               <div className="flex items-start justify-between gap-2">
                                 <div>
                                   <div className="font-black text-slate-900 dark:text-white text-sm">
-                                    {appt.serviceName || 'كشف طبي'} {appt.isUrgent && <span className="text-rose-600 font-extrabold mr-1">(مستعجل)</span>}
+                                    {tDynamic(appt.serviceName) || (isRtl ? 'كشف طبي' : 'Medical Consultation')} {appt.isUrgent && <span className="text-rose-600 font-extrabold ms-1">{isRtl ? '(مستعجل)' : '(Urgent)'}</span>}
                                   </div>
                                   <div className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
                                     <Calendar className="w-3.5 h-3.5 text-sky-500" />
@@ -950,11 +957,11 @@ export default function PatientDashboardPage() {
                                   </div>
                                   <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
                                     <Building2 className="w-3.5 h-3.5 text-slate-400" />
-                                    <span>{appt.branchName || 'الفرع الرئيسي'}</span>
+                                    <span>{tDynamic(appt.branchName) || (isRtl ? 'الفرع الرئيسي' : 'Main Branch')}</span>
                                   </div>
                                 </div>
-                                <div className="text-left shrink-0">
-                                  <span className="text-[10px] text-slate-400 block">رقم الدور</span>
+                                <div className="text-end shrink-0">
+                                  <span className="text-[10px] text-slate-400 block">{isRtl ? 'رقم الدور' : 'Queue No.'}</span>
                                   <span className="text-xl font-black text-sky-600 dark:text-sky-400 font-mono">
                                     #{appt.queue_number || '—'}
                                   </span>
@@ -974,17 +981,17 @@ export default function PatientDashboardPage() {
                                   }`}
                                 >
                                   {isCompleted
-                                    ? 'تم الكشف'
+                                    ? (isRtl ? 'تم الكشف' : 'Completed')
                                     : isInProgress
-                                    ? 'دورك الآن!'
+                                    ? (isRtl ? 'دورك الآن!' : 'It\'s your turn!')
                                     : isCancelled
-                                    ? 'ملغي'
+                                    ? (isRtl ? 'ملغي' : 'Cancelled')
                                     : isFuture
-                                    ? `موعد قادم (${appt.date})`
-                                    : 'في قائمة الانتظار'}
+                                    ? (isRtl ? `موعد قادم (${appt.date})` : `Upcoming (${appt.date})`)
+                                    : (isRtl ? 'في قائمة الانتظار' : 'In the queue')}
                                 </span>
                                 <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300">
-                                  {appt.netTotal || appt.servicePrice || 250} ج.م
+                                  {appt.netTotal || appt.servicePrice || 250} {currency}
                                 </span>
                               </div>
                             </div>
@@ -1002,7 +1009,7 @@ export default function PatientDashboardPage() {
                                     className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-extrabold text-xs shadow-xs hover:opacity-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                                   >
                                     <Hourglass className="w-3.5 h-3.5" />
-                                    <span>متابعة الدور وتتبع الانتظار اللحظي</span>
+                                    <span>{isRtl ? 'متابعة الدور وتتبع الانتظار اللحظي' : 'Track your live turn & wait time'}</span>
                                   </button>
 
                                   <div className="grid grid-cols-2 gap-2">
@@ -1015,7 +1022,7 @@ export default function PatientDashboardPage() {
                                       className="py-2 rounded-xl bg-sky-50 dark:bg-sky-950/40 hover:bg-sky-100 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800 font-bold text-xs transition-colors flex items-center justify-center gap-1 cursor-pointer"
                                     >
                                       <MapPin className="w-3.5 h-3.5" />
-                                      <span>الخريطة</span>
+                                      <span>{isRtl ? 'الخريطة' : 'Map'}</span>
                                     </button>
 
                                     <button
@@ -1024,7 +1031,7 @@ export default function PatientDashboardPage() {
                                       onClick={() => handleCancelAppointment(appt.id)}
                                       className="py-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800 font-bold text-xs transition-colors flex items-center justify-center cursor-pointer disabled:opacity-50"
                                     >
-                                      {cancellingId === appt.id ? 'جاري الإلغاء...' : 'إلغاء الحجز'}
+                                      {cancellingId === appt.id ? (isRtl ? 'جاري الإلغاء...' : 'Cancelling...') : (isRtl ? 'إلغاء الحجز' : 'Cancel booking')}
                                     </button>
                                   </div>
                                 </>
@@ -1037,7 +1044,7 @@ export default function PatientDashboardPage() {
                                   className="w-full py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700 text-sky-700 dark:text-sky-300 border border-slate-200 dark:border-slate-700 font-bold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                                 >
                                   <Eye className="w-3.5 h-3.5" />
-                                  <span>تفاصيل الزيارة والتوصيات</span>
+                                  <span>{isRtl ? 'تفاصيل الزيارة والتوصيات' : 'Visit details & recommendations'}</span>
                                 </button>
                               )}
                             </div>
@@ -1055,23 +1062,23 @@ export default function PatientDashboardPage() {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <h3 className="font-black text-slate-900 dark:text-white text-base">
-                        سجل الزيارات الطبية
+                        {isRtl ? 'سجل الزيارات الطبية' : 'Medical Visit History'}
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        تاريخ زياراتك للعيادة والتشخيصات والتوصيات الطبية المتاحة
+                        {isRtl ? 'تاريخ زياراتك للعيادة والتشخيصات والتوصيات الطبية المتاحة' : 'Your clinic visits, diagnoses, and medical recommendations'}
                       </p>
                     </div>
 
                     {/* Filter and Search Bar */}
                     <div className="flex items-center gap-2">
                       <div className="relative">
-                        <Search className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                        <Search className="w-3.5 h-3.5 absolute start-3 top-1/2 -translate-y-1/2 text-slate-400" />
                         <input
                           type="text"
                           value={visitSearchTerm}
                           onChange={(e) => setVisitSearchTerm(e.target.value)}
-                          placeholder="بحث بالطبيب أو الخدمة..."
-                          className="w-44 sm:w-52 pr-8 pl-3 py-2 rounded-xl bg-white dark:bg-[#081526] border border-sky-100 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-200 placeholder:text-slate-400"
+                          placeholder={(isRtl ? 'بحث بالطبيب أو الخدمة...' : 'Search by doctor or service...')}
+                          className="w-44 sm:w-52 ps-8 pe-3 py-2 rounded-xl bg-white dark:bg-[#081526] border border-sky-100 dark:border-slate-800 text-xs text-slate-800 dark:text-slate-200 placeholder:text-slate-400"
                         />
                       </div>
                       <input
@@ -1088,7 +1095,7 @@ export default function PatientDashboardPage() {
                             setVisitSearchTerm('')
                           }}
                           className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 text-xs font-bold hover:text-rose-500"
-                          title="مسح الفلتر"
+                          title={(isRtl ? 'مسح الفلتر' : 'Clear filter')}
                         >
                           <X className="w-3.5 h-3.5" />
                         </button>
@@ -1101,13 +1108,13 @@ export default function PatientDashboardPage() {
                       <Stethoscope className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto" />
                       <h4 className="font-bold text-slate-700 dark:text-slate-200 text-sm">
                         {completedVisits.length === 0
-                          ? 'لا توجد زيارات سابقة مسجلة'
-                          : 'لا توجد نتائج تطابق معايير البحث'}
+                          ? (isRtl ? 'لا توجد زيارات سابقة مسجلة' : 'No previous visits recorded')
+                          : (isRtl ? 'لا توجد نتائج تطابق معايير البحث' : 'No results match your search')}
                       </h4>
                       <p className="text-xs text-slate-400">
                         {completedVisits.length === 0
-                          ? 'ستظهر هنا كافة تفاصيل زياراتك فور انتهاء الكشف وتسجيل التوصيات.'
-                          : 'جرب تغيير التاريخ أو عبارة البحث.'}
+                          ? (isRtl ? 'ستظهر هنا كافة تفاصيل زياراتك فور انتهاء الكشف وتسجيل التوصيات.' : 'Your visit details will appear here once the consultation is completed and recommendations are recorded.')
+                          : (isRtl ? 'جرب تغيير التاريخ أو عبارة البحث.' : 'Try changing the date or search term.')}
                       </p>
                     </div>
                   ) : (
@@ -1128,22 +1135,22 @@ export default function PatientDashboardPage() {
                               <div className="space-y-1">
                                 <div className="flex items-center gap-2 flex-wrap">
                                   <h4 className="font-black text-slate-900 dark:text-white text-sm">
-                                    {visit.serviceName || 'كشف طبي'}
+                                    {tDynamic(visit.serviceName) || (isRtl ? 'كشف طبي' : 'Medical Consultation')}
                                   </h4>
                                   <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
-                                    تم الكشف
+                                    {isRtl ? 'تم الكشف' : 'Completed'}
                                   </span>
                                 </div>
                                 <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
                                   <span>{visit.date} {visit.time ? `• ${visit.time}` : ''}</span>
                                   <span>•</span>
-                                  <span>د. {visit.doctorName || clinic?.doctorName || 'طبيب العيادة'}</span>
+                                  <span>{dr} {visit.doctorName || clinic?.doctorName || (isRtl ? 'طبيب العيادة' : 'Clinic doctor')}</span>
                                   <span>•</span>
-                                  <span>{visit.branchName || 'الفرع الرئيسي'}</span>
+                                  <span>{tDynamic(visit.branchName) || (isRtl ? 'الفرع الرئيسي' : 'Main Branch')}</span>
                                 </p>
                                 {visit.diagnosis && (
                                   <p className="text-xs text-slate-700 dark:text-slate-300 font-bold bg-sky-50 dark:bg-sky-950/40 px-2.5 py-1 rounded-lg inline-block">
-                                    التشخيص: {visit.diagnosis}
+                                    {isRtl ? 'التشخيص:' : 'Diagnosis:'} {visit.diagnosis}
                                   </p>
                                 )}
                               </div>
@@ -1155,10 +1162,10 @@ export default function PatientDashboardPage() {
                                   type="button"
                                   onClick={() => setSelectedRx(linkedRx)}
                                   className="py-2.5 px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 hover:bg-emerald-100 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer"
-                                  title="عرض الروشتة المرتبطة"
+                                  title={(isRtl ? 'عرض الروشتة المرتبطة' : 'View linked prescription')}
                                 >
                                   <FileText className="w-3.5 h-3.5" />
-                                  <span>الروشتة</span>
+                                  <span>{isRtl ? 'الروشتة' : 'Prescription'}</span>
                                 </button>
                               )}
 
@@ -1168,7 +1175,7 @@ export default function PatientDashboardPage() {
                                 className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-extrabold text-xs shadow-xs hover:opacity-95 transition-all flex items-center gap-1.5 cursor-pointer"
                               >
                                 <Eye className="w-3.5 h-3.5" />
-                                <span>تفاصيل الزيارة</span>
+                                <span>{isRtl ? 'تفاصيل الزيارة' : 'Visit details'}</span>
                               </button>
                             </div>
                           </div>
@@ -1185,10 +1192,10 @@ export default function PatientDashboardPage() {
                   <div className="flex items-center justify-between">
                     <div>
                       <h3 className="font-black text-slate-900 dark:text-white text-base">
-                        الروشتات الطبية المعتمدة
+                        {isRtl ? 'الروشتات الطبية المعتمدة' : 'Issued Medical Prescriptions'}
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        معاينة وطباعة الروشتات الرسمية بصيغة A4 معتمدة من الطبيب
+                        {isRtl ? 'معاينة وطباعة الروشتات الرسمية بصيغة A4 معتمدة من الطبيب' : 'Preview and print official A4 prescriptions issued by your doctor'}
                       </p>
                     </div>
                   </div>
@@ -1197,10 +1204,10 @@ export default function PatientDashboardPage() {
                     <div className="p-12 text-center bg-white dark:bg-[#081526] rounded-3xl border border-sky-100 dark:border-slate-800 space-y-3">
                       <FileText className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto" />
                       <h4 className="font-bold text-slate-700 dark:text-slate-200 text-sm">
-                        لا توجد روشتات صادرة حتى الآن
+                        {isRtl ? 'لا توجد روشتات صادرة حتى الآن' : 'No prescriptions issued yet'}
                       </h4>
                       <p className="text-xs text-slate-400">
-                        ستظهر روشتاتك المعتمدة هنا فور انتهاء الكشف الطبي مع الطبيب.
+                        {isRtl ? 'ستظهر روشتاتك المعتمدة هنا فور انتهاء الكشف الطبي مع الطبيب.' : 'Your prescriptions will appear here once your consultation with the doctor is completed.'}
                       </p>
                     </div>
                   ) : (
@@ -1214,10 +1221,10 @@ export default function PatientDashboardPage() {
                             <div className="flex items-start justify-between">
                               <div>
                                 <span className="font-black text-slate-900 dark:text-white text-sm block">
-                                  {rx.date || 'بتاريخ الكشف'}
+                                  {rx.date || (isRtl ? 'بتاريخ الكشف' : 'On the visit date')}
                                 </span>
                                 <span className="text-xs text-slate-500 dark:text-slate-400">
-                                  {rx.doctorName ? `د. ${rx.doctorName}` : clinic?.doctorName ? `د. ${clinic.doctorName}` : 'الطبيب المعالج'}
+                                  {rx.doctorName ? `${dr} ${rx.doctorName}` : clinic?.doctorName ? `${dr} ${clinic.doctorName}` : (isRtl ? 'الطبيب المعالج' : 'Treating physician')}
                                   {rx.branchName ? ` • ${rx.branchName}` : ''}
                                 </span>
                               </div>
@@ -1228,7 +1235,7 @@ export default function PatientDashboardPage() {
 
                             {rx.diagnosis && (
                               <div className="bg-sky-50 dark:bg-sky-950/40 p-2.5 rounded-xl text-xs">
-                                <span className="font-bold text-slate-500 dark:text-slate-400 block text-[10px]">التشخيص:</span>
+                                <span className="font-bold text-slate-500 dark:text-slate-400 block text-[10px]">{isRtl ? 'التشخيص:' : 'Diagnosis:'}</span>
                                 <span className="font-bold text-slate-800 dark:text-slate-200">{rx.diagnosis}</span>
                               </div>
                             )}
@@ -1236,7 +1243,7 @@ export default function PatientDashboardPage() {
                             {rx.drugs && rx.drugs.length > 0 && (
                               <div className="space-y-1 text-xs">
                                 <span className="text-[10px] text-slate-400 font-bold block">
-                                  الأدوية الموصوفة ({rx.drugs.length}):
+                                  {isRtl ? 'الأدوية الموصوفة' : 'Prescribed medications'} ({rx.drugs.length}):
                                 </span>
                                 <div className="flex flex-wrap gap-1">
                                   {rx.drugs.map((d: any, idx: number) => (
@@ -1258,7 +1265,7 @@ export default function PatientDashboardPage() {
                             className="w-full py-2.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-slate-700 font-extrabold text-xs transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer pt-2"
                           >
                             <FileText className="w-3.5 h-3.5" />
-                            <span>عرض وتحميل الروشتة الرسمية PDF</span>
+                            <span>{isRtl ? 'عرض وتحميل الروشتة الرسمية PDF' : 'View & download official prescription PDF'}</span>
                           </button>
                         </div>
                       ))}
@@ -1273,16 +1280,16 @@ export default function PatientDashboardPage() {
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                       <h3 className="font-black text-slate-900 dark:text-white text-base">
-                        الفواتير وسندات الدفع
+                        {isRtl ? 'الفواتير وسندات الدفع' : 'Invoices & Receipts'}
                       </h3>
                       <p className="text-xs text-slate-500 dark:text-slate-400">
-                        سجل الفواتير وسندات السداد الإلكترونية المعتمدة
+                        {isRtl ? 'سجل الفواتير وسندات السداد الإلكترونية المعتمدة' : 'Your official invoices and electronic payment receipts'}
                       </p>
                     </div>
 
                     <div className="flex items-center gap-2">
                       <span className="text-xs font-bold text-slate-600 dark:text-slate-300 bg-white dark:bg-[#081526] px-3 py-1.5 rounded-xl border border-sky-100 dark:border-slate-800">
-                        إجمالي الفواتير: <strong className="font-mono text-sky-600">{invoiceAppointments.length}</strong>
+                        {isRtl ? 'إجمالي الفواتير:' : 'Total invoices:'} <strong className="font-mono text-sky-600">{invoiceAppointments.length}</strong>
                       </span>
                     </div>
                   </div>
@@ -1291,28 +1298,28 @@ export default function PatientDashboardPage() {
                     <div className="p-12 text-center bg-white dark:bg-[#081526] rounded-3xl border border-sky-100 dark:border-slate-800 space-y-3">
                       <Receipt className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto" />
                       <h4 className="font-bold text-slate-700 dark:text-slate-200 text-sm">
-                        لا توجد فواتير أو حجوزات مسجلة حتى الآن
+                        {isRtl ? 'لا توجد فواتير أو حجوزات مسجلة حتى الآن' : 'No invoices or bookings yet'}
                       </h4>
                       <p className="text-xs text-slate-400">
-                        تظهر الإيصالات الإلكترونية وفواتير الكشف هنا فور تأكيد أي حجز بالعيادة.
+                        {isRtl ? 'تظهر الإيصالات الإلكترونية وفواتير الكشف هنا فور تأكيد أي حجز بالعيادة.' : 'Electronic receipts and consultation invoices appear here once a booking is confirmed.'}
                       </p>
                     </div>
                   ) : (
                     <>
                       {/* DESKTOP TABLE VIEW (hidden on mobile, shown on md+) */}
                       <div className="hidden md:block bg-white dark:bg-[#081526] rounded-3xl border border-sky-100 dark:border-slate-800 shadow-sm overflow-hidden">
-                        <table className="w-full text-right text-xs">
+                        <table className="w-full text-start text-xs">
                           <thead className="bg-slate-50 dark:bg-slate-800/60 border-b border-slate-100 dark:border-slate-800 text-slate-500 dark:text-slate-400 font-bold">
                             <tr>
-                              <th className="py-3 px-4">رقم الفاتورة</th>
-                              <th className="py-3 px-4">التاريخ</th>
-                              <th className="py-3 px-4">الخدمة والفرع</th>
-                              <th className="py-3 px-4">المبلغ</th>
-                              <th className="py-3 px-4">الخصم</th>
-                              <th className="py-3 px-4">الصافي (ج.م)</th>
-                              <th className="py-3 px-4">طريقة الدفع</th>
-                              <th className="py-3 px-4">الحالة</th>
-                              <th className="py-3 px-4 text-center">الإجراء</th>
+                              <th className="py-3 px-4">{isRtl ? 'رقم الفاتورة' : 'Invoice No.'}</th>
+                              <th className="py-3 px-4">{isRtl ? 'التاريخ' : 'Date'}</th>
+                              <th className="py-3 px-4">{isRtl ? 'الخدمة والفرع' : 'Service & branch'}</th>
+                              <th className="py-3 px-4">{isRtl ? 'المبلغ' : 'Amount'}</th>
+                              <th className="py-3 px-4">{isRtl ? 'الخصم' : 'Discount'}</th>
+                              <th className="py-3 px-4">{isRtl ? 'الصافي (ج.م)' : 'Net (EGP)'}</th>
+                              <th className="py-3 px-4">{isRtl ? 'طريقة الدفع' : 'Payment method'}</th>
+                              <th className="py-3 px-4">{isRtl ? 'الحالة' : 'Status'}</th>
+                              <th className="py-3 px-4 text-center">{isRtl ? 'الإجراء' : 'Action'}</th>
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100 dark:divide-slate-800 font-medium">
@@ -1334,7 +1341,7 @@ export default function PatientDashboardPage() {
                                     {appt.date}
                                   </td>
                                   <td className="py-3.5 px-4 font-bold text-slate-800 dark:text-slate-200">
-                                    {appt.serviceName || 'كشف'} {appt.branchName ? `(${appt.branchName})` : ''}
+                                    {tDynamic(appt.serviceName) || (isRtl ? 'كشف' : 'Consultation')} {appt.branchName ? `(${tDynamic(appt.branchName)})` : ''}
                                   </td>
                                   <td className="py-3.5 px-4 font-mono text-slate-500">
                                     {price}
@@ -1343,14 +1350,14 @@ export default function PatientDashboardPage() {
                                     {discount > 0 ? `-${discount}` : '0'}
                                   </td>
                                   <td className="py-3.5 px-4 font-mono font-black text-slate-900 dark:text-white text-sm">
-                                    {net} ج.م
+                                    {net} {currency}
                                   </td>
                                   <td className="py-3.5 px-4 text-slate-600 dark:text-slate-400">
                                     {appt.paymentMethod === 'instapay'
-                                      ? 'انستاباي'
+                                      ? (isRtl ? 'انستاباي' : 'InstaPay')
                                       : appt.paymentMethod === 'wallet'
-                                      ? 'محفظة إلكترونية'
-                                      : 'سداد نقدي'}
+                                      ? (isRtl ? 'محفظة إلكترونية' : 'E-Wallet')
+                                      : (isRtl ? 'سداد نقدي' : 'Cash')}
                                   </td>
                                   <td className="py-3.5 px-4">
                                     <span
@@ -1362,7 +1369,7 @@ export default function PatientDashboardPage() {
                                           : 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300'
                                       }`}
                                     >
-                                      {isPaid ? 'مدفوعة' : isPending ? 'بانتظار التأكيد' : 'غير مدفوعة'}
+                                      {isPaid ? (isRtl ? 'مدفوعة' : 'Paid') : isPending ? (isRtl ? 'بانتظار التأكيد' : 'Pending confirmation') : (isRtl ? 'غير مدفوعة' : 'Unpaid')}
                                     </span>
                                   </td>
                                   <td className="py-3.5 px-4 text-center">
@@ -1371,7 +1378,7 @@ export default function PatientDashboardPage() {
                                       onClick={() => handleOpenInvoiceModal(appt)}
                                       className="py-1.5 px-3 rounded-lg bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 text-sky-600 dark:text-sky-300 border border-sky-200 dark:border-sky-800 font-bold text-xs transition-colors cursor-pointer"
                                     >
-                                      عرض
+                                      {isRtl ? 'عرض' : 'View'}
                                     </button>
                                   </td>
                                 </tr>
@@ -1398,18 +1405,18 @@ export default function PatientDashboardPage() {
                               <div className="flex items-start justify-between">
                                 <div>
                                   <span className="font-mono font-bold text-sky-600 dark:text-sky-400 text-xs block">
-                                    فاتورة #{invNumber}
+                                    {isRtl ? 'فاتورة' : 'Invoice'} #{invNumber}
                                   </span>
                                   <h4 className="font-black text-slate-900 dark:text-white text-sm mt-0.5">
-                                    {appt.serviceName || 'كشف طبي'}
+                                    {tDynamic(appt.serviceName) || (isRtl ? 'كشف طبي' : 'Medical Consultation')}
                                   </h4>
                                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                                    {appt.date} {appt.branchName ? `• ${appt.branchName}` : ''}
+                                    {appt.date} {appt.branchName ? `• ${tDynamic(appt.branchName)}` : ''}
                                   </p>
                                 </div>
-                                <div className="text-left">
+                                <div className="text-end">
                                   <span className="font-black text-base text-slate-900 dark:text-white font-mono block">
-                                    {net} ج.م
+                                    {net} {currency}
                                   </span>
                                   <span
                                     className={`px-2 py-0.5 rounded-full text-[10px] font-black inline-block mt-1 ${
@@ -1420,7 +1427,7 @@ export default function PatientDashboardPage() {
                                         : 'bg-sky-100 text-sky-700 dark:bg-sky-950 dark:text-sky-300'
                                     }`}
                                   >
-                                    {isPaid ? 'مدفوعة' : isPending ? 'بانتظار التأكيد' : 'سداد نقدي'}
+                                    {isPaid ? (isRtl ? 'مدفوعة' : 'Paid') : isPending ? (isRtl ? 'بانتظار التأكيد' : 'Pending confirmation') : (isRtl ? 'سداد نقدي' : 'Cash')}
                                   </span>
                                 </div>
                               </div>
@@ -1431,7 +1438,7 @@ export default function PatientDashboardPage() {
                                 className="w-full py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-sky-50 dark:hover:bg-slate-700 text-sky-700 dark:text-sky-300 border border-slate-200 dark:border-slate-700 font-extrabold text-xs transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
                               >
                                 <Receipt className="w-3.5 h-3.5" />
-                                <span>عرض وطباعة الفاتورة PDF</span>
+                                <span>{isRtl ? 'عرض وطباعة الفاتورة PDF' : 'View & print invoice PDF'}</span>
                               </button>
                             </div>
                           )
@@ -1447,10 +1454,10 @@ export default function PatientDashboardPage() {
                 <div className="space-y-4">
                   <div>
                     <h3 className="font-black text-slate-900 dark:text-white text-base">
-                      الملف الطبي والبيانات الشخصية
+                      {isRtl ? 'الملف الطبي والبيانات الشخصية' : 'Medical Profile & Personal Details'}
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      معلومات المريض الأساسية وسجل التعاملات الموثق
+                      {isRtl ? 'معلومات المريض الأساسية وسجل التعاملات الموثق' : 'Basic patient information and verified activity record'}
                     </p>
                   </div>
 
@@ -1473,26 +1480,26 @@ export default function PatientDashboardPage() {
                     {/* Detailed info grid */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                       <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60">
-                        <span className="text-[11px] text-slate-400 block font-bold">الاسم المسجل</span>
+                        <span className="text-[11px] text-slate-400 block font-bold">{isRtl ? 'الاسم المسجل' : 'Registered name'}</span>
                         <strong className="text-slate-900 dark:text-white mt-1 block">{patientName}</strong>
                       </div>
 
                       <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60">
-                        <span className="text-[11px] text-slate-400 block font-bold">رقم الهاتف المعتمد</span>
+                        <span className="text-[11px] text-slate-400 block font-bold">{isRtl ? 'رقم الهاتف المعتمد' : 'Verified phone number'}</span>
                         <strong className="text-slate-900 dark:text-white font-mono mt-1 block" dir="ltr">{patientPhone}</strong>
                       </div>
 
                       <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60">
-                        <span className="text-[11px] text-slate-400 block font-bold">العمر / السن</span>
+                        <span className="text-[11px] text-slate-400 block font-bold">{isRtl ? 'العمر / السن' : 'Age'}</span>
                         <strong className="text-slate-900 dark:text-white mt-1 block">
-                          {patientAge ? `${patientAge} سنة` : 'غير محدد'}
+                          {patientAge ? `${patientAge} ${isRtl ? 'سنة' : 'years'}` : (isRtl ? 'غير محدد' : 'Not specified')}
                         </strong>
                       </div>
 
                       <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60">
-                        <span className="text-[11px] text-slate-400 block font-bold">العيادة التابع لها</span>
+                        <span className="text-[11px] text-slate-400 block font-bold">{isRtl ? 'العيادة التابع لها' : 'Clinic'}</span>
                         <strong className="text-sky-600 dark:text-sky-400 mt-1 block">
-                          {clinic?.clinicName || 'العيادة التخصصية'}
+                          {clinic?.clinicName || (isRtl ? 'العيادة التخصصية' : 'Specialty Clinic')}
                         </strong>
                       </div>
 
@@ -1501,7 +1508,7 @@ export default function PatientDashboardPage() {
                         <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60 sm:col-span-2">
                           <span className="text-[11px] text-slate-400 block font-bold flex items-center gap-1">
                             <MapPin className="w-3.5 h-3.5 text-sky-500" />
-                            <span>منطقة السكن المسجلة</span>
+                            <span>{isRtl ? 'منطقة السكن المسجلة' : 'Registered residential area'}</span>
                           </span>
                           <strong className="text-slate-900 dark:text-white mt-1 block">
                             {[
@@ -1522,19 +1529,19 @@ export default function PatientDashboardPage() {
                         <span className="text-xl font-black text-sky-600 font-mono block">
                           {appointments.length}
                         </span>
-                        <span className="text-[10px] text-slate-500 font-bold">إجمالي الحجوزات</span>
+                        <span className="text-[10px] text-slate-500 font-bold">{isRtl ? 'إجمالي الحجوزات' : 'Total bookings'}</span>
                       </div>
                       <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40">
                         <span className="text-xl font-black text-emerald-600 font-mono block">
                           {prescriptions.length}
                         </span>
-                        <span className="text-[10px] text-slate-500 font-bold">الروشتات المصروفة</span>
+                        <span className="text-[10px] text-slate-500 font-bold">{isRtl ? 'الروشتات المصروفة' : 'Prescriptions issued'}</span>
                       </div>
                       <div className="p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40">
                         <span className="text-xl font-black text-indigo-600 font-mono block">
                           {completedVisits.length}
                         </span>
-                        <span className="text-[10px] text-slate-500 font-bold">زيارات مكتملة</span>
+                        <span className="text-[10px] text-slate-500 font-bold">{isRtl ? 'زيارات مكتملة' : 'Completed visits'}</span>
                       </div>
                     </div>
                   </div>
@@ -1546,10 +1553,10 @@ export default function PatientDashboardPage() {
                 <div className="space-y-4">
                   <div>
                     <h3 className="font-black text-slate-900 dark:text-white text-base">
-                      خريطة العيادة ومواقع الفروع
+                      {isRtl ? 'خريطة العيادة ومواقع الفروع' : 'Clinic Map & Branch Locations'}
                     </h3>
                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                      تعرف على مواقع الفروع ومواعيد العمل وخط السير عبر نظام الملاحة (GPS)
+                      {isRtl ? 'تعرف على مواقع الفروع ومواعيد العمل وخط السير عبر نظام الملاحة (GPS)' : 'Find branch locations, working hours, and directions via GPS navigation'}
                     </p>
                   </div>
 
@@ -1567,7 +1574,7 @@ export default function PatientDashboardPage() {
 
         {/* Footer */}
         <footer className="mt-12 pt-6 border-t border-sky-100 dark:border-slate-800/80 text-center text-xs text-slate-400 dark:text-slate-500 font-bold">
-          <p>© 2026 Yalla Clinic — تشغيل وتطوير Yalla CodeX. جميع الحقوق محفوظة.</p>
+          <p>{isRtl ? '© 2026 Yalla Clinic — تشغيل وتطوير Yalla CodeX. جميع الحقوق محفوظة.' : '© 2026 Yalla Clinic — Powered by Yalla CodeX. All rights reserved.'}</p>
         </footer>
       </main>
 
@@ -1618,7 +1625,7 @@ export default function PatientDashboardPage() {
           <div className="w-full max-w-2xl bg-white dark:bg-[#081526] rounded-3xl p-5 shadow-2xl border border-sky-100 dark:border-slate-800 space-y-4 my-auto">
             <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                الروشتة الطبية الرسمية
+                {isRtl ? 'الروشتة الطبية الرسمية' : 'Official Medical Prescription'}
               </h3>
               <button
                 type="button"
@@ -1656,12 +1663,12 @@ export default function PatientDashboardPage() {
                 {isDownloadingPdf ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>جاري إعداد وتحميل الـ PDF...</span>
+                    <span>{isRtl ? 'جاري إعداد وتحميل الـ PDF...' : 'Preparing PDF download...'}</span>
                   </>
                 ) : (
                   <>
                     <Download className="w-4 h-4" />
-                    <span>تحميل الروشتة PDF</span>
+                    <span>{isRtl ? 'تحميل الروشتة PDF' : 'Download prescription PDF'}</span>
                   </>
                 )}
               </button>
@@ -1670,7 +1677,7 @@ export default function PatientDashboardPage() {
                 onClick={() => setSelectedRx(null)}
                 className="py-3 px-5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-200 transition-colors cursor-pointer"
               >
-                إغلاق
+                {isRtl ? 'إغلاق' : 'Close'}
               </button>
             </div>
           </div>
@@ -1685,14 +1692,14 @@ export default function PatientDashboardPage() {
               <div className="flex items-center gap-2">
                 <Receipt className="w-5 h-5 text-emerald-600" />
                 <h3 className="font-black text-slate-900 dark:text-white text-base">
-                  فاتورة الكشف الطبي الرسمية
+                  {isRtl ? 'فاتورة الكشف الطبي الرسمية' : 'Official Consultation Invoice'}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setSelectedInvoice(null)}
                 className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:bg-rose-50 hover:text-rose-500 transition-colors cursor-pointer"
-                title="إغلاق"
+                title={(isRtl ? 'إغلاق' : 'Close')}
               >
                 <X className="w-4 h-4" />
               </button>

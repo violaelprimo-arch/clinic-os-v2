@@ -11,6 +11,7 @@ import {
   validatePhoneNumber
 } from '@/lib/countryPhoneHelper'
 import { ChevronDown, Search, Check, AlertCircle } from 'lucide-react'
+import { useLanguage } from '@/context/LanguageContext'
 
 export interface PhoneInputWithCountryProps {
   value: string
@@ -43,6 +44,8 @@ export function PhoneInputWithCountry({
   autoFocus = false,
   size = 'md'
 }: PhoneInputWithCountryProps) {
+  const { isRtl } = useLanguage()
+  const countryName = (c: { nameAr: string; nameEn: string }) => (isRtl ? c.nameAr : c.nameEn)
   // 1. Initial State from value or default country
   const [selectedCountry, setSelectedCountry] = useState<CountryInfo>(() => {
     if (value) {
@@ -203,9 +206,9 @@ export function PhoneInputWithCountry({
           disabled={disabled}
           onClick={() => setIsDropdownOpen((prev) => !prev)}
           className="h-full px-3.5 bg-slate-100/70 hover:bg-slate-200/70 dark:bg-slate-900/50 dark:hover:bg-slate-900 border-r border-slate-200 dark:border-slate-700 flex items-center gap-1.5 shrink-0 transition-colors cursor-pointer select-none rounded-l-[14px]"
-          title={`${selectedCountry.nameAr} (${selectedCountry.dialCode})`}
+          title={`${countryName(selectedCountry)} (${selectedCountry.dialCode})`}
         >
-          <span className="text-lg leading-none" role="img" aria-label={selectedCountry.nameAr}>
+          <span className="text-lg leading-none" role="img" aria-label={countryName(selectedCountry)}>
             {selectedCountry.flag}
           </span>
           <span className="font-mono font-bold text-xs text-slate-800 dark:text-slate-200">
@@ -256,7 +259,7 @@ export function PhoneInputWithCountry({
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="ابحث بالدولة أو كود الاتصال..."
+              placeholder={isRtl ? 'ابحث بالدولة أو كود الاتصال...' : 'Search by country or dialing code...'}
               className="w-full pr-9 pl-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-900 dark:text-white outline-none focus:border-sky-500 focus:bg-white dark:focus:bg-slate-800"
             />
           </div>
@@ -265,7 +268,7 @@ export function PhoneInputWithCountry({
           <div className="max-h-56 overflow-y-auto space-y-1 pr-0.5 custom-scrollbar">
             {filteredCountries.length === 0 ? (
               <div className="py-6 text-center text-xs text-slate-400">
-                لا توجد نتائج مطابقة لبحثك
+                {isRtl ? 'لا توجد نتائج مطابقة لبحثك' : 'No matching results'}
               </div>
             ) : (
               filteredCountries.map((country) => {
@@ -282,10 +285,10 @@ export function PhoneInputWithCountry({
                     }`}
                   >
                     <div className="flex items-center gap-2 overflow-hidden">
-                      <span className="text-base shrink-0 leading-none" role="img" aria-label={country.nameAr}>
+                      <span className="text-base shrink-0 leading-none" role="img" aria-label={countryName(country)}>
                         {country.flag}
                       </span>
-                      <span className="truncate text-right">{country.nameAr}</span>
+                      <span className="truncate text-start">{countryName(country)}</span>
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0" dir="ltr">
