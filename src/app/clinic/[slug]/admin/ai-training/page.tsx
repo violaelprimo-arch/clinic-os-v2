@@ -79,7 +79,8 @@ export default function AITrainingPage({ params }: { params: Promise<{ slug: str
         body: JSON.stringify({ slug, newMessages })
       })
 
-      const data = await res.json()
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data?.error || 'AI_TRAIN_FAILED')
 
       if (data.reply) {
         const finalMessages = [...newMessages, { role: 'model' as const, text: data.reply }]
