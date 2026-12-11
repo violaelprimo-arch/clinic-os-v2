@@ -7,7 +7,7 @@ import {
   FileText, Users, DollarSign, Calendar, Settings, Bot,
   LogOut, Receipt, Pill, Bell, Search, ExternalLink, Menu,
   X, CheckCircle, ChevronLeft, User, Building2, Sparkles, Clock, Crown, Tv, BarChart3, UserPlus,
-  Package, FlaskConical, Stethoscope
+  Package, FlaskConical, Stethoscope, PanelLeftClose, PanelLeftOpen
 } from 'lucide-react'
 import { db, auth } from '@/lib/firebase'
 import { collection, doc, getDoc, getDocs } from 'firebase/firestore'
@@ -51,6 +51,7 @@ export default function AdminLayout({
   const { policy: waPolicy } = useClinicWhatsAppPolicy(slug, clinic)
   const [loading, setLoading] = useState(true)
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedBranchId, setSelectedBranchId] = useState<string>('all')
   const [showUpgradeModal, setShowUpgradeModal] = useState(false)
@@ -61,6 +62,8 @@ export default function AdminLayout({
   useEffect(() => {
     const saved = localStorage.getItem('clinic_selected_branch') || 'all'
     setSelectedBranchId(saved)
+    const savedSidebar = localStorage.getItem('clinic_admin_sidebar_open')
+    if (savedSidebar === 'false') setDesktopSidebarOpen(false)
 
     let active = true
     const loadPlatformMeta = async () => {
@@ -470,12 +473,26 @@ export default function AdminLayout({
       {/* =========================================================================
           1. DESKTOP SIDEBAR (Theme-Aware: Clean White in Light / Deep Navy in Dark)
          ========================================================================= */}
-      <aside className="w-68 bg-white/80 dark:bg-[#081226]/90 backdrop-blur-2xl text-sidebar-foreground hidden lg:flex flex-col border-e border-sidebar-border/80 dark:border-white/10 relative z-30 shrink-0 select-none shadow-xl print:hidden transition-colors duration-200">
+      <aside className={`w-68 bg-white/80 dark:bg-[#081226]/90 backdrop-blur-2xl text-sidebar-foreground hidden ${desktopSidebarOpen ? 'lg:flex' : 'lg:hidden'} flex-col border-e border-sidebar-border/80 dark:border-white/10 relative z-30 shrink-0 select-none shadow-xl print:hidden transition-all duration-200`}>
         {/* Brand Header */}
         <div className="p-4 border-b border-sidebar-border/80 dark:border-white/10 bg-sidebar/50 backdrop-blur-sm">
-          <Link href={`/clinic/${slug}/admin`} className="flex items-center gap-3">
-            <ClinicLogo size="md" variant="auto" />
-          </Link>
+          <div className="flex items-center justify-between gap-2">
+            <Link href={`/clinic/${slug}/admin`} className="flex items-center gap-3 min-w-0">
+              <ClinicLogo size="md" variant="auto" />
+            </Link>
+            <button
+              type="button"
+              onClick={() => {
+                setDesktopSidebarOpen(false)
+                try { localStorage.setItem('clinic_admin_sidebar_open', 'false') } catch {}
+              }}
+              title={language === 'ar' ? 'إخفاء القائمة الجانبية' : 'Hide Sidebar'}
+              aria-label={language === 'ar' ? 'إخفاء القائمة الجانبية' : 'Hide Sidebar'}
+              className="p-1.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary/80 border border-transparent hover:border-border transition-colors cursor-pointer shrink-0"
+            >
+              <PanelLeftClose className={`w-4 h-4 ${isRtl ? 'rotate-180' : ''}`} />
+            </button>
+          </div>
 
           {/* Doctor Profile Mini Card */}
           <div className="mt-3 p-3 rounded-2xl bg-secondary/50 dark:bg-[#0E2342]/70 border border-sidebar-border/80 dark:border-white/10 shadow-sm backdrop-blur-md transition-colors">
@@ -739,6 +756,23 @@ export default function AdminLayout({
               className="lg:hidden p-2 rounded-xl border border-border text-foreground hover:bg-secondary focus:outline-none"
             >
               <Menu className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !desktopSidebarOpen
+                setDesktopSidebarOpen(next)
+                try { localStorage.setItem('clinic_admin_sidebar_open', String(next)) } catch {}
+              }}
+              title={desktopSidebarOpen ? (language === 'ar' ? 'إخفاء القائمة' : 'Hide Sidebar') : (language === 'ar' ? 'إظهار القائمة' : 'Show Sidebar')}
+              aria-label={desktopSidebarOpen ? (language === 'ar' ? 'إخفاء القائمة' : 'Hide Sidebar') : (language === 'ar' ? 'إظهار القائمة' : 'Show Sidebar')}
+              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-border text-foreground hover:bg-secondary focus:outline-none transition-colors cursor-pointer shrink-0"
+            >
+              {desktopSidebarOpen ? (
+                <PanelLeftClose className={`w-4.5 h-4.5 text-primary ${isRtl ? 'rotate-180' : ''}`} />
+              ) : (
+                <PanelLeftOpen className={`w-4.5 h-4.5 text-primary ${isRtl ? 'rotate-180' : ''}`} />
+              )}
             </button>
 
             {/* Quick Search */}
