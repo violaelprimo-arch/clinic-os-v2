@@ -776,10 +776,10 @@ test('Payment confirmation is queued once, renders actual payment data, and resp
   assert.match(renderClinicMessage(messageDefaults.payment_confirmed, { patientName: 'Test Patient', clinicName: 'Test Clinic', paymentAmount: '250', paymentMethod: 'نقدي' }), /250/)
 })
 
-test('New document defaults are automatic, inactive queue alert is not exposed', () => {
+test('New document defaults are automatic, queue alert is active', () => {
   assert.equal(DEFAULT_PLATFORM_WHATSAPP_DEFAULTS.features.invoice.mode, 'auto')
   assert.equal(DEFAULT_PLATFORM_WHATSAPP_DEFAULTS.features.prescription.mode, 'auto')
-  assert.equal(DEFAULT_PLATFORM_WHATSAPP_DEFAULTS.features.queue_alert.visible, false)
+  assert.equal(DEFAULT_PLATFORM_WHATSAPP_DEFAULTS.features.queue_alert.visible, true)
 })
 
 test('Approved lab result notification uses the patient consent and never duplicates', async () => {
@@ -795,4 +795,20 @@ test('Approved lab result notification uses the patient consent and never duplic
   assert.equal(result.enqueued, true)
   assert.equal((await enqueueTransactionalWhatsApp(params)).reason, 'DUPLICATE_EVENT')
   assert.equal((await enqueueTransactionalWhatsApp({ ...params, eventId: 'opted-out', consentRecord: { ...patient, whatsappConsentPreferences: { documents: false } } })).enqueued, false)
+})
+
+test('Clinic queue alert: once per booking, correct number and tracking URL, consent respected', async () => {
+  const clinicId = 'queue-alert-test'
+  const store = createTestClinicStore(clinicId)
+  const appointment = { clinicId, status: 'waiting', patientName: 'Test Patient', phone: '01555555555', whatsappConsent: true }
+  await store.writeDoc('appointments/queue-test', appointment)
+  const params = { clinicId, clinicSlug: 'test-slug', clinicName: 'Test Clinic', eventId: 'clinic_queue-test',
+    jobType: 'queue_alert', appointmentId: 'queue-test', patientName: 'Test Patient', patientPhone: appointment.phone,
+    consentRecord: appointment, queueNumber: '12', documentUrl: 'https://yalla-clinic.com/clinic/test-slug/track/queue-test', store }
+  assert.equal((await enqueueTransactionalWhatsApp(params)).enqueued, true)
+  assert.equal((await enqueueTransactionalWhatsApp(params)).reason, 'DUPLICATE_EVENT')
+  assert.equal((await enqueueTransactionalWhatsApp({...params, eventId: 'optout', consentRecord: {...appointment, whatsappConsentPreferences: {reminders: false}}})).enqueued, false)
+  const job = await store.readDoc('whatsapp_jobs/queue_alert_queue-alert-test_clinic_queue-test')
+  assert.equal(job.queueNumber, '12')
+  assert.equal(job.documentUrl, params.documentUrl)
 })

@@ -20,7 +20,7 @@ import {
   getOrHydrateDayFromRoom,
   publishDaySnapshotToRoom,
 } from '@/lib/server/queue-room-client'
-import { cancelPendingAppointmentJobs } from '@/lib/server/whatsapp-scheduler'
+import { cancelPendingAppointmentJobs, enqueueTransactionalWhatsApp, getClinicWhatsAppConfig } from '@/lib/server/whatsapp-scheduler'
 
 export type QueueTransitionAction =
   | 'start'
@@ -523,6 +523,23 @@ export async function executeQueueTransition(
       'queue-transition-notify',
       deps.waitUntil,
     )
+  }
+
+  if (['start', 'skip', 'complete', 'no_show', 'requeue'].includes(action) && usesDefaultDataDeps) {
+    deps.scheduleBackgroundTask(async () => {
+      const config = await getClinicWhatsAppConfig(staff.clinicId)
+      if (!config || config.settings.sendQueueAlert === false) return
+      const threshold = config.settings.queueAlertAhead ?? 2
+      const records = mergedRecords.filter(a => inClinic(a, staff.clinicId) && branch(a) === branch(appt!) && a.date === today)
+      const active = records.filter(a => ['in_progress', 'examining', 'paused'].includes(a.status)).length
+      const waiting = sortQueue(records.filter(a => a.status === 'waiting'), clinicDoc)
+      await Promise.allSettled(waiting.filter((_, i) => i + active <= threshold).map(a => enqueueTransactionalWhatsApp({
+        clinicId: staff.clinicId, clinicSlug: slug, clinicName: String(clinicDoc?.clinicName || clinicDoc?.name || 'العيادة'),
+        eventId: `clinic_${a.id}`, jobType: 'queue_alert', appointmentId: String(a.id),
+        patientName: String(a.patientName || 'المريض'), patientPhone: String(a.phone || a.patientPhone || ''),
+        consentRecord: a, queueNumber: String(queueNumber(a)), documentUrl: `https://yalla-clinic.com/clinic/${encodeURIComponent(slug)}/track/${encodeURIComponent(a.id)}`, clinicDoc,
+      })))
+    }, 'queue-whatsapp-approaching', deps.waitUntil)
   }
 
   if (action === 'complete' || action === 'no_show') {

@@ -10,6 +10,7 @@ import {
   FirestoreQuotaError,
   queryAllDocumentsByField,
   queryDocumentsByField,
+  queryDocumentsByFields,
   readDocument,
   writeDocument,
 } from '@/lib/server/firebase-rest'
@@ -28,7 +29,7 @@ import {
   transitionLabOrderServer,
   type LabQueueAction,
 } from '@/lib/server/erp-store'
-import { enqueueTransactionalWhatsApp } from '@/lib/server/whatsapp-scheduler'
+import { enqueueTransactionalWhatsApp, getClinicWhatsAppConfig } from '@/lib/server/whatsapp-scheduler'
 import { scheduleBackgroundTask } from '@/lib/server/background-task'
 import { upsertLabOrderInRoom } from '@/lib/server/queue-room-client'
 
@@ -352,6 +353,26 @@ export async function POST(
         clinic: staff.clinic,
         notifyChanged: true,
       }).catch(() => null)
+      if (['call', 'skip', 'complete_sample', 'no_show', 'requeue'].includes(requestedAction)) {
+        scheduleBackgroundTask(async () => {
+          const config = await getClinicWhatsAppConfig(staff.clinicId)
+          if (!config || config.settings.sendQueueAlert === false) return
+          const orders = await queryDocumentsByFields('clinic_lab_orders', { clinicId: staff.clinicId, orderDate: res.order.orderDate }, 250)
+          const same = orders.filter(o => o.clinicId === staff.clinicId && String(o.branchId || 'main') === String(res.order.branchId || 'main'))
+          const active = same.filter(o => o.status === 'sample_collected').length
+          const waiting = same.filter(o => ['requested', 'awaiting_sample'].includes(String(o.status))).sort((a,b) => Number(a.labQueueNumber || 9999) - Number(b.labQueueNumber || 9999))
+          await Promise.allSettled(waiting.filter((_, i) => i + active <= (config.settings.queueAlertAhead ?? 2)).map(async o => {
+            const consent = o.appointmentId ? await readDocument(`appointments/${o.appointmentId}`) : await readDocument(`clinic_patients/${o.patientId}`)
+            if (!consent || ![consent.clinicId, consent.clinic_id].includes(staff.clinicId)) return
+            await enqueueTransactionalWhatsApp({
+              clinicId: staff.clinicId, clinicSlug: slug, clinicName: String(staff.clinic?.clinicName || staff.clinic?.name || 'المعمل'),
+              eventId: `lab_${o.id}`, jobType: 'queue_alert', labOrderId: String(o.id), appointmentId: o.appointmentId ? String(o.appointmentId) : undefined,
+              patientName: String(o.patientName || 'المريض'), patientPhone: String(consent.phone || consent.patientPhone || ''), consentRecord: consent,
+              queueNumber: `L-${o.labQueueNumber}`, documentUrl: `https://yalla-clinic.com/clinic/${encodeURIComponent(slug)}/patient/login`, clinicDoc: staff.clinic,
+            })
+          }))
+        }, 'lab-queue-whatsapp-approaching')
+      }
       return NextResponse.json(
         { success: true, order: res.order },
         { headers: noStore },

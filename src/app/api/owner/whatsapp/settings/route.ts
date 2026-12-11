@@ -54,6 +54,8 @@ export async function POST(req: NextRequest) {
       sendInvoice: rawSettings.sendInvoice !== false,
       sendPaymentConfirmation: rawSettings.sendPaymentConfirmation !== false,
       sendLabResult: rawSettings.sendLabResult !== false,
+      sendQueueAlert: rawSettings.sendQueueAlert !== false,
+      queueAlertAhead: Math.max(1, Math.min(10, Math.round(Number(rawSettings.queueAlertAhead) || 2))),
       monthlyLimit: Math.max(1, Math.min(10000, Number(rawSettings.monthlyLimit) || 500))
     }
 

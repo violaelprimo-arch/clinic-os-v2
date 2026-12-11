@@ -288,6 +288,8 @@ export async function GET(
         sendInvoice: doc?.settings.sendInvoice !== false,
         sendPaymentConfirmation: doc?.settings.sendPaymentConfirmation !== false,
         sendLabResult: doc?.settings.sendLabResult !== false,
+        sendQueueAlert: doc?.settings.sendQueueAlert !== false,
+        queueAlertAhead: doc?.settings.queueAlertAhead ?? 2,
         reminders: doc?.settings.reminders || DEFAULT_WHATSAPP_SETTINGS.reminders,
       },
       policy: verifiedPolicy,
@@ -547,6 +549,8 @@ export async function POST(
   const nextSettings = {
     ...prevSettings,
     sendPaymentConfirmation: policy.features.payment_confirmed.lockedByOwner ? prevSettings.sendPaymentConfirmation : typeof body.sendPaymentConfirmation === 'boolean' ? body.sendPaymentConfirmation : prevSettings.sendPaymentConfirmation,
+    sendQueueAlert: policy.features.queue_alert.lockedByOwner ? prevSettings.sendQueueAlert : typeof body.sendQueueAlert === 'boolean' ? body.sendQueueAlert : prevSettings.sendQueueAlert,
+    queueAlertAhead: Math.max(1, Math.min(10, Math.round(Number(body.queueAlertAhead ?? prevSettings.queueAlertAhead) || 2))),
     sendLabResult: policy.features.lab_result_ready.lockedByOwner ? prevSettings.sendLabResult : typeof body.sendLabResult === 'boolean' ? body.sendLabResult : prevSettings.sendLabResult,
     sendBookingConfirmation: policy.features.booking_confirmation.lockedByOwner
       ? prevSettings.sendBookingConfirmation

@@ -56,6 +56,8 @@ type SettingsState = {
   sendInvoice: boolean
   sendPaymentConfirmation: boolean
   sendLabResult: boolean
+  sendQueueAlert: boolean
+  queueAlertAhead: number
 }
 
 const TEMPLATE_ICONS: Record<WhatsAppTemplateKey, any> = {
@@ -102,6 +104,8 @@ export default function ClinicWhatsAppSettingsPage({
     sendInvoice: true,
     sendPaymentConfirmation: true,
     sendLabResult: true,
+    sendQueueAlert: true,
+    queueAlertAhead: 2,
   })
   const [policy, setPolicy] = useState<EffectiveWhatsAppPolicy | null>(null)
   const [mode, setMode] = useState<string>('off')
@@ -238,6 +242,7 @@ export default function ClinicWhatsAppSettingsPage({
   const getSettingChecked = (key: WhatsAppTemplateKey): boolean => {
     switch (key) {
       case 'payment_confirmed': return settings.sendPaymentConfirmation
+      case 'queue_alert': return settings.sendQueueAlert
       case 'lab_result_ready': return settings.sendLabResult
       case 'booking_confirmation':
         return settings.sendBookingConfirmation
@@ -262,6 +267,7 @@ export default function ClinicWhatsAppSettingsPage({
     setSettings((prev) => {
       switch (key) {
         case 'payment_confirmed': return { ...prev, sendPaymentConfirmation: checked }
+        case 'queue_alert': return { ...prev, sendQueueAlert: checked }
         case 'lab_result_ready': return { ...prev, sendLabResult: checked }
         case 'booking_confirmation':
           return { ...prev, sendBookingConfirmation: checked }
@@ -728,6 +734,7 @@ export default function ClinicWhatsAppSettingsPage({
             </div>
           </div>
 
+          {activeKey === 'queue_alert' && <label className="flex items-center gap-3 text-sm font-bold">عدد المرضى المتبقين قبل التنبيه <input type="number" min={1} max={10} value={settings.queueAlertAhead ?? 2} onChange={e => setSettings(prev => ({...prev, queueAlertAhead: Math.max(1, Math.min(10, Number(e.target.value) || 2))}))} className="border rounded-lg p-2 w-20 bg-background" /></label>}
           {activeMeta.privacyNoteAr && (
             <div className="rounded-xl bg-emerald-500/8 border border-emerald-500/20 px-3.5 py-2.5 flex items-center gap-2 text-xs font-medium text-emerald-800 dark:text-emerald-200">
               <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
@@ -1060,6 +1067,7 @@ export default function ClinicWhatsAppSettingsPage({
                         : j.jobType === 'prescription_ready'
                         ? 'روشتة'
                         : j.jobType === 'payment_confirmed' ? 'تأكيد الدفع'
+                        : j.jobType === 'queue_alert' ? 'اقتراب الدور'
                         : j.jobType === 'lab_result_ready' ? 'جاهزية النتائج'
                         : 'فاتورة'}
                     </td>

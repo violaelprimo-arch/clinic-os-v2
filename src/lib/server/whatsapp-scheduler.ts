@@ -53,6 +53,8 @@ export interface ClinicWhatsAppSettings {
   sendInvoice?: boolean
   sendPaymentConfirmation?: boolean
   sendLabResult?: boolean
+  sendQueueAlert?: boolean
+  queueAlertAhead?: number
   monthlyLimit?: number
   reminders: ClinicWhatsAppReminderRule[]
 }
@@ -90,6 +92,7 @@ export type WhatsAppJobType =
   | 'invoice_ready'
   | 'payment_confirmed'
   | 'lab_result_ready'
+  | 'queue_alert'
 
 export type WhatsAppJobStatus =
   | 'queued'
@@ -367,6 +370,8 @@ export const DEFAULT_WHATSAPP_SETTINGS: any = {
   sendInvoice: true,
   sendPaymentConfirmation: true,
   sendLabResult: true,
+  sendQueueAlert: true,
+  queueAlertAhead: 2,
   monthlyLimit: 500,
   reminders: [
     { id: 'rem-1', value: 24, unit: 'hour' as const },
@@ -544,6 +549,7 @@ export function parseAppointmentCairoTime(dateStr: string, time24: string): numb
 export function jobTypeToSubFeature(jobType: WhatsAppJobType): WhatsAppSubFeatureKey {
   switch (jobType) {
     case 'payment_confirmed':
+    case 'queue_alert':
     case 'lab_result_ready':
       return jobType
     case 'booking_confirmation':
@@ -582,7 +588,7 @@ export function hasWhatsAppConsent(record: any, jobType: WhatsAppJobType): boole
   if (record.whatsappConsent === false) return false
   const prefs = record.whatsappConsentPreferences || record.consentPreferences
   if (prefs && typeof prefs === 'object') {
-    if (jobType === 'appointment_reminder' && prefs.reminders === false) return false
+    if ((jobType === 'appointment_reminder' || jobType === 'queue_alert') && prefs.reminders === false) return false
     if (
       (jobType === 'payment_confirmed' || jobType === 'booking_confirmation' || jobType === 'appointment_rescheduled' || jobType === 'appointment_cancelled') &&
       prefs.booking === false
@@ -634,6 +640,8 @@ export async function getClinicWhatsAppConfig(
       sendInvoice: Boolean(s.sendInvoice ?? DEFAULT_WHATSAPP_SETTINGS.sendInvoice),
       sendPaymentConfirmation: s.sendPaymentConfirmation !== false,
       sendLabResult: s.sendLabResult !== false,
+      sendQueueAlert: s.sendQueueAlert !== false,
+      queueAlertAhead: Math.min(10, Math.max(1, Math.round(Number(s.queueAlertAhead) || 2))),
       monthlyLimit: Number(s.monthlyLimit ?? DEFAULT_WHATSAPP_SETTINGS.monthlyLimit),
       reminders:
         Array.isArray(s.reminders) && s.reminders.length > 0
@@ -730,6 +738,7 @@ export function buildWpSenderMessage(
   }
   switch (job.jobType) {
     case 'payment_confirmed':
+    case 'queue_alert':
     case 'lab_result_ready':
       return renderClinicMessage(messageDefaults[job.jobType], ctx)
     case 'booking_confirmation':
@@ -894,6 +903,17 @@ export async function executeWhatsAppJob(
     if (job.jobType === 'payment_confirmed' && (!apptDoc || ![apptDoc.clinicId, apptDoc.clinic_id].includes(job.clinicId) || apptDoc.paymentStatus !== 'paid')) {
       await store.writeDoc(jobPath, { status: 'cancelled', cancelledReason: 'PAYMENT_NOT_CONFIRMED', ...releaseLockFields }, true)
       return { outcome: 'cancelled', status: 'cancelled', reason: 'PAYMENT_NOT_CONFIRMED' }
+    }
+    if (job.jobType === 'queue_alert') {
+      const order = job.labOrderId ? await store.readDoc(`clinic_lab_orders/${job.labOrderId}`) : null
+      const patient = order?.patientId ? await store.readDoc(`clinic_patients/${order.patientId}`) : null
+      const consent = apptDoc || patient
+      const target = job.labOrderId ? order : apptDoc
+      const waiting = job.labOrderId ? ['requested', 'awaiting_sample'] : ['waiting']
+      if (!target || ![target.clinicId, target.clinic_id].includes(job.clinicId) || !waiting.includes(target.status) || !consent || ![consent.clinicId, consent.clinic_id].includes(job.clinicId) || !hasWhatsAppConsent(consent, job.jobType) || formatToE164(String(consent.phone || consent.patientPhone || '')) !== formatToE164(job.patientPhone)) {
+        await store.writeDoc(jobPath, { status: 'cancelled', cancelledReason: 'QUEUE_ALERT_NO_LONGER_VALID', ...releaseLockFields }, true)
+        return { outcome: 'cancelled', status: 'cancelled', reason: 'QUEUE_ALERT_NO_LONGER_VALID' }
+      }
     }
     if (job.jobType === 'lab_result_ready') {
       const order = job.labOrderId ? await store.readDoc(`clinic_lab_orders/${job.labOrderId}`) : null
@@ -1090,7 +1110,7 @@ export async function executeWhatsAppJob(
     }
 
     // Legacy YCloud fallback (only when YCLOUD_API_KEY is explicitly configured; never simulate!)
-    if (!['payment_confirmed', 'lab_result_ready'].includes(job.jobType) && process.env.YCLOUD_API_KEY && configResolved?.phoneNumberId && configResolved?.connected) {
+    if (!['payment_confirmed', 'lab_result_ready', 'queue_alert'].includes(job.jobType) && process.env.YCLOUD_API_KEY && configResolved?.phoneNumberId && configResolved?.connected) {
       const recipientPhone = formatToE164(job.patientPhone)
       if (!recipientPhone) {
         await store.writeDoc(jobPath, { status: 'failed', errorClass: 'permanent', lastError: 'INVALID_PHONE_NUMBER', ...releaseLockFields }, true)
@@ -1322,9 +1342,9 @@ export async function scheduleAppointmentNotifications(params: ScheduleNotificat
 /** Trusted event enqueue; callers supply only persisted, clinic-scoped records. */
 export async function enqueueTransactionalWhatsApp(params: {
   clinicId: string; clinicSlug: string; clinicName: string; eventId: string;
-  jobType: 'payment_confirmed' | 'lab_result_ready'; appointmentId?: string;
+  jobType: 'payment_confirmed' | 'lab_result_ready' | 'queue_alert'; appointmentId?: string;
   patientName: string; patientPhone: string; consentRecord: any;
-  paymentAmount?: string; paymentMethod?: string; labOrderId?: string;
+  paymentAmount?: string; paymentMethod?: string; labOrderId?: string; queueNumber?: string; documentUrl?: string;
   store?: WhatsAppQueueStore; fetchImpl?: typeof fetch; clinicDoc?: any;
 }) {
   const store = params.store || activeStore
@@ -1340,12 +1360,14 @@ export async function enqueueTransactionalWhatsApp(params: {
     id, clinicId: params.clinicId, clinicSlug: params.clinicSlug, clinicName: params.clinicName,
     appointmentId: params.appointmentId || '', patientName: params.patientName, patientPhone: params.patientPhone,
     jobType: params.jobType, scheduledAt: now, originalScheduledAt: now,
-    expiresAt: new Date(Date.now() + 24 * 3600000).toISOString(), status: 'queued',
+    expiresAt: new Date(Date.now() + (params.jobType === 'queue_alert' ? 10 * 60000 : 24 * 3600000)).toISOString(), status: 'queued',
     appointmentDate: now.slice(0, 10), appointmentTime: '', attempts: 0,
     createdAt: now, updatedAt: now, idempotencyKey: id,
     ...(params.paymentAmount !== undefined ? { paymentAmount: params.paymentAmount } : {}),
     ...(params.paymentMethod ? { paymentMethod: params.paymentMethod } : {}),
     ...(params.labOrderId ? { labOrderId: params.labOrderId } : {}),
+    ...(params.queueNumber ? { queueNumber: params.queueNumber } : {}),
+    ...(params.documentUrl ? { documentUrl: params.documentUrl } : {}),
   }
   if (!await store.createUniqueDoc('whatsapp_jobs', job, id)) return { enqueued: false, reason: 'DUPLICATE_EVENT' }
   const result = await executeWhatsAppJob(id, waConfig, { store, fetchImpl: params.fetchImpl, clinicDoc: params.clinicDoc })

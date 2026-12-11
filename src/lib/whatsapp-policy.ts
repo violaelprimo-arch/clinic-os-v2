@@ -21,6 +21,7 @@ export const PRIMARY_WHATSAPP_SUB_FEATURES = [
   'appointment_cancelled',
   'payment_confirmed',
   'lab_result_ready',
+  'queue_alert',
   'prescription_ready',
   'invoice_ready',
 ] as const
@@ -102,7 +103,7 @@ export const DEFAULT_PLATFORM_WHATSAPP_DEFAULTS: PlatformWhatsAppDefaults = {
     appointment_cancelled: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
     payment_confirmed: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
     lab_result_ready: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
-    queue_alert: { visible: false, enabled: false, mode: 'disabled', editPermission: 'read_only' },
+    queue_alert: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
     prescription_ready: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
     invoice_ready: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
     // Backwards-compatible aliases
@@ -147,6 +148,8 @@ export interface ClinicWhatsAppSettingsLike {
   sendInvoice?: boolean
   sendPaymentConfirmation?: boolean
   sendLabResult?: boolean
+  sendQueueAlert?: boolean
+  queueAlertAhead?: number
   reminders?: any[]
 }
 
@@ -190,7 +193,7 @@ export function normalizePlatformWhatsAppDefaults(raw: unknown): PlatformWhatsAp
   for (const key of ALL_WHATSAPP_SUB_FEATURES) {
     const def = base.features[key]
     const ov = input.features?.[key]
-    const visible = key === 'queue_alert' ? false : ov?.visible !== undefined ? Boolean(ov.visible) : def.visible
+    const visible = ov?.visible !== undefined ? Boolean(ov.visible) : def.visible
     const enabled = visible && (ov?.enabled !== undefined ? Boolean(ov.enabled) : def.enabled)
     const mode = enabled ? asMode(ov?.mode, def.mode) : 'disabled'
     const editPermission = asEditPermission(ov?.editPermission, def.editPermission || 'read_only')
@@ -362,6 +365,8 @@ export function resolveEffectiveWhatsAppPolicy(params: {
     let effectiveMode: WhatsAppSubFeatureMode = ownerMode
     if (ownerMode !== 'disabled' && settings) {
       if (key === 'payment_confirmed' && settings.sendPaymentConfirmation === false) {
+        effectiveMode = 'disabled'
+      } else if (key === 'queue_alert' && settings.sendQueueAlert === false) {
         effectiveMode = 'disabled'
       } else if (key === 'lab_result_ready' && settings.sendLabResult === false) {
         effectiveMode = 'disabled'
