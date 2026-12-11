@@ -23,6 +23,7 @@ import {
   handleAppointmentRescheduled,
   handleAppointmentCancelled,
   enqueueDocumentWhatsAppJob,
+  enqueueTransactionalWhatsApp,
   requeueWaitingJobsForClinic,
   retryWhatsAppJobById,
   handleWpSenderWebhookEvent,
@@ -753,4 +754,45 @@ test('21. Queue alert (queue_alert) message type rendering', () => {
   assert.ok(queueMsg.includes('مركز الشفاء'))
   assert.ok(queueMsg.includes('A-22'))
   assert.ok(queueMsg.includes('اقتراب دورك'))
+})
+
+test('Payment confirmation is queued once, renders actual payment data, and respects consent', async () => {
+  const clinicId = 'payment-clinic'
+  const store = createTestClinicStore(clinicId)
+  const appointment = { clinicId, paymentStatus: 'paid', patientName: 'Test Patient', phone: '01555555555', whatsappConsent: true }
+  await store.writeDoc('appointments/test-payment', appointment)
+  const params = { clinicId, clinicSlug: 'test-slug', clinicName: 'Test Clinic', eventId: 'test-payment',
+    jobType: 'payment_confirmed', appointmentId: 'test-payment', patientName: 'Test Patient',
+    patientPhone: appointment.phone, consentRecord: appointment, paymentAmount: '250', paymentMethod: 'نقدي', store }
+  const first = await enqueueTransactionalWhatsApp(params)
+  assert.equal(first.enqueued, true)
+  const second = await enqueueTransactionalWhatsApp(params)
+  assert.equal(second.enqueued, false)
+  assert.equal(second.reason, 'DUPLICATE_EVENT')
+  const rejected = await enqueueTransactionalWhatsApp({ ...params, eventId: 'opted-out', consentRecord: { ...appointment, whatsappConsent: false } })
+  assert.equal(rejected.enqueued, false)
+  const job = await store.readDoc('whatsapp_jobs/payment_confirmed_payment-clinic_test-payment')
+  assert.equal(job.paymentAmount, '250')
+  assert.match(renderClinicMessage(messageDefaults.payment_confirmed, { patientName: 'Test Patient', clinicName: 'Test Clinic', paymentAmount: '250', paymentMethod: 'نقدي' }), /250/)
+})
+
+test('New document defaults are automatic, inactive queue alert is not exposed', () => {
+  assert.equal(DEFAULT_PLATFORM_WHATSAPP_DEFAULTS.features.invoice.mode, 'auto')
+  assert.equal(DEFAULT_PLATFORM_WHATSAPP_DEFAULTS.features.prescription.mode, 'auto')
+  assert.equal(DEFAULT_PLATFORM_WHATSAPP_DEFAULTS.features.queue_alert.visible, false)
+})
+
+test('Approved lab result notification uses the patient consent and never duplicates', async () => {
+  const clinicId = 'lab-notice-clinic'
+  const store = createTestClinicStore(clinicId)
+  const patient = { clinicId, phone: '01555555555', whatsappConsent: true, whatsappConsentPreferences: { documents: true } }
+  await store.writeDoc('clinic_patients/patient-test', patient)
+  await store.writeDoc('clinic_lab_orders/order-test', { clinicId, patientId: 'patient-test', status: 'approved' })
+  const params = { clinicId, clinicSlug: 'test-slug', clinicName: 'Test Clinic', eventId: 'order-test',
+    jobType: 'lab_result_ready', labOrderId: 'order-test', patientName: 'Test Patient', patientPhone: patient.phone,
+    consentRecord: patient, store }
+  const result = await enqueueTransactionalWhatsApp(params)
+  assert.equal(result.enqueued, true)
+  assert.equal((await enqueueTransactionalWhatsApp(params)).reason, 'DUPLICATE_EVENT')
+  assert.equal((await enqueueTransactionalWhatsApp({ ...params, eventId: 'opted-out', consentRecord: { ...patient, whatsappConsentPreferences: { documents: false } } })).enqueued, false)
 })

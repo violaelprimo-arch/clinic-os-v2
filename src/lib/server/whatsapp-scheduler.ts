@@ -51,6 +51,8 @@ export interface ClinicWhatsAppSettings {
   sendCancellationNotification?: boolean
   sendPrescription?: boolean
   sendInvoice?: boolean
+  sendPaymentConfirmation?: boolean
+  sendLabResult?: boolean
   monthlyLimit?: number
   reminders: ClinicWhatsAppReminderRule[]
 }
@@ -86,6 +88,8 @@ export type WhatsAppJobType =
   | 'appointment_cancelled'
   | 'prescription_ready'
   | 'invoice_ready'
+  | 'payment_confirmed'
+  | 'lab_result_ready'
 
 export type WhatsAppJobStatus =
   | 'queued'
@@ -124,6 +128,10 @@ export interface WhatsAppJob {
   appointmentDate: string
   appointmentTime: string
   hasFixedTime?: boolean
+  paymentAmount?: string
+  paymentMethod?: string
+  queueNumber?: string
+  labOrderId?: string
   documentId?: string
   documentRootKey?: string
   documentType?: 'prescription' | 'invoice'
@@ -357,6 +365,8 @@ export const DEFAULT_WHATSAPP_SETTINGS: any = {
   sendCancellationNotification: true,
   sendPrescription: true,
   sendInvoice: true,
+  sendPaymentConfirmation: true,
+  sendLabResult: true,
   monthlyLimit: 500,
   reminders: [
     { id: 'rem-1', value: 24, unit: 'hour' as const },
@@ -533,6 +543,9 @@ export function parseAppointmentCairoTime(dateStr: string, time24: string): numb
 
 export function jobTypeToSubFeature(jobType: WhatsAppJobType): WhatsAppSubFeatureKey {
   switch (jobType) {
+    case 'payment_confirmed':
+    case 'lab_result_ready':
+      return jobType
     case 'booking_confirmation':
       return 'booking_confirmation'
     case 'appointment_reminder':
@@ -571,12 +584,12 @@ export function hasWhatsAppConsent(record: any, jobType: WhatsAppJobType): boole
   if (prefs && typeof prefs === 'object') {
     if (jobType === 'appointment_reminder' && prefs.reminders === false) return false
     if (
-      (jobType === 'booking_confirmation' || jobType === 'appointment_rescheduled' || jobType === 'appointment_cancelled') &&
+      (jobType === 'payment_confirmed' || jobType === 'booking_confirmation' || jobType === 'appointment_rescheduled' || jobType === 'appointment_cancelled') &&
       prefs.booking === false
     ) {
       return false
     }
-    if ((jobType === 'prescription_ready' || jobType === 'invoice_ready') && prefs.documents === false) {
+    if ((jobType === 'lab_result_ready' || jobType === 'prescription_ready' || jobType === 'invoice_ready') && prefs.documents === false) {
       return false
     }
   }
@@ -619,11 +632,13 @@ export async function getClinicWhatsAppConfig(
       sendCancelledNotification: Boolean(s.sendCancelledNotification ?? DEFAULT_WHATSAPP_SETTINGS.sendCancelledNotification),
       sendPrescription: Boolean(s.sendPrescription ?? DEFAULT_WHATSAPP_SETTINGS.sendPrescription),
       sendInvoice: Boolean(s.sendInvoice ?? DEFAULT_WHATSAPP_SETTINGS.sendInvoice),
+      sendPaymentConfirmation: s.sendPaymentConfirmation !== false,
+      sendLabResult: s.sendLabResult !== false,
       monthlyLimit: Number(s.monthlyLimit ?? DEFAULT_WHATSAPP_SETTINGS.monthlyLimit),
       reminders:
         Array.isArray(s.reminders) && s.reminders.length > 0
-          ? (s.reminders.filter((r) => Array.isArray(r) && r.length === 2) as ClinicWhatsAppReminderRule[])
-          : DEFAULT_WHATSAPP_SETTINGS.reminders,
+          ? (s.reminders.map((r: any) => Array.isArray(r) ? r : [r?.value, r?.unit]).filter((r) => Number.isFinite(Number(r[0])) && Number(r[0]) > 0 && ['hour', 'day'].includes(r[1])).map((r) => [Number(r[0]), r[1]]) as ClinicWhatsAppReminderRule[])
+          : [[24, 'hour'], [2, 'hour']],
     },
     templates: doc?.templates && typeof doc.templates === 'object' ? doc.templates : undefined,
     templateAudit: doc?.templateAudit && typeof doc.templateAudit === 'object' ? doc.templateAudit : undefined,
@@ -688,6 +703,10 @@ function buildRenderContextFromJob(job: WhatsAppJob, extraCtx?: Partial<WhatsApp
     doctorName: extraCtx?.doctorName ?? job.doctorName,
     branchName: extraCtx?.branchName ?? job.branchName,
     link: extraCtx?.link ?? job.documentUrl,
+    queueNumber: extraCtx?.queueNumber ?? job.queueNumber,
+    appointmentId: job.appointmentId,
+    paymentAmount: job.paymentAmount,
+    paymentMethod: job.paymentMethod,
   }
 }
 
@@ -710,6 +729,9 @@ export function buildWpSenderMessage(
     return rendered
   }
   switch (job.jobType) {
+    case 'payment_confirmed':
+    case 'lab_result_ready':
+      return renderClinicMessage(messageDefaults[job.jobType], ctx)
     case 'booking_confirmation':
       return `أهلًا ${job.patientName}، تم تأكيد حجزك في ${job.clinicName} ليوم ${when}.`
     case 'appointment_reminder':
@@ -869,6 +891,21 @@ export async function executeWhatsAppJob(
       }
     }
 
+    if (job.jobType === 'payment_confirmed' && (!apptDoc || ![apptDoc.clinicId, apptDoc.clinic_id].includes(job.clinicId) || apptDoc.paymentStatus !== 'paid')) {
+      await store.writeDoc(jobPath, { status: 'cancelled', cancelledReason: 'PAYMENT_NOT_CONFIRMED', ...releaseLockFields }, true)
+      return { outcome: 'cancelled', status: 'cancelled', reason: 'PAYMENT_NOT_CONFIRMED' }
+    }
+    if (job.jobType === 'lab_result_ready') {
+      const order = job.labOrderId ? await store.readDoc(`clinic_lab_orders/${job.labOrderId}`) : null
+      const patient = order?.patientId ? await store.readDoc(`clinic_patients/${order.patientId}`) : null
+      const consent = apptDoc || patient
+      if (!order || order.clinicId !== job.clinicId || !['approved', 'delivered'].includes(order.status) ||
+          !consent || ![consent.clinicId, consent.clinic_id].includes(job.clinicId) || !hasWhatsAppConsent(consent, job.jobType) || formatToE164(String(consent.phone || consent.patientPhone || '')) !== formatToE164(job.patientPhone)) {
+        await store.writeDoc(jobPath, { status: 'cancelled', cancelledReason: 'LAB_RESULT_OR_CONSENT_INVALID', ...releaseLockFields }, true)
+        return { outcome: 'cancelled', status: 'cancelled', reason: 'LAB_RESULT_OR_CONSENT_INVALID' }
+      }
+    }
+
     // 3. Verify live Owner Policy & Clinic Config
     const { config: configResolved, policy } = await (async () => {
       const res = await resolveClinicAndPolicy(job.clinicId, options?.clinicDoc, configOverride, store)
@@ -950,7 +987,7 @@ export async function executeWhatsAppJob(
             status: finalStatus,
             provider: 'wp_sender',
             providerStatus: finalProviderStatus,
-            providerMessageId: wpRes.messageId || `wp_${Date.now()}`,
+            providerMessageId: wpRes.messageId,
             senderNumber: wpRes.senderNumber || wpConfig?.senderNumber,
             sessionId: wpRes.sessionId || wpConfig?.sessionId,
             sentAt: nowIso,
@@ -1053,7 +1090,7 @@ export async function executeWhatsAppJob(
     }
 
     // Legacy YCloud fallback (only when YCLOUD_API_KEY is explicitly configured; never simulate!)
-    if (process.env.YCLOUD_API_KEY && configResolved?.phoneNumberId && configResolved?.connected) {
+    if (!['payment_confirmed', 'lab_result_ready'].includes(job.jobType) && process.env.YCLOUD_API_KEY && configResolved?.phoneNumberId && configResolved?.connected) {
       const recipientPhone = formatToE164(job.patientPhone)
       if (!recipientPhone) {
         await store.writeDoc(jobPath, { status: 'failed', errorClass: 'permanent', lastError: 'INVALID_PHONE_NUMBER', ...releaseLockFields }, true)
@@ -1237,7 +1274,7 @@ export async function scheduleAppointmentNotifications(params: ScheduleNotificat
     // 2. Reminders
     const remPolicy = policy.features.appointment_reminder
     if (remPolicy.autoSend && hasWhatsAppConsent(consentCtx, 'appointment_reminder') && apptTimestamp) {
-      const rules = waConfig?.settings.reminders || DEFAULT_WHATSAPP_SETTINGS.reminders
+      const rules = waConfig?.settings.reminders || [[24, 'hour'], [2, 'hour']] as ClinicWhatsAppReminderRule[]
       for (const [amount, unit] of rules) {
         const offsetMs = unit === 'day' ? amount * 24 * 3_600_000 : amount * 3_600_000
         const targetMs = apptTimestamp - offsetMs
@@ -1280,6 +1317,39 @@ export async function scheduleAppointmentNotifications(params: ScheduleNotificat
     console.error('[WhatsApp Scheduler] Failed to schedule appointment notifications:', err)
     return { scheduled: 0, error: err instanceof Error ? err.message : 'UNKNOWN' }
   }
+}
+
+/** Trusted event enqueue; callers supply only persisted, clinic-scoped records. */
+export async function enqueueTransactionalWhatsApp(params: {
+  clinicId: string; clinicSlug: string; clinicName: string; eventId: string;
+  jobType: 'payment_confirmed' | 'lab_result_ready'; appointmentId?: string;
+  patientName: string; patientPhone: string; consentRecord: any;
+  paymentAmount?: string; paymentMethod?: string; labOrderId?: string;
+  store?: WhatsAppQueueStore; fetchImpl?: typeof fetch; clinicDoc?: any;
+}) {
+  const store = params.store || activeStore
+  const { policy, waConfig } = await resolveClinicAndPolicy(params.clinicId, params.clinicDoc, undefined, store)
+  const feat = policy.features[params.jobType]
+  if (!policy.sectionVisible || !policy.serviceEnabled || !feat.visible || !feat.enabled || !feat.autoSend ||
+      !params.patientPhone || !params.patientName || !hasWhatsAppConsent(params.consentRecord, params.jobType)) {
+    return { enqueued: false, reason: 'POLICY_OR_CONSENT_BLOCKED' }
+  }
+  const id = `${params.jobType}_${sanitizeIdPart(params.clinicId)}_${sanitizeIdPart(params.eventId)}`
+  const now = new Date().toISOString()
+  const job: WhatsAppJob = {
+    id, clinicId: params.clinicId, clinicSlug: params.clinicSlug, clinicName: params.clinicName,
+    appointmentId: params.appointmentId || '', patientName: params.patientName, patientPhone: params.patientPhone,
+    jobType: params.jobType, scheduledAt: now, originalScheduledAt: now,
+    expiresAt: new Date(Date.now() + 24 * 3600000).toISOString(), status: 'queued',
+    appointmentDate: now.slice(0, 10), appointmentTime: '', attempts: 0,
+    createdAt: now, updatedAt: now, idempotencyKey: id,
+    ...(params.paymentAmount !== undefined ? { paymentAmount: params.paymentAmount } : {}),
+    ...(params.paymentMethod ? { paymentMethod: params.paymentMethod } : {}),
+    ...(params.labOrderId ? { labOrderId: params.labOrderId } : {}),
+  }
+  if (!await store.createUniqueDoc('whatsapp_jobs', job, id)) return { enqueued: false, reason: 'DUPLICATE_EVENT' }
+  const result = await executeWhatsAppJob(id, waConfig, { store, fetchImpl: params.fetchImpl, clinicDoc: params.clinicDoc })
+  return { enqueued: true, ...result }
 }
 
 export interface AppointmentRescheduledParams {
@@ -1387,7 +1457,7 @@ export async function handleAppointmentRescheduled(
 
     const remPolicy = policy.features.appointment_reminder
     if (remPolicy.autoSend && hasWhatsAppConsent(consentCtx, 'appointment_reminder') && apptTimestamp && patientPhone) {
-      const rules = waConfig?.settings.reminders || DEFAULT_WHATSAPP_SETTINGS.reminders
+      const rules = waConfig?.settings.reminders || [[24, 'hour'], [2, 'hour']] as ClinicWhatsAppReminderRule[]
       for (const [amount, unit] of rules) {
         const offsetMs = unit === 'day' ? amount * 24 * 3_600_000 : amount * 3_600_000
         const targetMs = apptTimestamp - offsetMs

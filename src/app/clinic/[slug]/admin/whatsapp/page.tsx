@@ -54,6 +54,8 @@ type SettingsState = {
   sendCancelledNotification: boolean
   sendPrescription: boolean
   sendInvoice: boolean
+  sendPaymentConfirmation: boolean
+  sendLabResult: boolean
 }
 
 const TEMPLATE_ICONS: Record<WhatsAppTemplateKey, any> = {
@@ -61,6 +63,8 @@ const TEMPLATE_ICONS: Record<WhatsAppTemplateKey, any> = {
   appointment_reminder: BellRing,
   appointment_rescheduled: CalendarClock,
   appointment_cancelled: CalendarX2,
+  payment_confirmed: Receipt,
+  lab_result_ready: FileText,
   queue_alert: BellRing,
   prescription: FileText,
   invoice: Receipt,
@@ -94,8 +98,10 @@ export default function ClinicWhatsAppSettingsPage({
     sendAppointmentReminder: true,
     sendRescheduledNotification: true,
     sendCancelledNotification: true,
-    sendPrescription: false,
-    sendInvoice: false,
+    sendPrescription: true,
+    sendInvoice: true,
+    sendPaymentConfirmation: true,
+    sendLabResult: true,
   })
   const [policy, setPolicy] = useState<EffectiveWhatsAppPolicy | null>(null)
   const [mode, setMode] = useState<string>('off')
@@ -185,6 +191,21 @@ export default function ClinicWhatsAppSettingsPage({
     return () => clearInterval(timer)
   }, [qrUrl, sessionStatus, slug])
 
+  useEffect(() => {
+    const refresh = async () => {
+      if (document.visibilityState !== 'visible') return
+      try {
+        const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/whatsapp?history=1`, { cache: 'no-store', credentials: 'same-origin' })
+        if (!res.ok) return
+        const data = await res.json()
+        if (Array.isArray(data.recentJobs)) setRecentJobs(data.recentJobs)
+        if (data.deliverySummary) setDeliverySummary(data.deliverySummary)
+      } catch {}
+    }
+    const timer = setInterval(refresh, 30000)
+    return () => clearInterval(timer)
+  }, [slug])
+
   const visibleTemplateKeys = useMemo(() => {
     if (!policy) return PRIMARY_TEMPLATE_KEYS
     return PRIMARY_TEMPLATE_KEYS.filter((k) => {
@@ -216,6 +237,8 @@ export default function ClinicWhatsAppSettingsPage({
 
   const getSettingChecked = (key: WhatsAppTemplateKey): boolean => {
     switch (key) {
+      case 'payment_confirmed': return settings.sendPaymentConfirmation
+      case 'lab_result_ready': return settings.sendLabResult
       case 'booking_confirmation':
         return settings.sendBookingConfirmation
       case 'appointment_reminder':
@@ -238,6 +261,8 @@ export default function ClinicWhatsAppSettingsPage({
   const setSettingChecked = (key: WhatsAppTemplateKey, checked: boolean) => {
     setSettings((prev) => {
       switch (key) {
+        case 'payment_confirmed': return { ...prev, sendPaymentConfirmation: checked }
+        case 'lab_result_ready': return { ...prev, sendLabResult: checked }
         case 'booking_confirmation':
           return { ...prev, sendBookingConfirmation: checked }
         case 'appointment_reminder':
@@ -588,9 +613,9 @@ export default function ClinicWhatsAppSettingsPage({
             </span>
           </div>
           <div className="rounded-xl bg-muted/40 border border-border px-3 py-2">
-            <span className="text-[11px] text-muted-foreground block">مُرسلة للمزود</span>
+            <span className="text-[11px] text-muted-foreground block">مقبولة / مرسلة للمزود</span>
             <span className="text-base font-black font-mono text-emerald-600 dark:text-emerald-400">
-              {deliverySummary.sent || 0}
+              {(deliverySummary.accepted_by_provider || 0) + (deliverySummary.sent || 0)}
             </span>
           </div>
           <div className="rounded-xl bg-muted/40 border border-border px-3 py-2">
@@ -1034,6 +1059,8 @@ export default function ClinicWhatsAppSettingsPage({
                         ? 'إلغاء موعد'
                         : j.jobType === 'prescription_ready'
                         ? 'روشتة'
+                        : j.jobType === 'payment_confirmed' ? 'تأكيد الدفع'
+                        : j.jobType === 'lab_result_ready' ? 'جاهزية النتائج'
                         : 'فاتورة'}
                     </td>
                     <td className="py-2.5 px-2">

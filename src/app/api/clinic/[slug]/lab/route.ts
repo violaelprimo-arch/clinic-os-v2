@@ -28,11 +28,28 @@ import {
   transitionLabOrderServer,
   type LabQueueAction,
 } from '@/lib/server/erp-store'
+import { enqueueTransactionalWhatsApp } from '@/lib/server/whatsapp-scheduler'
+import { scheduleBackgroundTask } from '@/lib/server/background-task'
 import { upsertLabOrderInRoom } from '@/lib/server/queue-room-client'
 
 export const dynamic = 'force-dynamic'
 
 const noStore = { 'Cache-Control': 'no-store' }
+
+function notifyApprovedLabResult(order: LabOrder, orderId: string, clinicId: string, slug: string, clinic: any) {
+  scheduleBackgroundTask(async () => {
+    const consent = order.appointmentId
+      ? await readDocument(`appointments/${order.appointmentId}`)
+      : await readDocument(`clinic_patients/${order.patientId}`)
+    if (!consent || ![consent.clinicId, consent.clinic_id].includes(clinicId)) return
+    await enqueueTransactionalWhatsApp({
+      clinicId, clinicSlug: slug, clinicName: String(clinic?.clinicName || clinic?.name || 'العيادة'),
+      eventId: orderId, jobType: 'lab_result_ready', appointmentId: order.appointmentId,
+      patientName: order.patientName, patientPhone: String(consent.phone || consent.patientPhone || ''),
+      consentRecord: consent, labOrderId: orderId, clinicDoc: clinic,
+    })
+  }, 'lab-result-whatsapp')
+}
 
 async function resolveLabActor(req: NextRequest, slug: string) {
   const staff = await getCurrentClinicStaff(req, slug)
@@ -366,6 +383,11 @@ export async function POST(
         clinic: staff.clinic,
         notifyChanged: true,
       }).catch(() => null)
+      if (body.toStatus === 'approved' && res.order.resultId &&
+          res.order.transitionHistory?.at(-1)?.fromStatus !== 'approved' &&
+          res.order.transitionHistory?.at(-1)?.fromStatus !== 'delivered') {
+        notifyApprovedLabResult(res.order, String(body.orderId), staff.clinicId, slug, staff.clinic)
+      }
       return NextResponse.json({ success: true, order: res.order }, { headers: noStore })
     }
 
@@ -468,6 +490,9 @@ export async function POST(
         clinic: staff.clinic,
         notifyChanged: true,
       }).catch(() => null)
+      if (approve && order.status !== 'approved' && order.status !== 'delivered') {
+        notifyApprovedLabResult(order, orderId, staff.clinicId, slug, staff.clinic)
+      }
       return NextResponse.json({ success: true, resultId }, { headers: noStore })
     }
 

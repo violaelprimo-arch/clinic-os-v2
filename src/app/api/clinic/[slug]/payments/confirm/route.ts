@@ -4,6 +4,7 @@ import { sameOriginMutation } from '@/lib/server/push-access'
 import { readDocument, writeDocument } from '@/lib/server/firebase-rest'
 import { createServerNotification } from '@/lib/server/clinic-notifications'
 import { dispatchPatientPushNotification } from '@/lib/pushDispatcher'
+import { enqueueTransactionalWhatsApp } from '@/lib/server/whatsapp-scheduler'
 import { scheduleBackgroundTask } from '@/lib/server/background-task'
 import { upsertAppointmentInRoom } from '@/lib/server/queue-room-client'
 
@@ -91,6 +92,13 @@ export async function POST(
       scheduleBackgroundTask(
         () =>
           Promise.allSettled([
+            ...(apptData.paymentStatus !== 'paid' ? [enqueueTransactionalWhatsApp({
+              clinicId: staff.clinicId, clinicSlug: slug, clinicName, eventId: appointmentId,
+              jobType: 'payment_confirmed', appointmentId, patientName: String(apptData.patientName || ''),
+              patientPhone, consentRecord: updatedAppointment, clinicDoc: staff.clinic,
+              paymentAmount: String(updatedAppointment.collectedAmount ?? updatedAppointment.servicePrice ?? ''),
+              paymentMethod: ({ cash: 'نقدي', instapay: 'إنستا باي', wallet: 'محفظة إلكترونية', card: 'بطاقة' } as Record<string, string>)[String(updatedAppointment.paymentMethod || 'cash')] || String(updatedAppointment.paymentMethod || 'نقدي'),
+            })] : []),
             createServerNotification({
               clinicId: staff.clinicId,
               branchId: apptBranch,

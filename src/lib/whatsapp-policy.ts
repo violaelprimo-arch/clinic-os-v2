@@ -5,6 +5,8 @@ export type WhatsAppSubFeatureKey =
   | 'appointment_reminder'
   | 'appointment_rescheduled'
   | 'appointment_cancelled'
+  | 'payment_confirmed'
+  | 'lab_result_ready'
   | 'queue_alert'
   | 'prescription_ready'
   | 'invoice_ready'
@@ -17,7 +19,8 @@ export const PRIMARY_WHATSAPP_SUB_FEATURES = [
   'appointment_reminder',
   'appointment_rescheduled',
   'appointment_cancelled',
-  'queue_alert',
+  'payment_confirmed',
+  'lab_result_ready',
   'prescription_ready',
   'invoice_ready',
 ] as const
@@ -27,6 +30,8 @@ export const ALL_WHATSAPP_SUB_FEATURES: WhatsAppSubFeatureKey[] = [
   'appointment_reminder',
   'appointment_rescheduled',
   'appointment_cancelled',
+  'payment_confirmed',
+  'lab_result_ready',
   'queue_alert',
   'prescription_ready',
   'invoice_ready',
@@ -95,13 +100,15 @@ export const DEFAULT_PLATFORM_WHATSAPP_DEFAULTS: PlatformWhatsAppDefaults = {
     appointment_reminder: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
     appointment_rescheduled: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
     appointment_cancelled: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
-    queue_alert: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
-    prescription_ready: { visible: true, enabled: true, mode: 'manual', editPermission: 'read_only' },
-    invoice_ready: { visible: true, enabled: true, mode: 'manual', editPermission: 'read_only' },
+    payment_confirmed: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
+    lab_result_ready: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
+    queue_alert: { visible: false, enabled: false, mode: 'disabled', editPermission: 'read_only' },
+    prescription_ready: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
+    invoice_ready: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
     // Backwards-compatible aliases
     reschedule_cancel: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
-    prescription: { visible: true, enabled: true, mode: 'manual', editPermission: 'read_only' },
-    invoice: { visible: true, enabled: true, mode: 'manual', editPermission: 'read_only' },
+    prescription: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
+    invoice: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
   },
 }
 
@@ -138,6 +145,8 @@ export interface ClinicWhatsAppSettingsLike {
   sendCancelledNotification?: boolean
   sendPrescription?: boolean
   sendInvoice?: boolean
+  sendPaymentConfirmation?: boolean
+  sendLabResult?: boolean
   reminders?: any[]
 }
 
@@ -181,7 +190,7 @@ export function normalizePlatformWhatsAppDefaults(raw: unknown): PlatformWhatsAp
   for (const key of ALL_WHATSAPP_SUB_FEATURES) {
     const def = base.features[key]
     const ov = input.features?.[key]
-    const visible = ov?.visible !== undefined ? Boolean(ov.visible) : def.visible
+    const visible = key === 'queue_alert' ? false : ov?.visible !== undefined ? Boolean(ov.visible) : def.visible
     const enabled = visible && (ov?.enabled !== undefined ? Boolean(ov.enabled) : def.enabled)
     const mode = enabled ? asMode(ov?.mode, def.mode) : 'disabled'
     const editPermission = asEditPermission(ov?.editPermission, def.editPermission || 'read_only')
@@ -352,7 +361,11 @@ export function resolveEffectiveWhatsAppPolicy(params: {
     // Apply clinic doctor preferences inside owner-permitted bounds (cannot elevate above ownerMode)
     let effectiveMode: WhatsAppSubFeatureMode = ownerMode
     if (ownerMode !== 'disabled' && settings) {
-      if (key === 'booking_confirmation' && settings.sendBookingConfirmation === false) {
+      if (key === 'payment_confirmed' && settings.sendPaymentConfirmation === false) {
+        effectiveMode = 'disabled'
+      } else if (key === 'lab_result_ready' && settings.sendLabResult === false) {
+        effectiveMode = 'disabled'
+      } else if (key === 'booking_confirmation' && settings.sendBookingConfirmation === false) {
         effectiveMode = 'disabled'
       } else if (key === 'appointment_reminder' && settings.sendAppointmentReminder === false) {
         effectiveMode = 'disabled'
@@ -438,6 +451,8 @@ export const WHATSAPP_SUB_FEATURE_LABELS: Record<WhatsAppSubFeatureKey, { titleA
     titleAr: 'إلغاء الحجز',
     descAr: 'إشعار المريض فور إلغاء الحجز وإلغاء أي تذكيرات سابقة مرتبطة به.',
   },
+  payment_confirmed: { titleAr: 'تأكيد الدفع', descAr: 'إشعار بعد تأكيد استلام الدفع.' },
+  lab_result_ready: { titleAr: 'جاهزية نتائج المعمل والأشعة', descAr: 'إشعار بعد اعتماد النتيجة.' },
   queue_alert: {
     titleAr: 'اقتراب الدور في الطابور',
     descAr: 'تنبيه المريض باقتراب دوره للدخول إلى غرفة الكشف.',

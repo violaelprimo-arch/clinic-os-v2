@@ -26,7 +26,7 @@ import {
   type WhatsAppTemplateAuditEntry,
 } from '@/lib/clinic-message-templates'
 import { resolveEffectiveWhatsAppPolicy } from '@/lib/whatsapp-policy'
-import { queryDocumentsByField } from '@/lib/server/firebase-rest'
+import { queryDocumentsByField, queryAllDocumentsByField } from '@/lib/server/firebase-rest'
 
 export const dynamic = 'force-dynamic'
 
@@ -160,7 +160,7 @@ export async function GET(
   }
 
   // Recent delivery status summary (scoped strictly to this clinicId)
-  const clinicJobs = await queryDocumentsByField('whatsapp_jobs', 'clinicId', staff.clinicId, 40).catch(() => [])
+  const clinicJobs = await queryDocumentsByField('whatsapp_jobs', 'clinicId', staff.clinicId, 40, { field: 'updatedAt', direction: 'DESCENDING' }).catch(() => queryAllDocumentsByField('whatsapp_jobs', 'clinicId', staff.clinicId))
   const sortedJobs = clinicJobs
     .sort((a: any, b: any) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')))
     .slice(0, 15)
@@ -203,6 +203,10 @@ export async function GET(
     else if (j.status === 'sent') counts.sent++
     else if (j.status === 'delivered' || j.status === 'read') counts.delivered++
     else if (j.status === 'failed' || j.status === 'uncertain') counts.failed++
+  }
+
+  if (req.nextUrl.searchParams.get('history') === '1') {
+    return NextResponse.json({ recentJobs: sortedJobs, deliverySummary: counts }, { headers: noStore })
   }
 
   let resolvedSessionStatus: string = 'disconnected'
@@ -280,8 +284,10 @@ export async function GET(
         sendAppointmentReminder: doc?.settings.sendAppointmentReminder ?? true,
         sendRescheduledNotification: doc?.settings.sendRescheduledNotification ?? true,
         sendCancelledNotification: doc?.settings.sendCancelledNotification ?? true,
-        sendPrescription: Boolean(doc?.settings.sendPrescription),
-        sendInvoice: Boolean(doc?.settings.sendInvoice),
+        sendPrescription: doc?.settings.sendPrescription !== false,
+        sendInvoice: doc?.settings.sendInvoice !== false,
+        sendPaymentConfirmation: doc?.settings.sendPaymentConfirmation !== false,
+        sendLabResult: doc?.settings.sendLabResult !== false,
         reminders: doc?.settings.reminders || DEFAULT_WHATSAPP_SETTINGS.reminders,
       },
       policy: verifiedPolicy,
@@ -540,6 +546,8 @@ export async function POST(
   const prevSettings = existingDoc?.settings || DEFAULT_WHATSAPP_SETTINGS
   const nextSettings = {
     ...prevSettings,
+    sendPaymentConfirmation: policy.features.payment_confirmed.lockedByOwner ? prevSettings.sendPaymentConfirmation : typeof body.sendPaymentConfirmation === 'boolean' ? body.sendPaymentConfirmation : prevSettings.sendPaymentConfirmation,
+    sendLabResult: policy.features.lab_result_ready.lockedByOwner ? prevSettings.sendLabResult : typeof body.sendLabResult === 'boolean' ? body.sendLabResult : prevSettings.sendLabResult,
     sendBookingConfirmation: policy.features.booking_confirmation.lockedByOwner
       ? prevSettings.sendBookingConfirmation
       : typeof body.sendBookingConfirmation === 'boolean'

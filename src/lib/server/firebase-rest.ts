@@ -637,6 +637,7 @@ export async function queryDocumentsByField(
   field: string,
   value: string,
   maxResults = 50,
+  order?: { field: string; direction: 'ASCENDING' | 'DESCENDING' },
 ) {
   if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(field) ||
       !/^[A-Za-z_][A-Za-z0-9_]*$/.test(collection) ||
@@ -655,6 +656,7 @@ export async function queryDocumentsByField(
             value: encode(value),
           },
         },
+        ...(order ? { orderBy: [{ field: { fieldPath: order.field }, direction: order.direction }] } : {}),
         limit: Math.max(1, Math.min(1000, maxResults)),
       },
     }),
