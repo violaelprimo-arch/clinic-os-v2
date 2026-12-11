@@ -56,7 +56,7 @@ export function BookingForm({
   defaultAge?: string
   preselectedServiceId?: string | null
 }) {
-  const { dir, t, isRtl } = useLanguage()
+  const { dir, t, isRtl, tDynamic } = useLanguage()
   const [step, setStep] = useState<1 | 2 | 3>(1)
   const [name, setName] = useState(defaultName)
   const [phone, setPhone] = useState(defaultPhone)
@@ -118,7 +118,7 @@ export function BookingForm({
   // Geolocate nearest branch
   const handleFindNearestBranch = () => {
     if (!navigator.geolocation) {
-      toast.error('خدمة تحديد الموقع الجغرافي غير مدعومة في متصفحك')
+      toast.error(isRtl ? 'خدمة تحديد الموقع الجغرافي غير مدعومة في متصفحك' : 'Geolocation is not supported by your browser')
       return
     }
 
@@ -146,16 +146,16 @@ export function BookingForm({
         const sorted = [...branches].sort((a, b) => (distMap[a.id] || 999) - (distMap[b.id] || 999))
         if (sorted.length > 0 && distMap[sorted[0].id] < 999) {
           setSelectedBranchId(sorted[0].id)
-          toast.success(`تم العثور على أقرب فرع لك: ${sorted[0].name} (يبعد حوالي ${distMap[sorted[0].id]} كم تقريباً)`)
+          toast.success(isRtl ? `تم العثور على أقرب فرع لك: ${sorted[0].name} (يبعد حوالي ${distMap[sorted[0].id]} كم تقريباً)` : `Nearest branch found: ${tDynamic(sorted[0].name)} (about ${distMap[sorted[0].id]} km away)`)
         } else {
-          toast.info('تم تحديد موقعك، يمكنك اختيار الفرع الأنسب لك بالأسفل')
+          toast.info(isRtl ? 'تم تحديد موقعك، يمكنك اختيار الفرع الأنسب لك بالأسفل' : 'Location found. Choose the most convenient branch below.')
         }
         setIsLocating(false)
       },
       (err) => {
         setIsLocating(false)
-        setLocationError('تم رفض إذن تحديد الموقع. يمكنك اختيار الفرع والمنطقة يدوياً.')
-        toast.info('يمكنك اختيار الفرع والمنطقة يدوياً من القائمة')
+        setLocationError(isRtl ? 'تم رفض إذن تحديد الموقع. يمكنك اختيار الفرع والمنطقة يدوياً.' : 'Location permission denied. You can choose the branch and area manually.')
+        toast.info(isRtl ? 'يمكنك اختيار الفرع والمنطقة يدوياً من القائمة' : 'You can choose the branch and area manually from the list')
       },
       { timeout: 10000, enableHighAccuracy: false }
     )
@@ -491,7 +491,7 @@ export function BookingForm({
       })
       const bookingResult = await bookingResponse.json().catch(() => ({}))
       if (!bookingResponse.ok || !bookingResult.success) {
-        throw new Error(bookingResult.error || 'تعذر تسجيل الحجز، حاول مرة أخرى.')
+        throw new Error(bookingResult.error || (isRtl ? 'تعذر تسجيل الحجز، حاول مرة أخرى.' : 'Could not register the booking. Please try again.'))
       }
       const newApptId = String(bookingResult.appointmentId || bookingResult.id)
       const allocatedQueueNumber = Number(bookingResult.queueNumber) || 1
@@ -1007,7 +1007,7 @@ export function BookingForm({
                     </div>
                     <div>
                       <div className="flex items-center gap-2">
-                        <h4 className="font-black text-sm text-foreground">{service.name}</h4>
+                        <h4 className="font-black text-sm text-foreground">{tDynamic(service.name)}</h4>
                         {service.name.includes('مستعجل') && (
                           <Badge className="bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/20 text-[10px] font-bold">
                             {t('urgent_priority_badge', 'أولوية في الدور')}
@@ -1015,7 +1015,7 @@ export function BookingForm({
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        {service.description || service.desc || 'كشف طبي شامل'} • {service.duration || 'حوالي 15 دقيقة'}
+                        {tDynamic(service.description || service.desc) || (isRtl ? 'كشف طبي شامل' : 'Comprehensive medical visit')} • {tDynamic(service.duration) || (isRtl ? 'حوالي 15 دقيقة' : 'About 15 minutes')}
                       </p>
                     </div>
                   </div>
@@ -1204,7 +1204,7 @@ export function BookingForm({
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-muted-foreground font-bold">{t('instapay_handle_label', 'عنوان / رقم InstaPay:')}</span>
                   <span className="font-mono font-black text-sm text-foreground select-all bg-secondary px-2.5 py-1 rounded-lg border border-border" dir="ltr">
-                    {clinic.instapayHandle || selectedBranch?.phone || clinic.doctorPhone || 'يرجى التواصل مع الفرع'}
+                    {clinic.instapayHandle || selectedBranch?.phone || clinic.doctorPhone || (isRtl ? 'يرجى التواصل مع الفرع' : 'Please contact the branch')}
                   </span>
                 </div>
                 <div className="flex justify-between items-center text-xs pt-1.5 border-t border-border">
@@ -1271,7 +1271,7 @@ export function BookingForm({
                 <div className="flex justify-between items-center text-xs">
                   <span className="text-muted-foreground font-bold">{t('wallet_number_label', 'رقم محفظة الفرع / العيادة:')}</span>
                   <span className="font-mono font-black text-sm text-foreground select-all bg-secondary px-2.5 py-1 rounded-lg border border-border" dir="ltr">
-                    {clinic.walletNumber || selectedBranch?.phone || clinic.doctorPhone || 'يرجى التواصل مع الفرع'}
+                    {clinic.walletNumber || selectedBranch?.phone || clinic.doctorPhone || (isRtl ? 'يرجى التواصل مع الفرع' : 'Please contact the branch')}
                   </span>
                 </div>
                 <div className="flex justify-between items-center text-xs pt-1.5 border-t border-border">

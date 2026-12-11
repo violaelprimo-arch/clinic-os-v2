@@ -41,7 +41,7 @@ export function DiagnosisTrendsCard({
           </div>
           <div>
             <h3 className="font-black text-sm text-foreground flex items-center gap-2">
-              <span>«أكثر التشخيصات تسجيلًا في العيادة»</span>
+              <span>{isRtl ? '«أكثر التشخيصات تسجيلًا في العيادة»' : '“Most recorded diagnoses at the clinic”'}</span>
             </h3>
             <p className="text-[11px] text-muted-foreground mt-0.5">
               {language === 'en'

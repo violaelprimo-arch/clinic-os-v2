@@ -10,6 +10,8 @@ import { Eye, EyeOff, Loader2, ArrowRight } from 'lucide-react'
 import { PasswordInput } from '@/components/ui/password-input'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
 import { PhoneInputWithCountry } from '@/components/ui/PhoneInputWithCountry'
+import { useLanguage } from '@/context/LanguageContext'
+import { LanguageToggle } from '@/components/common/LanguageToggle'
 import {
   CountryInfo,
   DEFAULT_COUNTRY,
@@ -21,6 +23,8 @@ export default function PatientLoginPage() {
   const router = useRouter()
   const params = useParams()
   const slug = (params?.slug as string) || 'zizo'
+  const { isRtl, dir } = useLanguage()
+  const countryLabel = (c: CountryInfo) => (isRtl ? c.nameAr : c.nameEn || c.nameAr)
   const [mode, setMode] = useState<'login' | 'register'>('login')
   const [name, setName] = useState('')
   const [age, setAge] = useState('')
@@ -44,7 +48,7 @@ export default function PatientLoginPage() {
       })
       const clinicResponse = await clinicRes.json().catch(() => ({}))
       if (!clinicRes.ok || !clinicResponse.clinic?.id) {
-        toast.error('العيادة غير موجودة أو غير متاحة حالياً')
+        toast.error((isRtl ? 'العيادة غير موجودة أو غير متاحة حالياً' : 'The clinic was not found or is currently unavailable'))
         setLoading(false)
         return
       }
@@ -54,8 +58,8 @@ export default function PatientLoginPage() {
       const isValidPhone = validatePhoneNumber(cleanPhone, selectedCountry)
       if (!isValidPhone) {
         setPhoneError(true)
-        setPhoneErrorMsg(`يرجى إدخال رقم هاتف محمول صحيح لـ ${selectedCountry.nameAr} (${selectedCountry.placeholder})`)
-        toast.error(`يرجى إدخال رقم هاتف محمول صحيح لـ ${selectedCountry.nameAr}`)
+        setPhoneErrorMsg(isRtl ? `يرجى إدخال رقم هاتف محمول صحيح لـ ${selectedCountry.nameAr} (${selectedCountry.placeholder})` : `Please enter a valid mobile number for ${countryLabel(selectedCountry)} (${selectedCountry.placeholder})`)
+        toast.error(isRtl ? `يرجى إدخال رقم هاتف محمول صحيح لـ ${selectedCountry.nameAr}` : `Please enter a valid mobile number for ${countryLabel(selectedCountry)}`)
         setLoading(false)
         return
       }
@@ -66,26 +70,26 @@ export default function PatientLoginPage() {
 
       if (mode === 'register') {
         if (!name.trim() || name.trim().length < 3) {
-          toast.error('يرجى إدخال اسم المريض ثلاثي على الأقل')
+          toast.error((isRtl ? 'يرجى إدخال اسم المريض ثلاثي على الأقل' : 'Please enter the patient\'s full name (at least three names)'))
           setLoading(false)
           return
         }
 
         const ageNum = parseInt(age.trim(), 10)
         if (!age.trim() || isNaN(ageNum) || ageNum <= 0 || ageNum > 120) {
-          toast.error('يرجى إدخال سن صحيح بالسنوات (بين 1 و 120) لإنشاء الملف الطبي')
+          toast.error((isRtl ? 'يرجى إدخال سن صحيح بالسنوات (بين 1 و 120) لإنشاء الملف الطبي' : 'Please enter a valid age in years (1 to 120) to create the medical record'))
           setLoading(false)
           return
         }
 
         if (!password || password.length < 6) {
-          toast.error('كلمة المرور يجب أن تكون 6 أحرف أو أرقام على الأقل')
+          toast.error((isRtl ? 'كلمة المرور يجب أن تكون 6 أحرف أو أرقام على الأقل' : 'Password must be at least 6 characters'))
           setLoading(false)
           return
         }
 
         if (confirmPassword && password !== confirmPassword) {
-          toast.error('كلمة المرور وتأكيد كلمة المرور غير متطابقتين')
+          toast.error((isRtl ? 'كلمة المرور وتأكيد كلمة المرور غير متطابقتين' : 'Password and confirmation do not match'))
           setLoading(false)
           return
         }
@@ -104,13 +108,13 @@ export default function PatientLoginPage() {
         const data = await res.json()
 
         if (!res.ok || !data.success) {
-          toast.error(data.error || 'فشل إنشاء الحساب')
+          toast.error(data.error || (isRtl ? 'فشل إنشاء الحساب' : 'Failed to create the account'))
           if (res.status === 409) setMode('login')
           setLoading(false)
           return
         }
 
-        toast.success('تم إنشاء حسابك الطبي بنجاح!')
+        toast.success((isRtl ? 'تم إنشاء حسابك الطبي بنجاح!' : 'Your medical account has been created!'))
         localStorage.setItem(
           'patient_auth',
           JSON.stringify({
@@ -126,7 +130,7 @@ export default function PatientLoginPage() {
       } else {
         // Mode: Login
         if (!password) {
-          toast.error('يرجى كتابة كلمة المرور للدخول')
+          toast.error((isRtl ? 'يرجى كتابة كلمة المرور للدخول' : 'Please enter your password to sign in'))
           setLoading(false)
           return
         }
@@ -143,7 +147,7 @@ export default function PatientLoginPage() {
         const data = await res.json()
 
         if (!res.ok || !data.success) {
-          toast.error(data.error || 'رقم الهاتف أو كلمة المرور غير صحيحة')
+          toast.error(data.error || (isRtl ? 'رقم الهاتف أو كلمة المرور غير صحيحة' : 'Incorrect phone number or password'))
           if (res.status === 404) {
             setMode('register')
           }
@@ -151,7 +155,7 @@ export default function PatientLoginPage() {
           return
         }
 
-        toast.success(`مرحباً بك ${data.patient.name || ''}`)
+        toast.success(isRtl ? `مرحباً بك ${data.patient.name || ''}` : `Welcome ${data.patient.name || ''}`)
         localStorage.setItem(
           'patient_auth',
           JSON.stringify({
@@ -167,22 +171,25 @@ export default function PatientLoginPage() {
       }
     } catch (err: any) {
       console.error('Patient login error:', err)
-      toast.error('حدث خطأ أثناء تسجيل الدخول، يرجى التحقق من الاتصال والمحاولة ثانيةً')
+      toast.error((isRtl ? 'حدث خطأ أثناء تسجيل الدخول، يرجى التحقق من الاتصال والمحاولة ثانيةً' : 'An error occurred while signing in. Please check your connection and try again.'))
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div dir="rtl" className="min-h-screen bg-[#f4f9ff] dark:bg-[#050d1a] flex items-center justify-center p-4">
+    <div dir={dir} className="relative min-h-screen bg-[#f4f9ff] dark:bg-[#050d1a] flex items-center justify-center p-4">
       <div className="w-full max-w-md bg-white dark:bg-[#081526] rounded-[32px] p-6 shadow-xl border border-sky-100 dark:border-slate-800 space-y-5">
+        <div className="absolute top-4 end-4">
+          <LanguageToggle variant="icon" />
+        </div>
         <div className="text-center space-y-1">
           <Link href={`/clinic/${slug}`} className="inline-block mb-2" dir="ltr">
             <ClinicLogo size="md" variant="auto" />
           </Link>
-          <h1 className="text-xl font-black text-slate-900 dark:text-white">بوابة المريض المعتمدة</h1>
+          <h1 className="text-xl font-black text-slate-900 dark:text-white">{isRtl ? 'بوابة المريض المعتمدة' : 'Patient Portal'}</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            الاطلاع على الكشوفات والروشتات السابقة وتتبع الدور المباشر
+            {isRtl ? 'الاطلاع على الكشوفات والروشتات السابقة وتتبع الدور المباشر' : 'View past visits and prescriptions, and track your live queue turn'}
           </p>
         </div>
 
@@ -194,7 +201,7 @@ export default function PatientLoginPage() {
               mode === 'login' ? 'bg-white dark:bg-slate-700 text-sky-600 dark:text-white shadow-sm font-extrabold' : 'text-slate-500'
             }`}
           >
-            تسجيل الدخول
+            {isRtl ? 'تسجيل الدخول' : 'Sign In'}
           </button>
           <button
             type="button"
@@ -203,7 +210,7 @@ export default function PatientLoginPage() {
               mode === 'register' ? 'bg-white dark:bg-slate-700 text-sky-600 dark:text-white shadow-sm font-extrabold' : 'text-slate-500'
             }`}
           >
-            حساب مريض جديد
+            {isRtl ? 'حساب مريض جديد' : 'New Patient Account'}
           </button>
         </div>
 
@@ -211,18 +218,18 @@ export default function PatientLoginPage() {
           {mode === 'register' && (
             <>
               <div>
-                <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-200">الاسم بالكامل *</label>
+                <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-200">{isRtl ? 'الاسم بالكامل *' : 'Full name *'}</label>
                 <input
                   type="text"
                   required
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="مثال: محمد أحمد علي"
+                  placeholder={(isRtl ? 'مثال: محمد أحمد علي' : 'e.g. Mohamed Ahmed Ali')}
                   className="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-200">السن (بالسنوات - إجباري للروشتة) *</label>
+                <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-200">{isRtl ? 'السن (بالسنوات - إجباري للروشتة) *' : 'Age (years, required for prescriptions) *'}</label>
                 <input
                   type="number"
                   required
@@ -238,7 +245,7 @@ export default function PatientLoginPage() {
           )}
 
           <div>
-            <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-200">رقم التليفون المحمول (واتساب) *</label>
+            <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-200">{isRtl ? 'رقم التليفون المحمول (واتساب) *' : 'Mobile number (WhatsApp) *'}</label>
             <PhoneInputWithCountry
               value={phone}
               onChange={(fullNumber, country, localNum) => {
@@ -250,7 +257,7 @@ export default function PatientLoginPage() {
                   setPhoneErrorMsg('')
                 } else if (localNum.length >= (country.minLength || 9)) {
                   setPhoneError(true)
-                  setPhoneErrorMsg(`يرجى إدخال رقم هاتف محمول صحيح لـ ${country.nameAr} (${country.placeholder})`)
+                  setPhoneErrorMsg(isRtl ? `يرجى إدخال رقم هاتف محمول صحيح لـ ${country.nameAr} (${country.placeholder})` : `Please enter a valid mobile number for ${countryLabel(country)} (${country.placeholder})`)
                 } else {
                   setPhoneError(false)
                   setPhoneErrorMsg('')
@@ -263,7 +270,7 @@ export default function PatientLoginPage() {
           </div>
 
           <div>
-            <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-200">كلمة المرور *</label>
+            <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-200">{isRtl ? 'كلمة المرور *' : 'Password *'}</label>
             <PasswordInput
               required
               dir="ltr"
@@ -276,7 +283,7 @@ export default function PatientLoginPage() {
 
           {mode === 'register' && (
             <div>
-              <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-200">تأكيد كلمة المرور *</label>
+              <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-200">{isRtl ? 'تأكيد كلمة المرور *' : 'Confirm password *'}</label>
               <PasswordInput
                 required
                 dir="ltr"
@@ -296,12 +303,12 @@ export default function PatientLoginPage() {
             {loading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>جاري التحقق والمزامنة...</span>
+                <span>{isRtl ? 'جاري التحقق والمزامنة...' : 'Verifying...'}</span>
               </>
             ) : mode === 'login' ? (
-              'تسجيل الدخول للملف الطبي'
+              (isRtl ? 'تسجيل الدخول للملف الطبي' : 'Sign In to Medical Record')
             ) : (
-              'إنشاء حساب والدخول'
+              (isRtl ? 'إنشاء حساب والدخول' : 'Create Account & Sign In')
             )}
           </button>
 
@@ -310,13 +317,13 @@ export default function PatientLoginPage() {
               href={`/clinic/${slug}`}
               className="text-xs font-bold text-slate-500 hover:text-sky-600 transition-colors inline-flex items-center gap-1"
             >
-              <ArrowRight className="w-3.5 h-3.5" />
-              <span>العودة لصفحة العيادة الرئيسية</span>
+              <ArrowRight className="w-3.5 h-3.5 ltr:rotate-180" />
+              <span>{isRtl ? 'العودة لصفحة العيادة الرئيسية' : 'Back to clinic home page'}</span>
             </Link>
           </div>
 
           <div className="pt-3 text-center text-[11px] text-slate-400 dark:text-slate-500 font-bold border-t border-slate-100 dark:border-slate-800">
-            <span>جميع الحقوق محفوظة 2026 YallaCodex</span>
+            <span>{isRtl ? 'جميع الحقوق محفوظة 2026 YallaCodex' : 'All rights reserved 2026 YallaCodex'}</span>
           </div>
         </form>
       </div>

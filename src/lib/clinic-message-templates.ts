@@ -49,6 +49,8 @@ export interface TemplateVariableDef {
     | 'documentUrl'
   labelAr: string
   descriptionAr: string
+  labelEn?: string
+  descriptionEn?: string
   sampleValue: string
   docOnly?: boolean
 }
@@ -59,6 +61,8 @@ export const TEMPLATE_VARIABLE_DEFS: TemplateVariableDef[] = [
     key: 'patientName',
     labelAr: 'اسم المريض',
     descriptionAr: 'يُستبدل تلقائيًا باسم المريض المسجل بالحجز',
+    labelEn: 'Patient name',
+    descriptionEn: 'Replaced automatically with the patient name on the booking',
     sampleValue: 'أحمد محمود',
   },
   {
@@ -66,6 +70,8 @@ export const TEMPLATE_VARIABLE_DEFS: TemplateVariableDef[] = [
     key: 'doctorName',
     labelAr: 'اسم الدكتور',
     descriptionAr: 'اسم الطبيب المعالج بالعيادة',
+    labelEn: 'Doctor name',
+    descriptionEn: 'The treating doctor at the clinic',
     sampleValue: 'د. كريم عبد الله',
   },
   {
@@ -73,6 +79,8 @@ export const TEMPLATE_VARIABLE_DEFS: TemplateVariableDef[] = [
     key: 'clinicName',
     labelAr: 'اسم العيادة',
     descriptionAr: 'اسم العيادة كما يظهر للمرضى',
+    labelEn: 'Clinic name',
+    descriptionEn: 'The clinic name as shown to patients',
     sampleValue: 'عيادة النور التخصصية',
   },
   {
@@ -80,6 +88,8 @@ export const TEMPLATE_VARIABLE_DEFS: TemplateVariableDef[] = [
     key: 'branchName',
     labelAr: 'اسم الفرع',
     descriptionAr: 'الفرع المحجوز به الموعد',
+    labelEn: 'Branch name',
+    descriptionEn: 'The branch where the appointment is booked',
     sampleValue: 'فرع مدينة نصر',
   },
   {
@@ -87,6 +97,8 @@ export const TEMPLATE_VARIABLE_DEFS: TemplateVariableDef[] = [
     key: 'date',
     labelAr: 'التاريخ',
     descriptionAr: 'تاريخ موعد الكشف',
+    labelEn: 'Date',
+    descriptionEn: 'Appointment date',
     sampleValue: 'الأحد 3 مايو 2026',
   },
   {
@@ -94,6 +106,8 @@ export const TEMPLATE_VARIABLE_DEFS: TemplateVariableDef[] = [
     key: 'time',
     labelAr: 'الوقت',
     descriptionAr: 'وقت موعد الكشف',
+    labelEn: 'Time',
+    descriptionEn: 'Appointment time',
     sampleValue: '07:30 م',
   },
   {
@@ -101,6 +115,8 @@ export const TEMPLATE_VARIABLE_DEFS: TemplateVariableDef[] = [
     key: 'queueNumber',
     labelAr: 'رقم الحجز / الدور',
     descriptionAr: 'رقم الحجز أو الدور في الطابور',
+    labelEn: 'Booking / queue number',
+    descriptionEn: 'Booking or queue number',
     sampleValue: 'A-14',
   },
   {
@@ -108,6 +124,8 @@ export const TEMPLATE_VARIABLE_DEFS: TemplateVariableDef[] = [
     key: 'documentUrl',
     labelAr: 'رابط المستند',
     descriptionAr: 'رابط الروشتة أو الفاتورة الآمن (خاص بالروشتة والفاتورة فقط)',
+    labelEn: 'Document link',
+    descriptionEn: 'Secure prescription or invoice link (documents only)',
     sampleValue: 'https://yalla-clinic.com/track/sample',
     docOnly: true,
   },
@@ -117,6 +135,8 @@ export const TEMPLATE_VARIABLE_DEFS: TemplateVariableDef[] = [
     key: 'when',
     labelAr: 'الموعد (تاريخ ووقت)',
     descriptionAr: 'تاريخ ووقت الكشف معًا',
+    labelEn: 'Appointment (date & time)',
+    descriptionEn: 'Appointment date and time together',
     sampleValue: 'الأحد 3 مايو، الساعة 07:30 م',
   },
   {
@@ -124,6 +144,8 @@ export const TEMPLATE_VARIABLE_DEFS: TemplateVariableDef[] = [
     key: 'link',
     labelAr: 'الرابط الآمن (قديم)',
     descriptionAr: 'رابط الروشتة أو الفاتورة أو صفحة متابعة الحجز',
+    labelEn: 'Secure link (legacy)',
+    descriptionEn: 'Prescription, invoice or booking tracking link',
     sampleValue: 'https://yalla-clinic.com/track/sample',
     docOnly: true,
   },
@@ -152,6 +174,10 @@ export interface TemplateCatalogItem {
   requiresWhen?: boolean
   requiresLink?: boolean
   privacyNoteAr?: string
+  titleEn?: string
+  subtitleEn?: string
+  categoryEn?: string
+  privacyNoteEn?: string
 }
 
 export const TEMPLATE_CATALOG: Record<WhatsAppTemplateKey, TemplateCatalogItem> = {
@@ -160,6 +186,9 @@ export const TEMPLATE_CATALOG: Record<WhatsAppTemplateKey, TemplateCatalogItem> 
     titleAr: 'تأكيد الحجز',
     subtitleAr: 'يُرسل تلقائيًا فور تسجيل حجز جديد بعد التأكد من عدم تكراره.',
     categoryAr: 'الحجوزات',
+    titleEn: 'Booking Confirmation',
+    subtitleEn: 'Sent automatically when a new, non-duplicate booking is registered.',
+    categoryEn: 'Bookings',
     recommendedVars: ['{اسم_المريض}', '{اسم_العيادة}', '{اسم_الدكتور}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}'],
     requiresWhen: true,
   },
@@ -168,6 +197,10 @@ export const TEMPLATE_CATALOG: Record<WhatsAppTemplateKey, TemplateCatalogItem> 
     titleAr: 'تذكير بالموعد',
     subtitleAr: 'يُرسل قبل موعد الكشف حسب أوقات التذكير المضبوطة للعيادة.',
     categoryAr: 'الحجوزات',
+    titleEn: 'Appointment Reminder',
+    subtitleEn: 'Sent before the visit according to the clinic reminder times.',
+    categoryEn: 'Bookings',
+    privacyNoteEn: 'Reminders never include a diagnosis or medical details, to protect patient privacy.',
     recommendedVars: ['{اسم_المريض}', '{اسم_العيادة}', '{اسم_الدكتور}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}'],
     requiresWhen: true,
     privacyNoteAr: 'لا يحتوي التذكير على أي تشخيص أو تفاصيل طبية حفاظًا على خصوصية المريض.',
@@ -177,6 +210,9 @@ export const TEMPLATE_CATALOG: Record<WhatsAppTemplateKey, TemplateCatalogItem> 
     titleAr: 'تعديل الموعد',
     subtitleAr: 'يُرسل عند تغيير يوم أو وقت الحجز بعد إلغاء التذكيرات القديمة.',
     categoryAr: 'الحجوزات',
+    titleEn: 'Appointment Rescheduled',
+    subtitleEn: 'Sent when the booking day or time changes, after cancelling old reminders.',
+    categoryEn: 'Bookings',
     recommendedVars: ['{اسم_المريض}', '{اسم_العيادة}', '{اسم_الدكتور}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}'],
     requiresWhen: true,
   },
@@ -185,6 +221,9 @@ export const TEMPLATE_CATALOG: Record<WhatsAppTemplateKey, TemplateCatalogItem> 
     titleAr: 'إلغاء الحجز',
     subtitleAr: 'يُرسل عند إلغاء الموعد وإيقاف أي تذكيرات لاحقة لنفس الحجز.',
     categoryAr: 'الحجوزات',
+    titleEn: 'Booking Cancelled',
+    subtitleEn: 'Sent when an appointment is cancelled and its pending reminders are stopped.',
+    categoryEn: 'Bookings',
     recommendedVars: ['{اسم_المريض}', '{اسم_العيادة}', '{التاريخ}', '{الوقت}'],
     requiresWhen: true,
   },
@@ -193,6 +232,9 @@ export const TEMPLATE_CATALOG: Record<WhatsAppTemplateKey, TemplateCatalogItem> 
     titleAr: 'اقتراب الدور في الطابور',
     subtitleAr: 'يُرسل لتنبيه المريض باقتراب دوره للدخول إلى غرفة الكشف.',
     categoryAr: 'الطابور والانتظار',
+    titleEn: 'Queue Turn Approaching',
+    subtitleEn: 'Alerts the patient that their turn to enter the exam room is close.',
+    categoryEn: 'Queue & Waiting',
     recommendedVars: ['{اسم_المريض}', '{اسم_العيادة}', '{اسم_الدكتور}', '{رقم_الحجز}'],
   },
   prescription: {
@@ -200,6 +242,10 @@ export const TEMPLATE_CATALOG: Record<WhatsAppTemplateKey, TemplateCatalogItem> 
     titleAr: 'الروشتة الطبية',
     subtitleAr: 'رسالة مشاركة رابط الروشتة الآمن بدون كشف أسماء الأدوية أو التشخيص داخل واتساب.',
     categoryAr: 'المستندات الطبية',
+    titleEn: 'Prescription',
+    subtitleEn: 'Shares the secure prescription link without revealing medicines or diagnosis in WhatsApp.',
+    categoryEn: 'Medical Documents',
+    privacyNoteEn: 'To protect patient confidentiality, only the secure prescription link is sent, without medicines or diagnosis.',
     recommendedVars: ['{اسم_المريض}', '{اسم_العيادة}', '{اسم_الدكتور}', '{رابط_المستند}'],
     requiresLink: true,
     privacyNoteAr: 'حفاظًا على سرية المريض، يُرسل رابط الروشتة الآمن فقط بدون ذكر الأدوية أو التشخيص.',
@@ -209,6 +255,9 @@ export const TEMPLATE_CATALOG: Record<WhatsAppTemplateKey, TemplateCatalogItem> 
     titleAr: 'الفاتورة والإيصال',
     subtitleAr: 'رسالة إرسال الفاتورة الرسمية ورابط التحميل للمريض.',
     categoryAr: 'المالية والفواتير',
+    titleEn: 'Invoice & Receipt',
+    subtitleEn: 'Sends the official invoice and its download link to the patient.',
+    categoryEn: 'Finance & Invoices',
     recommendedVars: ['{اسم_المريض}', '{اسم_العيادة}', '{اسم_الفرع}', '{رابط_المستند}'],
     requiresLink: true,
   },
@@ -217,6 +266,10 @@ export const TEMPLATE_CATALOG: Record<WhatsAppTemplateKey, TemplateCatalogItem> 
     titleAr: 'الروشتة الطبية',
     subtitleAr: 'رسالة مشاركة رابط الروشتة الآمن بدون كشف أسماء الأدوية أو التشخيص داخل واتساب.',
     categoryAr: 'المستندات الطبية',
+    titleEn: 'Prescription',
+    subtitleEn: 'Shares the secure prescription link without revealing medicines or diagnosis in WhatsApp.',
+    categoryEn: 'Medical Documents',
+    privacyNoteEn: 'To protect patient confidentiality, only the secure prescription link is sent, without medicines or diagnosis.',
     recommendedVars: ['{اسم_المريض}', '{اسم_العيادة}', '{اسم_الدكتور}', '{رابط_المستند}'],
     requiresLink: true,
     privacyNoteAr: 'حفاظًا على سرية المريض، يُرسل رابط الروشتة الآمن فقط بدون ذكر الأدوية أو التشخيص.',
@@ -226,6 +279,9 @@ export const TEMPLATE_CATALOG: Record<WhatsAppTemplateKey, TemplateCatalogItem> 
     titleAr: 'الفاتورة والإيصال',
     subtitleAr: 'رسالة إرسال الفاتورة الرسمية ورابط التحميل للمريض.',
     categoryAr: 'المالية والفواتير',
+    titleEn: 'Invoice & Receipt',
+    subtitleEn: 'Sends the official invoice and its download link to the patient.',
+    categoryEn: 'Finance & Invoices',
     recommendedVars: ['{اسم_المريض}', '{اسم_العيادة}', '{اسم_الفرع}', '{رابط_المستند}'],
     requiresLink: true,
   },

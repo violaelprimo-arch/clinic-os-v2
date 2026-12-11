@@ -161,11 +161,11 @@ export function NewVsReturningCard({
 
       {/* Footnote */}
       <div className="pt-2 border-t border-border/60 text-[10px] text-muted-foreground flex items-center justify-between">
-        <span>✓ الفئتان مانعتان للجمع تماماً (100% بدون تكرار المريض).</span>
+        <span>✓ {isRtl ? 'الفئتان مانعتان للجمع تماماً (100% بدون تكرار المريض).' : 'The two groups are mutually exclusive (100%, no patient counted twice).'}</span>
         <span className="font-bold text-foreground">
           {newPatientsPercentage > returningPatientsPercentage
-            ? '🚀 معدل اكتساب مرضى جدد مرتفع'
-            : '⭐ معدل ولاء ومتابعة قوي'}
+            ? (isRtl ? '🚀 معدل اكتساب مرضى جدد مرتفع' : '🚀 Strong new-patient acquisition')
+            : (isRtl ? '⭐ معدل ولاء ومتابعة قوي' : '⭐ Strong loyalty and follow-up')}
         </span>
       </div>
     </div>

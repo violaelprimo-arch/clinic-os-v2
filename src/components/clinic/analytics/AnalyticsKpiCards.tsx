@@ -129,7 +129,7 @@ export function AnalyticsKpiCards({
     {
       titleAr: 'صافي التحصيل المؤكد',
       titleEn: 'Net Collections',
-      value: canViewFinance ? `${netCollections.toLocaleString()} ج.م` : '••••••',
+      value: canViewFinance ? `${netCollections.toLocaleString()} ${isRtl ? 'ج.م' : 'EGP'}` : '••••••',
       subtextAr: canViewFinance ? 'المحصل فعلياً بعد المرتجعات' : 'خاص بصلاحيات الطبيب والمالية',
       subtextEn: canViewFinance ? 'Confirmed collections net of refunds' : 'Restricted to Finance permission',
       delta: canViewFinance ? netCollectionsDelta : null,
@@ -143,7 +143,7 @@ export function AnalyticsKpiCards({
     {
       titleAr: 'متوسط الانتظار والكشف',
       titleEn: 'Avg Wait & Consultation',
-      value: avgConsultMins !== null ? `${avgConsultMins} دقيقة` : '—',
+      value: avgConsultMins !== null ? `${avgConsultMins} ${isRtl ? 'دقيقة' : 'min'}` : '—',
       subtextAr: avgWaitMins !== null
         ? `انتظار: ${avgWaitMins} د • حساب من ${validTimingCount} كشف`
         : `حساب من ${validTimingCount} كشف مكتمل`,

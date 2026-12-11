@@ -13,6 +13,7 @@ import { toast } from 'sonner'
 import { db } from '@/lib/firebase'
 import { collection, addDoc, updateDoc, doc, arrayUnion } from 'firebase/firestore'
 import { useEgyptianDrugs } from '@/hooks/useEgyptianDrugs'
+import { useLanguage } from '@/context/LanguageContext'
 
 export interface TemplateDrugItem {
   id?: string | number
@@ -60,6 +61,7 @@ export function PrescriptionTemplateModal({
   onSaved,
   onHideBuiltin
 }: PrescriptionTemplateModalProps) {
+  const { isRtl } = useLanguage()
   const isEditMode = !!templateToEdit
   const { drugs: egyptDrugs, searchDrugs } = useEgyptianDrugs()
 
@@ -168,7 +170,7 @@ export function PrescriptionTemplateModal({
 
   const handleClose = () => {
     if (isDirty()) {
-      const confirmDiscard = window.confirm('توجد تعديلات غير محفوظة على القالب، هل تريد إغلاق النافذة وتجاهلها؟')
+      const confirmDiscard = window.confirm((isRtl ? 'توجد تعديلات غير محفوظة على القالب، هل تريد إغلاق النافذة وتجاهلها؟' : 'The template has unsaved changes. Close and discard them?'))
       if (!confirmDiscard) return
     }
     onClose()
@@ -228,9 +230,9 @@ export function PrescriptionTemplateModal({
     // Validation: Template Name
     const trimmedName = name.trim()
     if (!trimmedName) {
-      setNameError('يرجى إدخال اسم القالب')
+      setNameError((isRtl ? 'يرجى إدخال اسم القالب' : 'Please enter a template name'))
       nameInputRef.current?.focus()
-      toast.error('يرجى كتابة اسم القالب')
+      toast.error((isRtl ? 'يرجى كتابة اسم القالب' : 'Please type a template name'))
       return
     }
     setNameError(null)
@@ -238,12 +240,12 @@ export function PrescriptionTemplateModal({
     // Validation: Drugs list
     const validDrugs = drugs.filter(d => d.name && d.name.trim() !== '')
     if (validDrugs.length === 0) {
-      toast.error('يرجى إضافة دواء واحد على الأقل مع جرعته للقالب')
+      toast.error((isRtl ? 'يرجى إضافة دواء واحد على الأقل مع جرعته للقالب' : 'Please add at least one medicine with its dose'))
       return
     }
 
     if (!clinicId) {
-      toast.error('لم يتم العثور على معرف العيادة')
+      toast.error((isRtl ? 'لم يتم العثور على معرف العيادة' : 'Clinic ID not found'))
       return
     }
 
@@ -296,7 +298,7 @@ export function PrescriptionTemplateModal({
           baseBuiltinId: templateToEdit.id
         }
 
-        toast.success(`تم حفظ تعديلات القالب "${trimmedName}" بنجاح ⭐`)
+        toast.success(isRtl ? `تم حفظ تعديلات القالب "${trimmedName}" بنجاح ⭐` : `Template "${trimmedName}" changes saved ⭐`)
         if (onSaved) onSaved(savedObj)
         onClose()
 
@@ -322,7 +324,7 @@ export function PrescriptionTemplateModal({
           updatedAt: new Date().toISOString()
         }
 
-        toast.success(`تم تحديث قالب "${trimmedName}" بنجاح ⭐`)
+        toast.success(isRtl ? `تم تحديث قالب "${trimmedName}" بنجاح ⭐` : `Template "${trimmedName}" updated ⭐`)
         if (onSaved) onSaved(savedObj)
         onClose()
 
@@ -350,13 +352,13 @@ export function PrescriptionTemplateModal({
           isBuiltin: false
         }
 
-        toast.success(`تمت إضافة قالب "${trimmedName}" إلى قائمة قوالب العيادة بنجاح ⭐`)
+        toast.success(isRtl ? `تمت إضافة قالب "${trimmedName}" إلى قائمة قوالب العيادة بنجاح ⭐` : `Template "${trimmedName}" added to the clinic templates ⭐`)
         if (onSaved) onSaved(savedObj)
         onClose()
       }
     } catch (err: any) {
       console.error('Failed to save prescription template:', err)
-      toast.error('حدث خطأ أثناء حفظ القالب، يرجى المحاولة مرة أخرى')
+      toast.error((isRtl ? 'حدث خطأ أثناء حفظ القالب، يرجى المحاولة مرة أخرى' : 'An error occurred while saving the template. Please try again.'))
     } finally {
       setIsSubmitting(false)
     }
@@ -380,17 +382,17 @@ export function PrescriptionTemplateModal({
             </div>
             <div>
               <h3 className="font-black text-sm text-foreground flex items-center gap-2">
-                <span>{isEditMode ? 'تعديل قالب الروشتة' : 'إضافة قالب روشتة جديد'}</span>
+                <span>{isEditMode ? (isRtl ? 'تعديل قالب الروشتة' : 'Edit Prescription Template') : (isRtl ? 'إضافة قالب روشتة جديد' : 'Add New Prescription Template')}</span>
                 {templateToEdit?.isBuiltin && (
                   <span className="text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-bold">
-                    تخصيص للعيادة
+                    {isRtl ? 'تخصيص للعيادة' : 'Clinic customization'}
                   </span>
                 )}
               </h3>
               <p className="text-[11px] text-muted-foreground mt-0.5">
                 {isEditMode
-                  ? 'تعديل الأدوية والجرعات والإرشادات الخاصة بهذا البروتوكول'
-                  : 'تجهيز بروتوكول علاجي جاهز للتطبيق بنقرة واحدة داخل الروشتات'}
+                  ? (isRtl ? 'تعديل الأدوية والجرعات والإرشادات الخاصة بهذا البروتوكول' : 'Edit the medicines, doses and instructions for this protocol')
+                  : (isRtl ? 'تجهيز بروتوكول علاجي جاهز للتطبيق بنقرة واحدة داخل الروشتات' : 'Prepare a treatment protocol you can apply to prescriptions in one click')}
               </p>
             </div>
           </div>
@@ -399,8 +401,8 @@ export function PrescriptionTemplateModal({
             type="button"
             onClick={handleClose}
             className="p-1.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer transition-colors"
-            title="إغلاق"
-            aria-label="إغلاق النافذة"
+            title={(isRtl ? 'إغلاق' : 'Close')}
+            aria-label={(isRtl ? 'إغلاق النافذة' : 'Close window')}
           >
             <X className="w-5 h-5" />
           </button>
@@ -413,7 +415,7 @@ export function PrescriptionTemplateModal({
             <div className="sm:col-span-8 space-y-1.5">
               <Label className="text-xs font-bold text-foreground flex items-center justify-between">
                 <span className="flex items-center gap-1">
-                  <span>اسم القالب</span>
+                  <span>{isRtl ? 'اسم القالب' : 'Template name'}</span>
                   <span className="text-rose-500 font-black">*</span>
                 </span>
                 {nameError && (
@@ -429,7 +431,7 @@ export function PrescriptionTemplateModal({
                   setName(e.target.value)
                   if (nameError) setNameError(null)
                 }}
-                placeholder="مثال: نزلة معوية حادة، حساسية موسمية، ارتفاع ضغط الدم..."
+                placeholder={(isRtl ? 'مثال: نزلة معوية حادة، حساسية موسمية، ارتفاع ضغط الدم...' : 'e.g. Acute gastroenteritis, seasonal allergy, hypertension...')}
                 className={`h-10 text-xs rounded-xl bg-background text-foreground transition-all ${
                   nameError
                     ? 'border-rose-500 ring-2 ring-rose-500/20'
@@ -439,11 +441,11 @@ export function PrescriptionTemplateModal({
             </div>
 
             <div className="sm:col-span-4 space-y-1.5">
-              <Label className="text-xs font-bold text-muted-foreground">التصنيف أو التخصص (اختياري)</Label>
+              <Label className="text-xs font-bold text-muted-foreground">{isRtl ? 'التصنيف أو التخصص (اختياري)' : 'Category or specialty (optional)'}</Label>
               <Input
                 value={category}
                 onChange={e => setCategory(e.target.value)}
-                placeholder="مثال: باطنة، أطفال، صدرية..."
+                placeholder={(isRtl ? 'مثال: باطنة، أطفال، صدرية...' : 'e.g. Internal medicine, pediatrics, chest...')}
                 className="h-10 text-xs rounded-xl bg-background border-border text-foreground"
               />
             </div>
@@ -453,12 +455,12 @@ export function PrescriptionTemplateModal({
           <div className="space-y-1.5">
             <Label className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
               <Stethoscope className="w-3.5 h-3.5 text-primary" />
-              <span>التشخيص الطبي المقترح (Diagnosis)</span>
+              <span>{isRtl ? 'التشخيص الطبي المقترح (Diagnosis)' : 'Suggested diagnosis'}</span>
             </Label>
             <Input
               value={diagnosis}
               onChange={e => setDiagnosis(e.target.value)}
-              placeholder="مثال: Acute Gastroenteritis / نزلة معوية وتقلصات حادة"
+              placeholder={(isRtl ? 'مثال: Acute Gastroenteritis / نزلة معوية وتقلصات حادة' : 'e.g. Acute Gastroenteritis')}
               className="h-10 text-xs rounded-xl bg-background border-border text-foreground"
             />
           </div>
@@ -467,13 +469,13 @@ export function PrescriptionTemplateModal({
           <div className="space-y-1.5">
             <Label className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
               <FileText className="w-3.5 h-3.5 text-primary" />
-              <span>تعليمات وإرشادات الطبيب للمريض</span>
+              <span>{isRtl ? 'تعليمات وإرشادات الطبيب للمريض' : 'Doctor\'s instructions for the patient'}</span>
             </Label>
             <textarea
               rows={2}
               value={instructions}
               onChange={e => setInstructions(e.target.value)}
-              placeholder="مثال: الراحة التامة، تناول سوائل دافئة، تجنب المأكولات الحارة والمقليات، المتابعة بعد أسبوع..."
+              placeholder={isRtl ? 'مثال: الراحة التامة، تناول سوائل دافئة، تجنب المأكولات الحارة والمقليات، المتابعة بعد أسبوع...' : 'e.g. Complete rest, warm fluids, avoid spicy and fried food, follow up in a week...'}
               className="w-full text-xs rounded-xl bg-background border border-border text-foreground p-3 focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all resize-none"
             />
           </div>
@@ -484,7 +486,7 @@ export function PrescriptionTemplateModal({
               <div className="flex items-center gap-2">
                 <Pill className="w-4 h-4 text-amber-500" />
                 <Label className="text-xs font-black text-foreground">
-                  الأدوية والعلاج المدرج بالقالب ({drugs.filter(d => d.name.trim() !== '').length})
+                  {isRtl ? 'الأدوية والعلاج المدرج بالقالب' : 'Medicines in this template'} ({drugs.filter(d => d.name.trim() !== '').length})
                 </Label>
               </div>
 
@@ -496,7 +498,7 @@ export function PrescriptionTemplateModal({
                 className="h-8 text-xs font-bold rounded-xl border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 gap-1 cursor-pointer"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>إضافة دواء للقالب</span>
+                <span>{isRtl ? 'إضافة دواء للقالب' : 'Add medicine'}</span>
               </Button>
             </div>
 
@@ -511,15 +513,15 @@ export function PrescriptionTemplateModal({
                       <span className="w-5 h-5 rounded-md bg-secondary text-foreground text-[10px] font-mono flex items-center justify-center">
                         {index + 1}
                       </span>
-                      <span>دواء #{index + 1}</span>
+                      <span>{isRtl ? 'دواء' : 'Medicine'} #{index + 1}</span>
                     </span>
 
                     <button
                       type="button"
                       onClick={() => handleRemoveDrugRow(index)}
                       className="p-1 rounded-lg text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 transition-colors cursor-pointer"
-                      title="حذف هذا الدواء من القالب"
-                      aria-label={`حذف الدواء رقم ${index + 1}`}
+                      title={(isRtl ? 'حذف هذا الدواء من القالب' : 'Remove this medicine from the template')}
+                      aria-label={isRtl ? `حذف الدواء رقم ${index + 1}` : `Remove medicine ${index + 1}`}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -531,7 +533,7 @@ export function PrescriptionTemplateModal({
                       <Input
                         value={drug.name}
                         onChange={e => handleUpdateDrug(index, 'name', e.target.value)}
-                        placeholder="اسم الدواء (تجاري أو علمي) *"
+                        placeholder={(isRtl ? 'اسم الدواء (تجاري أو علمي) *' : 'Medicine name (brand or generic) *')}
                         className="h-9 text-xs rounded-xl bg-background border-border text-foreground"
                       />
 
@@ -541,7 +543,7 @@ export function PrescriptionTemplateModal({
                           <div className="p-1.5 bg-secondary/50 text-[10px] font-bold text-muted-foreground flex items-center justify-between">
                             <span className="flex items-center gap-1">
                               <Sparkles className="w-3 h-3 text-primary" />
-                              <span>دليل الأدوية</span>
+                              <span>{isRtl ? 'دليل الأدوية' : 'Drug directory'}</span>
                             </span>
                             <button
                               type="button"
@@ -578,7 +580,7 @@ export function PrescriptionTemplateModal({
                       <Input
                         value={drug.dosage}
                         onChange={e => handleUpdateDrug(index, 'dosage', e.target.value)}
-                        placeholder="الجرعة (مثال: قرص 3 مرات يومياً)"
+                        placeholder={(isRtl ? 'الجرعة (مثال: قرص 3 مرات يومياً)' : 'Dose (e.g. 1 tablet 3 times daily)')}
                         className="h-9 text-xs rounded-xl bg-background border-border text-foreground"
                       />
                     </div>
@@ -588,7 +590,7 @@ export function PrescriptionTemplateModal({
                       <Input
                         value={drug.duration}
                         onChange={e => handleUpdateDrug(index, 'duration', e.target.value)}
-                        placeholder="المدة (مثال: 5 أيام)"
+                        placeholder={(isRtl ? 'المدة (مثال: 5 أيام)' : 'Duration (e.g. 5 days)')}
                         className="h-9 text-xs rounded-xl bg-background border-border text-foreground"
                       />
                     </div>
@@ -599,7 +601,7 @@ export function PrescriptionTemplateModal({
                     <Input
                       value={drug.notes || ''}
                       onChange={e => handleUpdateDrug(index, 'notes', e.target.value)}
-                      placeholder="ملاحظات أو طريقة الاستخدام (مثال: بعد الأكل بساعة، قبل النوم...)"
+                      placeholder={isRtl ? 'ملاحظات أو طريقة الاستخدام (مثال: بعد الأكل بساعة، قبل النوم...)' : 'Notes or usage (e.g. one hour after meals, at bedtime...)'}
                       className="h-8 text-[11px] rounded-lg bg-background/60 border-border text-foreground placeholder:text-muted-foreground/70"
                     />
                   </div>
@@ -618,7 +620,7 @@ export function PrescriptionTemplateModal({
             disabled={isSubmitting}
             className="h-9 px-4 text-xs font-bold rounded-xl text-muted-foreground hover:text-foreground cursor-pointer"
           >
-            إلغاء
+            {isRtl ? 'إلغاء' : 'Cancel'}
           </Button>
 
           <Button
@@ -628,11 +630,11 @@ export function PrescriptionTemplateModal({
             className="h-9 px-5 text-xs font-bold yalla-gradient-btn text-white rounded-xl shadow-xs cursor-pointer gap-1.5"
           >
             {isSubmitting ? (
-              <span>جارٍ الحفظ...</span>
+              <span>{isRtl ? 'جارٍ الحفظ...' : 'Saving...'}</span>
             ) : (
               <>
                 <Check className="w-4 h-4" />
-                <span>{isEditMode ? 'حفظ التعديلات' : 'إضافة القالب'}</span>
+                <span>{isEditMode ? (isRtl ? 'حفظ التعديلات' : 'Save Changes') : (isRtl ? 'إضافة القالب' : 'Add Template')}</span>
               </>
             )}
           </Button>

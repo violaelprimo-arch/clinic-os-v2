@@ -85,10 +85,10 @@ export function ServicesPerformanceCard({
                     {s.uniquePatientsCount}
                   </td>
                   <td className="py-2.5 px-3 text-center font-black font-mono text-emerald-600 dark:text-emerald-400">
-                    {s.totalRevenue.toLocaleString()} ج.م
+                    {s.totalRevenue.toLocaleString()} {isRtl ? 'ج.م' : 'EGP'}
                   </td>
                   <td className="py-2.5 px-3 text-center font-mono text-muted-foreground">
-                    {Math.round(s.averagePrice)} ج.م
+                    {Math.round(s.averagePrice)} {isRtl ? 'ج.م' : 'EGP'}
                   </td>
                   <td className="py-2.5 px-3 text-center font-bold font-mono text-primary">
                     {sharePct}%
@@ -102,7 +102,7 @@ export function ServicesPerformanceCard({
 
       {/* Footnote */}
       <div className="pt-2 border-t border-border/60 text-[10px] text-muted-foreground">
-        💡 تم التمييز بين عدد مرات تقديم الخدمة وعدد المرضى الفريدين لضمان دقة نسب الإقبال وتكرار الجلسات.
+        💡 {isRtl ? 'تم التمييز بين عدد مرات تقديم الخدمة وعدد المرضى الفريدين لضمان دقة نسب الإقبال وتكرار الجلسات.' : 'Service count and unique patients are tracked separately for accurate demand and repeat-visit rates.'}
       </div>
     </div>
   )

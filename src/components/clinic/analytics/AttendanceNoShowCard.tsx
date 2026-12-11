@@ -143,10 +143,10 @@ export function AttendanceNoShowCard({
       {/* Explanatory Footnote & Denominator Callout */}
       <div className="pt-2 border-t border-border/60 text-[10px] text-muted-foreground flex flex-wrap items-center justify-between gap-2">
         <span>
-          📌 <strong>المقام المعتمد في الحساب:</strong> إجمالي الحجوزات المحسومة داخل الفترة ({totalResolved} حجز).
+          📌 <strong>{isRtl ? 'المقام المعتمد في الحساب:' : 'Calculation base:'}</strong> {isRtl ? `إجمالي الحجوزات المحسومة داخل الفترة (${totalResolved} حجز).` : `Total resolved bookings in the period (${totalResolved} bookings).`}
         </span>
         <span>
-          تم استبعاد الحجوزات القادمة ({totalUndecided}) تجنباً لاحتسابها غياباً بالخطأ.
+          {isRtl ? `تم استبعاد الحجوزات القادمة (${totalUndecided}) تجنباً لاحتسابها غياباً بالخطأ.` : `Upcoming bookings (${totalUndecided}) are excluded so they are not counted as no-shows.`}
         </span>
       </div>
     </div>

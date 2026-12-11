@@ -19,6 +19,7 @@ import {
   AlertCircle
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { useLanguage } from '@/context/LanguageContext'
 import { getClinicBranches, formatWeeklyScheduleSummary, isClinicOpenNow, DEFAULT_WEEKLY_SCHEDULE } from '@/lib/branchService'
 import { resolveEffectiveLocation, isPlaceholderAddress, sanitizeAddress, extractCoordsFromLink, isValidCoords } from '@/lib/mapsHelper'
 
@@ -37,6 +38,7 @@ export function ClinicLocationMap({
   branches: propBranches,
   className = ''
 }: ClinicLocationMapProps) {
+  const { isRtl, dir, tDynamic } = useLanguage()
   const clinicId = clinic?.id || clinic?.slug || 'demo'
 
   const [branches, setBranches] = useState<any[]>(propBranches || [])
@@ -178,23 +180,25 @@ export function ClinicLocationMap({
     if (!effectiveAddress) return
     navigator.clipboard.writeText(effectiveAddress)
     setIsCopied(true)
-    toast.success('تم نسخ عنوان الفرع إلى الحافظة بنجاح')
+    toast.success((isRtl ? 'تم نسخ عنوان الفرع إلى الحافظة بنجاح' : 'Branch address copied to clipboard'))
     setTimeout(() => setIsCopied(false), 2000)
   }
 
   const handleShareLocation = async () => {
-    const text = `📍 موقع ${clinic?.clinicName || 'العيادة'}:\n${current?.name || 'الفرع الرئيسي'}${effectiveAddress ? ` - ${effectiveAddress}` : ''}\nرابط خرائط جوجل:\n${effectiveMapsLink}`
+    const text = isRtl
+      ? `📍 موقع ${clinic?.clinicName || 'العيادة'}:\n${current?.name || 'الفرع الرئيسي'}${effectiveAddress ? ` - ${effectiveAddress}` : ''}\nرابط خرائط جوجل:\n${effectiveMapsLink}`
+      : `📍 ${clinic?.clinicName || 'Clinic'} location:\n${current?.name ? tDynamic(current.name) : 'Main Branch'}${effectiveAddress ? ` - ${effectiveAddress}` : ''}\nGoogle Maps link:\n${effectiveMapsLink}`
     if (navigator.share) {
       try {
         await navigator.share({
-          title: `موقع ${clinic?.clinicName || 'العيادة'} - ${current?.name || ''}`,
+          title: isRtl ? `موقع ${clinic?.clinicName || 'العيادة'} - ${current?.name || ''}` : `${clinic?.clinicName || 'Clinic'} location - ${current?.name ? tDynamic(current.name) : ''}`,
           text: text,
           url: effectiveMapsLink
         })
       } catch (e) {}
     } else {
       navigator.clipboard.writeText(text)
-      toast.success('تم نسخ تفاصيل الموقع ورابط الخريطة لمشاركتها')
+      toast.success((isRtl ? 'تم نسخ تفاصيل الموقع ورابط الخريطة لمشاركتها' : 'Location details and map link copied for sharing'))
     }
   }
 
@@ -208,7 +212,7 @@ export function ClinicLocationMap({
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.45, ease: 'easeOut' }}
       className={`space-y-4 font-sans ${className}`}
-      dir="rtl"
+      dir={dir}
     >
       {/* Top Header Card */}
       <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#0066dc] via-[#007fe8] to-[#00b4d8] text-white p-5 sm:p-6 shadow-xl shadow-sky-600/15">
@@ -219,13 +223,13 @@ export function ClinicLocationMap({
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
               </span>
-              <span>نظام الملاحة وموقع العيادة المعتمد</span>
+              <span>{isRtl ? 'نظام الملاحة وموقع العيادة المعتمد' : 'Clinic Location & Navigation'}</span>
             </div>
             <h3 className="text-lg sm:text-xl font-black tracking-tight pt-1">
-              {clinic?.clinicName || 'عيادة الطبيب المعالج'}
+              {clinic?.clinicName || (isRtl ? 'عيادة الطبيب المعالج' : 'Doctor\'s clinic')}
             </h3>
             <p className="text-xs text-sky-100/90 font-medium leading-relaxed max-w-xl">
-              توجّه مباشرة إلى مقر العيادة عبر الملاحة الذكية، أو تواصل مع الاستقبال للاستفسار عن أقرب مسار.
+              {isRtl ? 'توجّه مباشرة إلى مقر العيادة عبر الملاحة الذكية، أو تواصل مع الاستقبال للاستفسار عن أقرب مسار.' : 'Navigate straight to the clinic, or contact reception to ask about the best route.'}
             </p>
           </div>
 
@@ -238,7 +242,7 @@ export function ClinicLocationMap({
                 className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white text-sky-700 hover:bg-sky-50 font-bold text-xs shadow-md transition-all cursor-pointer"
               >
                 <Compass className="w-4 h-4 text-sky-600" />
-                <span>فتح خرائط Google</span>
+                <span>{isRtl ? 'فتح خرائط Google' : 'Open Google Maps'}</span>
                 <ExternalLink className="w-3.5 h-3.5 opacity-60" />
               </a>
             )}
@@ -251,7 +255,7 @@ export function ClinicLocationMap({
         <div className="bg-white dark:bg-[#081526] p-2.5 rounded-2xl border border-sky-100 dark:border-slate-800 shadow-xs flex items-center gap-2 overflow-x-auto no-scrollbar">
           <span className="text-xs font-bold text-muted-foreground px-2 flex items-center gap-1.5 shrink-0">
             <Building2 className="w-3.5 h-3.5 text-primary" />
-            اختر الفرع:
+            {isRtl ? 'اختر الفرع:' : 'Choose branch:'}
           </span>
           {branches.map((b) => {
             const isSelected = current?.id === b.id
@@ -272,12 +276,12 @@ export function ClinicLocationMap({
                 <span>{b.name}</span>
                 {b.isMain && (
                   <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-medium ${isSelected ? 'bg-white/20 text-white' : 'bg-primary/10 text-primary'}`}>
-                    رئيسي
+                    {isRtl ? 'رئيسي' : 'Main'}
                   </span>
                 )}
                 {b.isOpen === false && (
                   <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-rose-500/20 text-rose-500 font-bold">
-                    مغلق
+                    {isRtl ? 'مغلق' : 'Closed'}
                   </span>
                 )}
               </button>
@@ -294,7 +298,7 @@ export function ClinicLocationMap({
             <>
             {!hasExactCoords && (
               <div className="p-2 bg-amber-50 text-amber-800 text-[11px] text-center border-b border-amber-200">
-                معاينة بحث بالعنوان فقط، وليست دبوساً مؤكداً. يرجى من المالك تأكيد إحداثيات الفرع.
+                {isRtl ? 'معاينة بحث بالعنوان فقط، وليست دبوساً مؤكداً. يرجى من المالك تأكيد إحداثيات الفرع.' : 'Address-search preview only, not a confirmed pin. The owner should confirm the branch coordinates.'}
               </div>
             )}
             <iframe
@@ -302,7 +306,7 @@ export function ClinicLocationMap({
               className="w-full flex-1 min-h-[360px] border-0"
               loading="lazy"
               referrerPolicy="no-referrer-when-downgrade"
-              title={`موقع ${current?.name || clinic?.clinicName || 'العيادة'}`}
+              title={isRtl ? `موقع ${current?.name || clinic?.clinicName || 'العيادة'}` : `${current?.name ? tDynamic(current.name) : clinic?.clinicName || 'Clinic'} location`}
             />
             </>
           ) : (
@@ -311,9 +315,9 @@ export function ClinicLocationMap({
                 <MapPin className="w-7 h-7" />
               </div>
               <div className="space-y-1">
-                <h4 className="font-bold text-sm text-foreground">{isResolving ? 'جارٍ التحقق من رابط خرائط Google...' : 'لم يتم التأكد من موقع الدبوس بدقة'}</h4>
+                <h4 className="font-bold text-sm text-foreground">{isResolving ? (isRtl ? 'جارٍ التحقق من رابط خرائط Google...' : 'Verifying the Google Maps link...') : (isRtl ? 'لم يتم التأكد من موقع الدبوس بدقة' : 'The pin location has not been confirmed precisely')}</h4>
                 <p className="text-xs text-muted-foreground max-w-sm">
-                  {effectiveAddress ? `العنوان المسجل: ${effectiveAddress}` : 'يمكنك التواصل مع العيادة للاستفسار عن العنوان الدقيق.'}
+                  {effectiveAddress ? (isRtl ? `العنوان المسجل: ${effectiveAddress}` : `Registered address: ${effectiveAddress}`) : (isRtl ? 'يمكنك التواصل مع العيادة للاستفسار عن العنوان الدقيق.' : 'You can contact the clinic to ask for the exact address.')}
                 </p>
               </div>
               {effectiveMapsLink && (
@@ -324,7 +328,7 @@ export function ClinicLocationMap({
                   className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-primary text-white text-xs font-bold shadow-xs hover:bg-primary/90"
                 >
                   <Navigation className="w-3.5 h-3.5" />
-                  <span>فتح في تطبيق خرائط جوجل</span>
+                  <span>{isRtl ? 'فتح في تطبيق خرائط جوجل' : 'Open in Google Maps'}</span>
                 </a>
               )}
             </div>
@@ -335,13 +339,13 @@ export function ClinicLocationMap({
             <div className="flex items-center gap-2 text-muted-foreground min-w-0">
               <MapPin className="w-4 h-4 text-primary shrink-0" />
               <span className="font-bold text-foreground truncate">
-                {current?.name || 'الفرع الرئيسي'}: {effectiveAddress}
+                {current?.name ? tDynamic(current.name) : (isRtl ? 'الفرع الرئيسي' : 'Main Branch')}: {effectiveAddress}
               </span>
             </div>
             {hasExactCoords && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold text-[10px] shrink-0 border border-emerald-500/20">
                 <CheckCircle2 className="w-3 h-3" />
-                إحداثيات موقع محددة
+                {isRtl ? 'إحداثيات موقع محددة' : 'Pinned coordinates'}
               </span>
             )}
           </div>
@@ -354,7 +358,7 @@ export function ClinicLocationMap({
             <div className="space-y-1 pb-3 border-b border-border">
               <div className="flex items-center justify-between gap-2">
                 <h4 className="font-black text-base text-foreground">
-                  {current?.name || 'الفرع الرئيسي'}
+                  {current?.name ? tDynamic(current.name) : (isRtl ? 'الفرع الرئيسي' : 'Main Branch')}
                 </h4>
                 <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
                   current?.isOpen !== false && isClinicOpenNow(current?.weeklySchedule || clinic?.weeklySchedule)
@@ -364,13 +368,13 @@ export function ClinicLocationMap({
                   <span className={`w-1.5 h-1.5 rounded-full ${current?.isOpen !== false && isClinicOpenNow(current?.weeklySchedule || clinic?.weeklySchedule) ? 'bg-emerald-500 animate-ping' : 'bg-rose-500'}`} />
                   <span>
                     {current?.isOpen !== false && isClinicOpenNow(current?.weeklySchedule || clinic?.weeklySchedule)
-                      ? 'مفتوح لاستقبال الحالات'
-                      : 'مغلق حالياً'}
+                      ? (isRtl ? 'مفتوح لاستقبال الحالات' : 'Open for patients')
+                      : (isRtl ? 'مغلق حالياً' : 'Currently closed')}
                   </span>
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                {current?.governorate || clinic?.governorate || 'القاهرة'} {current?.city ? `• ${current.city}` : ''}
+                {tDynamic(current?.governorate || clinic?.governorate || 'القاهرة')} {current?.city ? `• ${current.city}` : ''}
               </p>
             </div>
 
@@ -380,7 +384,7 @@ export function ClinicLocationMap({
                 <div className="flex items-start gap-2.5">
                   <MapPin className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                   <div className="space-y-0.5">
-                    <span className="text-[11px] font-bold text-muted-foreground block">العنوان بالتفصيل:</span>
+                    <span className="text-[11px] font-bold text-muted-foreground block">{isRtl ? 'العنوان بالتفصيل:' : 'Full address:'}</span>
                     <span className="text-xs font-bold text-foreground leading-relaxed block">
                       {effectiveAddress}
                     </span>
@@ -390,7 +394,7 @@ export function ClinicLocationMap({
                   type="button"
                   onClick={handleCopyAddress}
                   className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted shrink-0 transition-colors"
-                  title="نسخ العنوان"
+                  title={(isRtl ? 'نسخ العنوان' : 'Copy address')}
                 >
                   {isCopied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
                 </button>
@@ -402,9 +406,9 @@ export function ClinicLocationMap({
               <div className="p-3.5 rounded-2xl bg-muted/40 border border-border flex items-start gap-2.5">
                 <Clock className="w-4 h-4 text-sky-500 shrink-0 mt-0.5" />
                 <div className="space-y-0.5">
-                  <span className="text-[11px] font-bold text-muted-foreground block">مواعيد العمل الأسبوعية:</span>
+                  <span className="text-[11px] font-bold text-muted-foreground block">{isRtl ? 'مواعيد العمل الأسبوعية:' : 'Weekly working hours:'}</span>
                   <span className="text-xs font-bold text-foreground leading-relaxed block">
-                    {current.workingHours}
+                    {!isRtl && current.weeklySchedule ? formatWeeklyScheduleSummary(current.weeklySchedule, false) : current.workingHours}
                   </span>
                 </div>
               </div>
@@ -422,7 +426,7 @@ export function ClinicLocationMap({
                   className="flex items-center justify-center gap-1.5 p-2.5 rounded-xl bg-primary text-white font-bold text-xs shadow-md shadow-primary/20 hover:bg-primary/90 transition-all cursor-pointer"
                 >
                   <Navigation className="w-3.5 h-3.5" />
-                  <span>الاتجاهات للفرع</span>
+                  <span>{isRtl ? 'الاتجاهات للفرع' : 'Directions to branch'}</span>
                 </a>
               )}
               <button
@@ -431,7 +435,7 @@ export function ClinicLocationMap({
                 className="flex items-center justify-center gap-1.5 p-2.5 rounded-xl bg-secondary text-foreground font-bold text-xs border border-border hover:bg-secondary/80 transition-all cursor-pointer"
               >
                 <Share2 className="w-3.5 h-3.5 text-primary" />
-                <span>مشاركة الموقع</span>
+                <span>{isRtl ? 'مشاركة الموقع' : 'Share location'}</span>
               </button>
             </div>
 
@@ -454,7 +458,7 @@ export function ClinicLocationMap({
                   className="flex items-center justify-center gap-1.5 p-2.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 font-bold text-xs transition-all"
                 >
                   <MessageCircle className="w-3.5 h-3.5" />
-                  <span>واتساب الفرع</span>
+                  <span>{isRtl ? 'واتساب الفرع' : 'Branch WhatsApp'}</span>
                 </a>
               )}
             </div>

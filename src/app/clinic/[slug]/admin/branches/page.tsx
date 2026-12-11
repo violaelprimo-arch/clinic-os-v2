@@ -89,7 +89,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
       })
       const clinicData = await clinicRes.json().catch(() => ({}))
       if (!clinicRes.ok || !clinicData.clinic) {
-        throw new Error(clinicData.error || 'تعذر تحميل بيانات العيادة')
+        throw new Error(clinicData.error || (isRtl ? 'تعذر تحميل بيانات العيادة' : 'Could not load clinic data'))
       }
       setClinic(clinicData.clinic)
 
@@ -106,11 +106,11 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
 
       // A failed API read must not auto-create a phantom "main" branch.
       // Explicitly report the failure and keep clinic data untouched.
-      throw new Error('تعذر استرجاع الفروع من الخادم؛ يرجى إعادة المحاولة')
+      throw new Error((isRtl ? 'تعذر استرجاع الفروع من الخادم؛ يرجى إعادة المحاولة' : 'Could not retrieve branches from the server; please try again'))
     } catch (err: any) {
       console.error('Error loading branches:', err)
-      setLoadError(err.message || 'حدث خطأ أثناء تحميل الفروع')
-      toast.error('حدث خطأ أثناء تحميل الفروع')
+      setLoadError(err.message || (isRtl ? 'حدث خطأ أثناء تحميل الفروع' : 'An error occurred while loading branches'))
+      toast.error((isRtl ? 'حدث خطأ أثناء تحميل الفروع' : 'An error occurred while loading branches'))
     } finally {
       setIsLoading(false)
     }
@@ -146,11 +146,11 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
       return
     }
     if (!branchesEnabled) {
-      toast.error('ميزة تعدد الفروع غير مفعلة لاشتراك عيادتكم. يرجى التواصل مع إدارة Yalla Clinic.')
+      toast.error((isRtl ? 'ميزة تعدد الفروع غير مفعلة لاشتراك عيادتكم. يرجى التواصل مع إدارة Yalla Clinic.' : 'Multi-branch is not enabled for your clinic\'s subscription. Please contact Yalla Clinic administration.'))
       return
     }
     if (isLimitReached) {
-      toast.error(`لقد وصلت للحد الأقصى المسموح به من الفروع (${maxBranches} فرع). يرجى ترقية الباقة لإضافة فروع جديدة.`)
+      toast.error(isRtl ? `لقد وصلت للحد الأقصى المسموح به من الفروع (${maxBranches} فرع). يرجى ترقية الباقة لإضافة فروع جديدة.` : `You have reached the maximum number of branches (${maxBranches}). Please upgrade your plan to add more.`)
       return
     }
     setEditingBranchId(null)
@@ -209,11 +209,11 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
   const handleSaveBranch = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!editingBranchId) {
-      toast.error('إضافة الفروع تتم من لوحة مالك المنصة فقط')
+      toast.error((isRtl ? 'إضافة الفروع تتم من لوحة مالك المنصة فقط' : 'Branches can only be added from the platform owner dashboard'))
       return
     }
     if (conflicts.length > 0) {
-      toast.error('يوجد تعارض بين مواعيد فروع الطبيب. يرجى تعديل المواعيد أولاً.')
+      toast.error((isRtl ? 'يوجد تعارض بين مواعيد فروع الطبيب. يرجى تعديل المواعيد أولاً.' : 'There is a conflict between the doctor\'s branch schedules. Please adjust the schedules first.'))
       return
     }
 
@@ -233,14 +233,14 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok || !data.success || !data.branch) {
-        throw new Error(data.error || 'فشل في حفظ إعدادات تشغيل الفرع')
+        throw new Error(data.error || (isRtl ? 'فشل في حفظ إعدادات تشغيل الفرع' : 'Failed to save branch operating settings'))
       }
       setBranches((prev) => prev.map((b) => b.id === editingBranchId ? data.branch : b))
       await fetchClinicAndBranches()
       setIsModalOpen(false)
-      toast.success('تم حفظ مواعيد الفرع وإعدادات الحجز بنجاح')
+      toast.success((isRtl ? 'تم حفظ مواعيد الفرع وإعدادات الحجز بنجاح' : 'Branch schedule and booking settings saved'))
     } catch (error: any) {
-      toast.error(error?.message || 'تعذر حفظ إعدادات تشغيل الفرع')
+      toast.error(error?.message || (isRtl ? 'تعذر حفظ إعدادات تشغيل الفرع' : 'Could not save branch operating settings'))
     } finally {
       setIsSaving(false)
     }
@@ -262,18 +262,18 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.success || !data.branch || data.branch.isOpen !== !currentStatus) {
-        throw new Error(data.error || 'تعذر تأكيد حفظ حالة الفرع')
+        throw new Error(data.error || (isRtl ? 'تعذر تأكيد حفظ حالة الفرع' : 'Could not confirm the branch status was saved'))
       }
       // The API returns the actual persisted document ID, which may differ
       // from a legacy virtual "main" branch ID.
       setBranches((prev) =>
         prev.map((b) => b.id === branchId ? data.branch : b)
       )
-      toast.success(currentStatus ? 'تم إيقاف حجز الفرع مؤقتاً' : 'تم تفعيل حجز الفرع للعمل')
+      toast.success(currentStatus ? (isRtl ? 'تم إيقاف حجز الفرع مؤقتاً' : 'Branch booking paused') : (isRtl ? 'تم تفعيل حجز الفرع للعمل' : 'Branch booking enabled'))
       // Confirm persistence and replace stale legacy records.
       await fetchClinicAndBranches()
     } catch (err: any) {
-      toast.error(err?.message || 'حدث خطأ أثناء تعديل حالة الفرع')
+      toast.error(err?.message || (isRtl ? 'حدث خطأ أثناء تعديل حالة الفرع' : 'An error occurred while changing the branch status'))
     } finally {
       setTogglingBranchId(null)
     }
@@ -288,19 +288,19 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
         body: JSON.stringify({ id: branchId, isMain: true }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.success) throw new Error(data.error || 'فشل تحديد الفرع الرئيسي')
+      if (!res.ok || !data.success) throw new Error(data.error || (isRtl ? 'فشل تحديد الفرع الرئيسي' : 'Failed to set the main branch'))
       await fetchClinicAndBranches()
-      toast.success('تم تحديد الفرع الرئيسي للعيادة')
+      toast.success((isRtl ? 'تم تحديد الفرع الرئيسي للعيادة' : 'Main branch set'))
     } catch (error: any) {
-      toast.error(error?.message || 'تعذر تغيير الفرع الرئيسي')
+      toast.error(error?.message || (isRtl ? 'تعذر تغيير الفرع الرئيسي' : 'Could not change the main branch'))
     }
   }
 
   const handleArchiveBranch = async (branchId: string, isMain?: boolean) => {
     if (isMain) {
-      return toast.error('لا يمكن أرشفة الفرع الرئيسي للعيادة')
+      return toast.error((isRtl ? 'لا يمكن أرشفة الفرع الرئيسي للعيادة' : 'The clinic\'s main branch cannot be archived'))
     }
-    if (!confirm('هل أنت متأكد من أرشفة هذا الفرع؟ سيتوقف استقبال الحجوزات عليه مع الاحتفاظ بسجلات المرضى والفواتير القديمة.')) {
+    if (!confirm((isRtl ? 'هل أنت متأكد من أرشفة هذا الفرع؟ سيتوقف استقبال الحجوزات عليه مع الاحتفاظ بسجلات المرضى والفواتير القديمة.' : 'Are you sure you want to archive this branch? It will stop accepting bookings, while patient records and past invoices are kept.'))) {
       return
     }
     try {
@@ -309,9 +309,9 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
       })
       if (!res.ok) throw new Error('Failed to archive branch')
       setBranches((prev) => prev.filter((b) => b.id !== branchId))
-      toast.success('تمت أرشفة الفرع بنجاح مع الحفاظ على كافة البيانات التاريخية')
+      toast.success((isRtl ? 'تمت أرشفة الفرع بنجاح مع الحفاظ على كافة البيانات التاريخية' : 'Branch archived; all historical data kept'))
     } catch (err) {
-      toast.error('حدث خطأ أثناء أرشفة الفرع')
+      toast.error((isRtl ? 'حدث خطأ أثناء أرشفة الفرع' : 'An error occurred while archiving the branch'))
     }
   }
 
@@ -325,7 +325,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
         if (data.lat && data.lng) {
           setLatitude(String(data.lat))
           setLongitude(String(data.lng))
-          toast.success('تم استخراج إحداثيات الموقع من خرائط جوجل بنجاح')
+          toast.success((isRtl ? 'تم استخراج إحداثيات الموقع من خرائط جوجل بنجاح' : 'Location coordinates extracted from Google Maps'))
         }
       }
     } catch (e) {
@@ -344,11 +344,11 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
       <div className="p-8 max-w-lg mx-auto text-center space-y-4" dir={dir}>
         <div className="yalla-card p-6 border border-destructive/20 bg-destructive/5 space-y-3">
           <AlertCircle className="w-10 h-10 text-destructive mx-auto" />
-          <h2 className="text-base font-bold text-foreground">تعذر تحميل بيانات الفروع</h2>
+          <h2 className="text-base font-bold text-foreground">{isRtl ? 'تعذر تحميل بيانات الفروع' : 'Could not load branch data'}</h2>
           <p className="text-xs text-muted-foreground">{loadError}</p>
           <Button onClick={fetchClinicAndBranches} className="yalla-gradient-btn text-white text-xs font-bold rounded-xl gap-2 mx-auto">
             <RefreshCw className="w-3.5 h-3.5" />
-            <span>إعادة المحاولة</span>
+            <span>{isRtl ? 'إعادة المحاولة' : 'Retry'}</span>
           </Button>
         </div>
       </div>
@@ -548,7 +548,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
                       className="h-8 px-2.5 text-[11px] font-bold rounded-xl border-primary/30 text-primary hover:bg-primary/10"
                     >
                       <Building2 className="w-3.5 h-3.5" />
-                      تعيين كرئيسي
+                      {isRtl ? 'تعيين كرئيسي' : 'Set as Main'}
                     </Button>
                   )}
                 </div>
@@ -598,25 +598,25 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
               {/* Only operational fields are editable by doctor. Branch
                   identity/location/phones remain under Platform Owner control. */}
               <div className="p-3 rounded-xl border border-border bg-muted/30 text-xs text-muted-foreground">
-                الفرع: <strong className="text-foreground">{name}</strong> — تعديل الاسم والعنوان والخريطة وأرقام التواصل من لوحة مالك المنصة.
+                {isRtl ? 'الفرع:' : 'Branch:'} <strong className="text-foreground">{tDynamic(name)}</strong> — {isRtl ? 'تعديل الاسم والعنوان والخريطة وأرقام التواصل من لوحة مالك المنصة.' : 'Name, address, map and contact numbers are edited from the platform owner dashboard.'}
               </div>
               <div className="space-y-3">
                 <div className="flex items-center justify-between rounded-xl border border-border p-3">
                   <div>
-                    <h4 className="text-xs font-bold">استقبال الحجوزات بالفرع</h4>
-                    <p className="text-[11px] text-muted-foreground">{isOpen ? 'الفرع متاح للحجز بعد الحفظ' : 'الفرع سيختفي من خيارات الحجز الجديدة بعد الحفظ'}</p>
+                    <h4 className="text-xs font-bold">{isRtl ? 'استقبال الحجوزات بالفرع' : 'Accept bookings at this branch'}</h4>
+                    <p className="text-[11px] text-muted-foreground">{isOpen ? (isRtl ? 'الفرع متاح للحجز بعد الحفظ' : 'The branch will be bookable after saving') : (isRtl ? 'الفرع سيختفي من خيارات الحجز الجديدة بعد الحفظ' : 'The branch will be hidden from new booking options after saving')}</p>
                   </div>
                   <Switch checked={isOpen} onCheckedChange={setIsOpen} />
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <div>
-                    <Label className="text-xs font-bold">مدة الكشف بالدقائق</Label>
+                    <Label className="text-xs font-bold">{isRtl ? 'مدة الكشف بالدقائق' : 'Visit duration (minutes)'}</Label>
                     <Input type="number" min={1} max={240} value={slotDuration}
                       onChange={(e) => setSlotDuration(Math.max(1, Number(e.target.value) || 15))}
                       className="mt-2 h-10 text-xs rounded-xl" />
                   </div>
                   <div>
-                    <Label className="text-xs font-bold">الحد اليومي للحجوزات (0 = بلا حد)</Label>
+                    <Label className="text-xs font-bold">{isRtl ? 'الحد اليومي للحجوزات (0 = بلا حد)' : 'Daily booking limit (0 = unlimited)'}</Label>
                     <Input type="number" min={0} value={maxDailyBookings}
                       onChange={(e) => setMaxDailyBookings(Math.max(0, Number(e.target.value) || 0))}
                       className="mt-2 h-10 text-xs rounded-xl" />

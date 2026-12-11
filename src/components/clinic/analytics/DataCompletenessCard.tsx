@@ -143,12 +143,12 @@ export function DataCompletenessCard({
         {/* Source of Referral Note */}
         <div className="pt-2 border-t border-border/60 text-[10px] text-muted-foreground flex flex-wrap items-center justify-between gap-2">
           <span>
-            💡 <strong>مصدر معرفة المريض بالعيادة:</strong> يتم تسجيله كحقل اختياري عند إنشاء الملف دون نسب المرضى القدامى إلى أي مصدر بالتخمين.
+            💡 <strong>{isRtl ? 'مصدر معرفة المريض بالعيادة:' : 'Referral source:'}</strong> {isRtl ? 'يتم تسجيله كحقل اختياري عند إنشاء الملف دون نسب المرضى القدامى إلى أي مصدر بالتخمين.' : 'Recorded as an optional field when a record is created; existing patients are never assigned a source by guesswork.'}
           </span>
           <span className="font-bold text-foreground">
             {incompletePatientsCount > 0
-              ? `يوجد ${incompletePatientsCount} ملف مريض يحتاج استكمال بيانات`
-              : 'جميع ملفات المرضى مستوفاة البيانات ✓'}
+              ? (isRtl ? `يوجد ${incompletePatientsCount} ملف مريض يحتاج استكمال بيانات` : `${incompletePatientsCount} patient records need completion`)
+              : (isRtl ? 'جميع ملفات المرضى مستوفاة البيانات ✓' : 'All patient records are complete ✓')}
           </span>
         </div>
       </div>
@@ -159,10 +159,10 @@ export function DataCompletenessCard({
           <DialogHeader className="text-start pb-3 border-b border-border/80">
             <DialogTitle className="text-base font-black text-foreground flex items-center gap-2">
               <AlertTriangle className="w-5 h-5 text-amber-500" />
-              <span>قائمة السجلات الطبية والبيانات الناقصة</span>
+              <span>{isRtl ? 'قائمة السجلات الطبية والبيانات الناقصة' : 'Records with Missing Data'}</span>
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground mt-1">
-              يمكنك فتح ملف أي مريض واستكمال بياناته مباشرة دون أي تعديل تلقائي على قيمه الحالية.
+              {isRtl ? 'يمكنك فتح ملف أي مريض واستكمال بياناته مباشرة دون أي تعديل تلقائي على قيمه الحالية.' : 'Open any patient record to complete its data directly; existing values are never changed automatically.'}
             </DialogDescription>
 
             {/* Tab switch */}
@@ -176,7 +176,7 @@ export function DataCompletenessCard({
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                ملفات المرضى ({incompletePatients.length})
+                {isRtl ? 'ملفات المرضى' : 'Patient Records'} ({incompletePatients.length})
               </button>
               <button
                 type="button"
@@ -187,7 +187,7 @@ export function DataCompletenessCard({
                     : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
-                زيارات بحاجة لتوثيق ({incompleteVisits.length})
+                {isRtl ? 'زيارات بحاجة لتوثيق' : 'Visits Needing Documentation'} ({incompleteVisits.length})
               </button>
             </div>
           </DialogHeader>
@@ -197,7 +197,7 @@ export function DataCompletenessCard({
             {modalTab === 'patients' ? (
               incompletePatients.length === 0 ? (
                 <div className="p-8 text-center text-xs text-emerald-600 font-bold">
-                  جميع ملفات المرضى مستوفاة الأعمار والمناطق بنسبة 100%!
+                  {isRtl ? 'جميع ملفات المرضى مستوفاة الأعمار والمناطق بنسبة 100%!' : 'All patient records have age and area filled in, 100%!'}
                 </div>
               ) : (
                 incompletePatients.slice(0, 25).map((p) => (
@@ -206,7 +206,7 @@ export function DataCompletenessCard({
                     className="p-3 rounded-2xl border border-border bg-card flex items-center justify-between gap-3 text-xs"
                   >
                     <div>
-                      <span className="font-black text-foreground block">{p.name || 'بدون اسم'}</span>
+                      <span className="font-black text-foreground block">{p.name || (isRtl ? 'بدون اسم' : 'Unnamed')}</span>
                       <span className="text-[11px] text-muted-foreground font-mono font-bold block">{p.phone}</span>
                       <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                         {p.missingFields.map((f, i) => (
@@ -214,7 +214,7 @@ export function DataCompletenessCard({
                             key={i}
                             className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-bold"
                           >
-                            ينقص: {f}
+                            {isRtl ? 'ينقص:' : 'Missing:'} {f}
                           </span>
                         ))}
                       </div>
@@ -226,7 +226,7 @@ export function DataCompletenessCard({
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-primary text-white hover:bg-primary/90 shrink-0"
                     >
-                      <span>فتح الملف</span>
+                      <span>{isRtl ? 'فتح الملف' : 'Open Record'}</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
@@ -235,7 +235,7 @@ export function DataCompletenessCard({
             ) : (
               incompleteVisits.length === 0 ? (
                 <div className="p-8 text-center text-xs text-emerald-600 font-bold">
-                  جميع كشوفات وزيارات الفترة موثقة بالكامل بنسبة 100%!
+                  {isRtl ? 'جميع كشوفات وزيارات الفترة موثقة بالكامل بنسبة 100%!' : 'All visits in this period are fully documented, 100%!'}
                 </div>
               ) : (
                 incompleteVisits.slice(0, 25).map((v) => (
@@ -245,14 +245,14 @@ export function DataCompletenessCard({
                   >
                     <div>
                       <span className="font-black text-foreground block">{v.patientName}</span>
-                      <span className="text-[11px] text-muted-foreground font-mono font-bold block">التاريخ: {v.date}</span>
+                      <span className="text-[11px] text-muted-foreground font-mono font-bold block">{isRtl ? 'التاريخ:' : 'Date:'} {v.date}</span>
                       <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                         {v.missingFields.map((f, i) => (
                           <span
                             key={i}
                             className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-bold"
                           >
-                            ينقص: {f}
+                            {isRtl ? 'ينقص:' : 'Missing:'} {f}
                           </span>
                         ))}
                       </div>
@@ -264,7 +264,7 @@ export function DataCompletenessCard({
                       rel="noopener noreferrer"
                       className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold bg-secondary hover:bg-secondary/80 text-foreground border border-border/80 shrink-0"
                     >
-                      <span>عرض الكشف</span>
+                      <span>{isRtl ? 'عرض الكشف' : 'View Visit'}</span>
                       <ExternalLink className="w-3 h-3" />
                     </a>
                   </div>
@@ -279,7 +279,7 @@ export function DataCompletenessCard({
               onClick={() => setIsModalOpen(false)}
               className="rounded-xl text-xs font-bold bg-secondary text-foreground"
             >
-              إغلاق
+              {isRtl ? 'إغلاق' : 'Close'}
             </Button>
           </div>
         </DialogContent>

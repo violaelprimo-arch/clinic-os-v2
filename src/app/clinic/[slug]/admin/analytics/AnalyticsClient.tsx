@@ -11,6 +11,7 @@ import { collection, query, where, getDocs, onSnapshot } from 'firebase/firestor
 import { toast } from 'sonner'
 import { useLanguage } from '@/context/LanguageContext'
 import { ClinicLoading } from '@/components/clinic/ClinicLoading'
+import { EXPENSE_CATEGORY_LABELS, EXPENSE_CATEGORY_LABELS_EN } from '@/lib/clinic-erp'
 import {
   DateRange,
   PeriodComparison,
@@ -46,7 +47,14 @@ import { resolveAppointmentFinancials, type UnifiedFinancialReport } from '@/lib
 import { subscribeClinicQueueSignal } from '@/lib/queueSync'
 
 export default function AnalyticsClient({ slug }: { slug: string }) {
-  const { t, language, isRtl, dir } = useLanguage()
+  const { t, language, isRtl, dir, tDynamic } = useLanguage()
+  const currency = isRtl ? 'ج.م' : 'EGP'
+  const numLocale = isRtl ? 'ar-EG' : 'en-US'
+  const categoryLabels: Record<string, string> = isRtl ? EXPENSE_CATEGORY_LABELS : EXPENSE_CATEGORY_LABELS_EN
+  const isRtlRef = useRef(isRtl)
+  useEffect(() => {
+    isRtlRef.current = isRtl
+  }, [isRtl])
 
   // State: Clinic & Permissions
   const [clinic, setClinic] = useState<any>(null)
@@ -205,12 +213,12 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
           setUnifiedFinanceReport(data.report)
           setFinanceError(null)
         } else {
-          setFinanceError(data?.error || 'تعذر مزامنة البيانات المالية الموحدة')
+          setFinanceError(data?.error || (isRtl ? 'تعذر مزامنة البيانات المالية الموحدة' : 'Could not sync the unified financial data'))
         }
       })
       .catch((err: any) => {
         if (err?.name === 'AbortError' || seq !== financeReqSeqRef.current) return
-        setFinanceError('تعذر الاتصال بخدمة التقارير المالية')
+        setFinanceError((isRtl ? 'تعذر الاتصال بخدمة التقارير المالية' : 'Could not reach the financial reports service'))
       })
 
     return () => {
@@ -238,7 +246,7 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
           setRawAppointments(list)
           setIsLoadingData(false)
           setLastUpdated(
-            new Intl.DateTimeFormat('ar-EG', {
+            new Intl.DateTimeFormat(isRtlRef.current ? 'ar-EG' : 'en-US', {
               hour: 'numeric',
               minute: 'numeric',
               second: 'numeric',
@@ -250,7 +258,7 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
         (err) => {
           console.error('Appointments snapshot error:', err)
           setIsLoadingData(false)
-          toast.error('حدث خطأ أثناء تحميل بيانات المواعيد')
+          toast.error((isRtl ? 'حدث خطأ أثناء تحميل بيانات المواعيد' : 'An error occurred while loading appointment data'))
         }
       )
 
@@ -770,20 +778,20 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
       .filter((p) => {
         const missing: string[] = []
         if (!p.dob && (p.age === undefined || p.age === null || String(p.age).trim() === '')) {
-          missing.push('العمر')
+          missing.push((isRtl ? 'العمر' : 'Age'))
         }
         if (!p.city && !p.address) {
-          missing.push('المنطقة السكنية')
+          missing.push((isRtl ? 'المنطقة السكنية' : 'Residential area'))
         }
         return missing.length > 0
       })
       .map((p) => {
         const missing: string[] = []
         if (!p.dob && (p.age === undefined || p.age === null || String(p.age).trim() === '')) {
-          missing.push('العمر')
+          missing.push((isRtl ? 'العمر' : 'Age'))
         }
         if (!p.city && !p.address) {
-          missing.push('المنطقة السكنية')
+          missing.push((isRtl ? 'المنطقة السكنية' : 'Residential area'))
         }
         return {
           id: p.id,
@@ -792,27 +800,27 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
           missingFields: missing
         }
       })
-  }, [uniquePatientsList])
+  }, [uniquePatientsList, isRtl])
 
   const incompleteVisits = useMemo(() => {
     return completedVisits
       .filter((v) => {
         const missing: string[] = []
         if (!v.diagnosis || v.diagnosis.trim().length <= 1) {
-          missing.push('التشخيص الطبي')
+          missing.push((isRtl ? 'التشخيص الطبي' : 'Diagnosis'))
         }
         if (!v.startedAt || !v.completedAt) {
-          missing.push('توقيتات الكشف')
+          missing.push((isRtl ? 'توقيتات الكشف' : 'Visit timestamps'))
         }
         return missing.length > 0
       })
       .map((v) => {
         const missing: string[] = []
         if (!v.diagnosis || v.diagnosis.trim().length <= 1) {
-          missing.push('التشخيص الطبي')
+          missing.push((isRtl ? 'التشخيص الطبي' : 'Diagnosis'))
         }
         if (!v.startedAt || !v.completedAt) {
-          missing.push('توقيتات الكشف')
+          missing.push((isRtl ? 'توقيتات الكشف' : 'Visit timestamps'))
         }
         return {
           id: v.id,
@@ -821,7 +829,7 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
           missingFields: missing
         }
       })
-  }, [completedVisits])
+  }, [completedVisits, isRtl])
 
   // Metric Deltas
   const uniquePatientsDelta = useMemo(() => {
@@ -880,12 +888,12 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
 
   const handleExportExcel = async () => {
     try {
-      toast.info('جاري إعداد مصنف الإكسيل المعتمد للتحليلات...')
+      toast.info((isRtl ? 'جاري إعداد مصنف الإكسيل المعتمد للتحليلات...' : 'Preparing the analytics Excel workbook...'))
       await exportAnalyticsToExcel(getExportPayload())
-      toast.success('تم تصدير ملف الإكسيل بنجاح!')
+      toast.success((isRtl ? 'تم تصدير ملف الإكسيل بنجاح!' : 'Excel file exported successfully!'))
     } catch (err: any) {
       console.error(err)
-      toast.error('حدث خطأ أثناء تصدير الإكسيل: ' + err.message)
+      toast.error((isRtl ? 'حدث خطأ أثناء تصدير الإكسيل: ' : 'Excel export failed: ') + err.message)
     }
   }
 
@@ -894,13 +902,13 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
       printAnalyticsReport(getExportPayload())
     } catch (err: any) {
       console.error(err)
-      toast.error('حدث خطأ أثناء تحضير الطباعة: ' + err.message)
+      toast.error((isRtl ? 'حدث خطأ أثناء تحضير الطباعة: ' : 'Print preparation failed: ') + err.message)
     }
   }
 
   // Loading Screen
   if (isLoadingClinic) {
-    return <ClinicLoading fullScreen size="lg" label="جاري تحميل نظام التحليلات والإحصائيات..." />
+    return <ClinicLoading fullScreen size="lg" label={(isRtl ? 'جاري تحميل نظام التحليلات والإحصائيات...' : 'Loading analytics & statistics...')} />
   }
 
   return (
@@ -913,10 +921,10 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
             <span>ClinicOS Analytics & Intelligence</span>
           </div>
           <h1 className="text-xl sm:text-2xl font-black text-foreground tracking-tight">
-            التحليلات والإحصائيات الطبية والتشغيلية
+            {isRtl ? 'التحليلات والإحصائيات الطبية والتشغيلية' : 'Medical & Operational Analytics'}
           </h1>
           <p className="text-xs text-muted-foreground font-medium mt-0.5">
-            مؤشرات أداء متكاملة تدعم اتخاذ القرارات السريرية، الإدارية، والمالية الدقيقة
+            {isRtl ? 'مؤشرات أداء متكاملة تدعم اتخاذ القرارات السريرية، الإدارية، والمالية الدقيقة' : 'Integrated KPIs that support precise clinical, administrative and financial decisions'}
           </p>
         </div>
       </div>
@@ -944,7 +952,7 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
         }}
         onExportExcel={handleExportExcel}
         onExportPdf={handleExportPdf}
-        lastUpdatedText={`آخر تحديث: ${lastUpdated || 'الآن'}`}
+        lastUpdatedText={isRtl ? `آخر تحديث: ${lastUpdated || 'الآن'}` : `Last updated: ${lastUpdated || 'now'}`}
         isRtl={isRtl}
         language={language}
       />
@@ -953,14 +961,14 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
         <div className="p-4 rounded-2xl bg-destructive/10 border border-destructive/30 text-destructive flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs font-bold">
             <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{financeError} — الأرقام المعروضة قد لا تشمل كل المصروفات والمعمل.</span>
+            <span>{financeError} — {isRtl ? 'الأرقام المعروضة قد لا تشمل كل المصروفات والمعمل.' : 'The figures shown may not include all expenses and lab data.'}</span>
           </div>
           <button
             type="button"
             onClick={() => setFinanceRefreshTick((n) => n + 1)}
             className="px-3 py-1 bg-destructive text-white rounded-lg text-xs font-bold hover:bg-destructive/90 transition cursor-pointer"
           >
-            إعادة المحاولة
+            {isRtl ? 'إعادة المحاولة' : 'Retry'}
           </button>
         </div>
       )}
@@ -1051,49 +1059,49 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
           <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border/80">
             <div>
               <h3 className="font-black text-sm text-foreground">
-                التدفقات المالية الموحدة عبر الزمن (مطابقة لتقرير المالية)
+                {isRtl ? 'التدفقات المالية الموحدة عبر الزمن (مطابقة لتقرير المالية)' : 'Unified Cash Flows Over Time (matches the finance report)'}
               </h3>
               <p className="text-[11px] text-muted-foreground">
-                الإيرادات، المقبوضات، المصروفات التشغيلية، مدفوعات المشتريات، المعمل مقابل العيادة، ومقارنة الفروع
+                {isRtl ? 'الإيرادات، المقبوضات، المصروفات التشغيلية، مدفوعات المشتريات، المعمل مقابل العيادة، ومقارنة الفروع' : 'Revenue, collections, operating expenses, purchase payments, lab vs clinic, and branch comparison'}
               </p>
             </div>
             <span className="text-xs font-black px-3 py-1 rounded-full bg-primary/10 text-primary">
-              صافي الحركة النقدية: {unifiedFinanceReport.summary.netCashFlow.toLocaleString('ar-EG')} ج.م
+              {isRtl ? 'صافي الحركة النقدية:' : 'Net cash flow:'} {unifiedFinanceReport.summary.netCashFlow.toLocaleString(numLocale)} {currency}
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
             <div className="p-4 rounded-2xl bg-secondary/40 border border-border/60 space-y-2">
-              <div className="font-black text-foreground">العيادة مقابل المعمل</div>
-              <div className="flex justify-between"><span>إيراد العيادة:</span><strong className="font-mono">{unifiedFinanceReport.departmentComparison.clinicRevenue.toLocaleString('ar-EG')} ج.م</strong></div>
-              <div className="flex justify-between"><span>تحصيل العيادة:</span><strong className="font-mono text-emerald-600">{unifiedFinanceReport.departmentComparison.clinicCollected.toLocaleString('ar-EG')} ج.م</strong></div>
-              <div className="flex justify-between"><span>إيراد المعمل:</span><strong className="font-mono">{unifiedFinanceReport.departmentComparison.labRevenue.toLocaleString('ar-EG')} ج.م</strong></div>
-              <div className="flex justify-between"><span>تحصيل المعمل:</span><strong className="font-mono text-teal-600">{unifiedFinanceReport.departmentComparison.labCollected.toLocaleString('ar-EG')} ج.م</strong></div>
+              <div className="font-black text-foreground">{isRtl ? 'العيادة مقابل المعمل' : 'Clinic vs Lab'}</div>
+              <div className="flex justify-between"><span>{isRtl ? 'إيراد العيادة:' : 'Clinic revenue:'}</span><strong className="font-mono">{unifiedFinanceReport.departmentComparison.clinicRevenue.toLocaleString(numLocale)} {currency}</strong></div>
+              <div className="flex justify-between"><span>{isRtl ? 'تحصيل العيادة:' : 'Clinic collected:'}</span><strong className="font-mono text-emerald-600">{unifiedFinanceReport.departmentComparison.clinicCollected.toLocaleString(numLocale)} {currency}</strong></div>
+              <div className="flex justify-between"><span>{isRtl ? 'إيراد المعمل:' : 'Lab revenue:'}</span><strong className="font-mono">{unifiedFinanceReport.departmentComparison.labRevenue.toLocaleString(numLocale)} {currency}</strong></div>
+              <div className="flex justify-between"><span>{isRtl ? 'تحصيل المعمل:' : 'Lab collected:'}</span><strong className="font-mono text-teal-600">{unifiedFinanceReport.departmentComparison.labCollected.toLocaleString(numLocale)} {currency}</strong></div>
             </div>
 
             <div className="p-4 rounded-2xl bg-secondary/40 border border-border/60 space-y-2">
-              <div className="font-black text-foreground">توزيع المصروفات حسب التصنيف</div>
+              <div className="font-black text-foreground">{isRtl ? 'توزيع المصروفات حسب التصنيف' : 'Expenses by Category'}</div>
               {unifiedFinanceReport.expensesByCategory.length === 0 ? (
-                <p className="text-muted-foreground">لا توجد مصروفات في هذه الفترة.</p>
+                <p className="text-muted-foreground">{isRtl ? 'لا توجد مصروفات في هذه الفترة.' : 'No expenses in this period.'}</p>
               ) : (
                 unifiedFinanceReport.expensesByCategory.slice(0, 5).map((cat) => (
                   <div key={cat.category} className="flex justify-between">
-                    <span>{cat.category} ({cat.count})</span>
-                    <strong className="font-mono">{cat.amount.toLocaleString('ar-EG')} ج.م</strong>
+                    <span>{categoryLabels[cat.category] || cat.category} ({cat.count})</span>
+                    <strong className="font-mono">{cat.amount.toLocaleString(numLocale)} {currency}</strong>
                   </div>
                 ))
               )}
             </div>
 
             <div className="p-4 rounded-2xl bg-secondary/40 border border-border/60 space-y-2">
-              <div className="font-black text-foreground">أعلى مصادر الإيرادات</div>
+              <div className="font-black text-foreground">{isRtl ? 'أعلى مصادر الإيرادات' : 'Top Revenue Sources'}</div>
               {unifiedFinanceReport.topRevenueSources.length === 0 ? (
-                <p className="text-muted-foreground">لا توجد إيرادات مسجلة في هذه الفترة.</p>
+                <p className="text-muted-foreground">{isRtl ? 'لا توجد إيرادات مسجلة في هذه الفترة.' : 'No revenue recorded in this period.'}</p>
               ) : (
                 unifiedFinanceReport.topRevenueSources.slice(0, 5).map((src) => (
                   <div key={`${src.source}_${src.name}`} className="flex justify-between">
-                    <span className="truncate max-w-[160px]">{src.name}</span>
-                    <strong className="font-mono">{src.total.toLocaleString('ar-EG')} ج.م</strong>
+                    <span className="truncate max-w-[160px]">{tDynamic(src.name)}</span>
+                    <strong className="font-mono">{src.total.toLocaleString(numLocale)} {currency}</strong>
                   </div>
                 ))
               )}
@@ -1102,27 +1110,27 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
 
           {unifiedFinanceReport.timeline.length > 0 && (
             <div className="overflow-x-auto">
-              <table className="w-full text-xs text-right">
+              <table className="w-full text-xs text-start">
                 <thead className="bg-secondary/60 text-muted-foreground">
                   <tr>
-                    <th className="p-2">التاريخ</th>
-                    <th className="p-2">الإيرادات</th>
-                    <th className="p-2">المقبوضات</th>
-                    <th className="p-2">المصروفات التشغيلية</th>
-                    <th className="p-2">مدفوعات المشتريات</th>
-                    <th className="p-2">صافي الحركة النقدية</th>
+                    <th className="p-2">{isRtl ? 'التاريخ' : 'Date'}</th>
+                    <th className="p-2">{isRtl ? 'الإيرادات' : 'Revenue'}</th>
+                    <th className="p-2">{isRtl ? 'المقبوضات' : 'Collections'}</th>
+                    <th className="p-2">{isRtl ? 'المصروفات التشغيلية' : 'Operating Expenses'}</th>
+                    <th className="p-2">{isRtl ? 'مدفوعات المشتريات' : 'Purchase Payments'}</th>
+                    <th className="p-2">{isRtl ? 'صافي الحركة النقدية' : 'Net Cash Flow'}</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
                   {unifiedFinanceReport.timeline.slice(-14).map((pt) => (
                     <tr key={pt.key}>
                       <td className="p-2 font-mono font-bold">{pt.date}</td>
-                      <td className="p-2 font-mono">{pt.revenue.toLocaleString('ar-EG')}</td>
-                      <td className="p-2 font-mono text-emerald-600 font-bold">{pt.collected.toLocaleString('ar-EG')}</td>
-                      <td className="p-2 font-mono text-amber-600">{pt.operatingExpenses.toLocaleString('ar-EG')}</td>
-                      <td className="p-2 font-mono text-rose-600">{pt.purchasePayments.toLocaleString('ar-EG')}</td>
+                      <td className="p-2 font-mono">{pt.revenue.toLocaleString(numLocale)}</td>
+                      <td className="p-2 font-mono text-emerald-600 font-bold">{pt.collected.toLocaleString(numLocale)}</td>
+                      <td className="p-2 font-mono text-amber-600">{pt.operatingExpenses.toLocaleString(numLocale)}</td>
+                      <td className="p-2 font-mono text-rose-600">{pt.purchasePayments.toLocaleString(numLocale)}</td>
                       <td className={`p-2 font-mono font-black ${pt.netCashFlow >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
-                        {pt.netCashFlow.toLocaleString('ar-EG')} ج.م
+                        {pt.netCashFlow.toLocaleString(numLocale)} {currency}
                       </td>
                     </tr>
                   ))}

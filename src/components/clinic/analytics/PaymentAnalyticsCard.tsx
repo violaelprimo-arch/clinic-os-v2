@@ -150,7 +150,7 @@ export function PaymentAnalyticsCard({
             <CheckCircle2 className="w-4 h-4" />
           </div>
           <span className="text-lg font-black font-mono text-emerald-600 dark:text-emerald-400 mt-1 block">
-            {totalConfirmedAmount.toLocaleString()} <span className="text-xs font-bold">ج.م</span>
+            {totalConfirmedAmount.toLocaleString()} <span className="text-xs font-bold">{isRtl ? 'ج.م' : 'EGP'}</span>
           </span>
           <span className="text-[10px] text-muted-foreground block font-bold">
             {totalConfirmedCount} {language === 'en' ? 'transactions' : 'عملية مؤكدة'}
@@ -164,7 +164,7 @@ export function PaymentAnalyticsCard({
             <Clock className="w-4 h-4" />
           </div>
           <span className="text-lg font-black font-mono text-amber-600 dark:text-amber-400 mt-1 block">
-            {totalPendingAmount.toLocaleString()} <span className="text-xs font-bold">ج.م</span>
+            {totalPendingAmount.toLocaleString()} <span className="text-xs font-bold">{isRtl ? 'ج.م' : 'EGP'}</span>
           </span>
           <span className="text-[10px] text-muted-foreground block font-bold">
             {totalPendingCount} {language === 'en' ? 'not counted as revenue' : 'عملية (لا تحتسب إيراد)'}
@@ -178,7 +178,7 @@ export function PaymentAnalyticsCard({
             <RotateCcw className="w-4 h-4" />
           </div>
           <span className="text-lg font-black font-mono text-rose-600 dark:text-rose-400 mt-1 block">
-            {totalRefundedAmount.toLocaleString()} <span className="text-xs font-bold">ج.م</span>
+            {totalRefundedAmount.toLocaleString()} <span className="text-xs font-bold">{isRtl ? 'ج.م' : 'EGP'}</span>
           </span>
           <span className="text-[10px] text-muted-foreground block font-bold">
             {totalRefundedCount} {language === 'en' ? 'refunded' : 'عملية مسترجعة'}
@@ -192,7 +192,7 @@ export function PaymentAnalyticsCard({
             <Wallet className="w-4 h-4" />
           </div>
           <span className="text-lg font-black font-mono text-primary mt-1 block">
-            {netCollectionAmount.toLocaleString()} <span className="text-xs font-bold">ج.م</span>
+            {netCollectionAmount.toLocaleString()} <span className="text-xs font-bold">{isRtl ? 'ج.م' : 'EGP'}</span>
           </span>
           <span className="text-[10px] text-muted-foreground block font-bold">
             {language === 'en' ? 'Confirmed minus Refunds' : 'المؤكد بعد خصم المرتجع'}
@@ -250,15 +250,15 @@ export function PaymentAnalyticsCard({
               {hoveredMethod ? (
                 <>
                   <span className="text-xs font-black" style={{ color: hoveredMethod.color }}>
-                    {hoveredMethod.nameAr}
+                    {language === 'en' ? hoveredMethod.nameEn : hoveredMethod.nameAr}
                   </span>
                   <span className="text-sm font-black font-mono text-foreground mt-0.5">
                     {metricMode === 'amount'
-                      ? `${hoveredMethod.confirmedAmount.toLocaleString()} ج.م`
-                      : `${hoveredMethod.confirmedCount} عملية`}
+                      ? `${hoveredMethod.confirmedAmount.toLocaleString()} ${isRtl ? 'ج.م' : 'EGP'}`
+                      : `${hoveredMethod.confirmedCount} ${isRtl ? 'عملية' : 'transactions'}`}
                   </span>
                   <span className="text-[10px] text-muted-foreground font-bold">
-                    {hoveredMethod.uniquePatientsCount} مريض
+                    {hoveredMethod.uniquePatientsCount} {isRtl ? 'مريض' : 'patients'}
                   </span>
                 </>
               ) : (
@@ -267,7 +267,7 @@ export function PaymentAnalyticsCard({
                     {metricMode === 'amount' ? `${totalConfirmedAmount.toLocaleString()}` : totalConfirmedCount}
                   </span>
                   <span className="text-[10px] text-muted-foreground font-bold">
-                    {metricMode === 'amount' ? 'ج.م مؤكد' : 'عملية مؤكدة'}
+                    {metricMode === 'amount' ? (isRtl ? 'ج.م مؤكد' : 'EGP confirmed') : (isRtl ? 'عملية مؤكدة' : 'confirmed transactions')}
                   </span>
                 </>
               )}
@@ -304,7 +304,7 @@ export function PaymentAnalyticsCard({
 
                   <div className="text-end font-mono">
                     <span className="text-xs font-black text-foreground block">
-                      {m.confirmedAmount.toLocaleString()} ج.م
+                      {m.confirmedAmount.toLocaleString()} {isRtl ? 'ج.م' : 'EGP'}
                     </span>
                     <span className="text-[10px] text-muted-foreground block font-bold">
                       {m.confirmedCount} {language === 'en' ? 'txns' : 'عملية'} ({pct}%)
@@ -338,16 +338,16 @@ export function PaymentAnalyticsCard({
                   </td>
                   <td className="py-2.5 px-3 text-center font-bold font-mono">{m.confirmedCount}</td>
                   <td className="py-2.5 px-3 text-center font-black font-mono text-emerald-600">
-                    {m.confirmedAmount.toLocaleString()} ج.م
+                    {m.confirmedAmount.toLocaleString()} {isRtl ? 'ج.م' : 'EGP'}
                   </td>
                   <td className="py-2.5 px-3 text-center font-mono">
                     {m.uniquePatientsCount} ({m.uniquePatientsPercentage}%)
                   </td>
                   <td className="py-2.5 px-3 text-center font-mono text-amber-600">
-                    {m.pendingCount > 0 ? `${m.pendingCount} (${m.pendingAmount.toLocaleString()} ج.م)` : '—'}
+                    {m.pendingCount > 0 ? `${m.pendingCount} (${m.pendingAmount.toLocaleString()} ${isRtl ? 'ج.م' : 'EGP'})` : '—'}
                   </td>
                   <td className="py-2.5 px-3 text-center font-mono text-rose-600">
-                    {m.refundedCount > 0 ? `${m.refundedCount} (${m.refundedAmount.toLocaleString()} ج.م)` : '—'}
+                    {m.refundedCount > 0 ? `${m.refundedCount} (${m.refundedAmount.toLocaleString()} ${isRtl ? 'ج.م' : 'EGP'})` : '—'}
                   </td>
                 </tr>
               ))}

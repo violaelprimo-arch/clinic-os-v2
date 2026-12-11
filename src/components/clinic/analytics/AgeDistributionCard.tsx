@@ -236,7 +236,7 @@ export function AgeDistributionCard({
                     <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: c.color }} />
                     <span>{language === 'en' ? c.labelEn : c.labelAr}</span>
                   </td>
-                  <td className="py-2 px-3 font-mono text-muted-foreground">{c.range} سنة</td>
+                  <td className="py-2 px-3 font-mono text-muted-foreground">{c.range} {isRtl ? 'سنة' : 'yrs'}</td>
                   <td className="py-2 px-3 text-center font-bold font-mono">{c.count}</td>
                   <td className="py-2 px-3 text-center font-bold font-mono text-primary">{c.percentage}%</td>
                 </tr>

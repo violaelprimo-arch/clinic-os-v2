@@ -187,7 +187,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
             },
             () => {
               if (!cancelled) {
-                setLoadError('تعذر تحميل سجل الحسابات')
+                setLoadError(isRtl ? 'تعذر تحميل سجل الحسابات' : 'Could not load the accounts log')
                 setLoading(false)
               }
             },
@@ -195,12 +195,12 @@ export default function AccountsClient({ slug }: { slug: string }) {
           return
         }
 
-        setLoadError(apiData?.error || 'تعذر تحميل البيانات المالية')
+        setLoadError(apiData?.error || (isRtl ? 'تعذر تحميل البيانات المالية' : 'Could not load financial data'))
         setLoading(false)
       } catch (err: any) {
         if (err?.name === 'AbortError' || cancelled) return
         console.error(err)
-        setLoadError('تعذر الاتصال بخدمة الحسابات')
+        setLoadError(isRtl ? 'تعذر الاتصال بخدمة الحسابات' : 'Could not reach the accounts service')
         setLoading(false)
       }
     }
@@ -234,14 +234,14 @@ export default function AccountsClient({ slug }: { slug: string }) {
           prev.map((a) => (a.id === item.id ? { ...a, ...data.appointment } : a)),
         )
       }
-      toast.success('تم تأكيد استلام الدفعة بنجاح وتسجيلها في الحسابات')
+      toast.success(isRtl ? 'تم تأكيد استلام الدفعة بنجاح وتسجيلها في الحسابات' : 'Payment receipt confirmed and recorded in accounts')
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('clinic_payment_confirmed', { detail: { appointmentId: item.id } }))
         window.dispatchEvent(new CustomEvent('clinic_erp_updated', { detail: { type: 'payment_confirm', appointmentId: item.id } }))
       }
       publishClinicQueueSignal(slug)
     } catch {
-      toast.error('خطأ في تأكيد الدفع')
+      toast.error(isRtl ? 'خطأ في تأكيد الدفع' : 'Error confirming payment')
     } finally {
       setIsProcessing(false)
     }
@@ -271,13 +271,13 @@ export default function AccountsClient({ slug }: { slug: string }) {
       setAppointments((prev) =>
         prev.map((a) => (a.id === item.id ? { ...a, ...data.appointment } : a)),
       )
-      toast.success('تم تطبيق الخصم وتحديث الإجمالي المالي')
+      toast.success(isRtl ? 'تم تطبيق الخصم وتحديث الإجمالي المالي' : 'Discount applied and total updated')
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('clinic_erp_updated', { detail: { type: 'discount', appointmentId: item.id } }))
       }
       publishClinicQueueSignal(slug)
     } catch {
-      toast.error('خطأ في تطبيق الخصم')
+      toast.error(isRtl ? 'خطأ في تطبيق الخصم' : 'Error applying discount')
     } finally {
       setIsProcessing(false)
     }
@@ -470,7 +470,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
     const purchasesList = unifiedReport?.details.purchases || []
     const labOrdersList = unifiedReport?.details.labOrders || []
     if (filtered.length === 0 && expensesList.length === 0 && purchasesList.length === 0) {
-      return toast.info('لا توجد معاملات لتصديرها في النطاق المحدد')
+      return toast.info(isRtl ? 'لا توجد معاملات لتصديرها في النطاق المحدد' : 'No transactions to export in the selected range')
     }
     const { exportComprehensiveFinancialReportExcel } = await import('@/lib/excelExport')
     const effectiveFrom = fromDate || (filtered.length > 0 ? filtered[filtered.length - 1].date : todayCairoStr)
@@ -505,7 +505,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
         netProfit: unifiedReport?.summary.netCashFlow,
       }
     })
-    toast.success('تم تصدير التقرير المالي المنسق (Excel) بنجاح')
+    toast.success(isRtl ? 'تم تصدير التقرير المالي المنسق (Excel) بنجاح' : 'Formatted financial report (Excel) exported')
   }
 
   return (
@@ -674,7 +674,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
         <div className="p-4 rounded-2xl bg-destructive/10 border border-destructive/30 text-destructive flex items-center justify-between gap-3 text-xs font-bold">
           <span>{loadError}</span>
           <Button type="button" size="sm" variant="destructive" onClick={() => setRefreshTick((n) => n + 1)}>
-            إعادة المحاولة
+            {isRtl ? 'إعادة المحاولة' : 'Retry'}
           </Button>
         </div>
       )}
@@ -936,7 +936,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
                         )}
                         {isPartial && (
                           <span className="text-[10px] text-amber-600 block">
-                            مدفوع {fin.paidAmt} • متبقي {fin.dueAmt}
+                            {isRtl ? 'مدفوع' : 'Paid'} {fin.paidAmt} • {isRtl ? 'متبقي' : 'Due'} {fin.dueAmt}
                           </span>
                         )}
                       </td>

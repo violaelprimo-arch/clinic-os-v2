@@ -22,7 +22,9 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import {
   INVENTORY_UNIT_LABELS,
+  INVENTORY_UNIT_LABELS_EN,
   PAYMENT_METHOD_LABELS,
+  PAYMENT_METHOD_LABELS_EN,
   autocompleteInventoryItems,
   type InventoryAlert,
   type InventoryItem,
@@ -33,9 +35,15 @@ import {
   type SupplierRecord,
 } from '@/lib/clinic-erp'
 import { publishClinicQueueSignal } from '@/lib/queueSync'
+import { useLanguage } from '@/context/LanguageContext'
 
 export default function InventoryPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
+  const { isRtl, dir } = useLanguage()
+  const currency = isRtl ? 'ج.م' : 'EGP'
+  const numLocale = isRtl ? 'ar-EG' : 'en-US'
+  const unitLabels: Record<string, string> = isRtl ? INVENTORY_UNIT_LABELS : INVENTORY_UNIT_LABELS_EN
+  const paymentLabels: Record<string, string> = isRtl ? PAYMENT_METHOD_LABELS : PAYMENT_METHOD_LABELS_EN
   const [subTab, setSubTab] = useState<'overview' | 'items' | 'purchase' | 'movements' | 'suppliers' | 'alerts'>('overview')
   const [loading, setLoading] = useState(true)
   const [forbidden, setForbidden] = useState(false)
@@ -136,7 +144,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
         setAlerts(data.alerts || [])
       }
     } catch {
-      toast.error('تعذر تحميل بيانات المخزون')
+      toast.error((isRtl ? 'تعذر تحميل بيانات المخزون' : 'Could not load inventory data'))
     } finally {
       setLoading(false)
     }
@@ -165,7 +173,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
         }
       })
       .catch(() => {
-        if (!cancelled) toast.error('تعذر تحميل بيانات المخزون')
+        if (!cancelled) toast.error((isRtl ? 'تعذر تحميل بيانات المخزون' : 'Could not load inventory data'))
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -196,7 +204,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
     }
     setAutoQuery('')
     setShowAutoDropdown(false)
-    toast.success(`تمت إضافة «${item.name}» مع اقتراح آخر سعر شراء (${item.lastPurchasePrice} ج.م)`)
+    toast.success(isRtl ? `تمت إضافة «${item.name}» مع اقتراح آخر سعر شراء (${item.lastPurchasePrice} ج.م)` : `Added “${item.name}” with last purchase price suggested (${item.lastPurchasePrice} EGP)`)
   }
 
   const handleAddInlineNewItemLine = () => {
@@ -267,13 +275,13 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || 'تعذر حفظ فاتورة المشتريات')
+        toast.error(data.error || (isRtl ? 'تعذر حفظ فاتورة المشتريات' : 'Could not save the purchase invoice'))
         return
       }
       toast.success(
         data.deduplicated
-          ? 'تم تسجيل الفاتورة مسبقًا — تم منع التكرار'
-          : 'تم تسجيل المشتريات وتحديث المخزون والحسابات بنجاح',
+          ? (isRtl ? 'تم تسجيل الفاتورة مسبقًا — تم منع التكرار' : 'This invoice was already recorded. Duplicate prevented.')
+          : (isRtl ? 'تم تسجيل المشتريات وتحديث المخزون والحسابات بنجاح' : 'Purchase recorded; stock and accounts updated'),
       )
       setPurchaseLines([])
       setPurchaseNotes('')
@@ -282,7 +290,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
       notifyErpUpdated('purchase_created')
       void loadInventory()
     } catch {
-      toast.error('حدث خطأ أثناء حفظ المشتريات')
+      toast.error((isRtl ? 'حدث خطأ أثناء حفظ المشتريات' : 'An error occurred while saving the purchase'))
     } finally {
       setSubmittingPurchase(false)
     }
@@ -314,14 +322,14 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || 'تعذر حفظ الصنف')
+        toast.error(data.error || (isRtl ? 'تعذر حفظ الصنف' : 'Could not save the item'))
         return
       }
-      toast.success(editingItem ? 'تم تحديث الصنف بنجاح' : 'تمت إضافة الصنف للمخزون')
+      toast.success(editingItem ? (isRtl ? 'تم تحديث الصنف بنجاح' : 'Item updated successfully') : (isRtl ? 'تمت إضافة الصنف للمخزون' : 'Item added to inventory'))
       setItemDrawerOpen(false)
       void loadInventory()
     } catch {
-      toast.error('حدث خطأ أثناء الحفظ')
+      toast.error((isRtl ? 'حدث خطأ أثناء الحفظ' : 'An error occurred while saving'))
     } finally {
       setSavingItem(false)
     }
@@ -339,7 +347,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
         body: JSON.stringify({ action: 'upsert_supplier', name: supplierName.trim(), phone: supplierPhone.trim() }),
       })
       if (res.ok) {
-        toast.success('تمت إضافة المورد بنجاح')
+        toast.success((isRtl ? 'تمت إضافة المورد بنجاح' : 'Supplier added successfully'))
         setSupplierName('')
         setSupplierPhone('')
         void loadInventory()
@@ -350,7 +358,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
   }
 
   const handleReversePurchase = async (purchaseId: string) => {
-    if (!confirm('هل تريد إلغاء / إرجاع فاتورة المشتريات عبر حركة عكسية موثقة؟')) return
+    if (!confirm((isRtl ? 'هل تريد إلغاء / إرجاع فاتورة المشتريات عبر حركة عكسية موثقة؟' : 'Cancel / return this purchase invoice with a documented reversal entry?'))) return
     try {
       const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory`, {
         method: 'POST',
@@ -360,14 +368,14 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || 'تعذر عكس الفاتورة')
+        toast.error(data.error || (isRtl ? 'تعذر عكس الفاتورة' : 'Could not reverse the invoice'))
         return
       }
-      toast.success('تمت الحركة العكسية وإلغاء الأثر المالي بنجاح')
+      toast.success((isRtl ? 'تمت الحركة العكسية وإلغاء الأثر المالي بنجاح' : 'Reversal completed and financial impact cancelled'))
       notifyErpUpdated('purchase_reversed')
       void loadInventory()
     } catch {
-      toast.error('حدث خطأ أثناء تنفيذ الحركة العكسية')
+      toast.error((isRtl ? 'حدث خطأ أثناء تنفيذ الحركة العكسية' : 'An error occurred during the reversal'))
     }
   }
 
@@ -376,7 +384,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
     if (!payingPurchase || submittingPayment) return
     const numAmt = Number(payAmount)
     if (!Number.isFinite(numAmt) || numAmt <= 0) {
-      toast.error('يرجى إدخال مبلغ سداد صحيح أكبر من صفر')
+      toast.error((isRtl ? 'يرجى إدخال مبلغ سداد صحيح أكبر من صفر' : 'Please enter a valid payment amount greater than zero'))
       return
     }
     setSubmittingPayment(true)
@@ -397,15 +405,15 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || 'تعذر تسجيل دفعة المورد')
+        toast.error(data.error || (isRtl ? 'تعذر تسجيل دفعة المورد' : 'Could not record the supplier payment'))
         return
       }
-      toast.success('تم تسجيل دفعة السداد للمورد وتحديث المصروفات بنجاح')
+      toast.success((isRtl ? 'تم تسجيل دفعة السداد للمورد وتحديث المصروفات بنجاح' : 'Supplier payment recorded and expenses updated'))
       setPayingPurchase(null)
       notifyErpUpdated('purchase_payment')
       void loadInventory()
     } catch {
-      toast.error('حدث خطأ أثناء تسجيل الدفعة')
+      toast.error((isRtl ? 'حدث خطأ أثناء تسجيل الدفعة' : 'An error occurred while recording the payment'))
     } finally {
       setSubmittingPayment(false)
     }
@@ -413,11 +421,11 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
 
   if (forbidden) {
     return (
-      <div className="p-8 max-w-2xl mx-auto text-center" dir="rtl">
+      <div className="p-8 max-w-2xl mx-auto text-center" dir={dir}>
         <div className="yalla-card p-8 border border-border space-y-3">
           <Package className="w-10 h-10 text-muted-foreground mx-auto" />
-          <h1 className="text-lg font-black">قسم المخزون والمشتريات غير مفعل</h1>
-          <p className="text-xs text-muted-foreground">يمكن لمالك المنصة تفعيل نظام المخزون والمشتريات لهذه العيادة من لوحة المالك.</p>
+          <h1 className="text-lg font-black">{isRtl ? 'قسم المخزون والمشتريات غير مفعل' : 'Inventory & Purchasing is not enabled'}</h1>
+          <p className="text-xs text-muted-foreground">{isRtl ? 'يمكن لمالك المنصة تفعيل نظام المخزون والمشتريات لهذه العيادة من لوحة المالك.' : 'The platform owner can enable Inventory & Purchasing for this clinic from the owner dashboard.'}</p>
         </div>
       </div>
     )
@@ -427,15 +435,15 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
   const filteredItems = items.filter((i) => !itemSearch.trim() || i.name.toLowerCase().includes(itemSearch.toLowerCase()) || i.internalCode.toLowerCase().includes(itemSearch.toLowerCase()))
 
   return (
-    <div className="p-4 md:p-8 space-y-6 max-w-7xl mx-auto" dir="rtl">
+    <div className="p-4 md:p-8 space-y-6 max-w-7xl mx-auto" dir={dir}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-black text-foreground flex items-center gap-2">
             <Package className="w-6 h-6 text-primary" />
-            <span>المخزون والمشتريات</span>
+            <span>{isRtl ? 'المخزون والمشتريات' : 'Inventory & Purchasing'}</span>
           </h1>
           <p className="text-xs text-muted-foreground mt-0.5">
-            إدارة الأصناف الطبية، الإكمال التلقائي للمشتريات، حركات الصرف المعملي، وتنبيهات الصلاحية.
+            {isRtl ? 'إدارة الأصناف الطبية، الإكمال التلقائي للمشتريات، حركات الصرف المعملي، وتنبيهات الصلاحية.' : 'Manage medical supplies, purchase autocomplete, lab consumption and expiry alerts.'}
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -446,7 +454,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
             className="h-9 text-xs font-bold rounded-xl gap-1.5"
           >
             <ShoppingCart className="w-4 h-4 text-emerald-600" />
-            <span>إضافة مشتريات</span>
+            <span>{isRtl ? 'إضافة مشتريات' : 'Add Purchase'}</span>
           </Button>
           <Button
             type="button"
@@ -461,7 +469,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
             className="h-9 text-xs font-black rounded-xl yalla-gradient-btn text-white gap-1.5"
           >
             <Plus className="w-4 h-4" />
-            <span>صنف جديد</span>
+            <span>{isRtl ? 'صنف جديد' : 'New Item'}</span>
           </Button>
         </div>
       </div>
@@ -469,12 +477,12 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
       {/* 6 Sub-tabs */}
       <div className="flex flex-wrap gap-1.5 rounded-2xl bg-muted/50 p-1.5 border border-border">
         {[
-          { id: 'overview', label: 'نظرة عامة', icon: Package },
-          { id: 'items', label: 'الأصناف والمستلزمات', icon: Package },
-          { id: 'purchase', label: 'إضافة مشتريات', icon: ShoppingCart },
-          { id: 'movements', label: 'حركات المخزون', icon: ArrowLeftRight },
-          { id: 'suppliers', label: 'الموردين', icon: Users },
-          { id: 'alerts', label: `التنبيهات والتقارير (${alerts.length})`, icon: AlertTriangle },
+          { id: 'overview', label: (isRtl ? 'نظرة عامة' : 'Overview'), icon: Package },
+          { id: 'items', label: (isRtl ? 'الأصناف والمستلزمات' : 'Items & Supplies'), icon: Package },
+          { id: 'purchase', label: (isRtl ? 'إضافة مشتريات' : 'Add Purchase'), icon: ShoppingCart },
+          { id: 'movements', label: (isRtl ? 'حركات المخزون' : 'Stock Movements'), icon: ArrowLeftRight },
+          { id: 'suppliers', label: (isRtl ? 'الموردين' : 'Suppliers'), icon: Users },
+          { id: 'alerts', label: isRtl ? `التنبيهات والتقارير (${alerts.length})` : `Alerts & Reports (${alerts.length})`, icon: AlertTriangle },
         ].map((tab) => {
           const Icon = tab.icon
           const active = subTab === tab.id
@@ -497,21 +505,21 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
       {subTab === 'overview' && (
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="yalla-card p-5 border border-border">
-            <span className="text-xs font-bold text-muted-foreground block">إجمالي الأصناف المسجلة</span>
+            <span className="text-xs font-bold text-muted-foreground block">{isRtl ? 'إجمالي الأصناف المسجلة' : 'Total Registered Items'}</span>
             <span className="text-2xl font-black text-foreground mt-1 block">{items.length}</span>
           </div>
           <div className="yalla-card p-5 border border-border">
-            <span className="text-xs font-bold text-muted-foreground block">القيمة التقديرية للمخزون</span>
+            <span className="text-xs font-bold text-muted-foreground block">{isRtl ? 'القيمة التقديرية للمخزون' : 'Estimated Stock Value'}</span>
             <span className="text-2xl font-black text-emerald-600 mt-1 block font-mono">
-              {totalInventoryValue.toLocaleString('ar-EG')} ج.م
+              {totalInventoryValue.toLocaleString(numLocale)} {currency}
             </span>
           </div>
           <div className="yalla-card p-5 border border-border">
-            <span className="text-xs font-bold text-muted-foreground block">فواتير المشتريات</span>
+            <span className="text-xs font-bold text-muted-foreground block">{isRtl ? 'فواتير المشتريات' : 'Purchase Invoices'}</span>
             <span className="text-2xl font-black text-primary mt-1 block">{purchases.length}</span>
           </div>
           <div className="yalla-card p-5 border border-border">
-            <span className="text-xs font-bold text-muted-foreground block">التنبيهات النشطة</span>
+            <span className="text-xs font-bold text-muted-foreground block">{isRtl ? 'التنبيهات النشطة' : 'Active Alerts'}</span>
             <span className="text-2xl font-black text-rose-600 mt-1 block">{alerts.length}</span>
           </div>
         </div>
@@ -520,12 +528,12 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
       {subTab === 'items' && (
         <div className="space-y-4">
           <div className="relative max-w-md">
-            <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+            <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
             <Input
               value={itemSearch}
               onChange={(e) => setItemSearch(e.target.value)}
-              placeholder="بحث باسم الصنف أو الكود الداخلي..."
-              className="pr-9 h-9 text-xs rounded-xl"
+              placeholder={(isRtl ? 'بحث باسم الصنف أو الكود الداخلي...' : 'Search by item name or internal code...')}
+              className="ps-9 h-9 text-xs rounded-xl"
             />
           </div>
 
@@ -533,13 +541,13 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
             <table className="w-full text-xs">
               <thead className="bg-muted/50 border-b border-border text-muted-foreground font-bold">
                 <tr>
-                  <th className="py-3 px-4 text-right">الكود</th>
-                  <th className="py-3 px-4 text-right">اسم الصنف</th>
-                  <th className="py-3 px-4 text-right">التصنيف</th>
-                  <th className="py-3 px-4 text-right">الرصيد الحالي</th>
-                  <th className="py-3 px-4 text-right">آخر سعر شراء</th>
-                  <th className="py-3 px-4 text-right">الصلاحية</th>
-                  <th className="py-3 px-4 text-center">إجراء</th>
+                  <th className="py-3 px-4 text-start">{isRtl ? 'الكود' : 'Code'}</th>
+                  <th className="py-3 px-4 text-start">{isRtl ? 'اسم الصنف' : 'Item Name'}</th>
+                  <th className="py-3 px-4 text-start">{isRtl ? 'التصنيف' : 'Category'}</th>
+                  <th className="py-3 px-4 text-start">{isRtl ? 'الرصيد الحالي' : 'Current Stock'}</th>
+                  <th className="py-3 px-4 text-start">{isRtl ? 'آخر سعر شراء' : 'Last Purchase Price'}</th>
+                  <th className="py-3 px-4 text-start">{isRtl ? 'الصلاحية' : 'Expiry'}</th>
+                  <th className="py-3 px-4 text-center">{isRtl ? 'إجراء' : 'Action'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -550,10 +558,10 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                     <td className="py-3 px-4 text-muted-foreground">{item.category}</td>
                     <td className="py-3 px-4">
                       <Badge className={item.quantity <= item.minQuantity ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}>
-                        {item.quantity} {INVENTORY_UNIT_LABELS[item.unit] || item.unit}
+                        {item.quantity} {unitLabels[item.unit] || item.unit}
                       </Badge>
                     </td>
-                    <td className="py-3 px-4 font-mono">{item.lastPurchasePrice} ج.م</td>
+                    <td className="py-3 px-4 font-mono">{item.lastPurchasePrice} {currency}</td>
                     <td className="py-3 px-4 font-mono text-[11px]">{item.expiryDate || '—'}</td>
                     <td className="py-3 px-4 text-center">
                       <Button
@@ -578,7 +586,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                         }}
                         className="h-7 px-2.5 text-[11px]"
                       >
-                        تعديل
+                        {isRtl ? 'تعديل' : 'Edit'}
                       </Button>
                     </td>
                   </tr>
@@ -594,14 +602,14 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
           <form onSubmit={handleSubmitPurchase} className="lg:col-span-7 yalla-card p-5 border border-border space-y-4">
             <h3 className="text-sm font-black flex items-center gap-2">
               <ShoppingCart className="w-4 h-4 text-primary" />
-              <span>تسجيل فاتورة مشتريات جديدة (مع الإكمال التلقائي الذكي)</span>
+              <span>{isRtl ? 'تسجيل فاتورة مشتريات جديدة (مع الإكمال التلقائي الذكي)' : 'Record a New Purchase Invoice (Smart Autocomplete)'}</span>
             </h3>
 
             {/* Deterministic Auto Complete Box (No AI) */}
             <div className="relative space-y-1.5">
               <Label className="text-xs font-bold flex items-center gap-1.5">
                 <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-                <span>ابحث عن صنف مسجل سابقًا أو اكتب اسم صنف جديد:</span>
+                <span>{isRtl ? 'ابحث عن صنف مسجل سابقًا أو اكتب اسم صنف جديد:' : 'Search for an existing item or type a new item name:'}</span>
               </Label>
               <Input
                 value={autoQuery}
@@ -612,7 +620,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                   setShowAutoDropdown(true)
                 }}
                 onKeyDown={handleAutoKeyDown}
-                placeholder="ابدأ بكتابة أول حرف (مثل: قفازات، أنابيب، شاش...)"
+                placeholder={(isRtl ? 'ابدأ بكتابة أول حرف (مثل: قفازات، أنابيب، شاش...)' : 'Start typing (e.g. gloves, tubes, gauze...)')}
                 className="h-10 text-xs rounded-xl"
               />
               {showAutoDropdown && (autoQuery.trim() || suggestions.length > 0) && (
@@ -622,19 +630,19 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                       key={sug.id}
                       type="button"
                       onClick={() => handleSelectSuggestion(sug)}
-                      className={`w-full text-right px-3.5 py-2.5 text-xs flex items-center justify-between border-b border-border/50 last:border-0 cursor-pointer ${
+                      className={`w-full text-start px-3.5 py-2.5 text-xs flex items-center justify-between border-b border-border/50 last:border-0 cursor-pointer ${
                         idx === autoHighlightIdx ? 'bg-primary/10 text-primary' : 'hover:bg-muted/50'
                       }`}
                     >
                       <div>
                         <div className="font-bold">{sug.name}</div>
                         <div className="text-[10px] text-muted-foreground">
-                          {sug.category} • {INVENTORY_UNIT_LABELS[sug.unit] || sug.unit}
+                          {sug.category} • {unitLabels[sug.unit] || sug.unit}
                           {sug.supplierName ? ` • ${sug.supplierName}` : ''}
                         </div>
                       </div>
                       <Badge variant="outline" className="font-mono text-[10px]">
-                        آخر سعر: {sug.lastPurchasePrice} ج.م
+                        {isRtl ? 'آخر سعر:' : 'Last price:'} {sug.lastPurchasePrice} {currency}
                       </Badge>
                     </button>
                   ))}
@@ -642,10 +650,10 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                     <button
                       type="button"
                       onClick={handleAddInlineNewItemLine}
-                      className="w-full text-right px-3.5 py-2.5 text-xs font-bold text-emerald-700 bg-emerald-50/70 hover:bg-emerald-100 flex items-center gap-1.5 cursor-pointer"
+                      className="w-full text-start px-3.5 py-2.5 text-xs font-bold text-emerald-700 bg-emerald-50/70 hover:bg-emerald-100 flex items-center gap-1.5 cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
-                      <span>إضافة صنف جديد باسم «{autoQuery.trim()}» دون مغادرة النموذج</span>
+                      <span>{isRtl ? `إضافة صنف جديد باسم «${autoQuery.trim()}» دون مغادرة النموذج` : `Add new item “${autoQuery.trim()}” without leaving the form`}</span>
                     </button>
                   )}
                 </div>
@@ -657,11 +665,11 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
               {purchaseLines.map((line, idx) => (
                 <div key={idx} className="rounded-xl border border-border p-3 bg-muted/20 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
                   <div className="sm:col-span-4">
-                    <Label className="text-[10px] text-muted-foreground">الصنف</Label>
+                    <Label className="text-[10px] text-muted-foreground">{isRtl ? 'الصنف' : 'Item'}</Label>
                     <div className="font-bold text-xs">{line.itemName}</div>
                   </div>
                   <div className="sm:col-span-2">
-                    <Label className="text-[10px] text-muted-foreground">الوحدة</Label>
+                    <Label className="text-[10px] text-muted-foreground">{isRtl ? 'الوحدة' : 'Unit'}</Label>
                     <select
                       value={line.unit}
                       onChange={(e) => {
@@ -671,13 +679,13 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                       }}
                       className="w-full h-8 rounded-lg border bg-background px-2 text-xs"
                     >
-                      {Object.entries(INVENTORY_UNIT_LABELS).map(([k, v]) => (
+                      {Object.entries(unitLabels).map(([k, v]) => (
                         <option key={k} value={k}>{v}</option>
                       ))}
                     </select>
                   </div>
                   <div className="sm:col-span-2">
-                    <Label className="text-[10px] text-muted-foreground">الكمية</Label>
+                    <Label className="text-[10px] text-muted-foreground">{isRtl ? 'الكمية' : 'Quantity'}</Label>
                     <Input
                       type="number"
                       min="1"
@@ -691,7 +699,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                     />
                   </div>
                   <div className="sm:col-span-3">
-                    <Label className="text-[10px] text-muted-foreground">سعر الوحدة الحالي</Label>
+                    <Label className="text-[10px] text-muted-foreground">{isRtl ? 'سعر الوحدة الحالي' : 'Current Unit Price'}</Label>
                     <Input
                       type="number"
                       min="0"
@@ -722,16 +730,16 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
 
             <div className="grid sm:grid-cols-4 gap-3 pt-2 border-t border-border">
               <div className="space-y-1">
-                <Label className="text-xs font-bold">المورد</Label>
+                <Label className="text-xs font-bold">{isRtl ? 'المورد' : 'Supplier'}</Label>
                 <Input
                   value={purchaseSupplierName}
                   onChange={(e) => setPurchaseSupplierName(e.target.value)}
-                  placeholder="اسم المورد أو الشركة"
+                  placeholder={(isRtl ? 'اسم المورد أو الشركة' : 'Supplier or company name')}
                   className="h-9 text-xs rounded-xl"
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-bold">تاريخ الفاتورة</Label>
+                <Label className="text-xs font-bold">{isRtl ? 'تاريخ الفاتورة' : 'Invoice Date'}</Label>
                 <Input
                   type="date"
                   value={purchaseDate}
@@ -741,25 +749,25 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-bold">حالة الدفع</Label>
+                <Label className="text-xs font-bold">{isRtl ? 'حالة الدفع' : 'Payment Status'}</Label>
                 <select
                   value={purchasePaymentStatus}
                   onChange={(e) => setPurchasePaymentStatus(e.target.value as any)}
                   className="w-full h-9 rounded-xl border bg-background px-2.5 text-xs font-bold"
                 >
-                  <option value="paid">مدفوعة بالكامل (تسجل مصروفًا نقديًا)</option>
-                  <option value="partial">دفعة جزئية</option>
-                  <option value="on_credit">على الحساب / آجل (لا يسجل نقديًا)</option>
+                  <option value="paid">{isRtl ? 'مدفوعة بالكامل (تسجل مصروفًا نقديًا)' : 'Paid in full (recorded as cash expense)'}</option>
+                  <option value="partial">{isRtl ? 'دفعة جزئية' : 'Partial payment'}</option>
+                  <option value="on_credit">{isRtl ? 'على الحساب / آجل (لا يسجل نقديًا)' : 'On credit (not recorded as cash)'}</option>
                 </select>
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-bold">طريقة الدفع</Label>
+                <Label className="text-xs font-bold">{isRtl ? 'طريقة الدفع' : 'Payment Method'}</Label>
                 <select
                   value={purchasePaymentMethod}
                   onChange={(e) => setPurchasePaymentMethod(e.target.value as PaymentMethodType)}
                   className="w-full h-9 rounded-xl border bg-background px-2.5 text-xs font-bold"
                 >
-                  {Object.entries(PAYMENT_METHOD_LABELS).map(([k, v]) => (
+                  {Object.entries(paymentLabels).map(([k, v]) => (
                     <option key={k} value={k}>{v}</option>
                   ))}
                 </select>
@@ -768,7 +776,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
 
             {purchasePaymentStatus === 'partial' && (
               <div className="space-y-1">
-                <Label className="text-xs font-bold">المبلغ المدفوع فعليًا الآن (ج.م)</Label>
+                <Label className="text-xs font-bold">{isRtl ? 'المبلغ المدفوع فعليًا الآن (ج.م)' : 'Amount paid now (EGP)'}</Label>
                 <Input
                   type="number"
                   min="0"
@@ -782,35 +790,35 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
 
             <div className="flex items-center justify-between pt-3 border-t border-border">
               <div className="text-xs font-bold">
-                إجمالي الفاتورة: <span className="text-base font-black text-primary font-mono">{purchaseTotal.toLocaleString('ar-EG')} ج.م</span>
+                {isRtl ? 'إجمالي الفاتورة:' : 'Invoice total:'} <span className="text-base font-black text-primary font-mono">{purchaseTotal.toLocaleString(numLocale)} {currency}</span>
               </div>
               <Button
                 type="submit"
                 disabled={submittingPurchase || purchaseLines.length === 0}
                 className="h-10 px-6 text-xs font-black yalla-gradient-btn text-white rounded-xl"
               >
-                <CheckCircle2 className="w-4 h-4 ml-1.5" />
-                {submittingPurchase ? 'جاري التسجيل...' : 'تأكيد الاستلام وحفظ الفاتورة'}
+                <CheckCircle2 className="w-4 h-4 me-1.5" />
+                {submittingPurchase ? (isRtl ? 'جاري التسجيل...' : 'Saving...') : (isRtl ? 'تأكيد الاستلام وحفظ الفاتورة' : 'Confirm Receipt & Save Invoice')}
               </Button>
             </div>
           </form>
 
           {/* Recent Purchases */}
           <div className="lg:col-span-5 yalla-card p-5 border border-border space-y-3">
-            <h3 className="text-sm font-black">أحدث فواتير المشتريات</h3>
+            <h3 className="text-sm font-black">{isRtl ? 'أحدث فواتير المشتريات' : 'Latest Purchase Invoices'}</h3>
             <div className="space-y-2.5 max-h-[460px] overflow-y-auto">
               {purchases.map((p) => (
                 <div key={p.id} className="rounded-xl border border-border p-3 text-xs space-y-1.5">
                   <div className="flex items-center justify-between font-bold">
-                    <span>{p.invoiceNumber} • {p.supplierName || 'مورد عام'}</span>
+                    <span>{p.invoiceNumber} • {p.supplierName || (isRtl ? 'مورد عام' : 'General supplier')}</span>
                     <Badge variant={p.status === 'returned' ? 'destructive' : 'outline'}>
-                      {p.status === 'returned' ? 'مرتجع / ملغى' : p.paymentStatus === 'paid' ? 'مدفوعة' : p.paymentStatus === 'on_credit' ? 'آجل' : 'جزئي'}
+                      {p.status === 'returned' ? (isRtl ? 'مرتجع / ملغى' : 'Returned / Cancelled') : p.paymentStatus === 'paid' ? (isRtl ? 'مدفوعة' : 'Paid') : p.paymentStatus === 'on_credit' ? (isRtl ? 'آجل' : 'On credit') : (isRtl ? 'جزئي' : 'Partial')}
                     </Badge>
                   </div>
                   <div className="text-[11px] text-muted-foreground">
-                    الإجمالي: <strong className="font-mono">{p.totalAmount} ج.م</strong> • المدفوع: <strong className="font-mono">{p.paidAmount} ج.م</strong>
+                    {isRtl ? 'الإجمالي:' : 'Total:'} <strong className="font-mono">{p.totalAmount} {currency}</strong> • {isRtl ? 'المدفوع:' : 'Paid:'} <strong className="font-mono">{p.paidAmount} {currency}</strong>
                     {(Number(p.dueAmount) > 0) && (
-                      <> • المتبقي: <strong className="font-mono text-amber-600">{p.dueAmount} ج.م</strong></>
+                      <> • {isRtl ? 'المتبقي:' : 'Remaining:'} <strong className="font-mono text-amber-600">{p.dueAmount} {currency}</strong></>
                     )}
                   </div>
                   {p.status === 'completed' && (
@@ -830,7 +838,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                           }}
                           className="h-7 px-2 text-[11px] text-emerald-700 border-emerald-300"
                         >
-                          سداد دفعة للمورد
+                          {isRtl ? 'سداد دفعة للمورد' : 'Pay Supplier'}
                         </Button>
                       )}
                       <Button
@@ -841,13 +849,13 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                         className="h-7 px-2 text-[11px] text-rose-600 gap-1"
                       >
                         <RotateCcw className="w-3 h-3" />
-                        <span>إلغاء / مرتجع بحركة عكسية</span>
+                        <span>{isRtl ? 'إلغاء / مرتجع بحركة عكسية' : 'Cancel / Return via Reversal'}</span>
                       </Button>
                     </div>
                   )}
                 </div>
               ))}
-              {purchases.length === 0 && <p className="text-xs text-muted-foreground text-center py-8">لا توجد فواتير مشتريات بعد.</p>}
+              {purchases.length === 0 && <p className="text-xs text-muted-foreground text-center py-8">{isRtl ? 'لا توجد فواتير مشتريات بعد.' : 'No purchase invoices yet.'}</p>}
             </div>
           </div>
         </div>
@@ -858,12 +866,12 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
           <table className="w-full text-xs">
             <thead className="bg-muted/50 border-b border-border text-muted-foreground font-bold">
               <tr>
-                <th className="py-3 px-4 text-right">الصنف</th>
-                <th className="py-3 px-4 text-right">نوع الحركة</th>
-                <th className="py-3 px-4 text-right">التغير</th>
-                <th className="py-3 px-4 text-right">الرصيد قبل / بعد</th>
-                <th className="py-3 px-4 text-right">التكلفة</th>
-                <th className="py-3 px-4 text-right">التاريخ</th>
+                <th className="py-3 px-4 text-start">{isRtl ? 'الصنف' : 'Item'}</th>
+                <th className="py-3 px-4 text-start">{isRtl ? 'نوع الحركة' : 'Movement Type'}</th>
+                <th className="py-3 px-4 text-start">{isRtl ? 'التغير' : 'Change'}</th>
+                <th className="py-3 px-4 text-start">{isRtl ? 'الرصيد قبل / بعد' : 'Balance Before / After'}</th>
+                <th className="py-3 px-4 text-start">{isRtl ? 'التكلفة' : 'Cost'}</th>
+                <th className="py-3 px-4 text-start">{isRtl ? 'التاريخ' : 'Date'}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-border">
@@ -872,15 +880,15 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                   <td className="py-3 px-4 font-bold">{m.itemName}</td>
                   <td className="py-3 px-4">
                     <Badge variant="outline" className="text-[10px]">
-                      {m.type === 'purchase_in' ? 'وارد مشتريات' : m.type === 'lab_consume' ? 'صرف معمل' : m.type === 'purchase_return' ? 'مرتجع شراء' : 'تسوية'}
+                      {m.type === 'purchase_in' ? (isRtl ? 'وارد مشتريات' : 'Purchase In') : m.type === 'lab_consume' ? (isRtl ? 'صرف معمل' : 'Lab Usage') : m.type === 'purchase_return' ? (isRtl ? 'مرتجع شراء' : 'Purchase Return') : (isRtl ? 'تسوية' : 'Adjustment')}
                     </Badge>
                   </td>
                   <td className={`py-3 px-4 font-mono font-bold ${m.quantityDelta >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
                     {m.quantityDelta >= 0 ? `+${m.quantityDelta}` : m.quantityDelta}
                   </td>
                   <td className="py-3 px-4 font-mono text-muted-foreground">{m.previousQty} → {m.newQty}</td>
-                  <td className="py-3 px-4 font-mono">{m.totalCost} ج.م</td>
-                  <td className="py-3 px-4 font-mono text-[11px]">{new Date(m.createdAt).toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' })}</td>
+                  <td className="py-3 px-4 font-mono">{m.totalCost} {currency}</td>
+                  <td className="py-3 px-4 font-mono text-[11px]">{new Date(m.createdAt).toLocaleString(numLocale, { timeZone: 'Africa/Cairo' })}</td>
                 </tr>
               ))}
             </tbody>
@@ -891,15 +899,15 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
       {subTab === 'suppliers' && (
         <div className="grid md:grid-cols-12 gap-6">
           <form onSubmit={handleAddSupplier} className="md:col-span-4 yalla-card p-5 border border-border space-y-3 h-fit">
-            <h3 className="text-sm font-black">إضافة مورد جديد</h3>
-            <Input value={supplierName} onChange={(e) => setSupplierName(e.target.value)} placeholder="اسم المورد أو الشركة *" required className="h-9 text-xs rounded-xl" />
-            <Input value={supplierPhone} onChange={(e) => setSupplierPhone(e.target.value)} placeholder="رقم الهاتف" className="h-9 text-xs rounded-xl font-mono" dir="ltr" />
+            <h3 className="text-sm font-black">{isRtl ? 'إضافة مورد جديد' : 'Add New Supplier'}</h3>
+            <Input value={supplierName} onChange={(e) => setSupplierName(e.target.value)} placeholder={(isRtl ? 'اسم المورد أو الشركة *' : 'Supplier or company name *')} required className="h-9 text-xs rounded-xl" />
+            <Input value={supplierPhone} onChange={(e) => setSupplierPhone(e.target.value)} placeholder={(isRtl ? 'رقم الهاتف' : 'Phone Number')} className="h-9 text-xs rounded-xl font-mono" dir="ltr" />
             <Button type="submit" disabled={savingSupplier} className="w-full h-9 text-xs font-bold yalla-gradient-btn text-white rounded-xl">
-              حفظ المورد
+              {isRtl ? 'حفظ المورد' : 'Save Supplier'}
             </Button>
           </form>
           <div className="md:col-span-8 yalla-card p-5 border border-border space-y-2">
-            <h3 className="text-sm font-black mb-3">قائمة الموردين</h3>
+            <h3 className="text-sm font-black mb-3">{isRtl ? 'قائمة الموردين' : 'Supplier List'}</h3>
             {suppliers.map((s) => (
               <div key={s.id} className="flex items-center justify-between rounded-xl border border-border p-3 text-xs">
                 <span className="font-bold">{s.name}</span>
@@ -924,7 +932,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
             </div>
           ))}
           {alerts.length === 0 && (
-            <div className="yalla-card p-8 text-center text-xs text-muted-foreground">لا توجد تنبيهات مخزون أو صلاحية حاليًا.</div>
+            <div className="yalla-card p-8 text-center text-xs text-muted-foreground">{isRtl ? 'لا توجد تنبيهات مخزون أو صلاحية حاليًا.' : 'No stock or expiry alerts right now.'}</div>
           )}
         </div>
       )}
@@ -935,31 +943,31 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
           <div onClick={() => setItemDrawerOpen(false)} className="flex-1 bg-black/50" />
           <div className="w-full max-w-md bg-card border-s border-border shadow-2xl flex flex-col h-full">
             <div className="p-5 border-b border-border flex items-center justify-between">
-              <h3 className="font-black text-sm">{editingItem ? 'تعديل صنف' : 'إضافة صنف مخزون جديد'}</h3>
+              <h3 className="font-black text-sm">{editingItem ? (isRtl ? 'تعديل صنف' : 'Edit Item') : (isRtl ? 'إضافة صنف مخزون جديد' : 'Add New Stock Item')}</h3>
               <Button type="button" size="icon" variant="ghost" onClick={() => setItemDrawerOpen(false)}><X className="w-4 h-4" /></Button>
             </div>
             <form onSubmit={handleSaveItem} className="flex-1 overflow-y-auto p-5 space-y-3">
-              <div><Label className="text-xs font-bold">اسم الصنف *</Label><Input required value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} className="h-9 text-xs mt-1" /></div>
+              <div><Label className="text-xs font-bold">{isRtl ? 'اسم الصنف *' : 'Item Name *'}</Label><Input required value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} className="h-9 text-xs mt-1" /></div>
               <div className="grid grid-cols-2 gap-3">
-                <div><Label className="text-xs font-bold">التصنيف</Label><Input value={itemForm.category} onChange={(e) => setItemForm({ ...itemForm, category: e.target.value })} className="h-9 text-xs mt-1" /></div>
+                <div><Label className="text-xs font-bold">{isRtl ? 'التصنيف' : 'Category'}</Label><Input value={itemForm.category} onChange={(e) => setItemForm({ ...itemForm, category: e.target.value })} className="h-9 text-xs mt-1" /></div>
                 <div>
-                  <Label className="text-xs font-bold">الوحدة</Label>
+                  <Label className="text-xs font-bold">{isRtl ? 'الوحدة' : 'Unit'}</Label>
                   <select value={itemForm.unit} onChange={(e) => setItemForm({ ...itemForm, unit: e.target.value as InventoryUnit })} className="w-full h-9 rounded-lg border bg-background px-2 text-xs mt-1">
-                    {Object.entries(INVENTORY_UNIT_LABELS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                    {Object.entries(unitLabels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
                   </select>
                 </div>
               </div>
               <div className="grid grid-cols-3 gap-2">
-                <div><Label className="text-xs font-bold">الكمية</Label><Input type="number" value={itemForm.quantity} onChange={(e) => setItemForm({ ...itemForm, quantity: e.target.value })} className="h-9 text-xs mt-1 font-mono" /></div>
-                <div><Label className="text-xs font-bold">الحد الأدنى</Label><Input type="number" value={itemForm.minQuantity} onChange={(e) => setItemForm({ ...itemForm, minQuantity: e.target.value })} className="h-9 text-xs mt-1 font-mono" /></div>
-                <div><Label className="text-xs font-bold">سعر الشراء</Label><Input type="number" value={itemForm.lastPurchasePrice} onChange={(e) => setItemForm({ ...itemForm, lastPurchasePrice: e.target.value })} className="h-9 text-xs mt-1 font-mono" /></div>
+                <div><Label className="text-xs font-bold">{isRtl ? 'الكمية' : 'Quantity'}</Label><Input type="number" value={itemForm.quantity} onChange={(e) => setItemForm({ ...itemForm, quantity: e.target.value })} className="h-9 text-xs mt-1 font-mono" /></div>
+                <div><Label className="text-xs font-bold">{isRtl ? 'الحد الأدنى' : 'Minimum Level'}</Label><Input type="number" value={itemForm.minQuantity} onChange={(e) => setItemForm({ ...itemForm, minQuantity: e.target.value })} className="h-9 text-xs mt-1 font-mono" /></div>
+                <div><Label className="text-xs font-bold">{isRtl ? 'سعر الشراء' : 'Purchase Price'}</Label><Input type="number" value={itemForm.lastPurchasePrice} onChange={(e) => setItemForm({ ...itemForm, lastPurchasePrice: e.target.value })} className="h-9 text-xs mt-1 font-mono" /></div>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <div><Label className="text-xs font-bold">تاريخ الصلاحية</Label><Input type="date" value={itemForm.expiryDate} onChange={(e) => setItemForm({ ...itemForm, expiryDate: e.target.value })} className="h-9 text-xs mt-1 font-mono" dir="ltr" /></div>
-                <div><Label className="text-xs font-bold">رقم التشغيلة</Label><Input value={itemForm.batchNumber} onChange={(e) => setItemForm({ ...itemForm, batchNumber: e.target.value })} className="h-9 text-xs mt-1 font-mono" /></div>
+                <div><Label className="text-xs font-bold">{isRtl ? 'تاريخ الصلاحية' : 'Expiry Date'}</Label><Input type="date" value={itemForm.expiryDate} onChange={(e) => setItemForm({ ...itemForm, expiryDate: e.target.value })} className="h-9 text-xs mt-1 font-mono" dir="ltr" /></div>
+                <div><Label className="text-xs font-bold">{isRtl ? 'رقم التشغيلة' : 'Batch Number'}</Label><Input value={itemForm.batchNumber} onChange={(e) => setItemForm({ ...itemForm, batchNumber: e.target.value })} className="h-9 text-xs mt-1 font-mono" /></div>
               </div>
               <Button type="submit" disabled={savingItem} className="w-full h-10 text-xs font-black yalla-gradient-btn text-white rounded-xl mt-4">
-                {savingItem ? 'جاري الحفظ...' : 'حفظ الصنف'}
+                {savingItem ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : (isRtl ? 'حفظ الصنف' : 'Save Item')}
               </Button>
             </form>
           </div>
@@ -971,20 +979,20 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <form onSubmit={handleRecordPurchasePayment} className="bg-card rounded-2xl border border-border max-w-md w-full p-5 space-y-4 shadow-2xl">
             <div className="flex items-center justify-between border-b pb-3">
-              <h4 className="font-black text-sm">سداد دفعة فاتورة {payingPurchase.invoiceNumber}</h4>
+              <h4 className="font-black text-sm">{isRtl ? 'سداد دفعة فاتورة' : 'Payment for invoice'} {payingPurchase.invoiceNumber}</h4>
               <Button type="button" size="icon" variant="ghost" onClick={() => setPayingPurchase(null)}>
                 <X className="w-4 h-4" />
               </Button>
             </div>
             <div className="text-xs text-muted-foreground">
-              المورد: <strong className="text-foreground">{payingPurchase.supplierName || 'مورد عام'}</strong> • المتبقي:{' '}
+              {isRtl ? 'المورد:' : 'Supplier:'} <strong className="text-foreground">{payingPurchase.supplierName || (isRtl ? 'مورد عام' : 'General supplier')}</strong> • {isRtl ? 'المتبقي:' : 'Remaining:'}{' '}
               <strong className="text-amber-600 font-mono">
-                {Number(payingPurchase.dueAmount ?? Math.max(0, Number(payingPurchase.totalAmount) - Number(payingPurchase.paidAmount || 0))).toLocaleString('ar-EG')} ج.م
+                {Number(payingPurchase.dueAmount ?? Math.max(0, Number(payingPurchase.totalAmount) - Number(payingPurchase.paidAmount || 0))).toLocaleString(numLocale)} {currency}
               </strong>
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs font-bold">مبلغ الدفعة (ج.م)</Label>
+                <Label className="text-xs font-bold">{isRtl ? 'مبلغ الدفعة (ج.م)' : 'Payment Amount (EGP)'}</Label>
                 <Input
                   type="number"
                   step="0.01"
@@ -997,7 +1005,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-bold">تاريخ السداد</Label>
+                <Label className="text-xs font-bold">{isRtl ? 'تاريخ السداد' : 'Payment Date'}</Label>
                 <Input
                   type="date"
                   value={payDate}
@@ -1009,27 +1017,27 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
               </div>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs font-bold">طريقة السداد</Label>
+              <Label className="text-xs font-bold">{isRtl ? 'طريقة السداد' : 'Payment Method'}</Label>
               <select
                 value={payMethod}
                 onChange={(e) => setPayMethod(e.target.value as PaymentMethodType)}
                 className="w-full h-9 rounded-xl border bg-background px-2.5 text-xs font-bold"
               >
-                {Object.entries(PAYMENT_METHOD_LABELS).map(([k, v]) => (
+                {Object.entries(paymentLabels).map(([k, v]) => (
                   <option key={k} value={k}>{v}</option>
                 ))}
               </select>
             </div>
             <div className="space-y-1">
-              <Label className="text-xs font-bold">ملاحظات (اختياري)</Label>
-              <Input value={payNotes} onChange={(e) => setPayNotes(e.target.value)} className="h-9 text-xs" placeholder="رقم تحويل أو إيصال..." />
+              <Label className="text-xs font-bold">{isRtl ? 'ملاحظات (اختياري)' : 'Notes (optional)'}</Label>
+              <Input value={payNotes} onChange={(e) => setPayNotes(e.target.value)} className="h-9 text-xs" placeholder={(isRtl ? 'رقم تحويل أو إيصال...' : 'Transfer or receipt number...')} />
             </div>
             <div className="flex gap-2 pt-2">
               <Button type="button" variant="outline" onClick={() => setPayingPurchase(null)} className="flex-1 h-9 text-xs">
-                إلغاء
+                {isRtl ? 'إلغاء' : 'Cancel'}
               </Button>
               <Button type="submit" disabled={submittingPayment} className="flex-1 h-9 text-xs font-black yalla-gradient-btn text-white">
-                {submittingPayment ? 'جاري التسجيل...' : 'تأكيد السداد'}
+                {submittingPayment ? (isRtl ? 'جاري التسجيل...' : 'Saving...') : (isRtl ? 'تأكيد السداد' : 'Confirm Payment')}
               </Button>
             </div>
           </form>

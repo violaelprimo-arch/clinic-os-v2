@@ -57,12 +57,12 @@ export function BranchComparisonCard({
         <table className="w-full text-xs text-start">
           <thead className="bg-secondary/70 text-muted-foreground font-bold border-b border-border/80">
             <tr>
-              <th className="py-2.5 px-3 text-start">الفرع</th>
-              <th className="py-2.5 px-3 text-center">الزيارات المكتملة</th>
-              <th className="py-2.5 px-3 text-center">المرضى الفريدين</th>
-              <th className="py-2.5 px-3 text-center">التحصيل المؤكد</th>
-              <th className="py-2.5 px-3 text-center">متوسط الانتظار</th>
-              <th className="py-2.5 px-3 text-center">نسبة الحضور</th>
+              <th className="py-2.5 px-3 text-start">{isRtl ? 'الفرع' : 'Branch'}</th>
+              <th className="py-2.5 px-3 text-center">{isRtl ? 'الزيارات المكتملة' : 'Completed Visits'}</th>
+              <th className="py-2.5 px-3 text-center">{isRtl ? 'المرضى الفريدين' : 'Unique Patients'}</th>
+              <th className="py-2.5 px-3 text-center">{isRtl ? 'التحصيل المؤكد' : 'Confirmed Collections'}</th>
+              <th className="py-2.5 px-3 text-center">{isRtl ? 'متوسط الانتظار' : 'Avg. Wait'}</th>
+              <th className="py-2.5 px-3 text-center">{isRtl ? 'نسبة الحضور' : 'Attendance'}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
@@ -73,7 +73,7 @@ export function BranchComparisonCard({
                   <span>{b.branchName}</span>
                   {b.isMain && (
                     <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-bold shrink-0">
-                      الرئيسي
+                      {isRtl ? 'الرئيسي' : 'Main'}
                     </span>
                   )}
                 </td>
@@ -84,10 +84,10 @@ export function BranchComparisonCard({
                   {b.uniquePatients}
                 </td>
                 <td className="py-2.5 px-3 text-center font-black font-mono text-emerald-600 dark:text-emerald-400">
-                  {canViewFinance ? `${b.confirmedCollections.toLocaleString()} ج.م` : '••••••'}
+                  {canViewFinance ? `${b.confirmedCollections.toLocaleString()} ${isRtl ? 'ج.م' : 'EGP'}` : '••••••'}
                 </td>
                 <td className="py-2.5 px-3 text-center font-mono text-muted-foreground">
-                  {b.avgWaitMins !== null ? `${b.avgWaitMins} دقيقة` : '—'}
+                  {b.avgWaitMins !== null ? `${b.avgWaitMins} ${isRtl ? 'دقيقة' : 'min'}` : '—'}
                 </td>
                 <td className="py-2.5 px-3 text-center font-black font-mono text-primary">
                   {b.attendanceRate}%
@@ -100,7 +100,7 @@ export function BranchComparisonCard({
 
       {/* Footnote */}
       <div className="pt-2 border-t border-border/60 text-[10px] text-muted-foreground">
-        ✓ تُعرض فقط الفروع المسموح للمستخدم حالياً باستعراضها وفق قيود حسابه.
+        ✓ {isRtl ? 'تُعرض فقط الفروع المسموح للمستخدم حالياً باستعراضها وفق قيود حسابه.' : 'Only branches this user is currently permitted to view are shown.'}
       </div>
     </div>
   )

@@ -216,7 +216,7 @@ export function AnalyticsFiltersBar({
             <option value="all">{language === 'en' ? 'All Services' : 'جميع الخدمات'}</option>
             {services.map((s) => (
               <option key={s.id || s.name} value={s.id || s.name}>
-                {s.name} ({s.price} ج.م)
+                {s.name} ({s.price} {isRtl ? 'ج.م' : 'EGP'})
               </option>
             ))}
           </select>
@@ -236,7 +236,7 @@ export function AnalyticsFiltersBar({
           </span>
           <span>•</span>
           <span className="text-[10px] text-muted-foreground font-mono">
-            Africa/Cairo (توقيت القاهرة)
+            Africa/Cairo ({isRtl ? 'توقيت القاهرة' : 'Cairo time'})
           </span>
         </div>
 

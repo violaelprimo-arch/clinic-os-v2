@@ -701,6 +701,7 @@ export interface HeatmapCell {
   dayLabelEn: string
   hour: number // 9 to 22
   hourLabelAr: string
+  hourLabelEn?: string
   count: number
   intensity: number // 0 to 1
 }
@@ -775,6 +776,7 @@ export function computePeakTimesHeatmap(
         dayLabelEn: days[d].en,
         hour: h,
         hourLabelAr,
+        hourLabelEn: `${hour12}:00 ${isPm ? 'PM' : 'AM'}`,
         count,
         intensity: maxCount > 0 ? count / maxCount : 0
       }

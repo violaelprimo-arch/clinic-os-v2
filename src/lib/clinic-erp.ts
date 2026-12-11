@@ -27,6 +27,16 @@ export const EXPENSE_CATEGORY_LABELS: Record<ExpenseCategory, string> = {
   other: 'مصروفات أخرى',
 }
 
+export const EXPENSE_CATEGORY_LABELS_EN: Record<ExpenseCategory, string> = {
+  rent: 'Rent',
+  electricity: 'Electricity & Utilities',
+  salaries: 'Salaries & Wages',
+  purchases: 'Purchases & Supplies',
+  maintenance: 'Maintenance',
+  lab_operations: 'Lab Operations',
+  other: 'Other Expenses',
+}
+
 export type PaymentMethodType = 'cash' | 'instapay' | 'wallet' | 'bank_transfer' | 'card' | 'other'
 
 export const PAYMENT_METHOD_LABELS: Record<PaymentMethodType, string> = {
@@ -36,6 +46,15 @@ export const PAYMENT_METHOD_LABELS: Record<PaymentMethodType, string> = {
   bank_transfer: 'تحويل بنكي',
   card: 'بطاقة بنكية',
   other: 'وسيلة أخرى',
+}
+
+export const PAYMENT_METHOD_LABELS_EN: Record<PaymentMethodType, string> = {
+  cash: 'Cash',
+  instapay: 'InstaPay',
+  wallet: 'E-Wallet',
+  bank_transfer: 'Bank Transfer',
+  card: 'Bank Card',
+  other: 'Other',
 }
 
 export interface ExpenseEditHistoryEntry {
@@ -180,6 +199,16 @@ export const INVENTORY_UNIT_LABELS: Record<InventoryUnit, string> = {
   ml: 'ملليلتر',
   pack: 'عبوة',
   tube: 'أنبوبة',
+}
+
+export const INVENTORY_UNIT_LABELS_EN: Record<InventoryUnit, string> = {
+  box: 'Box',
+  piece: 'Piece',
+  strip: 'Strip',
+  bottle: 'Bottle',
+  ml: 'mL',
+  pack: 'Pack',
+  tube: 'Tube',
 }
 
 export interface InventoryItem {
@@ -427,6 +456,17 @@ export const LAB_STATUS_LABELS: Record<LabOrderStatus, string> = {
   approved: 'تم اعتماد النتيجة',
   delivered: 'تم تسليم النتيجة',
   cancelled: 'ملغى',
+}
+
+export const LAB_STATUS_LABELS_EN: Record<LabOrderStatus, string> = {
+  requested: 'Requested',
+  awaiting_sample: 'Awaiting Sample',
+  sample_collected: 'Sample Collected',
+  in_analysis: 'In Analysis',
+  ready_for_review: 'Ready for Review',
+  approved: 'Result Approved',
+  delivered: 'Result Delivered',
+  cancelled: 'Cancelled',
 }
 
 export interface LabTestSupplyItem {
