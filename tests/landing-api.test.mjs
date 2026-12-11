@@ -17,7 +17,7 @@ import { PUT as saveConfig } from '../src/app/api/owner/landing/route.ts'
 import { POST as submitFeedback } from '../src/app/api/landing/feedback/route.ts'
 import { POST as submitTrial } from '../src/app/api/landing/trials/route.ts'
 import { publicLandingConfig } from '../src/lib/server/landing-store.ts'
-import { middleware } from '../src/middleware.ts'
+import { proxy } from '../src/proxy.ts'
 const origin = 'https://clinic.example.test',
   secret = 'local-test-secret-for-owner-session-1234567890',
   records = new Map(),
@@ -25,13 +25,13 @@ const origin = 'https://clinic.example.test',
 let token,
   counter = 0
 test('owner subdomains can load the shared draft preview without an owner-path rewrite', async () => {
-  const preview = await middleware(
+  const preview = await proxy(
     new NextRequest('https://owner.yalla-clinic.com/landing-preview', {
       headers: { host: 'owner.yalla-clinic.com' },
     }),
   )
   assert.equal(preview.headers.get('x-middleware-next'), '1')
-  const dashboard = await middleware(
+  const dashboard = await proxy(
     new NextRequest('https://owner.yalla-clinic.com/', {
       headers: { host: 'owner.yalla-clinic.com' },
     }),

@@ -1,7 +1,7 @@
 import assert from 'assert'
 import fs from 'fs'
 import { NextRequest } from 'next/server'
-import { middleware } from '../src/middleware.ts'
+import { proxy } from '../src/proxy.ts'
 import {
   formatWaitDuration,
   calculatePatientLivePosition,
@@ -48,7 +48,7 @@ await runAsyncTest('A01: Unauthenticated request to /clinic/zizo/admin redirects
   const req = new NextRequest('https://yalla-clinic.com/clinic/zizo/admin', {
     headers: { host: 'yalla-clinic.com' }
   })
-  const res = await middleware(req)
+  const res = await proxy(req)
   assert.equal(res.status, 307, 'Must redirect with status 307')
   const location = res.headers.get('location')
   assert(location && location.includes('/clinic/zizo/login'), 'Must redirect to clinic login page')
@@ -58,7 +58,7 @@ await runAsyncTest('A01: Subdomain unauthenticated /admin redirects to /login', 
   const req = new NextRequest('https://zizo.yalla-clinic.com/admin', {
     headers: { host: 'zizo.yalla-clinic.com' }
   })
-  const res = await middleware(req)
+  const res = await proxy(req)
   assert.equal(res.status, 307, 'Must redirect with status 307')
   const location = res.headers.get('location')
   assert(location && location.includes('/login'), 'Must redirect to /login')
@@ -78,7 +78,7 @@ await runAsyncTest('A01: Authenticated doctor with valid session cookie is allow
       cookie: `clinic_session=${token}`
     }
   })
-  const res = await middleware(req)
+  const res = await proxy(req)
   // When authorized on non-subdomain, next() gives status 200 / x-middleware-next
   assert.notEqual(res.status, 307, 'Must NOT redirect authorized doctor')
 })
@@ -97,7 +97,7 @@ await runAsyncTest('A01: Cross-tenant doctor (Clinic A token accessing Clinic B)
       cookie: `clinic_session=${tokenClinicA}`
     }
   })
-  const res = await middleware(req)
+  const res = await proxy(req)
   assert.equal(res.status, 307, 'Cross-tenant access must be rejected')
 })
 
