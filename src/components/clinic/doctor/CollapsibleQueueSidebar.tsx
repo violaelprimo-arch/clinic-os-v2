@@ -28,6 +28,7 @@ export interface CollapsibleQueueSidebarProps {
   onSelectAppointment: (appt: any) => void
   onTransition: (appointmentId: string, action: QueueTransitionAction) => Promise<void>
   isBusy: boolean
+  stats?: { completedCount: number; averageExamMinutes: number | null; todayTotal: number }
 }
 
 function formatWaitLabel(createdAt: string | undefined, isRtl: boolean): string {
@@ -52,6 +53,7 @@ export function CollapsibleQueueSidebar({
   onSelectAppointment,
   onTransition,
   isBusy,
+  stats,
 }: CollapsibleQueueSidebarProps) {
   const { isRtl, tDynamic } = useLanguage()
   if (collapsed) {
@@ -254,13 +256,23 @@ export function CollapsibleQueueSidebar({
         </div>
       )}
 
-      {/* Completed Summary Count */}
-      {completedPatients.length > 0 && (
-        <div className="pt-2 border-t border-border/70 flex items-center justify-between text-[11px] text-muted-foreground">
-          <span>{isRtl ? 'منتهية اليوم' : 'Completed today'}</span>
-          <span className="font-mono font-bold text-foreground">{completedPatients.length}</span>
+      {/* Day summary */}
+      <div className="grid grid-cols-2 gap-2 rounded-2xl bg-[#0B1E45] p-4 text-white">
+        <div>
+          <span className="block text-[11px] font-bold text-white/55">{isRtl ? 'خلصوا' : 'Done'}</span>
+          <span className="block font-mono text-2xl font-black tabular-nums">
+            {stats?.completedCount ?? completedPatients.length}
+            {stats?.todayTotal ? <span className="text-sm text-white/40"> / {stats.todayTotal}</span> : null}
+          </span>
         </div>
-      )}
+        <div className="text-end">
+          <span className="block text-[11px] font-bold text-white/55">{isRtl ? 'متوسط الكشف' : 'Avg. visit'}</span>
+          <span className="block font-mono text-2xl font-black tabular-nums">
+            {stats?.averageExamMinutes ?? '—'}
+            <span className="text-sm text-white/50"> {isRtl ? 'د' : 'min'}</span>
+          </span>
+        </div>
+      </div>
     </aside>
   )
 }

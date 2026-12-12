@@ -400,6 +400,8 @@ export function PrescriptionEditor({
   ])
 
   const [drugSearch, setDrugSearch] = useState('')
+  // Most recent earlier visit of this patient that had a prescription (for one-click repeat)
+  const [lastRxCandidate, setLastRxCandidate] = useState<{ date: string; drugs: any[]; diagnosis?: string; instructions?: string } | null>(null)
   const [favoriteDrugs, setFavoriteDrugs] = useState<string[]>([])
   const [clinicId, setClinicId] = useState<string | null>(() => sharedClinicProfile?.clinic?.id || null)
   const [clinic, setClinic] = useState<any>(() => sharedClinicProfile?.clinic || null)
@@ -940,10 +942,45 @@ export function PrescriptionEditor({
     toast.success((isRtl ? 'تم مسح المسودة والبدء بروشتة جديدة' : 'Draft cleared; started a new prescription'))
   }
 
+  const handleRepeatLastRx = () => {
+    if (!lastRxCandidate) return
+    const hasCurrentDrugs = drugs.some((d: any) => String(d?.name || '').trim())
+    if (
+      hasCurrentDrugs &&
+      !window.confirm(
+        isRtl
+          ? 'الروشتة الحالية فيها أدوية. تحب تستبدلها بأدوية آخر روشتة؟'
+          : 'The current prescription already has drugs. Replace them with the last prescription?',
+      )
+    ) {
+      return
+    }
+    const base = Date.now()
+    setDrugs(
+      lastRxCandidate.drugs.map((d: any, i: number) => ({
+        id: base + i,
+        name: String(d.name || ''),
+        dosage: String(d.dosage || ''),
+        duration: String(d.duration || ''),
+        notes: String(d.notes || ''),
+      })),
+    )
+    if (!diagnosis && lastRxCandidate.diagnosis) setDiagnosis(lastRxCandidate.diagnosis)
+    if (!instructions && lastRxCandidate.instructions) setInstructions(lastRxCandidate.instructions)
+    updateDirtyFlag(true)
+    toast.success(
+      isRtl
+        ? `اتنسخت ${lastRxCandidate.drugs.length} أدوية من روشتة ${lastRxCandidate.date}. راجعها قبل الاعتماد.`
+        : `Copied ${lastRxCandidate.drugs.length} drugs from the ${lastRxCandidate.date} prescription. Review before approving.`,
+    )
+  }
+
   // 4. Only read history from the authenticated clinic. A phone number is not
   // a globally unique patient identifier across different clinic tenants.
   useEffect(() => {
     const phone = patientPhone.trim()
+    // Never offer a previous patient's prescription after switching patients.
+    queueMicrotask(() => setLastRxCandidate(null))
     if (!clinicId || phone.length < 10) return
     let cancelled = false
     const lookupHistory = async () => {
@@ -962,6 +999,21 @@ export function PrescriptionEditor({
         // contains no allergy information.
         let allergyFound = Boolean(patientAllergies)
         let chronicFound = Boolean(patientChronicDiseases)
+        const currentApptId = appointmentId || activeAppointment?.id || ''
+        const previousWithRx = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as any) }))
+          .filter((a) => a.id !== currentApptId && Array.isArray(a.drugs) && a.drugs.some((x: any) => x?.name))
+          .sort((a, b) => String(b.date || b.createdAt || '').localeCompare(String(a.date || a.createdAt || '')))[0]
+        setLastRxCandidate(
+          previousWithRx
+            ? {
+                date: String(previousWithRx.date || String(previousWithRx.createdAt || '').slice(0, 10)),
+                drugs: previousWithRx.drugs.filter((x: any) => x?.name),
+                diagnosis: previousWithRx.diagnosis || '',
+                instructions: previousWithRx.instructions || '',
+              }
+            : null,
+        )
         for (const dDoc of snap.docs) {
           const data = dDoc.data()
           if (data.allergies && !allergyFound) {
@@ -2997,6 +3049,19 @@ export function PrescriptionEditor({
               </div>
 
               <div className="flex items-center gap-2 flex-wrap">
+                {lastRxCandidate && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleRepeatLastRx}
+                    className="h-8 text-xs font-black border-primary/30 text-primary bg-primary/5 hover:bg-primary/10 rounded-xl gap-1.5 cursor-pointer"
+                    title={isRtl ? 'نسخ أدوية آخر روشتة للمريض ده' : "Copy this patient's last prescription"}
+                  >
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{isRtl ? `كرر آخر روشتة (${lastRxCandidate.date})` : `Repeat last Rx (${lastRxCandidate.date})`}</span>
+                  </Button>
+                )}
+
                 <Button
                   size="sm"
                   variant="default"
