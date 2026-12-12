@@ -16,12 +16,19 @@ if (!saPath) throw new Error('GOOGLE_APPLICATION_CREDENTIALS is not set')
 const serviceAccount = JSON.parse(readFileSync(saPath, 'utf8'))
 if (serviceAccount.project_id !== project) throw new Error('Service account does not belong to the production project')
 
+console.log(`Using service account: ${serviceAccount.client_email}`)
 const app = initializeApp({ credential: cert(serviceAccount), projectId: project })
 const { access_token: token } = await app.options.credential.getAccessToken()
 const api = 'https://firebaserules.googleapis.com/v1'
 async function get(path) {
   const res = await fetch(`${api}/${path}`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30_000) })
-  if (!res.ok) throw new Error(`Firebase Rules API returned HTTP ${res.status} for ${path.split('/').slice(-2).join('/')}`)
+  if (!res.ok) {
+    // Google error bodies carry only a status and reason (e.g. PERMISSION_DENIED,
+    // SERVICE_DISABLED), never rule content or patient data.
+    const body = await res.json().catch(() => ({}))
+    const reason = (body.error?.details ?? []).map(d => d.reason).filter(Boolean).join(',')
+    throw new Error(`Firebase Rules API returned HTTP ${res.status} ${body.error?.status ?? ''} ${reason} for ${path.split('/').slice(-2).join('/')}`)
+  }
   return res.json()
 }
 
