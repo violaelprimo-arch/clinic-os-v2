@@ -48,7 +48,7 @@ export function CommandPalette({ slug, isRtl, navItems, open, onOpenChange }: Co
   const [query, setQuery] = useState('')
   const [patients, setPatients] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
-  const [active, setActive] = useState(0)
+  const [activeRaw, setActive] = useState(0)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
 
@@ -66,6 +66,7 @@ export function CommandPalette({ slug, isRtl, navItems, open, onOpenChange }: Co
 
   useEffect(() => {
     if (!open) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reset the palette each time it opens
     setQuery('')
     setPatients([])
     setActive(0)
@@ -78,6 +79,7 @@ export function CommandPalette({ slug, isRtl, navItems, open, onOpenChange }: Co
     if (!open) return
     const q = query.trim()
     if (q.length < 2) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- clear stale results for short queries
       setPatients([])
       setLoading(false)
       return
@@ -136,9 +138,8 @@ export function CommandPalette({ slug, isRtl, navItems, open, onOpenChange }: Co
     return [...people, ...pages, ...all]
   }, [navItems, patients, query, slug, isRtl])
 
-  useEffect(() => {
-    setActive((i) => Math.min(i, Math.max(0, results.length - 1)))
-  }, [results.length])
+  // Keep the highlighted row inside the current results without an extra render pass
+  const active = Math.min(activeRaw, Math.max(0, results.length - 1))
 
   const go = useCallback(
     (r: PaletteResult) => {

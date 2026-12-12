@@ -8,6 +8,8 @@ export type WhatsAppTemplateKey =
   | 'invoice'
   | 'prescription_ready'
   | 'invoice_ready'
+  | 'follow_up_reminder'
+  | 'post_visit_review'
 
 export const PRIMARY_TEMPLATE_KEYS: WhatsAppTemplateKey[] = [
   'booking_confirmation',
@@ -17,6 +19,8 @@ export const PRIMARY_TEMPLATE_KEYS: WhatsAppTemplateKey[] = [
   'queue_alert',
   'prescription',
   'invoice',
+  'follow_up_reminder',
+  'post_visit_review',
 ]
 
 export const WHATSAPP_TEMPLATE_KEYS: WhatsAppTemplateKey[] = [
@@ -29,6 +33,8 @@ export const WHATSAPP_TEMPLATE_KEYS: WhatsAppTemplateKey[] = [
   'invoice',
   'prescription_ready',
   'invoice_ready',
+  'follow_up_reminder',
+  'post_visit_review',
 ]
 
 export const MAX_TEMPLATE_LENGTH = 1000
@@ -142,10 +148,10 @@ export const TEMPLATE_VARIABLE_DEFS: TemplateVariableDef[] = [
   {
     token: '{الرابط}',
     key: 'link',
-    labelAr: 'الرابط الآمن (قديم)',
-    descriptionAr: 'رابط الروشتة أو الفاتورة أو صفحة متابعة الحجز',
-    labelEn: 'Secure link (legacy)',
-    descriptionEn: 'Prescription, invoice or booking tracking link',
+    labelAr: 'الرابط',
+    descriptionAr: 'رابط الروشتة أو الفاتورة أو الحجز أو تقييم جوجل حسب نوع الرسالة',
+    labelEn: 'Link',
+    descriptionEn: 'Prescription, invoice, booking or Google review link, depending on the message',
     sampleValue: 'https://yalla-clinic.com/track/sample',
     docOnly: true,
   },
@@ -163,6 +169,8 @@ export const TEMPLATE_ALLOWED_TOKENS_PER_KEY: Record<string, string[]> = {
   invoice: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{رابط_المستند}'],
   prescription_ready: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{رابط_المستند}'],
   invoice_ready: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{رابط_المستند}'],
+  follow_up_reminder: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{التاريخ}', '{الرابط}'],
+  post_visit_review: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{الرابط}'],
 }
 
 export interface TemplateCatalogItem {
@@ -285,6 +293,29 @@ export const TEMPLATE_CATALOG: Record<WhatsAppTemplateKey, TemplateCatalogItem> 
     recommendedVars: ['{اسم_المريض}', '{اسم_العيادة}', '{اسم_الفرع}', '{رابط_المستند}'],
     requiresLink: true,
   },
+  follow_up_reminder: {
+    key: 'follow_up_reminder',
+    titleAr: 'تذكير بميعاد المتابعة',
+    subtitleAr: 'يُرسل قبل ميعاد المتابعة اللي الدكتور حدده في الروشتة بيوم، ومعاه رابط الحجز.',
+    categoryAr: 'بعد الزيارة',
+    titleEn: 'Follow-up Reminder',
+    subtitleEn: 'Sent one day before the follow-up date set in the prescription, with the booking link.',
+    categoryEn: 'After the visit',
+    privacyNoteAr: 'لا يحتوي التذكير على أي تشخيص أو تفاصيل طبية.',
+    privacyNoteEn: 'The reminder never includes a diagnosis or medical details.',
+    recommendedVars: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{التاريخ}', '{الرابط}'],
+  },
+  post_visit_review: {
+    key: 'post_visit_review',
+    titleAr: 'شكر بعد الزيارة وتقييم جوجل',
+    subtitleAr: 'يُرسل بعد انتهاء الكشف بساعتين تقريبًا ومعاه رابط تقييم العيادة على جوجل.',
+    categoryAr: 'بعد الزيارة',
+    titleEn: 'Thank-you & Google Review',
+    subtitleEn: 'Sent about two hours after the visit ends, with the clinic’s Google review link.',
+    categoryEn: 'After the visit',
+    recommendedVars: ['{اسم_المريض}', '{اسم_العيادة}', '{الرابط}'],
+    requiresLink: true,
+  },
 }
 
 export const messageDefaults: Record<WhatsAppTemplateKey, string> = {
@@ -306,6 +337,10 @@ export const messageDefaults: Record<WhatsAppTemplateKey, string> = {
     'مرحبًا *{اسم_المريض}* 📄\nتم إصدار روشتتك الطبية من *{اسم_العيادة}* ({اسم_الدكتور}).\nيمكنك عرض الروشتة وتحميلها أو طباعتها من الرابط التالي:\n{رابط_المستند}\n\nنتمنى لك الشفاء العاجل ودوام العافية.',
   invoice_ready:
     'مرحبًا *{اسم_المريض}* 🧾\nتم إصدار فاتورتك الرسمية من *{اسم_العيادة}* ({اسم_الفرع}).\nيمكنك الاطلاع على الفاتورة وتحميلها من الرابط التالي:\n{رابط_المستند}\n\nشكرًا لثقتكم بنا.',
+  follow_up_reminder:
+    'أهلًا *{اسم_المريض}* 👋\nبنفكرك إن ميعاد المتابعة مع {اسم_الدكتور} في *{اسم_العيادة}* يوم {التاريخ}.\nتقدر تحجز دورك من هنا:\n{الرابط}\n\nنتمنى لك دوام الصحة.',
+  post_visit_review:
+    'شكرًا لزيارتك *{اسم_العيادة}* يا *{اسم_المريض}* 🙏\nرأيك يهمنا جدًا ويساعد غيرك يختار صح.\nممكن تقيّمنا على جوجل من هنا:\n{الرابط}\n\nنتمنى لك الشفاء العاجل.',
 }
 
 export interface WhatsAppTemplateAuditEntry {
@@ -507,6 +542,21 @@ export function resolveSampleContextForKey(key: WhatsAppTemplateKey): Required<W
     return {
       ...TEMPLATE_SAMPLE_CONTEXT,
       link: 'https://yalla-clinic.com/clinic/clinic-demo/prescription/rx-2026-041',
+    }
+  }
+  if (key === 'follow_up_reminder') {
+    return {
+      ...TEMPLATE_SAMPLE_CONTEXT,
+      date: 'الأحد 10 مايو 2026',
+      link: 'https://yalla-clinic.com/clinic/clinic-demo',
+      documentUrl: 'https://yalla-clinic.com/clinic/clinic-demo',
+    }
+  }
+  if (key === 'post_visit_review') {
+    return {
+      ...TEMPLATE_SAMPLE_CONTEXT,
+      link: 'https://g.page/r/clinic-demo/review',
+      documentUrl: 'https://g.page/r/clinic-demo/review',
     }
   }
   return { ...TEMPLATE_SAMPLE_CONTEXT }

@@ -24,6 +24,8 @@ import {
   Clock,
   AlertTriangle,
   Plus,
+  CalendarHeart,
+  Star,
 } from 'lucide-react'
 import {
   messageDefaults,
@@ -55,6 +57,9 @@ type SettingsState = {
   sendCancelledNotification: boolean
   sendPrescription: boolean
   sendInvoice: boolean
+  sendFollowUpReminder: boolean
+  sendReviewRequest: boolean
+  googleReviewUrl: string
 }
 
 const TEMPLATE_ICONS: Record<WhatsAppTemplateKey, any> = {
@@ -67,6 +72,8 @@ const TEMPLATE_ICONS: Record<WhatsAppTemplateKey, any> = {
   invoice: Receipt,
   prescription_ready: FileText,
   invoice_ready: Receipt,
+  follow_up_reminder: CalendarHeart,
+  post_visit_review: Star,
 }
 
 function templateKeyToPolicyKey(key: WhatsAppTemplateKey): WhatsAppSubFeatureKey {
@@ -99,6 +106,9 @@ export default function ClinicWhatsAppSettingsPage({
     sendCancelledNotification: true,
     sendPrescription: false,
     sendInvoice: false,
+    sendFollowUpReminder: false,
+    sendReviewRequest: false,
+    googleReviewUrl: '',
   })
   const [policy, setPolicy] = useState<EffectiveWhatsAppPolicy | null>(null)
   const [mode, setMode] = useState<string>('off')
@@ -138,7 +148,7 @@ export default function ClinicWhatsAppSettingsPage({
         setSavedTemplates(merged)
       }
       if (data.templateAudit) setTemplateAudit(data.templateAudit)
-      if (data.settings) setSettings(data.settings)
+      if (data.settings) setSettings((prev) => ({ ...prev, ...data.settings, googleReviewUrl: String(data.settings.googleReviewUrl || '') }))
       if (data.policy) setPolicy(data.policy)
       if (data.mode) setMode(data.mode)
       if (data.sessionStatus) setSessionStatus(data.sessionStatus)
@@ -203,6 +213,10 @@ export default function ClinicWhatsAppSettingsPage({
       case 'invoice':
       case 'invoice_ready':
         return settings.sendInvoice
+      case 'follow_up_reminder':
+        return settings.sendFollowUpReminder
+      case 'post_visit_review':
+        return settings.sendReviewRequest
       default:
         return true
     }
@@ -225,6 +239,10 @@ export default function ClinicWhatsAppSettingsPage({
         case 'invoice':
         case 'invoice_ready':
           return { ...prev, sendInvoice: checked }
+        case 'follow_up_reminder':
+          return { ...prev, sendFollowUpReminder: checked }
+        case 'post_visit_review':
+          return { ...prev, sendReviewRequest: checked }
         default:
           return prev
       }
@@ -264,6 +282,17 @@ export default function ClinicWhatsAppSettingsPage({
       )
       return
     }
+    const reviewUrl = settings.googleReviewUrl.trim()
+    if (reviewUrl && !/^https:\/\/[^\s]+\.[^\s]+/i.test(reviewUrl)) {
+      setActiveKey('post_visit_review')
+      toast.error(isRtl ? 'رابط تقييم جوجل لازم يبدأ بـ https://' : 'The Google review link must start with https://')
+      return
+    }
+    if (settings.sendReviewRequest && !reviewUrl) {
+      setActiveKey('post_visit_review')
+      toast.error(isRtl ? 'اكتب رابط تقييم العيادة على جوجل الأول' : 'Add your clinic’s Google review link first')
+      return
+    }
     setSaving(true)
     try {
       const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/whatsapp`, {
@@ -287,7 +316,7 @@ export default function ClinicWhatsAppSettingsPage({
         setSavedTemplates(merged)
       }
       if (data.templateAudit) setTemplateAudit(data.templateAudit)
-      if (data.settings) setSettings(data.settings)
+      if (data.settings) setSettings((prev) => ({ ...prev, ...data.settings, googleReviewUrl: String(data.settings.googleReviewUrl || '') }))
       toast.success(restoreAll ? (isRtl ? 'تمت استعادة كافة القوالب الافتراضية وحفظها' : 'All default templates restored and saved') : (isRtl ? 'تم حفظ قوالب وإعدادات رسائل واتساب بنجاح' : 'WhatsApp templates and settings saved'))
     } catch {
       toast.error((isRtl ? 'تعذر الاتصال بالخادم أثناء الحفظ' : 'Could not reach the server while saving'))
@@ -577,6 +606,42 @@ export default function ClinicWhatsAppSettingsPage({
               )}
             </div>
           </div>
+
+          {currentKey === 'post_visit_review' && (
+            <div className="rounded-xl border border-border bg-muted/30 p-3.5 space-y-2">
+              <label htmlFor="google-review-url" className="flex items-center gap-1.5 text-xs font-black text-foreground">
+                <Star className="w-3.5 h-3.5 text-amber-500" />
+                {isRtl ? 'رابط تقييم العيادة على جوجل' : 'Clinic Google review link'}
+              </label>
+              <input
+                id="google-review-url"
+                type="url"
+                inputMode="url"
+                dir="ltr"
+                placeholder="https://g.page/r/…/review"
+                value={settings.googleReviewUrl}
+                disabled={activeSubPolicy?.lockedByOwner}
+                onChange={(e) => setSettings((prev) => ({ ...prev, googleReviewUrl: e.target.value }))}
+                className="w-full h-10 rounded-xl border border-border bg-background px-3 text-sm font-mono focus:outline-none focus:ring-2 focus:ring-primary/30 disabled:opacity-60"
+              />
+              <p className="text-[11px] text-muted-foreground leading-relaxed">
+                {isRtl
+                  ? 'من Google Business Profile اختار «اطلب تقييمات» وانسخ الرابط. الرسالة بتتبعت مرة واحدة بس لكل مريض كل 3 شهور، ما بين 10 الصبح و9 بالليل.'
+                  : 'In Google Business Profile choose “Ask for reviews” and copy the link. A patient gets this message at most once every 3 months, between 10 AM and 9 PM.'}
+              </p>
+            </div>
+          )}
+
+          {currentKey === 'follow_up_reminder' && (
+            <div className="rounded-xl border border-primary/20 bg-primary/5 px-3.5 py-2.5 flex items-start gap-2 text-xs font-medium text-foreground">
+              <CalendarHeart className="w-4 h-4 shrink-0 text-primary mt-0.5" />
+              <span>
+                {isRtl
+                  ? 'لما الدكتور يحدد «ميعاد المتابعة» في الروشتة، المريض بيوصله تذكير قبلها بيوم الساعة 10 الصبح ومعاه رابط الحجز. لو الميعاد اتغير أو اتشال، التذكير بيتعدل لوحده.'
+                  : 'When the doctor sets a follow-up date in the prescription, the patient gets a reminder at 10 AM the day before, with the booking link. If the date changes or is removed, the reminder updates automatically.'}
+              </span>
+            </div>
+          )}
 
           {activeMeta.privacyNoteAr && (
             <div className="rounded-xl bg-emerald-500/8 border border-emerald-500/20 px-3.5 py-2.5 flex items-center gap-2 text-xs font-medium text-emerald-800 dark:text-emerald-200">

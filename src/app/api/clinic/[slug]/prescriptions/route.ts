@@ -1,3 +1,4 @@
+import { scheduleBackgroundTask } from '@/lib/server/background-task'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { sameOriginMutation } from '@/lib/server/push-access'
@@ -11,6 +12,7 @@ import { isClinicFeatureEnabled, isClinicSuspended } from '@/lib/clinicAccessPol
 import {
   enqueueDocumentWhatsAppJob,
   computeDocumentContentHash,
+  scheduleFollowUpReminder,
 } from '@/lib/server/whatsapp-scheduler'
 import { getClinicDocumentWhatsAppStatus } from '@/lib/server/send-clinic-document'
 import { normalizeRadiologyOrders } from '@/lib/prescription-types'
@@ -225,6 +227,22 @@ export async function POST(
     consentRecord,
     clinicDoc: staff.clinic,
   })
+
+  if (appointmentId && apptDoc) {
+    scheduleBackgroundTask(
+      () =>
+        scheduleFollowUpReminder({
+          clinicId: staff.clinicId,
+          clinicSlug: slug,
+          origin: req.nextUrl.origin,
+          appointmentId,
+          followUpDate,
+          appointment: { ...apptDoc, followUpDate },
+          clinicDoc: staff.clinic,
+        }),
+      'whatsapp-follow-up-reminder',
+    )
+  }
 
   const whatsappStatus = await getClinicDocumentWhatsAppStatus(staff.clinicId, rootKey, 'prescription')
 

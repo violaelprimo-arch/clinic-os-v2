@@ -575,9 +575,16 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     void commitQueueOrder(next)
   }
 
+  // Minute clock so "longest wait" keeps counting without re-fetching
+  const [kpiClock, setKpiClock] = useState(() => Date.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setKpiClock(Date.now()), 60_000)
+    return () => window.clearInterval(id)
+  }, [])
+
   // Secondary numbers shown under each KPI card
   const kpiExtras = useMemo(() => {
-    const nowMs = Date.now()
+    const nowMs = kpiClock
     const active = bookings.filter((b: any) => b.status !== 'cancelled')
     const inClinic = active.filter((b: any) => b.source === 'in_clinic').length
     const longestWait = waitingPatients.reduce((max: number, b: any) => {
@@ -595,7 +602,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
       priority: waitingPatients.filter((b: any) => b.priorityNext).length,
       unpaid,
     }
-  }, [bookings, waitingPatients])
+  }, [bookings, waitingPatients, kpiClock])
 
   // Dynamic Average Visit Duration: strictly isolated per branch
   const dynamicAverageVisitTime = useMemo(() => {

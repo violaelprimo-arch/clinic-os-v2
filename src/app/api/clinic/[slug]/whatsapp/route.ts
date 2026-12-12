@@ -21,7 +21,7 @@ import {
   type WhatsAppTemplateKey,
   type WhatsAppTemplateAuditEntry,
 } from '@/lib/clinic-message-templates'
-import { resolveEffectiveWhatsAppPolicy } from '@/lib/whatsapp-policy'
+import { isSafeReviewUrl, resolveEffectiveWhatsAppPolicy } from '@/lib/whatsapp-policy'
 import { queryDocumentsByField } from '@/lib/server/firebase-rest'
 
 export const dynamic = 'force-dynamic'
@@ -159,6 +159,9 @@ export async function GET(
         sendCancelledNotification: doc?.settings.sendCancelledNotification ?? true,
         sendPrescription: Boolean(doc?.settings.sendPrescription),
         sendInvoice: Boolean(doc?.settings.sendInvoice),
+        sendFollowUpReminder: doc?.settings.sendFollowUpReminder === true,
+        sendReviewRequest: doc?.settings.sendReviewRequest === true,
+        googleReviewUrl: String(doc?.settings.googleReviewUrl || ''),
         reminders: doc?.settings.reminders || DEFAULT_WHATSAPP_SETTINGS.reminders,
       },
       policy,
@@ -313,6 +316,30 @@ export async function POST(
       : typeof body.sendInvoice === 'boolean'
       ? body.sendInvoice
       : prevSettings.sendInvoice,
+    sendFollowUpReminder: policy.features.follow_up_reminder.lockedByOwner
+      ? prevSettings.sendFollowUpReminder === true
+      : typeof body.sendFollowUpReminder === 'boolean'
+      ? body.sendFollowUpReminder
+      : prevSettings.sendFollowUpReminder === true,
+    sendReviewRequest: policy.features.post_visit_review.lockedByOwner
+      ? prevSettings.sendReviewRequest === true
+      : typeof body.sendReviewRequest === 'boolean'
+      ? body.sendReviewRequest
+      : prevSettings.sendReviewRequest === true,
+    googleReviewUrl:
+      typeof body.googleReviewUrl === 'string' ? body.googleReviewUrl.trim() : String(prevSettings.googleReviewUrl || ''),
+  }
+  if (nextSettings.googleReviewUrl && !isSafeReviewUrl(nextSettings.googleReviewUrl)) {
+    return NextResponse.json(
+      { error: 'رابط تقييم جوجل لازم يكون رابط https صحيح.', code: 'INVALID_REVIEW_URL' },
+      { status: 400, headers: noStore },
+    )
+  }
+  if (nextSettings.sendReviewRequest && !nextSettings.googleReviewUrl) {
+    return NextResponse.json(
+      { error: 'اكتب رابط تقييم العيادة على جوجل قبل تفعيل رسالة التقييم.', code: 'REVIEW_URL_REQUIRED' },
+      { status: 400, headers: noStore },
+    )
   }
 
   await writeDocument(

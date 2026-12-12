@@ -7,6 +7,7 @@ import {
   handleAppointmentRescheduled,
   enqueueDocumentWhatsAppJob,
   computeDocumentContentHash,
+  scheduleFollowUpReminder,
 } from '@/lib/server/whatsapp-scheduler'
 import { scheduleBackgroundTask } from '@/lib/server/background-task'
 
@@ -187,6 +188,22 @@ export async function POST(
             clinicDoc: staff.clinic,
           }),
         'whatsapp-reschedule',
+      )
+    }
+
+    if (action === 'save_clinical_vitals' && typeof body?.followUpDate === 'string') {
+      scheduleBackgroundTask(
+        () =>
+          scheduleFollowUpReminder({
+            clinicId: staff.clinicId,
+            clinicSlug: slug,
+            origin: req.nextUrl.origin,
+            appointmentId,
+            followUpDate: String(updatedAppointment.followUpDate || ''),
+            appointment: updatedAppointment,
+            clinicDoc: staff.clinic,
+          }),
+        'whatsapp-follow-up-reminder',
       )
     }
 

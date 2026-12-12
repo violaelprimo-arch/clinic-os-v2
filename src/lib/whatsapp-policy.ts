@@ -11,6 +11,11 @@ export type WhatsAppSubFeatureKey =
   | 'reschedule_cancel'
   | 'prescription'
   | 'invoice'
+  | 'follow_up_reminder'
+  | 'post_visit_review'
+
+/** Post-visit messages are opt-in: they stay off until the clinic turns them on. */
+export const OPT_IN_WHATSAPP_SUB_FEATURES: WhatsAppSubFeatureKey[] = ['follow_up_reminder', 'post_visit_review']
 
 export const PRIMARY_WHATSAPP_SUB_FEATURES = [
   'booking_confirmation',
@@ -20,6 +25,8 @@ export const PRIMARY_WHATSAPP_SUB_FEATURES = [
   'queue_alert',
   'prescription_ready',
   'invoice_ready',
+  'follow_up_reminder',
+  'post_visit_review',
 ] as const
 
 export const ALL_WHATSAPP_SUB_FEATURES: WhatsAppSubFeatureKey[] = [
@@ -33,6 +40,8 @@ export const ALL_WHATSAPP_SUB_FEATURES: WhatsAppSubFeatureKey[] = [
   'reschedule_cancel',
   'prescription',
   'invoice',
+  'follow_up_reminder',
+  'post_visit_review',
 ]
 
 export type WhatsAppSubFeatureMode = 'auto' | 'manual' | 'disabled'
@@ -102,6 +111,9 @@ export const DEFAULT_PLATFORM_WHATSAPP_DEFAULTS: PlatformWhatsAppDefaults = {
     reschedule_cancel: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
     prescription: { visible: true, enabled: true, mode: 'manual', editPermission: 'read_only' },
     invoice: { visible: true, enabled: true, mode: 'manual', editPermission: 'read_only' },
+    // Post-visit (opt-in per clinic via settings.sendFollowUpReminder / sendReviewRequest)
+    follow_up_reminder: { visible: true, enabled: true, mode: 'auto', editPermission: 'editable' },
+    post_visit_review: { visible: true, enabled: true, mode: 'auto', editPermission: 'editable' },
   },
 }
 
@@ -138,6 +150,9 @@ export interface ClinicWhatsAppSettingsLike {
   sendCancelledNotification?: boolean
   sendPrescription?: boolean
   sendInvoice?: boolean
+  sendFollowUpReminder?: boolean
+  sendReviewRequest?: boolean
+  googleReviewUrl?: string
   reminders?: any[]
 }
 
@@ -147,6 +162,17 @@ export interface ClinicWhatsAppConfigLike {
   enabled?: boolean
   settings?: ClinicWhatsAppSettingsLike
   ownerPolicy?: OwnerWhatsAppPolicyInput | null
+}
+
+/** Only https links are allowed as a review link sent to patients. */
+export function isSafeReviewUrl(raw: unknown): boolean {
+  if (typeof raw !== 'string' || !raw.trim() || raw.length > 500) return false
+  try {
+    const u = new URL(raw.trim())
+    return u.protocol === 'https:'
+  } catch {
+    return false
+  }
 }
 
 function asMode(val: unknown, fallback: WhatsAppSubFeatureMode): WhatsAppSubFeatureMode {
@@ -351,7 +377,16 @@ export function resolveEffectiveWhatsAppPolicy(params: {
 
     // Apply clinic doctor preferences inside owner-permitted bounds (cannot elevate above ownerMode)
     let effectiveMode: WhatsAppSubFeatureMode = ownerMode
-    if (ownerMode !== 'disabled' && settings) {
+    // Opt-in post-visit messages: disabled unless the clinic explicitly turned them on.
+    if (key === 'follow_up_reminder' && settings?.sendFollowUpReminder !== true) {
+      effectiveMode = 'disabled'
+    } else if (
+      key === 'post_visit_review' &&
+      (settings?.sendReviewRequest !== true || !isSafeReviewUrl(settings?.googleReviewUrl))
+    ) {
+      effectiveMode = 'disabled'
+    }
+    if (effectiveMode !== 'disabled' && settings) {
       if (key === 'booking_confirmation' && settings.sendBookingConfirmation === false) {
         effectiveMode = 'disabled'
       } else if (key === 'appointment_reminder' && settings.sendAppointmentReminder === false) {
@@ -463,6 +498,18 @@ export const WHATSAPP_SUB_FEATURE_LABELS: Record<WhatsAppSubFeatureKey, { titleA
     descAr: 'إرسال رابط الفاتورة الرسمي للتحميل والطباعة ومراجعة الحسابات.',
     titleEn: 'Invoice & Receipt',
     descEn: 'Send the official invoice link to download, print and review.',
+  },
+  follow_up_reminder: {
+    titleAr: 'تذكير ميعاد المتابعة',
+    descAr: 'تذكير المريض قبل ميعاد المتابعة اللي في الروشتة بيوم، مع رابط الحجز. لازم العيادة تفعّله.',
+    titleEn: 'Follow-up Reminder',
+    descEn: 'Remind the patient the day before the follow-up date in the prescription, with the booking link. The clinic must turn it on.',
+  },
+  post_visit_review: {
+    titleAr: 'شكر بعد الزيارة وتقييم جوجل',
+    descAr: 'رسالة شكر بعد الكشف برابط تقييم العيادة على جوجل. لازم العيادة تفعّلها وتضيف الرابط.',
+    titleEn: 'Thank-you & Google Review',
+    descEn: 'A thank-you message after the visit with the clinic’s Google review link. The clinic must turn it on and add the link.',
   },
   // Backwards-compatible aliases
   reschedule_cancel: {
