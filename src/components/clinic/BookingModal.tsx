@@ -51,6 +51,7 @@ import {
   validatePhoneNumber,
   parsePhoneAndCountry
 } from '@/lib/countryPhoneHelper'
+import { doctorDisplayName } from '@/lib/utils'
 import { useLanguage } from '@/context/LanguageContext'
 
 export function BookingModal({
@@ -791,34 +792,43 @@ export function BookingModal({
 
   return (
     <div dir={dir} className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-[440px] bg-gradient-to-b from-white via-sky-50/30 to-sky-50/70 dark:from-[#081526] dark:to-[#050d1a] rounded-[36px] p-6 shadow-2xl border border-sky-100 dark:border-slate-800 space-y-5 my-auto">
-        {/* Header */}
-        <div className="flex items-center justify-between">
-          <button
-            onClick={onClose}
-            aria-label={isRtl ? 'إغلاق' : 'Close'}
-            className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center justify-center hover:bg-rose-50 hover:text-rose-500 transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-          <div dir="ltr" className="shrink-0">
-            <ClinicLogo size="md" variant="auto" />
+      <div className="motion-pop my-auto w-full max-w-[440px] overflow-hidden rounded-[32px] border border-slate-200/70 bg-[#F6F8FC] shadow-2xl dark:border-slate-800 dark:bg-[#081526]">
+        {/* Header: doctor identity on a navy stage */}
+        <div className="relative overflow-hidden bg-gradient-to-b from-[#0B1E45] to-[#06132E] px-5 pb-6 pt-5 text-white">
+          <div className="pointer-events-none absolute -top-16 start-[-40px] h-48 w-48 rounded-full bg-[#087CF4]/40 blur-3xl" />
+          <div className="relative flex items-center justify-between">
+            <img src="/brand/yalla-clinic/app-icon.webp" alt="" className="h-9 w-9 rounded-xl" />
+            <button
+              onClick={onClose}
+              aria-label={isRtl ? 'إغلاق' : 'Close'}
+              className="motion-press flex h-9 w-9 items-center justify-center rounded-full border border-white/15 text-white/80 hover:bg-white/10"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-          <div className="w-9" />
+          <div className="relative mt-4 flex items-center gap-3.5">
+            <span className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b from-[#1A8BFF] to-[#0A6FE6] text-2xl font-black shadow-lg shadow-[#087CF4]/40">
+              {String(clinic?.doctorName || clinic?.clinicName || 'Y').replace(/^(د\.|دكتور|Dr\.?)\s*/i, '').trim().charAt(0)}
+            </span>
+            <div className="min-w-0">
+              <h3 className="truncate text-xl font-black">
+                {clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : (clinic?.clinicName || (isRtl ? 'حجز موعد جديد' : 'Book an appointment'))}
+              </h3>
+              <p className="truncate text-xs font-semibold text-white/60">
+                {[clinic?.specialty ? tDynamic(clinic.specialty) : '', clinic?.doctorName ? clinic?.clinicName : ''].filter(Boolean).join(' • ')}
+              </p>
+              <p className="mt-0.5 text-xs font-black text-[#02CFF3]">{isRtl ? 'احجز في أقل من دقيقة' : 'Book in under a minute'}</p>
+            </div>
+          </div>
         </div>
 
+        <div className="space-y-5 p-5 sm:p-6">
         {isPreview && (
           <div className="bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 rounded-2xl p-2.5 text-center text-xs font-bold">
             ⚡ {isRtl ? 'وضع المعاينة التفاعلية — تجربة الحجز محاكاة فقط ولا تنشئ سجلاً حقيقياً' : 'Interactive preview mode: bookings are simulated and no real record is created'}
           </div>
         )}
 
-        <div className="text-center">
-          <h3 className="text-xl font-black text-slate-900 dark:text-white">{isRtl ? 'حجز موعد جديد' : 'Book a New Appointment'}</h3>
-          {clinic?.clinicName && (
-            <p className="text-xs font-bold text-sky-600 dark:text-sky-400 mt-0.5">{clinic.clinicName}</p>
-          )}
-        </div>
 
         {!bookingSuccess && bookingMode === 'choose' && labBookingEnabled && (
           <div className="space-y-3 py-2">
@@ -1028,37 +1038,27 @@ export function BookingModal({
 
         {(bookingMode === 'clinic' || bookingSuccess) && (
         <>
-        {/* 6-Step Stepper */}
-        <div className="flex items-center justify-between relative px-1">
-          <div className="absolute top-4 start-6 end-6 h-0.5 bg-slate-200 dark:bg-slate-700 -z-0" />
-          {stepsMeta.map(({ id, label, Icon }) => {
-            const active = step === id
-            const done = step > id
-            return (
-              <button
-                key={id}
-                type="button"
-                onClick={() => id < step && setStep(id)}
-                className="relative z-10 flex flex-col items-center gap-1 cursor-pointer"
-              >
-                <div
-                  className={`w-8 h-8 rounded-full flex items-center justify-center text-xs transition-all ${
-                    done
-                      ? 'bg-emerald-500 text-white shadow'
-                      : active
-                      ? 'bg-sky-600 text-white shadow-lg ring-4 ring-sky-500/20'
-                      : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-400'
-                  }`}
-                >
-                  {done ? <Check className="w-3.5 h-3.5" /> : <Icon className="w-3.5 h-3.5" />}
-                </div>
-                <span className={`text-[9px] font-bold ${active ? 'text-sky-600 dark:text-sky-400 font-extrabold' : 'text-slate-400'}`}>
-                  {label}
-                </span>
-              </button>
-            )
-          })}
-        </div>
+        {/* Stepper: segmented progress */}
+        {!bookingSuccess && (
+          <div className="space-y-2">
+            <div className="flex gap-1.5" dir={dir}>
+              {stepsMeta.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-label={label}
+                  onClick={() => id < step && setStep(id)}
+                  className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${id <= step ? 'bg-[#087CF4]' : 'bg-slate-200 dark:bg-slate-700'} ${id < step ? 'cursor-pointer' : 'cursor-default'}`}
+                />
+              ))}
+            </div>
+            <p className="text-xs font-bold text-slate-500 dark:text-slate-400">
+              {isRtl ? `خطوة ${step} من ${stepsMeta.length}` : `Step ${step} of ${stepsMeta.length}`}
+              <span className="text-slate-400"> • </span>
+              <span className="text-slate-800 dark:text-slate-200">{stepsMeta.find((x) => x.id === step)?.label}</span>
+            </p>
+          </div>
+        )}
 
         {/* Step Content */}
         {bookingSuccess ? (
@@ -1252,23 +1252,30 @@ export function BookingModal({
                     return (
                       <div
                         key={s.id || s.name}
+                        role="radio"
+                        aria-checked={active}
+                        tabIndex={0}
                         onClick={() => setSelectedService(s)}
-                        className={`cursor-pointer p-3.5 rounded-2xl border-2 ${
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setSelectedService(s) } }}
+                        className={`motion-press cursor-pointer p-4 rounded-2xl border-2 ${
                           active
-                            ? 'border-sky-500 bg-sky-50/70 dark:bg-sky-950/40'
-                            : 'border-slate-100 dark:border-slate-800 bg-white dark:bg-slate-800'
-                        } flex items-center justify-between transition-all hover:border-sky-400`}
+                            ? 'border-[#087CF4] bg-white dark:bg-sky-950/40 shadow-md shadow-[#087CF4]/10'
+                            : 'border-transparent bg-white dark:bg-slate-800 shadow-2xs'
+                        } flex items-center justify-between gap-3 transition-colors hover:border-sky-300`}
                       >
-                        <div>
-                          <div className="font-extrabold text-xs text-slate-900 dark:text-white">
+                        <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 ${active ? 'border-[#087CF4]' : 'border-slate-300 dark:border-slate-600'}`}>
+                          {active && <span className="h-2.5 w-2.5 rounded-full bg-[#087CF4]" />}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="font-black text-base text-slate-900 dark:text-white">
                             {tDynamic(s.name)}
                             {s.isUrgent && <span className="text-rose-600 font-black ms-1">{isRtl ? '(أولوية قصوى)' : '(Top priority)'}</span>}
                           </div>
                           {s.duration && <div className="text-[10px] text-slate-400">{isRtl ? 'المدة:' : 'Duration:'} {tDynamic(s.duration)}</div>}
                         </div>
                         {showPrices && (
-                          <span className="font-extrabold text-xs text-sky-600 dark:text-sky-400">
-                            {s.price} {currency}
+                          <span className="shrink-0 font-black text-base text-slate-900 dark:text-white">
+                            {s.price} <span className="text-xs text-slate-500">{currency}</span>
                           </span>
                         )}
                       </div>
@@ -1332,8 +1339,8 @@ export function BookingModal({
                               !isSelectable
                                 ? 'opacity-65 border-slate-200 dark:border-slate-800 bg-slate-100 dark:bg-slate-800/40 cursor-not-allowed'
                                 : isSelected
-                                ? 'border-sky-500 bg-sky-50 dark:bg-sky-950/60 shadow-md ring-2 ring-sky-400/20 cursor-pointer'
-                                : 'border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-sky-300 cursor-pointer'
+                                ? 'motion-press border-transparent bg-[#087CF4] text-white shadow-lg shadow-[#087CF4]/30 cursor-pointer [&_*]:!text-white'
+                                : 'motion-press border-transparent bg-white dark:bg-slate-800 shadow-2xs hover:border-sky-300 cursor-pointer'
                             }`}
                           >
                             <div className="flex items-center justify-between w-full px-0.5">
@@ -1775,7 +1782,7 @@ export function BookingModal({
                 type="button"
                 disabled={submitting || (step === 3 && availableDays.length === 0) || (step === 6 && !selectedDate)}
                 onClick={handleNext}
-                className="flex-1 py-3.5 px-5 rounded-full bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-extrabold text-sm flex items-center justify-center gap-2 shadow-lg hover:opacity-95 transition-all cursor-pointer disabled:opacity-70"
+                className="motion-press flex-1 h-14 px-5 rounded-2xl bg-gradient-to-b from-[#1A8BFF] to-[#0A6FE6] text-white font-black text-base flex items-center justify-center gap-2 shadow-[0_14px_36px_-10px_rgba(8,124,244,0.7)] hover:brightness-110 cursor-pointer disabled:opacity-60"
               >
                 {submitting ? (
                   <>
@@ -1792,7 +1799,7 @@ export function BookingModal({
               <button
                 type="button"
                 onClick={() => (step > 1 ? setStep(step - 1) : labBookingEnabled ? setBookingMode('choose') : onClose())}
-                className="py-3.5 px-6 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                className="motion-press h-14 px-6 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-sm hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer"
               >
                 {isRtl ? 'السابق' : 'Back'}
               </button>
@@ -1801,6 +1808,7 @@ export function BookingModal({
         )}
         </>
         )}
+        </div>
       </div>
     </div>
   )

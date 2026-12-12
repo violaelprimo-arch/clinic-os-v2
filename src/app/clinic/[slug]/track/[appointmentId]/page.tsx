@@ -36,7 +36,7 @@ import { toast } from 'sonner'
 export default function TrackPatientPage({ params }: { params: Promise<{ slug: string; appointmentId: string }> }) {
   const resolvedParams = use(params)
   const { slug, appointmentId } = resolvedParams
-  const { dir, t, isRtl } = useLanguage()
+  const { dir, t, isRtl, tDynamic } = useLanguage()
 
   const [appointment, setAppointment] = useState<any>(null)
   const [serverQueueInfo, setServerQueueInfo] = useState<PatientQueueStatusResult | null>(null)
@@ -366,14 +366,6 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
           </div>
         </div>
 
-        {/* Real Web Push Notification Activation */}
-        <PatientPushNotificationManager
-          clinicId={appointment.clinic_id}
-          clinicSlug={slug}
-          appointmentId={appointmentId}
-          patientPhone={appointment.phone}
-        />
-
         {/* Live Status Content Rendering */}
         {isCompleted ? (
           <div className="p-6 rounded-3xl bg-emerald-500/10 border-2 border-emerald-500/30 text-center space-y-3">
@@ -491,153 +483,105 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
             </p>
           </div>
         ) : (
-          <div className="space-y-4">
-            {/* If it's your turn right now, show high-visibility calling banner at top */}
-            {isCurrentTurn && (
-              <div className="p-5 rounded-3xl bg-primary/10 border-2 border-primary text-center space-y-2 animate-pulse shadow-lg shadow-primary/20">
-                <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-primary text-white text-xs font-black">
-                  <span>🔔</span>
-                  <span>{t('your_turn_now', 'دورك الآن!')}</span>
-                </div>
-                <h3 className="text-lg font-black text-primary">
-                  {t('proceed_to_room', 'يرجى التوجه إلى غرفة الكشف مباشرة لمقابلة الطبيب')}
-                </h3>
-              </div>
-            )}
-
-            {/* Big Queue Ticket Card */}
-            <div className="bg-secondary/40 border border-border rounded-3xl p-6 text-center space-y-2">
-              <span className="text-xs font-bold text-muted-foreground">{t('ticket_number', 'رقم تذكرة الحجز')}</span>
-              <div className="text-6xl font-black text-primary tracking-tight font-mono">
-                #{appointment.queue_number}
-              </div>
-              
-              <div className="pt-1 flex flex-wrap items-center justify-center gap-2">
-                <span className="px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-bold border border-primary/20">
-                  {t('effective_position', 'ترتيب الدخول الفعلي:')} #{liveQueue.effectivePosition}
-                </span>
-
-                {isNextInLine && (
-                  <span className="px-3 py-1 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-black animate-bounce border border-amber-500/30">
-                    ⚡ {t('you_are_next', 'أنت المريض التالي للدخول')}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* In-Progress Doctor Indicator */}
-            {liveQueue.currentPatientExamining ? (
-              <div className="p-3.5 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-between text-xs">
-                <div className="flex items-center gap-2 text-primary font-bold">
-                  <Activity className="w-4 h-4 text-primary animate-pulse" />
-                  <span>{t('doctor_with_patient', 'الطبيب مع مريض رقم:')}</span>
-                </div>
-                <Badge className="bg-primary text-white font-mono font-bold text-xs px-2.5 py-1">
-                  #{liveQueue.currentPatientExamining.queueNumber}
-                </Badge>
-              </div>
-            ) : (
-              <div className="p-3.5 rounded-2xl bg-secondary/50 border border-border flex items-center justify-between text-xs text-muted-foreground">
-                <div className="flex items-center gap-2 font-bold">
-                  <Activity className="w-4 h-4 text-muted-foreground" />
-                  <span>{t('doctor_status', 'المريض الحالي بغرفة الكشف:')}</span>
-                </div>
-                <span className="font-bold text-foreground bg-card px-2.5 py-1 rounded-lg border border-border text-[11px]">
-                  {t('waiting_first_patient', 'في انتظار استدعاء الحالة')}
-                </span>
-              </div>
-            )}
-
-            {/* Queue Intelligence Card: Ahead Count, Average Consultation Time & Estimated Entry Time */}
-            <div className="p-5 rounded-3xl bg-secondary/30 border border-border shadow-xs space-y-4">
-              
-              {/* Row 1: How many patients ahead */}
-              <div className="flex items-center justify-between pb-3 border-b border-border">
-                <div className="flex items-center gap-2.5">
-                  <div className="w-10 h-10 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                    <Users className="w-5 h-5" />
+          <div className="space-y-3">
+            {(() => {
+              const ahead = Math.max(0, Number(liveQueue.aheadCount) || 0)
+              const progress = isCurrentTurn ? 1 : Math.max(0.08, 1 - ahead / 10)
+              const R = 92
+              const C = 2 * Math.PI * R
+              const headline = isCurrentTurn
+                ? (isRtl ? 'دورك دلوقتي! اتفضل ادخل' : "It's your turn — please go in")
+                : ahead <= 2
+                ? (isRtl ? 'جهّز نفسك، قرّبت' : 'Get ready, almost there')
+                : (isRtl ? 'استريح، هنبلغك أول ما تقرّب' : "Relax — we'll alert you when you're close")
+              const branchName = branchData?.name || appointment.branchName || ''
+              return (
+                <div className={`relative overflow-hidden rounded-[28px] bg-gradient-to-b from-[#0B1E45] to-[#06132E] px-5 pb-5 pt-4 text-white shadow-xl shadow-[#06132E]/30 ${isCurrentTurn ? 'ring-2 ring-[#02CFF3]' : ''}`}>
+                  <div className="pointer-events-none absolute left-1/2 top-24 h-56 w-56 -translate-x-1/2 rounded-full bg-[#087CF4]/30 blur-3xl" />
+                  <div className="relative flex items-center justify-between">
+                    <span className="truncate text-xs font-bold text-white/70">{clinic?.clinicName || clinic?.name || ''}</span>
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/10 px-2.5 py-1 text-[11px] font-black text-emerald-300">
+                      <span className="relative flex h-2 w-2">
+                        <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 motion-safe:animate-ping" />
+                        <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
+                      </span>
+                      {isRtl ? 'لايف' : 'Live'}
+                    </span>
                   </div>
-                  <div>
-                    <span className="text-xs font-bold text-foreground block">{t('patients_ahead_count', 'فاضل كام مريض قدامك')}</span>
-                    <span className="text-[11px] text-muted-foreground">{t('in_current_queue', 'في قائمة الانتظار الحالية')}</span>
+
+                  <p className="relative mt-4 text-center text-xs font-bold text-white/60">{isRtl ? 'دورك' : 'Your number'}</p>
+                  <div className="relative mx-auto mt-2 h-52 w-52">
+                    <svg viewBox="0 0 200 200" className="h-full w-full -rotate-90">
+                      <circle cx="100" cy="100" r={R} stroke="rgba(255,255,255,0.08)" strokeWidth="12" fill="none" />
+                      <circle
+                        cx="100" cy="100" r={R}
+                        stroke="#02CFF3" strokeWidth="12" strokeLinecap="round" fill="none"
+                        strokeDasharray={C}
+                        strokeDashoffset={C * (1 - progress)}
+                        style={{ transition: 'stroke-dashoffset 900ms cubic-bezier(0.16,1,0.3,1)' }}
+                      />
+                    </svg>
+                    <div className="absolute inset-0 flex flex-col items-center justify-center">
+                      <span key={appointment.queue_number} className="motion-pop font-mono text-6xl font-black tabular-nums">{appointment.queue_number}</span>
+                      <span className="mt-1 text-xs font-bold text-white/60">
+                        {isCurrentTurn
+                          ? (isRtl ? 'اتفضل ادخل' : 'Go in now')
+                          : ahead === 0
+                          ? (isRtl ? 'إنت التالي' : "You're next")
+                          : isRtl ? `قدامك ${ahead} بس` : `${ahead} ahead of you`}
+                      </span>
+                    </div>
                   </div>
-                </div>
-                <div className={isRtl ? 'text-left' : 'text-right'}>
-                  <span className="text-3xl font-black text-primary font-mono">
-                    {liveQueue.aheadCount}
-                  </span>
-                  <span className={`text-xs font-bold text-muted-foreground ${isRtl ? 'mr-1.5' : 'ml-1.5'}`}>
-                    {isRtl
-                      ? (liveQueue.aheadCount === 1 ? 'مريض فقط' : liveQueue.aheadCount === 2 ? 'مريضان' : 'مرضى')
-                      : (liveQueue.aheadCount === 1 ? 'patient' : 'patients')}
-                  </span>
-                </div>
-              </div>
 
-              {/* Row 2: Average Consultation Time */}
-              <div className="flex items-center justify-between pb-3 border-b border-border text-xs">
-                <div className="flex items-center gap-2 text-foreground font-bold">
-                  <Activity className="w-4 h-4 text-primary" />
-                  <span>{t('avg_exam_time', 'متوسط وقت الكشف:')}</span>
-                </div>
-                <span className="font-bold text-foreground bg-card px-2.5 py-1 rounded-lg border border-border shadow-xs font-mono">
-                  {avgVisitMins} {t('minutes_per_exam', 'دقيقة / كشف')}
-                </span>
-              </div>
+                  <h2 className="relative mt-3 text-center text-2xl font-black">{headline}</h2>
+                  {!isCurrentTurn && (
+                    <p className="relative mt-1 text-center text-sm font-semibold text-white/60">
+                      {isRtl ? 'دخولك المتوقع خلال ' : 'Expected in '}
+                      <span className="font-black text-[#02CFF3]">{estimatedDurationText}</span>
+                      {expectedClockTime ? (isRtl ? ` • الساعة ${expectedClockTime}` : ` • around ${expectedClockTime}`) : ''}
+                    </p>
+                  )}
 
-              {/* Row 3: Estimated Entry Time & Duration (Ahead Count * Average Time) */}
-              <div className="p-3.5 rounded-2xl bg-primary/10 border border-primary/20 space-y-1.5">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                    <Clock className="w-4 h-4 text-primary animate-pulse" />
-                    <span>{t('estimated_entry_time', 'الوقت المتوقع لدخولك:')}</span>
+                  <div className="relative mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-white/[0.05] p-3.5 text-start">
+                    <div>
+                      <span className="block text-[11px] font-bold text-white/50">{isRtl ? 'جوه دلوقتي' : 'Inside now'}</span>
+                      <span className="block font-mono text-xl font-black">
+                        {liveQueue.currentPatientExamining?.queueNumber ? `#${liveQueue.currentPatientExamining.queueNumber}` : '—'}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] font-bold text-white/50">{isRtl ? 'متوسط الكشف' : 'Avg. visit'}</span>
+                      <span className="block font-mono text-xl font-black">{avgVisitMins}<span className="text-xs text-white/50"> {isRtl ? 'د' : 'min'}</span></span>
+                    </div>
+                    <div className="min-w-0">
+                      <span className="block text-[11px] font-bold text-white/50">{isRtl ? 'الفرع' : 'Branch'}</span>
+                      <span className="block truncate text-sm font-black leading-7">{branchName ? tDynamic(branchName) : '—'}</span>
+                    </div>
                   </div>
-                  <span className="text-base font-black text-primary font-mono">
-                    {estimatedDurationText}
-                  </span>
+
+                  {!liveQueue.isEstimateConfirmed && (
+                    <p className="relative mt-3 rounded-xl bg-amber-400/10 p-2.5 text-center text-[11px] font-bold text-amber-200">
+                      {t('estimate_unconfirmed', 'موعد غير مؤكد — العيادة متوقفة مؤقتاً أو جلسة الكشف لم تبدأ بعد')}
+                    </p>
+                  )}
+
+                  <p className="relative mt-3 flex items-center gap-2 rounded-2xl border border-emerald-400/20 bg-emerald-400/10 p-3 text-xs font-bold text-emerald-200">
+                    <CheckCircle2 className="h-4 w-4 shrink-0" />
+                    {isRtl ? 'الصفحة دي بتتحدث لوحدها، وهننبهك لما يفضل قدامك مريض واحد' : "This page updates live, and we'll alert you when one patient is left ahead"}
+                  </p>
                 </div>
-
-                <div className="flex items-center justify-between text-xs text-muted-foreground pt-1">
-                  <span className="font-medium">{t('expected_clock_time', 'الساعة المتوقعة للدخول:')}</span>
-                  <span className="font-black font-mono bg-card text-foreground px-2 py-0.5 rounded-md border border-border">
-                    {expectedClockTime} {t('approx', 'تقريباً')}
-                  </span>
-                </div>
-
-                <div className="text-[10.5px] text-muted-foreground pt-1.5 border-t border-border text-center font-mono">
-                  ({t('schedule_anchored_label', 'تقدير دقيق محسوب وفق جدول مواعيد العيادة والأدوار السابقة')})
-                </div>
-
-                {!liveQueue.isEstimateConfirmed && (
-                  <div className="text-[11px] font-bold text-amber-700 dark:text-amber-400 bg-amber-500/10 p-2 rounded-xl text-center">
-                    ⚠️ {t('estimate_unconfirmed', 'موعد غير مؤكد — العيادة متوقفة مؤقتاً أو جلسة الكشف لم تبدأ بعد')}
-                  </div>
-                )}
-              </div>
-
-            </div>
-
-            {/* 5-Turns or less prominent alert banner */}
-            {liveQueue.aheadCount <= 5 && liveQueue.aheadCount > 0 && (
-              <div className="p-4 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-bold flex items-center gap-3 shadow-xs animate-in fade-in">
-                <Clock className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 animate-pulse" />
-                <div className={`space-y-0.5 ${isRtl ? 'text-right' : 'text-left'}`}>
-                  <span className="block font-black text-sm">
-                    {t('turn_approaching_alert', 'تنبيه: اقترب موعد دخولك للكشف')} ({t('remaining', 'متبقي')} {liveQueue.aheadCount} {liveQueue.aheadCount === 1 ? t('turn_single', 'دور فقط') : t('turns_plural', 'أدوار')})
-                  </span>
-                  <span className="text-[11px] font-medium block opacity-90">
-                    {t('please_wait_in_hall', 'يرجى التواجد الآن في قاعة انتظار العيادة والاستعداد للدخول مباشرة.')}
-                  </span>
-                </div>
-              </div>
-            )}
-
-            <div className="p-3 rounded-xl bg-primary/5 border border-primary/20 text-primary text-xs font-semibold flex items-center gap-2">
-              <Clock className="w-4 h-4 text-primary shrink-0" />
-              <span>{t('live_update_notice', 'يتم تحديث هذه الشاشة وإرسال إشعار فوري مع كل دخول مريض لغرفة الكشف.')}</span>
-            </div>
+              )
+            })()}
           </div>
         )}
+
+        {/* Real Web Push Notification Activation */}
+        <PatientPushNotificationManager
+          clinicId={appointment.clinic_id}
+          clinicSlug={slug}
+          appointmentId={appointmentId}
+          patientPhone={appointment.phone}
+        />
 
         {/* Modal for Electronic PDF Invoice */}
         {showInvoiceModal && (
