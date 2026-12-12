@@ -384,6 +384,74 @@ html.dark .logo-dark-mode {
   }
 }
 
+/* =========================================================================
+   MOTION SYSTEM
+   One set of durations/easings for the whole app. Only transform and opacity
+   are animated (GPU-composited, no layout work), 150-350ms.
+   ========================================================================= */
+:root {
+  --motion-fast: 150ms;
+  --motion-base: 220ms;
+  --motion-slow: 350ms;
+  --ease-out-soft: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out-soft: cubic-bezier(0.65, 0, 0.35, 1);
+}
+
+@keyframes motionEnter {
+  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes motionFade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes motionPop {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Screen enter (used by route templates) */
+.motion-page {
+  animation: motionEnter var(--motion-slow) var(--ease-out-soft) both;
+}
+.motion-enter {
+  animation: motionEnter var(--motion-base) var(--ease-out-soft) both;
+}
+.motion-fade {
+  animation: motionFade var(--motion-base) ease-out both;
+}
+.motion-pop {
+  animation: motionPop var(--motion-base) var(--ease-out-soft) both;
+}
+/* Children appear one after another (first 8 staggered, rest together) */
+.motion-stagger > * {
+  animation: motionEnter var(--motion-base) var(--ease-out-soft) both;
+}
+.motion-stagger > *:nth-child(2) { animation-delay: 30ms; }
+.motion-stagger > *:nth-child(3) { animation-delay: 60ms; }
+.motion-stagger > *:nth-child(4) { animation-delay: 90ms; }
+.motion-stagger > *:nth-child(5) { animation-delay: 120ms; }
+.motion-stagger > *:nth-child(6) { animation-delay: 150ms; }
+.motion-stagger > *:nth-child(7) { animation-delay: 180ms; }
+.motion-stagger > *:nth-child(n + 8) { animation-delay: 210ms; }
+
+/* Tactile press feedback for buttons and cards */
+.motion-press {
+  transition: transform var(--motion-fast) var(--ease-out-soft), opacity var(--motion-fast) ease-out;
+}
+.motion-press:active {
+  transform: scale(0.97);
+}
+/* Subtle lift on hover for pointer devices only */
+@media (hover: hover) {
+  .motion-lift {
+    transition: transform var(--motion-base) var(--ease-out-soft), box-shadow var(--motion-base) var(--ease-out-soft);
+  }
+  .motion-lift:hover {
+    transform: translate3d(0, -2px, 0);
+  }
+}
+
 /* Accessibility: Respect Reduced Motion Preferences */
 @media (prefers-reduced-motion: reduce) {
   *,
