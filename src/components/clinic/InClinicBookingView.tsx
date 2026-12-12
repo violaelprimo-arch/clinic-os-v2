@@ -31,6 +31,7 @@ import { openManualWhatsAppChat, formatInClinicBookingWhatsAppMessage } from '@/
 import { Branch } from '@/types/clinic'
 import { getClinicBranches } from '@/lib/branchService'
 import Link from 'next/link'
+import { serverMessage } from '@/lib/utils'
 
 interface PatientMatch {
   name: string
@@ -55,7 +56,7 @@ export function InClinicBookingView({
   role?: string | null
   lockedBranchId?: string | null
 }) {
-  const { dir, t, isRtl } = useLanguage()
+  const { dir, t, isRtl, tDynamic } = useLanguage()
 
   // 1. Assistant Branch Lock Enforcement
   const effectiveLockedBranchId = useMemo(() => {
@@ -312,7 +313,7 @@ export function InClinicBookingView({
       const data = await res.json()
 
       if (!res.ok || !data.success) {
-        throw new Error(data.error || (isRtl ? 'تعذر تأكيد الحجز' : 'Failed to confirm booking'))
+        throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر تأكيد الحجز' : 'Failed to confirm booking'))
       }
 
       toast.success(isRtl ? 'تم تسجيل الحجز بنجاح وتوليد رقم الدور!' : 'Booking confirmed successfully!')
@@ -782,7 +783,7 @@ export function InClinicBookingView({
                     >
                       {branches.map((b) => (
                         <option key={b.id} value={b.id} disabled={b.isOpen === false}>
-                          {b.name} {b.isMain ? (isRtl ? '(الرئيسي)' : '(Main)') : ''} {b.isOpen === false ? (isRtl ? '(مغلق حالياً)' : '(Closed)') : ''}
+                          {tDynamic(b.name)} {b.isMain ? (isRtl ? '(الرئيسي)' : '(Main)') : ''} {b.isOpen === false ? (isRtl ? '(مغلق حالياً)' : '(Closed)') : ''}
                         </option>
                       ))}
                     </select>
@@ -807,7 +808,7 @@ export function InClinicBookingView({
                   >
                     {services.map((s: any) => (
                       <option key={s.id} value={s.id}>
-                        {s.name} — ({s.price} {isRtl ? 'ج.م' : 'EGP'})
+                        {tDynamic(s.name)} — ({s.price} {isRtl ? 'ج.م' : 'EGP'})
                       </option>
                     ))}
                   </select>

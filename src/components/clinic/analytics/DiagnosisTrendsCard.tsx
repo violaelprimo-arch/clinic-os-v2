@@ -105,7 +105,7 @@ export function DiagnosisTrendsCard({
                     <span className="w-5 h-5 rounded-md bg-secondary text-muted-foreground text-[10px] flex items-center justify-center shrink-0 font-mono">
                       {idx + 1}
                     </span>
-                    <span className="text-foreground truncate">{d.name}</span>
+                    <span className="text-foreground truncate">{d.isUnclassified && language === 'en' ? 'Unclassified / general consultation' : d.name}</span>
                     {d.isUnclassified && (
                       <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-bold shrink-0">
                         {language === 'en' ? 'Unclassified' : 'غير مصنف'}

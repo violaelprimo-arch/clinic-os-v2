@@ -35,6 +35,7 @@ import {
 import {
   resolveEffectiveWhatsAppPolicy,
   normalizePlatformWhatsAppDefaults,
+  isSafeReviewUrl,
   type OwnerWhatsAppPolicyInput,
   type PlatformWhatsAppDefaults,
   type WhatsAppSubFeatureKey,
@@ -51,6 +52,9 @@ export interface ClinicWhatsAppSettings {
   sendCancellationNotification?: boolean
   sendPrescription?: boolean
   sendInvoice?: boolean
+  sendFollowUpReminder?: boolean
+  sendReviewRequest?: boolean
+  googleReviewUrl?: string
   monthlyLimit?: number
   reminders: ClinicWhatsAppReminderRule[]
 }
@@ -86,6 +90,11 @@ export type WhatsAppJobType =
   | 'appointment_cancelled'
   | 'prescription_ready'
   | 'invoice_ready'
+  | 'follow_up_reminder'
+  | 'post_visit_review'
+
+/** Jobs that belong to the time after the visit; finishing the visit must not cancel them. */
+export const POST_VISIT_JOB_TYPES: WhatsAppJobType[] = ['follow_up_reminder', 'post_visit_review']
 
 export type WhatsAppJobStatus =
   | 'queued'
@@ -528,6 +537,10 @@ export function jobTypeToSubFeature(jobType: WhatsAppJobType): WhatsAppSubFeatur
       return 'prescription'
     case 'invoice_ready':
       return 'invoice'
+    case 'follow_up_reminder':
+      return 'follow_up_reminder'
+    case 'post_visit_review':
+      return 'post_visit_review'
   }
 }
 
@@ -553,7 +566,12 @@ export function hasWhatsAppConsent(record: any, jobType: WhatsAppJobType): boole
   if (record.whatsappConsent === false) return false
   const prefs = record.whatsappConsentPreferences || record.consentPreferences
   if (prefs && typeof prefs === 'object') {
-    if (jobType === 'appointment_reminder' && prefs.reminders === false) return false
+    if (
+      (jobType === 'appointment_reminder' || jobType === 'follow_up_reminder' || jobType === 'post_visit_review') &&
+      prefs.reminders === false
+    ) {
+      return false
+    }
     if (
       (jobType === 'booking_confirmation' || jobType === 'appointment_rescheduled' || jobType === 'appointment_cancelled') &&
       prefs.booking === false
@@ -603,6 +621,9 @@ export async function getClinicWhatsAppConfig(
       sendCancelledNotification: Boolean(s.sendCancelledNotification ?? DEFAULT_WHATSAPP_SETTINGS.sendCancelledNotification),
       sendPrescription: Boolean(s.sendPrescription ?? DEFAULT_WHATSAPP_SETTINGS.sendPrescription),
       sendInvoice: Boolean(s.sendInvoice ?? DEFAULT_WHATSAPP_SETTINGS.sendInvoice),
+      sendFollowUpReminder: s.sendFollowUpReminder === true,
+      sendReviewRequest: s.sendReviewRequest === true,
+      googleReviewUrl: typeof s.googleReviewUrl === 'string' ? s.googleReviewUrl.trim() : '',
       monthlyLimit: Number(s.monthlyLimit ?? DEFAULT_WHATSAPP_SETTINGS.monthlyLimit),
       reminders:
         Array.isArray(s.reminders) && s.reminders.length > 0
@@ -622,7 +643,7 @@ export async function cancelPendingAppointmentJobs(
   appointmentId: string,
   reason = 'SUPERSEDED',
   newScheduleVersion?: number,
-  options?: { jobTypes?: WhatsAppJobType[]; store?: WhatsAppQueueStore },
+  options?: { jobTypes?: WhatsAppJobType[]; store?: WhatsAppQueueStore; includePostVisit?: boolean },
 ): Promise<number> {
   if (!appointmentId) return 0
   const store = options?.store || activeStore
@@ -636,6 +657,8 @@ export async function cancelPendingAppointmentJobs(
     for (const job of existingJobs) {
       if (!targetStatuses.has(job.status)) continue
       if (allowedTypes && !allowedTypes.has(job.jobType)) continue
+      // Finishing or rescheduling a visit must not drop the follow-up reminder / review request.
+      if (!allowedTypes && !options?.includePostVisit && POST_VISIT_JOB_TYPES.includes(job.jobType)) continue
       if (newScheduleVersion !== undefined && Number(job.scheduleVersion || 0) >= newScheduleVersion) continue
       await store.writeDoc(
         `whatsapp_jobs/${job.id}`,
@@ -708,6 +731,10 @@ export function buildWpSenderMessage(
       return renderClinicMessage(messageDefaults.prescription, ctx)
     case 'invoice_ready':
       return renderClinicMessage(messageDefaults.invoice, ctx)
+    case 'follow_up_reminder':
+      return renderClinicMessage(messageDefaults.follow_up_reminder, ctx)
+    case 'post_visit_review':
+      return renderClinicMessage(messageDefaults.post_visit_review, ctx)
   }
 }
 
@@ -816,6 +843,18 @@ export async function executeWhatsAppJob(
     if (job.appointmentId) {
       apptDoc = await store.readDoc(`appointments/${job.appointmentId}`).catch(() => null)
       if (apptDoc) {
+        if (job.jobType === 'post_visit_review' && apptDoc.status !== 'completed') {
+          await store.writeDoc(jobPath, { status: 'cancelled', cancelledReason: 'VISIT_NOT_COMPLETED', ...releaseLockFields }, true)
+          return { outcome: 'cancelled', status: 'cancelled', reason: 'VISIT_NOT_COMPLETED' }
+        }
+        if (
+          job.jobType === 'follow_up_reminder' &&
+          (['cancelled', 'rejected'].includes(apptDoc.status) ||
+            String(apptDoc.followUpDate || apptDoc.nextVisitDate || '') !== job.appointmentDate)
+        ) {
+          await store.writeDoc(jobPath, { status: 'cancelled', cancelledReason: 'FOLLOW_UP_CHANGED', ...releaseLockFields }, true)
+          return { outcome: 'cancelled', status: 'cancelled', reason: 'FOLLOW_UP_CHANGED' }
+        }
         if (job.jobType === 'appointment_reminder' && ['cancelled', 'completed', 'no_show', 'rejected'].includes(apptDoc.status)) {
           await store.writeDoc(jobPath, { status: 'cancelled', cancelledReason: `APPOINTMENT_${String(apptDoc.status).toUpperCase()}`, ...releaseLockFields }, true)
           return { outcome: 'cancelled', status: 'cancelled', reason: 'APPOINTMENT_NO_LONGER_ACTIVE' }
@@ -1257,6 +1296,228 @@ export async function scheduleAppointmentNotifications(params: ScheduleNotificat
   }
 }
 
+/** Cairo wall-clock hour (0-23) of a UTC instant. */
+function cairoHourOf(ms: number): number {
+  const shifted = new Date(ms + getCairoOffsetMinutes(new Date(ms)) * 60_000)
+  return shifted.getUTCHours()
+}
+
+/** Cairo calendar date (YYYY-MM-DD) of a UTC instant. */
+function cairoDateOf(ms: number): string {
+  const shifted = new Date(ms + getCairoOffsetMinutes(new Date(ms)) * 60_000)
+  return shifted.toISOString().slice(0, 10)
+}
+
+function shiftDate(dateStr: string, days: number): string {
+  const [y, m, d] = dateStr.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10)
+}
+
+/** Patient-facing post-visit messages are only sent between 10 AM and 9 PM Cairo time. */
+export function nextFriendlyCairoSendTime(candidateMs: number): number {
+  const hour = cairoHourOf(candidateMs)
+  if (hour >= 10 && hour < 21) return candidateMs
+  const day = cairoDateOf(candidateMs)
+  const targetDay = hour >= 21 ? shiftDate(day, 1) : day
+  return getCairoAppointmentUtcDate(targetDay, '10:00').getTime()
+}
+
+export interface FollowUpReminderParams {
+  clinicId: string
+  clinicSlug: string
+  /** Public site origin used for the booking link, e.g. https://yalla-clinic.com */
+  origin: string
+  appointmentId: string
+  /** YYYY-MM-DD, or empty to cancel a previously scheduled reminder. */
+  followUpDate: string
+  appointment?: Record<string, any> | null
+  clinicDoc?: any
+  store?: WhatsAppQueueStore
+  now?: number
+}
+
+/**
+ * Schedule (or re-schedule / cancel) the follow-up reminder for a visit.
+ * Sent the day before the follow-up date at 10 AM Cairo time, with the clinic booking link.
+ * Opt-in: does nothing unless the clinic turned on `sendFollowUpReminder`.
+ */
+export async function scheduleFollowUpReminder(params: FollowUpReminderParams) {
+  const store = params.store || activeStore
+  const { clinicId, clinicSlug, appointmentId } = params
+  if (!clinicId || !appointmentId) return { scheduled: false, reason: 'MISSING_FIELDS' }
+  const jobId = `fu_${sanitizeIdPart(appointmentId)}`
+  const jobPath = `whatsapp_jobs/${jobId}`
+  const followUpDate = String(params.followUpDate || '').trim()
+  const nowMs = params.now ?? Date.now()
+  const nowIso = new Date(nowMs).toISOString()
+
+  try {
+    const existing = await store.readDoc(jobPath).catch(() => null)
+    const existingRunnable = existing && ['queued', 'pending', 'waiting_for_connection'].includes(existing.status)
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(followUpDate)) {
+      if (existingRunnable) {
+        await store.writeDoc(jobPath, { status: 'cancelled', cancelledReason: 'FOLLOW_UP_REMOVED', updatedAt: nowIso }, true)
+      }
+      return { scheduled: false, reason: 'NO_FOLLOW_UP_DATE' }
+    }
+    if (existing && (existing.status === 'sent' || existing.status === 'delivered') && existing.appointmentDate === followUpDate) {
+      return { scheduled: false, reason: 'ALREADY_SENT' }
+    }
+
+    const { clinicDoc, policy } = await resolveClinicAndPolicy(clinicId, params.clinicDoc, undefined, store)
+    const feat = policy.features.follow_up_reminder
+    const appt = params.appointment || (await store.readDoc(`appointments/${appointmentId}`).catch(() => null))
+    const patientPhone = String(appt?.phone || appt?.patientPhone || '')
+    const blockedReason = !feat?.autoSend
+      ? 'FEATURE_DISABLED'
+      : !appt || !patientPhone
+        ? 'MISSING_PATIENT'
+        : !hasWhatsAppConsent(appt, 'follow_up_reminder')
+          ? 'NO_CONSENT'
+          : null
+    if (blockedReason) {
+      if (existingRunnable) {
+        await store.writeDoc(jobPath, { status: 'cancelled', cancelledReason: blockedReason, updatedAt: nowIso }, true)
+      }
+      return { scheduled: false, reason: blockedReason }
+    }
+
+    if (followUpDate <= cairoDateOf(nowMs)) {
+      return { scheduled: false, reason: 'FOLLOW_UP_TOO_SOON' }
+    }
+    const dayBefore = shiftDate(followUpDate, -1)
+    let targetMs = getCairoAppointmentUtcDate(dayBefore, '10:00').getTime()
+    if (targetMs <= nowMs + 60_000) targetMs = nextFriendlyCairoSendTime(nowMs + 5 * 60_000)
+    const expiresMs = getCairoAppointmentUtcDate(followUpDate, '12:00').getTime()
+    if (targetMs >= expiresMs) return { scheduled: false, reason: 'FOLLOW_UP_TOO_SOON' }
+
+    const origin = String(params.origin || 'https://yalla-clinic.com').replace(/\/+$/, '')
+    const bookingLink = `${origin}/clinic/${encodeURIComponent(clinicSlug)}`
+    const job: WhatsAppJob = {
+      id: jobId,
+      clinicId,
+      clinicSlug,
+      appointmentId,
+      patientName: String(appt?.patientName || 'المريض'),
+      patientPhone,
+      jobType: 'follow_up_reminder',
+      scheduledAt: new Date(targetMs).toISOString(),
+      originalScheduledAt: new Date(targetMs).toISOString(),
+      expiresAt: new Date(expiresMs).toISOString(),
+      status: 'queued',
+      clinicName: String(clinicDoc?.clinicName || clinicDoc?.name || 'العيادة'),
+      doctorName: String(clinicDoc?.doctorName || ''),
+      branchName: String(appt?.branchName || ''),
+      appointmentDate: followUpDate,
+      appointmentTime: '',
+      hasFixedTime: false,
+      documentUrl: bookingLink,
+      idempotencyKey: `${jobId}_${followUpDate}`,
+      attempts: 0,
+      createdAt: existing?.createdAt || nowIso,
+      updatedAt: nowIso,
+    }
+    await store.writeDoc(jobPath, { ...job, lastError: null, errorClass: null, cancelledReason: null, sentAt: null })
+    return { scheduled: true, jobId, scheduledAt: job.scheduledAt }
+  } catch (err) {
+    console.error('[WhatsApp Scheduler] Failed to schedule follow-up reminder:', err)
+    return { scheduled: false, reason: 'ERROR' }
+  }
+}
+
+export interface PostVisitReviewParams {
+  clinicId: string
+  clinicSlug?: string
+  appointmentIds: string[]
+  /** Already-loaded appointment records (skips Firestore reads for those ids). */
+  appointments?: Record<string, any>[]
+  clinicDoc?: any
+  store?: WhatsAppQueueStore
+  now?: number
+  /** Delay after the visit ends. Default 2 hours. */
+  delayMs?: number
+}
+
+const REVIEW_REPEAT_WINDOW_MS = 90 * 24 * 3_600_000
+
+/**
+ * Queue a thank-you message with the clinic's Google review link after a finished visit.
+ * Opt-in (`sendReviewRequest` + a valid https `googleReviewUrl`), one per visit and
+ * at most one per patient phone every 90 days, sent inside friendly hours only.
+ */
+export async function schedulePostVisitReview(params: PostVisitReviewParams) {
+  const store = params.store || activeStore
+  const ids = Array.from(new Set((params.appointmentIds || []).filter(Boolean)))
+  if (!params.clinicId || ids.length === 0) return { scheduled: 0 }
+  try {
+    // Cheap opt-in check first: most clinics never turn this on, so skip the policy reads.
+    const waConfigOnly = await getClinicWhatsAppConfig(params.clinicId, store)
+    if (waConfigOnly?.settings?.sendReviewRequest !== true) return { scheduled: 0, skipped: 'FEATURE_DISABLED' }
+    const { clinicDoc, waConfig, policy } = await resolveClinicAndPolicy(params.clinicId, params.clinicDoc, waConfigOnly, store)
+    if (!policy.features.post_visit_review?.autoSend) return { scheduled: 0, skipped: 'FEATURE_DISABLED' }
+    const reviewUrl = String(waConfig?.settings?.googleReviewUrl || '').trim()
+    if (!isSafeReviewUrl(reviewUrl)) return { scheduled: 0, skipped: 'NO_REVIEW_URL' }
+
+    const nowMs = params.now ?? Date.now()
+    const nowIso = new Date(nowMs).toISOString()
+    const sendMs = nextFriendlyCairoSendTime(nowMs + (params.delayMs ?? 2 * 3_600_000))
+    let scheduled = 0
+
+    const known = new Map((params.appointments || []).map((a) => [String(a?.id || ''), a]))
+    for (const appointmentId of ids) {
+      const appt = known.get(appointmentId) || (await store.readDoc(`appointments/${appointmentId}`).catch(() => null))
+      if (!appt || (appt.clinic_id || appt.clinicId) !== params.clinicId) continue
+      if (appt.status !== 'completed') continue
+      const phone = String(appt.phone || appt.patientPhone || '')
+      if (!phone || !hasWhatsAppConsent(appt, 'post_visit_review')) continue
+
+      const jobId = `rv_${sanitizeIdPart(appointmentId)}`
+      const visitLock = await store.createUniqueDoc('whatsapp_dedup', { jobId, createdAt: nowIso }, `rv_${sanitizeIdPart(params.clinicId)}_${sanitizeIdPart(appointmentId)}`)
+      if (!visitLock) continue
+
+      const phoneKey = `rvp_${sanitizeIdPart(params.clinicId)}_${sanitizeIdPart(phone.replace(/\D/g, ''))}`
+      const phoneLock = await store.createUniqueDoc('whatsapp_dedup', { jobId, createdAt: nowIso }, phoneKey)
+      if (!phoneLock) {
+        const prev = await store.readDoc(`whatsapp_dedup/${phoneKey}`).catch(() => null)
+        const prevMs = prev?.createdAt ? Date.parse(prev.createdAt) : nowMs
+        if (nowMs - prevMs < REVIEW_REPEAT_WINDOW_MS) continue
+        await store.writeDoc(`whatsapp_dedup/${phoneKey}`, { jobId, createdAt: nowIso })
+      }
+
+      await store.writeDoc(`whatsapp_jobs/${jobId}`, {
+        id: jobId,
+        clinicId: params.clinicId,
+        clinicSlug: params.clinicSlug,
+        appointmentId,
+        patientName: String(appt.patientName || 'المريض'),
+        patientPhone: phone,
+        jobType: 'post_visit_review',
+        scheduledAt: new Date(sendMs).toISOString(),
+        originalScheduledAt: new Date(sendMs).toISOString(),
+        expiresAt: new Date(sendMs + 24 * 3_600_000).toISOString(),
+        status: 'queued',
+        clinicName: String(clinicDoc?.clinicName || clinicDoc?.name || 'العيادة'),
+        doctorName: String(clinicDoc?.doctorName || ''),
+        branchName: String(appt.branchName || ''),
+        appointmentDate: String(appt.date || ''),
+        appointmentTime: '',
+        hasFixedTime: false,
+        documentUrl: reviewUrl,
+        idempotencyKey: jobId,
+        attempts: 0,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      } satisfies WhatsAppJob)
+      scheduled++
+    }
+    return { scheduled }
+  } catch (err) {
+    console.error('[WhatsApp Scheduler] Failed to schedule post-visit review:', err)
+    return { scheduled: 0, error: err instanceof Error ? err.message : 'UNKNOWN' }
+  }
+}
+
 export interface AppointmentRescheduledParams {
   clinicId?: string
   clinicSlug?: string
@@ -1445,7 +1706,11 @@ export async function handleAppointmentCancelled(
   if (!appointmentId) return { cancelledJobs: 0, notificationSent: false }
 
   try {
-    const cancelledCount = await cancelPendingAppointmentJobs(appointmentId, reason, undefined, { store })
+    const isVisitEnd = /COMPLETE|NO_SHOW/.test(reason)
+    const cancelledCount = await cancelPendingAppointmentJobs(appointmentId, reason, undefined, {
+      store,
+      includePostVisit: !isVisitEnd,
+    })
     const suppressNotice =
       rawParams.shouldSendCancellationNotice === false ||
       reason === 'COMPLETED' ||

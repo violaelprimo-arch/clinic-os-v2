@@ -15,6 +15,7 @@ import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { useLanguage } from '@/context/LanguageContext'
 import { toast } from 'sonner'
 import Link from 'next/link'
+import { serverMessage } from '@/lib/utils'
 
 export default function UpdatePassword({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = use(params)
@@ -65,12 +66,12 @@ export default function UpdatePassword({ params }: { params: Promise<{ slug: str
       })
       const data = await res.json()
       if (!res.ok) {
-        setError(data.error || (isRtl ? 'حدث خطأ أثناء إرسال الطلب' : 'Error sending request'))
+        setError(serverMessage(data.error, isRtl) || (isRtl ? 'حدث خطأ أثناء إرسال الطلب' : 'Error sending request'))
         return
       }
 
       setStep('verify')
-      toast.success(data.message || (isRtl ? 'تم إرسال رمز التحقق إلى بريدك الإلكتروني' : 'OTP code sent'))
+      toast.success(serverMessage(data.message, isRtl) || (isRtl ? 'تم إرسال رمز التحقق إلى بريدك الإلكتروني' : 'OTP code sent'))
     } catch (err: any) {
       setError((isRtl ? 'حدث خطأ في الاتصال: ' : 'Connection error: ') + (err.message || ''))
     } finally {
@@ -112,7 +113,7 @@ export default function UpdatePassword({ params }: { params: Promise<{ slug: str
       })
       const data = await res.json()
       if (!res.ok) {
-        setError(data.error || (isRtl ? 'فشل إعادة تعيين كلمة المرور' : 'Failed to reset password'))
+        setError(serverMessage(data.error, isRtl) || (isRtl ? 'فشل إعادة تعيين كلمة المرور' : 'Failed to reset password'))
         return
       }
 

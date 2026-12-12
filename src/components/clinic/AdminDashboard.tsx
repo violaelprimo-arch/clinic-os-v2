@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { ReceptionLivePanel, patientRecordHref, prescriptionHref } from '@/components/clinic/ReceptionLivePanel'
+import { ActionMenu } from '@/components/common/ActionMenu'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -11,7 +13,8 @@ import {
   UserX, SkipForward, FileSignature, Phone, Filter,
   Sparkles, AlertCircle, ChevronDown, ChevronUp, RefreshCw, ArrowUpDown, X, RotateCcw,
   Printer, Download, Tag, Check, Eye, Building2, Percent, FileSpreadsheet,
-  ExternalLink, Copy, Search, Tv, Ticket, UserPlus
+  ExternalLink, Copy, Search, Tv, Ticket, UserPlus,
+  GripVertical, ArrowUp, ArrowDown,
 } from 'lucide-react'
 import Link from 'next/link'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -35,6 +38,7 @@ import {
   subscribeClinicQueueSignal,
   type QueueWatermark,
 } from '@/lib/queueSync'
+import { serverMessage } from '@/lib/utils'
 
 export function AdminDashboard({ clinic }: { clinic: any }) {
   const { t, tDynamic, language, dir, isRtl } = useLanguage()
@@ -59,6 +63,16 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
   )
 
   const [rawAppointments, setRawAppointments] = useState<any[]>([])
+  // Status shown immediately after a queue button is pressed, until the
+  // server confirms (then cleared) or rejects (then cleared = reverted).
+  const [optimisticStatus, setOptimisticStatus] = useState<Record<string, string>>({})
+  const displayAppointments = useMemo(() => {
+    const ids = Object.keys(optimisticStatus)
+    if (ids.length === 0) return rawAppointments
+    return rawAppointments.map((appt) =>
+      optimisticStatus[appt.id] ? { ...appt, status: optimisticStatus[appt.id] } : appt,
+    )
+  }, [rawAppointments, optimisticStatus])
   const [isLoading, setIsLoading] = useState(true)
   const [queueLoadError, setQueueLoadError] = useState<string | null>(null)
   const [isProcessing, setIsProcessing] = useState(false)
@@ -438,19 +452,19 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
   // Filter by selected branch
   const branchFilteredAppointments = useMemo(() => {
     if (!selectedBranchId || selectedBranchId === 'all') {
-      return rawAppointments
+      return displayAppointments
     }
     const currentBranchObj = branches.find(b => b.id === selectedBranchId)
     const isMainBranchSelected = selectedBranchId === 'main' || currentBranchObj?.isMain
 
-    return rawAppointments.filter(appt => {
+    return displayAppointments.filter(appt => {
       const apptBranch = appt.branch_id || appt.branchId
       if (apptBranch) {
         return apptBranch === selectedBranchId
       }
       return isMainBranchSelected
     })
-  }, [rawAppointments, selectedBranchId, branches])
+  }, [displayAppointments, selectedBranchId, branches])
 
   // Intelligent Queue Sorting adhering to clinic settings
   const bookings = useMemo(() => {
@@ -508,6 +522,88 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
 
   const isCapacityFull = effectiveMaxDailyBookings > 0 && activeBookingsCount >= effectiveMaxDailyBookings
 
+  const [statusTabFilter, setStatusTabFilter] = useState<'all' | 'waiting' | 'completed' | 'skipped' | 'cancelled'>('all')
+
+  // ---- Drag-to-reorder for the waiting line ----
+  const reorderableWaiting = useMemo(
+    () => waitingPatients.filter((p: any) => !p.priorityNext),
+    [waitingPatients],
+  )
+  const canReorderQueue =
+    (statusTabFilter === 'all' || statusTabFilter === 'waiting') &&
+    !searchQuery.trim() &&
+    serviceFilter === 'ALL' &&
+    reorderableWaiting.length > 1
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [dragOverId, setDragOverId] = useState<string | null>(null)
+  const [isReordering, setIsReordering] = useState(false)
+
+  const commitQueueOrder = async (orderedIds: string[]) => {
+    if (isReordering) return
+    const nowIso = new Date().toISOString()
+    // Optimistic: apply the manual order locally right away (ticket numbers never change)
+    orderedIds.forEach((id, i) => patchLocalAppointment(id, { queueRank: i, queueRankedAt: nowIso }, nowIso))
+    setIsReordering(true)
+    try {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(clinic.slug)}/appointments/reorder`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderedIds }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.success) throw new Error(data.error || 'REORDER_FAILED')
+      toast.success(isRtl ? 'اتغيّر ترتيب الدور' : 'Queue order updated')
+    } catch {
+      toast.error(isRtl ? 'تعذر تغيير الترتيب، رجّعنا الترتيب القديم' : 'Could not reorder; the previous order was restored')
+      await refreshDayQueueRef.current?.()
+    } finally {
+      setIsReordering(false)
+    }
+  }
+
+  const moveWaitingPatient = (id: string, target: string | number) => {
+    const ids = reorderableWaiting.map((p: any) => p.id as string)
+    const from = ids.indexOf(id)
+    if (from < 0) return
+    const to = typeof target === 'number' ? from + target : ids.indexOf(target)
+    if (to < 0 || to >= ids.length || to === from) return
+    const next = [...ids]
+    next.splice(from, 1)
+    next.splice(to, 0, id)
+    void commitQueueOrder(next)
+  }
+
+  // Minute clock so "longest wait" keeps counting without re-fetching
+  const [kpiClock, setKpiClock] = useState(() => Date.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setKpiClock(Date.now()), 60_000)
+    return () => window.clearInterval(id)
+  }, [])
+
+  // Secondary numbers shown under each KPI card
+  const kpiExtras = useMemo(() => {
+    const nowMs = kpiClock
+    const active = bookings.filter((b: any) => b.status !== 'cancelled')
+    const inClinic = active.filter((b: any) => b.source === 'in_clinic').length
+    const longestWait = waitingPatients.reduce((max: number, b: any) => {
+      const since = Date.parse(String(b.arrivedAt || b.createdAt || ''))
+      if (!Number.isFinite(since)) return max
+      return Math.max(max, Math.round((nowMs - since) / 60000))
+    }, 0)
+    const unpaid = active
+      .filter((b: any) => b.paymentStatus !== 'paid' && b.status !== 'completed')
+      .reduce((sum: number, b: any) => sum + (Number(b.servicePrice) || 0), 0)
+    return {
+      online: active.length - inClinic,
+      inClinic,
+      longestWait: Math.max(0, Math.min(longestWait, 24 * 60)),
+      priority: waitingPatients.filter((b: any) => b.priorityNext).length,
+      unpaid,
+    }
+  }, [bookings, waitingPatients, kpiClock])
+
   // Dynamic Average Visit Duration: strictly isolated per branch
   const dynamicAverageVisitTime = useMemo(() => {
     const completedWithDuration = branchFilteredAppointments.filter(
@@ -535,7 +631,6 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
   }, [bookings])
 
   // Table status filter tabs
-  const [statusTabFilter, setStatusTabFilter] = useState<'all' | 'waiting' | 'completed' | 'skipped' | 'cancelled'>('all')
 
   // Filtered queue for table
   const filteredBookings = useMemo(() => {
@@ -769,32 +864,67 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     action: 'start' | 'complete' | 'recall' | 'skip' | 'requeue' | 'no_show',
   ) => {
     const slug = String(clinic?.slug || '')
-    const response = await fetch(
-      `/api/clinic/${encodeURIComponent(slug)}/appointments/transition`,
-      {
-        method: 'POST',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ appointmentId, action }),
-      },
-    )
-    const data = await response.json().catch(() => ({}))
-    if (!response.ok || !data.success) {
-      throw new Error(data.error || (isRtl ? 'تعذر تحديث حالة الدور' : 'Unable to update the queue status'))
+    const optimisticNext: Partial<Record<typeof action, string>> = {
+      start: 'in_progress',
+      complete: 'completed',
+      skip: 'skipped',
+      requeue: 'waiting',
+      no_show: 'no_show',
     }
+    const nextStatus = optimisticNext[action]
+    // Starting a patient completes whoever is inside on the server too.
+    const alsoCompleted = action === 'start'
+      ? rawAppointments
+          .filter((a: any) => a.id !== appointmentId && a.status === 'in_progress')
+          .map((a: any) => a.id as string)
+      : []
+    if (nextStatus) {
+      setOptimisticStatus((prev) => {
+        const next = { ...prev, [appointmentId]: nextStatus }
+        for (const id of alsoCompleted) next[id] = 'completed'
+        return next
+      })
+    }
+    const clearOptimistic = () => {
+      if (!nextStatus) return
+      setOptimisticStatus((prev) => {
+        const ids = [appointmentId, ...alsoCompleted]
+        if (!ids.some((id) => id in prev)) return prev
+        const next = { ...prev }
+        for (const id of ids) delete next[id]
+        return next
+      })
+    }
+    try {
+      const response = await fetch(
+        `/api/clinic/${encodeURIComponent(slug)}/appointments/transition`,
+        {
+          method: 'POST',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ appointmentId, action }),
+        },
+      )
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok || !data.success) {
+        throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر تحديث حالة الدور' : 'Unable to update the queue status'))
+      }
 
-    if (Array.isArray(data.appointments)) {
-      const serverTs = data.serverTime || new Date().toISOString()
-      const nextWatermark: QueueWatermark =
-        data.queueWatermark ||
-        computeQueueWatermark(data.appointments, serverTs, serverTs)
-      applyAppointmentsWithWatermark(data.appointments, nextWatermark, true)
-      publishClinicQueueSignal(slug, nextWatermark)
-    } else {
-      await refreshDayQueueRef.current?.()
+      if (Array.isArray(data.appointments)) {
+        const serverTs = data.serverTime || new Date().toISOString()
+        const nextWatermark: QueueWatermark =
+          data.queueWatermark ||
+          computeQueueWatermark(data.appointments, serverTs, serverTs)
+        applyAppointmentsWithWatermark(data.appointments, nextWatermark, true)
+        publishClinicQueueSignal(slug, nextWatermark)
+      } else {
+        await refreshDayQueueRef.current?.()
+      }
+      return data
+    } finally {
+      clearOptimistic()
     }
-    return data
   }
 
   const handleStartExam = async (patient: any) => {
@@ -983,13 +1113,13 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
   }
 
   return (
-    <div className="p-4 md:p-8 space-y-6 max-w-7xl mx-auto" dir={dir}>
+    <div className="p-4 md:p-6 2xl:p-8 space-y-5 max-w-[1600px] mx-auto" dir={dir}>
       
       {/* Clinic-wide booking toggle removed: doctor manages open/closed per branch.
           Platform Owner remains responsible for subscription suspension. */}
 
       {/* Date Filter & Dynamic Consultation Average Duration Bar */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between p-3.5 sm:p-4 bg-secondary/40 border border-border rounded-2xl gap-3 shadow-2xs">
+      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
             <Calendar className="w-4 h-4 text-primary" />
@@ -1068,438 +1198,105 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
       )}
 
       {/* TOP STATS CARDS */}
-      <div className={`grid grid-cols-2 ${isFinanceEnabled ? 'lg:grid-cols-4' : 'lg:grid-cols-3'} gap-4 sm:gap-5`}>
-        {/* Card 1: Total Bookings */}
-        <div className="yalla-card p-5 sm:p-6 flex items-center justify-between relative overflow-hidden group hover:-translate-y-1 hover:shadow-xl transition-all duration-300">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-primary/10 rounded-full blur-2xl pointer-events-none group-hover:scale-150 transition-transform duration-500" />
-          <div className="relative z-10">
-            <div className="flex items-center gap-1.5 mb-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-primary" />
-              <p className="text-xs font-bold text-muted-foreground">{t('today_bookings', 'إجمالي الحجوزات')}</p>
-            </div>
-            <h3 className="text-3xl sm:text-4xl font-black text-foreground tracking-tight">{bookings.length}</h3>
-            <div className="flex items-center gap-1.5 mt-2">
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20">
-                {t('registered_today', 'حجز مسجل اليوم')}
-              </span>
-            </div>
-          </div>
-          <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-primary/20 to-primary/5 border border-primary/25 flex items-center justify-center text-primary shadow-sm shadow-primary/15 group-hover:scale-110 transition-transform duration-300 shrink-0">
-            <Calendar className="w-6 h-6" />
-          </div>
-        </div>
-
-        {/* Card 2: Waiting */}
-        <div className="yalla-card p-5 sm:p-6 flex items-center justify-between relative overflow-hidden group hover:-translate-y-1 hover:shadow-xl transition-all duration-300">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-amber-500/10 rounded-full blur-2xl pointer-events-none group-hover:scale-150 transition-transform duration-500" />
-          <div className="relative z-10">
-            <div className="flex items-center gap-1.5 mb-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
-              <p className="text-xs font-bold text-muted-foreground">{t('waiting_patients', 'في الانتظار')}</p>
-            </div>
-            <h3 className="text-3xl sm:text-4xl font-black text-amber-500 tracking-tight">{waitingPatients.length}</h3>
-            <div className="flex items-center gap-1.5 mt-2">
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-500 border border-amber-500/20">
-                {t('waiting_to_enter', 'بانتظار الدخول')}
-              </span>
-            </div>
-          </div>
-          <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-amber-500/20 to-amber-500/5 border border-amber-500/25 flex items-center justify-center text-amber-500 shadow-sm shadow-amber-500/15 group-hover:scale-110 transition-transform duration-300 shrink-0">
-            <Clock className="w-6 h-6" />
-          </div>
-        </div>
-
-        {/* Card 3: Completed */}
-        <div className="yalla-card p-5 sm:p-6 flex items-center justify-between relative overflow-hidden group hover:-translate-y-1 hover:shadow-xl transition-all duration-300">
-          <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none group-hover:scale-150 transition-transform duration-500" />
-          <div className="relative z-10">
-            <div className="flex items-center gap-1.5 mb-1.5">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              <p className="text-xs font-bold text-muted-foreground">{t('completed_patients', 'تم الكشف')}</p>
-            </div>
-            <h3 className="text-3xl sm:text-4xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight">{completedPatients.length}</h3>
-            <div className="flex items-center gap-1.5 mt-2">
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                {t('completed_visits', 'زيارات مكتملة')}
-              </span>
-            </div>
-          </div>
-          <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-emerald-500/5 border border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-sm shadow-emerald-500/15 group-hover:scale-110 transition-transform duration-300 shrink-0">
-            <CheckCircle2 className="w-6 h-6" />
-          </div>
-        </div>
-
-        {/* Card 4: Total Revenue (Only when finance is enabled) */}
-        {isFinanceEnabled && (
-          <div className="yalla-card p-5 sm:p-6 flex items-center justify-between relative overflow-hidden group hover:-translate-y-1 hover:shadow-xl transition-all duration-300">
-            <div className="absolute top-0 right-0 w-24 h-24 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none group-hover:scale-150 transition-transform duration-500" />
-            <div className="relative z-10">
-              <div className="flex items-center gap-1.5 mb-1.5">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-                <p className="text-xs font-bold text-muted-foreground">{t('total_revenue', 'إجمالي الإيرادات')}</p>
-              </div>
-              <h3 className="text-3xl sm:text-4xl font-black text-foreground tracking-tight">
-                {totalRevenue.toLocaleString()} <span className="text-sm font-bold text-emerald-600 dark:text-emerald-400">{t('currency_egp', 'ج.م')}</span>
-              </h3>
-              <div className="flex items-center gap-1.5 mt-2">
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                  {t('collected_today', 'تحصيل اليوم')}
-                </span>
-              </div>
-            </div>
-            <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-emerald-500/20 to-emerald-500/5 border border-emerald-500/25 flex items-center justify-center text-emerald-600 dark:text-emerald-400 shadow-sm shadow-emerald-500/15 group-hover:scale-110 transition-transform duration-300 shrink-0">
-              <DollarSign className="w-6 h-6" />
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* =========================================================================
-          2. MIDDLE BENTO GRID (Current Patient, Next in Queue, Quick Stats Donut)
-         ========================================================================= */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-        
-        {/* BENTO CARD 1: Current Patient (المريض الحالي) */}
-        <div className={`ios-glass-card p-5 sm:p-6 space-y-4 relative overflow-hidden border-2 ${
-          currentPatient
-            ? 'border-primary/60 pulse-breathing-patient shadow-xl shadow-primary/10'
-            : 'border-border/80'
-        } flex flex-col justify-between`}>
-          <div className="flex items-center justify-between pb-3 border-b border-border/80">
+      <div className={`motion-stagger grid grid-cols-2 ${isFinanceEnabled ? 'xl:grid-cols-4' : 'xl:grid-cols-3'} gap-3 sm:gap-4`}>
+        {[
+          {
+            key: 'bookings',
+            dot: 'bg-primary',
+            label: t('today_bookings', 'إجمالي الحجوزات'),
+            value: bookings.length,
+            valueClass: 'text-foreground',
+            sub: isRtl
+              ? `${kpiExtras.online} أونلاين • ${kpiExtras.inClinic} من العيادة`
+              : `${kpiExtras.online} online • ${kpiExtras.inClinic} walk-in`,
+            chip: effectiveMaxDailyBookings > 0 ? `${activeBookingsCount}/${effectiveMaxDailyBookings}` : null,
+            chipClass: isCapacityFull ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
+          },
+          {
+            key: 'waiting',
+            dot: 'bg-amber-500',
+            label: t('waiting_patients', 'في الانتظار'),
+            value: waitingPatients.length,
+            valueClass: 'text-amber-500',
+            sub: waitingPatients.length > 0
+              ? (isRtl ? `أطول انتظار ${kpiExtras.longestWait} دقيقة` : `Longest wait ${kpiExtras.longestWait} min`)
+              : (isRtl ? 'مفيش حد مستني' : 'Nobody waiting'),
+            chip: kpiExtras.priority > 0 ? (isRtl ? `${kpiExtras.priority} عاجل` : `${kpiExtras.priority} priority`) : null,
+            chipClass: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
+          },
+          {
+            key: 'completed',
+            dot: 'bg-emerald-500',
+            label: t('completed_patients', 'تم الكشف'),
+            value: completedPatients.length,
+            valueClass: 'text-emerald-600 dark:text-emerald-400',
+            sub: isRtl ? `متوسط الكشف ${dynamicAverageVisitTime} د` : `Avg. visit ${dynamicAverageVisitTime} min`,
+            progress: bookings.length ? completedPatients.length / bookings.length : 0,
+          },
+          ...(isFinanceEnabled ? [{
+            key: 'revenue',
+            dot: 'bg-foreground',
+            label: t('total_revenue', 'إجمالي الإيرادات'),
+            value: totalRevenue.toLocaleString('en-US'),
+            unit: t('currency_egp', 'ج.م'),
+            valueClass: 'text-foreground',
+            sub: kpiExtras.unpaid > 0
+              ? (isRtl ? `${kpiExtras.unpaid.toLocaleString('en-US')} ج.م مستني تحصيل` : `${kpiExtras.unpaid.toLocaleString('en-US')} EGP awaiting payment`)
+              : (isRtl ? 'كله متحصّل' : 'All collected'),
+          }] : []),
+        ].map((card: any) => (
+          <div key={card.key} className="motion-lift rounded-3xl border border-border/70 bg-card p-4 shadow-sm sm:p-5">
             <div className="flex items-center gap-2">
-              <span className="relative flex h-2.5 w-2.5">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary opacity-75"></span>
-                <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary"></span>
-              </span>
-              <h3 className="font-black text-sm text-foreground">{t('current_patient', 'المريض الحالي')}</h3>
+              <span className={`h-2 w-2 rounded-full ${card.dot}`} />
+              <p className="text-xs font-bold text-muted-foreground sm:text-sm">{card.label}</p>
             </div>
-            <Badge className="bg-primary/15 text-primary border-primary/25 font-bold text-xs px-2.5 py-0.5">
-              {currentPatient ? t('inside_now', 'بالداخل الآن') : t('available_room', 'شاغرة')}
-            </Badge>
-          </div>
-
-          {currentPatient ? (
-            <div className="space-y-4">
-              <div className="flex items-center gap-3.5">
-                <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-primary/25 to-primary/5 border-2 border-primary/40 text-primary flex items-center justify-center text-2xl font-black font-mono shadow-md shadow-primary/20 shrink-0">
-                  #{currentPatient.queue_number}
-                </div>
-                <div className="min-w-0 flex-1 text-start">
-                  <Link
-                    href={`/clinic/${clinic.slug}/admin/patients/${encodeURIComponent(currentPatient.patientId || currentPatient.phone || currentPatient.id)}`}
-                    className="text-lg font-black text-foreground hover:text-primary hover:underline transition-colors block truncate"
-                    title={(isRtl ? 'فتح ملف المريض المتكامل' : 'Open the patient\'s full record')}
-                  >
-                    {currentPatient.patientName}
-                  </Link>
-                  <p className="text-xs text-muted-foreground font-mono font-bold">{currentPatient.phone}</p>
-                  <div className="flex items-center gap-2 mt-1 flex-wrap">
-                    <span className="text-[11px] font-bold px-2 py-0.5 rounded-md bg-secondary text-foreground border border-border">
-                      {tDynamic(currentPatient.serviceName)}
-                    </span>
-                    {currentPatient.age && (
-                      <span className="text-[11px] text-muted-foreground font-semibold">
-                        {currentPatient.age} {t('years_old', 'سنة')}
-                      </span>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {currentPatient.startedAt && (
-                <div className="text-[11px] font-bold text-primary bg-primary/10 py-1.5 px-3 rounded-xl border border-primary/20 flex items-center justify-between">
-                  <span>{t('exam_started_at', 'بدأ الكشف:')}</span>
-                  <span className="font-mono">
-                    {new Date(currentPatient.startedAt).toLocaleTimeString(language === 'ar' ? 'ar-EG' : 'en-US', { hour: '2-digit', minute: '2-digit' })}
-                  </span>
-                </div>
-              )}
-
-              {/* Actions Grid */}
-              <div className="space-y-2 pt-1">
-                <Button
-                  className="yalla-gradient-btn w-full h-10 text-white font-black rounded-xl shadow-lg shadow-primary/30 text-xs active:scale-95 cursor-pointer"
-                  onClick={() => handleCompleteExam(currentPatient.id, currentPatient.patientName)}
-                  disabled={isProcessing}
-                >
-                  <CheckCircle2 className={`w-4 h-4 ${isRtl ? 'ml-1.5' : 'mr-1.5'}`} />
-                  {t('end_exam', 'إنهاء الكشف')}
-                </Button>
-
-                <div className="grid grid-cols-2 gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full h-8.5 text-xs font-bold text-sky-600 dark:text-sky-400 border-sky-500/30 hover:bg-sky-500/10 rounded-xl transition-all flex items-center justify-center gap-1.5"
-                    onClick={() => handleRecallPatient(currentPatient)}
-                    disabled={isProcessing}
-                    title={(isRtl ? 'إعادة نداء المريض بالصوت وتنبيه الهاتف' : 'Recall the patient by voice and phone alert')}
-                  >
-                    <RotateCcw className={`w-3.5 h-3.5 ${isRtl ? 'ml-1' : 'mr-1'}`} />
-                    <span>{t('recall', 'إعادة النداء')}</span>
-                  </Button>
-
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="w-full h-8.5 text-xs font-bold text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10 rounded-xl transition-all flex items-center justify-center gap-1.5"
-                    onClick={() => handleSkipPatient(currentPatient)}
-                    disabled={isProcessing}
-                    title={(isRtl ? 'تخطي دور المريض وإدخال الدور التالي فوراً' : 'Skip this patient and call the next one now')}
-                  >
-                    <SkipForward className={`w-3.5 h-3.5 ${isRtl ? 'ml-1' : 'mr-1'}`} />
-                    <span>{t('skip', 'تخطي')}</span>
-                  </Button>
-                </div>
-
-                {isPrescriptionsEnabled && (
-                  <Link href={`/clinic/${clinic.slug}/admin/prescriptions?appointmentId=${currentPatient.id}&patientName=${encodeURIComponent(currentPatient.patientName)}&patientPhone=${encodeURIComponent(currentPatient.phone)}&age=${encodeURIComponent(currentPatient.age || currentPatient.dob || '')}`}>
-                    <Button
-                      variant="outline"
-                      className="w-full h-8.5 text-xs font-bold text-primary border-primary/25 hover:bg-primary/10 rounded-xl transition-all"
-                    >
-                      <FileSignature className={`w-4 h-4 ${isRtl ? 'ml-1.5' : 'mr-1.5'}`} />
-                      {t('issue_rx_now', 'إصدار روشتة للمريض الآن')}
-                    </Button>
-                  </Link>
-                )}
-              </div>
+            <div className="mt-2 flex items-baseline gap-1.5">
+              <span className={`text-3xl font-black tracking-tight tabular-nums sm:text-[2.6rem] sm:leading-none ${card.valueClass}`}>{card.value}</span>
+              {card.unit && <span className="text-sm font-bold text-muted-foreground">{card.unit}</span>}
             </div>
-          ) : (
-            <div className="py-6 text-center space-y-3">
-              <div className="w-14 h-14 rounded-2xl bg-secondary/80 border border-border flex items-center justify-center mx-auto text-muted-foreground shadow-2xs">
-                <UserCheck className="w-7 h-7 text-muted-foreground/60" />
-              </div>
-              <div>
-                <p className="text-xs font-bold text-foreground">{t('no_patient_inside', 'لا يوجد مريض داخل غرفة الكشف حالياً')}</p>
-                <p className="text-[11px] text-muted-foreground mt-0.5">{t('ready_to_admit', 'الغرفة شاغرة وجاهزة لاستقبال الحالة التالية')}</p>
-              </div>
-              {nextPatient && (
-                <Button
-                  size="sm"
-                  className="yalla-gradient-btn text-white font-black rounded-xl h-9 px-5 shadow-sm text-xs cursor-pointer active:scale-95"
-                  onClick={() => handleStartExam(nextPatient)}
-                  disabled={isProcessing}
-                >
-                  {t('admit_next_patient', 'إدخال المريض التالي')} #{nextPatient.queue_number}
-                </Button>
+            <div className="mt-3 flex items-center justify-between gap-2">
+              <p className="truncate text-[11px] font-semibold text-muted-foreground sm:text-xs">{card.sub}</p>
+              {card.chip && (
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black sm:text-[11px] ${card.chipClass}`}>{card.chip}</span>
               )}
             </div>
-          )}
-        </div>
-
-        {/* BENTO CARD 2: Next in Queue (التالي في الدور) */}
-        <div className="ios-glass-card p-5 sm:p-6 space-y-4 relative overflow-hidden border border-border/80 rounded-3xl flex flex-col justify-between">
-          <div className="flex items-center justify-between pb-3 border-b border-border/80">
-            <div className="flex items-center gap-2">
-              <Clock className="w-4 h-4 text-amber-500" />
-              <h3 className="font-black text-sm text-foreground">{t('next_patient', 'التالي في الدور')}</h3>
-            </div>
-            <Badge className="bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/25 font-bold text-xs px-2.5 py-0.5">
-              {t('waiting', 'في الانتظار')}
-            </Badge>
+            {typeof card.progress === 'number' && (
+              <div className="mt-2.5 h-1.5 overflow-hidden rounded-full bg-secondary">
+                <div className="h-full rounded-full bg-emerald-500 transition-[width] duration-700" style={{ width: `${Math.round(card.progress * 100)}%` }} />
+              </div>
+            )}
           </div>
-
-          {nextPatient ? (
-            <div className="space-y-4">
-              <div className="flex items-center gap-3.5">
-                <div className="w-16 h-16 rounded-2xl bg-amber-500/15 border-2 border-amber-500/30 text-amber-600 dark:text-amber-400 flex items-center justify-center text-2xl font-black font-mono shrink-0 shadow-xs">
-                  #{nextPatient.queue_number}
-                </div>
-                <div className="min-w-0 flex-1 text-start">
-                  <Link
-                    href={`/clinic/${clinic.slug}/admin/patients/${encodeURIComponent(nextPatient.patientId || nextPatient.phone || nextPatient.id)}`}
-                    className="font-black text-base text-foreground hover:text-primary hover:underline transition-colors block truncate"
-                    title={(isRtl ? 'فتح ملف المريض المتكامل' : 'Open the patient\'s full record')}
-                  >
-                    {nextPatient.patientName}
-                  </Link>
-                  <p className="text-xs text-muted-foreground font-mono font-bold">{nextPatient.phone}</p>
-                  <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 inline-block mt-1">
-                    {tDynamic(nextPatient.serviceName)}
-                  </span>
-                </div>
-              </div>
-
-              <div className="space-y-2 pt-2">
-                <Button
-                  className="w-full h-10 bg-emerald-600 hover:bg-emerald-700 text-white font-black rounded-xl shadow-md shadow-emerald-600/25 text-xs transition-all active:scale-95 cursor-pointer flex items-center justify-center gap-1.5"
-                  onClick={() => handleStartExam(nextPatient)}
-                  disabled={isProcessing}
-                >
-                  <Play className={`w-3.5 h-3.5 ${isRtl ? 'ml-1' : 'mr-1'}`} />
-                  {t('patient_entry', 'دخول المريض للكشف')}
-                </Button>
-
-                {showManualQueueWhatsApp && nextPatient.phone && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleManualWhatsApp(nextPatient)}
-                    className="w-full h-8.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 rounded-xl"
-                  >
-                    <MessageCircle className={`w-3.5 h-3.5 ${isRtl ? 'ml-1' : 'mr-1'} text-emerald-500`} />
-                    {t('whatsapp_call_notice', 'استدعاء عبر واتساب')}
-                  </Button>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="py-8 text-center space-y-2">
-              <div className="w-12 h-12 rounded-2xl bg-secondary/80 border border-border flex items-center justify-center mx-auto text-muted-foreground">
-                <CheckCircle2 className="w-6 h-6 text-emerald-500" />
-              </div>
-              <p className="text-xs font-bold text-foreground">{t('queue_empty', 'قائمة الانتظار فارغة')}</p>
-              <p className="text-[11px] text-muted-foreground">{t('queue_cleared', 'تم الانتهاء من جميع الحالات المجدولة حالياً')}</p>
-            </div>
-          )}
-        </div>
-
-        {/* BENTO CARD 3: Quick Stats with SVG Donut Chart (إحصائيات سريعة) */}
-        <div className="ios-glass-card p-5 sm:p-6 space-y-4 relative overflow-hidden border border-border/80 rounded-3xl flex flex-col justify-between">
-          <div className="flex items-center justify-between pb-3 border-b border-border/80">
-            <div className="flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-primary" />
-              <h3 className="font-black text-sm text-foreground">{t('quick_stats', 'إحصائيات سريعة')}</h3>
-            </div>
-            <Badge className="bg-primary/10 text-primary border-primary/20 font-bold text-xs px-2.5 py-0.5">
-              {t('live', 'مباشر')}
-            </Badge>
-          </div>
-
-          {/* SVG Donut Component */}
-          {(() => {
-            const total = bookings.length || 1
-            const completed = completedPatients.length
-            const waiting = waitingPatients.length
-            const inProgress = currentPatient ? 1 : 0
-            const other = Math.max(0, bookings.length - completed - waiting - inProgress)
-            const c = 238.76
-
-            const completedDash = (completed / total) * c
-            const waitingDash = (waiting / total) * c
-            const inProgressDash = (inProgress / total) * c
-            const otherDash = (other / total) * c
-
-            const completedOffset = 0
-            const waitingOffset = -completedDash
-            const inProgressOffset = -(completedDash + waitingDash)
-            const otherOffset = -(completedDash + waitingDash + inProgressDash)
-
-            return (
-              <div className="flex items-center justify-between gap-4">
-                <div className="relative w-28 h-28 shrink-0 flex items-center justify-center">
-                  <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90 transform">
-                    <circle cx="50" cy="50" r="38" className="stroke-secondary" strokeWidth="11" fill="none" />
-                    {completed > 0 && (
-                      <circle
-                        cx="50"
-                        cy="50"
-                        r="38"
-                        stroke="#10B981"
-                        strokeWidth="11"
-                        fill="none"
-                        strokeDasharray={`${completedDash} ${c}`}
-                        strokeDashoffset={completedOffset}
-                        strokeLinecap="round"
-                        className="transition-all duration-700"
-                      />
-                    )}
-                    {waiting > 0 && (
-                      <circle
-                        cx="50"
-                        cy="50"
-                        r="38"
-                        stroke="#F59E0B"
-                        strokeWidth="11"
-                        fill="none"
-                        strokeDasharray={`${waitingDash} ${c}`}
-                        strokeDashoffset={waitingOffset}
-                        strokeLinecap="round"
-                        className="transition-all duration-700"
-                      />
-                    )}
-                    {inProgress > 0 && (
-                      <circle
-                        cx="50"
-                        cy="50"
-                        r="38"
-                        stroke="#087CF4"
-                        strokeWidth="11"
-                        fill="none"
-                        strokeDasharray={`${inProgressDash} ${c}`}
-                        strokeDashoffset={inProgressOffset}
-                        strokeLinecap="round"
-                        className="transition-all duration-700"
-                      />
-                    )}
-                    {other > 0 && (
-                      <circle
-                        cx="50"
-                        cy="50"
-                        r="38"
-                        stroke="#EF4444"
-                        strokeWidth="11"
-                        fill="none"
-                        strokeDasharray={`${otherDash} ${c}`}
-                        strokeDashoffset={otherOffset}
-                        strokeLinecap="round"
-                        className="transition-all duration-700"
-                      />
-                    )}
-                  </svg>
-                  <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span className="text-2xl font-black font-mono text-foreground leading-none">{bookings.length}</span>
-                    <span className="text-[10px] font-bold text-muted-foreground mt-0.5">{t('total_bookings', 'إجمالي')}</span>
-                  </div>
-                </div>
-
-                <div className="flex-1 space-y-2 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 font-bold text-foreground">
-                      <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shrink-0" />
-                      {t('completed_patients', 'تم الكشف')}
-                    </span>
-                    <span className="font-mono font-black text-emerald-600 dark:text-emerald-400">{completed}</span>
-                  </div>
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 font-bold text-foreground">
-                      <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shrink-0" />
-                      {t('waiting_patients', 'في الانتظار')}
-                    </span>
-                    <span className="font-mono font-black text-amber-500">{waiting}</span>
-                  </div>
-                  {inProgress > 0 && (
-                    <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1.5 font-bold text-foreground">
-                        <span className="w-2.5 h-2.5 rounded-full bg-primary shrink-0" />
-                        {t('inside_now', 'بالداخل')}
-                      </span>
-                      <span className="font-mono font-black text-primary">{inProgress}</span>
-                    </div>
-                  )}
-                  <div className="flex items-center justify-between">
-                    <span className="flex items-center gap-1.5 font-bold text-foreground">
-                      <span className="w-2.5 h-2.5 rounded-full bg-rose-500 shrink-0" />
-                      {t('cancelled_skipped', 'ملغي / متخطي')}
-                    </span>
-                    <span className="font-mono font-black text-rose-500">{other}</span>
-                  </div>
-                </div>
-              </div>
-            )
-          })()}
-        </div>
-
+        ))}
       </div>
+
+      {/* LIVE PANEL + QUEUE TABLE */}
+      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[360px_minmax(0,1fr)] 2xl:grid-cols-[400px_minmax(0,1fr)]">
+        <div className="xl:sticky xl:top-20">
+          <ReceptionLivePanel
+            currentPatient={currentPatient}
+            upcoming={waitingPatients.slice(0, 3)}
+            isProcessing={isProcessing}
+            isRtl={isRtl}
+            averageMinutes={dynamicAverageVisitTime}
+            showWhatsApp={Boolean(showManualQueueWhatsApp)}
+            rxEnabled={isPrescriptionsEnabled}
+            slug={clinic.slug}
+            tDynamic={tDynamic}
+            onStart={handleStartExam}
+            onComplete={(p) => handleCompleteExam(p.id, p.patientName)}
+            onRecall={handleRecallPatient}
+            onSkip={handleSkipPatient}
+            onWhatsApp={handleManualWhatsApp}
+          />
+        </div>
 
       {/* =========================================================================
           3. BOTTOM DATA TABLE: Full Width Glass Container with Pill Filter Tabs
          ========================================================================= */}
-      <div className="ios-glass-card overflow-hidden border border-border/80 rounded-3xl shadow-sm space-y-0">
+      <div className="motion-enter min-w-0 overflow-visible rounded-[28px] border border-border/70 bg-card shadow-sm">
         
         {/* Table Top Header Strip with Search & Pill Tabs */}
-        <div className="p-4 sm:p-5 border-b border-border/80 flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4 bg-secondary/25 backdrop-blur-sm">
+        <div className="flex flex-col items-stretch justify-between gap-3 rounded-t-[28px] border-b border-border/70 p-4 2xl:flex-row 2xl:items-center">
           
           {/* Search Box on start */}
           <div className="relative w-full lg:w-72">
@@ -1528,13 +1325,13 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                 onClick={() => setStatusTabFilter(tab.id as any)}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
                   statusTabFilter === tab.id
-                    ? 'bg-[#0066FF] text-white shadow-sm shadow-blue-500/30'
+                    ? 'bg-[#0B1E45] text-white shadow-sm dark:bg-white dark:text-[#0B1E45]'
                     : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
                 }`}
               >
                 <span>{tab.label}</span>
                 <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
-                  statusTabFilter === tab.id ? 'bg-white/20 text-white' : 'bg-secondary text-muted-foreground'
+                  statusTabFilter === tab.id ? 'bg-white/20 text-current' : 'bg-secondary text-muted-foreground'
                 }`}>
                   {tab.count}
                 </span>
@@ -1544,51 +1341,17 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
 
           {/* Toolbar on end: Service Filter + Excel Export */}
           <div className="flex items-center gap-2 self-end lg:self-auto flex-wrap">
-            {/* In-Clinic Booking Button */}
-            <Link
-              href={`/clinic/${clinic.slug}/admin/booking`}
-              className="h-10 px-3.5 text-xs font-black bg-primary text-primary-foreground hover:bg-primary/90 rounded-2xl flex items-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95 shrink-0"
-              title={(isRtl ? 'تسجيل حجز لمريض حضر للعيادة وإدراجه فوراً في طابور اليوم' : 'Register a walk-in patient and add them to today\'s queue')}
-            >
-              <UserPlus className="w-4 h-4" />
-              <span>{isRtl ? 'الحجز داخل العيادة 🎟️' : 'Walk-in Booking 🎟️'}</span>
-            </Link>
-
-            {/* Shift Closing Reconciliation Button */}
-            {isFinanceEnabled && (
-              <Button
-                size="sm"
-                onClick={() => setIsShiftClosingOpen(true)}
-                className="h-10 px-3.5 text-xs font-black bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/35 rounded-2xl flex items-center gap-1.5 cursor-pointer shadow-xs transition-all active:scale-95"
-                title={(isRtl ? 'تقفيل خزينة اليوم وجرد الوردية للسكرتارية' : 'Close today\'s cash drawer and shift for reception')}
-              >
-                <DollarSign className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                <span>{isRtl ? 'تقفيل الخزينة والوردية 💰' : 'Close Cash & Shift 💰'}</span>
-              </Button>
-            )}
-
-            {/* TV Screen View Link */}
-            {isTvEnabled ? (
-              <Link
-                href={`/clinic/${clinic.slug}/tv`}
-                target="_blank"
-                className="h-10 px-3.5 text-xs font-black bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 rounded-2xl flex items-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95"
-                title={(isRtl ? 'فتح شاشة صالة الانتظار للتلفزيون والشاشات الكبيرة' : 'Open the waiting room screen for TVs and large displays')}
-              >
-                <Tv className="w-4 h-4 text-primary" />
-                <span>{isRtl ? 'شاشة الانتظار (TV) 📺' : 'Waiting Room TV 📺'}</span>
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={() => toast.info((isRtl ? 'خدمة شاشة التلفزيون غير مفعلة في باقة العيادة الحالية أو مغلقة من قبل الإدارة.' : 'The TV screen is not included in the clinic\'s current plan or has been disabled by the administrator.'))}
-                className="h-10 px-3.5 text-xs font-bold bg-secondary text-muted-foreground border border-border rounded-2xl flex items-center gap-1.5 opacity-60 cursor-not-allowed"
-                title={(isRtl ? 'خدمة شاشة التلفزيون غير مفعلة لهذه العيادة' : 'The TV screen is not enabled for this clinic')}
-              >
-                <Tv className="w-4 h-4 text-muted-foreground" />
-                <span>{isRtl ? 'شاشة الانتظار 🔒' : 'Waiting Room TV 🔒'}</span>
-              </button>
-            )}
+            <ActionMenu
+              label={isRtl ? 'أدوات الاستقبال' : 'Reception tools'}
+              triggerLabel={isRtl ? 'أدوات' : 'Tools'}
+              items={[
+                { key: 'walkin', label: isRtl ? 'حجز داخل العيادة' : 'Walk-in booking', icon: <UserPlus />, tone: 'primary', href: `/clinic/${clinic.slug}/admin/booking` },
+                { key: 'shift', label: isRtl ? 'تقفيل الخزينة والوردية' : 'Close cash & shift', icon: <DollarSign />, tone: 'warning', hidden: !isFinanceEnabled, onSelect: () => setIsShiftClosingOpen(true) },
+                isTvEnabled
+                  ? { key: 'tv', label: isRtl ? 'شاشة الانتظار (TV)' : 'Waiting room TV', icon: <Tv />, href: `/clinic/${clinic.slug}/tv`, target: '_blank' }
+                  : { key: 'tv', label: isRtl ? 'شاشة الانتظار (مش مفعلة)' : 'Waiting room TV (not enabled)', icon: <Tv />, onSelect: () => toast.info((isRtl ? 'خدمة شاشة التلفزيون غير مفعلة في باقة العيادة الحالية أو مغلقة من قبل الإدارة.' : 'The TV screen is not included in the clinic\'s current plan or has been disabled by the administrator.')) },
+              ]}
+            />
             <Button
               size="sm"
               variant="outline"
@@ -1649,20 +1412,32 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                   </Link>
                 </div>
               ) : (
-                <div className="divide-y divide-border">
+                <div className="divide-y divide-border/70">
+                  <div className="hidden sm:grid grid-cols-[72px_minmax(0,1.6fr)_minmax(0,0.9fr)_72px_minmax(0,0.9fr)_auto] gap-3 bg-secondary/30 px-4 py-2.5 text-[11px] font-black text-muted-foreground">
+                    <span>{isRtl ? 'الدور' : 'No.'}</span>
+                    <span>{isRtl ? 'المريض' : 'Patient'}</span>
+                    <span>{isRtl ? 'الخدمة' : 'Service'}</span>
+                    <span>{isRtl ? 'الوقت' : 'Time'}</span>
+                    <span>{isRtl ? 'الدفع' : 'Payment'}</span>
+                    <span className="sr-only">{isRtl ? 'إجراءات' : 'Actions'}</span>
+                  </div>
                   {filteredBookings.map((b) => {
                     const isCurrent = b.status === 'in_progress'
                     const isExpanded = expandedCardId === b.id
+                    const isDraggable = canReorderQueue && !isReordering && b.status === 'waiting' && !b.priorityNext
+                    const waitIndex = isDraggable ? reorderableWaiting.findIndex((p: any) => p.id === b.id) : -1
 
                     return (
                       <div
                         key={b.id}
                         className={`transition-colors duration-150 ${
                           isCurrent
-                            ? 'bg-primary/5 dark:bg-primary/10 border-s-4 border-s-primary'
-                            : b.status === 'completed'
-                            ? 'bg-secondary/40 opacity-75'
-                            : 'hover:bg-secondary/40 bg-card'
+                            ? 'bg-primary/[0.06] dark:bg-primary/10'
+                            : b.status === 'waiting' && b.priorityNext
+                            ? 'bg-amber-500/[0.06]'
+                            : b.status === 'completed' || b.status === 'cancelled'
+                            ? 'bg-card opacity-60'
+                            : 'bg-card hover:bg-secondary/40'
                         }`}
                       >
                         {/* ================= MOBILE PATIENT CARD (Screen < 640px) ================= */}
@@ -1907,220 +1682,181 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                         </div>
 
                         {/* ================= DESKTOP PATIENT ROW (Screen >= 640px) ================= */}
-                        <div className="hidden sm:flex p-4 items-center justify-between gap-4">
-                          {/* Left/Right Part: Queue Number & Patient Details */}
-                          <div className="flex items-center gap-3.5 flex-1 min-w-0">
-                            {/* Queue Number Badge */}
-                            <div
-                              className={`w-11 h-11 rounded-xl flex flex-col items-center justify-center shrink-0 font-black shadow-xs ${
-                                isCurrent
-                                  ? 'bg-primary text-white ring-2 ring-primary/20'
-                                  : b.status === 'completed'
-                                  ? 'bg-muted text-muted-foreground'
-                                  : 'bg-secondary text-foreground border border-border'
-                              }`}
-                            >
-                              <span className="text-[9px] font-bold opacity-80 leading-none">#</span>
-                              <span className="text-base leading-tight font-black">{b.queue_number || '--'}</span>
-                            </div>
+                        <div
+                          draggable={isDraggable}
+                          onDragStart={(e) => {
+                            if (!isDraggable) return
+                            setDragId(b.id)
+                            e.dataTransfer.effectAllowed = 'move'
+                            e.dataTransfer.setData('text/plain', b.id)
+                          }}
+                          onDragOver={(e) => {
+                            if (!dragId || !isDraggable || dragId === b.id) return
+                            e.preventDefault()
+                            if (dragOverId !== b.id) setDragOverId(b.id)
+                          }}
+                          onDragLeave={() => { if (dragOverId === b.id) setDragOverId(null) }}
+                          onDrop={(e) => {
+                            e.preventDefault()
+                            const source = dragId
+                            setDragId(null)
+                            setDragOverId(null)
+                            if (source && source !== b.id && isDraggable) moveWaitingPatient(source, b.id)
+                          }}
+                          onDragEnd={() => { setDragId(null); setDragOverId(null) }}
+                          className={`hidden sm:grid grid-cols-[72px_minmax(0,1.6fr)_minmax(0,0.9fr)_72px_minmax(0,0.9fr)_auto] items-center gap-3 px-4 py-3 transition-[box-shadow,opacity] ${
+                            dragId === b.id ? 'opacity-40' : ''
+                          } ${dragOverId === b.id ? 'shadow-[inset_0_3px_0_0_#087CF4]' : ''}`}
+                        >
+                          {/* Queue number (+ drag handle) */}
+                          <div className="flex items-center gap-1">
+                          <span
+                            aria-hidden="true"
+                            title={isDraggable ? (isRtl ? 'اسحب لتغيير الترتيب' : 'Drag to reorder') : undefined}
+                            className={`flex h-8 w-4 items-center justify-center ${isDraggable ? 'cursor-grab text-muted-foreground/60 hover:text-foreground active:cursor-grabbing' : 'invisible'}`}
+                          >
+                            <GripVertical className="h-4 w-4" />
+                          </span>
+                          <div
+                            className={`flex h-11 w-11 items-center justify-center rounded-xl font-mono text-lg font-black ${
+                              isCurrent
+                                ? 'bg-primary text-white shadow-md shadow-primary/30'
+                                : b.priorityNext && b.status === 'waiting'
+                                ? 'bg-amber-500/15 text-amber-600 dark:text-amber-400'
+                                : b.status === 'completed'
+                                ? 'bg-muted text-muted-foreground'
+                                : 'bg-primary/10 text-primary'
+                            }`}
+                          >
+                            {b.queue_number || '--'}
+                          </div>
+                          </div>
 
+                          {/* Patient */}
+                          <div className="flex min-w-0 items-center gap-3">
+                            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-secondary text-sm font-black text-primary">
+                              {String(b.patientName || '?').trim().charAt(0)}
+                            </span>
                             <div className="min-w-0">
-                              <div className="flex items-center gap-2 flex-wrap">
+                              <div className="flex items-center gap-2">
                                 <Link
-                                  href={`/clinic/${clinic.slug}/admin/patients/${encodeURIComponent(b.patientId || b.phone || b.id)}`}
-                                  className="font-bold text-sm text-foreground hover:text-primary hover:underline transition-colors block truncate"
+                                  href={patientRecordHref(clinic.slug, b)}
+                                  className="truncate text-sm font-black text-foreground hover:text-primary hover:underline"
                                   title={(isRtl ? 'فتح ملف المريض المتكامل' : 'Open the patient\'s full record')}
                                 >
                                   {b.patientName}
                                 </Link>
-                                {/* Service Pill */}
-                                <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20">
-                                  {tDynamic(b.serviceName) || t('consultation', 'كشف')}
-                                </span>
-                                {b.servicePrice !== undefined && (
-                                  <span className="text-[11px] font-bold text-muted-foreground">
-                                    {b.servicePrice} {t('egp', 'ج.م')}
+                                {b.status === 'waiting' && b.priorityNext && (
+                                  <span className="shrink-0 rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-black text-rose-600 dark:text-rose-400">
+                                    {isRtl ? 'عاجل' : 'Priority'}
                                   </span>
                                 )}
                                 {b.discount && (
-                                  <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
-                                    {t('discount_label', 'خصم:')} {b.discount.amount || b.discount.value} {b.discount.type === 'percentage' ? '%' : t('egp', 'ج.م')}
+                                  <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-black text-emerald-600 dark:text-emerald-400">
+                                    {t('discount_label', 'خصم:')} {b.discount.amount || b.discount.value}{b.discount.type === 'percentage' ? '%' : ''}
                                   </span>
                                 )}
                               </div>
-                              <div className="flex items-center gap-2 text-xs text-muted-foreground mt-0.5 flex-wrap">
-                                <span className="font-mono text-foreground/80">{b.phone}</span>
-                                {b.createdAt && (
-                                  <span>{new Date(b.createdAt).toLocaleTimeString(language === 'ar' ? 'ar-EG' : 'en-US', { hour: '2-digit', minute: '2-digit' })}</span>
-                                )}
-                                {b.paymentMethod && b.paymentMethod !== 'cash' && (
-                                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-500/10 text-sky-700 dark:text-sky-300 border border-sky-500/20 inline-flex items-center gap-1 font-mono">
-                                    <span>{b.paymentMethod === 'instapay' ? 'InstaPay' : tDynamic('محفظة')}:</span>
-                                    <span>{b.transferNumber || t('waiting_confirmation', 'بانتظار التأكيد')}</span>
-                                  </span>
-                                )}
-                                {b.paymentStatus === 'paid' && (
-                                  <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-1.5 py-0.5 rounded border border-emerald-500/20">
-                                    {t('paid', 'مدفوع ✓')}
-                                  </span>
-                                )}
-                              </div>
+                              <p className="truncate font-mono text-xs text-muted-foreground" dir="ltr">{b.phone}</p>
                             </div>
                           </div>
 
-                          {/* Action Buttons */}
-                          <div className="flex items-center gap-2 shrink-0 flex-wrap">
-                            {getStatusBadge(b.status)}
-
-                            {/* Quick Confirm Payment */}
-                            {b.paymentStatus !== 'paid' && b.status !== 'completed' && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleConfirmPayment(b)}
-                                className="h-8 px-2.5 text-xs font-bold text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10 rounded-xl"
-                                title={t('confirm_payment', 'تأكيد الدفع')}
-                                disabled={isProcessing}
-                              >
-                                <DollarSign className={`w-3.5 h-3.5 ${isRtl ? 'ml-1' : 'mr-1'}`} />
-                                {t('confirm_payment', 'تأكيد الدفع')}
-                              </Button>
+                          {/* Service */}
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-bold text-foreground">{tDynamic(b.serviceName) || t('consultation', 'كشف')}</p>
+                            {b.servicePrice !== undefined && (
+                              <p className="text-[11px] font-semibold text-muted-foreground">{b.servicePrice} {t('egp', 'ج.م')}</p>
                             )}
+                          </div>
 
-                            {/* Discount button */}
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-8 px-2 text-xs font-bold text-foreground border-border hover:bg-secondary rounded-xl"
-                              onClick={() => handleOpenDiscountModal(b)}
-                              title={t('apply_discount', 'تطبيق خصم أو تعديل السعر')}
-                            >
-                              <Percent className={`w-3.5 h-3.5 ${isRtl ? 'ml-1' : 'mr-1'} text-primary`} />
-                              {t('discount_label', 'خصم')}
-                            </Button>
+                          {/* Time */}
+                          <div className="font-mono text-sm font-bold text-foreground/80 tabular-nums">
+                            {b.createdAt ? new Date(b.createdAt).toLocaleTimeString(language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US', { hour: '2-digit', minute: '2-digit' }) : '--'}
+                          </div>
 
-                            {/* 80mm Thermal Receipt Print */}
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-8 px-2 text-muted-foreground hover:text-foreground hover:bg-secondary border-border rounded-xl"
-                              onClick={() => setSelectedReceiptAppt(b)}
-                              title={t('print_thermal_receipt', 'طباعة إيصال حراري (80mm)')}
-                            >
-                              <Printer className="w-3.5 h-3.5" />
-                            </Button>
-
-                            {/* 80mm Turn Ticket Print */}
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              className="h-8 px-2 text-blue-600 dark:text-blue-400 hover:text-blue-700 hover:bg-blue-500/10 border-blue-500/30 rounded-xl cursor-pointer"
-                              onClick={() => handleDirectPrintTicket(b)}
-                              title={(isRtl ? 'طباعة تيكت الدور الحراري (80mm)' : 'Print thermal queue ticket (80mm)')}
-                            >
-                              <Ticket className="w-3.5 h-3.5" />
-                            </Button>
-
-                            {/* WhatsApp alert button (MANUAL click-to-chat) */}
-                            {showManualQueueWhatsApp && b.status === 'waiting' && b.phone && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-8 px-2.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 rounded-xl"
-                                onClick={() => handleManualWhatsApp(b)}
-                                title={t('send_whatsapp_alert', 'إرسال تنبيه عبر واتساب')}
-                              >
-                                <MessageCircle className={`w-3.5 h-3.5 ${isRtl ? 'ml-1' : 'mr-1'}`} />
-                                {t('alert_short', 'تنبيه')}
-                              </Button>
+                          {/* Payment / status */}
+                          <div className="flex min-w-0 flex-col items-start gap-1">
+                            {b.status === 'waiting' || b.status === 'in_progress' ? (
+                              <span className={`rounded-full px-3 py-1 text-[11px] font-black ${
+                                b.paymentStatus === 'paid'
+                                  ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+                                  : Number(b.servicePrice) === 0
+                                  ? 'bg-secondary text-muted-foreground'
+                                  : 'bg-amber-500/10 text-amber-700 dark:text-amber-400'
+                              }`}>
+                                {b.paymentStatus === 'paid'
+                                  ? (isRtl ? 'مدفوع' : 'Paid')
+                                  : Number(b.servicePrice) === 0
+                                  ? (isRtl ? 'مجاني' : 'Free')
+                                  : (isRtl ? 'لم يُدفع' : 'Unpaid')}
+                              </span>
+                            ) : (
+                              getStatusBadge(b.status)
                             )}
-
-                            {/* Edit Turn button */}
-                            {b.status === 'waiting' && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-8 px-2.5 text-xs font-bold text-primary border-primary/30 hover:bg-primary/10 rounded-xl"
-                                onClick={() => handleOpenEditTurn(b)}
-                                title={t('edit_turn_tooltip', 'تعديل الدور وترتيب المريض')}
-                              >
-                                <ArrowUpDown className={`w-3.5 h-3.5 ${isRtl ? 'ml-1' : 'mr-1'}`} />
-                                {t('edit_short', 'تعديل')}
-                              </Button>
-                            )}
-
-                            {/* Late Arrival Requeue Button */}
-                            {(b.status === 'skipped' || b.status === 'no_show') && (
-                              <Button
-                                size="sm"
-                                className="h-8 px-3 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-xl shadow-xs flex items-center gap-1.5 transition-all"
-                                onClick={() => handleRequeueSkippedPatient(b)}
-                                disabled={isProcessing}
-                                title={(isRtl ? 'عند حضور المريض، اضغط هنا ليكون دوره هو القادم مباشرة بعد المريض الحالي' : 'When the patient arrives, click here to make them next after the current patient')}
-                              >
-                                <RotateCcw className="w-3.5 h-3.5" />
-                                <span>{t('requeue_next', 'إرجاع للدور القادم')}</span>
-                              </Button>
-                            )}
-
-                            {/* Priority Indicator */}
-                            {b.status === 'waiting' && b.priorityNext && (
-                              <span className="text-[11px] font-black px-2.5 py-1 rounded-lg bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-xs inline-flex items-center gap-1 animate-pulse">
-                                <span>{isRtl ? 'الدور القادم ⚡' : 'Next Up ⚡'}</span>
+                            {b.paymentMethod && b.paymentMethod !== 'cash' && b.paymentStatus !== 'paid' && (
+                              <span className="max-w-full truncate rounded-md bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-700 dark:text-sky-300">
+                                {b.paymentMethod === 'instapay' ? 'InstaPay' : tDynamic('محفظة')}: {b.transferNumber || t('waiting_confirmation', 'بانتظار التأكيد')}
                               </span>
                             )}
+                          </div>
 
-                            {/* Start exam & No-show buttons if waiting */}
-                            {b.status === 'waiting' && (
-                              <div className="flex items-center gap-1.5">
-                                <Button
-                                  size="sm"
-                                  className="h-8 px-3 text-xs font-bold bg-primary hover:bg-primary-hover text-white rounded-xl shadow-xs"
-                                  onClick={() => handleStartExam(b)}
-                                  disabled={isProcessing}
-                                >
-                                  {t('entry', 'دخول')}
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  className="h-8 px-2.5 text-xs font-bold text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10 rounded-xl"
-                                  onClick={() => handleNoShow(b.id)}
-                                  disabled={isProcessing}
-                                  title={(isRtl ? 'تسجيل المريض كـ لم يحضر' : 'Mark patient as no-show')}
-                                >
-                                  <UserX className="w-3.5 h-3.5" />
-                                </Button>
-                              </div>
+                          {/* Actions */}
+                          <div className="flex items-center justify-end gap-1.5">
+                            {isCurrent && (
+                              <span className="inline-flex h-9 items-center rounded-xl bg-primary px-3.5 text-xs font-black text-white shadow-sm shadow-primary/30">
+                                {isRtl ? 'جوه الكشف' : 'In the room'}
+                              </span>
                             )}
-
-                            {/* Recall button if current */}
-                            {b.status === 'in_progress' && (
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                className="h-8 px-2 text-xs font-bold text-sky-600 dark:text-sky-400 border-sky-500/30 hover:bg-sky-500/10 rounded-xl"
-                                onClick={() => handleRecallPatient(b)}
+                            {b.paymentStatus !== 'paid' && b.status !== 'completed' && b.status !== 'cancelled' && Number(b.servicePrice) !== 0 && (
+                              <button
+                                type="button"
+                                onClick={() => handleConfirmPayment(b)}
                                 disabled={isProcessing}
-                                title={(isRtl ? 'إعادة نداء المريض' : 'Recall patient')}
+                                className="motion-press h-9 rounded-xl border border-border bg-card px-3 text-xs font-black text-foreground hover:bg-secondary disabled:opacity-40"
+                                title={t('confirm_payment', 'تأكيد الدفع')}
                               >
-                                <RotateCcw className="w-3.5 h-3.5" />
-                              </Button>
+                                {isRtl ? 'تحصيل' : 'Collect'}
+                              </button>
                             )}
-
-                            {/* Rx Shortcut */}
-                            {isPrescriptionsEnabled && (
-                              <Link href={`/clinic/${clinic.slug}/admin/prescriptions?appointmentId=${b.id}&patientName=${encodeURIComponent(b.patientName)}&patientPhone=${encodeURIComponent(b.phone)}&age=${encodeURIComponent(b.age || b.dob || '')}`}>
-                                <Button
-                                  size="sm"
-                                  variant="ghost"
-                                  className="h-8 px-2 text-muted-foreground hover:text-primary hover:bg-primary/10 rounded-xl"
-                                  title={t('write_rx', 'كتابة روشتة')}
-                                >
-                                  <FileSignature className="w-4 h-4" />
-                                </Button>
-                              </Link>
+                            {b.status === 'waiting' && (
+                              <button
+                                type="button"
+                                onClick={() => handleStartExam(b)}
+                                disabled={isProcessing}
+                                className="motion-press h-9 rounded-xl border border-primary/30 bg-primary/5 px-3.5 text-xs font-black text-primary hover:bg-primary hover:text-white disabled:opacity-40"
+                              >
+                                {isRtl ? 'دخّل' : 'Call in'}
+                              </button>
                             )}
+                            {(b.status === 'skipped' || b.status === 'no_show') && (
+                              <button
+                                type="button"
+                                onClick={() => handleRequeueSkippedPatient(b)}
+                                disabled={isProcessing}
+                                className="motion-press h-9 rounded-xl bg-amber-500 px-3 text-xs font-black text-white hover:bg-amber-600 disabled:opacity-40"
+                                title={(isRtl ? 'عند حضور المريض، اضغط هنا ليكون دوره هو القادم مباشرة بعد المريض الحالي' : 'When the patient arrives, click here to make them next after the current patient')}
+                              >
+                                {isRtl ? 'رجّعه للدور' : 'Back to queue'}
+                              </button>
+                            )}
+                            <ActionMenu
+                              label={isRtl ? 'إجراءات أكتر' : 'More actions'}
+                              items={[
+                                { key: 'record', label: isRtl ? 'ملف المريض' : 'Patient record', icon: <UserCheck />, href: patientRecordHref(clinic.slug, b) },
+                                { key: 'recall', label: isRtl ? 'نداء تاني' : 'Recall', icon: <RotateCcw />, tone: 'primary', hidden: !isCurrent, disabled: isProcessing, onSelect: () => handleRecallPatient(b) },
+                                { key: 'skip', label: isRtl ? 'تخطي' : 'Skip', icon: <SkipForward />, tone: 'warning', hidden: !isCurrent, disabled: isProcessing, onSelect: () => handleSkipPatient(b) },
+                                { key: 'finish', label: isRtl ? 'إنهاء الكشف' : 'Finish consultation', icon: <CheckCircle2 />, tone: 'success', hidden: !isCurrent, disabled: isProcessing, onSelect: () => handleCompleteExam(b.id, b.patientName) },
+                                { key: 'wa', label: t('send_whatsapp_alert', 'إرسال تنبيه عبر واتساب'), icon: <MessageCircle />, tone: 'success', hidden: !(showManualQueueWhatsApp && b.status === 'waiting' && b.phone), onSelect: () => handleManualWhatsApp(b) },
+                                { key: 'up', label: isRtl ? 'قدّمه دور' : 'Move up one', icon: <ArrowUp />, hidden: !isDraggable || waitIndex <= 0, onSelect: () => moveWaitingPatient(b.id, -1) },
+                                { key: 'down', label: isRtl ? 'أخّره دور' : 'Move down one', icon: <ArrowDown />, hidden: !isDraggable || waitIndex < 0 || waitIndex >= reorderableWaiting.length - 1, onSelect: () => moveWaitingPatient(b.id, 1) },
+                                { key: 'edit', label: t('edit_turn_tooltip', 'تعديل الدور وترتيب المريض'), icon: <ArrowUpDown />, hidden: b.status !== 'waiting', onSelect: () => handleOpenEditTurn(b) },
+                                { key: 'discount', label: t('apply_discount', 'تطبيق خصم أو تعديل السعر'), icon: <Percent />, onSelect: () => handleOpenDiscountModal(b) },
+                                { key: 'receipt', label: t('print_thermal_receipt', 'طباعة إيصال حراري (80mm)'), icon: <Printer />, onSelect: () => setSelectedReceiptAppt(b) },
+                                { key: 'ticket', label: isRtl ? 'طباعة تيكت الدور (80mm)' : 'Print queue ticket (80mm)', icon: <Ticket />, onSelect: () => handleDirectPrintTicket(b) },
+                                { key: 'rx', label: t('write_rx', 'كتابة روشتة'), icon: <FileSignature />, hidden: !isPrescriptionsEnabled, href: prescriptionHref(clinic.slug, b) },
+                                { key: 'noshow', label: isRtl ? 'لم يحضر' : 'Mark as no-show', icon: <UserX />, tone: 'danger', hidden: b.status !== 'waiting', disabled: isProcessing, onSelect: () => handleNoShow(b.id) },
+                              ]}
+                            />
                           </div>
                         </div>
                       </div>
@@ -2130,6 +1866,8 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
               )}
             </div>
           </div>
+
+      </div>
 
       {/* Edit Turn Modal */}
       {editingPatient && (

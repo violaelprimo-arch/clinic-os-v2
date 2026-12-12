@@ -31,6 +31,7 @@ import {
 } from '@/lib/clinic-erp'
 import { publishClinicQueueSignal } from '@/lib/queueSync'
 import { useLanguage } from '@/context/LanguageContext'
+import { serverMessage } from '@/lib/utils'
 
 const LAB_FLOW_ORDER: LabOrderStatus[] = [
   'requested',
@@ -187,7 +188,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
       })
       if (!res.ok) {
         const d = await res.json().catch(() => ({}))
-        toast.error(d.error || (isRtl ? 'تعذر حفظ التحليل' : 'Could not save the test'))
+        toast.error(serverMessage(d.error, isRtl) || (isRtl ? 'تعذر حفظ التحليل' : 'Could not save the test'))
         return
       }
       toast.success((isRtl ? 'تم حفظ التحليل في قائمة المعمل بنجاح' : 'Test saved to the lab catalog'))
@@ -236,7 +237,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || (isRtl ? 'تعذر إنشاء طلب التحليل' : 'Could not create the lab order'))
+        toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر إنشاء طلب التحليل' : 'Could not create the lab order'))
         return
       }
       toast.success(isRtl ? `تم إنشاء طلب المعمل ${data.order?.orderNumber} • دور المعمل #${data.order?.labQueueNumber || 1}` : `Lab order ${data.order?.orderNumber} created • Lab queue #${data.order?.labQueueNumber || 1}`)
@@ -264,7 +265,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || (isRtl ? 'تعذر تحديث حالة التحليل' : 'Could not update the test status'))
+        toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر تحديث حالة التحليل' : 'Could not update the test status'))
         return
       }
       toast.success(isRtl ? `تم تحديث الحالة إلى: ${statusLabels[toStatus]}` : `Status updated to: ${statusLabels[toStatus]}`)
@@ -297,7 +298,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || (isRtl ? 'تعذر تنفيذ العملية المالية للمعمل' : 'Could not complete the lab payment operation'))
+        toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر تنفيذ العملية المالية للمعمل' : 'Could not complete the lab payment operation'))
         return
       }
       toast.success(refund ? (isRtl ? 'تم تسجيل استرداد المبلغ للمريض' : 'Refund to patient recorded') : (isRtl ? 'تم تحصيل قيمة التحليل وربطها بحسابات العيادة' : 'Test payment collected and linked to clinic accounts'))
@@ -330,7 +331,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || (isRtl ? 'تعذر حفظ النتيجة' : 'Could not save the result'))
+        toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر حفظ النتيجة' : 'Could not save the result'))
         return
       }
       toast.success(approve ? (isRtl ? 'تم اعتماد نتيجة التحليل وإتاحتها في سجل المريض' : 'Result approved and added to the patient record') : (isRtl ? 'تم حفظ النتيجة للمراجعة' : 'Result saved for review'))

@@ -61,6 +61,7 @@ import {
   Sparkles,
   Heart
 } from 'lucide-react'
+import { doctorDisplayName } from '@/lib/utils'
 
 type TabType = 'overview' | 'appointments' | 'visits' | 'prescriptions' | 'invoices' | 'medical' | 'location'
 
@@ -70,7 +71,6 @@ export default function PatientDashboardPage() {
   const slug = (params?.slug as string) || 'zizo'
   const { isRtl, dir, tDynamic } = useLanguage()
   const currency = isRtl ? 'ج.م' : 'EGP'
-  const dr = isRtl ? 'د.' : 'Dr.'
   const prescriptionBranches = usePrescriptionBranches(slug)
 
   // Patient session state
@@ -375,7 +375,7 @@ export default function PatientDashboardPage() {
                 {clinic?.clinicName || (isRtl ? 'بوابة المريض الذكية' : 'Smart Patient Portal')}
               </h1>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
-                {clinic?.doctorName ? `${dr} ${clinic.doctorName}` : (isRtl ? 'لوحة تحكم المريض الرسمية' : 'Official Patient Dashboard')}
+                {clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : (isRtl ? 'لوحة تحكم المريض الرسمية' : 'Official Patient Dashboard')}
               </p>
             </div>
           </div>
@@ -747,7 +747,7 @@ export default function PatientDashboardPage() {
                                 {tDynamic(lastVisit.serviceName) || (isRtl ? 'كشف طبي' : 'Medical Consultation')}
                               </span>
                               <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                                {lastVisit.date} • {dr} {lastVisit.doctorName || clinic?.doctorName || (isRtl ? 'طبيب العيادة' : 'Clinic doctor')}
+                                {lastVisit.date} • {(lastVisit.doctorName || clinic?.doctorName) ? doctorDisplayName(lastVisit.doctorName || clinic?.doctorName, isRtl) : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')}
                               </span>
                             </div>
                             <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
@@ -804,7 +804,7 @@ export default function PatientDashboardPage() {
                                 {isRtl ? `روشتة علاجية (${lastRx.drugs?.length || 0} أدوية)` : `Prescription (${lastRx.drugs?.length || 0} medications)`}
                               </span>
                               <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                                {lastRx.date} • {lastRx.doctorName ? `${dr} ${lastRx.doctorName}` : clinic?.doctorName ? `${dr} ${clinic.doctorName}` : (isRtl ? 'الطبيب المعالج' : 'Treating physician')}
+                                {lastRx.date} • {lastRx.doctorName ? doctorDisplayName(lastRx.doctorName, isRtl) : clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : (isRtl ? 'الطبيب المعالج' : 'Treating physician')}
                               </span>
                             </div>
                             <div className="w-8 h-8 rounded-xl bg-emerald-100 dark:bg-emerald-950/70 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
@@ -1144,7 +1144,7 @@ export default function PatientDashboardPage() {
                                 <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2">
                                   <span>{visit.date} {visit.time ? `• ${visit.time}` : ''}</span>
                                   <span>•</span>
-                                  <span>{dr} {visit.doctorName || clinic?.doctorName || (isRtl ? 'طبيب العيادة' : 'Clinic doctor')}</span>
+                                  <span>{(visit.doctorName || clinic?.doctorName) ? doctorDisplayName(visit.doctorName || clinic?.doctorName, isRtl) : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')}</span>
                                   <span>•</span>
                                   <span>{tDynamic(visit.branchName) || (isRtl ? 'الفرع الرئيسي' : 'Main Branch')}</span>
                                 </p>
@@ -1224,7 +1224,7 @@ export default function PatientDashboardPage() {
                                   {rx.date || (isRtl ? 'بتاريخ الكشف' : 'On the visit date')}
                                 </span>
                                 <span className="text-xs text-slate-500 dark:text-slate-400">
-                                  {rx.doctorName ? `${dr} ${rx.doctorName}` : clinic?.doctorName ? `${dr} ${clinic.doctorName}` : (isRtl ? 'الطبيب المعالج' : 'Treating physician')}
+                                  {rx.doctorName ? doctorDisplayName(rx.doctorName, isRtl) : clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : (isRtl ? 'الطبيب المعالج' : 'Treating physician')}
                                   {rx.branchName ? ` • ${rx.branchName}` : ''}
                                 </span>
                               </div>

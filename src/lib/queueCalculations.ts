@@ -220,7 +220,32 @@ export function getCaseDuration(appt: any, branch?: any, clinic?: any): number {
  * Follows doctor's custom dynamic Queue Pattern (tied to actual clinic services)
  * or falls back to legacy triage ratio (Urgent, Normal, Consultation).
  */
+/**
+ * Applies a reception "manual order" on top of the automatic queue order.
+ * Only ranks from the most recent reorder batch (queueRankedAt) count, so an
+ * old rank never misplaces a patient. Ranked patients keep their manual order
+ * and come first; anyone who arrived after the reorder follows in automatic order.
+ * Priority (late-arrival requeue) patients always stay at the front.
+ */
+export function applyManualQueueOrder(ordered: any[]): any[] {
+  const latestBatch = ordered.reduce((max: string, a: any) => {
+    const at = typeof a?.queueRankedAt === 'string' ? a.queueRankedAt : ''
+    return !a?.priorityNext && Number.isFinite(Number(a?.queueRank)) && at > max ? at : max
+  }, '')
+  if (!latestBatch) return ordered
+  const priority = ordered.filter((a: any) => a?.priorityNext)
+  const rest = ordered.filter((a: any) => !a?.priorityNext)
+  const isRanked = (a: any) => a?.queueRankedAt === latestBatch && Number.isFinite(Number(a?.queueRank))
+  const ranked = rest.filter(isRanked).sort((a: any, b: any) => Number(a.queueRank) - Number(b.queueRank))
+  const unranked = rest.filter((a: any) => !isRanked(a))
+  return [...priority, ...ranked, ...unranked]
+}
+
 export function sortQueue(appointments: any[], clinic?: any): any[] {
+  return applyManualQueueOrder(sortQueueAutomatic(appointments, clinic))
+}
+
+function sortQueueAutomatic(appointments: any[], clinic?: any): any[] {
   // Only patients in active waiting state belong in the dynamic line
   const allWaiting = [...appointments].filter(
     (d: any) =>

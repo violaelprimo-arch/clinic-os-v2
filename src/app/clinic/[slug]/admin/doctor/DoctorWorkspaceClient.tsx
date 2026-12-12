@@ -16,7 +16,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { ClinicLoading } from '@/components/clinic/ClinicLoading'
+import { PageSkeleton } from '@/components/common/PageSkeleton'
 import { watchClinicProfile } from '@/lib/clinic-profile-client'
 import { useClinicProfile } from '@/context/ClinicProfileContext'
 import { extractDayShifts, getCairoDateString, getCairoNow, isAppointmentActive, isDayReceptionEnded } from '@/lib/bookingCapacity'
@@ -31,8 +31,7 @@ import {
   type QueueWatermark,
 } from '@/lib/queueSync'
 import type { QueueTransitionAction } from '@/lib/server/queue-transition'
-import { DoctorHeroBanner } from '@/components/clinic/doctor/DoctorHeroBanner'
-import { DoctorStatsGrid, type DoctorStatsSummary } from '@/components/clinic/doctor/DoctorStatsGrid'
+import type { DoctorStatsSummary } from '@/components/clinic/doctor/DoctorStatsGrid'
 import { CurrentPatientDeck } from '@/components/clinic/doctor/CurrentPatientDeck'
 import { CollapsibleQueueSidebar } from '@/components/clinic/doctor/CollapsibleQueueSidebar'
 import {
@@ -40,6 +39,7 @@ import {
   WorkspaceClinicalTabs,
   type WorkspaceTabKey,
 } from '@/components/clinic/doctor/WorkspaceClinicalTabs'
+import { serverMessage } from '@/lib/utils'
 
 export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
   const { isRtl, dir, tDynamic } = useLanguage()
@@ -370,7 +370,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
     const daySched = scheduleObj?.[cairoNow.dayKey]
     const shifts = extractDayShifts(daySched)
     const isOpen = shifts.length > 0 && !isDayReceptionEnded(shifts, cairoNow.totalMinutes)
-    const dateLabel = new Intl.DateTimeFormat('ar-EG', {
+    const dateLabel = new Intl.DateTimeFormat(isRtl ? 'ar-EG' : 'en-US', {
       timeZone: 'Africa/Cairo',
       weekday: 'long',
       year: 'numeric',
@@ -421,7 +421,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
           if (data.error === 'ANOTHER_EXAM_IN_PROGRESS') {
             toast.warning((isRtl ? 'يوجد كشف آخر نشط حالياً — أنهِ الكشف الحالي أو أوقفه مؤقتاً أولاً' : 'Another consultation is active — finish or pause it first'))
           } else {
-            toast.error(data.error || (isRtl ? 'تعذر تنفيذ العملية على الطابور' : 'Unable to perform the queue action'))
+            toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر تنفيذ العملية على الطابور' : 'Unable to perform the queue action'))
           }
           return false
         }
@@ -554,7 +554,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
   }, [handleCallNext])
 
   if (loading && !clinic) {
-    return <ClinicLoading fullScreen size="lg" label={(isRtl ? 'جاري تحضير مساحة عمل الطبيب...' : 'Preparing the doctor\'s workspace...')} />
+    return <PageSkeleton variant="detail" />
   }
 
   return (
@@ -595,27 +595,27 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
             </Button>
           </div>
         </div>
-      ) : (
-        <DoctorHeroBanner
-          clinicName={clinic?.clinicName || clinic?.name || (isRtl ? 'العيادة' : 'Clinic')}
-          doctorName={clinic?.doctorName || (isRtl ? 'الطبيب' : 'Doctor')}
-          specialty={clinic?.specialty}
-          branchLabel={scheduleStatus.branchLabel}
-          cairoDateLabel={scheduleStatus.dateLabel}
-          cairoTimeLabel={scheduleStatus.timeLabel}
-          isClinicOpen={scheduleStatus.isOpen}
-          isPausedReception={scheduleStatus.isPausedReception}
-          focusMode={focusMode}
-          onToggleFocusMode={handleToggleFocusMode}
-          animationsPaused={Boolean(systemReduced || animationsPaused)}
-          onToggleAnimations={() => setAnimationsPaused((p) => !p)}
-        />
-      )}
+      ) : null}
 
       {/* Top Quick Utility Controls Row (Shortcuts + Focus + Queue Toggle) */}
       {!focusMode && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-black ${
+              scheduleStatus.isPausedReception
+                ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
+                : scheduleStatus.isOpen
+                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                : 'bg-secondary text-muted-foreground'
+            }`}>
+              <span className={`h-1.5 w-1.5 rounded-full ${scheduleStatus.isPausedReception ? 'bg-amber-500' : scheduleStatus.isOpen ? 'bg-emerald-500' : 'bg-muted-foreground'}`} />
+              {scheduleStatus.isPausedReception
+                ? (isRtl ? 'الحجز متوقف مؤقتاً' : 'Booking paused')
+                : scheduleStatus.isOpen
+                ? (isRtl ? 'العيادة شغالة دلوقتي' : 'Clinic open now')
+                : (isRtl ? 'خارج ساعات العمل' : 'Outside working hours')}
+            </span>
+            <span className="text-[11px] font-bold text-muted-foreground">{scheduleStatus.branchLabel} • {scheduleStatus.dateLabel}</span>
             {queueError && (
               <Badge variant="destructive" className="text-[11px] font-bold gap-1">
                 <AlertTriangle className="w-3 h-3" />
@@ -658,9 +658,6 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
         </div>
       )}
 
-      {/* Real-Time Stats Grid */}
-      <DoctorStatsGrid stats={statsSummary} compact={focusMode} />
-
       {/* Current Active / Next Patient Deck */}
       <CurrentPatientDeck
         slug={slug}
@@ -675,6 +672,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
         onTransition={handleTransitionWithGuard}
         onCallNext={handleCallNext}
         onCompleteAndCallNext={handleCompleteAndCallNext}
+        onOpenClinicalTab={(tab) => setActiveTab(tab)}
       />
 
       {/* Main Split Workspace: Clinical Tabs + Collapsible Real-Time Queue */}
@@ -726,6 +724,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
             onSelectAppointment={handleSelectPatientWithGuard}
             onTransition={handleTransitionWithGuard}
             isBusy={isBusyQueue}
+            stats={statsSummary}
           />
         </div>
       </div>

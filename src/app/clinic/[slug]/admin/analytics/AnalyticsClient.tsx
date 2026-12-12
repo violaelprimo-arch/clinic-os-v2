@@ -10,7 +10,7 @@ import { db } from '@/lib/firebase'
 import { collection, query, where, getDocs, onSnapshot } from 'firebase/firestore'
 import { toast } from 'sonner'
 import { useLanguage } from '@/context/LanguageContext'
-import { ClinicLoading } from '@/components/clinic/ClinicLoading'
+import { PageSkeleton } from '@/components/common/PageSkeleton'
 import { EXPENSE_CATEGORY_LABELS, EXPENSE_CATEGORY_LABELS_EN } from '@/lib/clinic-erp'
 import {
   DateRange,
@@ -908,7 +908,7 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
 
   // Loading Screen
   if (isLoadingClinic) {
-    return <ClinicLoading fullScreen size="lg" label={(isRtl ? 'جاري تحميل نظام التحليلات والإحصائيات...' : 'Loading analytics & statistics...')} />
+    return <PageSkeleton variant="dashboard" />
   }
 
   return (

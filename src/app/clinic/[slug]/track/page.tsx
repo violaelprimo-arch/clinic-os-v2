@@ -39,6 +39,7 @@ import {
 import Link from 'next/link'
 import { getClinicWebsiteUrl, getClinicPatientPortalUrl } from '@/lib/clinicUrls'
 import { toast } from 'sonner'
+import { doctorDisplayName } from '@/lib/utils'
 
 export default function TrackQueuePage({
   params
@@ -398,7 +399,7 @@ export default function TrackQueuePage({
                 {clinic?.clinicName || (isRtl ? 'يلا كلينيك' : 'Yalla Clinic')}
               </h1>
               <p className="text-[11px] text-muted-foreground line-clamp-1">
-                {clinic?.doctorName ? `د. ${clinic.doctorName}` : ''} {clinic?.specialty ? `• ${clinic.specialty}` : ''}
+                {clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : ''} {clinic?.specialty ? `• ${clinic.specialty}` : ''}
               </p>
             </div>
           </div>

@@ -18,6 +18,7 @@ import {
   validatePhoneNumber,
   getPhoneSearchVariants
 } from '@/lib/countryPhoneHelper'
+import { serverMessage } from '@/lib/utils'
 
 export default function PatientLoginPage() {
   const router = useRouter()
@@ -108,7 +109,7 @@ export default function PatientLoginPage() {
         const data = await res.json()
 
         if (!res.ok || !data.success) {
-          toast.error(data.error || (isRtl ? 'فشل إنشاء الحساب' : 'Failed to create the account'))
+          toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'فشل إنشاء الحساب' : 'Failed to create the account'))
           if (res.status === 409) setMode('login')
           setLoading(false)
           return
@@ -147,7 +148,7 @@ export default function PatientLoginPage() {
         const data = await res.json()
 
         if (!res.ok || !data.success) {
-          toast.error(data.error || (isRtl ? 'رقم الهاتف أو كلمة المرور غير صحيحة' : 'Incorrect phone number or password'))
+          toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'رقم الهاتف أو كلمة المرور غير صحيحة' : 'Incorrect phone number or password'))
           if (res.status === 404) {
             setMode('register')
           }

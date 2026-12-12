@@ -37,6 +37,7 @@ import {
 } from '@/components/ui/dialog'
 import { MediaUploader } from '@/components/common/MediaUploader'
 import { useLanguage } from '@/context/LanguageContext'
+import { serverMessage, doctorDisplayName } from '@/lib/utils'
 
 export function OwnerBranchManager({
   clinics,
@@ -119,7 +120,7 @@ export function OwnerBranchManager({
           { cache: 'no-store', credentials: 'same-origin' }
         )
         const data = await res.json().catch(() => ({}))
-        if (!res.ok || !Array.isArray(data.branches)) throw new Error(data.error || (isRtl ? 'فشل تحميل الفروع' : 'Failed to load branches'))
+        if (!res.ok || !Array.isArray(data.branches)) throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'فشل تحميل الفروع' : 'Failed to load branches'))
         if (!cancelled) {
           setBranches(data.branches)
           setIsLoading(false)
@@ -200,7 +201,7 @@ export function OwnerBranchManager({
         }
         toast.success((isRtl ? 'تم استخراج الإحداثيات. راجع مكان الدبوس قبل الحفظ.' : 'Coordinates extracted. Check the pin location before saving.'))
       } else {
-        toast.error(data.message || (isRtl ? 'تعذر استخراج إحداثيات دقيقة من الرابط. يمكنك كتابة خطوط الطول والعرض يدوياً.' : 'Could not extract precise coordinates from the link. You can enter latitude and longitude manually.'))
+        toast.error(serverMessage(data.message, isRtl) || (isRtl ? 'تعذر استخراج إحداثيات دقيقة من الرابط. يمكنك كتابة خطوط الطول والعرض يدوياً.' : 'Could not extract precise coordinates from the link. You can enter latitude and longitude manually.'))
       }
     } catch (e: any) {
       toast.error((isRtl ? 'فشل التحقق من الرابط: ' : 'Link verification failed: ') + (e.message || ''))
@@ -258,7 +259,7 @@ export function OwnerBranchManager({
       body: JSON.stringify(payload)
     })
     const data = await res.json().catch(() => ({}))
-    if (!res.ok || !data.success) throw new Error(data.error || (isRtl ? 'لم يتم حفظ بيانات الفرع' : 'Branch data was not saved'))
+    if (!res.ok || !data.success) throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'لم يتم حفظ بيانات الفرع' : 'Branch data was not saved'))
     return data.branch as Branch
   }
 
@@ -300,7 +301,7 @@ export function OwnerBranchManager({
           { method: 'DELETE', credentials: 'same-origin' }
         )
         const data = await res.json().catch(() => ({}))
-        if (!res.ok || !data.success) throw new Error(data.error || (isRtl ? 'فشل أرشفة الفرع' : 'Failed to archive the branch'))
+        if (!res.ok || !data.success) throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'فشل أرشفة الفرع' : 'Failed to archive the branch'))
         setBranches((prev) => prev.map((b) => b.id === branch.id ? { ...b, isArchived: true } : b))
       }
       toast.success(isCurrentlyArchived ? (isRtl ? 'تمت استعادة الفرع بنجاح' : 'Branch restored') : (isRtl ? 'تمت إزالة الفرع من الموقع مع الحفاظ على سجل المواعيد' : 'Branch removed from the site; appointment history kept'))
@@ -397,7 +398,7 @@ export function OwnerBranchManager({
           >
             {clinics.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.clinicName || c.name || (isRtl ? 'عيادة بدون اسم' : 'Unnamed clinic')} ({c.doctorName ? `${isRtl ? 'د.' : 'Dr.'} ${c.doctorName}` : c.slug})
+                {c.clinicName || c.name || (isRtl ? 'عيادة بدون اسم' : 'Unnamed clinic')} ({c.doctorName ? doctorDisplayName(c.doctorName, isRtl) : c.slug})
               </option>
             ))}
           </select>

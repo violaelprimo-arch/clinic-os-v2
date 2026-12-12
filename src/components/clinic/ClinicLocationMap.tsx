@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { toast } from 'sonner'
 import { useLanguage } from '@/context/LanguageContext'
+import { EGYPT_GOVERNORATES } from '@/data/egyptGeographicData'
 import { getClinicBranches, formatWeeklyScheduleSummary, isClinicOpenNow, DEFAULT_WEEKLY_SCHEDULE } from '@/lib/branchService'
 import { resolveEffectiveLocation, isPlaceholderAddress, sanitizeAddress, extractCoordsFromLink, isValidCoords } from '@/lib/mapsHelper'
 
@@ -39,6 +40,17 @@ export function ClinicLocationMap({
   className = ''
 }: ClinicLocationMapProps) {
   const { isRtl, dir, tDynamic } = useLanguage()
+  // Governorate/city are stored in Arabic; show the official English name when available.
+  const placeName = (value?: string) => {
+    const v = (value || '').trim()
+    if (!v || isRtl) return v
+    for (const g of EGYPT_GOVERNORATES) {
+      if (g.nameAr === v || g.id === v) return g.nameEn
+      const c = g.cities.find((city) => city.nameAr === v || city.id === v)
+      if (c) return c.nameEn
+    }
+    return tDynamic(v)
+  }
   const clinicId = clinic?.id || clinic?.slug || 'demo'
 
   const [branches, setBranches] = useState<any[]>(propBranches || [])
@@ -374,7 +386,7 @@ export function ClinicLocationMap({
                 </span>
               </div>
               <p className="text-xs text-muted-foreground">
-                {tDynamic(current?.governorate || clinic?.governorate || 'القاهرة')} {current?.city ? `• ${current.city}` : ''}
+                {placeName(current?.governorate || clinic?.governorate || 'القاهرة')} {current?.city ? `• ${placeName(current.city)}` : ''}
               </p>
             </div>
 

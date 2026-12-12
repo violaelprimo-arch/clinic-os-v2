@@ -40,7 +40,7 @@ export function ClinicLogo({
     return (
       <div className={`inline-flex items-center shrink-0 ${className}`}>
         <img
-          src="/brand/yalla-clinic/app-icon.png"
+          src="/brand/yalla-clinic/app-icon.webp"
           alt="Yalla Clinic Icon"
           className={`${iconSizes[size]} rounded-2xl object-contain drop-shadow-sm`}
         />
@@ -57,26 +57,26 @@ export function ClinicLogo({
           <>
             {/* Light Mode Logo (Visible in light mode, hidden in dark mode) */}
             <img
-              src="/brand/yalla-clinic/logo-light-bg.png"
+              src="/brand/yalla-clinic/logo-light-bg.webp"
               alt="Yalla Clinic"
               className={`${commonImgClass} logo-light-mode dark:hidden`}
             />
             {/* Dark Mode Logo (Visible in dark mode, hidden in light mode) */}
             <img
-              src="/brand/yalla-clinic/logo-dark-bg.png"
+              src="/brand/yalla-clinic/logo-dark-bg.webp"
               alt="Yalla Clinic"
               className={`${commonImgClass} logo-dark-mode hidden dark:block`}
             />
           </>
         ) : variant === 'dark' ? (
           <img
-            src="/brand/yalla-clinic/logo-dark-bg.png"
+            src="/brand/yalla-clinic/logo-dark-bg.webp"
             alt="Yalla Clinic"
             className={commonImgClass}
           />
         ) : (
           <img
-            src="/brand/yalla-clinic/logo-light-bg.png"
+            src="/brand/yalla-clinic/logo-light-bg.webp"
             alt="Yalla Clinic"
             className={commonImgClass}
           />

@@ -388,7 +388,7 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
   return (
     <div
       dir={isRtl ? 'rtl' : 'ltr'}
-      className={`min-h-screen bg-[#f8fbff] dark:bg-[#050d1a] text-slate-900 dark:text-white antialiased transition-colors relative overflow-hidden ${motionClass} ${speedClass} ${radiusClass} ${sectionMotionClass}`}
+      className={`dark min-h-screen bg-[#050E22] text-white antialiased relative overflow-hidden ${motionClass} ${speedClass} ${radiusClass} ${sectionMotionClass}`}
     >
       {/* Top Scroll Progress Indicator */}
       <div

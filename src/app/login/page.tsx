@@ -16,6 +16,7 @@ import Link from 'next/link'
 import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { useLanguage } from '@/context/LanguageContext'
+import { serverMessage } from '@/lib/utils'
 
 export default function UniversalClinicLogin() {
   const { t, dir, isRtl } = useLanguage()
@@ -84,11 +85,11 @@ export default function UniversalClinicLogin() {
       })
       const data = await res.json()
       if (!res.ok) {
-        setError(data.error || (isRtl ? 'حدث خطأ أثناء طلب استعادة كلمة المرور.' : 'An error occurred while requesting password reset.'))
+        setError(serverMessage(data.error, isRtl) || (isRtl ? 'حدث خطأ أثناء طلب استعادة كلمة المرور.' : 'An error occurred while requesting password reset.'))
         return
       }
       setResetOtpSent(true)
-      toast.success(data.message || (isRtl ? 'تم إرسال رمز التحقق إلى بريدك الإلكتروني بنجاح.' : 'OTP verification code sent to your email.'))
+      toast.success(serverMessage(data.message, isRtl) || (isRtl ? 'تم إرسال رمز التحقق إلى بريدك الإلكتروني بنجاح.' : 'OTP verification code sent to your email.'))
     } catch (err: any) {
       setError(err.message || (isRtl ? 'فشل الاتصال بالخادم.' : 'Connection to server failed.'))
     } finally {
@@ -121,10 +122,10 @@ export default function UniversalClinicLogin() {
       })
       const data = await res.json()
       if (!res.ok) {
-        setError(data.error || (isRtl ? 'رمز التحقق (OTP) غير صحيح أو منتهي الصلاحية.' : 'Invalid or expired OTP code.'))
+        setError(serverMessage(data.error, isRtl) || (isRtl ? 'رمز التحقق (OTP) غير صحيح أو منتهي الصلاحية.' : 'Invalid or expired OTP code.'))
         return
       }
-      toast.success(data.message || (isRtl ? 'تم تغيير كلمة المرور بنجاح. يمكنك الآن تسجيل الدخول.' : 'Password reset successfully. You can now sign in.'))
+      toast.success(serverMessage(data.message, isRtl) || (isRtl ? 'تم تغيير كلمة المرور بنجاح. يمكنك الآن تسجيل الدخول.' : 'Password reset successfully. You can now sign in.'))
       setIsResetMode(false)
       setResetOtpSent(false)
       setPassword(newPassword)
@@ -183,7 +184,7 @@ export default function UniversalClinicLogin() {
         return
       }
 
-      setError(data.error || (isRtl ? 'اسم المستخدم أو البريد الإلكتروني أو كلمة المرور غير صحيحة.' : 'Incorrect username, email or password.'))
+      setError(serverMessage(data.error, isRtl) || (isRtl ? 'اسم المستخدم أو البريد الإلكتروني أو كلمة المرور غير صحيحة.' : 'Incorrect username, email or password.'))
     } catch (err: any) {
       setError(err.message || (isRtl ? 'فشل الاتصال بالخادم.' : 'Connection to server failed.'))
     } finally {
@@ -226,7 +227,7 @@ export default function UniversalClinicLogin() {
             <div className="relative w-44 h-44 mx-auto rounded-3xl overflow-hidden shadow-2xl border-2 border-white/20 bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-5">
               <div className="absolute inset-0 bg-gradient-to-tr from-[#087CF4]/20 via-transparent to-[#02CFF3]/20 pointer-events-none" />
               <img
-                src="/brand/yalla-clinic/app-icon.png"
+                src="/brand/yalla-clinic/app-icon.webp"
                 alt="أيقونة Yalla Clinic"
                 width={132}
                 height={132}
@@ -439,11 +440,13 @@ export default function UniversalClinicLogin() {
           </form>
           {!isResetMode && (
             <div className="pt-4 border-t border-border space-y-2">
-              <p className="text-center text-xs text-muted-foreground">أو سجل بجيميل الدكتور المسجل في العيادة</p>
+              <p className="text-center text-xs text-muted-foreground">{isRtl ? 'أو سجل بجيميل الدكتور المسجل في العيادة' : "Or sign in with the doctor's Gmail registered to the clinic"}</p>
               <Button type="button" variant="outline" className="w-full h-11 rounded-xl font-bold text-sm"
                 onClick={handleGoogleClinicLogin} disabled={isLoading}>
                 <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-white text-[#4285F4] font-black border border-slate-200">G</span>
-                {isLoading ? 'جاري التحقق من Google...' : 'تسجيل الدخول باستخدام Google'}
+                {isLoading
+                  ? (isRtl ? 'جاري التحقق من Google...' : 'Verifying with Google...')
+                  : (isRtl ? 'تسجيل الدخول باستخدام Google' : 'Sign in with Google')}
               </Button>
             </div>
           )}

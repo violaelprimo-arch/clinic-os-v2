@@ -16,16 +16,17 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { useOptionalLanguage } from '@/context/LanguageContext'
 
 export type PreviewDevice = 'mobile' | 'tablet' | 'desktop'
 
 export const PREVIEW_VIEWPORTS: Record<
   PreviewDevice,
-  { width: number; height: number; label: string; dimensions: string }
+  { width: number; height: number; label: string; labelEn: string; dimensions: string }
 > = {
-  mobile: { width: 390, height: 780, label: 'موبايل', dimensions: '390×780' },
-  tablet: { width: 768, height: 1024, label: 'تابلت', dimensions: '768×1024' },
-  desktop: { width: 1280, height: 820, label: 'كمبيوتر', dimensions: '1280×820' },
+  mobile: { width: 390, height: 780, label: 'موبايل', labelEn: 'Mobile', dimensions: '390×780' },
+  tablet: { width: 768, height: 1024, label: 'تابلت', labelEn: 'Tablet', dimensions: '768×1024' },
+  desktop: { width: 1280, height: 820, label: 'كمبيوتر', labelEn: 'Desktop', dimensions: '1280×820' },
 }
 
 export interface LiveViewportPreviewProps {
@@ -54,6 +55,11 @@ interface ViewportFrameProps {
   minHeight?: number
 }
 
+function useL() {
+  const isRtl = useOptionalLanguage()?.isRtl ?? true
+  return (ar: string, en: string) => (isRtl ? ar : en)
+}
+
 function ViewportFrame({
   src,
   device,
@@ -65,6 +71,7 @@ function ViewportFrame({
   onRetry,
   minHeight = 420,
 }: ViewportFrameProps) {
+  const L = useL()
   const containerRef = useRef<HTMLDivElement>(null)
   const [boxSize, setBoxSize] = useState({ width: 420, height: 560 })
 
@@ -142,7 +149,7 @@ function ViewportFrame({
             key={`vp-${device}-${iframeKey}`}
             src={src}
             onLoad={onIframeLoad}
-            title={`معاينة ${vp.label} (${vp.dimensions})`}
+            title={`${L('معاينة', 'Preview')} ${L(vp.label, (vp as any).labelEn || vp.label)} (${vp.dimensions})`}
             className="w-full h-full border-0 bg-white dark:bg-slate-950 block"
             style={{ width: vp.width, height: vp.height }}
           />
@@ -155,7 +162,7 @@ function ViewportFrame({
             className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-2.5 bg-white/90 dark:bg-slate-950/90 backdrop-blur-xs text-center p-4"
           >
             <Loader2 className="w-7 h-7 text-primary animate-spin" />
-            <p className="text-xs font-bold text-foreground">جاري تحميل المعاينة...</p>
+            <p className="text-xs font-bold text-foreground">{L('جاري تحميل المعاينة...', 'Loading preview...')}</p>
             <p className="text-[10px] text-muted-foreground font-mono" dir="ltr">
               {vp.dimensions} ({Math.round(scale * 100)}%)
             </p>
@@ -172,9 +179,9 @@ function ViewportFrame({
               <AlertTriangle className="w-6 h-6" />
             </div>
             <div className="space-y-1 max-w-xs">
-              <p className="text-xs font-black text-foreground">تعذر تحميل المعاينة</p>
+              <p className="text-xs font-black text-foreground">{L('تعذر تحميل المعاينة', 'Could not load the preview')}</p>
               <p className="text-[11px] text-muted-foreground leading-relaxed">
-                {errorText || 'حدث خطأ أثناء تحميل صفحة المعاينة. يرجى المحاولة مرة أخرى.'}
+                {errorText || L('حدث خطأ أثناء تحميل صفحة المعاينة. يرجى المحاولة مرة أخرى.', 'Something went wrong while loading the preview. Please try again.')}
               </p>
             </div>
             <Button
@@ -185,7 +192,7 @@ function ViewportFrame({
               className="h-8 px-3 text-xs font-bold rounded-xl gap-1.5"
             >
               <RefreshCw className="w-3.5 h-3.5" />
-              <span>إعادة المحاولة</span>
+              <span>{L('إعادة المحاولة', 'Retry')}</span>
             </Button>
           </div>
         )}
@@ -203,8 +210,8 @@ function ViewportFrame({
 }
 
 export function LiveViewportPreview({
-  title = 'معاينة حية حقيقية',
-  subtitle = 'تتحدث تلقائيًا مع التعديلات — قبل الحفظ',
+  title: titleProp,
+  subtitle: subtitleProp,
   src,
   publicUrl,
   defaultDevice = 'mobile',
@@ -215,6 +222,9 @@ export function LiveViewportPreview({
   className = '',
   onMessage,
 }: LiveViewportPreviewProps) {
+  const L = useL()
+  const title = titleProp ?? L('معاينة حية حقيقية', 'Live preview')
+  const subtitle = subtitleProp ?? L('تتحدث تلقائيًا مع التعديلات — قبل الحفظ', 'Updates automatically as you edit, before saving')
   const [device, setDevice] = useState<PreviewDevice>(defaultDevice)
   const [iframeKey, setIframeKey] = useState(0)
   const [isExpanded, setIsExpanded] = useState(false)
@@ -256,7 +266,7 @@ export function LiveViewportPreview({
         setErrorText('')
       } else if (event.data?.type === 'CLINIC_PREVIEW_ERROR') {
         setStatus('error')
-        setErrorText(String(event.data?.error || 'حدث خطأ أثناء تحميل المعاينة'))
+        setErrorText(String(event.data?.error || L('حدث خطأ أثناء تحميل المعاينة', 'Something went wrong while loading the preview')))
       }
       onMessage?.(event)
     }
@@ -271,7 +281,7 @@ export function LiveViewportPreview({
     const timer = setTimeout(() => {
       setStatus((prev) => {
         if (prev === 'loading') {
-          setErrorText('استغرق تحميل المعاينة وقتًا أطول من المتوقع.')
+          setErrorText(L('استغرق تحميل المعاينة وقتًا أطول من المتوقع.', 'The preview is taking longer than expected.'))
           return 'error'
         }
         return prev
@@ -302,7 +312,7 @@ export function LiveViewportPreview({
       const doc = inlineIframeRef.current?.contentDocument || expandedIframeRef.current?.contentDocument
       if (doc && doc.body && doc.body.innerText.includes('عذراً، لا يمكن الوصول') && !draftPayload) {
         setStatus('error')
-        setErrorText('تعذر العثور على بيانات العيادة أو تم حظر الوصول.')
+        setErrorText(L('تعذر العثور على بيانات العيادة أو تم حظر الوصول.', 'Clinic data was not found or access is blocked.'))
         return
       }
     } catch {}
@@ -322,20 +332,20 @@ export function LiveViewportPreview({
               {status === 'loaded' ? (
                 <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 text-[9px] px-1.5 py-0 gap-1">
                   <CheckCircle2 className="w-2.5 h-2.5" />
-                  <span>تم التحميل</span>
+                  <span>{L('تم التحميل', 'Loaded')}</span>
                 </Badge>
               ) : status === 'loading' ? (
                 <Badge className="bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30 text-[9px] px-1.5 py-0">
-                  جاري التحميل...
+                  {L('جاري التحميل...', 'Loading...')}
                 </Badge>
               ) : (
                 <Badge className="bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30 text-[9px] px-1.5 py-0">
-                  خطأ في التحميل
+                  {L('خطأ في التحميل', 'Load error')}
                 </Badge>
               )}
               {isDirty && (
                 <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 text-[9px] px-1.5 py-0">
-                  تعديلات غير محفوظة
+                  {L('تعديلات غير محفوظة', 'Unsaved changes')}
                 </Badge>
               )}
             </div>
@@ -365,10 +375,10 @@ export function LiveViewportPreview({
                       ? 'bg-background text-primary shadow-xs'
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
-                  title={`${info.label} (${info.dimensions})`}
+                  title={`${L(info.label, (info as any).labelEn || info.label)} (${info.dimensions})`}
                 >
                   <Icon className="w-3 h-3" />
-                  <span className="hidden xl:inline">{info.label}</span>
+                  <span className="hidden xl:inline">{L(info.label, (info as any).labelEn || info.label)}</span>
                 </button>
               )
             })}
@@ -378,8 +388,8 @@ export function LiveViewportPreview({
             type="button"
             onClick={handleRefresh}
             className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-muted transition-colors cursor-pointer"
-            title="تحديث المعاينة"
-            aria-label="تحديث المعاينة"
+            title={L('تحديث المعاينة', 'Refresh preview')}
+            aria-label={L('تحديث المعاينة', 'Refresh preview')}
           >
             <RefreshCw className={`w-3.5 h-3.5 ${status === 'loading' ? 'animate-spin' : ''}`} />
           </button>
@@ -388,10 +398,10 @@ export function LiveViewportPreview({
             type="button"
             onClick={() => setIsExpanded(true)}
             className="flex items-center gap-1 px-2 py-1 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 text-[11px] font-bold transition-colors cursor-pointer"
-            title="توسيع المعاينة"
+            title={L('توسيع المعاينة', 'Expand preview')}
           >
             <Maximize2 className="w-3.5 h-3.5" />
-            <span>توسيع المعاينة</span>
+            <span>{L('توسيع المعاينة', 'Expand preview')}</span>
           </button>
 
           {publicUrl && (
@@ -400,8 +410,8 @@ export function LiveViewportPreview({
               target="_blank"
               rel="noreferrer"
               className="p-1.5 rounded-lg text-muted-foreground hover:text-primary hover:bg-muted transition-colors cursor-pointer"
-              title="فتح صفحة الحجز العامة"
-              aria-label="فتح صفحة الحجز العامة"
+              title={L('فتح صفحة الحجز العامة', 'Open public booking page')}
+              aria-label={L('فتح صفحة الحجز العامة', 'Open public booking page')}
             >
               <ExternalLink className="w-3.5 h-3.5" />
             </a>
@@ -445,7 +455,7 @@ export function LiveViewportPreview({
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10 text-white shrink-0">
             <div className="flex items-center gap-2.5">
               <Sparkles className="w-4 h-4 text-amber-400" />
-              <h3 className="text-sm font-black">{title} — وضع العرض الموسّع</h3>
+              <h3 className="text-sm font-black">{title} — {L('وضع العرض الموسّع', 'Expanded view')}</h3>
               <span className="text-[11px] font-mono text-slate-400" dir="ltr">
                 {PREVIEW_VIEWPORTS[device].dimensions}
               </span>
@@ -471,7 +481,7 @@ export function LiveViewportPreview({
                       }`}
                     >
                       <Icon className="w-3.5 h-3.5" />
-                      <span>{info.label}</span>
+                      <span>{L(info.label, (info as any).labelEn || info.label)}</span>
                       <span className="text-[10px] opacity-75 font-mono" dir="ltr">
                         ({info.dimensions})
                       </span>
@@ -488,7 +498,7 @@ export function LiveViewportPreview({
                 className="text-xs font-bold bg-slate-900 border-white/15 text-white hover:bg-slate-800 gap-1.5"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
-                <span>تحديث</span>
+                <span>{L('تحديث', 'Refresh')}</span>
               </Button>
 
               <Button
@@ -499,7 +509,7 @@ export function LiveViewportPreview({
                 className="text-xs font-bold gap-1.5"
               >
                 <Minimize2 className="w-3.5 h-3.5" />
-                <span>إغلاق المعاينة</span>
+                <span>{L('إغلاق المعاينة', 'Close preview')}</span>
               </Button>
             </div>
           </div>

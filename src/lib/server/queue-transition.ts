@@ -20,7 +20,7 @@ import {
   getOrHydrateDayFromRoom,
   publishDaySnapshotToRoom,
 } from '@/lib/server/queue-room-client'
-import { cancelPendingAppointmentJobs } from '@/lib/server/whatsapp-scheduler'
+import { cancelPendingAppointmentJobs, schedulePostVisitReview } from '@/lib/server/whatsapp-scheduler'
 
 export type QueueTransitionAction =
   | 'start'
@@ -521,6 +521,25 @@ export async function executeQueueTransition(
           alertWaitingPatients(staff.clinicId, slug, pending, String(calledSnapshot.id), clinicDoc, deps),
         ]),
       'queue-transition-notify',
+      deps.waitUntil,
+    )
+  }
+
+  const completedIds = patches
+    .filter((p) => (p.data as Record<string, unknown>).status === 'completed')
+    .map((p) => String(p.path.split('/').pop() || ''))
+    .filter(Boolean)
+  if (completedIds.length > 0 && !customDeps.commitDocumentPatches) {
+    deps.scheduleBackgroundTask(
+      () =>
+        schedulePostVisitReview({
+          clinicId: staff.clinicId,
+          clinicSlug: slug,
+          appointmentIds: completedIds,
+          appointments: mergedRecords.filter((a) => completedIds.includes(String(a.id))),
+          clinicDoc: clinicDoc || undefined,
+        }),
+      'whatsapp-post-visit-review',
       deps.waitUntil,
     )
   }

@@ -23,6 +23,7 @@ import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { useLanguage } from '@/context/LanguageContext'
 import { toast } from 'sonner'
 import { PatientRecordVerificationModal } from '@/components/clinic/PatientRecordVerificationModal'
+import { serverMessage } from '@/lib/utils'
 
 export default function PublicPrescriptionPage({
   params
@@ -71,7 +72,7 @@ export default function PublicPrescriptionPage({
           return
         }
         setIsUnauthorized(true)
-        setAuthErrorMessage(errData.error || (isRtl ? 'هذه الروشتة الطبية محمية. يرجى تسجيل الدخول أو استخدام رابط المشاركة المعتمد.' : 'This prescription is protected. Please log in or use an authorized share link.'))
+        setAuthErrorMessage(serverMessage(errData.error, isRtl) || (isRtl ? 'هذه الروشتة الطبية محمية. يرجى تسجيل الدخول أو استخدام رابط المشاركة المعتمد.' : 'This prescription is protected. Please log in or use an authorized share link.'))
         setLoading(false)
         return
       }

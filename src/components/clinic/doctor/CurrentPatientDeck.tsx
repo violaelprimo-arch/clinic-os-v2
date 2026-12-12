@@ -37,6 +37,8 @@ export interface CurrentPatientDeckProps {
   onTransition: (appointmentId: string, action: QueueTransitionAction) => Promise<void>
   onCallNext: () => Promise<void>
   onCompleteAndCallNext: () => Promise<void>
+  /** Jump to a clinical tab, e.g. to edit allergies or vitals. */
+  onOpenClinicalTab?: (tab: 'exam' | 'vitals') => void
 }
 
 export function CurrentPatientDeck({
@@ -49,6 +51,7 @@ export function CurrentPatientDeck({
   onTransition,
   onCallNext,
   onCompleteAndCallNext,
+  onOpenClinicalTab,
 }: CurrentPatientDeckProps) {
   const { isRtl, tDynamic } = useLanguage()
   const [tickNowMs, setTickNowMs] = useState(() => Date.now())
@@ -123,280 +126,211 @@ export function CurrentPatientDeck({
     ? patient.chronicDiseases.filter(Boolean).join('، ')
     : String(patient.chronicDiseases || '').trim()
 
+  const vitals = patient.vitalSigns || {}
+  const bpText =
+    vitals.bloodPressureSystolic && vitals.bloodPressureDiastolic
+      ? `${vitals.bloodPressureSystolic}/${vitals.bloodPressureDiastolic}`
+      : ''
+  const chronicList = chronicText ? chronicText.split(/[،,]\s*/).filter(Boolean).slice(0, 4) : []
+  const genderLabel =
+    patient.gender === 'female' || patient.gender === 'أنثى'
+      ? (isRtl ? 'أنثى' : 'Female')
+      : patient.gender === 'male' || patient.gender === 'ذكر'
+      ? (isRtl ? 'ذكر' : 'Male')
+      : patient.gender || ''
+  const metaParts = [
+    patient.age ? (isRtl ? `${patient.age} سنة` : `${patient.age} yrs`) : '',
+    genderLabel,
+    patient.serviceName ? tDynamic(patient.serviceName) : '',
+    lastVisitDate ? (isRtl ? `آخر زيارة ${lastVisitDate}` : `Last visit ${lastVisitDate}`) : '',
+  ].filter(Boolean)
+  const isPaid = patient.paymentStatus === 'paid'
+
+  const chip = 'inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-black transition-colors'
+  const ghostBtn = 'motion-press inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-40'
+
   return (
     <div
-      className={`yalla-card p-5 border-2 transition-colors space-y-4 ${
-        isExamActive
-          ? 'border-[#086BFA]/50 shadow-[0_12px_36px_-18px_rgba(8,107,250,0.45)]'
-          : isExamPaused
-          ? 'border-amber-500/50 bg-amber-50/30 dark:bg-amber-950/10'
-          : 'border-border'
+      key={patient.id}
+      className={`motion-enter rounded-[28px] border bg-card p-4 shadow-sm sm:p-5 ${
+        isExamPaused ? 'border-amber-500/40' : isExamActive ? 'border-[#086BFA]/25' : 'border-border/70'
       }`}
     >
-      {/* Top Row: Patient Identity & Real Server Timer */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-2 min-w-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-xl bg-[#086BFA] text-white font-black text-xs font-mono shadow-xs">
-              <Hash className="w-3.5 h-3.5" />
-              {patient.queue_number || '—'}
-            </span>
-
-            {patient.patientCode && (
-              <Badge variant="outline" className="text-[11px] font-mono font-bold border-border">
-                {isRtl ? 'كود:' : 'Code:'} {patient.patientCode}
-              </Badge>
-            )}
-
-            <Badge
-              className={`text-[11px] font-black border ${
-                isExamActive
-                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                  : isExamPaused
-                  ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300 border-amber-500/40'
-                  : status === 'completed'
-                  ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/30'
-                  : 'bg-secondary text-foreground border-border'
-              }`}
-            >
-              {isExamActive
-                ? (isRtl ? 'جاري الكشف الآن' : 'In consultation')
-                : isExamPaused
-                ? (isRtl ? 'الكشف متوقف مؤقتاً' : 'Consultation paused')
-                : status === 'completed'
-                ? (isRtl ? 'تم إنهاء الكشف' : 'Consultation finished')
-                : (isRtl ? 'في الانتظار / محدد' : 'Waiting / selected')}
-            </Badge>
-
-            {patient.isUrgent && (
-              <Badge variant="destructive" className="text-[11px] font-black">
-                {isRtl ? 'حالة مستعجلة ⚡' : 'Urgent case ⚡'}
-              </Badge>
-            )}
-
-            {patient.priorityNext && (
-              <Badge className="bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/30 text-[11px] font-black">
-                {isRtl ? 'أولوية دخول' : 'Priority entry'}
-              </Badge>
-            )}
+      <div className="flex flex-col gap-4 xl:flex-row xl:items-center">
+        {/* Identity */}
+        <div className="flex min-w-0 flex-1 items-start gap-4">
+          <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-b from-[#1A8BFF] to-[#0A6FE6] font-mono text-3xl font-black text-white shadow-lg shadow-[#086BFA]/30">
+            {patient.queue_number || '—'}
           </div>
+          <div className="min-w-0 flex-1 space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="truncate text-xl font-black text-foreground sm:text-2xl">
+                {patient.patientName || (isRtl ? 'مريض غير مسمى' : 'Unnamed patient')}
+              </h2>
+              <span className={`${chip} ${isPaid ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-400' : 'bg-amber-500/10 text-amber-700 dark:text-amber-400'}`}>
+                {isPaid ? (isRtl ? 'مدفوع' : 'Paid') : (isRtl ? 'لم يُدفع' : 'Unpaid')}
+              </span>
+              {isExamPaused && (
+                <span className={`${chip} bg-amber-500/15 text-amber-700 dark:text-amber-300`}>{isRtl ? 'متوقف مؤقتاً' : 'Paused'}</span>
+              )}
+              {status === 'completed' && (
+                <span className={`${chip} bg-sky-500/10 text-sky-700 dark:text-sky-300`}>{isRtl ? 'خلص الكشف' : 'Finished'}</span>
+              )}
+              {(patient.isUrgent || patient.priorityNext) && (
+                <span className={`${chip} bg-rose-500/10 text-rose-600 dark:text-rose-400`}>{isRtl ? 'عاجل' : 'Priority'}</span>
+              )}
+              <a
+                href={profileUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-xs font-black text-[#086BFA] hover:underline"
+              >
+                {isRtl ? 'الملف الكامل' : 'Full record'}
+                <ExternalLink className="h-3.5 w-3.5" />
+              </a>
+            </div>
+            {metaParts.length > 0 && (
+              <p className="truncate text-sm font-semibold text-muted-foreground">{metaParts.join(' • ')}</p>
+            )}
 
-          <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <h2 className="text-xl sm:text-2xl font-black text-foreground flex items-center gap-2">
-              <User className="w-5 h-5 text-[#086BFA] shrink-0" />
-              <span>{patient.patientName || (isRtl ? 'مريض غير مسمى' : 'Unnamed patient')}</span>
-            </h2>
-
-            <a
-              href={profileUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1 text-xs font-bold text-[#086BFA] hover:underline"
-            >
-              <span>{isRtl ? 'ملف المريض الكامل' : 'Full patient record'}</span>
-              <ExternalLink className="w-3.5 h-3.5" />
-            </a>
-          </div>
-
-          {/* Strict Real Fields Only */}
-          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
-            {patient.age && (
-              <span>
-                {isRtl ? 'السن:' : 'Age:'} <strong className="text-foreground">{patient.age}</strong>
-              </span>
-            )}
-            {patient.gender && (
-              <span>
-                {isRtl ? 'النوع:' : 'Gender:'} <strong className="text-foreground">{patient.gender === 'female' || patient.gender === 'أنثى' ? (isRtl ? 'أنثى' : 'Female') : patient.gender === 'male' || patient.gender === 'ذكر' ? (isRtl ? 'ذكر' : 'Male') : patient.gender}</strong>
-              </span>
-            )}
-            {patient.phone && (
-              <span className="inline-flex items-center gap-1" dir="ltr">
-                <Phone className="w-3.5 h-3.5 text-muted-foreground" />
-                <strong className="text-foreground font-mono">{patient.phone}</strong>
-              </span>
-            )}
-            {patient.serviceName && (
-              <span>
-                {isRtl ? 'الخدمة:' : 'Service:'} <strong className="text-foreground">{tDynamic(patient.serviceName)}</strong>
-              </span>
-            )}
-            {patient.branchName && (
-              <span className="inline-flex items-center gap-1">
-                <Building2 className="w-3.5 h-3.5" />
-                <strong className="text-foreground">{patient.branchName}</strong>
-              </span>
-            )}
-            {patient.time && (
-              <span className="inline-flex items-center gap-1">
-                <Clock className="w-3.5 h-3.5" />
-                <strong className="text-foreground">{patient.time}</strong>
-              </span>
-            )}
-            {lastVisitDate && (
-              <span className="inline-flex items-center gap-1">
-                <Calendar className="w-3.5 h-3.5" />
-                <span>{isRtl ? 'آخر زيارة:' : 'Last visit:'} <strong className="text-foreground font-mono">{lastVisitDate}</strong></span>
-              </span>
-            )}
-          </div>
-        </div>
-
-        {/* Live Exam Timer Clock */}
-        <div className="flex items-center gap-3 self-start lg:self-center shrink-0">
-          <div
-            className={`px-4 py-2.5 rounded-2xl border flex items-center gap-3 ${
-              isExamActive
-                ? 'bg-[#086BFA]/10 border-[#086BFA]/30 text-[#086BFA] dark:text-[#7DD3FC]'
-                : isExamPaused
-                ? 'bg-amber-500/15 border-amber-500/40 text-amber-700 dark:text-amber-300'
-                : 'bg-muted/50 border-border text-muted-foreground'
-            }`}
-          >
-            <Timer className="w-5 h-5 shrink-0" />
-            <div>
-              <span className="text-[10px] font-bold block leading-none mb-1">
-                {isExamActive ? (isRtl ? 'مدة الكشف الفعلية' : 'Actual consultation time') : isExamPaused ? (isRtl ? 'مؤقت متوقف' : 'Timer paused') : (isRtl ? 'توقيت الكشف' : 'Consultation timer')}
-              </span>
-              <span className="text-lg font-black font-mono tracking-wider leading-none" dir="ltr">
-                {patient.startedAt ? formattedClock : '00:00'}
-              </span>
+            {/* Clinical summary chips (allergies, chronic, last BP) */}
+            <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+              {allergiesText ? (
+                <button type="button" onClick={() => onOpenClinicalTab?.('exam')} className={`${chip} bg-rose-500/10 text-rose-700 hover:bg-rose-500/15 dark:text-rose-300`}>
+                  <AlertTriangle className="h-3.5 w-3.5" />
+                  {isRtl ? 'حساسية:' : 'Allergy:'} {allergiesText}
+                </button>
+              ) : (
+                <button type="button" onClick={() => onOpenClinicalTab?.('exam')} className={`${chip} bg-secondary text-muted-foreground hover:text-foreground`}>
+                  {isRtl ? 'مفيش حساسية متسجلة' : 'No allergies recorded'}
+                </button>
+              )}
+              {chronicList.map((c: string) => (
+                <button key={c} type="button" onClick={() => onOpenClinicalTab?.('exam')} className={`${chip} bg-secondary text-foreground/80 hover:bg-secondary/70`}>
+                  {c}
+                </button>
+              ))}
+              {bpText && (
+                <button type="button" onClick={() => onOpenClinicalTab?.('vitals')} className={`${chip} bg-[#086BFA]/10 text-[#086BFA]`}>
+                  {isRtl ? 'ضغط آخر قياس:' : 'Last BP:'} <span dir="ltr" className="font-mono">{bpText}</span>
+                </button>
+              )}
             </div>
           </div>
         </div>
+
+        {/* Timer + main actions */}
+        <div className="flex flex-wrap items-center gap-2.5 xl:shrink-0">
+          {(isExamActive || isExamPaused) && (
+            <div className="flex h-16 items-center gap-3 rounded-2xl bg-[#0B1E45] px-4 text-white">
+              <div>
+                <span className="block text-[10px] font-bold text-white/55">{isRtl ? 'مدة الكشف' : 'Consultation'}</span>
+                <span className={`block font-mono text-2xl font-black tabular-nums leading-tight ${isExamPaused ? 'text-amber-300' : 'text-[#02CFF3]'}`} dir="ltr">
+                  {patient.startedAt ? formattedClock : '00:00'}
+                </span>
+              </div>
+              {isExamActive ? (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => void onTransition(patient.id, 'pause')}
+                  className="motion-press inline-flex h-9 items-center gap-1 rounded-xl bg-white/10 px-2.5 text-[11px] font-bold hover:bg-white/15 disabled:opacity-40"
+                >
+                  <Pause className="h-3.5 w-3.5" />
+                  {isRtl ? 'إيقاف' : 'Pause'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  disabled={isBusy || hasOtherInProgress}
+                  onClick={() => void onTransition(patient.id, 'resume')}
+                  title={hasOtherInProgress ? (isRtl ? 'يوجد كشف آخر نشط حالياً — أنهِ الكشف النشط أولاً' : 'Another consultation is active — finish it first') : undefined}
+                  className="motion-press inline-flex h-9 items-center gap-1 rounded-xl bg-amber-400/20 px-2.5 text-[11px] font-bold text-amber-200 hover:bg-amber-400/30 disabled:opacity-40"
+                >
+                  <Play className="h-3.5 w-3.5" />
+                  {isRtl ? 'استئناف' : 'Resume'}
+                </button>
+              )}
+            </div>
+          )}
+
+          {(isExamActive || isExamPaused) ? (
+            <>
+              <button
+                type="button"
+                disabled={isBusy}
+                onClick={() => void onTransition(patient.id, 'complete')}
+                className="motion-press inline-flex h-14 items-center gap-2 rounded-2xl bg-emerald-600 px-5 text-sm font-black text-white shadow-md shadow-emerald-600/25 hover:bg-emerald-700 disabled:opacity-50"
+              >
+                <CheckCircle2 className="h-5 w-5" />
+                {isRtl ? 'إنهاء الكشف' : 'Finish'}
+              </button>
+              {nextWaitingPatient && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => void onCompleteAndCallNext()}
+                  className="motion-press inline-flex h-14 items-center gap-2 rounded-2xl bg-gradient-to-b from-[#1A8BFF] to-[#0A6FE6] px-5 text-sm font-black text-white shadow-lg shadow-[#086BFA]/30 hover:brightness-110 disabled:opacity-50"
+                >
+                  <ArrowRightCircle className="h-5 w-5 rtl:rotate-180" />
+                  {isRtl ? `إنهاء ونداء #${nextWaitingPatient.queue_number}` : `Finish & call #${nextWaitingPatient.queue_number}`}
+                </button>
+              )}
+            </>
+          ) : (
+            <>
+              {(status === 'waiting' || status === 'skipped' || status === 'no_show') && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => void onTransition(patient.id, 'start')}
+                  className="motion-press inline-flex h-14 items-center gap-2 rounded-2xl bg-gradient-to-b from-[#1A8BFF] to-[#0A6FE6] px-6 text-sm font-black text-white shadow-lg shadow-[#086BFA]/30 hover:brightness-110 disabled:opacity-50"
+                >
+                  <UserCheck className="h-5 w-5" />
+                  {isRtl ? 'ابدأ الكشف' : 'Start consultation'}
+                </button>
+              )}
+              {nextWaitingPatient && nextWaitingPatient.id !== patient.id && (
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={() => void onCallNext()}
+                  className="motion-press inline-flex h-14 items-center gap-2 rounded-2xl border border-[#086BFA]/30 px-5 text-sm font-black text-[#086BFA] hover:bg-[#086BFA]/10 disabled:opacity-50"
+                >
+                  <ArrowRightCircle className="h-5 w-5 rtl:rotate-180" />
+                  {isRtl ? `دخّل #${nextWaitingPatient.queue_number}` : `Call #${nextWaitingPatient.queue_number}`}
+                </button>
+              )}
+            </>
+          )}
+        </div>
       </div>
 
-      {/* Allergy / Chronic Alert Bar (Real Data Only) */}
-      {(allergiesText || chronicText) && (
-        <div className="p-3 rounded-2xl bg-rose-500/10 border border-rose-500/30 flex flex-wrap items-center gap-3 text-xs">
-          <AlertTriangle className="w-4.5 h-4.5 text-rose-600 dark:text-rose-400 shrink-0" />
-          {allergiesText && (
-            <span className="font-bold text-rose-800 dark:text-rose-200">
-              {isRtl ? 'حساسية دوائية:' : 'Drug allergies:'} <span className="underline">{allergiesText}</span>
-            </span>
+      {/* Secondary queue actions */}
+      {(isExamActive || isExamPaused) && (
+        <div className="mt-3 flex flex-wrap items-center gap-1 border-t border-border/60 pt-2.5">
+          {isExamActive && (
+            <button type="button" disabled={isBusy} onClick={() => void onTransition(patient.id, 'recall')} className={ghostBtn}>
+              <BellRing className="h-4 w-4" />
+              {isRtl ? 'نداء تاني' : 'Recall'}
+            </button>
           )}
-          {chronicText && (
-            <span className="font-bold text-amber-800 dark:text-amber-200">
-              {isRtl ? 'أمراض مزمنة:' : 'Chronic diseases:'} {chronicText}
+          <button type="button" disabled={isBusy} onClick={() => void onTransition(patient.id, 'skip')} className={ghostBtn}>
+            <SkipForward className="h-4 w-4 rtl:rotate-180" />
+            {isRtl ? 'تخطي' : 'Skip'}
+          </button>
+          <button type="button" disabled={isBusy} onClick={() => void onTransition(patient.id, 'no_show')} className={`${ghostBtn} hover:text-rose-600`}>
+            <UserX className="h-4 w-4" />
+            {isRtl ? 'لم يحضر' : 'No-show'}
+          </button>
+          {patient.phone && (
+            <span className="ms-auto inline-flex items-center gap-1 font-mono text-xs text-muted-foreground" dir="ltr">
+              <Phone className="h-3.5 w-3.5" />
+              {patient.phone}
             </span>
           )}
         </div>
       )}
-
-      {/* Action Controls Bar */}
-      <div className="pt-2 border-t border-border/80 flex flex-wrap items-center gap-2">
-        {(isExamActive || isExamPaused) ? (
-          <>
-            {isExamActive ? (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isBusy}
-                onClick={() => void onTransition(patient.id, 'pause')}
-                className="h-10 px-4 text-xs font-black border-amber-500/50 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 rounded-xl cursor-pointer gap-1.5"
-              >
-                <Pause className="w-4 h-4" />
-                <span>{isRtl ? 'إيقاف مؤقت' : 'Pause'}</span>
-              </Button>
-            ) : (
-              <Button
-                type="button"
-                disabled={isBusy || hasOtherInProgress}
-                onClick={() => void onTransition(patient.id, 'resume')}
-                className="h-10 px-4 text-xs font-black bg-[#086BFA] hover:bg-[#087CF4] text-white rounded-xl cursor-pointer gap-1.5"
-                title={hasOtherInProgress ? (isRtl ? 'يوجد كشف آخر نشط حالياً — أنهِ الكشف النشط أولاً' : 'Another consultation is active — finish it first') : undefined}
-              >
-                <Play className="w-4 h-4" />
-                <span>{isRtl ? 'استئناف الكشف' : 'Resume consultation'}</span>
-              </Button>
-            )}
-
-            <Button
-              type="button"
-              disabled={isBusy}
-              onClick={() => void onTransition(patient.id, 'complete')}
-              className="h-10 px-4 text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-xs cursor-pointer gap-1.5"
-            >
-              <CheckCircle2 className="w-4 h-4" />
-              <span>{isRtl ? 'إنهاء الكشف' : 'Finish consultation'}</span>
-            </Button>
-
-            {nextWaitingPatient && (
-              <Button
-                type="button"
-                disabled={isBusy}
-                onClick={() => void onCompleteAndCallNext()}
-                className="h-10 px-4 text-xs font-black yalla-gradient-btn text-white rounded-xl shadow-xs cursor-pointer gap-1.5"
-              >
-                <ArrowRightCircle className="w-4 h-4" />
-                <span>{isRtl ? 'إنهاء ودخول التالي' : 'Finish & call next'} (#{nextWaitingPatient.queue_number})</span>
-              </Button>
-            )}
-
-            {isExamActive && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isBusy}
-                onClick={() => void onTransition(patient.id, 'recall')}
-                className="h-10 px-3.5 text-xs font-bold border-sky-500/40 text-sky-700 dark:text-sky-300 hover:bg-sky-500/10 rounded-xl cursor-pointer gap-1.5"
-              >
-                <BellRing className="w-4 h-4" />
-                <span>{isRtl ? 'إعادة النداء' : 'Recall'}</span>
-              </Button>
-            )}
-
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isBusy}
-              onClick={() => void onTransition(patient.id, 'skip')}
-              className="h-10 px-3.5 text-xs font-bold border-border text-muted-foreground hover:text-foreground rounded-xl cursor-pointer gap-1.5"
-            >
-              <SkipForward className="w-4 h-4" />
-              <span>{isRtl ? 'تخطي' : 'Skip'}</span>
-            </Button>
-
-            <Button
-              type="button"
-              variant="outline"
-              disabled={isBusy}
-              onClick={() => void onTransition(patient.id, 'no_show')}
-              className="h-10 px-3.5 text-xs font-bold border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 rounded-xl cursor-pointer gap-1.5"
-            >
-              <UserX className="w-4 h-4" />
-              <span>{isRtl ? 'لم يحضر' : 'No-show'}</span>
-            </Button>
-          </>
-        ) : (
-          <>
-            {(status === 'waiting' || status === 'skipped' || status === 'no_show') && (
-              <Button
-                type="button"
-                disabled={isBusy}
-                onClick={() => void onTransition(patient.id, 'start')}
-                className="h-10 px-5 text-xs font-black yalla-gradient-btn text-white rounded-xl shadow-xs cursor-pointer gap-1.5"
-              >
-                <UserCheck className="w-4 h-4" />
-                <span>{isRtl ? 'بدء الكشف الآن' : 'Start consultation now'}</span>
-              </Button>
-            )}
-
-            {nextWaitingPatient && nextWaitingPatient.id !== patient.id && (
-              <Button
-                type="button"
-                variant="outline"
-                disabled={isBusy}
-                onClick={() => void onCallNext()}
-                className="h-10 px-4 text-xs font-black border-[#086BFA]/40 text-[#086BFA] hover:bg-[#086BFA]/10 rounded-xl cursor-pointer gap-1.5"
-              >
-                <ArrowRightCircle className="w-4 h-4" />
-                <span>{isRtl ? 'دخول التالي' : 'Call next'} (#{nextWaitingPatient.queue_number})</span>
-              </Button>
-            )}
-          </>
-        )}
-      </div>
     </div>
   )
 }

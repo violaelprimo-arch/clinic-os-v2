@@ -1,6 +1,7 @@
 'use client'
 
 import { formatPrescriptionDoctorName, prescriptionClinicDetails } from '@/lib/prescription-clinic'
+import { doctorDisplayName } from '@/lib/utils'
 import React from 'react'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
 import {
@@ -89,7 +90,9 @@ export function A4Prescription({
   const isA5 = pageSize === 'a5'
 
   const details = prescriptionClinicDetails(clinic)
-  const doctorName = formatPrescriptionDoctorName(clinic?.doctorName, clinic?.doctorTitle || (isRtl ? 'د.' : 'Dr.'))
+  const doctorName = isRtl
+    ? formatPrescriptionDoctorName(clinic?.doctorName, clinic?.doctorTitle || 'د.')
+    : doctorDisplayName(clinic?.doctorName, false)
   const specialty = tDynamic(clinic?.specialty)
   const credentials = [clinic?.certificationTitle, clinic?.certificationEntity].filter(Boolean).join(' • ')
 

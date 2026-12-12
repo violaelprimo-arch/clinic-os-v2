@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1000" role="img" aria-label="Doctor">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#EAF4FD"/>
+      <stop offset="1" stop-color="#CFE6FB"/>
+    </linearGradient>
+    <linearGradient id="coat" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#FFFFFF"/>
+      <stop offset="1" stop-color="#E3EEF9"/>
+    </linearGradient>
+  </defs>
+  <rect width="800" height="1000" fill="url(#bg)"/>
+  <circle cx="400" cy="360" r="150" fill="#9DB8D6"/>
+  <path d="M120 1000c0-210 125-340 280-340s280 130 280 340z" fill="url(#coat)"/>
+  <path d="M400 660l-70 0 70 150 70-150z" fill="#087CF4"/>
+  <path d="M300 700c-20 90-10 160 30 200" stroke="#061A38" stroke-width="10" fill="none" stroke-linecap="round"/>
+  <circle cx="335" cy="910" r="22" fill="none" stroke="#061A38" stroke-width="10"/>
+  <rect x="470" y="760" width="90" height="16" rx="8" fill="#02CFF3"/>
+</svg>

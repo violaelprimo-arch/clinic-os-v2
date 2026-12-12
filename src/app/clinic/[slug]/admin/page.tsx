@@ -1,7 +1,7 @@
 'use client'
 
 import { AdminDashboard } from '@/components/clinic/AdminDashboard'
-import { ClinicLoading } from '@/components/clinic/ClinicLoading'
+import { PageSkeleton } from '@/components/common/PageSkeleton'
 import { useClinicProfile } from '@/context/ClinicProfileContext'
 
 /**
@@ -13,7 +13,7 @@ export default function AdminPage() {
   const profile = useClinicProfile()
 
   if (!profile?.clinic) {
-    return <ClinicLoading size="sm" label="جارٍ تجهيز لوحة الاستقبال..." />
+    return <PageSkeleton variant="dashboard" />
   }
 
   return <AdminDashboard clinic={profile.clinic} />

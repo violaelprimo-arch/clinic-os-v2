@@ -15,6 +15,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/context/LanguageContext'
 import { Badge } from '@/components/ui/badge'
+import { doctorDisplayName } from '@/lib/utils'
 
 export interface DoctorHeroBannerProps {
   clinicName: string
@@ -105,7 +106,7 @@ export function DoctorHeroBanner({
 
           <div>
             <h1 className="text-xl sm:text-2xl font-black tracking-tight text-white">
-              {isRtl ? 'أهلاً د.' : 'Welcome, Dr.'} {doctorName} — {clinicName}
+              {isRtl ? 'أهلاً' : 'Welcome,'} {doctorDisplayName(doctorName, isRtl)} — {clinicName}
             </h1>
             <p className="text-xs sm:text-sm text-sky-100/85 mt-1 leading-relaxed">
               {specialty ? `${specialty} • ` : ''}

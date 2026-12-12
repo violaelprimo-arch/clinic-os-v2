@@ -122,10 +122,13 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
         .filter((b: any) => b.isArchived !== true && b.isOpen !== false)
 
   // Doctor portrait strictly from doctor/hero photo
-  const rawDoctorImage = clinic?.heroImage || clinic?.doctorPhoto || ''
+  // Older clinics were saved with a stock Unsplash photo as the default; treat
+  // it as "no photo" so the page never depends on (or breaks with) Unsplash.
+  const isStockDefault = (url: unknown) => typeof url === 'string' && url.includes('images.unsplash.com/photo-1622253692010')
+  const rawDoctorImage = [clinic?.heroImage, clinic?.doctorPhoto].find((u) => u && !isStockDefault(u)) || ''
   const heroDoctorImage = rawDoctorImage
     ? safeImageUrl(rawDoctorImage)
-    : 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=1000&auto=format&fit=crop'
+    : '/brand/yalla-clinic/doctor-placeholder.svg'
 
   const formattedDoctorName = displayDoctorName(clinic?.doctorName, clinic?.doctorTitle)
 
@@ -224,8 +227,10 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
             </nav>
           )}
 
-          <Link href={clinicWebsiteUrl} className="flex items-center shrink-0" dir="ltr">
-            <ClinicLogo size="md" variant="auto" />
+          <Link href={clinicWebsiteUrl} className="flex items-center shrink-0" dir="ltr" aria-label="Yalla Clinic">
+            {/* The full wordmark does not fit next to the actions on small phones. */}
+            <span className="sm:hidden"><ClinicLogo size="md" variant="auto" iconOnly /></span>
+            <span className="hidden sm:block"><ClinicLogo size="md" variant="auto" /></span>
           </Link>
         </div>
       </header>
@@ -632,7 +637,7 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
       <footer className="bg-[#081526] text-white py-8 px-4 sm:px-6 lg:px-8 border-t border-slate-800 mt-auto">
         <div className="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-6">
           <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-5 text-xs text-slate-400 text-center sm:text-right">
-            <span>جميع الحقوق محفوظة 2026 Yalla Clinic</span>
+            <span>{isRtl ? `جميع الحقوق محفوظة ${new Date().getFullYear()} Yalla Clinic` : `© ${new Date().getFullYear()} Yalla Clinic. All rights reserved.`}</span>
             <span className="hidden sm:inline opacity-40">•</span>
             <Link
               href={patientPortalUrl}
