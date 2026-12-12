@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react'
 import Link from 'next/link'
 import { Menu, X, ArrowLeft, ArrowRight, UserCheck, ShieldCheck, Lock } from 'lucide-react'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
-import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { useLanguage } from '@/context/LanguageContext'
 import { type LandingPageConfig } from '@/lib/landing-config'
@@ -72,7 +71,6 @@ export function LandingNavbar({ config, onOpenTrial }: LandingNavbarProps) {
         {/* Action Controls & Buttons */}
         <div className="flex items-center gap-2">
           <div className="hidden sm:flex items-center gap-1">
-            <ThemeToggle />
             <LanguageToggle />
           </div>
 
@@ -134,7 +132,6 @@ export function LandingNavbar({ config, onOpenTrial }: LandingNavbarProps) {
 
             <div className="flex items-center justify-between pt-1">
               <div className="flex items-center gap-1">
-                <ThemeToggle />
                 <LanguageToggle />
               </div>
 
