@@ -68,7 +68,12 @@ describe('Clinic Registration, Doctor Password & OTP Security Suite', () => {
     const hashed = await hashPassword(initialPlain)
 
     assert.notStrictEqual(hashed, initialPlain, 'Hashed password must not match plaintext')
-    assert.strictEqual(hashed.length, 64, 'SHA-256 hash should be 64 hexadecimal characters')
+    assert.match(
+      hashed,
+      /^pbkdf2:100000:[0-9a-f]{32}:[0-9a-f]{64}$/,
+      'Password must be stored as salted PBKDF2 (100k iterations, 16-byte salt, 32-byte hash)',
+    )
+    assert.notStrictEqual(await hashPassword(initialPlain), hashed, 'Each hash must use a unique random salt')
 
     const isValid = await verifyPassword(initialPlain, hashed)
     assert.strictEqual(isValid, true, 'verifyPassword must return true for correct password')

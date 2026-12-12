@@ -214,7 +214,7 @@ await it('Distinct dosages and packaging sizes for same drug brand retain unique
 // ==========================================
 console.log('\n--- TEST GROUP 5: Cloudflare Worker Scheduled Handler & Cairo DST ---')
 
-await it('Scheduled handler respects Cairo morning window (05:00 - 07:00 AM)', async () => {
+await it('Scheduled handler only runs the daily sync at 06:00 Cairo', async () => {
   // Simulate execution at Cairo midnight (00:00 Cairo)
   const midnightEvent = {
     cron: '0 3 * * *',
@@ -223,7 +223,8 @@ await it('Scheduled handler respects Cairo morning window (05:00 - 07:00 AM)', a
 
   const result = await handleScheduledEvent(midnightEvent, {}, null)
   assert.strictEqual(result.skipped, true)
-  assert.strictEqual(result.reason, 'OUTSIDE_CAIRO_WINDOW')
+  assert.strictEqual(result.reason, 'NOT_0600_CAIRO')
+  assert.strictEqual(result.cairoHour, 0)
   console.log(`     Hour check outside window skipped correctly: ${result.cairoHour} (Cairo)`)
 })
 

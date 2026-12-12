@@ -1,45 +1,63 @@
 import { NextRequest, NextResponse } from 'next/server'
+import {
+  IMAGE_PROXY_MAX_BYTES,
+  normalizeImageContentType,
+  resolveImageProxyTarget,
+} from '@/lib/image-proxy-policy'
 
+export const dynamic = 'force-dynamic'
+
+function fail(message: string, status: number) {
+  return new NextResponse(message, {
+    status,
+    headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+  })
+}
+
+/**
+ * Same-origin helper that lets the browser draw our stored images onto a
+ * canvas. Only our own origin and Firebase Storage bucket are reachable, only
+ * image responses are relayed, and no CORS header is sent, so other sites
+ * cannot use it as a proxy.
+ */
 export async function GET(req: NextRequest) {
   const url = req.nextUrl.searchParams.get('url') || req.nextUrl.searchParams.get('image')
-  if (!url) {
-    return new NextResponse('Missing url parameter', { status: 400 })
-  }
+  if (!url) return fail('Missing url parameter', 400)
+
+  const target = resolveImageProxyTarget(url, req.nextUrl.origin, {
+    projectId: process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID,
+    storageBucket: process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+    extraHosts: process.env.IMAGE_PROXY_ALLOWED_HOSTS,
+  })
+  if (!target) return fail('Image source not allowed', 403)
 
   try {
-    let targetUrl: string
-    try {
-      const parsed = new URL(url)
-      if (!['http:', 'https:'].includes(parsed.protocol)) {
-        return new NextResponse('Invalid protocol', { status: 400 })
-      }
-      targetUrl = parsed.href
-    } catch {
-      // Relative URL: resolve against request origin
-      targetUrl = new URL(url, req.nextUrl.origin).href
-    }
-
-    const res = await fetch(targetUrl, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) ClinicOS/2.0'
-      }
+    const res = await fetch(target.href, {
+      redirect: 'manual',
+      headers: { Accept: 'image/*', 'User-Agent': 'ClinicOS-ImageProxy/2.0' },
     })
-    if (!res.ok) {
-      return new NextResponse(`Failed to fetch image: ${res.statusText}`, { status: res.status })
-    }
+    if (res.status >= 300 && res.status < 400) return fail('Redirects are not allowed', 502)
+    if (!res.ok) return fail('Failed to fetch image', res.status === 404 ? 404 : 502)
 
-    const contentType = res.headers.get('content-type') || 'image/png'
+    const contentType = normalizeImageContentType(res.headers.get('content-type'))
+    if (!contentType) return fail('Not an image', 415)
+
+    const declared = Number(res.headers.get('content-length') || 0)
+    if (declared > IMAGE_PROXY_MAX_BYTES) return fail('Image too large', 413)
     const buffer = await res.arrayBuffer()
+    if (buffer.byteLength > IMAGE_PROXY_MAX_BYTES) return fail('Image too large', 413)
 
     return new NextResponse(buffer, {
       status: 200,
       headers: {
         'Content-Type': contentType,
-        'Access-Control-Allow-Origin': '*',
-        'Cache-Control': 'public, max-age=86400, s-maxage=86400'
-      }
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        'Cross-Origin-Resource-Policy': 'same-origin',
+        'Cache-Control': 'public, max-age=86400, s-maxage=86400',
+      },
     })
-  } catch (err: any) {
-    return new NextResponse(`Proxy error: ${err?.message || 'unknown'}`, { status: 500 })
+  } catch {
+    return fail('Proxy error', 502)
   }
 }

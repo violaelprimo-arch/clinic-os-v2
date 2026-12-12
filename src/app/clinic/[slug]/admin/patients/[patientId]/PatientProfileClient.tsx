@@ -65,6 +65,8 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
   const phone = rawDecodedId
   const { t, dir, isRtl, tDynamic } = useLanguage()
   const isReadOnly = useClinicReadOnly()
+  // Diagnosis is clinical data: Firestore rules only let the doctor change it.
+  const [canEditDiagnosis, setCanEditDiagnosis] = useState(false)
 
   const [sharingApptId, setSharingApptId] = useState<string | null>(null)
   const [downloadingApptId, setDownloadingApptId] = useState<string | null>(null)
@@ -237,6 +239,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
         setClinic(cData)
 
         const staffRole = typeof window !== 'undefined' ? (localStorage.getItem('clinic_role') || 'doctor') : 'doctor'
+        setCanEditDiagnosis(staffRole === 'doctor')
         const privacy = normalizePatientPrivacySettings(cData?.patientPrivacy)
         if (staffRole === 'assistant' && !privacy.allowOpenMedicalFile) {
           setPrivacyBlocked(true)
@@ -386,7 +389,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
   }
 
   const handleSaveDiagnosis = async (apptId: string) => {
-    if (isReadOnly) return
+    if (isReadOnly || !canEditDiagnosis) return
     try {
       await updateDoc(doc(db, 'appointments', apptId), { diagnosis: tempDiagnosis })
       setEditingDiagnosisFor(null)
@@ -694,7 +697,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                             <Stethoscope className="w-4 h-4 text-primary" />
                             {isRtl ? 'التشخيص والملاحظات' : 'Diagnosis & Notes'}
                           </h5>
-                          {!isReadOnly && editingDiagnosisFor !== appt.id && (
+                          {!isReadOnly && canEditDiagnosis && editingDiagnosisFor !== appt.id && (
                             <Button variant="link" onClick={() => { setEditingDiagnosisFor(appt.id); setTempDiagnosis(appt.diagnosis || ''); }} className="h-auto p-0 text-xs text-primary font-bold">
                               {appt.diagnosis ? (isRtl ? 'تعديل التشخيص' : 'Edit Diagnosis') : (isRtl ? 'إضافة تشخيص' : 'Add Diagnosis')}
                             </Button>

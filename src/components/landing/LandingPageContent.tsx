@@ -257,18 +257,22 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
         if (!vis.showFeatures) return null
         return <LandingFeaturesSection key="features" features={config.features} />
 
-      case 'gallery':
+      case 'gallery': {
         if (!vis.showScreenshots) return null
+        // Screenshots the owner hid in the dashboard must never reach the public page.
+        const visibleScreenshots = config.screenshots.filter((shot) => shot.visible !== false)
+        if (visibleScreenshots.length === 0) return null
         return (
           <SystemGalleryCarousel
             key="gallery"
-            screenshots={config.screenshots}
+            screenshots={visibleScreenshots}
             autoplay={config.gallerySettings?.autoplay}
             intervalSeconds={config.gallerySettings?.intervalSeconds}
             sectionTitle={isRtl ? config.demoSectionTitle : config.english.demoSectionTitle || config.demoSectionTitle}
             sectionSubtitle={isRtl ? config.demoSectionSubtitle : config.english.demoSectionSubtitle || config.demoSectionSubtitle}
           />
         )
+      }
 
       case 'steps':
         if (!vis.showSteps) return null

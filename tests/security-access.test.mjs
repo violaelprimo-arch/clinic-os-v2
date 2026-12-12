@@ -159,20 +159,29 @@ await test('Share token rejects wrong recordId or wrong type', async () => {
   assert.strictEqual(isWrongTypeValid, false, 'Wrong type must be rejected')
 })
 
-await test('Expired share token is strictly rejected', async () => {
-  const expiredToken = await createShareToken({
+await test('Share tokens are permanent by design: an old expiry timestamp does not revoke the link', async () => {
+  // Product decision (2026-12): prescription/invoice share links never expire.
+  // Security still relies on the HMAC signature plus clinic/record/type binding.
+  const oldToken = await createShareToken({
     clinicId: 'clinic-karim-01',
     recordId: 'appt-998877',
     type: 'prescription',
-    expiresInHours: -1 // Expired 1 hour ago
+    expiresInHours: -1
   })
 
-  const isValid = await verifyShareToken(expiredToken, {
+  const isValid = await verifyShareToken(oldToken, {
     clinicId: 'clinic-karim-01',
     recordId: 'appt-998877',
     type: 'prescription'
   })
-  assert.strictEqual(isValid, false, 'Expired token must be rejected')
+  assert.strictEqual(isValid, true, 'Share links must stay valid permanently')
+
+  const otherClinic = await verifyShareToken(oldToken, {
+    clinicId: 'clinic-other-02',
+    recordId: 'appt-998877',
+    type: 'prescription'
+  })
+  assert.strictEqual(otherClinic, false, 'A permanent link must still be bound to its own clinic')
 })
 
 console.log(`\nTEST SUMMARY: Passed: ${passed}, Failed: ${failed}`)

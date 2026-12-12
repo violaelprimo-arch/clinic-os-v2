@@ -7,6 +7,12 @@ import {
   findNearestAvailableDate,
   filterAvailableDays
 } from '../src/lib/bookingCapacity.ts'
+import { futureSunday, addDays } from './helpers/relative-dates.mjs'
+
+// Every scenario is anchored on a Sunday (D+0) at least a week ahead, so
+// weekday-based schedules stay meaningful and no fixture date drifts into the past.
+const SUNDAY = futureSunday()
+const day = (offset) => addDays(SUNDAY, offset)
 
 test('Booking Capacity Unified Logic', async (t) => {
   await t.test('1. Cairo timezone formatting produces YYYY-MM-DD', () => {
@@ -45,7 +51,7 @@ test('Booking Capacity Unified Logic', async (t) => {
 
   await t.test('5. Day closes completely when active bookings reach limit (e.g. limit=1)', () => {
     const limit = 1
-    const counts = { '2026-10-31': 1, '2026-11-01': 0 }
+    const counts = { [day(-1)]: 1, [day(0)]: 0 }
 
     const schedule = [
       { id: 'saturday', isOpen: true },
@@ -53,53 +59,53 @@ test('Booking Capacity Unified Logic', async (t) => {
     ]
 
     const days = filterAvailableDays({
-      startDateStr: '2026-10-31',
+      startDateStr: day(-1),
       maxDaysToScan: 7,
       limit,
       dailyCounts: counts,
       schedule
     })
 
-    // 2026-10-31 is full (1/1), so it MUST NOT be in available days
-    assert.equal(days.some(d => d.iso === '2026-10-31'), false)
-    // 2026-11-01 has 0/1, so it is available
-    assert.equal(days[0].iso, '2026-11-01')
+    // D-1 is full (1/1), so it MUST NOT be in available days
+    assert.equal(days.some(d => d.iso === day(-1)), false)
+    // D+0 has 0/1, so it is available
+    assert.equal(days[0].iso, day(0))
   })
 
   await t.test('6. Nearest available day skips full days and scheduled holidays', () => {
     const limit = 2
     // Suppose Day 0 is full (2/2), Day 1 is full (2/2), Day 2 is closed (holiday), Day 3 is open (0/2)
     const counts = {
-      '2026-11-01': 2,
-      '2026-11-02': 2,
-      '2026-11-03': 0, // closed in schedule
-      '2026-11-04': 0  // open and has capacity
+      [day(0)]: 2,
+      [day(1)]: 2,
+      [day(2)]: 0, // closed in schedule
+      [day(3)]: 0  // open and has capacity
     }
 
     const schedule = [
-      { id: 'sunday', isOpen: true },    // 2026-11-01 (Full)
-      { id: 'monday', isOpen: true },    // 2026-11-02 (Full)
-      { id: 'tuesday', isOpen: false },  // 2026-11-03 (Closed holiday)
-      { id: 'wednesday', isOpen: true }  // 2026-11-04 (Open, has capacity)
+      { id: 'sunday', isOpen: true },    // D+0 (Full)
+      { id: 'monday', isOpen: true },    // D+1 (Full)
+      { id: 'tuesday', isOpen: false },  // D+2 (Closed holiday)
+      { id: 'wednesday', isOpen: true }  // D+3 (Open, has capacity)
     ]
 
     const nearest = findNearestAvailableDate({
-      requestedDateStr: '2026-11-01',
+      requestedDateStr: day(0),
       limit,
       dailyCounts: counts,
       schedule,
       maxDaysToScan: 14
     })
 
-    assert.equal(nearest.nearestDateStr, '2026-11-04')
+    assert.equal(nearest.nearestDateStr, day(3))
     assert.equal(nearest.wasRequestedDateFull, true)
   })
 
   await t.test('7. Empty available days when entire horizon is full', () => {
     const limit = 1
     const counts = {
-      '2026-11-01': 1,
-      '2026-11-02': 1
+      [day(0)]: 1,
+      [day(1)]: 1
     }
     const schedule = [
       { id: 'sunday', isOpen: true },
@@ -107,7 +113,7 @@ test('Booking Capacity Unified Logic', async (t) => {
     ]
 
     const days = filterAvailableDays({
-      startDateStr: '2026-11-01',
+      startDateStr: day(0),
       maxDaysToScan: 2,
       limit,
       dailyCounts: counts,
