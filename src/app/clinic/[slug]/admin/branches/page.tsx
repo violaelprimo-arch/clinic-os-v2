@@ -35,7 +35,7 @@ import {
 } from '@/lib/branchService'
 import { sanitizeAddress, isPlaceholderAddress, extractCoordsFromLink } from '@/lib/mapsHelper'
 import { useLanguage } from '@/context/LanguageContext'
-import { ClinicLoading } from '@/components/clinic/ClinicLoading'
+import { PageSkeleton } from '@/components/common/PageSkeleton'
 import { serverMessage } from '@/lib/utils'
 
 export default function BranchesPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -337,7 +337,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
   }
 
   if (isLoading) {
-    return <ClinicLoading fullScreen size="lg" label={t('loading_branches', language === 'en' ? 'Loading branches...' : 'جاري تحميل الفروع...')} />
+    return <PageSkeleton variant="cards" />
   }
 
   if (loadError) {

@@ -2,7 +2,7 @@
 
 import { use, useEffect, useState } from 'react'
 import { InClinicBookingView } from '@/components/clinic/InClinicBookingView'
-import { ClinicLoading } from '@/components/clinic/ClinicLoading'
+import { PageSkeleton } from '@/components/common/PageSkeleton'
 import { useLanguage } from '@/context/LanguageContext'
 import { ShieldAlert } from 'lucide-react'
 import Link from 'next/link'
@@ -45,7 +45,7 @@ export default function InClinicBookingPage({
   }, [slug])
 
   if (loading) {
-    return <ClinicLoading fullScreen size="lg" label={isRtl ? 'جاري تجهيز نموذج الحجز...' : 'Loading booking workspace...'} />
+    return <PageSkeleton variant="detail" />
   }
 
   // Permission Guard

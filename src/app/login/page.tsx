@@ -227,7 +227,7 @@ export default function UniversalClinicLogin() {
             <div className="relative w-44 h-44 mx-auto rounded-3xl overflow-hidden shadow-2xl border-2 border-white/20 bg-slate-900/60 backdrop-blur-md flex items-center justify-center p-5">
               <div className="absolute inset-0 bg-gradient-to-tr from-[#087CF4]/20 via-transparent to-[#02CFF3]/20 pointer-events-none" />
               <img
-                src="/brand/yalla-clinic/app-icon.png"
+                src="/brand/yalla-clinic/app-icon.webp"
                 alt="أيقونة Yalla Clinic"
                 width={132}
                 height={132}

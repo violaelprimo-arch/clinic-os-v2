@@ -16,7 +16,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { ClinicLoading } from '@/components/clinic/ClinicLoading'
+import { PageSkeleton } from '@/components/common/PageSkeleton'
 import { watchClinicProfile } from '@/lib/clinic-profile-client'
 import { useClinicProfile } from '@/context/ClinicProfileContext'
 import { extractDayShifts, getCairoDateString, getCairoNow, isAppointmentActive, isDayReceptionEnded } from '@/lib/bookingCapacity'
@@ -555,7 +555,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
   }, [handleCallNext])
 
   if (loading && !clinic) {
-    return <ClinicLoading fullScreen size="lg" label={(isRtl ? 'جاري تحضير مساحة عمل الطبيب...' : 'Preparing the doctor\'s workspace...')} />
+    return <PageSkeleton variant="detail" />
   }
 
   return (

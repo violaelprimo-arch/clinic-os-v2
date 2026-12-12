@@ -15,7 +15,7 @@ export function ClinicAdminBootShell({ dir }: { dir: 'rtl' | 'ltr' | string }) {
     >
       <aside className="hidden lg:flex w-68 shrink-0 flex-col border-s border-[#dce7f4] bg-white dark:border-white/10 dark:bg-[#081226]">
         <div className="flex h-16 items-center gap-3 border-b border-[#e0eaf7] px-5 dark:border-white/10">
-          <img src="/brand/yalla-clinic/app-icon.png" alt="" className="h-9 w-9 rounded-xl object-contain" />
+          <img src="/brand/yalla-clinic/app-icon.webp" alt="" className="h-9 w-9 rounded-xl object-contain" />
           <span className="font-bold tracking-tight text-[#0b4d92] dark:text-[#66d7ff]">Yalla Clinic</span>
         </div>
         <div className="flex items-center gap-3 border-b border-[#e0eaf7] p-4 dark:border-white/10">

@@ -2,13 +2,13 @@
 
 import { use } from 'react'
 import dynamic from 'next/dynamic'
-import { ClinicLoading } from '@/components/clinic/ClinicLoading'
+import { PageSkeleton } from '@/components/common/PageSkeleton'
 import { safeDecodePatientId } from './PatientProfileClient'
 
 // Client-only dynamic import ensures zero heavy SSR execution on Cloudflare Workers edge runtime.
 const PatientProfileClient = dynamic(() => import('./PatientProfileClient'), {
   ssr: false,
-  loading: () => <ClinicLoading fullScreen size="lg" label="جاري تحميل ملف المريض..." />
+  loading: () => <PageSkeleton variant="detail" />
 })
 
 export { safeDecodePatientId }

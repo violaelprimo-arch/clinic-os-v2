@@ -60,6 +60,16 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
   )
 
   const [rawAppointments, setRawAppointments] = useState<any[]>([])
+  // Status shown immediately after a queue button is pressed, until the
+  // server confirms (then cleared) or rejects (then cleared = reverted).
+  const [optimisticStatus, setOptimisticStatus] = useState<Record<string, string>>({})
+  const displayAppointments = useMemo(() => {
+    const ids = Object.keys(optimisticStatus)
+    if (ids.length === 0) return rawAppointments
+    return rawAppointments.map((appt) =>
+      optimisticStatus[appt.id] ? { ...appt, status: optimisticStatus[appt.id] } : appt,
+    )
+  }, [rawAppointments, optimisticStatus])
   const [isLoading, setIsLoading] = useState(true)
   const [queueLoadError, setQueueLoadError] = useState<string | null>(null)
   const [isProcessing, setIsProcessing] = useState(false)
@@ -439,19 +449,19 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
   // Filter by selected branch
   const branchFilteredAppointments = useMemo(() => {
     if (!selectedBranchId || selectedBranchId === 'all') {
-      return rawAppointments
+      return displayAppointments
     }
     const currentBranchObj = branches.find(b => b.id === selectedBranchId)
     const isMainBranchSelected = selectedBranchId === 'main' || currentBranchObj?.isMain
 
-    return rawAppointments.filter(appt => {
+    return displayAppointments.filter(appt => {
       const apptBranch = appt.branch_id || appt.branchId
       if (apptBranch) {
         return apptBranch === selectedBranchId
       }
       return isMainBranchSelected
     })
-  }, [rawAppointments, selectedBranchId, branches])
+  }, [displayAppointments, selectedBranchId, branches])
 
   // Intelligent Queue Sorting adhering to clinic settings
   const bookings = useMemo(() => {
@@ -770,32 +780,54 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     action: 'start' | 'complete' | 'recall' | 'skip' | 'requeue' | 'no_show',
   ) => {
     const slug = String(clinic?.slug || '')
-    const response = await fetch(
-      `/api/clinic/${encodeURIComponent(slug)}/appointments/transition`,
-      {
-        method: 'POST',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ appointmentId, action }),
-      },
-    )
-    const data = await response.json().catch(() => ({}))
-    if (!response.ok || !data.success) {
-      throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر تحديث حالة الدور' : 'Unable to update the queue status'))
+    const optimisticNext: Partial<Record<typeof action, string>> = {
+      start: 'in_progress',
+      complete: 'completed',
+      skip: 'skipped',
+      requeue: 'waiting',
+      no_show: 'no_show',
     }
+    const nextStatus = optimisticNext[action]
+    if (nextStatus) setOptimisticStatus((prev) => ({ ...prev, [appointmentId]: nextStatus }))
+    const clearOptimistic = () => {
+      if (!nextStatus) return
+      setOptimisticStatus((prev) => {
+        if (!(appointmentId in prev)) return prev
+        const next = { ...prev }
+        delete next[appointmentId]
+        return next
+      })
+    }
+    try {
+      const response = await fetch(
+        `/api/clinic/${encodeURIComponent(slug)}/appointments/transition`,
+        {
+          method: 'POST',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ appointmentId, action }),
+        },
+      )
+      const data = await response.json().catch(() => ({}))
+      if (!response.ok || !data.success) {
+        throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر تحديث حالة الدور' : 'Unable to update the queue status'))
+      }
 
-    if (Array.isArray(data.appointments)) {
-      const serverTs = data.serverTime || new Date().toISOString()
-      const nextWatermark: QueueWatermark =
-        data.queueWatermark ||
-        computeQueueWatermark(data.appointments, serverTs, serverTs)
-      applyAppointmentsWithWatermark(data.appointments, nextWatermark, true)
-      publishClinicQueueSignal(slug, nextWatermark)
-    } else {
-      await refreshDayQueueRef.current?.()
+      if (Array.isArray(data.appointments)) {
+        const serverTs = data.serverTime || new Date().toISOString()
+        const nextWatermark: QueueWatermark =
+          data.queueWatermark ||
+          computeQueueWatermark(data.appointments, serverTs, serverTs)
+        applyAppointmentsWithWatermark(data.appointments, nextWatermark, true)
+        publishClinicQueueSignal(slug, nextWatermark)
+      } else {
+        await refreshDayQueueRef.current?.()
+      }
+      return data
+    } finally {
+      clearOptimistic()
     }
-    return data
   }
 
   const handleStartExam = async (patient: any) => {

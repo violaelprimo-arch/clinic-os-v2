@@ -44,7 +44,7 @@ import { WhatsAppDeliveryBadge } from '@/components/clinic/WhatsAppDeliveryBadge
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
-import { ClinicLoading } from '@/components/clinic/ClinicLoading'
+import { PageSkeleton } from '@/components/common/PageSkeleton'
 import { useLanguage } from '@/context/LanguageContext'
 import { serverMessage } from '@/lib/utils'
 
@@ -352,7 +352,7 @@ export default function ClinicWhatsAppSettingsPage({
     }
   }
 
-  if (loading) return <ClinicLoading />
+  if (loading) return <PageSkeleton variant="cards" />
 
   if (forbidden || (policy && !policy.sectionVisible)) {
     return (

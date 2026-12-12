@@ -57,7 +57,7 @@ export function ClinicLoading({
         {/* Floating Brand Icon */}
         <div className="relative z-10 motion-safe:animate-pulse">
           <img
-            src="/brand/yalla-clinic/app-icon.png"
+            src="/brand/yalla-clinic/app-icon.webp"
             alt="Yalla Clinic"
             className={`${iconSizeClasses[size]} rounded-2xl object-contain drop-shadow-[0_8px_20px_rgba(8,124,244,0.35)]`}
           />
