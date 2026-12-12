@@ -75,6 +75,7 @@ import {
   validateTemplateText,
   type WhatsAppTemplateKey,
 } from '@/lib/clinic-message-templates'
+import { serverMessage } from '@/lib/utils'
 
 export interface ClinicPolicyItem {
   clinicId: string
@@ -294,7 +295,7 @@ export function OwnerWhatsAppManager() {
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || (isRtl ? 'تعذر تعديل حالة الطوارئ' : 'Could not change the emergency status'))
+      if (!res.ok) throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر تعديل حالة الطوارئ' : 'Could not change the emergency status'))
       setPlatformDefaults((prev) => ({ ...prev, emergencyStop: nextState }))
       setEmergencyConfirmOpen(false)
       toast.success(nextState ? (isRtl ? 'تم تفعيل إيقاف الطوارئ العام وإيقاف جميع الإرسال فورًا!' : 'Global emergency stop enabled; all sending stopped immediately!') : (isRtl ? 'تم استئناف إرسال واتساب للمنصة بنجاح.' : 'Platform WhatsApp sending resumed.'))
@@ -326,7 +327,7 @@ export function OwnerWhatsAppManager() {
         body: JSON.stringify({ clinicId }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || (isRtl ? 'فشل توليد رمز QR' : 'Failed to generate the QR code'))
+      if (!res.ok) throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'فشل توليد رمز QR' : 'Failed to generate the QR code'))
       if (data.qrCode) {
         setQrCodeData(data.qrCode)
         toast.success((isRtl ? 'تم تحميل رمز QR لجلسة العيادة بنجاح' : 'Clinic session QR code loaded'))
@@ -353,7 +354,7 @@ export function OwnerWhatsAppManager() {
         body: JSON.stringify({ clinicId }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || (isRtl ? 'فشل فحص الاتصال' : 'Connection check failed'))
+      if (!res.ok) throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'فشل فحص الاتصال' : 'Connection check failed'))
       if (data.connected) {
         toast.success(isRtl ? `الجلسة متصلة بنجاح (${data.senderNumber || 'متصل'})` : `Session connected (${data.senderNumber || 'Connected'})`)
       } else {
@@ -376,7 +377,7 @@ export function OwnerWhatsAppManager() {
         body: JSON.stringify({ clinicId }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || (isRtl ? 'فشل فصل الرقم' : 'Failed to disconnect the number'))
+      if (!res.ok) throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'فشل فصل الرقم' : 'Failed to disconnect the number'))
       toast.success((isRtl ? 'تم فصل رقم العيادة وإلغاء الجلسة بنجاح' : 'Clinic number disconnected and session ended'))
       setQrCodeData(null)
       fetchData()
@@ -402,7 +403,7 @@ export function OwnerWhatsAppManager() {
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || (isRtl ? 'تعذر حفظ إعدادات العيادة' : 'Could not save clinic settings'))
+      if (!res.ok) throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر حفظ إعدادات العيادة' : 'Could not save clinic settings'))
       toast.success(isRtl ? `تم حفظ إعدادات واتساب لعيادة «${drawerClinic.clinicName}» بنجاح` : `WhatsApp settings saved for “${drawerClinic.clinicName}”`)
       fetchData()
     } catch (err: any) {
@@ -425,7 +426,7 @@ export function OwnerWhatsAppManager() {
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || (isRtl ? 'تعذر حفظ سياسة المنصة' : 'Could not save the platform policy'))
+      if (!res.ok) throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر حفظ سياسة المنصة' : 'Could not save the platform policy'))
       toast.success((isRtl ? 'تم حفظ السياسة الافتراضية لمنصة Yalla Clinic بنجاح' : 'Yalla Clinic default platform policy saved'))
       fetchData()
     } catch (err: any) {
@@ -451,7 +452,7 @@ export function OwnerWhatsAppManager() {
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || (isRtl ? 'تعذر حفظ القوالب' : 'Could not save templates'))
+      if (!res.ok) throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر حفظ القوالب' : 'Could not save templates'))
       setTemplates(nextTemplates)
       toast.success((isRtl ? 'تم حفظ قوالب رسائل المنصة الافتراضية بنجاح' : 'Default platform message templates saved'))
     } catch (err: any) {
@@ -510,7 +511,7 @@ export function OwnerWhatsAppManager() {
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || (isRtl ? 'فشل إرسال رسالة المعاينة' : 'Failed to send the preview message'))
+      if (!res.ok) throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'فشل إرسال رسالة المعاينة' : 'Failed to send the preview message'))
       toast.success(isRtl ? `تم إرسال رسالة المعاينة بنجاح إلى ${testPhone}` : `Preview message sent to ${testPhone}`)
       setTestPreviewOpen(false)
     } catch (err: any) {
@@ -534,7 +535,7 @@ export function OwnerWhatsAppManager() {
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || (isRtl ? 'فشل التطبيق الجماعي' : 'Batch apply failed'))
+      if (!res.ok) throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'فشل التطبيق الجماعي' : 'Batch apply failed'))
       toast.success(isRtl ? `تم تطبيق السياسة الافتراضية بنجاح على ${data.updatedCount || 'جميع'} عيادة` : `Default policy applied to ${data.updatedCount || 'all'} clinics`)
       setBatchApplyConfirmOpen(false)
       fetchData()
@@ -568,7 +569,7 @@ export function OwnerWhatsAppManager() {
         }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || (isRtl ? 'فشل نسخ الإعدادات' : 'Failed to copy settings'))
+      if (!res.ok) throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'فشل نسخ الإعدادات' : 'Failed to copy settings'))
       toast.success((isRtl ? 'تم نسخ إعدادات وقوالب الرسائل إلى العيادة الهدف بنجاح دون المساس بالجلسة' : 'Message settings and templates copied to the target clinic without touching its session'))
       setCopySettingsOpen(false)
       fetchData()
@@ -590,7 +591,7 @@ export function OwnerWhatsAppManager() {
         body: JSON.stringify({ action: 'retry_job', jobId, allowUncertainRetry: true }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || (isRtl ? 'فشلت إعادة محاولة الإرسال' : 'Failed to retry sending'))
+      if (!res.ok) throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'فشلت إعادة محاولة الإرسال' : 'Failed to retry sending'))
       toast.success((isRtl ? 'تمت إعادة إرسال الرسالة بنجاح' : 'Message resent successfully'))
       fetchLogs()
     } catch (err: any) {
@@ -612,7 +613,7 @@ export function OwnerWhatsAppManager() {
         body: JSON.stringify({ action: 'cancel_job', jobId }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || (isRtl ? 'فشل إلغاء الرسالة' : 'Failed to cancel the message'))
+      if (!res.ok) throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'فشل إلغاء الرسالة' : 'Failed to cancel the message'))
       toast.success((isRtl ? 'تم إلغاء الرسالة المعلقة بنجاح' : 'Pending message cancelled'))
       fetchLogs()
     } catch (err: any) {
@@ -633,7 +634,7 @@ export function OwnerWhatsAppManager() {
         body: JSON.stringify({ action: 'drain_due' }),
       })
       const data = await res.json()
-      if (!res.ok) throw new Error(data.error || (isRtl ? 'فشل تفريغ الطابور' : 'Failed to flush the queue'))
+      if (!res.ok) throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'فشل تفريغ الطابور' : 'Failed to flush the queue'))
       toast.success(isRtl ? `تم فحص ومعالجة الرسائل المستحقة (تمت معالجة: ${data.result?.processed || 0})` : `Due messages checked and processed (processed: ${data.result?.processed || 0})`)
       fetchLogs()
     } catch (err: any) {

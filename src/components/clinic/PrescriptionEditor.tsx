@@ -61,6 +61,8 @@ import {
   fetchPrescriptionSuggestions,
   savePrescriptionSuggestions
 } from '@/lib/prescriptionSuggestions'
+import { serverMessage } from '@/lib/utils'
+import { drugCompanyLabel } from '@/lib/drugCompanyNames'
 
 export interface PrescriptionEditorProps {
   slug: string
@@ -1258,7 +1260,7 @@ export function PrescriptionEditor({
       })
       const saveData = await saveRes.json().catch(() => ({}))
       if (!saveRes.ok || !saveData.prescriptionId) {
-        toast.error(saveData.error || (isRtl ? 'حدث خطأ أثناء حفظ الروشتة' : 'Something went wrong while saving the prescription'))
+        toast.error(serverMessage(saveData.error, isRtl) || (isRtl ? 'حدث خطأ أثناء حفظ الروشتة' : 'Something went wrong while saving the prescription'))
         return
       }
       const nextRxId = String(saveData.prescriptionId)
@@ -2287,7 +2289,7 @@ export function PrescriptionEditor({
                                       )}
                                       {(d.company || d.manufacturer) && (
                                         <span className="truncate max-w-[110px]">
-                                          • {d.company || d.manufacturer}
+                                          • {drugCompanyLabel(d.company || d.manufacturer, isRtl)}
                                         </span>
                                       )}
                                     </div>

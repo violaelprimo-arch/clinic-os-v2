@@ -35,6 +35,7 @@ import {
   subscribeClinicQueueSignal,
   type QueueWatermark,
 } from '@/lib/queueSync'
+import { serverMessage } from '@/lib/utils'
 
 export function AdminDashboard({ clinic }: { clinic: any }) {
   const { t, tDynamic, language, dir, isRtl } = useLanguage()
@@ -781,7 +782,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     )
     const data = await response.json().catch(() => ({}))
     if (!response.ok || !data.success) {
-      throw new Error(data.error || (isRtl ? 'تعذر تحديث حالة الدور' : 'Unable to update the queue status'))
+      throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر تحديث حالة الدور' : 'Unable to update the queue status'))
     }
 
     if (Array.isArray(data.appointments)) {

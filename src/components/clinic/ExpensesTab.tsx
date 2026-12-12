@@ -33,6 +33,7 @@ import {
 } from '@/lib/clinic-erp'
 import { publishClinicQueueSignal } from '@/lib/queueSync'
 import { useLanguage } from '@/context/LanguageContext'
+import { serverMessage } from '@/lib/utils'
 
 interface ExpensesTabProps {
   slug: string
@@ -208,7 +209,7 @@ export function ExpensesTab({
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || (isRtl ? 'تعذر حفظ المصروف' : 'Could not save the expense'))
+        toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر حفظ المصروف' : 'Could not save the expense'))
         return
       }
       toast.success(editingExpense ? (isRtl ? 'تم تعديل المصروف وحفظ سجل التغييرات' : 'Expense updated and change history saved') : (isRtl ? 'تم تسجيل المصروف بنجاح' : 'Expense recorded'))
@@ -235,7 +236,7 @@ export function ExpensesTab({
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || (isRtl ? 'تعذر إلغاء المصروف' : 'Could not cancel the expense'))
+        toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر إلغاء المصروف' : 'Could not cancel the expense'))
         return
       }
       toast.success((isRtl ? 'تم الإلغاء المحاسبي للمصروف مع الاحتفاظ بأثره' : 'Expense voided; the record is kept for audit'))

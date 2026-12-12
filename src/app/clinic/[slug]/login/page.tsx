@@ -16,6 +16,7 @@ import Link from 'next/link'
 import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { useLanguage } from '@/context/LanguageContext'
+import { serverMessage } from '@/lib/utils'
 
 export default function DoctorLogin({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = use(params)
@@ -176,11 +177,11 @@ export default function DoctorLogin({ params }: { params: Promise<{ slug: string
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || (isRtl ? 'حدث خطأ أثناء طلب استعادة كلمة المرور.' : 'An error occurred while requesting password reset.'));
+        setError(serverMessage(data.error, isRtl) || (isRtl ? 'حدث خطأ أثناء طلب استعادة كلمة المرور.' : 'An error occurred while requesting password reset.'));
         return;
       }
       setResetOtpSent(true);
-      toast.success(data.message || (isRtl ? 'تم إرسال رمز التحقق (OTP) إلى بريدك الإلكتروني بنجاح.' : 'OTP verification code sent to your email successfully.'));
+      toast.success(serverMessage(data.message, isRtl) || (isRtl ? 'تم إرسال رمز التحقق (OTP) إلى بريدك الإلكتروني بنجاح.' : 'OTP verification code sent to your email successfully.'));
     } catch (err: any) {
       setError(err.message || (isRtl ? 'حدث خطأ أثناء طلب استعادة كلمة المرور.' : 'An error occurred while requesting password reset.'));
     } finally {
@@ -214,10 +215,10 @@ export default function DoctorLogin({ params }: { params: Promise<{ slug: string
       });
       const data = await res.json();
       if (!res.ok) {
-        setError(data.error || (isRtl ? 'رمز التحقق (OTP) غير صحيح أو منتهي الصلاحية.' : 'Invalid or expired OTP code.'));
+        setError(serverMessage(data.error, isRtl) || (isRtl ? 'رمز التحقق (OTP) غير صحيح أو منتهي الصلاحية.' : 'Invalid or expired OTP code.'));
         return;
       }
-      toast.success(data.message || (isRtl ? 'تم تغيير كلمة المرور بنجاح. يمكنك الآن تسجيل الدخول.' : 'Password reset successfully. You can now log in.'));
+      toast.success(serverMessage(data.message, isRtl) || (isRtl ? 'تم تغيير كلمة المرور بنجاح. يمكنك الآن تسجيل الدخول.' : 'Password reset successfully. You can now log in.'));
       setIsResetMode(false);
       setResetOtpSent(false);
       setPassword(newPassword);
@@ -276,7 +277,7 @@ export default function DoctorLogin({ params }: { params: Promise<{ slug: string
         return
       }
 
-      setError(data.error || (isRtl ? 'اسم المستخدم أو البريد الإلكتروني أو كلمة المرور غير صحيحة.' : 'Incorrect email or password.'))
+      setError(serverMessage(data.error, isRtl) || (isRtl ? 'اسم المستخدم أو البريد الإلكتروني أو كلمة المرور غير صحيحة.' : 'Incorrect email or password.'))
     } catch (err: any) {
       setError(err.message || (isRtl ? 'فشل الاتصال بالخادم.' : 'Connection to server failed.'))
     } finally {

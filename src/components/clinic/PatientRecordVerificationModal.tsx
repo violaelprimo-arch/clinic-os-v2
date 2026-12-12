@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { toast } from 'sonner'
 import { useLanguage } from '@/context/LanguageContext'
+import { serverMessage } from '@/lib/utils'
 
 interface PatientRecordVerificationProps {
   slug: string
@@ -68,7 +69,7 @@ export function PatientRecordVerificationModal({
 
       const data = await res.json()
       if (!res.ok || !data.success) {
-        setErrorMessage(data.error || (isRtl ? 'تعذر إرسال رمز التحقق، يرجى التأكد من رقم الهاتف' : 'Failed to send verification code'))
+        setErrorMessage(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر إرسال رمز التحقق، يرجى التأكد من رقم الهاتف' : 'Failed to send verification code'))
         setLoading(false)
         return
       }
@@ -113,7 +114,7 @@ export function PatientRecordVerificationModal({
 
       const data = await res.json()
       if (!res.ok || !data.success) {
-        setErrorMessage(data.error || (isRtl ? 'رمز التحقق غير صحيح، يرجى المحاولة مرة أخرى' : 'Invalid verification code'))
+        setErrorMessage(serverMessage(data.error, isRtl) || (isRtl ? 'رمز التحقق غير صحيح، يرجى المحاولة مرة أخرى' : 'Invalid verification code'))
         setLoading(false)
         return
       }

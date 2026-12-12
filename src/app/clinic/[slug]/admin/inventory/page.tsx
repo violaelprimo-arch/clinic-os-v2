@@ -36,6 +36,7 @@ import {
 } from '@/lib/clinic-erp'
 import { publishClinicQueueSignal } from '@/lib/queueSync'
 import { useLanguage } from '@/context/LanguageContext'
+import { serverMessage } from '@/lib/utils'
 
 export default function InventoryPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
@@ -275,7 +276,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || (isRtl ? 'تعذر حفظ فاتورة المشتريات' : 'Could not save the purchase invoice'))
+        toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر حفظ فاتورة المشتريات' : 'Could not save the purchase invoice'))
         return
       }
       toast.success(
@@ -322,7 +323,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || (isRtl ? 'تعذر حفظ الصنف' : 'Could not save the item'))
+        toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر حفظ الصنف' : 'Could not save the item'))
         return
       }
       toast.success(editingItem ? (isRtl ? 'تم تحديث الصنف بنجاح' : 'Item updated successfully') : (isRtl ? 'تمت إضافة الصنف للمخزون' : 'Item added to inventory'))
@@ -368,7 +369,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || (isRtl ? 'تعذر عكس الفاتورة' : 'Could not reverse the invoice'))
+        toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر عكس الفاتورة' : 'Could not reverse the invoice'))
         return
       }
       toast.success((isRtl ? 'تمت الحركة العكسية وإلغاء الأثر المالي بنجاح' : 'Reversal completed and financial impact cancelled'))
@@ -405,7 +406,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || (isRtl ? 'تعذر تسجيل دفعة المورد' : 'Could not record the supplier payment'))
+        toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر تسجيل دفعة المورد' : 'Could not record the supplier payment'))
         return
       }
       toast.success((isRtl ? 'تم تسجيل دفعة السداد للمورد وتحديث المصروفات بنجاح' : 'Supplier payment recorded and expenses updated'))

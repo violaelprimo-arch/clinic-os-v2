@@ -33,6 +33,7 @@ import {
   normalizeSearchText,
   redactPatientForStaff,
 } from '@/lib/clinic-erp'
+import { serverMessage } from '@/lib/utils'
 
 export default function PatientsPage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = use(params)
@@ -381,7 +382,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
           }),
         })
         const data = await res.json().catch(() => ({}))
-        if (!res.ok || !data.success) throw new Error(data.error || (isRtl ? 'تعذر إضافة المريض' : 'Unable to add the patient'))
+        if (!res.ok || !data.success) throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر إضافة المريض' : 'Unable to add the patient'))
       }
 
       // Add to local state immediately

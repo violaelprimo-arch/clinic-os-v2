@@ -40,6 +40,7 @@ import {
   WorkspaceClinicalTabs,
   type WorkspaceTabKey,
 } from '@/components/clinic/doctor/WorkspaceClinicalTabs'
+import { serverMessage } from '@/lib/utils'
 
 export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
   const { isRtl, dir, tDynamic } = useLanguage()
@@ -370,7 +371,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
     const daySched = scheduleObj?.[cairoNow.dayKey]
     const shifts = extractDayShifts(daySched)
     const isOpen = shifts.length > 0 && !isDayReceptionEnded(shifts, cairoNow.totalMinutes)
-    const dateLabel = new Intl.DateTimeFormat('ar-EG', {
+    const dateLabel = new Intl.DateTimeFormat(isRtl ? 'ar-EG' : 'en-US', {
       timeZone: 'Africa/Cairo',
       weekday: 'long',
       year: 'numeric',
@@ -421,7 +422,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
           if (data.error === 'ANOTHER_EXAM_IN_PROGRESS') {
             toast.warning((isRtl ? 'يوجد كشف آخر نشط حالياً — أنهِ الكشف الحالي أو أوقفه مؤقتاً أولاً' : 'Another consultation is active — finish or pause it first'))
           } else {
-            toast.error(data.error || (isRtl ? 'تعذر تنفيذ العملية على الطابور' : 'Unable to perform the queue action'))
+            toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر تنفيذ العملية على الطابور' : 'Unable to perform the queue action'))
           }
           return false
         }

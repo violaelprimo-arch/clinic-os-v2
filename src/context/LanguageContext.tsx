@@ -1838,3 +1838,8 @@ export function useLanguage() {
   }
   return context
 }
+
+/** Like useLanguage, but safe outside a LanguageProvider (returns null). */
+export function useOptionalLanguage() {
+  return useContext(LanguageContext) ?? null
+}

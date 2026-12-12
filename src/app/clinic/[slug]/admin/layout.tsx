@@ -28,6 +28,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { ClinicAccessProvider } from '@/context/ClinicAccessContext'
 import { ClinicProfileProvider } from '@/context/ClinicProfileContext'
 import { useClinicWhatsAppPolicy } from '@/lib/useClinicWhatsAppPolicy'
+import { serverMessage, doctorDisplayName } from '@/lib/utils'
 
 export default function AdminLayout({
   children,
@@ -178,7 +179,7 @@ export default function AdminLayout({
           return
         }
         if (!res.ok || !data.authenticated || !data.firebaseCustomToken) {
-          throw new Error(data.error || (isRtl ? 'تعذر استعادة جلسة Firebase' : 'Unable to restore your session'))
+          throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر استعادة جلسة Firebase' : 'Unable to restore your session'))
         }
         // Session now supplies a server-verified, explicitly whitelisted clinic
         // profile. Avoid repeating the same tenant lookup in another API call.
@@ -506,7 +507,7 @@ export default function AdminLayout({
               </Avatar>
               <div className="overflow-hidden flex-1 text-start">
                 <h3 className="font-bold text-xs text-foreground truncate">
-                  {clinic?.doctorName ? `${isRtl ? 'د.' : 'Dr.'} ${clinic.doctorName}` : (clinic?.clinicName || 'العيادة الطبية')}
+                  {clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : (clinic?.clinicName || 'العيادة الطبية')}
                 </h3>
                 <div className="flex items-center gap-1.5 mt-0.5">
                   <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
@@ -588,7 +589,7 @@ export default function AdminLayout({
         {/* Sidebar Footer */}
         <div className="p-3 border-t border-sidebar-border/80 dark:border-white/10 bg-sidebar/50 space-y-2">
           <div className="flex items-center justify-between px-2 py-1.5 rounded-xl bg-secondary/50 dark:bg-[#0E2342]/70 border border-sidebar-border/80 dark:border-white/10">
-            <span className="text-[10px] font-bold text-muted-foreground">{language === 'ar' ? 'المظهر واللغة:' : 'Theme & Lang:'}</span>
+            <span className="text-[10px] font-bold text-muted-foreground">{language === 'ar' ? 'المظهر واللغة:' : 'Theme & language:'}</span>
             <div className="flex items-center gap-1.5">
               <LanguageToggle variant="icon" />
               <ThemeToggle />
@@ -656,7 +657,7 @@ export default function AdminLayout({
                 </Avatar>
                 <div className="overflow-hidden flex-1 text-start">
                   <h3 className="font-bold text-xs text-foreground truncate">
-                    {clinic?.doctorName ? `${isRtl ? 'د.' : 'Dr.'} ${clinic.doctorName}` : (clinic?.clinicName || 'العيادة الطبية')}
+                    {clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : (clinic?.clinicName || 'العيادة الطبية')}
                   </h3>
                   <span className="text-[10px] text-muted-foreground font-medium block truncate">
                     {role === 'assistant' ? t('assistant', (isRtl ? 'مساعد العيادة' : 'Clinic assistant')) : t('certified_doctor', 'طبيب معتمد')}
@@ -821,7 +822,7 @@ export default function AdminLayout({
               </Avatar>
               <div className="hidden xl:block text-start">
                 <p className="text-xs font-bold text-foreground leading-tight">
-                  {clinic?.doctorName ? `${isRtl ? 'د.' : 'Dr.'} ${clinic.doctorName}` : 'الطبيب المسجل'}
+                  {clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : 'الطبيب المسجل'}
                 </p>
                 <p className="text-[10px] text-muted-foreground font-mono">/clinic/{slug}</p>
               </div>

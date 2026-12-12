@@ -31,6 +31,7 @@ import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { WhatsAppDeliveryBadge } from '@/components/clinic/WhatsAppDeliveryBadge'
 import { useLanguage } from '@/context/LanguageContext'
+import { serverMessage } from '@/lib/utils'
 
 interface ClinicPolicyRow {
   clinicId: string
@@ -146,7 +147,7 @@ export function OwnerWhatsAppGovernancePanel() {
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || (isRtl ? 'تعذر حفظ سياسة المنصة' : 'Could not save the platform policy'))
+        toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر حفظ سياسة المنصة' : 'Could not save the platform policy'))
         return
       }
       toast.success((isRtl ? 'تم تحديث السياسة الافتراضية للمنصة بنجاح' : 'Platform default policy updated'))
@@ -170,7 +171,7 @@ export function OwnerWhatsAppGovernancePanel() {
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || (isRtl ? 'تعذر حفظ صلاحيات العيادة' : 'Could not save clinic permissions'))
+        toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر حفظ صلاحيات العيادة' : 'Could not save clinic permissions'))
         return
       }
       toast.success((isRtl ? 'تم حفظ صلاحيات وميزات واتساب لهذه العيادة' : 'This clinic\'s WhatsApp permissions and features were saved'))

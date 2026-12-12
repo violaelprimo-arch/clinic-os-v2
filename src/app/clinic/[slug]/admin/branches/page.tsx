@@ -36,6 +36,7 @@ import {
 import { sanitizeAddress, isPlaceholderAddress, extractCoordsFromLink } from '@/lib/mapsHelper'
 import { useLanguage } from '@/context/LanguageContext'
 import { ClinicLoading } from '@/components/clinic/ClinicLoading'
+import { serverMessage } from '@/lib/utils'
 
 export default function BranchesPage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = use(params)
@@ -89,7 +90,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
       })
       const clinicData = await clinicRes.json().catch(() => ({}))
       if (!clinicRes.ok || !clinicData.clinic) {
-        throw new Error(clinicData.error || (isRtl ? 'تعذر تحميل بيانات العيادة' : 'Could not load clinic data'))
+        throw new Error(serverMessage(clinicData.error, isRtl) || (isRtl ? 'تعذر تحميل بيانات العيادة' : 'Could not load clinic data'))
       }
       setClinic(clinicData.clinic)
 
@@ -233,7 +234,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
       })
       const data = await response.json().catch(() => ({}))
       if (!response.ok || !data.success || !data.branch) {
-        throw new Error(data.error || (isRtl ? 'فشل في حفظ إعدادات تشغيل الفرع' : 'Failed to save branch operating settings'))
+        throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'فشل في حفظ إعدادات تشغيل الفرع' : 'Failed to save branch operating settings'))
       }
       setBranches((prev) => prev.map((b) => b.id === editingBranchId ? data.branch : b))
       await fetchClinicAndBranches()
@@ -262,7 +263,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.success || !data.branch || data.branch.isOpen !== !currentStatus) {
-        throw new Error(data.error || (isRtl ? 'تعذر تأكيد حفظ حالة الفرع' : 'Could not confirm the branch status was saved'))
+        throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر تأكيد حفظ حالة الفرع' : 'Could not confirm the branch status was saved'))
       }
       // The API returns the actual persisted document ID, which may differ
       // from a legacy virtual "main" branch ID.
@@ -288,7 +289,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
         body: JSON.stringify({ id: branchId, isMain: true }),
       })
       const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.success) throw new Error(data.error || (isRtl ? 'فشل تحديد الفرع الرئيسي' : 'Failed to set the main branch'))
+      if (!res.ok || !data.success) throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'فشل تحديد الفرع الرئيسي' : 'Failed to set the main branch'))
       await fetchClinicAndBranches()
       toast.success((isRtl ? 'تم تحديد الفرع الرئيسي للعيادة' : 'Main branch set'))
     } catch (error: any) {

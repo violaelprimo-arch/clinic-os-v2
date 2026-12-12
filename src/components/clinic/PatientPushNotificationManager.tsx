@@ -25,6 +25,7 @@ import {
   isIosDevice,
   isRunningStandalone,
 } from '@/lib/pwaService'
+import { serverMessage } from '@/lib/utils'
 
 interface PatientPushNotificationManagerProps {
   clinicId?: string
@@ -132,7 +133,7 @@ export function PatientPushNotificationManager({
         setIsSubscribed(false)
         toast.info((isRtl ? 'تم إلغاء تنبيهات هذا الحجز بنجاح.' : 'Alerts for this booking have been turned off.'))
       } else {
-        toast.error(res.error || (isRtl ? 'فشل إلغاء التنبيهات' : 'Failed to turn off alerts'))
+        toast.error(serverMessage(res.error, isRtl) || (isRtl ? 'فشل إلغاء التنبيهات' : 'Failed to turn off alerts'))
       }
     } catch {
       toast.error((isRtl ? 'حدث خطأ أثناء إلغاء التنبيهات' : 'Something went wrong while turning off alerts'))
@@ -151,9 +152,9 @@ export function PatientPushNotificationManager({
         clinicSlug, clinicId, role: 'patient',
       })
       if (res.success) {
-        toast.success(res.message || (isRtl ? 'قَبِلت خدمة Push الإشعار التجريبي. تحقق من وصوله لشريط إشعارات جهازك.' : 'The push service accepted the test notification. Check your device notification bar.'))
+        toast.success(serverMessage(res.message, isRtl) || (isRtl ? 'قَبِلت خدمة Push الإشعار التجريبي. تحقق من وصوله لشريط إشعارات جهازك.' : 'The push service accepted the test notification. Check your device notification bar.'))
       } else {
-        toast.error(res.error || (isRtl ? 'تعذر إرسال الإشعار التجريبي' : 'Unable to send the test notification'))
+        toast.error(serverMessage(res.error, isRtl) || (isRtl ? 'تعذر إرسال الإشعار التجريبي' : 'Unable to send the test notification'))
       }
     } catch (err: any) {
       toast.error(err?.message || (isRtl ? 'فشل الاتصال بخدمة الإشعارات' : 'Failed to reach the notification service'))

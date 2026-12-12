@@ -3,6 +3,7 @@
 import React from 'react'
 import { Clock, Hourglass, Stethoscope, AlertCircle, CheckCircle2 } from 'lucide-react'
 import { TimingMetrics } from '@/lib/analyticsService'
+import { useOptionalLanguage } from '@/context/LanguageContext'
 
 export interface ServiceTimingBreakdown {
   serviceName: string
@@ -24,6 +25,7 @@ export function WaitingDurationCard({
   isRtl = true,
   language = 'ar'
 }: WaitingDurationCardProps) {
+  const tDynamic = useOptionalLanguage()?.tDynamic ?? ((v?: string | null) => v || '')
   const {
     validWaitingCount,
     meanWaitingMinutes,
@@ -161,21 +163,21 @@ export function WaitingDurationCard({
             <table className="w-full text-xs text-start">
               <thead className="bg-secondary/70 text-muted-foreground font-bold">
                 <tr>
-                  <th className="py-2 px-3 text-start">الخدمة الطبية</th>
-                  <th className="py-2 px-3 text-center">متوسط الانتظار</th>
-                  <th className="py-2 px-3 text-center">متوسط مدة الكشف</th>
-                  <th className="py-2 px-3 text-center">عدد الكشوفات</th>
+                  <th className="py-2 px-3 text-start">{language === 'en' ? 'Service' : 'الخدمة الطبية'}</th>
+                  <th className="py-2 px-3 text-center">{language === 'en' ? 'Avg. wait' : 'متوسط الانتظار'}</th>
+                  <th className="py-2 px-3 text-center">{language === 'en' ? 'Avg. consultation' : 'متوسط مدة الكشف'}</th>
+                  <th className="py-2 px-3 text-center">{language === 'en' ? 'Visits' : 'عدد الكشوفات'}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
                 {serviceBreakdown.map((s, idx) => (
                   <tr key={idx} className="hover:bg-muted/30 font-medium">
-                    <td className="py-2 px-3 font-bold text-foreground">{s.serviceName}</td>
+                    <td className="py-2 px-3 font-bold text-foreground">{tDynamic(s.serviceName)}</td>
                     <td className="py-2 px-3 text-center font-mono text-cyan-600 dark:text-cyan-400">
-                      {s.meanWaitMins !== null ? `${s.meanWaitMins} د` : '—'}
+                      {s.meanWaitMins !== null ? `${s.meanWaitMins} ${language === 'en' ? 'min' : 'د'}` : '—'}
                     </td>
                     <td className="py-2 px-3 text-center font-mono text-primary">
-                      {s.meanConsultMins !== null ? `${s.meanConsultMins} د` : '—'}
+                      {s.meanConsultMins !== null ? `${s.meanConsultMins} ${language === 'en' ? 'min' : 'د'}` : '—'}
                     </td>
                     <td className="py-2 px-3 text-center font-mono text-muted-foreground">{s.visitsCount}</td>
                   </tr>

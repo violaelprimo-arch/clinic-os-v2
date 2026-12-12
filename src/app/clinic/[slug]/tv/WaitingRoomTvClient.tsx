@@ -31,6 +31,7 @@ import {
   subscribeClinicQueueSignal,
   type QueueWatermark,
 } from '@/lib/queueSync'
+import { doctorDisplayName } from '@/lib/utils'
 
 interface TvConfig {
   tickerText: string
@@ -353,7 +354,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
   useEffect(() => {
     const updateClock = () => {
       const now = new Date()
-      const timeStr = new Intl.DateTimeFormat('ar-EG', {
+      const timeStr = new Intl.DateTimeFormat(isRtl ? 'ar-EG' : 'en-US', {
         hour: '2-digit',
         minute: '2-digit',
         second: '2-digit',
@@ -361,7 +362,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
         timeZone: 'Africa/Cairo'
       }).format(now)
 
-      const dateText = new Intl.DateTimeFormat('ar-EG', {
+      const dateText = new Intl.DateTimeFormat(isRtl ? 'ar-EG' : 'en-US', {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
@@ -381,7 +382,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
     updateClock()
     const interval = setInterval(updateClock, 1000)
     return () => clearInterval(interval)
-  }, [])
+  }, [isRtl])
 
   // Web Audio API Synthesized Luxury Hospital & Airport Chimes
   const playChimeSound = (style: 'luxury' | 'classic' | 'none' = tvConfig.chimeSound || 'luxury') => {
@@ -1029,7 +1030,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
               </span>
             </div>
             <p className={`text-sm font-semibold mt-0.5 ${isDark ? 'text-slate-400' : 'text-slate-600'}`}>
-              {isRtl ? 'د.' : 'Dr.'} {clinic?.doctorName || (isRtl ? 'العيادة' : 'Clinic')} {clinic?.specialty ? `• ${clinic.specialty}` : ''}
+              {clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : (isRtl ? 'العيادة' : 'Clinic')} {clinic?.specialty ? `• ${clinic.specialty}` : ''}
             </p>
           </div>
         </div>
@@ -1240,7 +1241,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
             }`}>
               <div className="flex items-center gap-2 font-bold">
                 <Stethoscope className={`w-4 h-4 ${isDark ? 'text-cyan-400' : 'text-blue-600'}`} />
-                <span>{clinic?.doctorName ? `${clinic?.doctorTitle || (isRtl ? 'د.' : 'Dr.')} ${clinic.doctorName}` : (clinic?.clinicName || (isRtl ? 'طبيب العيادة' : 'Clinic doctor'))}</span>
+                <span>{clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl, isRtl ? clinic?.doctorTitle : null) : (clinic?.clinicName || (isRtl ? 'طبيب العيادة' : 'Clinic doctor'))}</span>
               </div>
               <div className="font-mono text-xs font-semibold">
                 {displayedPatient ? (isRtl ? 'جارٍ الكشف الآن • يرجى الانتظار' : 'Consultation in progress • Please wait') : (isRtl ? 'العيادة جاهزة لاستقبال المرضى' : 'The clinic is ready to receive patients')}

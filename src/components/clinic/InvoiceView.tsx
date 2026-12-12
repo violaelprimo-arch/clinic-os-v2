@@ -13,6 +13,7 @@ import { WhatsAppDeliveryBadge } from '@/components/clinic/WhatsAppDeliveryBadge
 import { useClinicWhatsAppPolicy } from '@/lib/useClinicWhatsAppPolicy'
 import { useLanguage } from '@/context/LanguageContext'
 import { toast } from 'sonner'
+import { doctorDisplayName } from '@/lib/utils'
 
 export interface InvoiceData {
   invoiceNumber: string
@@ -329,7 +330,7 @@ export function InvoiceView({
             </div>
             {invoice.doctorName && (
               <p className="text-xs font-bold text-[#087CF4] mt-1">
-                {isRtl ? 'د. ' : 'Dr. '}{invoice.doctorName}
+                {doctorDisplayName(invoice.doctorName, isRtl)}
               </p>
             )}
             {invoice.branchName && (

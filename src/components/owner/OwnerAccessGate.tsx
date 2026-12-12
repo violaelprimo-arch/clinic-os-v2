@@ -12,6 +12,7 @@ import { ShieldCheck, LoaderCircle, LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { PasswordInput } from '@/components/ui/password-input'
 import { useLanguage } from '@/context/LanguageContext'
+import { serverMessage } from '@/lib/utils'
 export function OwnerAccessGate({ children }: { children: ReactNode }) {
   const { isRtl } = useLanguage()
   const [state, setState] = useState<'loading' | 'login' | 'ready'>('loading')
@@ -37,7 +38,7 @@ export function OwnerAccessGate({ children }: { children: ReactNode }) {
         : (isRtl ? `استجابة غير متوقعة من الخادم (${response.status}).` : `Unexpected server response (${response.status}).`))
     }
     if (!response.ok)
-      throw Error((data.error || (isRtl ? 'تعذر تسجيل الدخول.' : 'Could not sign in.')) + (data.code ? ` [${data.code}]` : ''))
+      throw Error((serverMessage(data.error, isRtl) || (isRtl ? 'تعذر تسجيل الدخول.' : 'Could not sign in.')) + (data.code ? ` [${data.code}]` : ''))
     return data
   }
 

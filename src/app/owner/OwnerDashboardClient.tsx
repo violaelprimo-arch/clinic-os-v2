@@ -53,6 +53,8 @@ import OwnerBranchManager from '@/components/owner/OwnerBranchManager'
 import { BookingPageEditor } from '@/components/clinic/BookingPageEditor'
 import { type BookingPageConfig, DEFAULT_BOOKING_PAGE_CONFIG, normalizeBookingPageConfig } from '@/lib/booking-page-config'
 import { LiveViewportPreview } from '@/components/shared/LiveViewportPreview'
+import { serverMessage, doctorDisplayName } from '@/lib/utils'
+import { optimizeImageForUpload } from '@/lib/imageCompression'
 
 function formatTime12(timeStr?: string, isRtl: boolean = true): string {
   if (!timeStr) return ''
@@ -921,20 +923,26 @@ function OwnerDashboard() {
     )
   }
 
-  const handlePackageLogoUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      if (file.size > 2 * 1024 * 1024) {
-        toast.error((isRtl ? 'حجم لوجو الباقة كبير، يرجى اختيار صورة أقل من 2 ميجابايت' : 'The package logo is too large. Please choose an image under 2 MB'))
-        return
-      }
-      const reader = new FileReader()
-      reader.onload = () => {
-        setPkgLogoUrl(reader.result as string)
-        toast.success((isRtl ? 'تم تحميل لوجو الباقة بنجاح!' : 'Package logo uploaded!'))
-      }
-      reader.readAsDataURL(file)
+  const handlePackageLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.files?.[0]
+    if (!raw) return
+    let file = raw
+    try {
+      file = (await optimizeImageForUpload(raw, { maxDimension: 512, preserveTransparency: true })).file
+    } catch {
+      toast.error(isRtl ? 'تعذر قراءة الصورة' : 'Could not read the image')
+      return
     }
+    if (file.size > 2 * 1024 * 1024) {
+      toast.error((isRtl ? 'حجم لوجو الباقة كبير، يرجى اختيار صورة أقل من 2 ميجابايت' : 'The package logo is too large. Please choose an image under 2 MB'))
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      setPkgLogoUrl(reader.result as string)
+      toast.success((isRtl ? 'تم تحميل لوجو الباقة بنجاح!' : 'Package logo uploaded!'))
+    }
+    reader.readAsDataURL(file)
   }
 
   const handleAddFeatureItem = () => {
@@ -1242,7 +1250,7 @@ function OwnerDashboard() {
       })
       const result = await response.json().catch(() => ({}))
       if (!response.ok || result.success !== true) {
-        throw new Error(result.error || (isRtl ? 'فشل حفظ إعدادات المالك' : 'Failed to save owner settings'))
+        throw new Error(serverMessage(result.error, isRtl) || (isRtl ? 'فشل حفظ إعدادات المالك' : 'Failed to save owner settings'))
       }
       setSavedPlatformSecrets(previous => ({
         ai: previous.ai || !!globalApiKey.trim(),
@@ -2231,7 +2239,7 @@ function OwnerDashboard() {
                             <div className="space-y-0.5">
                               <h4 className="font-black text-sm text-foreground">{c.clinicName}</h4>
                               <p className="text-muted-foreground font-semibold text-[11px]">
-                                {c.doctorName ? `${isRtl ? 'د.' : 'Dr.'} ${String(c.doctorName).replace(/^(?:د\.|دكتور\s+)\s*/, '')}` : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')}
+                                {c.doctorName ? doctorDisplayName(c.doctorName, isRtl) : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')}
                               </p>
                               <div className="flex items-center gap-2 pt-1 font-mono text-[10px] text-muted-foreground/80">
                                 <span>{isRtl ? 'واتساب:' : 'WhatsApp:'} {c.clinicPhone || '—'}</span>
@@ -2770,7 +2778,7 @@ function OwnerDashboard() {
                               </div>
                               <div className="min-w-0">
                                 <h4 className="font-black text-sm text-[#182230] truncate">
-                                  {c.doctorName ? `${isRtl ? 'د.' : 'Dr.'} ${String(c.doctorName).replace(/^(?:د\.|دكتور\s+)\s*/, '')}` : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')}
+                                  {c.doctorName ? doctorDisplayName(c.doctorName, isRtl) : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')}
                                 </h4>
                                 <p className="text-[11px] text-slate-500 font-medium truncate">
                                   {c.specialty || (isRtl ? 'طبيب عام' : 'General practitioner')} {c.certificationTitle ? `• ${c.certificationTitle}` : ''}
@@ -2985,7 +2993,7 @@ function OwnerDashboard() {
                   <span>{isRtl ? 'مواعيد عمل:' : 'Working hours:'} {scheduleModalClinic?.clinicName}</span>
                 </DialogTitle>
                 <DialogDescription className="text-xs text-slate-400">
-                  {isRtl ? 'الطبيب:' : 'Doctor:'} {scheduleModalClinic?.doctorName ? `${isRtl ? 'د.' : 'Dr.'} ${scheduleModalClinic.doctorName}` : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')} {scheduleModalClinic?.specialty ? `(${scheduleModalClinic.specialty})` : ''}
+                  {isRtl ? 'الطبيب:' : 'Doctor:'} {scheduleModalClinic?.doctorName ? doctorDisplayName(scheduleModalClinic.doctorName, isRtl) : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')} {scheduleModalClinic?.specialty ? `(${scheduleModalClinic.specialty})` : ''}
                 </DialogDescription>
               </DialogHeader>
 
@@ -3059,7 +3067,7 @@ function OwnerDashboard() {
                           const paidDone = pd >= p
                           return (
                             <option key={c.id} value={c.id}>
-                              {c.clinicName} — {isRtl ? 'د.' : 'Dr.'} {c.doctorName || (isRtl ? 'طبيب' : 'Doctor')} ({paidDone ? (isRtl ? 'مسدد بالكامل ✅' : 'Paid in full ✅') : `${isRtl ? 'متبقي' : 'Remaining'} ${p - pd} ${currency} 🛑`})
+                              {c.clinicName} — {c.doctorName ? doctorDisplayName(c.doctorName, isRtl) : (isRtl ? 'طبيب' : 'Doctor')} ({paidDone ? (isRtl ? 'مسدد بالكامل ✅' : 'Paid in full ✅') : `${isRtl ? 'متبقي' : 'Remaining'} ${p - pd} ${currency} 🛑`})
                             </option>
                           )
                         })}
@@ -3074,7 +3082,7 @@ function OwnerDashboard() {
                             {paymentModalClinic.clinicName}
                           </h4>
                           <p className="text-xs text-slate-500">
-                            {paymentModalClinic.doctorName ? `${isRtl ? 'د.' : 'Dr.'} ${paymentModalClinic.doctorName}` : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')} {paymentModalClinic.specialty ? `• ${paymentModalClinic.specialty}` : ''}
+                            {paymentModalClinic.doctorName ? doctorDisplayName(paymentModalClinic.doctorName, isRtl) : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')} {paymentModalClinic.specialty ? `• ${paymentModalClinic.specialty}` : ''}
                           </p>
                         </div>
                         <Badge className="bg-amber-100 text-amber-900 border-amber-300 font-bold text-xs">
@@ -4338,7 +4346,7 @@ function OwnerDashboard() {
                     <option value="">{isRtl ? '-- اختر طلباً مسجلاً لتعبئة البيانات تلقائياً --' : '-- Choose a registered request to fill the data automatically --'}</option>
                     {allTrialRequests.filter(r => r.status !== 'clinic_created' && r.status !== 'rejected').map(r => (
                       <option key={r.id} value={r.id}>
-                        {r.requestNumber || r.id} — {isRtl ? 'د.' : 'Dr.'} {r.doctorName} ({r.clinicName} - {r.specialty || (isRtl ? 'تخصص عام' : 'General specialty')})
+                        {r.requestNumber || r.id} — {doctorDisplayName(r.doctorName, isRtl)} ({r.clinicName} - {r.specialty || (isRtl ? 'تخصص عام' : 'General specialty')})
                       </option>
                     ))}
                   </select>

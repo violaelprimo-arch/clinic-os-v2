@@ -18,6 +18,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
 import { useLanguage } from '@/context/LanguageContext'
+import { serverMessage } from '@/lib/utils'
 
 interface SyncLogItem {
   id?: string
@@ -87,14 +88,14 @@ export function MedicineSyncMonitorWidget() {
       const data = await res.json()
       if (res.ok && data.success && data.status === 'COMPLETED') {
         toast.success(
-          data.message || (isRtl ? 'تمت مزامنة الأسعار بنجاح!' : 'Price sync completed successfully!')
+          serverMessage(data.message, isRtl) || (isRtl ? 'تمت مزامنة الأسعار بنجاح!' : 'Price sync completed successfully!')
         )
         await fetchStatus()
       } else if (res.ok && data.success) {
-        toast.info(data.message || (isRtl ? 'تم حفظ دفعة ويُستكمل الباقي تلقائيًا' : 'A batch was saved; the rest will continue automatically'))
+        toast.info(serverMessage(data.message, isRtl) || (isRtl ? 'تم حفظ دفعة ويُستكمل الباقي تلقائيًا' : 'A batch was saved; the rest will continue automatically'))
         await fetchStatus()
       } else {
-        toast.error(data.message || data.error || (isRtl ? 'تعذر إتمام المزامنة' : 'Sync failed'))
+        toast.error(data.message || serverMessage(data.error, isRtl) || (isRtl ? 'تعذر إتمام المزامنة' : 'Sync failed'))
       }
     } catch (err: any) {
       toast.error(isRtl ? `خطأ أثناء المزامنة: ${err.message}` : `Sync error: ${err.message}`)

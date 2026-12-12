@@ -298,7 +298,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
     })
     const divisor = chartViewMode === 'weekly' ? 7 : Math.max(activeChartData.length, 1)
     const avg = Math.round(total / divisor)
-    const avgLabel = chartViewMode === 'weekly' ? 'متوسط يومي أسبوعي' : (isRtl ? `متوسط يومي (${divisor} يوم)` : `Daily average (${divisor} days)`)
+    const avgLabel = chartViewMode === 'weekly' ? (isRtl ? 'متوسط يومي أسبوعي' : 'Weekly daily average') : (isRtl ? `متوسط يومي (${divisor} يوم)` : `Daily average (${divisor} days)`)
     return { peakDay: (peak?.val || 0) > 0 ? peak : null, average: avg, total, avgLabel }
   }, [activeChartData, chartViewMode, isRtl])
 
@@ -856,7 +856,9 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
             </div>
           </div>
           {erpSummary.accountingProfitNote && (
-            <p className="text-[11px] text-muted-foreground">{erpSummary.accountingProfitNote}</p>
+            <p className="text-[11px] text-muted-foreground">{isRtl ? erpSummary.accountingProfitNote : (String(erpSummary.accountingProfitNote).startsWith('الربح التشغيلي')
+              ? 'Operating profit = recognized revenue − refunds − operating expenses − cost of supplies actually consumed.'
+              : 'Only net cash movement is available, because actual consumption cost for some lab orders or inventory items is incomplete.')}</p>
           )}
         </div>
       )}
@@ -953,7 +955,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
               {chartStats.peakDay && (
                 <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20 flex items-center gap-1 shadow-xs">
                   <ArrowUpRight className="w-3.5 h-3.5" />
-                  {language === 'en' ? 'Peak:' : 'أعلى يوم:'} {chartStats.peakDay.day} ({chartStats.peakDay.val.toLocaleString()} {t('currency_egp', 'ج.م')})
+                  {language === 'en' ? 'Peak:' : 'أعلى يوم:'} {language === 'en' ? ((chartStats.peakDay as any).enDay || chartStats.peakDay.day) : chartStats.peakDay.day} ({chartStats.peakDay.val.toLocaleString()} {t('currency_egp', 'ج.م')})
                 </span>
               )}
 

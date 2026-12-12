@@ -40,6 +40,8 @@ import {
   parsePhoneAndCountry
 } from '@/lib/countryPhoneHelper'
 import { sanitizeAddress, isPlaceholderAddress } from '@/lib/mapsHelper'
+import { serverMessage } from '@/lib/utils'
+import { optimizeImageForUpload } from '@/lib/imageCompression'
 
 export function BookingForm({
   clinic,
@@ -393,19 +395,26 @@ export function BookingForm({
   }, [selectedDate, selectedBranch, selectedService, clinic, isRtl])
 
   // Receipt image upload
-  const handleReceiptProofUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    if (file) {
-      if (file.size > 2 * 1024 * 1024) {
-        return toast.error(isRtl ? 'حجم الصورة كبير، الحد الأقصى المسموح به هو 2 ميجابايت' : 'Image is too large, maximum size is 2MB')
-      }
-      const reader = new FileReader()
-      reader.onload = () => {
-        setTransferProofUrl(reader.result as string)
-        toast.success(isRtl ? 'تم إرفاق إيصال التحويل بنجاح!' : 'Receipt attached successfully!')
-      }
-      reader.readAsDataURL(file)
+  const handleReceiptProofUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const raw = e.target.files?.[0]
+    if (!raw) return
+    // Receipts are compressed to WebP in the browser first, so phone photos of
+    // any size work and the stored copy stays small.
+    let file = raw
+    try {
+      file = (await optimizeImageForUpload(raw, { maxDimension: 1400, quality: 0.75 })).file
+    } catch {
+      return toast.error(isRtl ? 'تعذر قراءة الصورة، اختار صورة JPEG أو PNG' : 'Could not read the image. Please choose a JPEG or PNG photo.')
     }
+    if (file.size > 2 * 1024 * 1024) {
+      return toast.error(isRtl ? 'حجم الصورة كبير، الحد الأقصى المسموح به هو 2 ميجابايت' : 'Image is too large, maximum size is 2MB')
+    }
+    const reader = new FileReader()
+    reader.onload = () => {
+      setTransferProofUrl(reader.result as string)
+      toast.success(isRtl ? 'تم إرفاق إيصال التحويل بنجاح!' : 'Receipt attached successfully!')
+    }
+    reader.readAsDataURL(file)
   }
 
   // Step 1 Validation
@@ -491,7 +500,7 @@ export function BookingForm({
       })
       const bookingResult = await bookingResponse.json().catch(() => ({}))
       if (!bookingResponse.ok || !bookingResult.success) {
-        throw new Error(bookingResult.error || (isRtl ? 'تعذر تسجيل الحجز، حاول مرة أخرى.' : 'Could not register the booking. Please try again.'))
+        throw new Error(serverMessage(bookingResult.error, isRtl) || (isRtl ? 'تعذر تسجيل الحجز، حاول مرة أخرى.' : 'Could not register the booking. Please try again.'))
       }
       const newApptId = String(bookingResult.appointmentId || bookingResult.id)
       const allocatedQueueNumber = Number(bookingResult.queueNumber) || 1

@@ -1,7 +1,21 @@
 'use client'
 
 import React from 'react'
+import { useOptionalLanguage } from '@/context/LanguageContext'
 // Keep the frequently shown loader CSS-only so it does not load Framer Motion.
+
+// Loader labels are passed in Arabic across the app; translate them centrally
+// so every loading state follows the selected language.
+const LOADING_LABELS_EN: Record<string, string> = {
+  'جاري التحميل...': 'Loading...',
+  'جاري التحقق من صلاحية الوصول...': 'Checking access...',
+  'جاري تحميل الحسابات والمالية...': 'Loading accounts and billing...',
+  'جاري تحميل محرر الروشتة الطبية...': 'Loading prescription editor...',
+  'جاري تحميل ملف المريض...': 'Loading patient record...',
+  'جاري تحميل نتائج التحاليل...': 'Loading lab results...',
+  'جاري تحميل نظام التحليلات والإحصائيات...': 'Loading analytics...',
+  'جارٍ تجهيز لوحة الاستقبال...': 'Preparing reception desk...',
+}
 
 interface ClinicLoadingProps {
   label?: string
@@ -16,6 +30,8 @@ export function ClinicLoading({
   size = 'md',
   className = ''
 }: ClinicLoadingProps) {
+  const lang = useOptionalLanguage()
+  if (label && lang?.language === 'en') label = LOADING_LABELS_EN[label] ?? label
   const iconSizeClasses = {
     sm: 'w-10 h-10',
     md: 'w-16 h-16',

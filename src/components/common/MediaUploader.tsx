@@ -15,6 +15,8 @@ import {
 import { validateMediaFile, uploadMediaToStorage, deleteMediaFromStorage } from '@/lib/mediaUpload'
 import { imageLimitMB, isProfilePhotoFolder } from '@/lib/profilePhoto'
 import { ImageFramingEditor } from './ImageFramingEditor'
+import { optimizeImageForUpload, formatBytes, MAX_RAW_IMAGE_BYTES } from '@/lib/imageCompression'
+import { useOptionalLanguage } from '@/context/LanguageContext'
 import { toast } from 'sonner'
 
 export interface MediaUploaderProps {
@@ -45,29 +47,64 @@ export function MediaUploader({
   const [source, setSource] = useState<File | string | null>(null)
   const maxBytes = maxSizeMB * 1024 * 1024
 
+  const isRtl = useOptionalLanguage()?.isRtl ?? true
+  const L = (ar: string, en: string) => (isRtl ? ar : en)
+  // Logos need transparency; everything else can use lossy WebP.
+  const isLogo = /logo/i.test(folder)
+
   const handleProcessFile = async (file: File) => {
-    // 1. Validate
-    const validation = await validateMediaFile(file, maxBytes)
+    // 1. Validate format/content. Raw size can be large: the image is
+    // compressed to WebP before upload, and the final size is checked then.
+    let candidate = file
+    const validation = await validateMediaFile(file, MAX_RAW_IMAGE_BYTES)
     if (!validation.valid) {
-      toast.error(validation.error || 'ملف الصورة غير صالح')
-      if (fileInputRef.current) fileInputRef.current.value = ''
-      return
+      if (validation.heic) {
+        // Safari (and some Android browsers) can decode HEIC: convert it here.
+        try {
+          candidate = (await optimizeImageForUpload(file, { preserveTransparency: isLogo })).file
+        } catch {
+          toast.error(L(validation.error || '', validation.errorEn || 'Invalid image file'))
+          if (fileInputRef.current) fileInputRef.current.value = ''
+          return
+        }
+      } else {
+        toast.error(isRtl ? (validation.error || 'ملف الصورة غير صالح') : (validation.errorEn || 'Invalid image file'))
+        if (fileInputRef.current) fileInputRef.current.value = ''
+        return
+      }
     }
 
-    setSource(file)
+    setSource(candidate)
     if (fileInputRef.current) fileInputRef.current.value = ''
   }
 
   const upload = async (file: File) => {
     setIsUploading(true)
     try {
-      const downloadUrl = await uploadMediaToStorage(file, folder)
+      let ready = file
+      try {
+        ready = (await optimizeImageForUpload(file, { preserveTransparency: isLogo })).file
+      } catch {
+        // Keep the original if the browser cannot re-encode it.
+      }
+      if (ready.size > maxBytes) {
+        throw new Error(L(
+          `حجم الصورة بعد الضغط ${formatBytes(ready.size, true)}، والحد الأقصى ${maxSizeMB} ميجابايت`,
+          `The image is ${formatBytes(ready.size, false)} after compression; the limit is ${maxSizeMB} MB`
+        ))
+      }
+      const downloadUrl = await uploadMediaToStorage(ready, folder)
       onChange(downloadUrl)
       setSource(null)
-      toast.success('تم رفع الصورة بنجاح! 📸')
+      const saved = file.size - ready.size
+      toast.success(saved > 10 * 1024
+        ? L(`تم رفع الصورة (${formatBytes(file.size, true)} ← ${formatBytes(ready.size, true)})`,
+            `Image uploaded (${formatBytes(file.size, false)} → ${formatBytes(ready.size, false)})`)
+        : L('تم رفع الصورة بنجاح', 'Image uploaded'))
     } catch (err: any) {
       console.error('Media upload error:', err)
-      toast.error(err?.message || 'تعذر رفع الصورة، يرجى المحاولة ثانيةً')
+      const msg = typeof err?.message === 'string' ? err.message : ''
+      toast.error((msg && (isRtl || !/[\u0600-\u06FF]/.test(msg))) ? msg : L('تعذر رفع الصورة، يرجى المحاولة ثانيةً', 'Could not upload the image. Please try again.'))
     } finally {
       setIsUploading(false)
       if (fileInputRef.current) fileInputRef.current.value = ''
@@ -97,13 +134,13 @@ export function MediaUploader({
 
   const handleRemove = async (e: React.MouseEvent) => {
     e.stopPropagation()
-    if (!confirm('هل أنت متأكد من حذف هذه الصورة؟')) return
+    if (!confirm(L('هل أنت متأكد من حذف هذه الصورة؟', 'Remove this image?'))) return
     const prev = value
     onChange('')
     if (prev) {
       await deleteMediaFromStorage(prev)
     }
-    toast.success('تمت إزالة الصورة')
+    toast.success(L('تمت إزالة الصورة', 'Image removed'))
   }
 
   return (
@@ -118,7 +155,7 @@ export function MediaUploader({
       <input
         ref={fileInputRef}
         type="file"
-        accept="image/jpeg,image/png,image/webp"
+        accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
         className="hidden"
         onChange={handleFileChange}
       />
@@ -133,19 +170,19 @@ export function MediaUploader({
             <div className="relative w-24 h-20 rounded-xl overflow-hidden bg-slate-200 dark:bg-slate-800 shrink-0 border border-slate-200 dark:border-slate-700">
               <img
                 src={value}
-                alt="معاينة الصورة"
+                alt={L('معاينة الصورة', 'Image preview')}
                 className="w-full h-full object-contain"
                 referrerPolicy="no-referrer"
               />
             </div>
 
-            <div className="flex-1 min-w-0 space-y-1 text-right">
+            <div className="flex-1 min-w-0 space-y-1 text-start">
               <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate" dir="ltr">
                 {value.split('/').pop()?.slice(0, 35) || 'image'}
               </span>
               <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3" />
-                <span>تم حفظ الصورة على السيرفر</span>
+                <span>{L('تم حفظ الصورة على السيرفر', 'Saved to the server')}</span>
               </span>
               <div className="flex items-center gap-2 pt-1">
                 <button
@@ -155,10 +192,10 @@ export function MediaUploader({
                   className="text-xs font-bold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1 cursor-pointer"
                 >
                   <RotateCcw className="w-3 h-3" />
-                  <span>استبدال من جهازك</span>
+                  <span>{L('استبدال من جهازك', 'Replace from device')}</span>
                 </button>
                 <button type="button" className="text-xs font-bold text-sky-600 hover:underline" onClick={() => setSource(value)}>
-                  ضبط المقاس
+                  {L('ضبط المقاس', 'Adjust framing')}
                 </button>
                 <span className="text-slate-300 dark:text-slate-700">•</span>
                 <button
@@ -168,7 +205,7 @@ export function MediaUploader({
                   className="text-xs font-bold text-rose-500 hover:text-rose-600 flex items-center gap-1 cursor-pointer"
                 >
                   <Trash2 className="w-3 h-3" />
-                  <span>حذف</span>
+                  <span>{L('حذف', 'Remove')}</span>
                 </button>
               </div>
             </div>
@@ -177,7 +214,7 @@ export function MediaUploader({
           {isUploading && (
             <div className="absolute inset-0 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center gap-2 text-white text-xs font-bold rounded-2xl">
               <Loader2 className="w-4 h-4 animate-spin text-sky-400" />
-              <span>جاري استبدال ورفع الصورة...</span>
+              <span>{L('جاري ضغط ورفع الصورة...', 'Compressing and uploading...')}</span>
             </div>
           )}
         </div>
@@ -197,7 +234,7 @@ export function MediaUploader({
           {isUploading ? (
             <div className="flex flex-col items-center gap-2 text-sky-600 dark:text-sky-400">
               <Loader2 className="w-7 h-7 animate-spin" />
-              <span className="text-xs font-bold">جاري رفع وحفظ الصورة...</span>
+              <span className="text-xs font-bold">{L('جاري ضغط ورفع الصورة...', 'Compressing and uploading...')}</span>
             </div>
           ) : (
             <div className="flex flex-col items-center gap-2">
@@ -206,10 +243,10 @@ export function MediaUploader({
               </div>
               <div>
                 <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                  اضغط لاختيار صورة من جهازك، أو اسحب الملف هنا
+                  {L('اضغط لاختيار صورة من جهازك، أو اسحب الملف هنا', 'Click to choose an image, or drag it here')}
                 </p>
                 <p className="text-[11px] text-slate-400 mt-0.5">
-                  الصيغ المدعومة: JPEG, PNG, WebP (الحد الأقصى {maxSizeMB} ميجابايت)
+                  {L('JPEG أو PNG أو WebP أو صور iPhone، وبتتحول تلقائيًا لـ WebP أخف', 'JPEG, PNG, WebP or iPhone photos, automatically converted to lighter WebP')}
                 </p>
               </div>
             </div>

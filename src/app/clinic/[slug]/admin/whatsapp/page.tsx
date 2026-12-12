@@ -46,6 +46,7 @@ import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { ClinicLoading } from '@/components/clinic/ClinicLoading'
 import { useLanguage } from '@/context/LanguageContext'
+import { serverMessage } from '@/lib/utils'
 
 type SettingsState = {
   sendBookingConfirmation: boolean
@@ -277,7 +278,7 @@ export default function ClinicWhatsAppSettingsPage({
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || (isRtl ? 'تعذر حفظ التغييرات' : 'Could not save changes'))
+        toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر حفظ التغييرات' : 'Could not save changes'))
         return
       }
       if (data.templates) {
@@ -340,11 +341,11 @@ export default function ClinicWhatsAppSettingsPage({
       }
       const data = await res.json().catch(() => ({}))
       if (data.connected) {
-        setQrConnectedMsg(data.message || (isRtl ? 'الجلسة متصلة بالفعل ولا تحتاج إلى مسح QR' : 'The session is already connected; no QR scan needed'))
+        setQrConnectedMsg(serverMessage(data.message, isRtl) || (isRtl ? 'الجلسة متصلة بالفعل ولا تحتاج إلى مسح QR' : 'The session is already connected; no QR scan needed'))
         setSessionStatus('connected')
         toast.success((isRtl ? 'الجلسة متصلة بالفعل' : 'The session is already connected'))
       } else {
-        toast.error(data.error || (isRtl ? 'تعذر عرض رمز QR حاليًا' : 'The QR code cannot be shown right now'))
+        toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر عرض رمز QR حاليًا' : 'The QR code cannot be shown right now'))
       }
     } catch {
       toast.error((isRtl ? 'تعذر جلب رمز QR' : 'Could not fetch the QR code'))
@@ -792,14 +793,16 @@ export default function ClinicWhatsAppSettingsPage({
                     )}
                   </div>
                   <div className="flex items-center justify-end gap-1 mt-1.5 text-[10px] text-[#667781] dark:text-[#8696A0]">
-                    <span>07:32 م</span>
+                    <span>{isRtl ? '07:32 م' : '7:32 PM'}</span>
                     <CheckCheck className="w-3.5 h-3.5 text-[#53BDEB]" />
                   </div>
                 </div>
               </div>
 
               <div className="mt-4 pt-2 text-[10px] text-[#667781] dark:text-[#8696A0] text-center">
-                {isRtl ? 'بيانات المعاينة:' : 'Preview data:'} {sampleContext.patientName} • {sampleContext.branchName}
+                {isRtl
+                  ? <>بيانات المعاينة: {sampleContext.patientName} • {sampleContext.branchName}</>
+                  : <>Sample data: Ahmed Mahmoud • Nasr City branch. Patients receive this message in Arabic, exactly as shown.</>}
               </div>
             </div>
           </div>

@@ -14,7 +14,7 @@ export function LanguageToggle({ className = '', variant = 'pill' }: { className
 
   if (!mounted) {
     return (
-      <div className={`h-9 w-16 rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 animate-pulse ${className}`} />
+      <div className={`h-9 ${variant === 'icon' ? 'w-9' : 'w-16'} rounded-xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700/60 animate-pulse ${className}`} />
     )
   }
 
@@ -27,9 +27,9 @@ export function LanguageToggle({ className = '', variant = 'pill' }: { className
         onClick={toggleLanguage}
         className={`relative inline-flex items-center justify-center w-9 h-9 rounded-xl transition-all duration-200 cursor-pointer border bg-card border-border text-foreground hover:border-primary/50 hover:text-primary shadow-xs select-none ${className}`}
         title={isAr ? 'Switch to English' : 'التحويل للغة العربية'}
-        aria-label="Toggle Language"
+        aria-label={isAr ? 'التحويل للإنجليزية' : 'Switch to Arabic'}
       >
-        <span className="text-[11px] font-black uppercase font-mono">{isAr ? 'EN' : 'ع'}</span>
+        <span className="text-[11px] font-black uppercase font-mono">{isAr ? 'EN' : 'AR'}</span>
       </button>
     )
   }
@@ -40,7 +40,7 @@ export function LanguageToggle({ className = '', variant = 'pill' }: { className
       onClick={toggleLanguage}
       className={`inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border text-xs font-bold transition-all duration-200 cursor-pointer shadow-xs bg-card border-border text-foreground hover:border-primary/50 hover:text-primary select-none ${className}`}
       title={isAr ? 'Switch to English' : 'التحويل للغة العربية'}
-      aria-label="Toggle Language"
+      aria-label={isAr ? 'التحويل للإنجليزية' : 'Switch to Arabic'}
     >
       <Languages className="w-3.5 h-3.5 text-primary" />
       <span className="font-bold">{isAr ? 'English' : 'عربي'}</span>

@@ -2,6 +2,7 @@
 
 import React from 'react'
 import { Stethoscope, DollarSign, Users, Award, Tag } from 'lucide-react'
+import { useOptionalLanguage } from '@/context/LanguageContext'
 
 export interface ServicePerformanceItem {
   id: string
@@ -26,6 +27,7 @@ export function ServicesPerformanceCard({
   isRtl = true,
   language = 'ar'
 }: ServicesPerformanceCardProps) {
+  const tDynamic = useOptionalLanguage()?.tDynamic ?? ((v?: string | null) => v || '')
   const sorted = [...services].sort((a, b) => b.totalRevenue - a.totalRevenue)
 
   return (
@@ -71,7 +73,7 @@ export function ServicesPerformanceCard({
                     <span className="w-6 h-6 rounded-lg bg-secondary text-muted-foreground text-[10px] font-black font-mono flex items-center justify-center shrink-0">
                       {idx + 1}
                     </span>
-                    <span className="truncate">{s.name}</span>
+                    <span className="truncate">{tDynamic(s.name)}</span>
                     {s.isArchived && (
                       <span className="text-[9px] px-1.5 py-0.2 rounded bg-muted text-muted-foreground font-bold shrink-0">
                         {language === 'en' ? 'Archived' : 'مؤرشفة'}

@@ -6,6 +6,10 @@ export const MAX_IMAGE_BYTES = 2 * 1024 * 1024 // 2MB strict limit (2,097,152 by
 export interface MediaValidationResult {
   valid: boolean
   error?: string
+  /** English version of `error` for the LTR interface. */
+  errorEn?: string
+  /** True when the file is HEIC/HEIF, which some browsers can still decode and convert. */
+  heic?: boolean
   format?: 'jpeg' | 'png' | 'webp'
 }
 
@@ -22,7 +26,8 @@ export async function validateMediaFile(
   if (file.size > maxSizeBytes) {
     return {
       valid: false,
-      error: `حجم الصورة يجب ألا يتجاوز ${maxMB} ميجابايت`
+      error: `حجم الصورة يجب ألا يتجاوز ${maxMB} ميجابايت`,
+      errorEn: `The image must not exceed ${maxMB} MB`
     }
   }
 
@@ -38,7 +43,9 @@ export async function validateMediaFile(
   ) {
     return {
       valid: false,
-      error: 'صيغة HEIC (صور iPhone) غير مدعومة مباشرة، يرجى اختيار صورة بصيغة JPEG أو PNG أو WebP'
+      error: 'صيغة HEIC (صور iPhone) غير مدعومة مباشرة، يرجى اختيار صورة بصيغة JPEG أو PNG أو WebP',
+      errorEn: 'HEIC photos (iPhone) are not supported in this browser. Please choose a JPEG, PNG or WebP image.',
+      heic: true
     }
   }
 
@@ -46,7 +53,8 @@ export async function validateMediaFile(
   if (mimeType && !allowedMimes.includes(mimeType)) {
     return {
       valid: false,
-      error: 'صيغة الصورة غير مدعومة، يرجى اختيار ملف JPEG أو PNG أو WebP'
+      error: 'صيغة الصورة غير مدعومة، يرجى اختيار ملف JPEG أو PNG أو WebP',
+      errorEn: 'Unsupported image format. Please choose a JPEG, PNG or WebP file.'
     }
   }
 
@@ -64,7 +72,9 @@ export async function validateMediaFile(
     ) {
       return {
         valid: false,
-        error: 'صيغة HEIC (صور iPhone) غير مدعومة مباشرة، يرجى اختيار صورة بصيغة JPEG أو PNG أو WebP'
+        error: 'صيغة HEIC (صور iPhone) غير مدعومة مباشرة، يرجى اختيار صورة بصيغة JPEG أو PNG أو WebP',
+      errorEn: 'HEIC photos (iPhone) are not supported in this browser. Please choose a JPEG, PNG or WebP image.',
+      heic: true
       }
     }
 
@@ -105,12 +115,14 @@ export async function validateMediaFile(
 
     return {
       valid: false,
-      error: 'محتوى الملف غير صالح أو تالف ولا يتطابق مع نوع صورة معتمد (JPEG, PNG, WebP)'
+      error: 'محتوى الملف غير صالح أو تالف ولا يتطابق مع نوع صورة معتمد (JPEG, PNG, WebP)',
+      errorEn: 'The file is invalid or damaged and is not a supported image (JPEG, PNG, WebP).'
     }
   } catch {
     return {
       valid: false,
-      error: 'تعذر فحص محتوى ملف الصورة'
+      error: 'تعذر فحص محتوى ملف الصورة',
+      errorEn: 'Could not read the image file.'
     }
   }
 }

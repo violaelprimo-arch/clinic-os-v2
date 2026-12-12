@@ -21,6 +21,7 @@ import {
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useLanguage } from '@/context/LanguageContext'
+import { doctorDisplayName } from '@/lib/utils'
 
 interface VisitDetailsModalProps {
   visit: any | null
@@ -110,7 +111,7 @@ export function VisitDetailsModal({
           <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-100 dark:border-slate-700/60">
             <span className="text-[10px] text-slate-400 block font-bold">{isRtl ? 'الطبيب المعالج' : 'Treating doctor'}</span>
             <strong className="text-xs text-slate-800 dark:text-slate-100 block mt-1 truncate">
-              {visit.doctorName ? (isRtl ? `د. ${visit.doctorName}` : `Dr. ${visit.doctorName}`) : clinic?.doctorName ? (isRtl ? `د. ${clinic.doctorName}` : `Dr. ${clinic.doctorName}`) : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')}
+              {visit.doctorName ? doctorDisplayName(visit.doctorName, isRtl) : clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')}
             </strong>
           </div>
 

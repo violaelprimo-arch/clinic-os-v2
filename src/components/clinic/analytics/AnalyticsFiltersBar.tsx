@@ -8,6 +8,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { DateRange, PeriodComparison } from '@/lib/analyticsService'
+import { useOptionalLanguage } from '@/context/LanguageContext'
 
 export interface AnalyticsFiltersBarProps {
   datePreset: 'today' | 'week' | 'month' | 'year' | 'custom'
@@ -54,6 +55,7 @@ export function AnalyticsFiltersBar({
   isRtl = true,
   language = 'ar'
 }: AnalyticsFiltersBarProps) {
+  const tDynamic = useOptionalLanguage()?.tDynamic ?? ((v?: string | null) => v || '')
   const presets = [
     { id: 'today', labelAr: 'اليوم', labelEn: 'Today' },
     { id: 'week', labelAr: 'آخر 7 أيام', labelEn: 'Last 7 Days' },
@@ -196,7 +198,7 @@ export function AnalyticsFiltersBar({
               <option value="all">{language === 'en' ? 'All Permitted Branches' : 'جميع الفروع المصرح بها'}</option>
               {branches.map((b) => (
                 <option key={b.id} value={b.id}>
-                  {b.name} {b.isMain ? (language === 'en' ? '(Main)' : '(الرئيسي)') : ''}
+                  {tDynamic(b.name)} {b.isMain ? (language === 'en' ? '(Main)' : '(الرئيسي)') : ''}
                 </option>
               ))}
             </select>
@@ -216,7 +218,7 @@ export function AnalyticsFiltersBar({
             <option value="all">{language === 'en' ? 'All Services' : 'جميع الخدمات'}</option>
             {services.map((s) => (
               <option key={s.id || s.name} value={s.id || s.name}>
-                {s.name} ({s.price} {isRtl ? 'ج.م' : 'EGP'})
+                {tDynamic(s.name)} ({s.price} {isRtl ? 'ج.م' : 'EGP'})
               </option>
             ))}
           </select>

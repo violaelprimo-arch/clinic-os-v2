@@ -43,6 +43,7 @@ import { formatWeeklyScheduleSummary, syncClinicScheduleToMainBranch } from '@/l
 import { getClinicWebsiteUrl } from '@/lib/clinicUrls'
 import { MediaUploader } from '@/components/common/MediaUploader'
 import { LiveViewportPreview } from '@/components/shared/LiveViewportPreview'
+import { serverMessage } from '@/lib/utils'
 
 export const COLOR_PRESETS = [
   { label: 'أزرق ملكي طبي', labelEn: 'Royal Medical Blue', primary: '#087CF4', secondary: '#0284C7' },
@@ -192,7 +193,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           cache: 'no-store', credentials: 'same-origin',
         })
         const result = await res.json().catch(() => ({}))
-        if (!res.ok || !result.clinic) throw new Error(result.error || (isRtl ? 'تعذر تحميل إعدادات العيادة' : 'Unable to load clinic settings'))
+        if (!res.ok || !result.clinic) throw new Error(serverMessage(result.error, isRtl) || (isRtl ? 'تعذر تحميل إعدادات العيادة' : 'Unable to load clinic settings'))
         {
           const data = result.clinic
           setClinicId(data.id)
@@ -421,7 +422,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}))
-        throw new Error(errorData.error || (isRtl ? 'فشل حفظ الإعدادات' : 'Failed to save settings'))
+        throw new Error(serverMessage(errorData.error, isRtl) || (isRtl ? 'فشل حفظ الإعدادات' : 'Failed to save settings'))
       }
       const saved = await res.json()
       if (saved.requiresSessionRefresh) {
@@ -836,7 +837,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                     })
                     const data = await res.json()
                     if (!res.ok) {
-                      throw new Error(data.error || (isRtl ? 'فشل في تغيير كلمة المرور' : 'Failed to change the password'))
+                      throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'فشل في تغيير كلمة المرور' : 'Failed to change the password'))
                     }
                     toast.success((isRtl ? 'تم تحديث كلمة المرور بنجاح!' : 'Password updated!'))
                     setCurrentDoctorPassword('')
@@ -902,7 +903,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                       })
                     })
                     const data = await res.json().catch(() => ({}))
-                    if (!res.ok) throw new Error(data.error || (isRtl ? 'فشل تحديث البريد' : 'Failed to update the email'))
+                    if (!res.ok) throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'فشل تحديث البريد' : 'Failed to update the email'))
                     toast.success((isRtl ? 'تم تحديث البريد الإلكتروني بنجاح' : 'Email updated'))
                     setClinic((prev: any) => ({ ...prev, doctorEmail: data.email }))
                     setNewDoctorEmail('')

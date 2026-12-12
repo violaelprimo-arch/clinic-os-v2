@@ -58,6 +58,7 @@ export function FinancialAnalysisCard({
       titleEn: 'Confirmed Collections',
       amount: confirmedCollections,
       subtextAr: 'إجمالي المقبوضات النقدية والإلكترونية المؤكدة',
+      subtextEn: 'Confirmed cash and electronic collections',
       colorClass: 'text-emerald-600 dark:text-emerald-400',
       bgClass: 'bg-emerald-500/10'
     },
@@ -66,6 +67,7 @@ export function FinancialAnalysisCard({
       titleEn: 'Receivables / Due',
       amount: uncollectedDue,
       subtextAr: 'كشوفات غير مسددة أو بانتظار التحصيل',
+      subtextEn: 'Unpaid visits or pending collection',
       colorClass: 'text-amber-600 dark:text-amber-400',
       bgClass: 'bg-amber-500/10'
     },
@@ -74,6 +76,7 @@ export function FinancialAnalysisCard({
       titleEn: 'Refunds Processed',
       amount: refunds,
       subtextAr: 'عمليات مسترجعة للمرضى',
+      subtextEn: 'Amounts refunded to patients',
       colorClass: 'text-rose-600 dark:text-rose-400',
       bgClass: 'bg-rose-500/10'
     },
@@ -82,6 +85,7 @@ export function FinancialAnalysisCard({
       titleEn: 'Net Collections',
       amount: netCollections,
       subtextAr: 'التحصيل المؤكد بعد خصم المرتجعات',
+      subtextEn: 'Confirmed collections after refunds',
       colorClass: 'text-primary',
       bgClass: 'bg-primary/10',
       isHero: true
@@ -91,6 +95,7 @@ export function FinancialAnalysisCard({
       titleEn: 'Recorded Expenses',
       amount: recordedExpenses,
       subtextAr: 'إيجار، رواتب، مستلزمات وصيانة مسجلة',
+      subtextEn: 'Recorded rent, salaries, supplies and maintenance',
       colorClass: 'text-slate-600 dark:text-slate-300',
       bgClass: 'bg-slate-500/10'
     },
@@ -99,6 +104,7 @@ export function FinancialAnalysisCard({
       titleEn: 'Operating Surplus',
       amount: operatingSurplus,
       subtextAr: 'الصافي بعد طرح المصروفات المسجلة',
+      subtextEn: 'Net after recorded expenses',
       colorClass: operatingSurplus >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400',
       bgClass: operatingSurplus >= 0 ? 'bg-emerald-500/15' : 'bg-rose-500/15',
       isHero: true
@@ -150,7 +156,7 @@ export function FinancialAnalysisCard({
             </div>
 
             <p className="text-[10px] text-muted-foreground mt-1 line-clamp-1 font-medium">
-              {it.subtextAr}
+              {language === 'en' ? (it as any).subtextEn || it.subtextAr : it.subtextAr}
             </p>
           </div>
         ))}

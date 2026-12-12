@@ -18,6 +18,8 @@ import { canonicalDrugIdentifier, matchesDrugSearch, normalizeDrugKey } from '@/
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { useLanguage } from '@/context/LanguageContext'
+import { serverMessage } from '@/lib/utils'
+import { drugCompanyLabel, drugFormLabel } from '@/lib/drugCompanyNames'
 
 export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = use(params)
@@ -64,7 +66,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
           cache: 'no-store', credentials: 'same-origin'
         })
         const payload = await res.json().catch(() => ({}))
-        if (!res.ok || !payload.clinic) throw new Error(payload.error || (isRtl ? 'تعذر تحميل أدوية العيادة' : 'Could not load clinic medicines'))
+        if (!res.ok || !payload.clinic) throw new Error(serverMessage(payload.error, isRtl) || (isRtl ? 'تعذر تحميل أدوية العيادة' : 'Could not load clinic medicines'))
         const data = payload.clinic
         {
           setClinicId(data.id)
@@ -132,10 +134,10 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
           })
         }
         await refreshDrugs()
-        if (data.status === 'COMPLETED') toast.success(data.message || (isRtl ? 'تمت مزامنة الأسعار بنجاح!' : 'Prices synced successfully!'))
-        else toast.info(data.message || (isRtl ? 'التحديث جارٍ ويُستكمل تلقائيًا' : 'Update in progress and will finish automatically'))
+        if (data.status === 'COMPLETED') toast.success(serverMessage(data.message, isRtl) || (isRtl ? 'تمت مزامنة الأسعار بنجاح!' : 'Prices synced successfully!'))
+        else toast.info(serverMessage(data.message, isRtl) || (isRtl ? 'التحديث جارٍ ويُستكمل تلقائيًا' : 'Update in progress and will finish automatically'))
       } else {
-        toast.error(data.message || data.error || (isRtl ? 'تعذر إكمال التحديث حالياً.' : 'Could not complete the update right now.'))
+        toast.error(data.message || serverMessage(data.error, isRtl) || (isRtl ? 'تعذر إكمال التحديث حالياً.' : 'Could not complete the update right now.'))
       }
     } catch (e: any) {
       toast.error((isRtl ? 'حدث خطأ أثناء فحص وتحديث الأسعار: ' : 'Error while checking and updating prices: ') + (e.message || ''))
@@ -298,7 +300,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
             </p>
             <span className="text-[11px] font-bold text-primary bg-primary/10 border border-primary/20 px-2.5 py-0.5 rounded-full flex items-center gap-1">
               <Sparkles className="w-3 h-3 text-cyan-500" />
-              {lastSyncDate ? `${t('last_updated_on', 'تم التحديث بتاريخ')}: ${lastSyncDate}` : 'لم يتم التحقق من آخر تحديث بعد'}
+              {lastSyncDate ? `${t('last_updated_on', 'تم التحديث بتاريخ')}: ${lastSyncDate}` : (isRtl ? 'لم يتم التحقق من آخر تحديث بعد' : 'Last update not checked yet')}
             </span>
             {syncStats && (
               <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
@@ -475,7 +477,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
           </div>
           <div>
             <div className="text-[11px] text-muted-foreground font-semibold">{t('bilingual_search', 'لغات البحث')}</div>
-            <div className="text-base font-black text-foreground">عربي / English</div>
+            <div className="text-base font-black text-foreground">{isRtl ? 'عربي / English' : 'Arabic / English'}</div>
           </div>
         </div>
       </div>
@@ -503,7 +505,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
             >
               <option value="ALL">{t('all_companies', 'كل الشركات')}</option>
               {companies.map(c => (
-                <option key={c} value={c}>{c}</option>
+                <option key={c} value={c}>{drugCompanyLabel(c, isRtl)}</option>
               ))}
             </select>
           </div>
@@ -517,7 +519,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
             >
               <option value="ALL">{t('all_forms', 'كل الأشكال')}</option>
               {forms.map(f => (
-                <option key={f} value={f}>{tDynamic(f)}</option>
+                <option key={f} value={f}>{drugFormLabel(f, isRtl)}</option>
               ))}
             </select>
           </div>
@@ -627,7 +629,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
 
                       {/* Company */}
                       <td className="py-3.5 px-4 text-xs font-semibold text-muted-foreground">
-                        {drug.company}
+                        {drugCompanyLabel(drug.company, isRtl)}
                       </td>
 
                       {/* Form */}
@@ -786,7 +788,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
                 </div>
 
                 <div className="flex items-center justify-between text-xs pt-1 border-t border-border">
-                  <span className="text-muted-foreground text-[11px]">{drug.company} • {tDynamic(drug.form)}</span>
+                  <span className="text-muted-foreground text-[11px]">{drugCompanyLabel(drug.company, isRtl)} • {drugFormLabel(drug.form, isRtl) || tDynamic(drug.form)}</span>
                   <div>
                     {drug.price && Number(drug.price) > 0 ? (
                       <span className="font-black text-emerald-600 dark:text-emerald-400">
@@ -869,7 +871,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">{t('manufacturer', 'الشركة المصنعة')}:</span>
-                  <span className="font-bold text-foreground">{selectedDrug.company}</span>
+                  <span className="font-bold text-foreground">{drugCompanyLabel(selectedDrug.company, isRtl)}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">{t('dosage_form', 'الشكل الدوائي')}:</span>

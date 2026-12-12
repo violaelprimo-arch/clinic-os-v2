@@ -14,6 +14,7 @@ import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { useLanguage } from '@/context/LanguageContext'
 import { formatCairo12Hour } from '@/lib/queue-calculator'
 import { PatientRecordVerificationModal } from '@/components/clinic/PatientRecordVerificationModal'
+import { serverMessage, doctorDisplayName } from '@/lib/utils'
 
 export default function PublicInvoicePage({
   params
@@ -55,7 +56,7 @@ export default function PublicInvoicePage({
           return
         }
         setIsUnauthorized(true)
-        setAuthErrorMessage(errData.error || (isRtl ? 'هذا السجل الطبي محمي. يرجى تسجيل الدخول أو استخدام رابط المشاركة المعتمد.' : 'This medical record is protected. Please log in or use an authorized share link.'))
+        setAuthErrorMessage(serverMessage(errData.error, isRtl) || (isRtl ? 'هذا السجل الطبي محمي. يرجى تسجيل الدخول أو استخدام رابط المشاركة المعتمد.' : 'This medical record is protected. Please log in or use an authorized share link.'))
         setLoading(false)
         return
       }
@@ -262,7 +263,7 @@ export default function PublicInvoicePage({
               {clinic?.clinicName || clinic?.name || 'العيادة الطبية'}
             </h1>
             <p className="text-[11px] text-muted-foreground">
-              {clinic?.doctorName ? `د. ${clinic.doctorName}` : 'منصة يلا كلينك للعيادات'}
+              {clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : (isRtl ? 'منصة يلا كلينك للعيادات' : 'Yalla Clinic platform')}
             </p>
           </div>
         </div>
