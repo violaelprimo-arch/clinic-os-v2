@@ -1430,6 +1430,8 @@ export interface PostVisitReviewParams {
   clinicId: string
   clinicSlug?: string
   appointmentIds: string[]
+  /** Already-loaded appointment records (skips Firestore reads for those ids). */
+  appointments?: Record<string, any>[]
   clinicDoc?: any
   store?: WhatsAppQueueStore
   now?: number
@@ -1449,7 +1451,10 @@ export async function schedulePostVisitReview(params: PostVisitReviewParams) {
   const ids = Array.from(new Set((params.appointmentIds || []).filter(Boolean)))
   if (!params.clinicId || ids.length === 0) return { scheduled: 0 }
   try {
-    const { clinicDoc, waConfig, policy } = await resolveClinicAndPolicy(params.clinicId, params.clinicDoc, undefined, store)
+    // Cheap opt-in check first: most clinics never turn this on, so skip the policy reads.
+    const waConfigOnly = await getClinicWhatsAppConfig(params.clinicId, store)
+    if (waConfigOnly?.settings?.sendReviewRequest !== true) return { scheduled: 0, skipped: 'FEATURE_DISABLED' }
+    const { clinicDoc, waConfig, policy } = await resolveClinicAndPolicy(params.clinicId, params.clinicDoc, waConfigOnly, store)
     if (!policy.features.post_visit_review?.autoSend) return { scheduled: 0, skipped: 'FEATURE_DISABLED' }
     const reviewUrl = String(waConfig?.settings?.googleReviewUrl || '').trim()
     if (!isSafeReviewUrl(reviewUrl)) return { scheduled: 0, skipped: 'NO_REVIEW_URL' }
@@ -1459,8 +1464,9 @@ export async function schedulePostVisitReview(params: PostVisitReviewParams) {
     const sendMs = nextFriendlyCairoSendTime(nowMs + (params.delayMs ?? 2 * 3_600_000))
     let scheduled = 0
 
+    const known = new Map((params.appointments || []).map((a) => [String(a?.id || ''), a]))
     for (const appointmentId of ids) {
-      const appt = await store.readDoc(`appointments/${appointmentId}`).catch(() => null)
+      const appt = known.get(appointmentId) || (await store.readDoc(`appointments/${appointmentId}`).catch(() => null))
       if (!appt || (appt.clinic_id || appt.clinicId) !== params.clinicId) continue
       if (appt.status !== 'completed') continue
       const phone = String(appt.phone || appt.patientPhone || '')

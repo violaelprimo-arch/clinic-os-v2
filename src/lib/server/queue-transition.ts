@@ -531,7 +531,14 @@ export async function executeQueueTransition(
     .filter(Boolean)
   if (completedIds.length > 0 && !customDeps.commitDocumentPatches) {
     deps.scheduleBackgroundTask(
-      () => schedulePostVisitReview({ clinicId: staff.clinicId, clinicSlug: slug, appointmentIds: completedIds }),
+      () =>
+        schedulePostVisitReview({
+          clinicId: staff.clinicId,
+          clinicSlug: slug,
+          appointmentIds: completedIds,
+          appointments: mergedRecords.filter((a) => completedIds.includes(String(a.id))),
+          clinicDoc: clinicDoc || undefined,
+        }),
       'whatsapp-post-visit-review',
       deps.waitUntil,
     )
