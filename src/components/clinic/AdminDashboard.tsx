@@ -13,7 +13,8 @@ import {
   UserX, SkipForward, FileSignature, Phone, Filter,
   Sparkles, AlertCircle, ChevronDown, ChevronUp, RefreshCw, ArrowUpDown, X, RotateCcw,
   Printer, Download, Tag, Check, Eye, Building2, Percent, FileSpreadsheet,
-  ExternalLink, Copy, Search, Tv, Ticket, UserPlus
+  ExternalLink, Copy, Search, Tv, Ticket, UserPlus,
+  GripVertical, ArrowUp, ArrowDown,
 } from 'lucide-react'
 import Link from 'next/link'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -521,6 +522,59 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
 
   const isCapacityFull = effectiveMaxDailyBookings > 0 && activeBookingsCount >= effectiveMaxDailyBookings
 
+  const [statusTabFilter, setStatusTabFilter] = useState<'all' | 'waiting' | 'completed' | 'skipped' | 'cancelled'>('all')
+
+  // ---- Drag-to-reorder for the waiting line ----
+  const reorderableWaiting = useMemo(
+    () => waitingPatients.filter((p: any) => !p.priorityNext),
+    [waitingPatients],
+  )
+  const canReorderQueue =
+    (statusTabFilter === 'all' || statusTabFilter === 'waiting') &&
+    !searchQuery.trim() &&
+    serviceFilter === 'ALL' &&
+    reorderableWaiting.length > 1
+  const [dragId, setDragId] = useState<string | null>(null)
+  const [dragOverId, setDragOverId] = useState<string | null>(null)
+  const [isReordering, setIsReordering] = useState(false)
+
+  const commitQueueOrder = async (orderedIds: string[]) => {
+    if (isReordering) return
+    const nowIso = new Date().toISOString()
+    // Optimistic: apply the manual order locally right away (ticket numbers never change)
+    orderedIds.forEach((id, i) => patchLocalAppointment(id, { queueRank: i, queueRankedAt: nowIso }, nowIso))
+    setIsReordering(true)
+    try {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(clinic.slug)}/appointments/reorder`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderedIds }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.success) throw new Error(data.error || 'REORDER_FAILED')
+      toast.success(isRtl ? 'اتغيّر ترتيب الدور' : 'Queue order updated')
+    } catch {
+      toast.error(isRtl ? 'تعذر تغيير الترتيب، رجّعنا الترتيب القديم' : 'Could not reorder; the previous order was restored')
+      await refreshDayQueueRef.current?.()
+    } finally {
+      setIsReordering(false)
+    }
+  }
+
+  const moveWaitingPatient = (id: string, target: string | number) => {
+    const ids = reorderableWaiting.map((p: any) => p.id as string)
+    const from = ids.indexOf(id)
+    if (from < 0) return
+    const to = typeof target === 'number' ? from + target : ids.indexOf(target)
+    if (to < 0 || to >= ids.length || to === from) return
+    const next = [...ids]
+    next.splice(from, 1)
+    next.splice(to, 0, id)
+    void commitQueueOrder(next)
+  }
+
   // Secondary numbers shown under each KPI card
   const kpiExtras = useMemo(() => {
     const nowMs = Date.now()
@@ -570,7 +624,6 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
   }, [bookings])
 
   // Table status filter tabs
-  const [statusTabFilter, setStatusTabFilter] = useState<'all' | 'waiting' | 'completed' | 'skipped' | 'cancelled'>('all')
 
   // Filtered queue for table
   const filteredBookings = useMemo(() => {
@@ -1353,7 +1406,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                 </div>
               ) : (
                 <div className="divide-y divide-border/70">
-                  <div className="hidden sm:grid grid-cols-[56px_minmax(0,1.6fr)_minmax(0,0.9fr)_72px_minmax(0,0.9fr)_auto] gap-3 bg-secondary/30 px-4 py-2.5 text-[11px] font-black text-muted-foreground">
+                  <div className="hidden sm:grid grid-cols-[72px_minmax(0,1.6fr)_minmax(0,0.9fr)_72px_minmax(0,0.9fr)_auto] gap-3 bg-secondary/30 px-4 py-2.5 text-[11px] font-black text-muted-foreground">
                     <span>{isRtl ? 'الدور' : 'No.'}</span>
                     <span>{isRtl ? 'المريض' : 'Patient'}</span>
                     <span>{isRtl ? 'الخدمة' : 'Service'}</span>
@@ -1364,6 +1417,8 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                   {filteredBookings.map((b) => {
                     const isCurrent = b.status === 'in_progress'
                     const isExpanded = expandedCardId === b.id
+                    const isDraggable = canReorderQueue && !isReordering && b.status === 'waiting' && !b.priorityNext
+                    const waitIndex = isDraggable ? reorderableWaiting.findIndex((p: any) => p.id === b.id) : -1
 
                     return (
                       <div
@@ -1620,8 +1675,41 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                         </div>
 
                         {/* ================= DESKTOP PATIENT ROW (Screen >= 640px) ================= */}
-                        <div className="hidden sm:grid grid-cols-[56px_minmax(0,1.6fr)_minmax(0,0.9fr)_72px_minmax(0,0.9fr)_auto] items-center gap-3 px-4 py-3">
-                          {/* Queue number */}
+                        <div
+                          draggable={isDraggable}
+                          onDragStart={(e) => {
+                            if (!isDraggable) return
+                            setDragId(b.id)
+                            e.dataTransfer.effectAllowed = 'move'
+                            e.dataTransfer.setData('text/plain', b.id)
+                          }}
+                          onDragOver={(e) => {
+                            if (!dragId || !isDraggable || dragId === b.id) return
+                            e.preventDefault()
+                            if (dragOverId !== b.id) setDragOverId(b.id)
+                          }}
+                          onDragLeave={() => { if (dragOverId === b.id) setDragOverId(null) }}
+                          onDrop={(e) => {
+                            e.preventDefault()
+                            const source = dragId
+                            setDragId(null)
+                            setDragOverId(null)
+                            if (source && source !== b.id && isDraggable) moveWaitingPatient(source, b.id)
+                          }}
+                          onDragEnd={() => { setDragId(null); setDragOverId(null) }}
+                          className={`hidden sm:grid grid-cols-[72px_minmax(0,1.6fr)_minmax(0,0.9fr)_72px_minmax(0,0.9fr)_auto] items-center gap-3 px-4 py-3 transition-[box-shadow,opacity] ${
+                            dragId === b.id ? 'opacity-40' : ''
+                          } ${dragOverId === b.id ? 'shadow-[inset_0_3px_0_0_#087CF4]' : ''}`}
+                        >
+                          {/* Queue number (+ drag handle) */}
+                          <div className="flex items-center gap-1">
+                          <span
+                            aria-hidden="true"
+                            title={isDraggable ? (isRtl ? 'اسحب لتغيير الترتيب' : 'Drag to reorder') : undefined}
+                            className={`flex h-8 w-4 items-center justify-center ${isDraggable ? 'cursor-grab text-muted-foreground/60 hover:text-foreground active:cursor-grabbing' : 'invisible'}`}
+                          >
+                            <GripVertical className="h-4 w-4" />
+                          </span>
                           <div
                             className={`flex h-11 w-11 items-center justify-center rounded-xl font-mono text-lg font-black ${
                               isCurrent
@@ -1634,6 +1722,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                             }`}
                           >
                             {b.queue_number || '--'}
+                          </div>
                           </div>
 
                           {/* Patient */}
@@ -1751,6 +1840,8 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                 { key: 'skip', label: isRtl ? 'تخطي' : 'Skip', icon: <SkipForward />, tone: 'warning', hidden: !isCurrent, disabled: isProcessing, onSelect: () => handleSkipPatient(b) },
                                 { key: 'finish', label: isRtl ? 'إنهاء الكشف' : 'Finish consultation', icon: <CheckCircle2 />, tone: 'success', hidden: !isCurrent, disabled: isProcessing, onSelect: () => handleCompleteExam(b.id, b.patientName) },
                                 { key: 'wa', label: t('send_whatsapp_alert', 'إرسال تنبيه عبر واتساب'), icon: <MessageCircle />, tone: 'success', hidden: !(showManualQueueWhatsApp && b.status === 'waiting' && b.phone), onSelect: () => handleManualWhatsApp(b) },
+                                { key: 'up', label: isRtl ? 'قدّمه دور' : 'Move up one', icon: <ArrowUp />, hidden: !isDraggable || waitIndex <= 0, onSelect: () => moveWaitingPatient(b.id, -1) },
+                                { key: 'down', label: isRtl ? 'أخّره دور' : 'Move down one', icon: <ArrowDown />, hidden: !isDraggable || waitIndex < 0 || waitIndex >= reorderableWaiting.length - 1, onSelect: () => moveWaitingPatient(b.id, 1) },
                                 { key: 'edit', label: t('edit_turn_tooltip', 'تعديل الدور وترتيب المريض'), icon: <ArrowUpDown />, hidden: b.status !== 'waiting', onSelect: () => handleOpenEditTurn(b) },
                                 { key: 'discount', label: t('apply_discount', 'تطبيق خصم أو تعديل السعر'), icon: <Percent />, onSelect: () => handleOpenDiscountModal(b) },
                                 { key: 'receipt', label: t('print_thermal_receipt', 'طباعة إيصال حراري (80mm)'), icon: <Printer />, onSelect: () => setSelectedReceiptAppt(b) },
