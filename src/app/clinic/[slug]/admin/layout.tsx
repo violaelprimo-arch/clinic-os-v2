@@ -7,9 +7,11 @@ import {
   FileText, Users, DollarSign, Calendar, Settings, Bot,
   LogOut, Receipt, Pill, Bell, Search, ExternalLink, Menu,
   X, CheckCircle, ChevronLeft, User, Building2, Sparkles, Clock, Crown, Tv, BarChart3, UserPlus,
-  Package, FlaskConical, Stethoscope
+  Package, FlaskConical, Stethoscope,
+  Plus,
 } from 'lucide-react'
 import { db, auth } from '@/lib/firebase'
+import { CommandPalette } from '@/components/clinic/CommandPalette'
 import { collection, query, where, onSnapshot, doc } from 'firebase/firestore'
 import { signOut, signInWithCustomToken } from 'firebase/auth'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
@@ -59,7 +61,6 @@ export default function AdminLayout({
   const { policy: waPolicy } = useClinicWhatsAppPolicy(slug, clinic)
   const [loading, setLoading] = useState(true)
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
-  const [searchQuery, setSearchQuery] = useState('')
   const [selectedBranchId, setSelectedBranchId] = useState<string>('all')
   const [showUpgradeModal, setShowUpgradeModal] = useState(false)
   const [packages, setPackages] = useState<any[]>([])
@@ -236,7 +237,7 @@ export default function AdminLayout({
 
   const localizedDate = useMemo(() => {
     try {
-      const locale = language === 'ar' ? 'ar-EG' : 'en-US'
+      const locale = language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-US'
       // Same clock as the reception desk (Africa/Cairo), so the header date
       // never differs from the queue date on devices set to another time zone.
       return new Intl.DateTimeFormat(locale, {
@@ -468,11 +469,7 @@ export default function AdminLayout({
     { id: 'more', name: t('actions', 'المزيد'), icon: Menu, isAction: true },
   ]
 
-  const handleGlobalSearch = (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!searchQuery.trim()) return
-    router.push(`/clinic/${slug}/admin/patients?search=${encodeURIComponent(searchQuery)}`)
-  }
+  const [paletteOpen, setPaletteOpen] = useState(false)
 
   if (authError) {
     return <div role="alert" className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center">
@@ -492,15 +489,15 @@ export default function AdminLayout({
       {/* =========================================================================
           1. DESKTOP SIDEBAR (Theme-Aware: Clean White in Light / Deep Navy in Dark)
          ========================================================================= */}
-      <aside className="w-68 bg-white/80 dark:bg-[#081226]/90 backdrop-blur-2xl text-sidebar-foreground hidden lg:flex flex-col border-e border-sidebar-border/80 dark:border-white/10 relative z-30 shrink-0 select-none shadow-xl print:hidden transition-colors duration-200">
+      <aside className="dark w-68 bg-gradient-to-b from-[#0B1E45] to-[#06132E] text-white hidden lg:flex flex-col border-e border-white/5 relative z-30 shrink-0 select-none shadow-xl print:hidden">
         {/* Brand Header */}
-        <div className="p-4 border-b border-sidebar-border/80 dark:border-white/10 bg-sidebar/50 backdrop-blur-sm">
-          <Link href={`/clinic/${slug}/admin`} className="flex items-center gap-3">
-            <ClinicLogo size="md" variant="auto" />
+        <div className="p-4 pb-2">
+          <Link href={`/clinic/${slug}/admin`} className="flex items-center gap-3 px-1 py-1">
+            <ClinicLogo size="md" variant="dark" />
           </Link>
 
           {/* Doctor Profile Mini Card */}
-          <div className="mt-3 p-3 rounded-2xl bg-secondary/50 dark:bg-[#0E2342]/70 border border-sidebar-border/80 dark:border-white/10 shadow-sm backdrop-blur-md transition-colors">
+          <div className="mt-4 p-3 rounded-2xl bg-white/[0.05] border border-white/10">
             <div className="flex items-center gap-3">
               <Avatar className="w-10 h-10 rounded-2xl border-2 border-primary/40 shadow-sm shrink-0">
                 <AvatarImage src={clinic?.heroImage} alt="Doctor" className="object-cover rounded-2xl" />
@@ -541,7 +538,7 @@ export default function AdminLayout({
         </div>
 
         {/* Navigation Links */}
-        <nav className="flex-1 overflow-y-auto p-3 space-y-1.5 py-3">
+        <nav className="flex-1 overflow-y-auto p-3 space-y-1 py-3">
           {filteredNav.map((item) => {
             const Icon = item.icon
             const isActive = item.href ? pathname === item.href : false
@@ -570,12 +567,12 @@ export default function AdminLayout({
                 <div
                   className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 cursor-pointer ${
                     isActive
-                      ? 'bg-[#0066FF] text-white font-bold shadow-[0_4px_20px_rgba(0,102,255,0.45)] border border-white/20 active:scale-95'
-                      : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70 dark:hover:bg-white/5 font-semibold active:scale-98'
-                  }`}
+                      ? 'relative bg-white/[0.09] text-white font-black before:absolute before:inset-y-2 before:start-0 before:w-1 before:rounded-full before:bg-[#02CFF3]'
+                      : 'text-white/60 hover:text-white hover:bg-white/[0.05] font-semibold'
+                  } motion-press`}
                 >
                   <div className="flex items-center gap-3">
-                    <Icon className={`w-4.5 h-4.5 ${isActive ? 'text-white' : 'text-primary/70 dark:text-muted-foreground'}`} />
+                    <Icon className={`w-4.5 h-4.5 ${isActive ? 'text-[#02CFF3]' : 'text-white/50'}`} />
                     <span className="text-xs tracking-wide">{item.name}</span>
                   </div>
                   {item.badge && !isActive && (
@@ -589,16 +586,32 @@ export default function AdminLayout({
           })}
         </nav>
 
+        <div className="px-3 pb-3">
+          <button
+            type="button"
+            onClick={() => setPaletteOpen(true)}
+            className="motion-press w-full rounded-2xl border border-[#02CFF3]/20 bg-[#02CFF3]/[0.06] p-3.5 text-start hover:bg-[#02CFF3]/10"
+          >
+            <span className="flex items-center justify-between text-xs font-black text-white">
+              {isRtl ? 'بحث سريع' : 'Quick search'}
+              <kbd className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white/80" dir="ltr">Ctrl K</kbd>
+            </span>
+            <span className="mt-1 block text-[11px] font-medium leading-relaxed text-white/55">
+              {isRtl ? 'دوّر على أي مريض أو افتح أي صفحة من الكيبورد' : 'Find any patient or open any screen from the keyboard'}
+            </span>
+          </button>
+        </div>
+
         {/* Sidebar Footer */}
-        <div className="p-3 border-t border-sidebar-border/80 dark:border-white/10 bg-sidebar/50 space-y-2">
-          <div className="flex items-center justify-between px-2 py-1.5 rounded-xl bg-secondary/50 dark:bg-[#0E2342]/70 border border-sidebar-border/80 dark:border-white/10">
+        <div className="p-3 border-t border-white/10 space-y-2">
+          <div className="flex items-center justify-between px-2 py-1.5 rounded-xl bg-white/[0.05] border border-white/10">
             <span className="text-[10px] font-bold text-muted-foreground">{language === 'ar' ? 'المظهر واللغة:' : 'Theme & language:'}</span>
             <div className="flex items-center gap-1.5">
               <LanguageToggle variant="icon" />
               <ThemeToggle />
             </div>
           </div>
-          <TechnicalSupportButton variant="block" className="bg-secondary/60 dark:bg-[#0E2342]/70 text-foreground border-sidebar-border/80 dark:border-white/10 hover:bg-secondary hover:text-foreground rounded-xl" />
+          <TechnicalSupportButton variant="block" className="bg-white/[0.05] text-white/85 border-white/10 hover:bg-white/10 hover:text-white rounded-xl" />
           {sessionVerified && role !== 'doctor' && <Link
             href={`/clinic/${slug}`}
             target="_blank"
@@ -617,11 +630,19 @@ export default function AdminLayout({
             <LogOut className="w-3.5 h-3.5" />
             {t('logout', 'تسجيل الخروج')}
           </button>
-          <div className="pt-1.5 text-center text-[10px] text-muted-foreground/80 font-medium border-t border-sidebar-border/80 dark:border-white/10">
+          <div className="pt-1.5 text-center text-[10px] text-white/35 font-medium border-t border-white/10">
             {t('copyright_notice', 'جميع الحقوق محفوظة YallaCodeX 2026')}
           </div>
         </div>
       </aside>
+
+      <CommandPalette
+        slug={slug}
+        isRtl={isRtl}
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        navItems={filteredNav.filter((item: any) => item.href) as any}
+      />
 
       {/* =========================================================================
           2. MOBILE DRAWER OVERLAY
@@ -746,7 +767,7 @@ export default function AdminLayout({
         <div className="fixed bottom-10 left-20 w-96 h-96 bg-sky-500/5 dark:bg-sky-500/10 rounded-full blur-[120px] pointer-events-none z-0 transform-gpu will-change-transform" />
 
         {/* Sticky Topbar */}
-        <header className="h-16 bg-card/80 backdrop-blur-md border-b border-border/80 px-4 md:px-8 flex items-center justify-between gap-4 z-20 shrink-0 print:hidden transition-colors duration-200">
+        <header className="h-[72px] bg-background/85 backdrop-blur-md border-b border-border/60 px-4 md:px-6 2xl:px-8 flex items-center justify-between gap-3 z-20 shrink-0 print:hidden">
           {/* Start side: Mobile Menu Button & Search */}
           <div className="flex items-center gap-3 flex-1 max-w-lg">
             <button
@@ -756,17 +777,25 @@ export default function AdminLayout({
               <Menu className="w-5 h-5" />
             </button>
 
-            {/* Quick Search */}
-            <form onSubmit={handleGlobalSearch} className="relative w-full max-w-md hidden sm:block">
-              <Search className={`w-4 h-4 absolute ${isRtl ? 'right-3' : 'left-3'} top-1/2 -translate-y-1/2 text-muted-foreground`} />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={t('search_patient_placeholder', 'ابحث عن مريض بالاسم أو رقم الهاتف...')}
-                className={`w-full h-10 ${isRtl ? 'pr-9 pl-4' : 'pl-9 pr-4'} rounded-xl bg-secondary/50 hover:bg-secondary/70 focus:bg-background border border-border/70 text-xs text-foreground placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all`}
-              />
-            </form>
+            {/* Quick Search (opens the Ctrl/Cmd + K palette) */}
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              className="motion-press relative hidden h-11 w-full min-w-[240px] max-w-md items-center gap-2.5 rounded-2xl border border-border/70 bg-card px-3.5 text-start text-sm text-muted-foreground shadow-2xs transition-colors hover:border-primary/40 sm:flex"
+              aria-label={isRtl ? 'بحث سريع' : 'Quick search'}
+            >
+              <Search className="h-4 w-4 shrink-0" />
+              <span className="flex-1 truncate">{isRtl ? 'ابحث باسم المريض أو التليفون أو الشاشة' : 'Search patients, phones or screens'}</span>
+              <kbd className="shrink-0 rounded-md border border-border bg-secondary/60 px-1.5 py-0.5 font-mono text-[10px] font-bold" dir="ltr">Ctrl K</kbd>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              className="sm:hidden p-2 rounded-xl border border-border text-foreground hover:bg-secondary"
+              aria-label={isRtl ? 'بحث سريع' : 'Quick search'}
+            >
+              <Search className="h-5 w-5" />
+            </button>
           </div>
 
           {/* End side: Date, Branch, Language, Theme, Notifications, Profile */}
@@ -783,7 +812,7 @@ export default function AdminLayout({
             )}
 
             {/* Realtime Date Badge */}
-            <div className="hidden xl:flex items-center gap-2 px-3 py-1.5 rounded-xl bg-background border border-border text-xs font-bold text-muted-foreground">
+            <div className="hidden 2xl:flex shrink-0 whitespace-nowrap items-center gap-2 h-11 px-4 rounded-2xl bg-card border border-border/70 text-sm font-black text-foreground shadow-2xs">
               <Calendar className="w-3.5 h-3.5 text-primary" />
               <span>{localizedDate}</span>
             </div>
@@ -798,11 +827,22 @@ export default function AdminLayout({
             {sessionVerified && role !== 'doctor' && <Link
               href={`/clinic/${slug}`}
               target="_blank"
-              className="hidden md:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-primary bg-secondary border border-primary/20 hover:bg-primary hover:text-white transition-all shadow-2xs"
+              className="hidden 2xl:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold text-primary bg-secondary border border-primary/20 hover:bg-primary hover:text-white transition-all shadow-2xs"
             >
               <ExternalLink className="w-3.5 h-3.5" />
               {t('booking_page', 'صفحة الحجز')}
             </Link>}
+
+            {/* Primary action: new walk-in booking */}
+            {filteredNav.some((item: any) => item.id === 'in-clinic-booking') && (
+              <Link
+                href={`/clinic/${slug}/admin/booking`}
+                className="motion-press hidden sm:inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-2xl bg-gradient-to-b from-[#1A8BFF] to-[#0A6FE6] px-4 text-sm font-black text-white shadow-lg shadow-primary/30 hover:brightness-110"
+              >
+                <Plus className="h-4 w-4" />
+                {isRtl ? 'حجز جديد' : 'New booking'}
+              </Link>
+            )}
 
             {/* Notification Center */}
             <NotificationCenter
@@ -823,7 +863,7 @@ export default function AdminLayout({
                   {clinic?.doctorName?.charAt(0) || 'ط'}
                 </AvatarFallback>
               </Avatar>
-              <div className="hidden xl:block text-start">
+              <div className="hidden 2xl:block text-start whitespace-nowrap">
                 <p className="text-xs font-bold text-foreground leading-tight">
                   {clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : 'الطبيب المسجل'}
                 </p>
