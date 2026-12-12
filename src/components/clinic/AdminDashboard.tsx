@@ -104,7 +104,9 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     }
     const html = generateExaminationTicketHtml(ticketData)
     printHtmlViaIframe(html, '80mm')
-    toast.success(`تم إرسال تيكت الدور (#${ticketData.queueNumber} - ${ticketData.patientName}) للطابعة الحرارية 🖨️`)
+    toast.success(isRtl
+      ? `تم إرسال تيكت الدور (#${ticketData.queueNumber} - ${ticketData.patientName}) للطابعة الحرارية 🖨️`
+      : `Queue ticket (#${ticketData.queueNumber} - ${ticketData.patientName}) sent to the thermal printer 🖨️`)
   }
 
   // Image Preview Modal for Receipt Proof
@@ -293,7 +295,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
         if (!active || (err instanceof Error && err.name === 'AbortError')) return
         console.warn('[clinic-dashboard] Queue refresh failed:',
           err instanceof Error ? err.message : 'UNKNOWN')
-        setQueueLoadError('تعذر تحميل حجوزات هذا اليوم من Firebase. نحتفظ بآخر بيانات سليمة إلى أن يعود الاتصال.')
+        setQueueLoadError((isRtl ? 'تعذر تحميل حجوزات هذا اليوم من Firebase. نحتفظ بآخر بيانات سليمة إلى أن يعود الاتصال.' : 'Unable to load today\'s bookings. The last valid data is kept until the connection is restored.'))
         setIsLoading(false)
       } finally {
         if (currentController === controller) currentController = null
@@ -332,7 +334,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
       onAuthRevoked: () => {
         if (!active) return
         wsConnected = false
-        setQueueLoadError('انتهت صلاحية جلسة العمل أو تم تغيير بيانات الدخول. يرجى تسجيل الدخول مجدداً.')
+        setQueueLoadError((isRtl ? 'انتهت صلاحية جلسة العمل أو تم تغيير بيانات الدخول. يرجى تسجيل الدخول مجدداً.' : 'Your session has expired or the login credentials changed. Please sign in again.'))
       },
     })
 
@@ -425,7 +427,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
         if (!cancelled) {
           console.warn('[clinic-dashboard] Registered branches unavailable:',
             error instanceof Error ? error.message : 'UNKNOWN')
-          setQueueLoadError('تعذر تحميل قائمة الفروع. لن نعرض فروعًا افتراضية غير مسجلة.')
+          setQueueLoadError((isRtl ? 'تعذر تحميل قائمة الفروع. لن نعرض فروعًا افتراضية غير مسجلة.' : 'Unable to load branches. Unregistered default branches will not be shown.'))
         }
       }
     }
@@ -623,12 +625,12 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
       )
       toast.success(
         dateChanged || timeChanged
-          ? `تم تعديل موعد ودور المريض ${editingPatient.patientName} بنجاح`
-          : `تم تعديل دور المريض ${editingPatient.patientName} بنجاح`,
+          ? (isRtl ? `تم تعديل موعد ودور المريض ${editingPatient.patientName} بنجاح` : `Appointment and queue updated for ${editingPatient.patientName}`)
+          : (isRtl ? `تم تعديل دور المريض ${editingPatient.patientName} بنجاح` : `Queue updated for ${editingPatient.patientName}`),
       )
       setEditingPatient(null)
     } catch (err) {
-      toast.error('حدث خطأ أثناء تعديل الموعد أو الدور.')
+      toast.error((isRtl ? 'حدث خطأ أثناء تعديل الموعد أو الدور.' : 'Something went wrong while updating the appointment or queue.'))
     } finally {
       setIsUpdatingQueue(false)
     }
@@ -665,11 +667,11 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
       if (typeof window !== 'undefined') {
         window.dispatchEvent(new CustomEvent('clinic_payment_confirmed', { detail: { appointmentId: patient.id } }))
       }
-      toast.success(`تم تأكيد استلام الدفع للمريض ${patient.patientName} بنجاح`)
+      toast.success(isRtl ? `تم تأكيد استلام الدفع للمريض ${patient.patientName} بنجاح` : `Payment confirmed for ${patient.patientName}`)
     } catch (err) {
       toast.error(err instanceof Error && err.message !== 'PAYMENT_CONFIRM_FAILED'
         ? err.message
-        : 'حدث خطأ أثناء تأكيد الدفع.')
+        : (isRtl ? 'حدث خطأ أثناء تأكيد الدفع.' : 'Something went wrong while confirming the payment.'))
     } finally {
       transitionLockRef.current = false
       setIsProcessing(false)
@@ -679,7 +681,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
   // Payment Rejection Handler
   const handleRejectPayment = async (patient: any) => {
     if (!patient || transitionLockRef.current || isProcessing) return
-    const confirmed = window.confirm(`هل أنت متأكد من رفض التحويل للمريض ${patient.patientName}؟`)
+    const confirmed = window.confirm(isRtl ? `هل أنت متأكد من رفض التحويل للمريض ${patient.patientName}؟` : `Reject the transfer for ${patient.patientName}?`)
     if (!confirmed) return
 
     transitionLockRef.current = true
@@ -704,9 +706,9 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
         data.appointment || { paymentStatus: 'unpaid', paymentRejectedAt: nowIso },
         nowIso,
       )
-      toast.warning(`تم تسجيل رفض الدفع للمريض ${patient.patientName}`)
+      toast.warning(isRtl ? `تم تسجيل رفض الدفع للمريض ${patient.patientName}` : `Payment rejection recorded for ${patient.patientName}`)
     } catch (err) {
-      toast.error('حدث خطأ أثناء رفض الدفع.')
+      toast.error((isRtl ? 'حدث خطأ أثناء رفض الدفع.' : 'Something went wrong while rejecting the payment.'))
     } finally {
       transitionLockRef.current = false
       setIsProcessing(false)
@@ -750,10 +752,10 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
       const nowIso = data.serverTime || new Date().toISOString()
       patchLocalAppointment(discountModalAppt.id, data.appointment, nowIso)
 
-      toast.success(`تم تطبيق الخصم بنجاح! السعر الجديد: ${data.appointment.servicePrice} ج.م`)
+      toast.success(isRtl ? `تم تطبيق الخصم بنجاح! السعر الجديد: ${data.appointment.servicePrice} ج.م` : `Discount applied! New price: ${data.appointment.servicePrice} EGP`)
       setDiscountModalAppt(null)
     } catch (err) {
-      toast.error('حدث خطأ أثناء حفظ الخصم.')
+      toast.error((isRtl ? 'حدث خطأ أثناء حفظ الخصم.' : 'Something went wrong while saving the discount.'))
     } finally {
       setIsSavingDiscount(false)
     }
@@ -779,7 +781,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     )
     const data = await response.json().catch(() => ({}))
     if (!response.ok || !data.success) {
-      throw new Error(data.error || 'تعذر تحديث حالة الدور')
+      throw new Error(data.error || (isRtl ? 'تعذر تحديث حالة الدور' : 'Unable to update the queue status'))
     }
 
     if (Array.isArray(data.appointments)) {
@@ -799,7 +801,9 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     if (!patient || transitionLockRef.current || isProcessing) return
     if (patient.paymentStatus !== 'paid' && patient.status !== 'completed') {
       const confirmed = window.confirm(
-        `⚠️ لم يتم تأكيد الدفع (${patient.servicePrice || 0} ج.م). هل استلمت المبلغ وتريد إدخال المريض؟`
+        isRtl
+          ? `⚠️ لم يتم تأكيد الدفع (${patient.servicePrice || 0} ج.م). هل استلمت المبلغ وتريد إدخال المريض؟`
+          : `⚠️ Payment (${patient.servicePrice || 0} EGP) is not confirmed. Have you received it and want to call the patient in?`
       )
       if (!confirmed) return
     }
@@ -808,9 +812,9 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     setIsProcessing(true)
     try {
       await runQueueTransition(patient.id, 'start')
-      toast.success(`بدأ كشف المريض: ${patient.patientName}`)
+      toast.success(isRtl ? `بدأ كشف المريض: ${patient.patientName}` : `Consultation started: ${patient.patientName}`)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'تعذر إدخال المريض')
+      toast.error(error instanceof Error ? error.message : (isRtl ? 'تعذر إدخال المريض' : 'Unable to call the patient in'))
     } finally {
       transitionLockRef.current = false
       setIsProcessing(false)
@@ -823,9 +827,9 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     setIsProcessing(true)
     try {
       await runQueueTransition(patientId, 'complete')
-      toast.success(`تم إنهاء كشف: ${patientName}`)
+      toast.success(isRtl ? `تم إنهاء كشف: ${patientName}` : `Consultation finished: ${patientName}`)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'تعذر إنهاء الكشف')
+      toast.error(error instanceof Error ? error.message : (isRtl ? 'تعذر إنهاء الكشف' : 'Unable to finish the consultation'))
     } finally {
       transitionLockRef.current = false
       setIsProcessing(false)
@@ -838,9 +842,9 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     setIsProcessing(true)
     try {
       await runQueueTransition(patient.id, 'recall')
-      toast.success(`تمت إعادة النداء على المريض #${patient.queue_number}`)
+      toast.success(isRtl ? `تمت إعادة النداء على المريض #${patient.queue_number}` : `Patient #${patient.queue_number} recalled`)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'تعذر إعادة النداء')
+      toast.error(error instanceof Error ? error.message : (isRtl ? 'تعذر إعادة النداء' : 'Unable to recall the patient'))
     } finally {
       transitionLockRef.current = false
       setIsProcessing(false)
@@ -854,10 +858,10 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     try {
       const result = await runQueueTransition(patient.id, 'skip')
       toast.info(result.calledId
-        ? `تم تخطي المريض #${patient.queue_number} واستدعاء التالي`
-        : `تم تخطي المريض #${patient.queue_number}. لا يوجد مريض آخر في الانتظار.`)
+        ? (isRtl ? `تم تخطي المريض #${patient.queue_number} واستدعاء التالي` : `Patient #${patient.queue_number} skipped; next patient called`)
+        : (isRtl ? `تم تخطي المريض #${patient.queue_number}. لا يوجد مريض آخر في الانتظار.` : `Patient #${patient.queue_number} skipped. No one else is waiting.`))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'تعذر تخطي المريض')
+      toast.error(error instanceof Error ? error.message : (isRtl ? 'تعذر تخطي المريض' : 'Unable to skip the patient'))
     } finally {
       transitionLockRef.current = false
       setIsProcessing(false)
@@ -871,9 +875,9 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     try {
       await runQueueTransition(patient.id, 'requeue')
       if (statusTabFilter === 'skipped') setStatusTabFilter('all')
-      toast.success(`عاد المريض #${patient.queue_number} لقائمة الانتظار`)
+      toast.success(isRtl ? `عاد المريض #${patient.queue_number} لقائمة الانتظار` : `Patient #${patient.queue_number} returned to the queue`)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'تعذر إعادة المريض للانتظار')
+      toast.error(error instanceof Error ? error.message : (isRtl ? 'تعذر إعادة المريض للانتظار' : 'Unable to return the patient to the queue'))
     } finally {
       transitionLockRef.current = false
       setIsProcessing(false)
@@ -886,9 +890,9 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     setIsProcessing(true)
     try {
       await runQueueTransition(patientId, 'no_show')
-      toast.warning('تم تسجيل المريض: لم يحضر')
+      toast.warning((isRtl ? 'تم تسجيل المريض: لم يحضر' : 'Patient marked as no-show'))
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'تعذر تسجيل الغياب')
+      toast.error(error instanceof Error ? error.message : (isRtl ? 'تعذر تسجيل الغياب' : 'Unable to record the no-show'))
     } finally {
       transitionLockRef.current = false
       setIsProcessing(false)
@@ -896,7 +900,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
   }
 
   const handleManualWhatsApp = (patient: any) => {
-    if (!patient?.phone) return toast.error('لا يوجد رقم هاتف للمريض')
+    if (!patient?.phone) return toast.error((isRtl ? 'لا يوجد رقم هاتف للمريض' : 'This patient has no phone number'))
     const msg = formatQueueAlertWhatsAppMessage({
       clinicName: clinic?.clinicName || 'عيادتنا',
       patientName: patient.patientName,
@@ -910,7 +914,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
   }
 
   const handleManualWhatsAppPayment = (patient: any) => {
-    if (!patient?.phone) return toast.error('لا يوجد رقم هاتف للمريض')
+    if (!patient?.phone) return toast.error((isRtl ? 'لا يوجد رقم هاتف للمريض' : 'This patient has no phone number'))
     const msg = formatPaymentConfirmationWhatsAppMessage({
       clinicName: clinic?.clinicName || 'عيادتنا',
       patientName: patient.patientName,
@@ -925,10 +929,10 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
 
   const handleExportExcel = async () => {
     if (filteredBookings.length === 0) {
-      return toast.info('لا توجد حجوزات لتصديرها')
+      return toast.info((isRtl ? 'لا توجد حجوزات لتصديرها' : 'There are no bookings to export'))
     }
     await exportAppointmentsToExcel(filteredBookings, clinic?.clinicName || 'العيادة')
-    toast.success('تم تصدير ملف الإكسيل بنجاح')
+    toast.success((isRtl ? 'تم تصدير ملف الإكسيل بنجاح' : 'Excel file exported successfully'))
   }
 
   // Build ThermalReceiptData for preview and printing
@@ -1026,14 +1030,14 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
           }`}>
             <Users className="w-4 h-4 shrink-0" />
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold">الحجوزات اليوم:</span>
+              <span className="text-[11px] font-bold">{isRtl ? 'الحجوزات اليوم:' : 'Today\'s bookings:'}</span>
               <span className="text-xs font-black font-mono px-2 py-0.5 rounded-md bg-white/70 dark:bg-black/40 border border-current/20">
                 {activeBookingsCount} / {effectiveMaxDailyBookings}
               </span>
               <span className={`text-[10px] font-black px-2 py-0.5 rounded-md ${
                 isCapacityFull ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'
               }`}>
-                الحالة: {isCapacityFull ? 'مكتمل' : 'متاح'}
+                {isRtl ? 'الحالة:' : 'Status:'} {isCapacityFull ? (isRtl ? 'مكتمل' : 'Full') : (isRtl ? 'متاح' : 'Available')}
               </span>
             </div>
           </div>
@@ -1184,7 +1188,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                   <Link
                     href={`/clinic/${clinic.slug}/admin/patients/${encodeURIComponent(currentPatient.patientId || currentPatient.phone || currentPatient.id)}`}
                     className="text-lg font-black text-foreground hover:text-primary hover:underline transition-colors block truncate"
-                    title="فتح ملف المريض المتكامل"
+                    title={(isRtl ? 'فتح ملف المريض المتكامل' : 'Open the patient\'s full record')}
                   >
                     {currentPatient.patientName}
                   </Link>
@@ -1229,7 +1233,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                     className="w-full h-8.5 text-xs font-bold text-sky-600 dark:text-sky-400 border-sky-500/30 hover:bg-sky-500/10 rounded-xl transition-all flex items-center justify-center gap-1.5"
                     onClick={() => handleRecallPatient(currentPatient)}
                     disabled={isProcessing}
-                    title="إعادة نداء المريض بالصوت وتنبيه الهاتف"
+                    title={(isRtl ? 'إعادة نداء المريض بالصوت وتنبيه الهاتف' : 'Recall the patient by voice and phone alert')}
                   >
                     <RotateCcw className={`w-3.5 h-3.5 ${isRtl ? 'ml-1' : 'mr-1'}`} />
                     <span>{t('recall', 'إعادة النداء')}</span>
@@ -1241,7 +1245,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                     className="w-full h-8.5 text-xs font-bold text-amber-600 dark:text-amber-400 border-amber-500/30 hover:bg-amber-500/10 rounded-xl transition-all flex items-center justify-center gap-1.5"
                     onClick={() => handleSkipPatient(currentPatient)}
                     disabled={isProcessing}
-                    title="تخطي دور المريض وإدخال الدور التالي فوراً"
+                    title={(isRtl ? 'تخطي دور المريض وإدخال الدور التالي فوراً' : 'Skip this patient and call the next one now')}
                   >
                     <SkipForward className={`w-3.5 h-3.5 ${isRtl ? 'ml-1' : 'mr-1'}`} />
                     <span>{t('skip', 'تخطي')}</span>
@@ -1306,7 +1310,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                   <Link
                     href={`/clinic/${clinic.slug}/admin/patients/${encodeURIComponent(nextPatient.patientId || nextPatient.phone || nextPatient.id)}`}
                     className="font-black text-base text-foreground hover:text-primary hover:underline transition-colors block truncate"
-                    title="فتح ملف المريض المتكامل"
+                    title={(isRtl ? 'فتح ملف المريض المتكامل' : 'Open the patient\'s full record')}
                   >
                     {nextPatient.patientName}
                   </Link>
@@ -1544,10 +1548,10 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
             <Link
               href={`/clinic/${clinic.slug}/admin/booking`}
               className="h-10 px-3.5 text-xs font-black bg-primary text-primary-foreground hover:bg-primary/90 rounded-2xl flex items-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95 shrink-0"
-              title="تسجيل حجز لمريض حضر للعيادة وإدراجه فوراً في طابور اليوم"
+              title={(isRtl ? 'تسجيل حجز لمريض حضر للعيادة وإدراجه فوراً في طابور اليوم' : 'Register a walk-in patient and add them to today\'s queue')}
             >
               <UserPlus className="w-4 h-4" />
-              <span>الحجز داخل العيادة 🎟️</span>
+              <span>{isRtl ? 'الحجز داخل العيادة 🎟️' : 'Walk-in Booking 🎟️'}</span>
             </Link>
 
             {/* Shift Closing Reconciliation Button */}
@@ -1556,10 +1560,10 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                 size="sm"
                 onClick={() => setIsShiftClosingOpen(true)}
                 className="h-10 px-3.5 text-xs font-black bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/35 rounded-2xl flex items-center gap-1.5 cursor-pointer shadow-xs transition-all active:scale-95"
-                title="تقفيل خزينة اليوم وجرد الوردية للسكرتارية"
+                title={(isRtl ? 'تقفيل خزينة اليوم وجرد الوردية للسكرتارية' : 'Close today\'s cash drawer and shift for reception')}
               >
                 <DollarSign className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-                <span>تقفيل الخزينة والوردية 💰</span>
+                <span>{isRtl ? 'تقفيل الخزينة والوردية 💰' : 'Close Cash & Shift 💰'}</span>
               </Button>
             )}
 
@@ -1569,20 +1573,20 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                 href={`/clinic/${clinic.slug}/tv`}
                 target="_blank"
                 className="h-10 px-3.5 text-xs font-black bg-primary/10 hover:bg-primary/20 text-primary border border-primary/30 rounded-2xl flex items-center gap-1.5 transition-all shadow-xs cursor-pointer active:scale-95"
-                title="فتح شاشة صالة الانتظار للتلفزيون والشاشات الكبيرة"
+                title={(isRtl ? 'فتح شاشة صالة الانتظار للتلفزيون والشاشات الكبيرة' : 'Open the waiting room screen for TVs and large displays')}
               >
                 <Tv className="w-4 h-4 text-primary" />
-                <span>شاشة الانتظار (TV) 📺</span>
+                <span>{isRtl ? 'شاشة الانتظار (TV) 📺' : 'Waiting Room TV 📺'}</span>
               </Link>
             ) : (
               <button
                 type="button"
-                onClick={() => toast.info('خدمة شاشة التلفزيون غير مفعلة في باقة العيادة الحالية أو مغلقة من قبل الإدارة.')}
+                onClick={() => toast.info((isRtl ? 'خدمة شاشة التلفزيون غير مفعلة في باقة العيادة الحالية أو مغلقة من قبل الإدارة.' : 'The TV screen is not included in the clinic\'s current plan or has been disabled by the administrator.'))}
                 className="h-10 px-3.5 text-xs font-bold bg-secondary text-muted-foreground border border-border rounded-2xl flex items-center gap-1.5 opacity-60 cursor-not-allowed"
-                title="خدمة شاشة التلفزيون غير مفعلة لهذه العيادة"
+                title={(isRtl ? 'خدمة شاشة التلفزيون غير مفعلة لهذه العيادة' : 'The TV screen is not enabled for this clinic')}
               >
                 <Tv className="w-4 h-4 text-muted-foreground" />
-                <span>شاشة الانتظار 🔒</span>
+                <span>{isRtl ? 'شاشة الانتظار 🔒' : 'Waiting Room TV 🔒'}</span>
               </button>
             )}
             <Button
@@ -1682,7 +1686,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                 <Link
                                   href={`/clinic/${clinic.slug}/admin/patients/${encodeURIComponent(b.patientId || b.phone || b.id)}`}
                                   className="font-bold text-sm text-foreground hover:text-primary hover:underline transition-colors block truncate"
-                                  title="فتح ملف المريض المتكامل"
+                                  title={(isRtl ? 'فتح ملف المريض المتكامل' : 'Open the patient\'s full record')}
                                 >
                                   {b.patientName}
                                 </Link>
@@ -1738,7 +1742,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                 className="flex-1 h-9 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-xl shadow-xs flex items-center justify-center gap-1.5"
                                 onClick={() => handleRequeueSkippedPatient(b)}
                                 disabled={isProcessing}
-                                title="عند حضور المريض، اضغط هنا ليكون دوره هو القادم مباشرة بعد المريض الحالي"
+                                title={(isRtl ? 'عند حضور المريض، اضغط هنا ليكون دوره هو القادم مباشرة بعد المريض الحالي' : 'When the patient arrives, click here to make them next after the current patient')}
                               >
                                 <RotateCcw className={`w-3.5 h-3.5 ${isRtl ? 'ml-1' : 'mr-1'}`} />
                                 <span>{t('requeue_next', 'إرجاع للدور القادم')}</span>
@@ -1763,7 +1767,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                   className="h-9 px-2.5 text-xs font-bold text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10 rounded-xl"
                                   onClick={() => handleNoShow(b.id)}
                                   disabled={isProcessing}
-                                  title="تسجيل المريض كـ لم يحضر"
+                                  title={(isRtl ? 'تسجيل المريض كـ لم يحضر' : 'Mark patient as no-show')}
                                 >
                                   <UserX className="w-3.5 h-3.5" />
                                 </Button>
@@ -1778,7 +1782,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                   className="h-9 px-2.5 text-xs font-bold text-sky-600 dark:text-sky-400 border-sky-500/30 hover:bg-sky-500/10 rounded-xl"
                                   onClick={() => handleRecallPatient(b)}
                                   disabled={isProcessing}
-                                  title="إعادة نداء المريض"
+                                  title={(isRtl ? 'إعادة نداء المريض' : 'Recall patient')}
                                 >
                                   <RotateCcw className={`w-3.5 h-3.5 ${isRtl ? 'ml-1' : 'mr-1'}`} />
                                   <span>{t('recall', 'إعادة النداء')}</span>
@@ -1855,7 +1859,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                   onClick={() => setSelectedTicketAppt(b)}
                                 >
                                   <Ticket className={`w-3.5 h-3.5 ${isRtl ? 'ml-1.5' : 'mr-1.5'} text-blue-500`} />
-                                  <span>تيكت الدور 🎫</span>
+                                  <span>{isRtl ? 'تيكت الدور 🎫' : 'Queue Ticket 🎫'}</span>
                                 </Button>
 
                                 {showManualQueueWhatsApp && b.phone && (
@@ -1925,7 +1929,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                 <Link
                                   href={`/clinic/${clinic.slug}/admin/patients/${encodeURIComponent(b.patientId || b.phone || b.id)}`}
                                   className="font-bold text-sm text-foreground hover:text-primary hover:underline transition-colors block truncate"
-                                  title="فتح ملف المريض المتكامل"
+                                  title={(isRtl ? 'فتح ملف المريض المتكامل' : 'Open the patient\'s full record')}
                                 >
                                   {b.patientName}
                                 </Link>
@@ -2012,7 +2016,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                               variant="outline"
                               className="h-8 px-2 text-blue-600 dark:text-blue-400 hover:text-blue-700 hover:bg-blue-500/10 border-blue-500/30 rounded-xl cursor-pointer"
                               onClick={() => handleDirectPrintTicket(b)}
-                              title="طباعة تيكت الدور الحراري (80mm)"
+                              title={(isRtl ? 'طباعة تيكت الدور الحراري (80mm)' : 'Print thermal queue ticket (80mm)')}
                             >
                               <Ticket className="w-3.5 h-3.5" />
                             </Button>
@@ -2052,7 +2056,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                 className="h-8 px-3 text-xs font-bold bg-amber-600 hover:bg-amber-700 text-white rounded-xl shadow-xs flex items-center gap-1.5 transition-all"
                                 onClick={() => handleRequeueSkippedPatient(b)}
                                 disabled={isProcessing}
-                                title="عند حضور المريض، اضغط هنا ليكون دوره هو القادم مباشرة بعد المريض الحالي"
+                                title={(isRtl ? 'عند حضور المريض، اضغط هنا ليكون دوره هو القادم مباشرة بعد المريض الحالي' : 'When the patient arrives, click here to make them next after the current patient')}
                               >
                                 <RotateCcw className="w-3.5 h-3.5" />
                                 <span>{t('requeue_next', 'إرجاع للدور القادم')}</span>
@@ -2062,7 +2066,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                             {/* Priority Indicator */}
                             {b.status === 'waiting' && b.priorityNext && (
                               <span className="text-[11px] font-black px-2.5 py-1 rounded-lg bg-gradient-to-r from-violet-600 to-indigo-600 text-white shadow-xs inline-flex items-center gap-1 animate-pulse">
-                                <span>الدور القادم ⚡</span>
+                                <span>{isRtl ? 'الدور القادم ⚡' : 'Next Up ⚡'}</span>
                               </span>
                             )}
 
@@ -2083,7 +2087,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                   className="h-8 px-2.5 text-xs font-bold text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10 rounded-xl"
                                   onClick={() => handleNoShow(b.id)}
                                   disabled={isProcessing}
-                                  title="تسجيل المريض كـ لم يحضر"
+                                  title={(isRtl ? 'تسجيل المريض كـ لم يحضر' : 'Mark patient as no-show')}
                                 >
                                   <UserX className="w-3.5 h-3.5" />
                                 </Button>
@@ -2098,7 +2102,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                 className="h-8 px-2 text-xs font-bold text-sky-600 dark:text-sky-400 border-sky-500/30 hover:bg-sky-500/10 rounded-xl"
                                 onClick={() => handleRecallPatient(b)}
                                 disabled={isProcessing}
-                                title="إعادة نداء المريض"
+                                title={(isRtl ? 'إعادة نداء المريض' : 'Recall patient')}
                               >
                                 <RotateCcw className="w-3.5 h-3.5" />
                               </Button>
@@ -2181,7 +2185,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
               {showRescheduleAction && (
                 <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-border/70">
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-foreground">تاريخ الموعد</label>
+                    <label className="text-xs font-bold text-foreground">{isRtl ? 'تاريخ الموعد' : 'Appointment date'}</label>
                     <input
                       type="date"
                       value={editDate}
@@ -2191,7 +2195,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                     />
                   </div>
                   <div className="space-y-1">
-                    <label className="text-xs font-bold text-foreground">ساعة الموعد (اختياري)</label>
+                    <label className="text-xs font-bold text-foreground">{isRtl ? 'ساعة الموعد (اختياري)' : 'Appointment time (optional)'}</label>
                     <input
                       type="time"
                       value={editTime}

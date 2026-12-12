@@ -213,7 +213,7 @@ export function DemoDoctorDashboard({
           </div>
           <strong className="mt-2 block text-2xl font-black text-primary">
             {demo.totalRevenue}{' '}
-            <span className="text-xs font-normal text-muted-foreground">ج.م</span>
+            <span className="text-xs font-normal text-muted-foreground">{copy('ج.م', 'EGP')}</span>
           </strong>
           <span className="text-[10px] text-muted-foreground">
             {demo.pendingRevenue > 0
@@ -268,7 +268,7 @@ export function DemoDoctorDashboard({
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {demo.currentInExam.serviceName} • {demo.currentInExam.servicePrice} ج.م
+                    {demo.currentInExam.serviceName} • {demo.currentInExam.servicePrice} {copy('ج.م', 'EGP')}
                   </p>
                 </div>
 
@@ -375,7 +375,7 @@ export function DemoDoctorDashboard({
                     </span>
                   </div>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    {demo.nextWaiting.serviceName} • {demo.nextWaiting.servicePrice} ج.م
+                    {demo.nextWaiting.serviceName} • {demo.nextWaiting.servicePrice} {copy('ج.م', 'EGP')}
                   </p>
                 </div>
 
@@ -576,7 +576,7 @@ export function DemoDoctorDashboard({
                         <span>{appt.time}</span>
                         <span>•</span>
                         <span className="font-bold text-foreground">
-                          {appt.servicePrice} ج.م
+                          {appt.servicePrice} {copy('ج.م', 'EGP')}
                         </span>
                       </div>
                     </div>
@@ -739,7 +739,7 @@ export function DemoDoctorDashboard({
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">{copy('الرسوم:', 'Fee:')}</span>
-                    <strong>{ticketModalAppt.servicePrice} ج.م</strong>
+                    <strong>{ticketModalAppt.servicePrice} {copy('ج.م', 'EGP')}</strong>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">{copy('حالة الدفع:', 'Payment:')}</span>
@@ -812,7 +812,7 @@ export function DemoDoctorDashboard({
                 <div className="mt-2 flex items-center justify-between border-t border-border/80 pt-2">
                   <span className="text-xs font-bold text-foreground">{copy('المبلغ المطلوب:', 'Amount Due:')}</span>
                   <strong className="text-lg font-black text-primary">
-                    {paymentModalAppt.servicePrice} ج.م
+                    {paymentModalAppt.servicePrice} {copy('ج.م', 'EGP')}
                   </strong>
                 </div>
               </div>

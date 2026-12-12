@@ -260,7 +260,7 @@ export function SubscriptionUpgradeModal({
   packages = [],
   supportPhone = '01551007018'
 }: SubscriptionUpgradeModalProps) {
-  const { t, isRtl, dir } = useLanguage()
+  const { t, isRtl, dir, tDynamic } = useLanguage()
   const [activeCycle, setActiveCycle] = useState<'monthly' | '6_months' | 'yearly'>('monthly')
   const activePackages = packages && packages.length > 0 ? packages : DEFAULT_PACKAGES
 
@@ -594,7 +594,7 @@ Please provide available payment methods to confirm activation. Thank you!`
                         : 'bg-slate-800 text-white'
                     }`}>
                       {isPop && <Sparkles className="w-3.5 h-3.5 text-amber-200" />}
-                      <span>{pkg.badge.trim()}</span>
+                      <span>{tDynamic(pkg.badge.trim())}</span>
                     </span>
                   </div>
                 ) : null}
@@ -603,10 +603,10 @@ Please provide available payment methods to confirm activation. Thank you!`
                   {/* Header: Logo, Name, Subtitle */}
                   <div className="pt-2 text-center border-b border-border pb-4">
                     {renderPackageLogo(pkg)}
-                    <h4 className="text-lg font-black text-foreground">{pkg.name}</h4>
+                    <h4 className="text-lg font-black text-foreground">{tDynamic(pkg.name)}</h4>
                     {pkg.subtitle && (
                       <p className="text-[11px] text-muted-foreground font-medium mt-1 leading-normal max-w-xs mx-auto">
-                        {pkg.subtitle}
+                        {tDynamic(pkg.subtitle)}
                       </p>
                     )}
 
@@ -696,7 +696,7 @@ Please provide available payment methods to confirm activation. Thank you!`
                     {(pkg.features || []).map((feat, fIdx) => (
                       <li key={fIdx} className="flex items-start gap-1.5 text-muted-foreground leading-snug">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0 mt-0.5" />
-                        <span>{feat}</span>
+                        <span>{tDynamic(feat)}</span>
                       </li>
                     ))}
                   </ul>

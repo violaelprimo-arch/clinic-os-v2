@@ -36,6 +36,7 @@ import {
   DialogDescription
 } from '@/components/ui/dialog'
 import { MediaUploader } from '@/components/common/MediaUploader'
+import { useLanguage } from '@/context/LanguageContext'
 
 export function OwnerBranchManager({
   clinics,
@@ -46,6 +47,7 @@ export function OwnerBranchManager({
   initialClinicId?: string
   onClose?: () => void
 }) {
+  const { isRtl, dir, tDynamic } = useLanguage()
   const [selectedClinicId, setSelectedClinicId] = useState<string>(
     initialClinicId || clinics[0]?.id || ''
   )
@@ -117,7 +119,7 @@ export function OwnerBranchManager({
           { cache: 'no-store', credentials: 'same-origin' }
         )
         const data = await res.json().catch(() => ({}))
-        if (!res.ok || !Array.isArray(data.branches)) throw new Error(data.error || 'فشل تحميل الفروع')
+        if (!res.ok || !Array.isArray(data.branches)) throw new Error(data.error || (isRtl ? 'فشل تحميل الفروع' : 'Failed to load branches'))
         if (!cancelled) {
           setBranches(data.branches)
           setIsLoading(false)
@@ -161,10 +163,10 @@ export function OwnerBranchManager({
         branchCreationAllowed: false,
         updatedAt: new Date().toISOString()
       })
-      toast.success('تم تحديث صلاحيات وحدود فروع العيادة بنجاح')
+      toast.success((isRtl ? 'تم تحديث صلاحيات وحدود فروع العيادة بنجاح' : 'Clinic branch permissions and limits updated'))
     } catch (e: any) {
       console.error(e)
-      toast.error('فشل في حفظ صلاحيات العيادة: ' + (e.message || ''))
+      toast.error((isRtl ? 'فشل في حفظ صلاحيات العيادة: ' : 'Failed to save clinic permissions: ') + (e.message || ''))
     } finally {
       setIsUpdatingPermissions(false)
     }
@@ -173,7 +175,7 @@ export function OwnerBranchManager({
   // Interactive Google Maps Link Resolver
   const handleResolveMapsLink = async () => {
     if (!mapsLink.trim() && !address.trim()) {
-      toast.error('يرجى إدخال رابط خرائط جوجل أو العنوان للتحقق منه')
+      toast.error((isRtl ? 'يرجى إدخال رابط خرائط جوجل أو العنوان للتحقق منه' : 'Please enter a Google Maps link or address to verify'))
       return
     }
 
@@ -191,17 +193,17 @@ export function OwnerBranchManager({
         setLongitude(String(data.lng))
         if (mapsLink.trim() && data.source !== 'nominatim_geocoding') {
           setLocationVerified(true)
-          setVerifiedAddress(data.displayName || `إحداثيات الرابط (${data.lat.toFixed(5)}, ${data.lng.toFixed(5)})`)
+          setVerifiedAddress(data.displayName || (isRtl ? `إحداثيات الرابط (${data.lat.toFixed(5)}, ${data.lng.toFixed(5)})` : `Link coordinates (${data.lat.toFixed(5)}, ${data.lng.toFixed(5)})`))
         } else {
           setLocationVerified(false)
-          setVerifiedAddress('نتيجة بحث تقريبية؛ راجع الدبوس بنفسك قبل تأكيد الموقع')
+          setVerifiedAddress((isRtl ? 'نتيجة بحث تقريبية؛ راجع الدبوس بنفسك قبل تأكيد الموقع' : 'Approximate search result; check the pin yourself before confirming the location'))
         }
-        toast.success('تم استخراج الإحداثيات. راجع مكان الدبوس قبل الحفظ.')
+        toast.success((isRtl ? 'تم استخراج الإحداثيات. راجع مكان الدبوس قبل الحفظ.' : 'Coordinates extracted. Check the pin location before saving.'))
       } else {
-        toast.error(data.message || 'تعذر استخراج إحداثيات دقيقة من الرابط. يمكنك كتابة خطوط الطول والعرض يدوياً.')
+        toast.error(data.message || (isRtl ? 'تعذر استخراج إحداثيات دقيقة من الرابط. يمكنك كتابة خطوط الطول والعرض يدوياً.' : 'Could not extract precise coordinates from the link. You can enter latitude and longitude manually.'))
       }
     } catch (e: any) {
-      toast.error('فشل التحقق من الرابط: ' + (e.message || ''))
+      toast.error((isRtl ? 'فشل التحقق من الرابط: ' : 'Link verification failed: ') + (e.message || ''))
     } finally {
       setIsResolvingCoords(false)
     }
@@ -248,7 +250,7 @@ export function OwnerBranchManager({
   // Owner operations must use the authenticated API: direct Firestore writes
   // fail for virtual legacy IDs and may bypass server-side tenant checks.
   const saveBranchViaApi = async (payload: Record<string, any>) => {
-    if (!selectedClinic?.slug) throw new Error('لم يتم تحديد رابط العيادة')
+    if (!selectedClinic?.slug) throw new Error((isRtl ? 'لم يتم تحديد رابط العيادة' : 'Clinic link not set'))
     const res = await fetch(`/api/clinic/${encodeURIComponent(selectedClinic.slug)}/branches`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -256,7 +258,7 @@ export function OwnerBranchManager({
       body: JSON.stringify(payload)
     })
     const data = await res.json().catch(() => ({}))
-    if (!res.ok || !data.success) throw new Error(data.error || 'لم يتم حفظ بيانات الفرع')
+    if (!res.ok || !data.success) throw new Error(data.error || (isRtl ? 'لم يتم حفظ بيانات الفرع' : 'Branch data was not saved'))
     return data.branch as Branch
   }
 
@@ -268,11 +270,11 @@ export function OwnerBranchManager({
     setTogglingBranchId(branch.id)
     try {
       const updated = await saveBranchViaApi({ id: branch.id, isOpen: nextOpen })
-      if (updated.isOpen !== nextOpen) throw new Error('تعذر تأكيد حفظ حالة الفرع')
+      if (updated.isOpen !== nextOpen) throw new Error((isRtl ? 'تعذر تأكيد حفظ حالة الفرع' : 'Could not confirm the branch status was saved'))
       setBranches(prev => prev.map(b => b.id === branch.id ? updated : b))
-      toast.success(nextOpen ? 'تم فتح الحجز في الفرع' : 'تم إيقاف حجز الفرع مؤقتًا')
+      toast.success(nextOpen ? (isRtl ? 'تم فتح الحجز في الفرع' : 'Booking opened at the branch') : (isRtl ? 'تم إيقاف حجز الفرع مؤقتًا' : 'Branch booking paused'))
     } catch (error: any) {
-      toast.error(error.message || 'تعذر تغيير حالة الفرع')
+      toast.error(error.message || (isRtl ? 'تعذر تغيير حالة الفرع' : 'Could not change the branch status'))
     } finally {
       setTogglingBranchId(null)
     }
@@ -282,8 +284,8 @@ export function OwnerBranchManager({
   const handleArchiveBranch = async (branch: Branch) => {
     const isCurrentlyArchived = branch.isArchived === true
     const confirmMsg = isCurrentlyArchived
-      ? `هل تريد استعادة فرع «${branch.name}» إلى قائمة الفروع النشطة؟`
-      : `هل تريد إزالة فرع «${branch.name}» من الموقع والحجز؟ سيتم أرشفته وليس حذف سجلات المرضى أو الحجوزات السابقة.`
+      ? (isRtl ? `هل تريد استعادة فرع «${branch.name}» إلى قائمة الفروع النشطة؟` : `Restore the branch “${branch.name}” to the active branches?`)
+      : (isRtl ? `هل تريد إزالة فرع «${branch.name}» من الموقع والحجز؟ سيتم أرشفته وليس حذف سجلات المرضى أو الحجوزات السابقة.` : `Remove the branch “${branch.name}” from the site and booking? It will be archived; patient records and past bookings are not deleted.`)
 
     if (!window.confirm(confirmMsg)) return
 
@@ -292,18 +294,18 @@ export function OwnerBranchManager({
         const restored = await saveBranchViaApi({ id: branch.id, isArchived: false })
         setBranches((prev) => prev.map((b) => b.id === branch.id ? restored : b))
       } else {
-        if (!selectedClinic?.slug) throw new Error('لم يتم تحديد عيادة')
+        if (!selectedClinic?.slug) throw new Error((isRtl ? 'لم يتم تحديد عيادة' : 'No clinic selected'))
         const res = await fetch(
           `/api/clinic/${encodeURIComponent(selectedClinic.slug)}/branches?branchId=${encodeURIComponent(branch.id)}`,
           { method: 'DELETE', credentials: 'same-origin' }
         )
         const data = await res.json().catch(() => ({}))
-        if (!res.ok || !data.success) throw new Error(data.error || 'فشل أرشفة الفرع')
+        if (!res.ok || !data.success) throw new Error(data.error || (isRtl ? 'فشل أرشفة الفرع' : 'Failed to archive the branch'))
         setBranches((prev) => prev.map((b) => b.id === branch.id ? { ...b, isArchived: true } : b))
       }
-      toast.success(isCurrentlyArchived ? 'تمت استعادة الفرع بنجاح' : 'تمت إزالة الفرع من الموقع مع الحفاظ على سجل المواعيد')
+      toast.success(isCurrentlyArchived ? (isRtl ? 'تمت استعادة الفرع بنجاح' : 'Branch restored') : (isRtl ? 'تمت إزالة الفرع من الموقع مع الحفاظ على سجل المواعيد' : 'Branch removed from the site; appointment history kept'))
     } catch (e: any) {
-      toast.error('فشل في تغيير أرشفة الفرع: ' + e.message)
+      toast.error((isRtl ? 'فشل في تغيير أرشفة الفرع: ' : 'Failed to change the branch archive status: ') + e.message)
     }
   }
 
@@ -311,12 +313,12 @@ export function OwnerBranchManager({
   const handleSaveBranch = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) {
-      toast.error('يرجى كتابة اسم الفرع')
+      toast.error((isRtl ? 'يرجى كتابة اسم الفرع' : 'Please enter the branch name'))
       return
     }
 
     if (!selectedClinic?.id) {
-      toast.error('لم يتم تحديد عيادة صالحة')
+      toast.error((isRtl ? 'لم يتم تحديد عيادة صالحة' : 'No valid clinic selected'))
       return
     }
 
@@ -324,7 +326,7 @@ export function OwnerBranchManager({
     try {
       const clinicId = selectedClinic.id
       if (locationVerified && (!Number.isFinite(Number(latitude)) || !Number.isFinite(Number(longitude)) || latitude.trim() === '' || longitude.trim() === '' || Math.abs(Number(latitude)) > 90 || Math.abs(Number(longitude)) > 180)) {
-        throw new Error('لا يمكن تأكيد الموقع بدون إحداثيات صحيحة لخط الطول والعرض')
+        throw new Error((isRtl ? 'لا يمكن تأكيد الموقع بدون إحداثيات صحيحة لخط الطول والعرض' : 'The location cannot be confirmed without valid latitude and longitude'))
       }
       const branchPayload: any = {
         clinicId,
@@ -350,44 +352,44 @@ export function OwnerBranchManager({
       if (editingBranch?.id) {
         const updated = await saveBranchViaApi({ ...branchPayload, id: editingBranch.id })
         setBranches((prev) => prev.map((b) => b.id === editingBranch.id ? updated : b))
-        toast.success(`تم تحديث بيانات «${name}» بنجاح`)
+        toast.success(isRtl ? `تم تحديث بيانات «${name}» بنجاح` : `“${name}” updated`)
       } else {
         if (activeBranches.length >= maxBranches) {
-          toast.error(`وصلت هذه العيادة للحد الأقصى المسموح (${maxBranches} فروع). يمكنك زيادة الكوتة أولاً من الأعلى.`)
+          toast.error(isRtl ? `وصلت هذه العيادة للحد الأقصى المسموح (${maxBranches} فروع). يمكنك زيادة الكوتة أولاً من الأعلى.` : `This clinic has reached its limit (${maxBranches} branches). Increase the quota above first.`)
           return
         }
         const created = await saveBranchViaApi(branchPayload)
         setBranches((prev) => [...prev, created])
-        toast.success(`تمت إضافة فرع «${name}» بنجاح`)
+        toast.success(isRtl ? `تمت إضافة فرع «${name}» بنجاح` : `Branch “${name}” added`)
       }
 
       setIsModalOpen(false)
     } catch (e: any) {
       console.error(e)
-      toast.error('فشل في حفظ بيانات الفرع: ' + (e.message || ''))
+      toast.error((isRtl ? 'فشل في حفظ بيانات الفرع: ' : 'Failed to save branch data: ') + (e.message || ''))
     } finally {
       setIsSavingBranch(false)
     }
   }
 
   return (
-    <div className="space-y-6 font-sans text-foreground" dir="rtl">
+    <div className="space-y-6 font-sans text-foreground" dir={dir}>
       {/* Header bar */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5 rounded-3xl bg-card border border-border shadow-xs">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
             <Building2 className="w-5 h-5 text-primary" />
-            <h2 className="text-lg font-black text-foreground">إدارة الفروع المركزية (Platform Owner Branches Manager)</h2>
-            <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/20">تحكم كامل</Badge>
+            <h2 className="text-lg font-black text-foreground">{isRtl ? 'إدارة الفروع المركزية (Platform Owner Branches Manager)' : 'Central Branch Management (Platform Owner)'}</h2>
+            <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/20">{isRtl ? 'تحكم كامل' : 'Full control'}</Badge>
           </div>
           <p className="text-xs text-muted-foreground">
-            تسجيل مواقع الفروع وبياناتها وتحديد الحد المسموح به؛ الطبيب مسؤول عن التشغيل والمواعيد.
+            {isRtl ? 'تسجيل مواقع الفروع وبياناتها وتحديد الحد المسموح به؛ الطبيب مسؤول عن التشغيل والمواعيد.' : 'Register branch locations and details and set the allowed limit; the doctor handles operations and schedules.'}
           </p>
         </div>
 
         {/* Clinic Selector Dropdown */}
         <div className="flex items-center gap-2 w-full sm:w-auto">
-          <Label className="text-xs font-bold text-muted-foreground shrink-0">اختر العيادة:</Label>
+          <Label className="text-xs font-bold text-muted-foreground shrink-0">{isRtl ? 'اختر العيادة:' : 'Choose clinic:'}</Label>
           <select
             value={selectedClinicId}
             onChange={(e) => setSelectedClinicId(e.target.value)}
@@ -395,15 +397,15 @@ export function OwnerBranchManager({
           >
             {clinics.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.clinicName || c.name || 'عيادة بدون اسم'} ({c.doctorName ? `د. ${c.doctorName}` : c.slug})
+                {c.clinicName || c.name || (isRtl ? 'عيادة بدون اسم' : 'Unnamed clinic')} ({c.doctorName ? `${isRtl ? 'د.' : 'Dr.'} ${c.doctorName}` : c.slug})
               </option>
             ))}
           </select>
           {onClose && (
             <Button type="button" variant="outline" size="sm" onClick={onClose}
-              className="shrink-0 rounded-xl" aria-label="إغلاق إدارة الفروع">
+              className="shrink-0 rounded-xl" aria-label={(isRtl ? 'إغلاق إدارة الفروع' : 'Close branch management')}>
               <X className="w-4 h-4" />
-              إغلاق
+              {isRtl ? 'إغلاق' : 'Close'}
             </Button>
           )}
         </div>
@@ -416,10 +418,10 @@ export function OwnerBranchManager({
             <div className="space-y-0.5">
               <h3 className="text-xs font-black text-foreground flex items-center gap-2">
                 <ShieldCheck className="w-4 h-4 text-emerald-500" />
-                صلاحيات وسياسة فروع العيادة: <span className="text-primary font-bold">{selectedClinic.clinicName}</span>
+                {isRtl ? 'صلاحيات وسياسة فروع العيادة:' : 'Clinic branch permissions & policy:'} <span className="text-primary font-bold">{selectedClinic.clinicName}</span>
               </h3>
               <p className="text-[11px] text-muted-foreground">
-                المالك ينشئ الفروع ويحدد حصتها وبيانات مواقعها؛ الطبيب يتحكم في تشغيل كل فرع.
+                {isRtl ? 'المالك ينشئ الفروع ويحدد حصتها وبيانات مواقعها؛ الطبيب يتحكم في تشغيل كل فرع.' : 'The owner creates branches and sets their quota and locations; the doctor controls how each branch operates.'}
               </p>
             </div>
 
@@ -431,7 +433,7 @@ export function OwnerBranchManager({
               className="h-9 px-4 text-xs font-bold rounded-xl bg-primary text-white hover:bg-primary/90 cursor-pointer shadow-xs"
             >
               <Save className="w-3.5 h-3.5 ml-1.5" />
-              {isUpdatingPermissions ? 'جاري الحفظ...' : 'حفظ صلاحيات العيادة'}
+              {isUpdatingPermissions ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : (isRtl ? 'حفظ صلاحيات العيادة' : 'Save clinic permissions')}
             </Button>
           </div>
 
@@ -439,8 +441,8 @@ export function OwnerBranchManager({
             {/* Toggle branchesEnabled */}
             <div className="p-3.5 rounded-2xl bg-card border border-border flex items-center justify-between">
               <div className="space-y-0.5">
-                <Label className="text-xs font-bold text-foreground cursor-pointer">تفعيل نظام الفروع</Label>
-                <p className="text-[10px] text-muted-foreground">السماح بتعدد الفروع للعيادة</p>
+                <Label className="text-xs font-bold text-foreground cursor-pointer">{isRtl ? 'تفعيل نظام الفروع' : 'Enable branch system'}</Label>
+                <p className="text-[10px] text-muted-foreground">{isRtl ? 'السماح بتعدد الفروع للعيادة' : 'Allow multiple branches for the clinic'}</p>
               </div>
               <Switch checked={branchesEnabled} onCheckedChange={setBranchesEnabled} />
             </div>
@@ -448,8 +450,8 @@ export function OwnerBranchManager({
             {/* Quota Input */}
             <div className="p-3.5 rounded-2xl bg-card border border-border flex items-center justify-between">
               <div className="space-y-0.5">
-                <Label className="text-xs font-bold text-foreground">حد الفروع (Quota)</Label>
-                <p className="text-[10px] text-muted-foreground">الحد الأقصى للفروع النشطة</p>
+                <Label className="text-xs font-bold text-foreground">{isRtl ? 'حد الفروع (Quota)' : 'Branch limit (Quota)'}</Label>
+                <p className="text-[10px] text-muted-foreground">{isRtl ? 'الحد الأقصى للفروع النشطة' : 'Maximum active branches'}</p>
               </div>
               <Input
                 type="number"
@@ -462,8 +464,8 @@ export function OwnerBranchManager({
             </div>
 
             <div className="p-3.5 rounded-2xl bg-card border border-border text-xs">
-              <p className="font-bold">إنشاء الفروع: مالك المنصة فقط</p>
-              <p className="mt-1 text-muted-foreground">الطبيب مسئول عن المواعيد ومدة الكشف والحد اليومي وفتح وإيقاف الحجوزات بعد إنشاء الفرع.</p>
+              <p className="font-bold">{isRtl ? 'إنشاء الفروع: مالك المنصة فقط' : 'Branch creation: platform owner only'}</p>
+              <p className="mt-1 text-muted-foreground">{isRtl ? 'الطبيب مسئول عن المواعيد ومدة الكشف والحد اليومي وفتح وإيقاف الحجوزات بعد إنشاء الفرع.' : 'After a branch is created, the doctor manages hours, visit duration, daily limit and opening or pausing bookings.'}</p>
             </div>
           </div>
         </div>
@@ -473,7 +475,7 @@ export function OwnerBranchManager({
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div className="flex items-center gap-2">
           <h3 className="font-black text-sm text-foreground flex items-center gap-1.5">
-            <span>الفروع المسجلة ({activeBranches.length} من {maxBranches})</span>
+            <span>{isRtl ? 'الفروع المسجلة' : 'Registered branches'} ({activeBranches.length} {isRtl ? 'من' : 'of'} {maxBranches})</span>
           </h3>
           {branches.length > activeBranches.length && (
             <button
@@ -482,7 +484,7 @@ export function OwnerBranchManager({
               className="text-[11px] text-muted-foreground hover:text-foreground font-bold flex items-center gap-1 cursor-pointer"
             >
               {showArchived ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
-              <span>{showArchived ? 'إخفاء المؤرشفة' : `عرض المؤرشفة (${branches.length - activeBranches.length})`}</span>
+              <span>{showArchived ? (isRtl ? 'إخفاء المؤرشفة' : 'Hide archived') : `${isRtl ? 'عرض المؤرشفة' : 'Show archived'} (${branches.length - activeBranches.length})`}</span>
             </button>
           )}
         </div>
@@ -494,21 +496,21 @@ export function OwnerBranchManager({
           className="h-10 px-4 rounded-xl text-xs font-bold bg-primary text-white hover:bg-primary/90 shadow-md cursor-pointer disabled:opacity-50"
         >
           <Plus className="w-4 h-4 ml-1.5" />
-          <span>إضافة فرع جديد للعيادة</span>
+          <span>{isRtl ? 'إضافة فرع جديد للعيادة' : 'Add a new branch'}</span>
         </Button>
       </div>
 
       {/* Branches Grid */}
       {isLoading ? (
         <div className="p-12 text-center text-xs font-bold text-muted-foreground bg-card rounded-3xl border border-border">
-          جاري تحميل بيانات الفروع الفعلية من قاعدة البيانات...
+          {isRtl ? 'جاري تحميل بيانات الفروع الفعلية من قاعدة البيانات...' : 'Loading branch data from the database...'}
         </div>
       ) : displayedBranches.length === 0 ? (
         <div className="p-10 text-center rounded-3xl bg-muted/30 border border-border space-y-3">
           <Building2 className="w-10 h-10 text-muted-foreground/60 mx-auto" />
-          <h4 className="font-bold text-sm text-foreground">لا توجد فروع مسجلة لهذه العيادة حتى الآن</h4>
+          <h4 className="font-bold text-sm text-foreground">{isRtl ? 'لا توجد فروع مسجلة لهذه العيادة حتى الآن' : 'No branches registered for this clinic yet'}</h4>
           <p className="text-xs text-muted-foreground max-w-sm mx-auto">
-            أضف اسم الفرع وموقعه وبيانات التواصل فقط؛ الطبيب يحدد المواعيد ويفعّل استقبال الحجوزات من حسابه.
+            {isRtl ? 'أضف اسم الفرع وموقعه وبيانات التواصل فقط؛ الطبيب يحدد المواعيد ويفعّل استقبال الحجوزات من حسابه.' : 'Add only the branch name, location and contact details; the doctor sets hours and enables bookings from their account.'}
           </p>
         </div>
       ) : (
@@ -533,25 +535,25 @@ export function OwnerBranchManager({
                   <div className="flex items-start justify-between gap-2">
                     <div className="space-y-0.5">
                       <div className="flex items-center gap-1.5">
-                        <h4 className="font-black text-sm text-foreground">{b.name}</h4>
+                        <h4 className="font-black text-sm text-foreground">{tDynamic(b.name)}</h4>
                         {b.isMain && (
                           <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-primary/10 text-primary font-bold">
-                            رئيسي
+                            {isRtl ? 'رئيسي' : 'Main'}
                           </span>
                         )}
                         {isDuplicateMain && (
                           <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-700 font-bold">
-                            فرع رئيسي مكرر
+                            {isRtl ? 'فرع رئيسي مكرر' : 'Duplicate main branch'}
                           </span>
                         )}
                         {b.isArchived && (
                           <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-600 font-bold">
-                            مؤرشف
+                            {isRtl ? 'مؤرشف' : 'Archived'}
                           </span>
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground font-medium">
-                        {b.governorate || 'القاهرة'} {b.city ? `• ${b.city}` : ''}
+                        {tDynamic(b.governorate || 'القاهرة')} {b.city ? `• ${tDynamic(b.city)}` : ''}
                       </p>
                     </div>
 
@@ -562,9 +564,9 @@ export function OwnerBranchManager({
                           ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30'
                           : 'bg-rose-500/10 text-rose-600 border-rose-500/30'
                       }`}
-                      title="الطبيب يتحكم في فتح وإغلاق الحجوزات من لوحة عيادته"
+                      title={(isRtl ? 'الطبيب يتحكم في فتح وإغلاق الحجوزات من لوحة عيادته' : 'The doctor opens and closes bookings from the clinic dashboard')}
                     >
-                      {b.isOpen !== false ? 'متاح للحجز' : 'مغلق مؤقتاً'}
+                      {b.isOpen !== false ? (isRtl ? 'متاح للحجز' : 'Open for booking') : (isRtl ? 'مغلق مؤقتاً' : 'Temporarily closed')}
                     </span>
                   </div>
 
@@ -572,7 +574,7 @@ export function OwnerBranchManager({
                   <div className="p-3 rounded-2xl bg-muted/40 border border-border/80 space-y-1.5 text-xs">
                     <div className="flex items-start gap-2 text-foreground">
                       <MapPin className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
-                      <span className="font-bold leading-relaxed">{b.address || 'لم يتم تسجيل العنوان بالتفصيل'}</span>
+                      <span className="font-bold leading-relaxed">{b.address || (isRtl ? 'لم يتم تسجيل العنوان بالتفصيل' : 'Full address not recorded')}</span>
                     </div>
 
                     {/* Maps & Coordinates status */}
@@ -580,10 +582,10 @@ export function OwnerBranchManager({
                       {hasExactLocation ? (
                         <span className="inline-flex items-center gap-1 text-emerald-600 font-bold">
                           <CheckCircle2 className="w-3 h-3" />
-                          GPS مؤكد ({Number(b.latitude).toFixed(3)}, {Number(b.longitude).toFixed(3)})
+                          {isRtl ? 'GPS مؤكد' : 'GPS confirmed'} ({Number(b.latitude).toFixed(3)}, {Number(b.longitude).toFixed(3)})
                         </span>
                       ) : (
-                        <span className="text-amber-600 font-medium">إحداثيات GPS غير محددة بدقة</span>
+                        <span className="text-amber-600 font-medium">{isRtl ? 'إحداثيات GPS غير محددة بدقة' : 'GPS coordinates not set precisely'}</span>
                       )}
 
                       {b.mapsLink && (
@@ -593,7 +595,7 @@ export function OwnerBranchManager({
                           rel="noopener noreferrer"
                           className="text-primary hover:underline flex items-center gap-0.5 font-bold"
                         >
-                          <span>الخريطة</span>
+                          <span>{isRtl ? 'الخريطة' : 'Map'}</span>
                           <ExternalLink className="w-3 h-3" />
                         </a>
                       )}
@@ -631,7 +633,7 @@ export function OwnerBranchManager({
                       className="h-8 px-3 rounded-xl text-xs font-bold"
                     >
                       <Power className="w-3.5 h-3.5 ml-1" />
-                      {togglingBranchId === b.id ? 'جاري الحفظ...' : b.isOpen === false ? 'فتح الحجز' : 'إيقاف الحجز'}
+                      {togglingBranchId === b.id ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : b.isOpen === false ? (isRtl ? 'فتح الحجز' : 'Open booking') : (isRtl ? 'إيقاف الحجز' : 'Pause booking')}
                     </Button>
                   )}
                   <Button
@@ -642,7 +644,7 @@ export function OwnerBranchManager({
                     className="h-8 px-3 rounded-xl text-xs font-bold hover:bg-muted cursor-pointer"
                   >
                     <Edit3 className="w-3.5 h-3.5 ml-1 text-primary" />
-                    تعديل الفرع
+                    {isRtl ? 'تعديل الفرع' : 'Edit branch'}
                   </Button>
 
                   <Button
@@ -657,7 +659,7 @@ export function OwnerBranchManager({
                     }`}
                   >
                     <Archive className="w-3.5 h-3.5 ml-1" />
-                    {b.isArchived ? 'استعادة الفرع' : 'حذف من الموقع'}
+                    {b.isArchived ? (isRtl ? 'استعادة الفرع' : 'Restore branch') : (isRtl ? 'حذف من الموقع' : 'Remove from site')}
                   </Button>
                 </div>
               </div>
@@ -669,14 +671,14 @@ export function OwnerBranchManager({
       {/* Add / Edit Branch Dialog */}
       {isModalOpen && (
         <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto p-6 rounded-3xl" dir="rtl">
+          <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto p-6 rounded-3xl" dir={dir}>
             <DialogHeader className="text-right pb-3 border-b border-border">
               <DialogTitle className="text-base font-black text-foreground flex items-center gap-2">
                 <Building2 className="w-5 h-5 text-primary" />
-                <span>{editingBranch ? `تعديل بيانات «${editingBranch.name}»` : 'إضافة فرع جديد للعيادة'}</span>
+                <span>{editingBranch ? (isRtl ? `تعديل بيانات «${editingBranch.name}»` : `Edit “${editingBranch.name}”`) : (isRtl ? 'إضافة فرع جديد للعيادة' : 'Add a new branch')}</span>
               </DialogTitle>
               <DialogDescription className="text-xs text-muted-foreground">
-                عيادة: {selectedClinic?.clinicName} — المالك يسجل بيانات المكان والتواصل، والطبيب يضبط المواعيد وحالة الفرع بعد ذلك.
+                {isRtl ? 'عيادة:' : 'Clinic:'} {selectedClinic?.clinicName} — {isRtl ? 'المالك يسجل بيانات المكان والتواصل، والطبيب يضبط المواعيد وحالة الفرع بعد ذلك.' : 'The owner records location and contact details; the doctor then sets hours and branch status.'}
               </DialogDescription>
             </DialogHeader>
 
@@ -684,29 +686,29 @@ export function OwnerBranchManager({
               {/* Basic Fields */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-foreground">اسم الفرع *</Label>
+                  <Label className="text-xs font-bold text-foreground">{isRtl ? 'اسم الفرع *' : 'Branch name *'}</Label>
                   <Input
                     required
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="مثال: فرع مدينة نصر، فرع الشيخ زايد"
+                    placeholder={(isRtl ? 'مثال: فرع مدينة نصر، فرع الشيخ زايد' : 'e.g. Nasr City branch, Sheikh Zayed branch')}
                     className="h-10 text-xs rounded-xl"
                   />
                 </div>
 
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-foreground">المحافظة والمدينة</Label>
+                  <Label className="text-xs font-bold text-foreground">{isRtl ? 'المحافظة والمدينة' : 'Governorate & city'}</Label>
                   <div className="grid grid-cols-2 gap-2">
                     <Input
                       value={governorate}
                       onChange={(e) => setGovernorate(e.target.value)}
-                      placeholder="المحافظة"
+                      placeholder={(isRtl ? 'المحافظة' : 'Governorate')}
                       className="h-10 text-xs rounded-xl"
                     />
                     <Input
                       value={city}
                       onChange={(e) => setCity(e.target.value)}
-                      placeholder="المدينة / المنطقة"
+                      placeholder={(isRtl ? 'المدينة / المنطقة' : 'City / area')}
                       className="h-10 text-xs rounded-xl"
                     />
                   </div>
@@ -715,11 +717,11 @@ export function OwnerBranchManager({
 
               {/* Address */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-foreground">العنوان التفصيلي للفرع</Label>
+                <Label className="text-xs font-bold text-foreground">{isRtl ? 'العنوان التفصيلي للفرع' : 'Full branch address'}</Label>
                 <Input
                   value={address}
                   onChange={(e) => setAddress(e.target.value)}
-                  placeholder="مثال: شارع التسعين الشمالي - مول الميديكال بارك - الدور الثالث - التجمع الخامس"
+                  placeholder={(isRtl ? 'مثال: شارع التسعين الشمالي - مول الميديكال بارك - الدور الثالث - التجمع الخامس' : 'e.g. North 90th Street - Medical Park Mall - 3rd floor - Fifth Settlement')}
                   className="h-10 text-xs rounded-xl"
                 />
               </div>
@@ -729,7 +731,7 @@ export function OwnerBranchManager({
                 <div className="flex items-center justify-between">
                   <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
                     <MapPin className="w-4 h-4 text-primary" />
-                    رابط خرائط جوجل الرسمي (Google Maps URL)
+                    {isRtl ? 'رابط خرائط جوجل الرسمي (Google Maps URL)' : 'Official Google Maps URL'}
                   </Label>
                   <Button
                     type="button"
@@ -740,7 +742,7 @@ export function OwnerBranchManager({
                     className="h-7 px-2.5 text-[11px] font-bold rounded-lg border-primary/30 text-primary hover:bg-primary/10 cursor-pointer"
                   >
                     <Compass className="w-3 h-3 ml-1" />
-                    {isResolvingCoords ? 'جاري التحقق...' : 'التحقق واستخراج الإحداثيات'}
+                    {isResolvingCoords ? (isRtl ? 'جاري التحقق...' : 'Verifying...') : (isRtl ? 'التحقق واستخراج الإحداثيات' : 'Verify & extract coordinates')}
                   </Button>
                 </div>
 
@@ -751,7 +753,7 @@ export function OwnerBranchManager({
                     setLocationVerified(false)
                     setVerifiedAddress(null)
                   }}
-                  placeholder="https://maps.app.goo.gl/... أو https://www.google.com/maps/..."
+                  placeholder={(isRtl ? 'https://maps.app.goo.gl/... أو https://www.google.com/maps/...' : 'https://maps.app.goo.gl/... or https://www.google.com/maps/...')}
                   className="h-10 text-xs rounded-xl font-mono text-left"
                   dir="ltr"
                 />
@@ -759,27 +761,27 @@ export function OwnerBranchManager({
                 {verifiedAddress && (
                   <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>تم التحقق وتثبيت الإحداثيات: {verifiedAddress}</span>
+                    <span>{isRtl ? 'تم التحقق وتثبيت الإحداثيات:' : 'Coordinates verified and pinned:'} {verifiedAddress}</span>
                   </div>
                 )}
 
                 <div className="grid grid-cols-2 gap-3 pt-1">
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-muted-foreground">خط العرض (Latitude)</Label>
+                    <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'خط العرض (Latitude)' : 'Latitude'}</Label>
                     <Input
                       value={latitude}
                       onChange={(e) => { setLatitude(e.target.value); setLocationVerified(false) }}
-                      placeholder="مثال: 30.05214"
+                      placeholder={(isRtl ? 'مثال: 30.05214' : 'e.g. 30.05214')}
                       className="h-9 text-xs rounded-xl font-mono text-left"
                       dir="ltr"
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-muted-foreground">خط الطول (Longitude)</Label>
+                    <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'خط الطول (Longitude)' : 'Longitude'}</Label>
                     <Input
                       value={longitude}
                       onChange={(e) => { setLongitude(e.target.value); setLocationVerified(false) }}
-                      placeholder="مثال: 31.34215"
+                      placeholder={(isRtl ? 'مثال: 31.34215' : 'e.g. 31.34215')}
                       className="h-9 text-xs rounded-xl font-mono text-left"
                       dir="ltr"
                     />
@@ -787,8 +789,8 @@ export function OwnerBranchManager({
                 </div>
                 <div className="flex items-start justify-between gap-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-slate-900">
                   <div className="space-y-1">
-                    <Label className="text-xs font-bold">أؤكد أن الدبوس في مكان الفرع بالضبط</Label>
-                    <p className="text-[11px] text-slate-600">بعد التأكد من الرابط والإحداثيات سيظهر الدبوس على صفحة المريض. لا تعتمد على البحث بالاسم وحده.</p>
+                    <Label className="text-xs font-bold">{isRtl ? 'أؤكد أن الدبوس في مكان الفرع بالضبط' : 'I confirm the pin is exactly at the branch location'}</Label>
+                    <p className="text-[11px] text-slate-600">{isRtl ? 'بعد التأكد من الرابط والإحداثيات سيظهر الدبوس على صفحة المريض. لا تعتمد على البحث بالاسم وحده.' : 'After the link and coordinates are confirmed, the pin appears on the patient page. Do not rely on name search alone.'}</p>
                   </div>
                   <Switch checked={locationVerified} onCheckedChange={setLocationVerified} />
                 </div>
@@ -797,7 +799,7 @@ export function OwnerBranchManager({
               {/* Contacts */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-foreground">هاتف الفرع (للحجز)</Label>
+                  <Label className="text-xs font-bold text-foreground">{isRtl ? 'هاتف الفرع (للحجز)' : 'Branch phone (for booking)'}</Label>
                   <Input
                     value={phone}
                     onChange={(e) => setPhone(e.target.value)}
@@ -807,7 +809,7 @@ export function OwnerBranchManager({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold text-foreground">واتساب الفرع</Label>
+                  <Label className="text-xs font-bold text-foreground">{isRtl ? 'واتساب الفرع' : 'Branch WhatsApp'}</Label>
                   <Input
                     value={whatsapp}
                     onChange={(e) => setWhatsapp(e.target.value)}
@@ -821,7 +823,7 @@ export function OwnerBranchManager({
               {/* Owner edits location identity only. Operational branch settings belong to the doctor. */}
               <div className="space-y-1.5">
                 <MediaUploader
-                  label="صورة مبنى الفرع (رفع مباشر من الجهاز — الحد الأقصى 2 ميجابايت)"
+                  label={(isRtl ? 'صورة مبنى الفرع (رفع مباشر من الجهاز — الحد الأقصى 2 ميجابايت)' : 'Branch building photo (upload from device, max 2 MB)')}
                   value={image}
                   onChange={(url) => setImage(url)}
                   folder="branches"
@@ -829,7 +831,7 @@ export function OwnerBranchManager({
                 />
               </div>
               <div className="p-3 rounded-2xl border border-sky-200 bg-sky-50/60 text-slate-700 text-xs">
-                بعد حفظ اسم الفرع وعنوانه وصورته وأرقام التواصل، يدخل الطبيب إلى «إدارة الفروع» لتحديد أيام العمل ومدة الكشف والحد اليومي وفتح أو إيقاف الحجز.
+                {isRtl ? 'بعد حفظ اسم الفرع وعنوانه وصورته وأرقام التواصل، يدخل الطبيب إلى «إدارة الفروع» لتحديد أيام العمل ومدة الكشف والحد اليومي وفتح أو إيقاف الحجز.' : 'After the branch name, address, photo and contact numbers are saved, the doctor goes to “Branch Management” to set working days, visit duration, daily limit, and open or pause booking.'}
               </div>
 
               {/* Submit / Cancel Buttons */}
@@ -840,7 +842,7 @@ export function OwnerBranchManager({
                   onClick={() => setIsModalOpen(false)}
                   className="rounded-xl text-xs font-bold h-10 px-5"
                 >
-                  إلغاء
+                  {isRtl ? 'إلغاء' : 'Cancel'}
                 </Button>
                 <Button
                   type="submit"
@@ -848,7 +850,7 @@ export function OwnerBranchManager({
                   className="rounded-xl text-xs font-bold h-10 px-6 bg-primary text-white hover:bg-primary/90 shadow-md cursor-pointer"
                 >
                   <Save className="w-4 h-4 ml-1.5" />
-                  {isSavingBranch ? 'جاري الحفظ...' : editingBranch ? 'حفظ تعديلات الفرع' : 'إنشاء الفرع الآن'}
+                  {isSavingBranch ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : editingBranch ? (isRtl ? 'حفظ تعديلات الفرع' : 'Save branch changes') : (isRtl ? 'إنشاء الفرع الآن' : 'Create branch now')}
                 </Button>
               </div>
             </form>

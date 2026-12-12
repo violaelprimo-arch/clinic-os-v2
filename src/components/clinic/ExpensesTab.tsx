@@ -24,12 +24,15 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import {
   EXPENSE_CATEGORY_LABELS,
+  EXPENSE_CATEGORY_LABELS_EN,
   PAYMENT_METHOD_LABELS,
+  PAYMENT_METHOD_LABELS_EN,
   type ExpenseCategory,
   type ExpenseRecord,
   type PaymentMethodType,
 } from '@/lib/clinic-erp'
 import { publishClinicQueueSignal } from '@/lib/queueSync'
+import { useLanguage } from '@/context/LanguageContext'
 
 interface ExpensesTabProps {
   slug: string
@@ -46,6 +49,11 @@ export function ExpensesTab({
   isReadOnly = false,
   labEnabled = false,
 }: ExpensesTabProps) {
+  const { isRtl, dir, tDynamic } = useLanguage()
+  const currency = isRtl ? 'ج.م' : 'EGP'
+  const numLocale = isRtl ? 'ar-EG' : 'en-US'
+  const categoryLabels: Record<string, string> = isRtl ? EXPENSE_CATEGORY_LABELS : EXPENSE_CATEGORY_LABELS_EN
+  const paymentLabels: Record<string, string> = isRtl ? PAYMENT_METHOD_LABELS : PAYMENT_METHOD_LABELS_EN
   const [expenses, setExpenses] = useState<ExpenseRecord[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
@@ -96,7 +104,7 @@ export function ExpensesTab({
         setExpenses(data.expenses)
       }
     } catch {
-      toast.error('تعذر تحميل سجل المصروفات')
+      toast.error((isRtl ? 'تعذر تحميل سجل المصروفات' : 'Could not load the expense log'))
     } finally {
       setLoading(false)
     }
@@ -117,7 +125,7 @@ export function ExpensesTab({
         }
       })
       .catch(() => {
-        if (!cancelled) toast.error('تعذر تحميل سجل المصروفات')
+        if (!cancelled) toast.error((isRtl ? 'تعذر تحميل سجل المصروفات' : 'Could not load the expense log'))
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -160,7 +168,7 @@ export function ExpensesTab({
     if (saving || isReadOnly) return
     const numAmt = Number(amount)
     if (!description.trim() || !Number.isFinite(numAmt) || numAmt <= 0) {
-      toast.error('يرجى إدخال البيان ومبلغ صحيح أكبر من صفر')
+      toast.error((isRtl ? 'يرجى إدخال البيان ومبلغ صحيح أكبر من صفر' : 'Please enter a description and a valid amount greater than zero'))
       return
     }
     setSaving(true)
@@ -200,15 +208,15 @@ export function ExpensesTab({
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || 'تعذر حفظ المصروف')
+        toast.error(data.error || (isRtl ? 'تعذر حفظ المصروف' : 'Could not save the expense'))
         return
       }
-      toast.success(editingExpense ? 'تم تعديل المصروف وحفظ سجل التغييرات' : 'تم تسجيل المصروف بنجاح')
+      toast.success(editingExpense ? (isRtl ? 'تم تعديل المصروف وحفظ سجل التغييرات' : 'Expense updated and change history saved') : (isRtl ? 'تم تسجيل المصروف بنجاح' : 'Expense recorded'))
       setDrawerOpen(false)
       notifyErpUpdated()
       void fetchExpenses()
     } catch {
-      toast.error('حدث خطأ أثناء الاتصال بالخادم')
+      toast.error((isRtl ? 'حدث خطأ أثناء الاتصال بالخادم' : 'An error occurred while contacting the server'))
     } finally {
       setSaving(false)
     }
@@ -216,7 +224,7 @@ export function ExpensesTab({
 
   const handleCancelExpense = async (exp: ExpenseRecord) => {
     if (!isDoctor || isReadOnly) return
-    const reason = prompt('سبب الإلغاء المحاسبي (يُحفظ في السجل ولا يُحذف):', 'إلغاء مصروف')
+    const reason = prompt(isRtl ? 'سبب الإلغاء المحاسبي (يُحفظ في السجل ولا يُحذف):' : 'Reason for voiding (kept in the log, never deleted):', isRtl ? 'إلغاء مصروف' : 'Expense voided')
     if (reason === null) return
     try {
       const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/expenses`, {
@@ -227,14 +235,14 @@ export function ExpensesTab({
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || 'تعذر إلغاء المصروف')
+        toast.error(data.error || (isRtl ? 'تعذر إلغاء المصروف' : 'Could not cancel the expense'))
         return
       }
-      toast.success('تم الإلغاء المحاسبي للمصروف مع الاحتفاظ بأثره')
+      toast.success((isRtl ? 'تم الإلغاء المحاسبي للمصروف مع الاحتفاظ بأثره' : 'Expense voided; the record is kept for audit'))
       notifyErpUpdated()
       void fetchExpenses()
     } catch {
-      toast.error('حدث خطأ أثناء الإلغاء')
+      toast.error((isRtl ? 'حدث خطأ أثناء الإلغاء' : 'An error occurred while cancelling'))
     }
   }
 
@@ -260,18 +268,20 @@ export function ExpensesTab({
   )
 
   const handleExportCsv = () => {
-    const header = ['البيان', 'المبلغ', 'التصنيف', 'القسم', 'التاريخ', 'الساعة', 'الفرع', 'طريقة الدفع', 'المسجل', 'الحالة']
+    const header = isRtl
+      ? ['البيان', 'المبلغ', 'التصنيف', 'القسم', 'التاريخ', 'الساعة', 'الفرع', 'طريقة الدفع', 'المسجل', 'الحالة']
+      : ['Description', 'Amount', 'Category', 'Department', 'Date', 'Time', 'Branch', 'Payment Method', 'Recorded By', 'Status']
     const rows = filtered.map((e) => [
       `"${(e.description || '').replace(/"/g, '""')}"`,
       e.amount,
-      EXPENSE_CATEGORY_LABELS[e.category] || e.category,
-      e.department === 'lab' ? 'المعمل' : e.department === 'general' ? 'عام' : 'العيادة',
+      categoryLabels[e.category] || e.category,
+      e.department === 'lab' ? (isRtl ? 'المعمل' : 'Lab') : e.department === 'general' ? (isRtl ? 'عام' : 'General') : (isRtl ? 'العيادة' : 'Clinic'),
       e.expenseDate,
       e.recordedTimeCairo,
-      e.branchName || 'الفرع الرئيسي',
-      PAYMENT_METHOD_LABELS[e.paymentMethod] || e.paymentMethod,
+      e.branchName ? tDynamic(e.branchName) : (isRtl ? 'الفرع الرئيسي' : 'Main Branch'),
+      paymentLabels[e.paymentMethod] || e.paymentMethod,
       e.recordedBy,
-      e.status === 'cancelled' ? 'ملغى محاسبيًا' : 'نشط',
+      e.status === 'cancelled' ? (isRtl ? 'ملغى محاسبيًا' : 'Voided') : (isRtl ? 'نشط' : 'Active'),
     ])
     const csv = '\uFEFF' + [header.join(','), ...rows.map((r) => r.join(','))].join('\n')
     const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
@@ -284,7 +294,7 @@ export function ExpensesTab({
   }
 
   return (
-    <div className="space-y-4" dir="rtl">
+    <div className="space-y-4" dir={dir}>
       {/* Header & KPI */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-card p-4 shadow-xs">
         <div className="flex items-center gap-3">
@@ -292,10 +302,10 @@ export function ExpensesTab({
             <Wallet className="w-5 h-5" />
           </div>
           <div>
-            <h3 className="text-sm font-black text-foreground">إدارة المصروفات والمدفوعات الخارجة</h3>
+            <h3 className="text-sm font-black text-foreground">{isRtl ? 'إدارة المصروفات والمدفوعات الخارجة' : 'Expenses & Outgoing Payments'}</h3>
             <p className="text-xs text-muted-foreground">
-              إجمالي المصروفات النشطة المعروضة:{' '}
-              <strong className="text-rose-600 font-mono">{totalActiveAmount.toLocaleString('ar-EG')} ج.م</strong>
+              {isRtl ? 'إجمالي المصروفات النشطة المعروضة:' : 'Total active expenses shown:'}{' '}
+              <strong className="text-rose-600 font-mono">{totalActiveAmount.toLocaleString(numLocale)} {currency}</strong>
             </p>
           </div>
         </div>
@@ -303,12 +313,12 @@ export function ExpensesTab({
         <div className="flex flex-wrap items-center gap-2">
           <Button type="button" variant="outline" size="sm" onClick={handleExportCsv} className="h-9 text-xs font-bold rounded-xl gap-1.5">
             <Download className="w-3.5 h-3.5" />
-            <span>تصدير CSV</span>
+            <span>{isRtl ? 'تصدير CSV' : 'Export CSV'}</span>
           </Button>
           {!isReadOnly && (
             <Button type="button" size="sm" onClick={openNewDrawer} className="h-9 text-xs font-black rounded-xl yalla-gradient-btn text-white gap-1.5">
               <Plus className="w-4 h-4" />
-              <span>تسجيل مصروف جديد</span>
+              <span>{isRtl ? 'تسجيل مصروف جديد' : 'Record New Expense'}</span>
             </Button>
           )}
         </div>
@@ -317,12 +327,12 @@ export function ExpensesTab({
       {/* Filters */}
       <div className="flex flex-wrap items-center gap-2.5">
         <div className="relative flex-1 min-w-[200px]">
-          <Search className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <Search className="absolute start-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="بحث في البيان أو الملاحظات أو المسجل..."
-            className="pr-9 h-9 text-xs rounded-xl"
+            placeholder={(isRtl ? 'بحث في البيان أو الملاحظات أو المسجل...' : 'Search description, notes or recorder...')}
+            className="ps-9 h-9 text-xs rounded-xl"
           />
         </div>
         <select
@@ -330,8 +340,8 @@ export function ExpensesTab({
           onChange={(e) => setCategoryFilter(e.target.value)}
           className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-bold"
         >
-          <option value="all">كل التصنيفات</option>
-          {Object.entries(EXPENSE_CATEGORY_LABELS).map(([k, v]) => (
+          <option value="all">{isRtl ? 'كل التصنيفات' : 'All categories'}</option>
+          {Object.entries(categoryLabels).map(([k, v]) => (
             <option key={k} value={k}>{v}</option>
           ))}
         </select>
@@ -341,10 +351,10 @@ export function ExpensesTab({
             onChange={(e) => setDepartmentFilter(e.target.value)}
             className="h-9 rounded-xl border border-border bg-card px-3 text-xs font-bold"
           >
-            <option value="all">كل الأقسام</option>
-            <option value="clinic">العيادة</option>
-            <option value="lab">المعمل</option>
-            <option value="general">مصروفات عامة</option>
+            <option value="all">{isRtl ? 'كل الأقسام' : 'All departments'}</option>
+            <option value="clinic">{isRtl ? 'العيادة' : 'Clinic'}</option>
+            <option value="lab">{isRtl ? 'المعمل' : 'Lab'}</option>
+            <option value="general">{isRtl ? 'مصروفات عامة' : 'General expenses'}</option>
           </select>
         )}
         <label className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground cursor-pointer px-2">
@@ -354,7 +364,7 @@ export function ExpensesTab({
             onChange={(e) => setIncludeCancelled(e.target.checked)}
             className="rounded"
           />
-          <span>عرض الملغى محاسبيًا</span>
+          <span>{isRtl ? 'عرض الملغى محاسبيًا' : 'Show voided'}</span>
         </label>
       </div>
 
@@ -363,24 +373,24 @@ export function ExpensesTab({
         <table className="w-full text-xs">
           <thead className="bg-muted/50 border-b border-border text-muted-foreground font-bold">
             <tr>
-              <th className="py-3 px-4 text-right">البيان</th>
-              <th className="py-3 px-4 text-right">المبلغ</th>
-              <th className="py-3 px-4 text-right">التصنيف</th>
-              <th className="py-3 px-4 text-right">التاريخ والساعة</th>
-              <th className="py-3 px-4 text-right">الفرع / القسم</th>
-              <th className="py-3 px-4 text-right">طريقة الدفع</th>
-              <th className="py-3 px-4 text-right">المسجل</th>
-              <th className="py-3 px-4 text-center">إجراءات</th>
+              <th className="py-3 px-4 text-start">{isRtl ? 'البيان' : 'Description'}</th>
+              <th className="py-3 px-4 text-start">{isRtl ? 'المبلغ' : 'Amount'}</th>
+              <th className="py-3 px-4 text-start">{isRtl ? 'التصنيف' : 'Category'}</th>
+              <th className="py-3 px-4 text-start">{isRtl ? 'التاريخ والساعة' : 'Date & Time'}</th>
+              <th className="py-3 px-4 text-start">{isRtl ? 'الفرع / القسم' : 'Branch / Department'}</th>
+              <th className="py-3 px-4 text-start">{isRtl ? 'طريقة الدفع' : 'Payment Method'}</th>
+              <th className="py-3 px-4 text-start">{isRtl ? 'المسجل' : 'Recorded by'}</th>
+              <th className="py-3 px-4 text-center">{isRtl ? 'إجراءات' : 'Actions'}</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-border">
             {loading ? (
               <tr>
-                <td colSpan={8} className="py-8 text-center text-muted-foreground">جاري تحميل المصروفات...</td>
+                <td colSpan={8} className="py-8 text-center text-muted-foreground">{isRtl ? 'جاري تحميل المصروفات...' : 'Loading expenses...'}</td>
               </tr>
             ) : filtered.length === 0 ? (
               <tr>
-                <td colSpan={8} className="py-8 text-center text-muted-foreground">لا توجد مصروفات مسجلة مطابقة للتصفية.</td>
+                <td colSpan={8} className="py-8 text-center text-muted-foreground">{isRtl ? 'لا توجد مصروفات مسجلة مطابقة للتصفية.' : 'No expenses match the current filters.'}</td>
               </tr>
             ) : (
               filtered.map((exp) => {
@@ -393,22 +403,22 @@ export function ExpensesTab({
                       </div>
                       {exp.isPaid === false && !isCancelled && (
                         <Badge variant="outline" className="mt-1 text-[10px] border-amber-400 text-amber-700 bg-amber-50">
-                          مستحق الدفع (غير مسدد نقدياً بعد)
+                          {isRtl ? 'مستحق الدفع (غير مسدد نقدياً بعد)' : 'Payable (not yet paid in cash)'}
                         </Badge>
                       )}
                       {exp.notes && <div className="text-[11px] text-muted-foreground mt-0.5">{exp.notes}</div>}
                       {isCancelled && (
                         <Badge variant="destructive" className="mt-1 text-[10px]">
-                          ملغى محاسبيًا: {exp.cancelReason}
+                          {isRtl ? 'ملغى محاسبيًا:' : 'Voided:'} {exp.cancelReason}
                         </Badge>
                       )}
                     </td>
                     <td className="py-3 px-4 font-black font-mono text-rose-600">
-                      {Number(exp.amount).toLocaleString('ar-EG')} ج.م
+                      {Number(exp.amount).toLocaleString(numLocale)} {currency}
                     </td>
                     <td className="py-3 px-4">
                       <Badge variant="outline" className="text-[10px]">
-                        {EXPENSE_CATEGORY_LABELS[exp.category] || exp.category}
+                        {categoryLabels[exp.category] || exp.category}
                       </Badge>
                     </td>
                     <td className="py-3 px-4 font-mono text-[11px] text-muted-foreground">
@@ -416,13 +426,13 @@ export function ExpensesTab({
                       <div className="flex items-center gap-1"><Clock className="w-3 h-3" /> {exp.recordedTimeCairo}</div>
                     </td>
                     <td className="py-3 px-4 text-[11px]">
-                      <div>{exp.branchName || 'الفرع الرئيسي'}</div>
+                      <div>{exp.branchName ? tDynamic(exp.branchName) : (isRtl ? 'الفرع الرئيسي' : 'Main Branch')}</div>
                       <span className="text-muted-foreground">
-                        {exp.department === 'lab' ? 'المعمل' : exp.department === 'general' ? 'عام' : 'العيادة'}
+                        {exp.department === 'lab' ? (isRtl ? 'المعمل' : 'Lab') : exp.department === 'general' ? (isRtl ? 'عام' : 'General') : (isRtl ? 'العيادة' : 'Clinic')}
                       </span>
                     </td>
                     <td className="py-3 px-4 text-[11px] font-medium">
-                      {PAYMENT_METHOD_LABELS[exp.paymentMethod] || exp.paymentMethod}
+                      {paymentLabels[exp.paymentMethod] || exp.paymentMethod}
                     </td>
                     <td className="py-3 px-4 text-[11px] text-muted-foreground">
                       {exp.recordedBy}
@@ -435,7 +445,7 @@ export function ExpensesTab({
                             size="icon"
                             variant="ghost"
                             onClick={() => setHistoryModalExpense(exp)}
-                            title="سجل التعديلات"
+                            title={(isRtl ? 'سجل التعديلات' : 'Edit History')}
                             className="h-7 w-7 text-sky-600"
                           >
                             <History className="w-3.5 h-3.5" />
@@ -448,7 +458,7 @@ export function ExpensesTab({
                               size="icon"
                               variant="ghost"
                               onClick={() => openEditDrawer(exp)}
-                              title="تعديل"
+                              title={(isRtl ? 'تعديل' : 'Edit')}
                               className="h-7 w-7 text-primary"
                             >
                               <Edit className="w-3.5 h-3.5" />
@@ -458,7 +468,7 @@ export function ExpensesTab({
                               size="icon"
                               variant="ghost"
                               onClick={() => handleCancelExpense(exp)}
-                              title="إلغاء محاسبي"
+                              title={(isRtl ? 'إلغاء محاسبي' : 'Void')}
                               className="h-7 w-7 text-rose-600"
                             >
                               <Ban className="w-3.5 h-3.5" />
@@ -483,7 +493,7 @@ export function ExpensesTab({
             <div className="p-5 border-b border-border flex items-center justify-between">
               <h3 className="text-base font-black text-foreground flex items-center gap-2">
                 <Receipt className="w-5 h-5 text-primary" />
-                <span>{editingExpense ? 'تعديل مصروف مسجل' : 'تسجيل مصروف جديد'}</span>
+                <span>{editingExpense ? (isRtl ? 'تعديل مصروف مسجل' : 'Edit Recorded Expense') : (isRtl ? 'تسجيل مصروف جديد' : 'Record New Expense')}</span>
               </h3>
               <Button type="button" size="icon" variant="ghost" onClick={() => setDrawerOpen(false)}>
                 <X className="w-4 h-4" />
@@ -492,19 +502,19 @@ export function ExpensesTab({
 
             <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-5 space-y-4">
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold">البيان (سبب المصروف) *</Label>
+                <Label className="text-xs font-bold">{isRtl ? 'البيان (سبب المصروف) *' : 'Description (reason for expense) *'}</Label>
                 <Input
                   required
                   value={description}
                   onChange={(e) => setDescription(e.target.value)}
-                  placeholder="مثال: فاتورة كهرباء شهر نوفمبر / صيانة جهاز..."
+                  placeholder={(isRtl ? 'مثال: فاتورة كهرباء شهر نوفمبر / صيانة جهاز...' : 'e.g. November electricity bill / device maintenance...')}
                   className="h-10 text-xs rounded-xl"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold">المبلغ (جنيه مصري) *</Label>
+                  <Label className="text-xs font-bold">{isRtl ? 'المبلغ (جنيه مصري) *' : 'Amount (EGP) *'}</Label>
                   <Input
                     required
                     type="number"
@@ -518,13 +528,13 @@ export function ExpensesTab({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold">التصنيف</Label>
+                  <Label className="text-xs font-bold">{isRtl ? 'التصنيف' : 'Category'}</Label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value as ExpenseCategory)}
                     className="w-full h-10 rounded-xl border border-border bg-background px-3 text-xs font-bold"
                   >
-                    {Object.entries(EXPENSE_CATEGORY_LABELS).map(([k, v]) => (
+                    {Object.entries(categoryLabels).map(([k, v]) => (
                       <option key={k} value={k}>{v}</option>
                     ))}
                   </select>
@@ -533,7 +543,7 @@ export function ExpensesTab({
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold">تاريخ حدوث المصروف</Label>
+                  <Label className="text-xs font-bold">{isRtl ? 'تاريخ حدوث المصروف' : 'Expense date'}</Label>
                   <Input
                     type="date"
                     value={expenseDate}
@@ -544,13 +554,13 @@ export function ExpensesTab({
                   />
                 </div>
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold">طريقة الدفع</Label>
+                  <Label className="text-xs font-bold">{isRtl ? 'طريقة الدفع' : 'Payment Method'}</Label>
                   <select
                     value={paymentMethod}
                     onChange={(e) => setPaymentMethod(e.target.value as PaymentMethodType)}
                     className="w-full h-10 rounded-xl border border-border bg-background px-3 text-xs font-bold"
                   >
-                    {Object.entries(PAYMENT_METHOD_LABELS).map(([k, v]) => (
+                    {Object.entries(paymentLabels).map(([k, v]) => (
                       <option key={k} value={k}>{v}</option>
                     ))}
                   </select>
@@ -559,19 +569,19 @@ export function ExpensesTab({
 
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-bold">حالة السداد النقدي</Label>
+                  <Label className="text-xs font-bold">{isRtl ? 'حالة السداد النقدي' : 'Cash payment status'}</Label>
                   <select
                     value={isPaid ? 'paid' : 'unpaid'}
                     onChange={(e) => setIsPaid(e.target.value === 'paid')}
                     className="w-full h-10 rounded-xl border border-border bg-background px-3 text-xs font-bold"
                   >
-                    <option value="paid">مدفوع فعلياً</option>
-                    <option value="unpaid">مستحق الدفع لاحقاً</option>
+                    <option value="paid">{isRtl ? 'مدفوع فعلياً' : 'Paid'}</option>
+                    <option value="unpaid">{isRtl ? 'مستحق الدفع لاحقاً' : 'Payable later'}</option>
                   </select>
                 </div>
                 {isPaid && (
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-bold">تاريخ الدفع الفعلي</Label>
+                    <Label className="text-xs font-bold">{isRtl ? 'تاريخ الدفع الفعلي' : 'Actual payment date'}</Label>
                     <Input
                       type="date"
                       value={paidDate}
@@ -586,56 +596,56 @@ export function ExpensesTab({
               {!editingExpense && (
                 <div className="grid grid-cols-2 gap-3">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-bold">الفرع</Label>
+                    <Label className="text-xs font-bold">{isRtl ? 'الفرع' : 'Branch'}</Label>
                     <select
                       value={branchId}
                       onChange={(e) => setBranchId(e.target.value)}
                       className="w-full h-10 rounded-xl border border-border bg-background px-3 text-xs font-bold"
                     >
-                      <option value="main">الفرع الرئيسي</option>
+                      <option value="main">{isRtl ? 'الفرع الرئيسي' : 'Main Branch'}</option>
                       {branches.map((b) => (
-                        <option key={b.id} value={b.id}>{b.name}</option>
+                        <option key={b.id} value={b.id}>{tDynamic(b.name)}</option>
                       ))}
                     </select>
                   </div>
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-bold">القسم</Label>
+                    <Label className="text-xs font-bold">{isRtl ? 'القسم' : 'Department'}</Label>
                     <select
                       value={department}
                       onChange={(e) => setDepartment(e.target.value as any)}
                       className="w-full h-10 rounded-xl border border-border bg-background px-3 text-xs font-bold"
                     >
-                      <option value="clinic">العيادة</option>
-                      {labEnabled && <option value="lab">المعمل</option>}
-                      <option value="general">مصروفات عامة</option>
+                      <option value="clinic">{isRtl ? 'العيادة' : 'Clinic'}</option>
+                      {labEnabled && <option value="lab">{isRtl ? 'المعمل' : 'Lab'}</option>}
+                      <option value="general">{isRtl ? 'مصروفات عامة' : 'General expenses'}</option>
                     </select>
                   </div>
                 </div>
               )}
 
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold">ملاحظات إضافية (اختياري)</Label>
+                <Label className="text-xs font-bold">{isRtl ? 'ملاحظات إضافية (اختياري)' : 'Additional notes (optional)'}</Label>
                 <textarea
                   rows={3}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
                   className="w-full rounded-xl border border-border bg-background p-3 text-xs"
-                  placeholder="رقم الإيصال أو تفاصيل إضافية..."
+                  placeholder={(isRtl ? 'رقم الإيصال أو تفاصيل إضافية...' : 'Receipt number or extra details...')}
                 />
               </div>
 
               <div className="rounded-xl bg-muted/40 border border-border p-3 text-[11px] text-muted-foreground flex items-center gap-2">
                 <Clock className="w-4 h-4 text-primary shrink-0" />
-                <span>يتم تسجيل تاريخ وساعة الإدخال تلقائيًا من ساعة السيرفر بتوقيت القاهرة.</span>
+                <span>{isRtl ? 'يتم تسجيل تاريخ وساعة الإدخال تلقائيًا من ساعة السيرفر بتوقيت القاهرة.' : 'Entry date and time are recorded automatically from the server clock (Cairo time).'}</span>
               </div>
 
               <div className="flex items-center gap-2 pt-2">
                 <Button type="button" variant="outline" onClick={() => setDrawerOpen(false)} className="flex-1 h-10 text-xs font-bold rounded-xl">
-                  إلغاء
+                  {isRtl ? 'إلغاء' : 'Cancel'}
                 </Button>
                 <Button type="submit" disabled={saving} className="flex-1 h-10 text-xs font-black rounded-xl yalla-gradient-btn text-white">
-                  <CheckCircle2 className="w-4 h-4 ml-1.5" />
-                  {saving ? 'جاري الحفظ...' : 'حفظ المصروف'}
+                  <CheckCircle2 className="w-4 h-4 me-1.5" />
+                  {saving ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : (isRtl ? 'حفظ المصروف' : 'Save Expense')}
                 </Button>
               </div>
             </form>
@@ -648,7 +658,7 @@ export function ExpensesTab({
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div className="bg-card rounded-2xl border border-border max-w-lg w-full p-5 space-y-4">
             <div className="flex items-center justify-between border-b pb-3">
-              <h4 className="font-black text-sm">سجل التعديلات السابقة للمصروف</h4>
+              <h4 className="font-black text-sm">{isRtl ? 'سجل التعديلات السابقة للمصروف' : 'Previous edits for this expense'}</h4>
               <Button type="button" size="icon" variant="ghost" onClick={() => setHistoryModalExpense(null)}>
                 <X className="w-4 h-4" />
               </Button>
@@ -656,9 +666,9 @@ export function ExpensesTab({
             <div className="space-y-2 max-h-72 overflow-y-auto text-xs">
               {(historyModalExpense.editHistory || []).map((h, i) => (
                 <div key={i} className="rounded-xl border border-border p-3 bg-muted/30 space-y-1">
-                  <div className="font-bold">المبلغ السابق: {h.previousAmount} ج.م — {h.previousDescription}</div>
+                  <div className="font-bold">{isRtl ? 'المبلغ السابق:' : 'Previous amount:'} {h.previousAmount} {currency} — {h.previousDescription}</div>
                   <div className="text-[11px] text-muted-foreground">
-                    تعديل بواسطة: {h.editedBy} • {new Date(h.editedAt).toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' })}
+                    {isRtl ? 'تعديل بواسطة:' : 'Edited by:'} {h.editedBy} • {new Date(h.editedAt).toLocaleString(numLocale, { timeZone: 'Africa/Cairo' })}
                   </div>
                 </div>
               ))}

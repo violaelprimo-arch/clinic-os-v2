@@ -424,7 +424,7 @@ export default function RealInteractiveMap({
           type="button"
           onClick={() => setIsFullscreen(!isFullscreen)}
           className="w-8 h-8 rounded-xl bg-slate-950/85 backdrop-blur-md border border-cyan-500/30 text-slate-200 hover:text-white hover:bg-cyan-500/20 flex items-center justify-center transition-colors shadow-xl cursor-pointer"
-          title={isFullscreen ? 'تصغير الخريطة' : 'ملء الشاشة'}
+          title={isFullscreen ? (isRtl ? 'تصغير الخريطة' : 'Exit fullscreen') : (isRtl ? 'ملء الشاشة' : 'Fullscreen')}
         >
           {isFullscreen ? <Minimize2 className="w-4 h-4" /> : <Maximize2 className="w-4 h-4" />}
         </button>
@@ -437,7 +437,7 @@ export default function RealInteractiveMap({
             type="button"
             onClick={handleZoomIn}
             className="w-7 h-7 rounded-xl bg-white/10 hover:bg-cyan-500/30 text-white flex items-center justify-center transition-colors cursor-pointer"
-            title="تكبير (أو استخدم عجلة الماوس)"
+            title={isRtl ? 'تكبير (أو استخدم عجلة الماوس)' : 'Zoom in (or use the mouse wheel)'}
           >
             <ZoomIn className="w-3.5 h-3.5" />
           </button>
@@ -445,7 +445,7 @@ export default function RealInteractiveMap({
             type="button"
             onClick={handleZoomOut}
             className="w-7 h-7 rounded-xl bg-white/10 hover:bg-cyan-500/30 text-white flex items-center justify-center transition-colors cursor-pointer"
-            title="تصغير"
+            title={isRtl ? 'تصغير' : 'Zoom out'}
           >
             <ZoomOut className="w-3.5 h-3.5" />
           </button>
@@ -453,7 +453,7 @@ export default function RealInteractiveMap({
             type="button"
             onClick={handleReset}
             className="w-7 h-7 rounded-xl bg-white/10 hover:bg-cyan-500/30 text-white flex items-center justify-center transition-colors cursor-pointer"
-            title="إعادة ضبط زاوية الرؤية"
+            title={isRtl ? 'إعادة ضبط زاوية الرؤية' : 'Reset view'}
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>

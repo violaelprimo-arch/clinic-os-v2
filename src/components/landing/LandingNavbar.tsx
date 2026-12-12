@@ -99,7 +99,7 @@ export function LandingNavbar({ config, onOpenTrial }: LandingNavbarProps) {
             type="button"
             onClick={() => setMobileMenuOpen((o) => !o)}
             className="landing-btn-press lg:hidden p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 transition-colors cursor-pointer"
-            aria-label="القائمة"
+            aria-label={(isRtl ? 'القائمة' : 'Menu')}
           >
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>

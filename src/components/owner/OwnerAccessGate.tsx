@@ -33,11 +33,11 @@ export function OwnerAccessGate({ children }: { children: ReactNode }) {
       data = JSON.parse(text)
     } catch {
       throw Error(response.status === 503 || response.status === 504 || response.status === 502
-        ? 'الخدمة غير متاحة مؤقتاً أو استنفذ الخادم وقت المعالجة. يرجى إعادة المحاولة.'
-        : `استجابة غير متوقعة من الخادم (${response.status}).`)
+        ? (isRtl ? 'الخدمة غير متاحة مؤقتاً أو استنفذ الخادم وقت المعالجة. يرجى إعادة المحاولة.' : 'The service is temporarily unavailable or the server timed out. Please try again.')
+        : (isRtl ? `استجابة غير متوقعة من الخادم (${response.status}).` : `Unexpected server response (${response.status}).`))
     }
     if (!response.ok)
-      throw Error((data.error || 'تعذر تسجيل الدخول.') + (data.code ? ` [${data.code}]` : ''))
+      throw Error((data.error || (isRtl ? 'تعذر تسجيل الدخول.' : 'Could not sign in.')) + (data.code ? ` [${data.code}]` : ''))
     return data
   }
 
@@ -55,7 +55,7 @@ export function OwnerAccessGate({ children }: { children: ReactNode }) {
         if (!cancelled) setState('ready')
       } catch (e) {
         if (!cancelled) {
-          setError(e instanceof Error ? e.message : 'تعذر التحقق من جلسة المالك.')
+          setError(e instanceof Error ? e.message : (isRtl ? 'تعذر التحقق من جلسة المالك.' : 'Could not verify the owner session.'))
           setState('login')
         }
       }
@@ -78,7 +78,7 @@ export function OwnerAccessGate({ children }: { children: ReactNode }) {
       setState('ready')
     } catch (e) {
       if (firebaseSignedIn) await signOut(auth).catch(() => undefined)
-      setError(e instanceof Error ? e.message : 'تعذر تسجيل الدخول.')
+      setError(e instanceof Error ? e.message : (isRtl ? 'تعذر تسجيل الدخول.' : 'Could not sign in.'))
     } finally {
       setBusy(false)
     }
@@ -91,11 +91,11 @@ export function OwnerAccessGate({ children }: { children: ReactNode }) {
       try {
         const user = auth.currentUser
         if (!user || user.email?.toLowerCase() !== OWNER_EMAIL)
-          throw Error('انتهت جلسة المالك. سجّل الدخول مرة أخرى.')
+          throw Error((isRtl ? 'انتهت جلسة المالك. سجّل الدخول مرة أخرى.' : 'The owner session ended. Please sign in again.'))
         await exchangeFirebaseToken(await user.getIdToken(true))
       } catch {
         setState('login')
-        setError('انتهت صلاحية جلسة المالك. سجّل الدخول مرة أخرى.')
+        setError((isRtl ? 'انتهت صلاحية جلسة المالك. سجّل الدخول مرة أخرى.' : 'The owner session expired. Please sign in again.'))
       }
     }, 45 * 60 * 1000)
     return () => clearInterval(renewal)
@@ -108,13 +108,13 @@ export function OwnerAccessGate({ children }: { children: ReactNode }) {
         method: 'DELETE',
         credentials: 'same-origin',
       })
-      if (!response.ok) throw Error('تعذر إنهاء الجلسة. حاول مرة أخرى.')
+      if (!response.ok) throw Error((isRtl ? 'تعذر إنهاء الجلسة. حاول مرة أخرى.' : 'Could not end the session. Please try again.'))
       await signOut(auth)
       setState('login')
       setPassword('')
       setError('')
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'تعذر تسجيل الخروج.')
+      setError(e instanceof Error ? e.message : (isRtl ? 'تعذر تسجيل الخروج.' : 'Could not sign out.'))
     } finally {
       setBusy(false)
     }

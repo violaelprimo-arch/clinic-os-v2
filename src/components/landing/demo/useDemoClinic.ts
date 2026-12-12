@@ -1,6 +1,8 @@
 'use client'
 
 import { useState, useCallback, useMemo } from 'react'
+import { useLanguage } from '@/context/LanguageContext'
+import { localizeDemo } from './demoLocale'
 import {
   DemoAppointment,
   DemoPatient,
@@ -237,6 +239,7 @@ const INITIAL_PRESCRIPTIONS: DemoPrescription[] = [
 ]
 
 export function useDemoClinic() {
+  const { isRtl } = useLanguage()
   const [platformTab, setPlatformTab] = useState<DemoPlatformTab>('doctor')
   const [doctorSubTab, setDoctorSubTab] = useState<DemoDoctorSubTab>('dashboard')
   const [appointments, setAppointments] = useState<DemoAppointment[]>(INITIAL_APPOINTMENTS)
@@ -485,24 +488,41 @@ export function useDemoClinic() {
     setDoctorSubTab('dashboard')
   }, [])
 
+  const view = useMemo(() => {
+    const data = {
+      clinicInfo: DEMO_CLINIC_INFO,
+      services: DEMO_SERVICES,
+      appointments,
+      patients,
+      prescriptions,
+      lastBookedTicket,
+      currentInExam,
+      nextWaiting,
+      waitingList,
+      completedList,
+      skippedList,
+    }
+    return isRtl ? data : localizeDemo(data)
+  }, [isRtl, appointments, patients, prescriptions, lastBookedTicket, currentInExam, nextWaiting, waitingList, completedList, skippedList])
+
   return {
-    clinicInfo: DEMO_CLINIC_INFO,
-    services: DEMO_SERVICES,
+    clinicInfo: view.clinicInfo,
+    services: view.services,
     platformTab,
     setPlatformTab,
     doctorSubTab,
     setDoctorSubTab,
-    appointments,
-    patients,
-    prescriptions,
+    appointments: view.appointments,
+    patients: view.patients,
+    prescriptions: view.prescriptions,
     selectedPatientId,
     setSelectedPatientId,
-    lastBookedTicket,
-    currentInExam,
-    nextWaiting,
-    waitingList,
-    completedList,
-    skippedList,
+    lastBookedTicket: view.lastBookedTicket,
+    currentInExam: view.currentInExam,
+    nextWaiting: view.nextWaiting,
+    waitingList: view.waitingList,
+    completedList: view.completedList,
+    skippedList: view.skippedList,
     totalRevenue,
     pendingRevenue,
     cashRevenue,

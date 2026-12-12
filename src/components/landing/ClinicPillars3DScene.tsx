@@ -204,7 +204,7 @@ export function ClinicPillars3DScene({
             {isRtl ? 'مدار المنظومة السحابية المتكاملة' : 'Interactive Cloud OS Orbit'}
           </span>
           <span className="hidden sm:inline-block px-2 py-0.5 rounded-full bg-sky-950/80 border border-sky-800/60 text-sky-400 font-mono text-[10px] font-bold">
-            {expandedIndex !== null ? `${expandedIndex + 1} / ${visibleCards.length}` : `${visibleCards.length} وظائف سحابية`}
+            {expandedIndex !== null ? `${expandedIndex + 1} / ${visibleCards.length}` : (isRtl ? `${visibleCards.length} وظائف سحابية` : `${visibleCards.length} cloud functions`)}
           </span>
         </div>
 
@@ -299,7 +299,7 @@ export function ClinicPillars3DScene({
                 key={card.id || idx}
                 type="button"
                 onClick={() => handleCardClick(idx)}
-                aria-label={`توسيع ${card.title}`}
+                aria-label={isRtl ? `توسيع ${card.title}` : `Expand ${card.title}`}
                 className="absolute pointer-events-auto cursor-pointer group transition-all duration-300 ease-out focus:outline-hidden"
                 style={{
                   transform: `translate3d(${x}px, ${y}px, ${z}px) scale(${scale})`,
@@ -346,7 +346,7 @@ export function ClinicPillars3DScene({
           <div
             onClick={() => setExpandedIndex(null)}
             className="absolute inset-0 z-30 bg-black/60 backdrop-blur-xs transition-opacity animate-in fade-in duration-300 cursor-pointer"
-            title="انقر للإغلاق والرجوع للمدار"
+            title={(isRtl ? 'انقر للإغلاق والرجوع للمدار' : 'Click to close and return to the orbit')}
           />
         )}
 
@@ -394,8 +394,8 @@ export function ClinicPillars3DScene({
                 type="button"
                 onClick={() => setExpandedIndex(null)}
                 className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-slate-300 hover:text-white flex items-center justify-center transition-colors cursor-pointer border border-white/15"
-                title="إغلاق والرجوع للمدار"
-                aria-label="إغلاق"
+                title={(isRtl ? 'إغلاق والرجوع للمدار' : 'Close and return to the orbit')}
+                aria-label={(isRtl ? 'إغلاق' : 'Close')}
               >
                 <X className="w-4 h-4" />
               </button>

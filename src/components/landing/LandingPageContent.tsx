@@ -130,16 +130,16 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
 
     const clientErrors: Record<string, string> = {}
     if (!doctorName.trim() || doctorName.trim().length < 2) {
-      clientErrors.doctorName = 'اسم الطبيب يجب أن يتكون من حرفين على الأقل'
+      clientErrors.doctorName = (isRtl ? 'اسم الطبيب يجب أن يتكون من حرفين على الأقل' : 'The doctor\'s name must be at least 2 characters')
     }
     if (!clinicName.trim() || clinicName.trim().length < 2) {
-      clientErrors.clinicName = 'اسم العيادة يجب أن يتكون من حرفين على الأقل'
+      clientErrors.clinicName = (isRtl ? 'اسم العيادة يجب أن يتكون من حرفين على الأقل' : 'The clinic name must be at least 2 characters')
     }
     if (!phone.trim()) {
-      clientErrors.phone = 'رقم الهاتف مطلوب'
+      clientErrors.phone = (isRtl ? 'رقم الهاتف مطلوب' : 'Phone number is required')
     }
     if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
-      clientErrors.email = 'يرجى إدخال بريد إلكتروني صحيح (مثال: doctor@example.com)'
+      clientErrors.email = (isRtl ? 'يرجى إدخال بريد إلكتروني صحيح (مثال: doctor@example.com)' : 'Please enter a valid email (e.g. doctor@example.com)')
     }
 
     if (Object.keys(clientErrors).length > 0) {
@@ -148,7 +148,7 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
       else if (clientErrors.clinicName) clinicNameInputRef.current?.focus()
       else if (clientErrors.phone) phoneInputRef.current?.focus()
       else if (clientErrors.email) emailInputRef.current?.focus()
-      toast.error('يرجى مراجعة الحقول المحددة وتصحيح البيانات')
+      toast.error((isRtl ? 'يرجى مراجعة الحقول المحددة وتصحيح البيانات' : 'Please review the highlighted fields'))
       return
     }
 
@@ -172,7 +172,7 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
         setSubmittedRequestNumber(response.requestNumber)
       }
       setTrialSuccess(true)
-      toast.success('تم تسجيل طلب التجربة بنجاح!')
+      toast.success((isRtl ? 'تم تسجيل طلب التجربة بنجاح!' : 'Trial request submitted!'))
     } catch (err: any) {
       if (err?.fieldErrors && typeof err.fieldErrors === 'object' && Object.keys(err.fieldErrors).length > 0) {
         setFieldErrors(err.fieldErrors)
@@ -181,9 +181,9 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
         else if (err.fieldErrors.specialty) specialtyInputRef.current?.focus()
         else if (err.fieldErrors.phone) phoneInputRef.current?.focus()
         else if (err.fieldErrors.email) emailInputRef.current?.focus()
-        toast.error(err.message || 'يرجى مراجعة الحقول المحددة وتصحيح البيانات')
+        toast.error(err.message || (isRtl ? 'يرجى مراجعة الحقول المحددة وتصحيح البيانات' : 'Please review the highlighted fields'))
       } else {
-        toast.error(err?.message || 'تعذر إرسال الطلب، يرجى المحاولة ثانيةً')
+        toast.error(err?.message || (isRtl ? 'تعذر إرسال الطلب، يرجى المحاولة ثانيةً' : 'Could not send the request. Please try again.'))
       }
     } finally {
       setIsSubmittingTrial(false)
@@ -371,7 +371,7 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
       >
         {isPreview && (
           <div className="absolute top-2 left-2 z-30 opacity-0 group-hover:opacity-100 transition-opacity bg-sky-600 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow pointer-events-none">
-            انقر للتعديل: {sectionKey}
+            {isRtl ? 'انقر للتعديل:' : 'Click to edit:'} {sectionKey}
           </div>
         )}
         {el}
@@ -434,10 +434,10 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
           target="_blank"
           rel="noreferrer"
           className="fixed bottom-6 right-6 z-40 w-14 h-14 rounded-full bg-emerald-500 hover:bg-emerald-600 text-white shadow-2xl flex items-center justify-center hover:scale-110 active:scale-95 transition-all cursor-pointer group"
-          title="محادثة واتساب مباشرة"
+          title={(isRtl ? 'محادثة واتساب مباشرة' : 'Direct WhatsApp chat')}
         >
           <MessageCircle className="w-7 h-7" />
-          <span className="sr-only">واتساب</span>
+          <span className="sr-only">{isRtl ? 'واتساب' : 'WhatsApp'}</span>
         </a>
       )}
 
@@ -465,30 +465,32 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
                 <CheckCircle2 className="w-7 h-7" />
               </div>
               <h4 className="font-black text-lg text-slate-900 dark:text-white">
-                تم استلام طلب تسجيل عيادتك بنجاح!
+                {isRtl ? 'تم استلام طلب تسجيل عيادتك بنجاح!' : 'Your clinic registration request was received!'}
               </h4>
 
               {submittedRequestNumber && (
                 <div className="inline-flex items-center gap-2 px-4 py-2 rounded-2xl bg-sky-50 dark:bg-sky-950/70 border border-sky-200 dark:border-sky-800 text-sky-700 dark:text-sky-300 text-xs font-mono shadow-xs">
-                  <span className="font-sans font-bold">رقم الطلب المرجعي:</span>
+                  <span className="font-sans font-bold">{isRtl ? 'رقم الطلب المرجعي:' : 'Reference number:'}</span>
                   <span className="font-black text-sm tracking-wider">{submittedRequestNumber}</span>
                 </div>
               )}
 
               <p className="text-xs text-slate-500 dark:text-slate-400 max-w-sm mx-auto leading-relaxed">
-                سيتواصل معك فريق Yalla Clinic لمراجعة التفاصيل وتجهيز بيانات الدخول ولوحة تحكم العيادة مباشرة.
+                {isRtl ? 'سيتواصل معك فريق Yalla Clinic لمراجعة التفاصيل وتجهيز بيانات الدخول ولوحة تحكم العيادة مباشرة.' : 'The Yalla Clinic team will contact you to review the details and set up your login and clinic dashboard.'}
               </p>
               <div className="pt-2 flex flex-col sm:flex-row gap-2">
                 <a
                   href={`${whatsappUrl}?text=${encodeURIComponent(
-                    `مرحبًا، سجلت طلب تسجيل عيادة في يلا كلينك (رقم الطلب: ${submittedRequestNumber || 'جديد'}) باسم د. ${doctorName} لعيادة ${clinicName}.`
+                    isRtl
+                      ? `مرحبًا، سجلت طلب تسجيل عيادة في يلا كلينك (رقم الطلب: ${submittedRequestNumber || 'جديد'}) باسم د. ${doctorName} لعيادة ${clinicName}.`
+                      : `Hello, I submitted a clinic registration request on Yalla Clinic (request no.: ${submittedRequestNumber || 'new'}) for Dr. ${doctorName}, ${clinicName}.`
                   )}`}
                   target="_blank"
                   rel="noreferrer"
                   className="flex-1 py-3 rounded-xl bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-sm hover:bg-emerald-600 transition-colors"
                 >
                   <MessageCircle className="w-4 h-4" />
-                  <span>متابعة مع المبيعات على واتساب فوراً</span>
+                  <span>{isRtl ? 'متابعة مع المبيعات على واتساب فوراً' : 'Follow up with sales on WhatsApp now'}</span>
                 </a>
                 <button
                   type="button"
@@ -499,7 +501,7 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
                   }}
                   className="py-3 px-5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors"
                 >
-                  إغلاق
+                  {isRtl ? 'إغلاق' : 'Close'}
                 </button>
               </div>
             </div>
@@ -507,13 +509,13 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
             <form onSubmit={handleTrialSubmit} className="space-y-3.5">
               {selectedPlanName && (
                 <div className="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-sky-800 text-xs font-bold text-sky-700 dark:text-sky-300 flex items-center justify-between">
-                  <span>الباقة المختارة: {selectedPlanName}</span>
+                  <span>{isRtl ? 'الباقة المختارة:' : 'Selected plan:'} {selectedPlanName}</span>
                   <button
                     type="button"
                     onClick={() => setSelectedPlanName('')}
                     className="text-[10px] text-slate-400 hover:text-rose-500 underline"
                   >
-                    تغيير
+                    {isRtl ? 'تغيير' : 'Change'}
                   </button>
                 </div>
               )}
@@ -521,7 +523,7 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    اسم الطبيب <span className="text-rose-500">*</span>
+                    {isRtl ? 'اسم الطبيب' : 'Doctor name'} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     ref={doctorNameInputRef}
@@ -532,7 +534,7 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
                       setDoctorName(e.target.value)
                       if (fieldErrors.doctorName) setFieldErrors(prev => ({ ...prev, doctorName: '' }))
                     }}
-                    placeholder="د. محمد علي"
+                    placeholder={(isRtl ? 'د. محمد علي' : 'Dr. Mohamed Ali')}
                     className={`w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs text-slate-900 dark:text-white transition-all ${
                       fieldErrors.doctorName
                         ? 'border-rose-500 ring-2 ring-rose-500/20'
@@ -549,7 +551,7 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    اسم العيادة / المركز <span className="text-rose-500">*</span>
+                    {isRtl ? 'اسم العيادة / المركز' : 'Clinic / center name'} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     ref={clinicNameInputRef}
@@ -560,7 +562,7 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
                       setClinicName(e.target.value)
                       if (fieldErrors.clinicName) setFieldErrors(prev => ({ ...prev, clinicName: '' }))
                     }}
-                    placeholder="عيادة الشفاء التخصصية"
+                    placeholder={(isRtl ? 'عيادة الشفاء التخصصية' : 'Al-Shifa Specialty Clinic')}
                     className={`w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs text-slate-900 dark:text-white transition-all ${
                       fieldErrors.clinicName
                         ? 'border-rose-500 ring-2 ring-rose-500/20'
@@ -579,7 +581,7 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    التخصص الطبي
+                    {isRtl ? 'التخصص الطبي' : 'Specialty'}
                   </label>
                   <input
                     ref={specialtyInputRef}
@@ -589,7 +591,7 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
                       setSpecialty(e.target.value)
                       if (fieldErrors.specialty) setFieldErrors(prev => ({ ...prev, specialty: '' }))
                     }}
-                    placeholder="باطنة / أطفال / عظام..."
+                    placeholder={(isRtl ? 'باطنة / أطفال / عظام...' : 'Internal medicine / Pediatrics / Orthopedics...')}
                     className={`w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border text-xs text-slate-900 dark:text-white transition-all ${
                       fieldErrors.specialty
                         ? 'border-rose-500 ring-2 ring-rose-500/20'
@@ -606,7 +608,7 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    رقم الهاتف (واتساب) <span className="text-rose-500">*</span>
+                    {isRtl ? 'رقم الهاتف (واتساب)' : 'Phone number (WhatsApp)'} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     ref={phoneInputRef}
@@ -636,7 +638,7 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  البريد الإلكتروني <span className="text-rose-500">*</span>
+                  {isRtl ? 'البريد الإلكتروني' : 'Email'} <span className="text-rose-500">*</span>
                 </label>
                 <input
                   ref={emailInputRef}
@@ -666,26 +668,26 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    المحافظة
+                    {isRtl ? 'المحافظة' : 'Governorate'}
                   </label>
                   <input
                     type="text"
                     value={governorate}
                     onChange={(e) => setGovernorate(e.target.value)}
-                    placeholder="القاهرة / الجيزة / الإسكندرية..."
+                    placeholder={(isRtl ? 'القاهرة / الجيزة / الإسكندرية...' : 'Cairo / Giza / Alexandria...')}
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    المنطقة أو المركز
+                    {isRtl ? 'المنطقة أو المركز' : 'Area or district'}
                   </label>
                   <input
                     type="text"
                     value={city}
                     onChange={(e) => setCity(e.target.value)}
-                    placeholder="التجمع / المعادي / الدقي..."
+                    placeholder={(isRtl ? 'التجمع / المعادي / الدقي...' : 'New Cairo / Maadi / Dokki...')}
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
                   />
                 </div>
@@ -694,26 +696,26 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    العنوان التفصيلي
+                    {isRtl ? 'العنوان التفصيلي' : 'Full address'}
                   </label>
                   <input
                     type="text"
                     value={address}
                     onChange={(e) => setAddress(e.target.value)}
-                    placeholder="اسم الشارع أو المبنى الطبي..."
+                    placeholder={(isRtl ? 'اسم الشارع أو المبنى الطبي...' : 'Street name or medical building...')}
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    الكشوفات المتوقعة يومياً
+                    {isRtl ? 'الكشوفات المتوقعة يومياً' : 'Expected daily visits'}
                   </label>
                   <input
                     type="text"
                     value={expectedPatientsPerDay}
                     onChange={(e) => setExpectedPatientsPerDay(e.target.value)}
-                    placeholder="مثال: 15 - 30 مريض"
+                    placeholder={(isRtl ? 'مثال: 15 - 30 مريض' : 'e.g. 15 - 30 patients')}
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
                   />
                 </div>
@@ -721,13 +723,13 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  ملاحظات أو متطلبات خاصة (اختياري)
+                  {isRtl ? 'ملاحظات أو متطلبات خاصة (اختياري)' : 'Notes or special requirements (optional)'}
                 </label>
                 <textarea
                   rows={2}
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="عدد الفروع أو متطلبات خاصة..."
+                  placeholder={(isRtl ? 'عدد الفروع أو متطلبات خاصة...' : 'Number of branches or special requirements...')}
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white resize-none"
                 />
               </div>
@@ -761,10 +763,10 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
                   {isSubmittingTrial ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>جاري إرسال الطلب...</span>
+                      <span>{isRtl ? 'جاري إرسال الطلب...' : 'Sending request...'}</span>
                     </>
                   ) : (
-                    <span>تأكيد طلب التجربة المجانية</span>
+                    <span>{isRtl ? 'تأكيد طلب التجربة المجانية' : 'Confirm free trial request'}</span>
                   )}
                 </button>
                 <button
@@ -772,7 +774,7 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
                   onClick={() => setTrialOpen(false)}
                   className="py-3 px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs"
                 >
-                  إلغاء
+                  {isRtl ? 'إلغاء' : 'Cancel'}
                 </button>
               </div>
             </form>

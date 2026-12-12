@@ -146,7 +146,7 @@ export function FinancialAnalysisCard({
               <span className={`text-2xl font-black ${it.colorClass}`}>
                 {it.amount.toLocaleString()}
               </span>
-              <span className="text-xs font-bold text-muted-foreground ms-1">ج.م</span>
+              <span className="text-xs font-bold text-muted-foreground ms-1">{isRtl ? 'ج.م' : 'EGP'}</span>
             </div>
 
             <p className="text-[10px] text-muted-foreground mt-1 line-clamp-1 font-medium">
@@ -160,7 +160,7 @@ export function FinancialAnalysisCard({
       <div className="pt-2 border-t border-border/60 text-[10px] text-muted-foreground leading-relaxed flex items-start gap-1.5">
         <AlertCircle className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
         <span>
-          📌 <strong>تنويه محاسبي:</strong> يمثل &quot;الفائض التشغيلي&quot; الفرق بين التحصيل الفعلي المحصل والمصروفات المسجلة بنظام العيادة فقط خلال الفترة، ولا يمثل ميزانية أرباح عمومية شاملة في حال وجود التزامات أو إهلاكات خارج النظام.
+          📌 <strong>{isRtl ? 'تنويه محاسبي:' : 'Accounting note:'}</strong> {isRtl ? 'يمثل "الفائض التشغيلي" الفرق بين التحصيل الفعلي المحصل والمصروفات المسجلة بنظام العيادة فقط خلال الفترة، ولا يمثل ميزانية أرباح عمومية شاملة في حال وجود التزامات أو إهلاكات خارج النظام.' : '"Operating surplus" is the difference between actual collections and the expenses recorded in the clinic system for the period only. It is not a full profit statement if there are liabilities or depreciation outside the system.'}
         </span>
       </div>
     </div>

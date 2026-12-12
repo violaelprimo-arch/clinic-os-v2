@@ -153,7 +153,7 @@ export function LandingFooter({ config }: LandingFooterProps) {
           <p>{isRtl ? config.footerText : config.english?.footerText || config.footerText}</p>
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-500" />
-            <span>نظام سحابي آمن 100%</span>
+            <span>{isRtl ? 'نظام سحابي آمن 100%' : '100% secure cloud system'}</span>
           </div>
         </div>
       </div>

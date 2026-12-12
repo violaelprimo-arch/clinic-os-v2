@@ -91,7 +91,7 @@ export function MedicineSyncMonitorWidget() {
         )
         await fetchStatus()
       } else if (res.ok && data.success) {
-        toast.info(data.message || 'تم حفظ دفعة ويُستكمل الباقي تلقائيًا')
+        toast.info(data.message || (isRtl ? 'تم حفظ دفعة ويُستكمل الباقي تلقائيًا' : 'A batch was saved; the rest will continue automatically'))
         await fetchStatus()
       } else {
         toast.error(data.message || data.error || (isRtl ? 'تعذر إتمام المزامنة' : 'Sync failed'))
@@ -121,7 +121,7 @@ export function MedicineSyncMonitorWidget() {
         desc: isRtl ? 'تمت مزامنة الأسعار لتاريخ اليوم' : 'Verified current Cairo date'
       }
     }
-    if (engineStatus === 'PARTIAL') return { dotClass: 'bg-amber-500 animate-pulse', textClass: 'text-amber-600', label: 'جارٍ الاستكمال', desc: 'الدفعات المحفوظة متاحة ويُستكمل الباقي تلقائيًا' }
+    if (engineStatus === 'PARTIAL') return { dotClass: 'bg-amber-500 animate-pulse', textClass: 'text-amber-600', label: isRtl ? 'جارٍ الاستكمال' : 'Completing', desc: isRtl ? 'الدفعات المحفوظة متاحة ويُستكمل الباقي تلقائيًا' : 'Saved batches are available; the rest continues automatically' }
     if (engineStatus === 'STALE') {
       return {
         dotClass: 'bg-amber-500',
@@ -204,7 +204,7 @@ export function MedicineSyncMonitorWidget() {
             <Clock className="w-3.5 h-3.5 text-primary" />
             <span>{isRtl ? 'الموعد المجدول القادم' : 'Next Scheduled Sync'}</span>
           </div>
-          <p className="text-base font-black text-foreground">06:00 ص بتوقيت مصر</p>
+          <p className="text-base font-black text-foreground">{isRtl ? '06:00 ص بتوقيت مصر' : '06:00 AM Egypt time'}</p>
           <p className="text-[11px] text-muted-foreground">Cloudflare Scheduled Handler (0 3 / 0 4 UTC)</p>
         </div>
 
@@ -219,8 +219,8 @@ export function MedicineSyncMonitorWidget() {
           </p>
           <p className="text-[11px] text-muted-foreground">
             {lastSuccess?.timestamp
-              ? new Date(lastSuccess.timestamp).toLocaleTimeString('ar-EG', { timeZone: 'Africa/Cairo' }) + ' بتوقيت القاهرة'
-              : 'بتوقيت القاهرة'}
+              ? new Date(lastSuccess.timestamp).toLocaleTimeString(isRtl ? 'ar-EG' : 'en-US', { timeZone: 'Africa/Cairo' }) + (isRtl ? ' بتوقيت القاهرة' : ' Cairo time')
+              : (isRtl ? 'بتوقيت القاهرة' : 'Cairo time')}
           </p>
         </div>
 
@@ -232,12 +232,12 @@ export function MedicineSyncMonitorWidget() {
           </div>
           <p className="text-base font-black text-foreground">
             {lastSuccess
-              ? `+${lastSuccess.addedCount || 0} جديد | ${lastSuccess.priceChangedCount || 0} سعر محدث`
+              ? (isRtl ? `+${lastSuccess.addedCount || 0} جديد | ${lastSuccess.priceChangedCount || 0} سعر محدث` : `+${lastSuccess.addedCount || 0} new | ${lastSuccess.priceChangedCount || 0} price updates`)
               : (isRtl ? 'في انتظار البيانات' : 'Awaiting data')}
           </p>
           <p className="text-[11px] text-muted-foreground">
             {lastSuccess
-              ? `${lastSuccess.verifiedCount || 0} دواء مطابق للسعر`
+              ? (isRtl ? `${lastSuccess.verifiedCount || 0} دواء مطابق للسعر` : `${lastSuccess.verifiedCount || 0} medicines with matching prices`)
               : (isRtl ? 'من بوابة الدواء المصرية' : 'From DawaaGate')}
           </p>
         </div>
@@ -318,7 +318,7 @@ export function MedicineSyncMonitorWidget() {
                     <td className="py-2.5 px-2 text-foreground font-bold">{log.updatedCount || 0}</td>
                     <td className="py-2.5 px-2 text-foreground">{log.verifiedCount || 0}</td>
                     <td className="py-2.5 px-2 text-muted-foreground">
-                      {log.durationMs ? `${(log.durationMs / 1000).toFixed(1)} ثانية` : '-'}
+                      {log.durationMs ? `${(log.durationMs / 1000).toFixed(1)} ${isRtl ? 'ثانية' : 's'}` : '-'}
                     </td>
                   </tr>
                 ))}

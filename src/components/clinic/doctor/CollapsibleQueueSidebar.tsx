@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { useLanguage } from '@/context/LanguageContext'
 import type { QueueTransitionAction } from '@/lib/server/queue-transition'
 
 export interface CollapsibleQueueSidebarProps {
@@ -29,15 +30,15 @@ export interface CollapsibleQueueSidebarProps {
   isBusy: boolean
 }
 
-function formatWaitLabel(createdAt?: string): string {
+function formatWaitLabel(createdAt: string | undefined, isRtl: boolean): string {
   if (!createdAt) return ''
   const ts = Date.parse(createdAt)
   if (!Number.isFinite(ts)) return ''
   const mins = Math.max(0, Math.floor((Date.now() - ts) / 60000))
-  if (mins < 60) return `انتظر ${mins} د`
+  if (mins < 60) return isRtl ? `انتظر ${mins} د` : `Waiting ${mins}m`
   const h = Math.floor(mins / 60)
   const m = mins % 60
-  return `انتظر ${h}س ${m}د`
+  return isRtl ? `انتظر ${h}س ${m}د` : `Waiting ${h}h ${m}m`
 }
 
 export function CollapsibleQueueSidebar({
@@ -52,6 +53,7 @@ export function CollapsibleQueueSidebar({
   onTransition,
   isBusy,
 }: CollapsibleQueueSidebarProps) {
+  const { isRtl, tDynamic } = useLanguage()
   if (collapsed) {
     return (
       <div className="yalla-card p-2.5 border border-border flex lg:flex-col items-center justify-between lg:justify-start gap-3">
@@ -61,11 +63,11 @@ export function CollapsibleQueueSidebar({
           variant="ghost"
           onClick={onToggleCollapse}
           className="h-9 px-2.5 rounded-xl cursor-pointer gap-1"
-          title="إظهار قائمة الطابور"
+          title={(isRtl ? 'إظهار قائمة الطابور' : 'Show queue')}
         >
           <ChevronLeft className="w-4 h-4 hidden lg:inline" />
           <Users className="w-4 h-4 text-[#086BFA]" />
-          <span className="text-xs font-black lg:hidden">الطابور ({waitingPatients.length})</span>
+          <span className="text-xs font-black lg:hidden">{isRtl ? 'الطابور' : 'Queue'} ({waitingPatients.length})</span>
         </Button>
         <Badge className="bg-[#086BFA]/10 text-[#086BFA] border-[#086BFA]/20 text-[11px] font-mono font-black">
           {waitingPatients.length}
@@ -79,9 +81,9 @@ export function CollapsibleQueueSidebar({
       <div className="flex items-center justify-between border-b border-border pb-3">
         <div className="flex items-center gap-2">
           <Users className="w-4.5 h-4.5 text-[#086BFA]" />
-          <h3 className="text-sm font-black text-foreground">طابور العيادة المباشر</h3>
+          <h3 className="text-sm font-black text-foreground">{isRtl ? 'طابور العيادة المباشر' : 'Live clinic queue'}</h3>
           <Badge variant="outline" className="text-[10px] font-mono">
-            {waitingPatients.length} منتظر
+            {waitingPatients.length} {isRtl ? 'منتظر' : 'waiting'}
           </Badge>
         </div>
         <Button
@@ -90,7 +92,7 @@ export function CollapsibleQueueSidebar({
           variant="ghost"
           onClick={onToggleCollapse}
           className="h-8 px-2 text-xs text-muted-foreground hover:text-foreground rounded-lg cursor-pointer"
-          title="طي قائمة الطابور"
+          title={(isRtl ? 'طي قائمة الطابور' : 'Collapse queue')}
         >
           <ChevronRight className="w-4 h-4" />
         </Button>
@@ -100,7 +102,7 @@ export function CollapsibleQueueSidebar({
       {activeAndPausedPatients.length > 0 && (
         <div className="space-y-2">
           <p className="text-[11px] font-black text-[#086BFA] uppercase tracking-wide">
-            داخل الغرفة / متوقف مؤقتاً
+            {isRtl ? 'داخل الغرفة / متوقف مؤقتاً' : 'In room / paused'}
           </p>
           {activeAndPausedPatients.map((item) => {
             const isPaused = item.status === 'paused'
@@ -128,9 +130,9 @@ export function CollapsibleQueueSidebar({
                   </div>
                   <Badge className={`text-[10px] font-bold shrink-0 ${isPaused ? 'bg-amber-500/20 text-amber-800 dark:text-amber-300' : 'bg-emerald-500/20 text-emerald-700 dark:text-emerald-300'}`}>
                     {isPaused ? (
-                      <span className="inline-flex items-center gap-1"><Pause className="w-2.5 h-2.5" /> متوقف</span>
+                      <span className="inline-flex items-center gap-1"><Pause className="w-2.5 h-2.5" /> {isRtl ? 'متوقف' : 'Paused'}</span>
                     ) : (
-                      'بالداخل'
+                      (isRtl ? 'بالداخل' : 'Inside')
                     )}
                   </Badge>
                 </div>
@@ -146,7 +148,7 @@ export function CollapsibleQueueSidebar({
                     className="w-full h-7 text-[11px] font-bold bg-amber-500 hover:bg-amber-600 text-white rounded-lg cursor-pointer gap-1"
                   >
                     <Play className="w-3 h-3" />
-                    <span>استئناف الكشف</span>
+                    <span>{isRtl ? 'استئناف الكشف' : 'Resume consultation'}</span>
                   </Button>
                 )}
               </div>
@@ -158,18 +160,18 @@ export function CollapsibleQueueSidebar({
       {/* Waiting Queue */}
       <div className="space-y-2">
         <div className="flex items-center justify-between">
-          <p className="text-[11px] font-black text-muted-foreground">قائمة الانتظار ({waitingPatients.length})</p>
+          <p className="text-[11px] font-black text-muted-foreground">{isRtl ? 'قائمة الانتظار' : 'Waiting list'} ({waitingPatients.length})</p>
         </div>
 
         {waitingPatients.length === 0 ? (
           <div className="p-4 rounded-2xl border border-dashed border-border text-center text-xs text-muted-foreground">
-            لا توجد حالات منتظرة حالياً
+            {isRtl ? 'لا توجد حالات منتظرة حالياً' : 'No patients waiting right now'}
           </div>
         ) : (
           <div className="space-y-2 max-h-[380px] overflow-y-auto pe-1">
             {waitingPatients.map((item, idx) => {
               const isSelected = selectedAppointmentId === item.id
-              const waitLabel = formatWaitLabel(item.createdAt)
+              const waitLabel = formatWaitLabel(item.createdAt, isRtl)
               return (
                 <div
                   key={item.id}
@@ -192,7 +194,7 @@ export function CollapsibleQueueSidebar({
                     </div>
                     {idx === 0 && (
                       <Badge className="bg-sky-500/15 text-sky-700 dark:text-sky-300 border-sky-500/25 text-[10px] font-black">
-                        التالي
+                        {isRtl ? 'التالي' : 'Next'}
                       </Badge>
                     )}
                     {item.isUrgent && (
@@ -201,7 +203,7 @@ export function CollapsibleQueueSidebar({
                   </div>
 
                   <div className="flex items-center justify-between text-[10.5px] text-muted-foreground">
-                    <span className="truncate">{item.serviceName || 'كشف'}</span>
+                    <span className="truncate">{tDynamic(item.serviceName) || (isRtl ? 'كشف' : 'Consultation')}</span>
                     {waitLabel && (
                       <span className="inline-flex items-center gap-1 shrink-0">
                         <Clock className="w-3 h-3" />
@@ -220,7 +222,7 @@ export function CollapsibleQueueSidebar({
       {skippedPatients.length > 0 && (
         <div className="space-y-1.5 pt-2 border-t border-border/70">
           <p className="text-[11px] font-black text-amber-600 dark:text-amber-400">
-            تم تخطيهم / لم يحضروا ({skippedPatients.length})
+            {isRtl ? 'تم تخطيهم / لم يحضروا' : 'Skipped / no-show'} ({skippedPatients.length})
           </p>
           <div className="space-y-1.5 max-h-36 overflow-y-auto">
             {skippedPatients.map((item) => (
@@ -244,7 +246,7 @@ export function CollapsibleQueueSidebar({
                   className="h-6 px-2 text-[10px] font-bold text-primary hover:bg-primary/10 rounded-lg shrink-0 cursor-pointer gap-1"
                 >
                   <RotateCcw className="w-3 h-3" />
-                  <span>إعادة</span>
+                  <span>{isRtl ? 'إعادة' : 'Requeue'}</span>
                 </Button>
               </div>
             ))}
@@ -255,7 +257,7 @@ export function CollapsibleQueueSidebar({
       {/* Completed Summary Count */}
       {completedPatients.length > 0 && (
         <div className="pt-2 border-t border-border/70 flex items-center justify-between text-[11px] text-muted-foreground">
-          <span>منتهية اليوم</span>
+          <span>{isRtl ? 'منتهية اليوم' : 'Completed today'}</span>
           <span className="font-mono font-bold text-foreground">{completedPatients.length}</span>
         </div>
       )}

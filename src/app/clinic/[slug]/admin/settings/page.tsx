@@ -192,7 +192,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           cache: 'no-store', credentials: 'same-origin',
         })
         const result = await res.json().catch(() => ({}))
-        if (!res.ok || !result.clinic) throw new Error(result.error || 'تعذر تحميل إعدادات العيادة')
+        if (!res.ok || !result.clinic) throw new Error(result.error || (isRtl ? 'تعذر تحميل إعدادات العيادة' : 'Unable to load clinic settings'))
         {
           const data = result.clinic
           setClinicId(data.id)
@@ -314,7 +314,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           }
         }
       } catch (err) {
-        toast.error('حدث خطأ أثناء تحميل الإعدادات')
+        toast.error((isRtl ? 'حدث خطأ أثناء تحميل الإعدادات' : 'Something went wrong while loading settings'))
       } finally {
         setIsLoading(false)
       }
@@ -407,7 +407,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
       )
 
       if (!clinicId) {
-        toast.error('لا يمكن إنشاء عيادة جديدة من حساب الطبيب. إنشاء العيادات وتفعيلها متاح حصرياً من لوحة تحكم المالك.')
+        toast.error((isRtl ? 'لا يمكن إنشاء عيادة جديدة من حساب الطبيب. إنشاء العيادات وتفعيلها متاح حصرياً من لوحة تحكم المالك.' : 'A new clinic can\'t be created from a doctor account. Clinics are created and activated only from the owner dashboard.'))
         setIsSaving(false)
         return
       }
@@ -421,7 +421,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
 
       if (!res.ok) {
         const errorData = await res.json().catch(() => ({}))
-        throw new Error(errorData.error || 'فشل حفظ الإعدادات')
+        throw new Error(errorData.error || (isRtl ? 'فشل حفظ الإعدادات' : 'Failed to save settings'))
       }
       const saved = await res.json()
       if (saved.requiresSessionRefresh) {
@@ -442,17 +442,17 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           maxDailyBookings: Number(maxDailyBookings) || 0
         }
       )
-      toast.success('تم حفظ كافة إعدادات العيادة بنجاح وتطبيقها فورياً');
+      toast.success((isRtl ? 'تم حفظ كافة إعدادات العيادة بنجاح وتطبيقها فورياً' : 'All clinic settings saved and applied'));
     } catch (err: any) {
       console.error('Save Error:', err)
-      toast.error('حدث خطأ أثناء الحفظ: ' + (err.message || ''))
+      toast.error((isRtl ? 'حدث خطأ أثناء الحفظ: ' : 'Error while saving: ') + (err.message || ''))
     } finally {
       setIsSaving(false)
     }
   }
 
   const addService = () => {
-    if (!newServiceName.trim()) return toast.error('يرجى كتابة اسم الخدمة')
+    if (!newServiceName.trim()) return toast.error((isRtl ? 'يرجى كتابة اسم الخدمة' : 'Please enter the service name'))
     const newS = {
       id: String(Date.now()),
       name: newServiceName,
@@ -461,17 +461,17 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
     setServices([...services, newS])
     setNewServiceName('')
     setNewServicePrice(200)
-    toast.success('تمت إضافة الخدمة')
+    toast.success((isRtl ? 'تمت إضافة الخدمة' : 'Service added'))
   }
 
   const removeService = (id: string) => {
     setServices(services.filter(s => s.id !== id))
-    toast.info('تمت إزالة الخدمة')
+    toast.info((isRtl ? 'تمت إزالة الخدمة' : 'Service removed'))
   }
 
   const addAssistant = () => {
     if (!newAssistantEmail.trim() || !newAssistantPassword.trim()) {
-      return toast.error('يرجى إدخال البريد الإلكتروني وكلمة المرور')
+      return toast.error((isRtl ? 'يرجى إدخال البريد الإلكتروني وكلمة المرور' : 'Please enter the email and password'))
     }
     const targetBranch = branches.find(b => b.id === newAssistantBranchId) || branches[0]
     const newAss = {
@@ -486,7 +486,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
     setNewAssistantEmail('')
     setNewAssistantPassword('')
     setNewAssistantName('')
-    toast.success(`تمت إضافة المساعد وتخصيصه لـ (${newAss.branchName})`)
+    toast.success(isRtl ? `تمت إضافة المساعد وتخصيصه لـ (${newAss.branchName})` : `Assistant added and assigned to (${newAss.branchName})`)
   }
 
   const removeAssistant = (id: string) => {
@@ -708,7 +708,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
             variant="outline"
             onClick={() => setShowLivePreview((prev) => !prev)}
             className="h-10 px-4 font-bold border-border rounded-xl text-xs hover:bg-muted transition-colors cursor-pointer hidden lg:flex items-center gap-1.5"
-            title="إظهار أو إخفاء لوحة المعاينة الحية لصفحة الحجز"
+            title={(isRtl ? 'إظهار أو إخفاء لوحة المعاينة الحية لصفحة الحجز' : 'Show or hide the live booking page preview')}
           >
             {showLivePreview ? <EyeOff className="w-3.5 h-3.5 text-muted-foreground" /> : <Eye className="w-3.5 h-3.5 text-primary" />}
             <span>{showLivePreview ? t('hide_live_preview', 'إخفاء المعاينة الحية') : t('show_live_preview', 'إظهار المعاينة الحية')}</span>
@@ -812,17 +812,17 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                   dir="ltr"
                 />
                 {newDoctorPassword && newDoctorPasswordConfirm && newDoctorPassword !== newDoctorPasswordConfirm && (
-                  <p className="text-[11px] font-bold text-rose-500">{t('passwords_not_matching', 'كلمتا المرور غير متطابقتين')}</p>
+                  <p className="text-[11px] font-bold text-rose-500">{t('passwords_not_matching', (isRtl ? 'كلمتا المرور غير متطابقتين' : 'The passwords don\'t match'))}</p>
                 )}
               </div>
               <Button
                 type="button"
                 disabled={isChangingPassword || !currentDoctorPassword || !newDoctorPassword || newDoctorPassword !== newDoctorPasswordConfirm}
                 onClick={async () => {
-                  if (!currentDoctorPassword) return toast.error('يرجى إدخال كلمة المرور الحالية')
-                  if (!newDoctorPassword) return toast.error('يرجى إدخال كلمة المرور الجديدة')
-                  if (newDoctorPassword.length < 6) return toast.error('يجب ألا تقل كلمة المرور الجديدة عن 6 خانات')
-                  if (newDoctorPassword !== newDoctorPasswordConfirm) return toast.error('كلمتا المرور غير متطابقتين')
+                  if (!currentDoctorPassword) return toast.error((isRtl ? 'يرجى إدخال كلمة المرور الحالية' : 'Please enter your current password'))
+                  if (!newDoctorPassword) return toast.error((isRtl ? 'يرجى إدخال كلمة المرور الجديدة' : 'Please enter a new password'))
+                  if (newDoctorPassword.length < 6) return toast.error((isRtl ? 'يجب ألا تقل كلمة المرور الجديدة عن 6 خانات' : 'The new password must be at least 6 characters'))
+                  if (newDoctorPassword !== newDoctorPasswordConfirm) return toast.error((isRtl ? 'كلمتا المرور غير متطابقتين' : 'The passwords don\'t match'))
 
                   setIsChangingPassword(true)
                   try {
@@ -836,22 +836,22 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                     })
                     const data = await res.json()
                     if (!res.ok) {
-                      throw new Error(data.error || 'فشل في تغيير كلمة المرور')
+                      throw new Error(data.error || (isRtl ? 'فشل في تغيير كلمة المرور' : 'Failed to change the password'))
                     }
-                    toast.success('تم تحديث كلمة المرور بنجاح!')
+                    toast.success((isRtl ? 'تم تحديث كلمة المرور بنجاح!' : 'Password updated!'))
                     setCurrentDoctorPassword('')
                     setNewDoctorPassword('')
                     setNewDoctorPasswordConfirm('')
                     window.location.reload()
                   } catch (e: any) {
-                    toast.error(e.message || 'حدث خطأ أثناء تغيير كلمة المرور')
+                    toast.error(e.message || (isRtl ? 'حدث خطأ أثناء تغيير كلمة المرور' : 'Something went wrong while changing the password'))
                   } finally {
                     setIsChangingPassword(false)
                   }
                 }}
                 className="w-full sm:w-auto h-10 px-5 yalla-gradient-btn text-white font-bold rounded-xl text-xs cursor-pointer"
               >
-                {isChangingPassword ? 'جاري التحديث...' : 'تحديث كلمة المرور'}
+                {isChangingPassword ? (isRtl ? 'جاري التحديث...' : 'Updating...') : (isRtl ? 'تحديث كلمة المرور' : 'Update password')}
               </Button>
             </div>
           </div>
@@ -875,7 +875,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-foreground">كلمة المرور الحالية لتأكيد تغيير البريد</Label>
+                <Label className="text-xs font-bold text-foreground">{isRtl ? 'كلمة المرور الحالية لتأكيد تغيير البريد' : 'Current password to confirm the email change'}</Label>
                 <PasswordInput
                   value={currentDoctorEmailPassword}
                   onChange={e => setCurrentDoctorEmailPassword(e.target.value)}
@@ -889,7 +889,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 disabled={isUpdatingEmail || !newDoctorEmail || !currentDoctorEmailPassword || newDoctorEmail.trim().toLowerCase() === clinic?.doctorEmail?.toLowerCase()}
                 onClick={async () => {
                   if (!newDoctorEmail || !newDoctorEmail.includes('@')) {
-                    return toast.error('يرجى إدخال بريد إلكتروني صحيح')
+                    return toast.error((isRtl ? 'يرجى إدخال بريد إلكتروني صحيح' : 'Please enter a valid email'))
                   }
                   setIsUpdatingEmail(true)
                   try {
@@ -902,21 +902,21 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                       })
                     })
                     const data = await res.json().catch(() => ({}))
-                    if (!res.ok) throw new Error(data.error || 'فشل تحديث البريد')
-                    toast.success('تم تحديث البريد الإلكتروني بنجاح')
+                    if (!res.ok) throw new Error(data.error || (isRtl ? 'فشل تحديث البريد' : 'Failed to update the email'))
+                    toast.success((isRtl ? 'تم تحديث البريد الإلكتروني بنجاح' : 'Email updated'))
                     setClinic((prev: any) => ({ ...prev, doctorEmail: data.email }))
                     setNewDoctorEmail('')
                     setCurrentDoctorEmailPassword('')
                     window.location.reload()
                   } catch (e: any) {
-                    toast.error(e.message || 'خطأ في تحديث البريد')
+                    toast.error(e.message || (isRtl ? 'خطأ في تحديث البريد' : 'Error updating the email'))
                   } finally {
                     setIsUpdatingEmail(false)
                   }
                 }}
                 className="w-full sm:w-auto h-10 px-5 bg-secondary text-secondary-foreground hover:bg-secondary/80 font-bold rounded-xl text-xs cursor-pointer"
               >
-                {isUpdatingEmail ? 'جاري الحفظ...' : 'حفظ البريد الإلكتروني'}
+                {isUpdatingEmail ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : (isRtl ? 'حفظ البريد الإلكتروني' : 'Save email')}
               </Button>
             </div>
           </div>
@@ -1191,7 +1191,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
               <div hidden={!isOwnerSectionVisible(clinic, 'settings.profile.doctor')} className="p-4 rounded-2xl bg-muted/40 border border-border space-y-3">
                 <MediaUploader
                   label={t('clinic_branch_photo_label', 'صورة مبنى العيادة / الفرع الرئيسي (تظهر في شاشة حجز المريض والخرائط)')}
-                  hint="ارفع صورة مبنى أو مقر العيادة الرئيسي من جهازك (JPEG, PNG, WebP بحد أقصى 2 ميجابايت)."
+                  hint={isRtl ? 'ارفع صورة مبنى أو مقر العيادة الرئيسي من جهازك (JPEG, PNG, WebP بحد أقصى 2 ميجابايت).' : 'Upload a photo of the clinic building from your device (JPEG, PNG, or WebP, up to 2 MB).'}
                   value={branchImage}
                   onChange={setBranchImage}
                   folder="branch_photos"
@@ -1275,7 +1275,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 <Textarea
                   value={heroSubtitle}
                   onChange={e => setHeroSubtitle(e.target.value)}
-                  placeholder="نقدم لك ولأسرتك رعاية صحية متكاملة تعتمد على أحدث التقنيات وأفضل الكوادر الطبية المتخصصة..."
+                  placeholder={(isRtl ? 'نقدم لك ولأسرتك رعاية صحية متكاملة تعتمد على أحدث التقنيات وأفضل الكوادر الطبية المتخصصة...' : 'We provide you and your family with complete healthcare using the latest technology and specialized medical staff...')}
                   className="text-xs rounded-xl h-24 leading-relaxed"
                 />
               </div>
@@ -1314,12 +1314,12 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                     <MapPin className="w-3.5 h-3.5 text-primary" />
                     <span>{t('detailed_clinic_address', 'عنوان العيادة التفصيلي')}</span>
                   </Label>
-                  <span className="text-[10px] text-muted-foreground font-medium">يظهر للمرضى على الخريطة وصفحة الحجز والروشتة</span>
+                  <span className="text-[10px] text-muted-foreground font-medium">{isRtl ? 'يظهر للمرضى على الخريطة وصفحة الحجز والروشتة' : 'Shown to patients on the map, booking page, and prescription'}</span>
                 </div>
                 <Input
                   value={address}
                   onChange={e => setAddress(e.target.value)}
-                  placeholder="مثال: شارع التسعين الشمالي، التجمع الخامس، مبنى CMC الطبي، الدور الثاني، القاهرة"
+                  placeholder={(isRtl ? 'مثال: شارع التسعين الشمالي، التجمع الخامس، مبنى CMC الطبي، الدور الثاني، القاهرة' : 'e.g. North 90th St, Fifth Settlement, CMC Medical Building, 2nd floor, Cairo')}
                   className="h-10 text-xs rounded-xl"
                 />
               </div>
@@ -1371,7 +1371,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 <div className="space-y-1.5 col-span-2">
                   <div className="flex items-center justify-between">
                     <Label className="text-xs font-bold text-muted-foreground">{t('google_maps_link', 'رابط موقع العيادة (Google Maps)')}</Label>
-                    <span className="text-[10px] text-sky-500 font-bold">استخراج تلقائي للإحداثيات 📍</span>
+                    <span className="text-[10px] text-sky-500 font-bold">{isRtl ? 'استخراج تلقائي للإحداثيات 📍' : 'Auto-extract coordinates 📍'}</span>
                   </div>
                   <Input
                     value={mapsLink}
@@ -1389,7 +1389,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                             if (data.success && data.lat && data.lng) {
                               setLatitude(String(data.lat))
                               setLongitude(String(data.lng))
-                              toast.success('تم استخراج إحداثيات العيادة تلقائياً من الرابط المختصر')
+                              toast.success((isRtl ? 'تم استخراج إحداثيات العيادة تلقائياً من الرابط المختصر' : 'Clinic coordinates extracted from the short link'))
                             }
                           })
                           .catch(() => {})
@@ -1403,7 +1403,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
 
                 <div className="grid grid-cols-2 gap-2 col-span-2">
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-muted-foreground">Latitude (خط العرض)</Label>
+                    <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'Latitude (خط العرض)' : 'Latitude'}</Label>
                     <Input
                       value={latitude}
                       onChange={(e) => setLatitude(e.target.value)}
@@ -1413,7 +1413,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-muted-foreground">Longitude (خط الطول)</Label>
+                    <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'Longitude (خط الطول)' : 'Longitude'}</Label>
                     <Input
                       value={longitude}
                       onChange={(e) => setLongitude(e.target.value)}
@@ -1616,10 +1616,10 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                   onChange={e => setSelectedServiceToAdd(e.target.value)}
                   className="flex-1 h-10 px-3 rounded-xl border border-border bg-background text-xs font-bold text-foreground outline-none"
                 >
-                  <option value="">-- اختر خدمة من خدمات العيادة لإضافتها للدورة --</option>
+                  <option value="">{isRtl ? '-- اختر خدمة من خدمات العيادة لإضافتها للدورة --' : '-- Choose a clinic service to add to the cycle --'}</option>
                   {services.map(s => (
                     <option key={s.id} value={s.id}>
-                      {s.name} ({s.price} ج.م) {s.isUrgent ? '— [كشف مستعجل]' : ''}
+                      {tDynamic(s.name)} ({s.price} {isRtl ? 'ج.م' : 'EGP'}) {s.isUrgent ? (isRtl ? '— [كشف مستعجل]' : '— [Urgent]') : ''}
                     </option>
                   ))}
                 </select>
@@ -1627,14 +1627,14 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                   type="button"
                   onClick={() => {
                     if (!selectedServiceToAdd) {
-                      toast.error('يرجى اختيار خدمة لإضافتها إلى نمط الدخول')
+                      toast.error((isRtl ? 'يرجى اختيار خدمة لإضافتها إلى نمط الدخول' : 'Please choose a service to add to the entry pattern'))
                       return
                     }
                     const s = services.find(x => String(x.id) === String(selectedServiceToAdd))
                     if (!s) return
                     const already = queuePattern.some(p => String(p.serviceId) === String(s.id))
                     if (already) {
-                      toast.info('هذه الخدمة موجودة بالفعل في نمط الدخول')
+                      toast.info((isRtl ? 'هذه الخدمة موجودة بالفعل في نمط الدخول' : 'This service is already in the entry pattern'))
                       return
                     }
                     const isUrg = s.isUrgent || s.name?.includes('مستعجل') || String(s.id) === '3'
@@ -1643,12 +1643,12 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                       { serviceId: String(s.id), serviceName: s.name, quota: isUrg ? 0 : 2 }
                     ])
                     setSelectedServiceToAdd('')
-                    toast.success(`تمت إضافة خدمة (${s.name}) إلى نمط الدخول بنجاح`)
+                    toast.success(isRtl ? `تمت إضافة خدمة (${s.name}) إلى نمط الدخول بنجاح` : `Service (${s.name}) added to the entry pattern`)
                   }}
                   className="h-10 px-4 text-xs font-bold yalla-gradient-btn text-white rounded-xl shadow-xs shrink-0 flex items-center gap-1.5"
                 >
                   <Plus className="w-4 h-4" />
-                  <span>إضافة للقاعدة</span>
+                  <span>{isRtl ? 'إضافة للقاعدة' : 'Add to rule'}</span>
                 </Button>
               </div>
 
@@ -1656,12 +1656,12 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
               <div className="space-y-2">
                 {queuePattern.length === 0 ? (
                   <div className="p-6 text-center rounded-2xl border border-dashed border-border bg-muted/20 text-muted-foreground text-xs font-medium">
-                    لم يتم تحديد نمط دخول حتى الآن. سيتم ترتيب المرضى حسب أولوية الحجز الزمني الافتراضية.
+                    {isRtl ? 'لم يتم تحديد نمط دخول حتى الآن. سيتم ترتيب المرضى حسب أولوية الحجز الزمني الافتراضية.' : 'No entry pattern set yet. Patients will be ordered by booking time by default.'}
                   </div>
                 ) : (
                   queuePattern.map((rule, idx) => {
                     const matchedService = services.find(s => String(s.id) === String(rule.serviceId))
-                    const displayName = matchedService?.name || rule.serviceName || `خدمة #${rule.serviceId}`
+                    const displayName = matchedService?.name || rule.serviceName || `${isRtl ? 'خدمة' : 'Service'} #${rule.serviceId}`
                     const isImmediate = Number(rule.quota) === 0
 
                     return (
@@ -1683,7 +1683,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                               <span className="text-xs font-black text-foreground">{displayName}</span>
                               {matchedService?.price !== undefined && (
                                 <span className="text-[10px] text-muted-foreground font-bold font-mono">
-                                  ({matchedService.price} ج.م)
+                                  ({matchedService.price} {isRtl ? 'ج.م' : 'EGP'})
                                 </span>
                               )}
                             </div>
@@ -1693,12 +1693,12 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                               {isImmediate ? (
                                 <>
                                   <Zap className="w-3 h-3 fill-rose-500 text-rose-500" />
-                                  <span>أولوية فورية (تدخل فوراً قبل أي خدمة أخرى)</span>
+                                  <span>{isRtl ? 'أولوية فورية (تدخل فوراً قبل أي خدمة أخرى)' : 'Immediate priority (enters before any other service)'}</span>
                                 </>
                               ) : (
                                 <>
                                   <RefreshCw className="w-3 h-3" />
-                                  <span>ضمن الدورة ({rule.quota} حالات متتالية)</span>
+                                  <span>{isRtl ? `ضمن الدورة (${rule.quota} حالات متتالية)` : `In cycle (${rule.quota} consecutive cases)`}</span>
                                 </>
                               )}
                             </span>
@@ -1709,7 +1709,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                         <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
                           <div className="flex items-center gap-1.5 bg-muted/50 px-2 py-1 rounded-xl border border-border">
                             <Label className="text-[10px] font-bold text-muted-foreground whitespace-nowrap">
-                              عدد الحالات:
+                              {isRtl ? 'عدد الحالات:' : 'Cases:'}
                             </Label>
                             <Input
                               type="number"
@@ -1729,7 +1729,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                               }`}
                             />
                             <span className="text-[10px] text-muted-foreground">
-                              {isImmediate ? '(0=فوري)' : 'حالات'}
+                              {isImmediate ? (isRtl ? '(0=فوري)' : '(0=immediate)') : (isRtl ? 'حالات' : 'cases')}
                             </span>
                           </div>
 
@@ -1750,7 +1750,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                               })
                             }}
                             className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground disabled:opacity-30"
-                            title="تحريك لأعلى"
+                            title={(isRtl ? 'تحريك لأعلى' : 'Move up')}
                           >
                             <ArrowUp className="w-3.5 h-3.5" />
                           </Button>
@@ -1772,7 +1772,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                               })
                             }}
                             className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground disabled:opacity-30"
-                            title="تحريك لأسفل"
+                            title={(isRtl ? 'تحريك لأسفل' : 'Move down')}
                           >
                             <ArrowDown className="w-3.5 h-3.5" />
                           </Button>
@@ -1784,10 +1784,10 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                             variant="ghost"
                             onClick={() => {
                               setQueuePattern(prev => prev.filter((_, i) => i !== idx))
-                              toast.info(`تم حذف قاعدة (${displayName}) من نمط الدخول`)
+                              toast.info(isRtl ? `تم حذف قاعدة (${displayName}) من نمط الدخول` : `Rule (${displayName}) removed from the entry pattern`)
                             }}
                             className="h-8 w-8 rounded-lg text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10"
-                            title="حذف من النمط"
+                            title={(isRtl ? 'حذف من النمط' : 'Remove from pattern')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </Button>
@@ -1803,7 +1803,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 <div className="p-4 rounded-2xl bg-secondary/30 border border-border space-y-2">
                   <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
                     <Sparkles className="w-3.5 h-3.5 text-primary" />
-                    <span>المعاينة التوضيحية لتسلسل الدخول المتوقع:</span>
+                    <span>{isRtl ? 'المعاينة التوضيحية لتسلسل الدخول المتوقع:' : 'Preview of the expected entry sequence:'}</span>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-1.5 pt-1 text-xs">
@@ -1812,7 +1812,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                       <span className="px-2.5 py-1 rounded-xl bg-rose-500/15 text-rose-700 dark:text-rose-300 border border-rose-500/30 font-bold flex items-center gap-1">
                         <Zap className="w-3 h-3 fill-rose-500 text-rose-500" />
                         <span>
-                          أولوية فورية:{' '}
+                          {isRtl ? 'أولوية فورية:' : 'Immediate priority:'}{' '}
                           {queuePattern
                             .filter(r => Number(r.quota) === 0)
                             .map(r => services.find(s => String(s.id) === String(r.serviceId))?.name || r.serviceName)
@@ -1828,7 +1828,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
 
                       const pills: Array<{ name: string; num: number }> = []
                       cycleItems.forEach(r => {
-                        const sName = services.find(s => String(s.id) === String(r.serviceId))?.name || r.serviceName || 'خدمة'
+                        const sName = services.find(s => String(s.id) === String(r.serviceId))?.name || r.serviceName || (isRtl ? 'خدمة' : 'Service')
                         for (let c = 1; c <= Math.min(Number(r.quota) || 1, 5); c++) {
                           pills.push({ name: sName, num: c })
                         }
@@ -1847,7 +1847,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                             </React.Fragment>
                           ))}
                           <span className="text-primary font-black px-1.5 py-0.5 bg-primary/10 rounded-md">
-                            (ثم تتكرر الدورة 🔁)
+                            {isRtl ? '(ثم تتكرر الدورة 🔁)' : '(then the cycle repeats 🔁)'}
                           </span>
                         </>
                       )
@@ -2066,28 +2066,28 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           {isClinicFeatureEnabled(clinic, 'patientPrivacyControls') && (
             <div className="p-4 rounded-xl bg-amber-50/40 dark:bg-amber-950/20 border border-amber-500/30 space-y-3">
               <div>
-                <h4 className="text-xs font-black text-foreground">خصوصية بيانات المرضى للمساعدين</h4>
+                <h4 className="text-xs font-black text-foreground">{isRtl ? 'خصوصية بيانات المرضى للمساعدين' : 'Patient data privacy for assistants'}</h4>
                 <p className="text-[11px] text-muted-foreground mt-0.5">
-                  عند إيقاف أي صلاحية، يتم حجب البيانات عن واجهة المساعد والبحث والتصدير واستجابات الخادم تلقائيًا.
+                  {isRtl ? 'عند إيقاف أي صلاحية، يتم حجب البيانات عن واجهة المساعد والبحث والتصدير واستجابات الخادم تلقائيًا.' : 'When a permission is off, the data is hidden from the assistant\'s screens, search, exports, and server responses.'}
                 </p>
               </div>
               <div className="grid sm:grid-cols-2 gap-3">
                 {(
                   [
-                    { key: 'showPatientName', label: 'إظهار اسم المريض للمساعد', desc: 'عند الإخفاء يظهر رقم الدور فقط' },
-                    { key: 'showPatientPhone', label: 'إظهار رقم الهاتف للمساعد', desc: 'منع عرض أو تصدير أرقام المرضى' },
-                    { key: 'showPatientCode', label: 'إظهار كود المريض', desc: 'عرض الكود الرقمي الدائم للمريض' },
-                    { key: 'showBookingHistory', label: 'إظهار سجل الحجوزات', desc: 'الاطلاع على زيارات المريض السابقة' },
-                    { key: 'allowOpenMedicalFile', label: 'السماح بفتح الملف الطبي', desc: 'الدخول لصفحة ملف المريض التفصيلي' },
-                    { key: 'allowViewPrescriptions', label: 'السماح بالاطلاع على الروشتات', desc: 'مشاهدة وطباعة الروشتات السابقة' },
-                    { key: 'allowViewLabResults', label: 'السماح بالاطلاع على التحاليل ونتائجها', desc: 'رؤية طلبات ونتائج المعمل' },
-                    { key: 'allowEditPatient', label: 'السماح بتعديل بيانات المريض', desc: 'تحديث الاسم أو السكن أو الهاتف' },
+                    { key: 'showPatientName', label: 'إظهار اسم المريض للمساعد', labelEn: 'Show patient name to assistant', desc: 'عند الإخفاء يظهر رقم الدور فقط', descEn: 'When hidden, only the queue number is shown' },
+                    { key: 'showPatientPhone', label: 'إظهار رقم الهاتف للمساعد', labelEn: 'Show phone number to assistant', desc: 'منع عرض أو تصدير أرقام المرضى', descEn: 'Prevents viewing or exporting patient numbers' },
+                    { key: 'showPatientCode', label: 'إظهار كود المريض', labelEn: 'Show patient code', desc: 'عرض الكود الرقمي الدائم للمريض', descEn: 'Shows the patient\'s permanent numeric code' },
+                    { key: 'showBookingHistory', label: 'إظهار سجل الحجوزات', labelEn: 'Show booking history', desc: 'الاطلاع على زيارات المريض السابقة', descEn: 'View the patient\'s previous visits' },
+                    { key: 'allowOpenMedicalFile', label: 'السماح بفتح الملف الطبي', labelEn: 'Allow opening the medical record', desc: 'الدخول لصفحة ملف المريض التفصيلي', descEn: 'Access the patient\'s detailed record page' },
+                    { key: 'allowViewPrescriptions', label: 'السماح بالاطلاع على الروشتات', labelEn: 'Allow viewing prescriptions', desc: 'مشاهدة وطباعة الروشتات السابقة', descEn: 'View and print previous prescriptions' },
+                    { key: 'allowViewLabResults', label: 'السماح بالاطلاع على التحاليل ونتائجها', labelEn: 'Allow viewing lab tests & results', desc: 'رؤية طلبات ونتائج المعمل', descEn: 'See lab requests and results' },
+                    { key: 'allowEditPatient', label: 'السماح بتعديل بيانات المريض', labelEn: 'Allow editing patient details', desc: 'تحديث الاسم أو السكن أو الهاتف', descEn: 'Update name, residence, or phone' },
                   ] as const
                 ).map((item) => (
                   <div key={item.key} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-card border border-border">
                     <div>
-                      <div className="text-xs font-bold text-foreground">{item.label}</div>
-                      <div className="text-[10px] text-muted-foreground">{item.desc}</div>
+                      <div className="text-xs font-bold text-foreground">{isRtl ? item.label : item.labelEn}</div>
+                      <div className="text-[10px] text-muted-foreground">{isRtl ? item.desc : item.descEn}</div>
                     </div>
                     <Switch
                       checked={patientPrivacy[item.key]}
@@ -2109,7 +2109,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 type="text"
                 value={newAssistantName}
                 onChange={e => setNewAssistantName(e.target.value)}
-                placeholder="مثال: أحمد مصطفى"
+                placeholder={(isRtl ? 'مثال: أحمد مصطفى' : 'e.g. Ahmed Mostafa')}
                 className="h-10 text-xs rounded-xl"
               />
             </div>
@@ -2140,11 +2140,11 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 className="w-full h-10 px-3 text-xs font-bold bg-background border border-border rounded-xl text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
               >
                 {branches.length === 0 && (
-                  <option value="main">الفرع الرئيسي</option>
+                  <option value="main">{isRtl ? 'الفرع الرئيسي' : 'Main Branch'}</option>
                 )}
                 {branches.map(b => (
                   <option key={b.id} value={b.id}>
-                    {b.name || 'فرع العيادة'}
+                    {b.name || (isRtl ? 'فرع العيادة' : 'Clinic branch')}
                   </option>
                 ))}
               </select>
@@ -2168,7 +2168,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                   <div className="flex items-center gap-2">
                     <p className="font-bold text-xs text-foreground">{ass.name ? `${ass.name} (${ass.email})` : ass.email}</p>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20">
-                      فرع: {ass.branchName || 'الفرع الرئيسي'}
+                      {isRtl ? 'فرع:' : 'Branch:'} {ass.branchName ? tDynamic(ass.branchName) : (isRtl ? 'الفرع الرئيسي' : 'Main Branch')}
                     </span>
                   </div>
                   <span className="text-[10px] text-muted-foreground mt-0.5 block">{t('assistant_role_tag', 'صلاحية: مساعد عيادة (مقيد بهذا الفرع فقط)')}</span>
@@ -2239,8 +2239,8 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
         {showLivePreview && (
           <div className="hidden lg:flex lg:col-span-5 sticky top-6 max-h-[calc(100vh-3rem)] flex-col space-y-3 z-20">
             <LiveViewportPreview
-              title={t('patient_live_preview', 'معاينة حية حقيقية')}
-              subtitle="تتحدث تلقائيًا مع التعديلات — قبل الحفظ"
+              title={t('patient_live_preview', (isRtl ? 'معاينة حية حقيقية' : 'Real live preview'))}
+              subtitle={(isRtl ? 'تتحدث تلقائيًا مع التعديلات — قبل الحفظ' : 'Updates live with your changes — before saving')}
               src={`/clinic/${slug}?preview=1`}
               publicUrl={publicClinicUrl}
               defaultDevice={previewDevice}
@@ -2269,7 +2269,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex flex-col justify-end sm:justify-center p-0 sm:p-4">
             <div className="bg-background rounded-t-3xl sm:rounded-3xl border border-border shadow-2xl flex flex-col h-[92vh] sm:h-[88vh] max-w-2xl w-full mx-auto overflow-hidden">
               <div className="p-2.5 border-b border-border bg-card flex items-center justify-between shrink-0">
-                <span className="font-bold text-xs text-foreground px-2">معاينة حية حقيقية</span>
+                <span className="font-bold text-xs text-foreground px-2">{isRtl ? 'معاينة حية حقيقية' : 'Real live preview'}</span>
                 <button
                   type="button"
                   onClick={() => setIsMobilePreviewOpen(false)}
@@ -2279,7 +2279,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 </button>
               </div>
               <LiveViewportPreview
-                title="معاينة صفحة الحجز الحية"
+                title={(isRtl ? 'معاينة صفحة الحجز الحية' : 'Live booking page preview')}
                 src={`/clinic/${slug}?preview=1`}
                 publicUrl={publicClinicUrl}
                 defaultDevice="mobile"

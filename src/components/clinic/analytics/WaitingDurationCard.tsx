@@ -60,7 +60,7 @@ export function WaitingDurationCard({
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
             <AlertCircle className="w-3.5 h-3.5" />
             <span>
-              تم استبعاد {excludedWaitingOutliersCount + excludedConsultationOutliersCount} سجل غير مكتمل التوقيتات
+              {isRtl ? `تم استبعاد ${excludedWaitingOutliersCount + excludedConsultationOutliersCount} سجل غير مكتمل التوقيتات` : `${excludedWaitingOutliersCount + excludedConsultationOutliersCount} records with incomplete timestamps excluded`}
             </span>
           </div>
         )}
@@ -90,7 +90,7 @@ export function WaitingDurationCard({
                 {language === 'en' ? 'Mean (Average)' : 'المتوسط الحسابي'}
               </span>
               <span className="text-xl font-black font-mono text-cyan-600 dark:text-cyan-400 mt-1 block">
-                {meanWaitingMinutes !== null ? `${meanWaitingMinutes} د` : '—'}
+                {meanWaitingMinutes !== null ? `${meanWaitingMinutes} ${isRtl ? 'د' : 'min'}` : '—'}
               </span>
             </div>
 
@@ -99,13 +99,13 @@ export function WaitingDurationCard({
                 {language === 'en' ? 'Median (Middle)' : 'الوسيط الإحصائي'}
               </span>
               <span className="text-xl font-black font-mono text-cyan-600 dark:text-cyan-400 mt-1 block">
-                {medianWaitingMinutes !== null ? `${medianWaitingMinutes} د` : '—'}
+                {medianWaitingMinutes !== null ? `${medianWaitingMinutes} ${isRtl ? 'د' : 'min'}` : '—'}
               </span>
             </div>
           </div>
 
           <p className="text-[10px] text-muted-foreground leading-relaxed">
-            محسوب من لحظة تسجيل وصول المريض للعيادة وحتى لحظة النداء والدخول لغرفة الكشف.
+            {isRtl ? 'محسوب من لحظة تسجيل وصول المريض للعيادة وحتى لحظة النداء والدخول لغرفة الكشف.' : 'Measured from the patient\'s check-in until they are called into the exam room.'}
           </p>
         </div>
 
@@ -131,7 +131,7 @@ export function WaitingDurationCard({
                 {language === 'en' ? 'Mean (Average)' : 'المتوسط الحسابي'}
               </span>
               <span className="text-xl font-black font-mono text-primary mt-1 block">
-                {meanConsultationMinutes !== null ? `${meanConsultationMinutes} د` : '—'}
+                {meanConsultationMinutes !== null ? `${meanConsultationMinutes} ${isRtl ? 'د' : 'min'}` : '—'}
               </span>
             </div>
 
@@ -140,13 +140,13 @@ export function WaitingDurationCard({
                 {language === 'en' ? 'Median (Middle)' : 'الوسيط الإحصائي'}
               </span>
               <span className="text-xl font-black font-mono text-primary mt-1 block">
-                {medianConsultationMinutes !== null ? `${medianConsultationMinutes} د` : '—'}
+                {medianConsultationMinutes !== null ? `${medianConsultationMinutes} ${isRtl ? 'د' : 'min'}` : '—'}
               </span>
             </div>
           </div>
 
           <p className="text-[10px] text-muted-foreground leading-relaxed">
-            محسوب من لحظة بدء الكشف بالداخل وحتى تسجيل إنهاء الكشف وإصدار الروشتة.
+            {isRtl ? 'محسوب من لحظة بدء الكشف بالداخل وحتى تسجيل إنهاء الكشف وإصدار الروشتة.' : 'Measured from the start of the consultation until it is completed and the prescription issued.'}
           </p>
         </div>
       </div>

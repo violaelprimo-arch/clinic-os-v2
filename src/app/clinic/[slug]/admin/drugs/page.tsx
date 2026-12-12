@@ -64,7 +64,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
           cache: 'no-store', credentials: 'same-origin'
         })
         const payload = await res.json().catch(() => ({}))
-        if (!res.ok || !payload.clinic) throw new Error(payload.error || 'تعذر تحميل أدوية العيادة')
+        if (!res.ok || !payload.clinic) throw new Error(payload.error || (isRtl ? 'تعذر تحميل أدوية العيادة' : 'Could not load clinic medicines'))
         const data = payload.clinic
         {
           setClinicId(data.id)
@@ -132,13 +132,13 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
           })
         }
         await refreshDrugs()
-        if (data.status === 'COMPLETED') toast.success(data.message || 'تمت مزامنة الأسعار بنجاح!')
-        else toast.info(data.message || 'التحديث جارٍ ويُستكمل تلقائيًا')
+        if (data.status === 'COMPLETED') toast.success(data.message || (isRtl ? 'تمت مزامنة الأسعار بنجاح!' : 'Prices synced successfully!'))
+        else toast.info(data.message || (isRtl ? 'التحديث جارٍ ويُستكمل تلقائيًا' : 'Update in progress and will finish automatically'))
       } else {
-        toast.error(data.message || data.error || 'تعذر إكمال التحديث حالياً.')
+        toast.error(data.message || data.error || (isRtl ? 'تعذر إكمال التحديث حالياً.' : 'Could not complete the update right now.'))
       }
     } catch (e: any) {
-      toast.error('حدث خطأ أثناء فحص وتحديث الأسعار: ' + (e.message || ''))
+      toast.error((isRtl ? 'حدث خطأ أثناء فحص وتحديث الأسعار: ' : 'Error while checking and updating prices: ') + (e.message || ''))
     } finally {
       setIsSyncing(false)
       setSyncingDrugName(null)
@@ -198,10 +198,10 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ favorite_drugs: newList, favoriteDrugs: newList })
       })
-      if (!response.ok) throw new Error('تعذر تحديث قائمة المفضلة')
-      toast.success(isFav ? 'تم الإزالة من المفضلة' : 'تمت الإضافة للمفضلة')
+      if (!response.ok) throw new Error(isRtl ? 'تعذر تحديث قائمة المفضلة' : 'Could not update favorites')
+      toast.success(isFav ? (isRtl ? 'تم الإزالة من المفضلة' : 'Removed from favorites') : (isRtl ? 'تمت الإضافة للمفضلة' : 'Added to favorites'))
     } catch (err) {
-      toast.error('حدث خطأ أثناء حفظ المفضلة')
+      toast.error(isRtl ? 'حدث خطأ أثناء حفظ المفضلة' : 'Error saving favorites')
       setFavoriteList(favoriteList) // Revert
     }
   }
@@ -210,7 +210,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
   const handleAddDrug = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!newDrug.name || !newDrug.price) {
-      toast.error('برجاء إدخال اسم الدواء والسعر')
+      toast.error(isRtl ? 'برجاء إدخال اسم الدواء والسعر' : 'Please enter the medicine name and price')
       return
     }
 
@@ -239,14 +239,14 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ custom_drugs: updated })
         })
-        if (!response.ok) throw new Error('تعذر حفظ الدواء في قاعدة البيانات')
-        toast.success('تم حفظ الدواء بنجاح في قاعدة بيانات العيادة الدائمة')
+        if (!response.ok) throw new Error(isRtl ? 'تعذر حفظ الدواء في قاعدة البيانات' : 'Could not save the medicine to the database')
+        toast.success(isRtl ? 'تم حفظ الدواء بنجاح في قاعدة بيانات العيادة الدائمة' : 'Medicine saved to the clinic\'s permanent database')
       } catch (err) {
         console.error('Error saving custom drug:', err)
-        toast.error('تم حفظ الدواء محلياً ولكن تعذر مزامنة السحابة')
+        toast.error(isRtl ? 'تم حفظ الدواء محلياً ولكن تعذر مزامنة السحابة' : 'Medicine saved locally, but cloud sync failed')
       }
     } else {
-      toast.success('تمت إضافة الدواء بنجاح')
+      toast.success(isRtl ? 'تمت إضافة الدواء بنجاح' : 'Medicine added')
     }
 
     setIsSubmittingDrug(false)
@@ -302,7 +302,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
             </span>
             {syncStats && (
               <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
-                {`+${syncStats.added} جديد | ${syncStats.updated} محدث | ${syncStats.unchanged} مطابق`}
+                {isRtl ? `+${syncStats.added} جديد | ${syncStats.updated} محدث | ${syncStats.unchanged} مطابق` : `+${syncStats.added} new | ${syncStats.updated} updated | ${syncStats.unchanged} unchanged`}
               </span>
             )}
           </div>
@@ -329,7 +329,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
               onClick={() => handleManualSync(search.trim())}
               disabled={isSyncing}
               className="h-10 px-3.5 text-xs font-black yalla-gradient-btn rounded-xl shadow-xs cursor-pointer flex items-center gap-1.5 text-white"
-              title={`جلب أحدث تسعيرة لـ "${search.trim()}" ومطابقتها`}
+              title={isRtl ? `جلب أحدث تسعيرة لـ "${search.trim()}" ومطابقتها` : `Fetch and match the latest price for "${search.trim()}"`}
             >
               <RefreshCw className={`w-3.5 h-3.5 ${isSyncing ? 'animate-spin' : ''}`} />
               {t('sync_target_instant', 'تحديث')} &quot;{search.trim()}&quot; {t('instant', 'فورياً')}
@@ -578,7 +578,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
                           className="text-xs font-bold gap-2 yalla-gradient-btn text-white rounded-xl shadow-md cursor-pointer"
                         >
                           {isSyncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                          <span>بحث مباشر وتحديث فوري لـ &quot;{search.trim()}&quot; من دليل الأدوية (27,600+ دواء)</span>
+                          <span>{isRtl ? `بحث مباشر وتحديث فوري لـ "${search.trim()}" من دليل الأدوية (27,600+ دواء)` : `Live search and instant update for "${search.trim()}" from the drug directory (27,600+ medicines)`}</span>
                         </Button>
                       </div>
                     )}
@@ -751,7 +751,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
                 className="text-xs font-bold gap-2 yalla-gradient-btn text-white rounded-xl shadow-md cursor-pointer mx-auto"
               >
                 {isSyncing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Sparkles className="w-3.5 h-3.5" />}
-                <span>بحث في دليل الأدوية الشامل (27,600+ دواء)</span>
+                <span>{isRtl ? 'بحث في دليل الأدوية الشامل (27,600+ دواء)' : 'Search the full drug directory (27,600+ medicines)'}</span>
               </Button>
             )}
           </div>
@@ -774,7 +774,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
                       </p>
                     )}
                     <p className="text-[11px] text-primary/80 font-mono mt-0.5">
-                      المادة: {drug.activeIngredient}
+                      {isRtl ? 'المادة:' : 'Ingredient:'} {drug.activeIngredient}
                     </p>
                   </div>
                   <button

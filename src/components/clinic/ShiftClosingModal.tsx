@@ -268,7 +268,7 @@ export function ShiftClosingModal({
   const handlePrint = () => {
     const html = generateShiftPrintHtml()
     printHtmlViaIframe(html, '80mm')
-    toast.success('تم إرسال تقرير تقفيل الخزينة إلى الطابعة بنجاح 🖨️')
+    toast.success(isRtl ? 'تم إرسال تقرير تقفيل الخزينة إلى الطابعة بنجاح 🖨️' : 'Cash closing report sent to the printer 🖨️')
   }
 
   // Send WhatsApp Action
@@ -316,7 +316,7 @@ ${metrics.totalDue > 0 ? `⚠️ مبالغ آجلة متبقية: ${metrics.tot
       target: targetMode
     })
 
-    toast.success('تم فتح واتساب وتعبئة تقرير تقفيل الوردية في الشات! اضغط Enter للإرسال 🚀', {
+    toast.success((isRtl ? 'تم فتح واتساب وتعبئة تقرير تقفيل الوردية في الشات! اضغط Enter للإرسال 🚀' : 'WhatsApp opened with the shift report filled in. Press Enter to send 🚀'), {
       duration: 5000
     })
   }
@@ -338,14 +338,14 @@ ${metrics.totalDue > 0 ? `⚠️ مبالغ آجلة متبقية: ${metrics.tot
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="text-lg font-black text-foreground">
-                  تقفيل الخزينة اليومي وتقرير الوردية
+                  {isRtl ? 'تقفيل الخزينة اليومي وتقرير الوردية' : 'Daily Cash Closing & Shift Report'}
                 </h2>
                 <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-bold">
                   {activeDate}
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground mt-0.5">
-                مراجعة كاش الدرج، المحافظ الإلكترونية، النثريات، وصافي التسليم للدكتور ({branchName})
+                {isRtl ? 'مراجعة كاش الدرج، المحافظ الإلكترونية، النثريات، وصافي التسليم للدكتور' : 'Review drawer cash, e-wallets, petty expenses and net handover to the doctor'} ({branchName})
               </p>
             </div>
           </div>
@@ -366,7 +366,7 @@ ${metrics.totalDue > 0 ? `⚠️ مبالغ آجلة متبقية: ${metrics.tot
             <div className="space-y-1">
               <Label className="text-xs font-bold text-muted-foreground flex items-center gap-1.5">
                 <User className="w-3.5 h-3.5 text-primary" />
-                مسؤول الوردية / السكرتارية
+                {isRtl ? 'مسؤول الوردية / السكرتارية' : 'Shift Lead / Receptionist'}
               </Label>
               <Input
                 value={staffName}
@@ -374,7 +374,7 @@ ${metrics.totalDue > 0 ? `⚠️ مبالغ آجلة متبقية: ${metrics.tot
                   setStaffName(e.target.value)
                   if (typeof window !== 'undefined') localStorage.setItem('clinic_staff_name', e.target.value)
                 }}
-                placeholder="اسم موظف الاستقبال"
+                placeholder={(isRtl ? 'اسم موظف الاستقبال' : 'Receptionist name')}
                 className="h-9 text-xs rounded-xl bg-background border-border font-bold"
               />
             </div>
@@ -382,7 +382,7 @@ ${metrics.totalDue > 0 ? `⚠️ مبالغ آجلة متبقية: ${metrics.tot
             <div className="space-y-1">
               <Label className="text-xs font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1.5">
                 <ArrowDownRight className="w-3.5 h-3.5" />
-                مصروفات ونثريات الدرج اليوم (ج.م)
+                {isRtl ? 'مصروفات ونثريات الدرج اليوم (ج.م)' : 'Today\'s petty cash expenses (EGP)'}
               </Label>
               <Input
                 type="number"
@@ -395,11 +395,11 @@ ${metrics.totalDue > 0 ? `⚠️ مبالغ آجلة متبقية: ${metrics.tot
             </div>
 
             <div className="sm:col-span-2 space-y-1">
-              <Label className="text-xs font-bold text-muted-foreground">بيان وتفاصيل المصروفات النثرية إن وجدت</Label>
+              <Label className="text-xs font-bold text-muted-foreground">{isRtl ? 'بيان وتفاصيل المصروفات النثرية إن وجدت' : 'Petty expense details, if any'}</Label>
               <Input
                 value={expenseNotes}
                 onChange={e => setExpenseNotes(e.target.value)}
-                placeholder="مثال: شراء أدوات نظافة 50 ج، ضيافة شاي وماء 100 ج..."
+                placeholder={(isRtl ? 'مثال: شراء أدوات نظافة 50 ج، ضيافة شاي وماء 100 ج...' : 'e.g. cleaning supplies 50 EGP, tea and water 100 EGP...')}
                 className="h-9 text-xs rounded-xl bg-background border-border text-foreground"
               />
             </div>
@@ -409,13 +409,13 @@ ${metrics.totalDue > 0 ? `⚠️ مبالغ آجلة متبقية: ${metrics.tot
           <div className="p-5 rounded-3xl bg-gradient-to-br from-emerald-500/15 via-emerald-500/5 to-teal-500/10 border-2 border-emerald-500/30 shadow-lg text-center space-y-2 relative overflow-hidden">
             <div className="text-xs font-black text-emerald-700 dark:text-emerald-300 uppercase tracking-wider flex items-center justify-center gap-1.5">
               <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-              الصافي الفعلي المطلوب تسليمه للدكتور (كاش الدرج)
+              {isRtl ? 'الصافي الفعلي المطلوب تسليمه للدكتور (كاش الدرج)' : 'Net cash to hand over to the doctor (drawer cash)'}
             </div>
             <div className="text-4xl font-black text-foreground font-mono">
-              {metrics.netCashHandover.toLocaleString()} <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400">ج.م</span>
+              {metrics.netCashHandover.toLocaleString()} <span className="text-lg font-bold text-emerald-600 dark:text-emerald-400">{isRtl ? 'ج.م' : 'EGP'}</span>
             </div>
             <p className="text-xs text-muted-foreground">
-              (إجمالي الكاش في الدرج {metrics.cash.toLocaleString()} ج.م - المصروفات النثرية {metrics.expensesNum.toLocaleString()} ج.م)
+              {isRtl ? `(إجمالي الكاش في الدرج ${metrics.cash.toLocaleString()} ج.م - المصروفات النثرية ${metrics.expensesNum.toLocaleString()} ج.م)` : `(Drawer cash ${metrics.cash.toLocaleString()} EGP - petty expenses ${metrics.expensesNum.toLocaleString()} EGP)`}
             </p>
           </div>
 
@@ -425,10 +425,10 @@ ${metrics.totalDue > 0 ? `⚠️ مبالغ آجلة متبقية: ${metrics.tot
             <div className="p-3.5 rounded-2xl bg-card border border-border shadow-2xs space-y-1">
               <span className="text-[11px] font-bold text-muted-foreground flex items-center gap-1">
                 <Banknote className="w-3.5 h-3.5 text-emerald-500" />
-                كاش الدرج
+                {isRtl ? 'كاش الدرج' : 'Drawer Cash'}
               </span>
               <div className="text-lg font-black text-foreground font-mono">
-                {metrics.cash.toLocaleString()} <span className="text-xs text-muted-foreground font-normal">ج.م</span>
+                {metrics.cash.toLocaleString()} <span className="text-xs text-muted-foreground font-normal">{isRtl ? 'ج.م' : 'EGP'}</span>
               </div>
             </div>
 
@@ -436,10 +436,10 @@ ${metrics.totalDue > 0 ? `⚠️ مبالغ آجلة متبقية: ${metrics.tot
             <div className="p-3.5 rounded-2xl bg-card border border-border shadow-2xs space-y-1">
               <span className="text-[11px] font-bold text-muted-foreground flex items-center gap-1">
                 <Wallet className="w-3.5 h-3.5 text-cyan-500" />
-                إنستاباي
+                {isRtl ? 'إنستاباي' : 'InstaPay'}
               </span>
               <div className="text-lg font-black text-cyan-600 dark:text-cyan-400 font-mono">
-                {metrics.instapay.toLocaleString()} <span className="text-xs text-muted-foreground font-normal">ج.م</span>
+                {metrics.instapay.toLocaleString()} <span className="text-xs text-muted-foreground font-normal">{isRtl ? 'ج.م' : 'EGP'}</span>
               </div>
             </div>
 
@@ -447,10 +447,10 @@ ${metrics.totalDue > 0 ? `⚠️ مبالغ آجلة متبقية: ${metrics.tot
             <div className="p-3.5 rounded-2xl bg-card border border-border shadow-2xs space-y-1">
               <span className="text-[11px] font-bold text-muted-foreground flex items-center gap-1">
                 <CreditCard className="w-3.5 h-3.5 text-purple-500" />
-                محافظ إلكترونية
+                {isRtl ? 'محافظ إلكترونية' : 'E-Wallets'}
               </span>
               <div className="text-lg font-black text-purple-600 dark:text-purple-400 font-mono">
-                {metrics.wallet.toLocaleString()} <span className="text-xs text-muted-foreground font-normal">ج.م</span>
+                {metrics.wallet.toLocaleString()} <span className="text-xs text-muted-foreground font-normal">{isRtl ? 'ج.م' : 'EGP'}</span>
               </div>
             </div>
 
@@ -458,10 +458,10 @@ ${metrics.totalDue > 0 ? `⚠️ مبالغ آجلة متبقية: ${metrics.tot
             <div className="p-3.5 rounded-2xl bg-card border border-border shadow-2xs space-y-1">
               <span className="text-[11px] font-bold text-muted-foreground flex items-center gap-1">
                 <CreditCard className="w-3.5 h-3.5 text-blue-500" />
-                فيزا / POS
+                {isRtl ? 'فيزا / POS' : 'Card / POS'}
               </span>
               <div className="text-lg font-black text-blue-600 dark:text-blue-400 font-mono">
-                {metrics.card.toLocaleString()} <span className="text-xs text-muted-foreground font-normal">ج.م</span>
+                {metrics.card.toLocaleString()} <span className="text-xs text-muted-foreground font-normal">{isRtl ? 'ج.م' : 'EGP'}</span>
               </div>
             </div>
           </div>
@@ -470,40 +470,40 @@ ${metrics.totalDue > 0 ? `⚠️ مبالغ آجلة متبقية: ${metrics.tot
           <div className="p-4 rounded-2xl bg-secondary/40 border border-border flex flex-wrap items-center justify-between gap-3 text-xs">
             <div className="flex items-center gap-4">
               <div>
-                <span className="text-muted-foreground">إجمالي الكشوفات: </span>
+                <span className="text-muted-foreground">{isRtl ? 'إجمالي الكشوفات: ' : 'Total visits: '}</span>
                 <strong className="text-foreground">{metrics.totalCount}</strong>
               </div>
               <div className="text-emerald-600 dark:text-emerald-400">
-                <span>مكتملة: </span>
+                <span>{isRtl ? 'مكتملة: ' : 'Completed: '}</span>
                 <strong>{metrics.completedCount}</strong>
               </div>
               <div className="text-amber-600 dark:text-amber-400">
-                <span>في الانتظار: </span>
+                <span>{isRtl ? 'في الانتظار: ' : 'Waiting: '}</span>
                 <strong>{metrics.waitingCount}</strong>
               </div>
               {metrics.cancelledCount > 0 && (
                 <div className="text-rose-600 dark:text-rose-400">
-                  <span>ملغاة: </span>
+                  <span>{isRtl ? 'ملغاة: ' : 'Cancelled: '}</span>
                   <strong>{metrics.cancelledCount}</strong>
                 </div>
               )}
             </div>
 
             <div className="flex items-center gap-2">
-              <span className="text-muted-foreground font-bold">إجمالي دخل اليوم الكامل:</span>
+              <span className="text-muted-foreground font-bold">{isRtl ? 'إجمالي دخل اليوم الكامل:' : 'Today\'s total income:'}</span>
               <span className="font-mono font-black text-primary text-sm">
-                {metrics.grossRevenue.toLocaleString()} ج.م
+                {metrics.grossRevenue.toLocaleString()} {isRtl ? 'ج.م' : 'EGP'}
               </span>
             </div>
           </div>
 
           {/* Closing Notes */}
           <div className="space-y-1">
-            <Label className="text-xs font-bold text-muted-foreground">ملاحظات إضافية للدكتور على تقفيل الوردية</Label>
+            <Label className="text-xs font-bold text-muted-foreground">{isRtl ? 'ملاحظات إضافية للدكتور على تقفيل الوردية' : 'Additional notes for the doctor on this shift closing'}</Label>
             <Input
               value={closingNotes}
               onChange={e => setClosingNotes(e.target.value)}
-              placeholder="مثال: تم تسليم الكاش للدكتور يداً بيد، تم تأجيل كشف مريض للغد..."
+              placeholder={(isRtl ? 'مثال: تم تسليم الكاش للدكتور يداً بيد، تم تأجيل كشف مريض للغد...' : 'e.g. Cash handed to the doctor in person; one visit moved to tomorrow...')}
               className="h-9 text-xs rounded-xl bg-background border-border text-foreground"
             />
           </div>
@@ -517,7 +517,7 @@ ${metrics.totalDue > 0 ? `⚠️ مبالغ آجلة متبقية: ${metrics.tot
             onClick={onClose}
             className="h-10 text-xs font-bold rounded-xl cursor-pointer"
           >
-            إغلاق
+            {isRtl ? 'إغلاق' : 'Close'}
           </Button>
 
           <div className="flex items-center gap-2.5">
@@ -528,7 +528,7 @@ ${metrics.totalDue > 0 ? `⚠️ مبالغ آجلة متبقية: ${metrics.tot
               className="h-10 text-xs font-bold border-primary text-primary hover:bg-primary/10 rounded-xl gap-1.5 cursor-pointer shadow-xs"
             >
               <Printer className="w-4 h-4" />
-              طباعة تقرير الشيفت (80mm)
+              {isRtl ? 'طباعة تقرير الشيفت (80mm)' : 'Print Shift Report (80mm)'}
             </Button>
 
             {/* Send WhatsApp */}
@@ -537,7 +537,7 @@ ${metrics.totalDue > 0 ? `⚠️ مبالغ آجلة متبقية: ${metrics.tot
               className="h-10 px-5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-md gap-1.5 cursor-pointer"
             >
               <MessageCircle className="w-4 h-4" />
-              إرسال التقرير واتساب للدكتور
+              {isRtl ? 'إرسال التقرير واتساب للدكتور' : 'Send Report to Doctor via WhatsApp'}
             </Button>
           </div>
         </div>

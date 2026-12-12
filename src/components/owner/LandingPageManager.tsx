@@ -126,6 +126,22 @@ const sectionLabels: Record<string, string> = {
   footer: 'الفوتر وحقوق النشر (Footer)',
 }
 
+const sectionLabelsEn: Record<string, string> = {
+  navbar: 'Navigation bar',
+  hero: 'Hero section',
+  stats: 'Statistics',
+  features: 'Platform features',
+  gallery: 'System screenshots gallery',
+  steps: 'How it works',
+  testimonials: 'Doctor & client testimonials',
+  partners: 'Partner clinic logos',
+  pricing: 'Plans & pricing',
+  faq: 'Frequently asked questions',
+  contact: 'Suggestions, complaints & inquiries form',
+  cta: 'Trial & subscription banner',
+  footer: 'Footer & copyright',
+}
+
 const sectionVisibilityKeys: Record<string, keyof LandingPageConfig['visibility']> = {
   navbar: 'showNavbar',
   hero: 'showHero',
@@ -153,6 +169,7 @@ function LivePreview({
   onSelectSection?: (sectionId: string) => void
   isDirty?: boolean
 }) {
+  const { isRtl } = useLanguage()
   const frame = useRef<HTMLIFrameElement>(null)
   const fullscreenFrame = useRef<HTMLIFrameElement>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -206,10 +223,10 @@ function LivePreview({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="text-base font-black text-slate-900 dark:text-white">
-            معاينة حية وتفاعلية
+            {isRtl ? 'معاينة حية وتفاعلية' : 'Live interactive preview'}
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            شاهد كيف ستظهر الواجهة للزوار على الكمبيوتر والموبايل قبل النشر
+            {isRtl ? 'شاهد كيف ستظهر الواجهة للزوار على الكمبيوتر والموبايل قبل النشر' : 'See how visitors will see the page on desktop and mobile before publishing'}
           </p>
         </div>
 
@@ -225,7 +242,7 @@ function LivePreview({
               }`}
             >
               <Monitor className="w-3.5 h-3.5" />
-              <span>كمبيوتر</span>
+              <span>{isRtl ? 'كمبيوتر' : 'Desktop'}</span>
             </button>
             <button
               type="button"
@@ -237,7 +254,7 @@ function LivePreview({
               }`}
             >
               <Tablet className="w-3.5 h-3.5" />
-              <span>تابلت</span>
+              <span>{isRtl ? 'تابلت' : 'Tablet'}</span>
             </button>
             <button
               type="button"
@@ -249,19 +266,19 @@ function LivePreview({
               }`}
             >
               <Smartphone className="w-3.5 h-3.5" />
-              <span>موبايل</span>
+              <span>{isRtl ? 'موبايل' : 'Mobile'}</span>
             </button>
           </div>
 
           {isDirty ? (
             <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-bold">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
-              <span>مسودة غير محفوظة</span>
+              <span>{isRtl ? 'مسودة غير محفوظة' : 'Unsaved draft'}</span>
             </span>
           ) : (
             <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              <span>منشور ومحدث</span>
+              <span>{isRtl ? 'منشور ومحدث' : 'Published & up to date'}</span>
             </span>
           )}
 
@@ -269,22 +286,22 @@ function LivePreview({
             variant="outline"
             size="sm"
             onClick={() => setIsFullscreen(true)}
-            title="معاينة في وضع ملء الشاشة"
+            title={(isRtl ? 'معاينة في وضع ملء الشاشة' : 'Full-screen preview')}
             className="flex items-center gap-1 text-xs"
           >
             <Maximize2 className="h-3.5 w-3.5" />
-            <span>ملء الشاشة</span>
+            <span>{isRtl ? 'ملء الشاشة' : 'Full screen'}</span>
           </Button>
 
           <Button
             variant="outline"
             size="sm"
             onClick={() => window.open('/landing-preview', '_blank')}
-            title="فتح المعاينة في نافذة جديدة"
+            title={(isRtl ? 'فتح المعاينة في نافذة جديدة' : 'Open preview in a new window')}
             className="flex items-center gap-1 text-xs"
           >
             <ExternalLink className="h-3.5 w-3.5" />
-            <span>نافذة جديدة</span>
+            <span>{isRtl ? 'نافذة جديدة' : 'New window'}</span>
           </Button>
         </div>
       </div>
@@ -298,7 +315,7 @@ function LivePreview({
           <iframe
             ref={frame}
             src="/landing-preview"
-            title="بروفة الواجهة الرئيسية"
+            title={(isRtl ? 'بروفة الواجهة الرئيسية' : 'Home page preview')}
             onLoad={send}
             className="border-0 bg-background"
             style={{
@@ -322,15 +339,15 @@ function LivePreview({
             <div className="flex items-center gap-3">
               <h3 className="text-sm font-black flex items-center gap-2">
                 <Monitor className="w-4 h-4 text-sky-400" />
-                <span>معاينة حية بملء الشاشة</span>
+                <span>{isRtl ? 'معاينة حية بملء الشاشة' : 'Full-screen live preview'}</span>
               </h3>
               {isDirty ? (
                 <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] font-bold">
-                  مسودة لحظية
+                  {isRtl ? 'مسودة لحظية' : 'Live draft'}
                 </span>
               ) : (
                 <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold">
-                  منشور
+                  {isRtl ? 'منشور' : 'Published'}
                 </span>
               )}
             </div>
@@ -345,7 +362,7 @@ function LivePreview({
                   }`}
                 >
                   <Monitor className="w-3.5 h-3.5" />
-                  <span>كمبيوتر</span>
+                  <span>{isRtl ? 'كمبيوتر' : 'Desktop'}</span>
                 </button>
                 <button
                   type="button"
@@ -355,7 +372,7 @@ function LivePreview({
                   }`}
                 >
                   <Tablet className="w-3.5 h-3.5" />
-                  <span>تابلت</span>
+                  <span>{isRtl ? 'تابلت' : 'Tablet'}</span>
                 </button>
                 <button
                   type="button"
@@ -365,7 +382,7 @@ function LivePreview({
                   }`}
                 >
                   <Smartphone className="w-3.5 h-3.5" />
-                  <span>موبايل</span>
+                  <span>{isRtl ? 'موبايل' : 'Mobile'}</span>
                 </button>
               </div>
 
@@ -376,7 +393,7 @@ function LivePreview({
                 className="flex items-center gap-1 font-bold text-xs"
               >
                 <Minimize2 className="h-3.5 w-3.5" />
-                <span>إغلاق ملء الشاشة</span>
+                <span>{isRtl ? 'إغلاق ملء الشاشة' : 'Exit full screen'}</span>
               </Button>
             </div>
           </div>
@@ -395,7 +412,7 @@ function LivePreview({
               <iframe
                 ref={fullscreenFrame}
                 src="/landing-preview"
-                title="معاينة ملء الشاشة"
+                title={(isRtl ? 'معاينة ملء الشاشة' : 'Full-screen preview')}
                 onLoad={send}
                 className="w-full h-full border-0 bg-background"
               />
@@ -497,10 +514,10 @@ export function LandingPageManager() {
     try {
       await saveLandingPageConfig(config)
       setSavedJson(JSON.stringify(config))
-      toast.success('تم نشر وتحديث الصفحة الرئيسية بنجاح! 🚀')
+      toast.success((isRtl ? 'تم نشر وتحديث الصفحة الرئيسية بنجاح! 🚀' : 'Home page published and updated! 🚀'))
     } catch (err: any) {
       console.error('Save error:', err)
-      toast.error(err?.message || 'حدث خطأ أثناء الحفظ')
+      toast.error(err?.message || (isRtl ? 'حدث خطأ أثناء الحفظ' : 'An error occurred while saving'))
     } finally {
       setBusy(false)
     }
@@ -558,9 +575,9 @@ export function LandingPageManager() {
       setInquiries((prev) =>
         prev.map((i) => (i.id === id ? { ...i, status: newStatus as any } : i))
       )
-      toast.success('تم تحديث حالة الرسالة')
+      toast.success((isRtl ? 'تم تحديث حالة الرسالة' : 'Message status updated'))
     } catch (e) {
-      toast.error('تعذر تحديث الحالة')
+      toast.error((isRtl ? 'تعذر تحديث الحالة' : 'Could not update the status'))
     }
   }
 
@@ -590,14 +607,14 @@ export function LandingPageManager() {
             : i
         )
       )
-      toast.success(isArchived ? 'تمت أرشفة الرسالة بنجاح' : 'تم إلغاء الأرشفة واستعادة الرسالة')
+      toast.success(isArchived ? (isRtl ? 'تمت أرشفة الرسالة بنجاح' : 'Message archived') : (isRtl ? 'تم إلغاء الأرشفة واستعادة الرسالة' : 'Message unarchived and restored'))
     } catch (e) {
-      toast.error('تعذر تحديث حالة الأرشفة')
+      toast.error((isRtl ? 'تعذر تحديث حالة الأرشفة' : 'Could not update the archive status'))
     }
   }
 
   const handleDeleteInquiry = async (id: string) => {
-    if (!window.confirm('هل تريد نقل هذه الرسالة إلى سلة المهملات؟')) return
+    if (!window.confirm((isRtl ? 'هل تريد نقل هذه الرسالة إلى سلة المهملات؟' : 'Move this message to the trash?'))) return
     try {
       await updateLandingInquiry(id, {
         isDeleted: true,
@@ -614,9 +631,9 @@ export function LandingPageManager() {
             : i
         )
       )
-      toast.success('تم نقل الرسالة إلى سلة المهملات')
+      toast.success((isRtl ? 'تم نقل الرسالة إلى سلة المهملات' : 'Message moved to the trash'))
     } catch (e) {
-      toast.error('تعذر نقل الرسالة إلى سلة المهملات')
+      toast.error((isRtl ? 'تعذر نقل الرسالة إلى سلة المهملات' : 'Could not move the message to the trash'))
     }
   }
 
@@ -637,20 +654,20 @@ export function LandingPageManager() {
             : i
         )
       )
-      toast.success('تمت استعادة الرسالة بنجاح')
+      toast.success((isRtl ? 'تمت استعادة الرسالة بنجاح' : 'Message restored'))
     } catch (e) {
-      toast.error('تعذر استعادة الرسالة')
+      toast.error((isRtl ? 'تعذر استعادة الرسالة' : 'Could not restore the message'))
     }
   }
 
   const handlePermanentDeleteInquiry = async (id: string) => {
-    if (!window.confirm('تحذير: هل أنت متأكد من حذف هذه الرسالة نهائيًا؟ لن يمكنك استعادتها.')) return
+    if (!window.confirm((isRtl ? 'تحذير: هل أنت متأكد من حذف هذه الرسالة نهائيًا؟ لن يمكنك استعادتها.' : 'Warning: permanently delete this message? You will not be able to restore it.'))) return
     try {
       await deleteLandingInquiry(id)
       setInquiries((prev) => prev.filter((i) => i.id !== id))
-      toast.success('تم حذف الرسالة نهائيًا')
+      toast.success((isRtl ? 'تم حذف الرسالة نهائيًا' : 'Message permanently deleted'))
     } catch (e) {
-      toast.error('تعذر حذف الرسالة')
+      toast.error((isRtl ? 'تعذر حذف الرسالة' : 'Could not delete the message'))
     }
   }
 
@@ -674,14 +691,14 @@ export function LandingPageManager() {
           : [...config.feedbacks, approvedItem]
         setConfigField('feedbacks', updatedList)
       }
-      toast.success('تمت الموافقة على رأي الطبيب ونشره بنجاح! 🎉')
+      toast.success((isRtl ? 'تمت الموافقة على رأي الطبيب ونشره بنجاح! 🎉' : 'Doctor\'s review approved and published! 🎉'))
     } catch (e) {
-      toast.error('تعذر اعتماد الرأي')
+      toast.error((isRtl ? 'تعذر اعتماد الرأي' : 'Could not approve the review'))
     }
   }
 
   const handleRejectFeedback = async (id: string) => {
-    if (!window.confirm('هل تريد بالتأكيد رفض وحذف هذا الرأي؟')) return
+    if (!window.confirm((isRtl ? 'هل تريد بالتأكيد رفض وحذف هذا الرأي؟' : 'Reject and delete this review?'))) return
     try {
       await deleteClientFeedback(id)
       setClientFeedbacks((prev) => prev.filter((f) => f.id !== id))
@@ -689,9 +706,9 @@ export function LandingPageManager() {
         'feedbacks',
         config.feedbacks.filter((f) => f.id !== id)
       )
-      toast.success('تم حذف الرأي بنجاح')
+      toast.success((isRtl ? 'تم حذف الرأي بنجاح' : 'Review deleted'))
     } catch (e) {
-      toast.error('تعذر حذف الرأي')
+      toast.error((isRtl ? 'تعذر حذف الرأي' : 'Could not delete the review'))
     }
   }
 
@@ -707,9 +724,9 @@ export function LandingPageManager() {
       )
       setEditingFeedbackId(null)
       setEditFbForm({})
-      toast.success('تم حفظ التعديلات بنجاح')
+      toast.success((isRtl ? 'تم حفظ التعديلات بنجاح' : 'Changes saved'))
     } catch (e) {
-      toast.error('تعذر حفظ التعديلات')
+      toast.error((isRtl ? 'تعذر حفظ التعديلات' : 'Could not save changes'))
     }
   }
 
@@ -719,15 +736,15 @@ export function LandingPageManager() {
       <div className="p-5 rounded-3xl bg-white dark:bg-[#081526] border border-sky-100 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
-            <span>إدارة الواجهة الرئيسية لمنصة Yalla Clinic</span>
+            <span>{isRtl ? 'إدارة الواجهة الرئيسية لمنصة Yalla Clinic' : 'Yalla Clinic Home Page Management'}</span>
             {isDirty && (
               <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
-                تعديلات غير منشورة
+                {isRtl ? 'تعديلات غير منشورة' : 'Unpublished changes'}
               </span>
             )}
           </h2>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            تحكم كامل في نصوص وأقسام وصور وباقات الموقع مع رفع فوري للملفات دون الحاجة لروابط
+            {isRtl ? 'تحكم كامل في نصوص وأقسام وصور وباقات الموقع مع رفع فوري للملفات دون الحاجة لروابط' : 'Full control over site text, sections, images and plans, with direct file uploads instead of links'}
           </p>
         </div>
 
@@ -736,13 +753,13 @@ export function LandingPageManager() {
             <button
               type="button"
               onClick={() => {
-                if (confirm('هل أنت متأكد من التراجع عن جميع التعديلات غير المنشورة؟')) {
+                if (confirm((isRtl ? 'هل أنت متأكد من التراجع عن جميع التعديلات غير المنشورة؟' : 'Discard all unpublished changes?'))) {
                   setConfig(JSON.parse(savedJson))
                 }
               }}
               className="px-4 py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold text-xs hover:bg-slate-200 transition-colors cursor-pointer"
             >
-              تراجع
+              {isRtl ? 'تراجع' : 'Undo'}
             </button>
           )}
 
@@ -755,12 +772,12 @@ export function LandingPageManager() {
             {busy ? (
               <>
                 <LoaderCircle className="w-4 h-4 animate-spin" />
-                <span>جاري النشر...</span>
+                <span>{isRtl ? 'جاري النشر...' : 'Publishing...'}</span>
               </>
             ) : (
               <>
                 <Save className="w-4 h-4" />
-                <span>حفظ ونشر التعديلات فوراً</span>
+                <span>{isRtl ? 'حفظ ونشر التعديلات فوراً' : 'Save & publish now'}</span>
               </>
             )}
           </Button>
@@ -787,10 +804,10 @@ export function LandingPageManager() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white">
-                  ترتيب وإظهار أقسام الصفحة الرئيسية (13 قسماً)
+                  {isRtl ? 'ترتيب وإظهار أقسام الصفحة الرئيسية (13 قسماً)' : 'Order and visibility of home page sections (13 sections)'}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  استخدم الأسهم لإعادة ترتيب الأقسام، والمفاتيح لإظهار أو إخفاء أي قسم. القسم المخفي لا يترك أي فراغ ويختفي من القائمة تلقائياً.
+                  {isRtl ? 'استخدم الأسهم لإعادة ترتيب الأقسام، والمفاتيح لإظهار أو إخفاء أي قسم. القسم المخفي لا يترك أي فراغ ويختفي من القائمة تلقائياً.' : 'Use the arrows to reorder sections and the switches to show or hide them. A hidden section leaves no gap and is removed from the menu automatically.'}
                 </p>
               </div>
               <button
@@ -798,13 +815,13 @@ export function LandingPageManager() {
                 onClick={() => setConfigField('sectionOrder', DEFAULT_SECTION_ORDER)}
                 className="text-xs font-bold text-sky-600 hover:underline cursor-pointer"
               >
-                استعادة الترتيب الافتراضي
+                {isRtl ? 'استعادة الترتيب الافتراضي' : 'Restore default order'}
               </button>
             </div>
 
             <div className="space-y-2 pt-2">
               {(config.sectionOrder || DEFAULT_SECTION_ORDER).map((secKey, idx) => {
-                const label = sectionLabels[secKey] || secKey
+                const label = (isRtl ? sectionLabels[secKey] : sectionLabelsEn[secKey]) || secKey
                 const visKey = sectionVisibilityKeys[secKey]
                 const isEnabled = visKey ? Boolean(config.visibility[visKey]) : true
 
@@ -834,7 +851,7 @@ export function LandingPageManager() {
                           disabled={idx === 0}
                           onClick={() => moveSection(idx, 'up')}
                           className="w-8 h-8 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-sky-50 disabled:opacity-30 cursor-pointer"
-                          title="تحريك لأعلى"
+                          title={(isRtl ? 'تحريك لأعلى' : 'Move up')}
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
                         </button>
@@ -843,7 +860,7 @@ export function LandingPageManager() {
                           disabled={idx === (config.sectionOrder || DEFAULT_SECTION_ORDER).length - 1}
                           onClick={() => moveSection(idx, 'down')}
                           className="w-8 h-8 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 flex items-center justify-center text-slate-600 dark:text-slate-300 hover:bg-sky-50 disabled:opacity-30 cursor-pointer"
-                          title="تحريك لأسفل"
+                          title={(isRtl ? 'تحريك لأسفل' : 'Move down')}
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
                         </button>
@@ -857,7 +874,7 @@ export function LandingPageManager() {
                             onCheckedChange={(checked) => toggleSectionVisibility(secKey, checked)}
                           />
                           <span className="text-xs font-bold text-slate-500">
-                            {isEnabled ? 'ظاهر' : 'مخفي'}
+                            {isEnabled ? (isRtl ? 'ظاهر' : 'Visible') : (isRtl ? 'مخفي' : 'Hidden')}
                           </span>
                         </div>
                       )}
@@ -874,10 +891,10 @@ export function LandingPageManager() {
           <section className="p-6 rounded-3xl bg-white dark:bg-[#081526] border border-sky-100 dark:border-slate-800 shadow-sm space-y-6">
             <div>
               <h3 className="text-base font-black text-slate-900 dark:text-white">
-                إعدادات المظهر والحركة والتأثيرات ثلاثية الأبعاد (3D & Motion)
+                {isRtl ? 'إعدادات المظهر والحركة والتأثيرات ثلاثية الأبعاد (3D & Motion)' : 'Appearance, motion and 3D effects'}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                تحكم كامل في حركات الخلفية وتأثير التفاعل ثلاثي الأبعاد 3D Tilt وسرعة الانتقالات
+                {isRtl ? 'تحكم كامل في حركات الخلفية وتأثير التفاعل ثلاثي الأبعاد 3D Tilt وسرعة الانتقالات' : 'Full control over background motion, the 3D tilt effect and transition speed'}
               </p>
             </div>
 
@@ -885,7 +902,7 @@ export function LandingPageManager() {
               {/* Motion Level */}
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
                 <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
-                  مستوى الحركة العامة (Motion Level)
+                  {isRtl ? 'مستوى الحركة العامة (Motion Level)' : 'Motion level'}
                 </label>
                 <select
                   value={config.themeSettings?.motionLevel || 'subtle'}
@@ -898,19 +915,19 @@ export function LandingPageManager() {
                   }}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border text-xs"
                 >
-                  <option value="none">بدون حركة (none) — أقصى ثبات وأداء</option>
-                  <option value="subtle">حركة هادئة وانسيابية (subtle) — الافتراضي المتوازن</option>
-                  <option value="advanced">حركة متقدمة وتفاعل أعمق (advanced)</option>
+                  <option value="none">{isRtl ? 'بدون حركة (none) — أقصى ثبات وأداء' : 'No motion (none) — maximum stability and performance'}</option>
+                  <option value="subtle">{isRtl ? 'حركة هادئة وانسيابية (subtle) — الافتراضي المتوازن' : 'Calm, smooth motion (subtle) — balanced default'}</option>
+                  <option value="advanced">{isRtl ? 'حركة متقدمة وتفاعل أعمق (advanced)' : 'Advanced motion and deeper interaction (advanced)'}</option>
                 </select>
                 <p className="text-[11px] text-slate-400">
-                  يراعي النظام تلقائيًا تفضيلات المستخدم (prefers-reduced-motion) ويخفض التأثيرات على الموبايل.
+                  {isRtl ? 'يراعي النظام تلقائيًا تفضيلات المستخدم (prefers-reduced-motion) ويخفض التأثيرات على الموبايل.' : 'The system respects the user preference (prefers-reduced-motion) and reduces effects on mobile automatically.'}
                 </p>
               </div>
 
               {/* Primary Brand Color Preset */}
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
                 <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
-                  لون الهوية الرئيسي (Primary Accent)
+                  {isRtl ? 'لون الهوية الرئيسي (Primary Accent)' : 'Primary accent color'}
                 </label>
                 <select
                   value={config.themeSettings?.primaryColorPreset || 'blue'}
@@ -923,22 +940,22 @@ export function LandingPageManager() {
                   }}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border text-xs"
                 >
-                  <option value="blue">أزرق يلا كلينيك الرسمي (#0066dc)</option>
-                  <option value="cyan">سيان سماوي (Cyan)</option>
-                  <option value="indigo">نيلي طبي (Indigo)</option>
-                  <option value="teal">تيل صحي (Teal)</option>
-                  <option value="emerald">زمردي (Emerald)</option>
+                  <option value="blue">{isRtl ? 'أزرق يلا كلينيك الرسمي (#0066dc)' : 'Official Yalla Clinic blue (#0066dc)'}</option>
+                  <option value="cyan">{isRtl ? 'سيان سماوي (Cyan)' : 'Sky cyan'}</option>
+                  <option value="indigo">{isRtl ? 'نيلي طبي (Indigo)' : 'Medical indigo'}</option>
+                  <option value="teal">{isRtl ? 'تيل صحي (Teal)' : 'Healthy teal'}</option>
+                  <option value="emerald">{isRtl ? 'زمردي (Emerald)' : 'Emerald'}</option>
                 </select>
               </div>
 
               {/* Custom Primary Color & Custom Glow Color */}
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-3">
                 <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
-                  تخصيص الألوان بدقة (Custom Hex Color Tokens)
+                  {isRtl ? 'تخصيص الألوان بدقة (Custom Hex Color Tokens)' : 'Custom hex color tokens'}
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <span className="block text-[11px] font-bold text-slate-500 mb-1">اللون الأساسي المخصص</span>
+                    <span className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'اللون الأساسي المخصص' : 'Custom primary color'}</span>
                     <div className="flex items-center gap-2">
                       <input
                         type="color"
@@ -968,7 +985,7 @@ export function LandingPageManager() {
                   </div>
 
                   <div>
-                    <span className="block text-[11px] font-bold text-slate-500 mb-1">لون التوهج والإضاءة</span>
+                    <span className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'لون التوهج والإضاءة' : 'Glow color'}</span>
                     <div className="flex items-center gap-2">
                       <input
                         type="color"
@@ -1002,7 +1019,7 @@ export function LandingPageManager() {
               {/* 3D Orbit Rotation Speed */}
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
                 <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
-                  سرعة دوران المشهد التفاعلي (Orbit Rotation Speed)
+                  {isRtl ? 'سرعة دوران المشهد التفاعلي (Orbit Rotation Speed)' : 'Orbit rotation speed'}
                 </label>
                 <select
                   value={config.themeSettings?.orbitRotationSpeed || 'normal'}
@@ -1015,16 +1032,16 @@ export function LandingPageManager() {
                   }}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border text-xs"
                 >
-                  <option value="slow">دوران بطيء وهادئ (10 ثوانٍ)</option>
-                  <option value="normal">دوران متوازن طبيعي (6 ثوانٍ) — الافتراضي</option>
-                  <option value="fast">دوران سريع وتفاعلي (4 ثوانٍ)</option>
+                  <option value="slow">{isRtl ? 'دوران بطيء وهادئ (10 ثوانٍ)' : 'Slow, calm rotation (10 seconds)'}</option>
+                  <option value="normal">{isRtl ? 'دوران متوازن طبيعي (6 ثوانٍ) — الافتراضي' : 'Balanced rotation (6 seconds) — default'}</option>
+                  <option value="fast">{isRtl ? 'دوران سريع وتفاعلي (4 ثوانٍ)' : 'Fast rotation (4 seconds)'}</option>
                 </select>
               </div>
 
               {/* Card Glow Intensity */}
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
                 <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
-                  شدة توهج البطاقات (Card Glow Intensity)
+                  {isRtl ? 'شدة توهج البطاقات (Card Glow Intensity)' : 'Card glow intensity'}
                 </label>
                 <select
                   value={config.themeSettings?.cardGlowIntensity || 'medium'}
@@ -1037,9 +1054,9 @@ export function LandingPageManager() {
                   }}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border text-xs"
                 >
-                  <option value="subtle">توهج خافت وناعم (Subtle)</option>
-                  <option value="medium">توهج متوازن وأنيق (Medium)</option>
-                  <option value="intense">توهج نيون بارز وعميق (Intense)</option>
+                  <option value="subtle">{isRtl ? 'توهج خافت وناعم (Subtle)' : 'Soft glow (Subtle)'}</option>
+                  <option value="medium">{isRtl ? 'توهج متوازن وأنيق (Medium)' : 'Balanced glow (Medium)'}</option>
+                  <option value="intense">{isRtl ? 'توهج نيون بارز وعميق (Intense)' : 'Strong neon glow (Intense)'}</option>
                 </select>
               </div>
 
@@ -1047,10 +1064,10 @@ export function LandingPageManager() {
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                    تفعيل التفاعل ثلاثي الأبعاد مع الماوس (3D Tilt)
+                    {isRtl ? 'تفعيل التفاعل ثلاثي الأبعاد مع الماوس (3D Tilt)' : 'Enable 3D mouse tilt'}
                   </h4>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    انحناء البطاقات وشاشات النظام بزاوية 3D وإضاءة لمعان ديناميكية عند تحريك المؤشر
+                    {isRtl ? 'انحناء البطاقات وشاشات النظام بزاوية 3D وإضاءة لمعان ديناميكية عند تحريك المؤشر' : 'Cards and screenshots tilt in 3D with dynamic shine as the pointer moves'}
                   </p>
                 </div>
                 <Switch
@@ -1068,10 +1085,10 @@ export function LandingPageManager() {
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                    تفعيل حركة الخلفية المتدرجة (Animated Background)
+                    {isRtl ? 'تفعيل حركة الخلفية المتدرجة (Animated Background)' : 'Enable animated gradient background'}
                   </h4>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    طبقات إضاءة ناعمة بألوان الأزرق والسيان والشبكة الهندسية تتحرك في الخلفية
+                    {isRtl ? 'طبقات إضاءة ناعمة بألوان الأزرق والسيان والشبكة الهندسية تتحرك في الخلفية' : 'Soft blue and cyan light layers and a geometric grid move in the background'}
                   </p>
                 </div>
                 <Switch
@@ -1089,10 +1106,10 @@ export function LandingPageManager() {
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                    تشغيل المشهد ثلاثي الأبعاد 3D (Clinic Pillars 3D Scene)
+                    {isRtl ? 'تشغيل المشهد ثلاثي الأبعاد 3D (Clinic Pillars 3D Scene)' : 'Enable the 3D scene (Clinic Pillars)'}
                   </h4>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    عرض مجسم 3D متفاعل في الواجهة يعبر عن اتصال وظائف العيادة الخمس ومسارات التدفق
+                    {isRtl ? 'عرض مجسم 3D متفاعل في الواجهة يعبر عن اتصال وظائف العيادة الخمس ومسارات التدفق' : 'An interactive 3D model showing how the five clinic functions and workflows connect'}
                   </p>
                 </div>
                 <Switch
@@ -1110,10 +1127,10 @@ export function LandingPageManager() {
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                    تأثيرات توهج البطاقات والعمق (Card Glow & Depth)
+                    {isRtl ? 'تأثيرات توهج البطاقات والعمق (Card Glow & Depth)' : 'Card glow & depth effects'}
                   </h4>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    إضاءة حواف البطاقات وانعكاسات زجاجية ناعمة عند تحريك المؤشر
+                    {isRtl ? 'إضاءة حواف البطاقات وانعكاسات زجاجية ناعمة عند تحريك المؤشر' : 'Card edge lighting and soft glass reflections as the pointer moves'}
                   </p>
                 </div>
                 <Switch
@@ -1130,7 +1147,7 @@ export function LandingPageManager() {
               {/* Motion Speed Preset */}
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 space-y-2">
                 <label className="block text-xs font-bold text-slate-800 dark:text-slate-200">
-                  سرعة الحركة والتنقل (Motion Speed)
+                  {isRtl ? 'سرعة الحركة والتنقل (Motion Speed)' : 'Motion speed'}
                 </label>
                 <select
                   value={config.themeSettings?.motionSpeed || 'normal'}
@@ -1143,9 +1160,9 @@ export function LandingPageManager() {
                   }}
                   className="w-full px-3.5 py-2.5 rounded-xl bg-white dark:bg-slate-900 border text-xs"
                 >
-                  <option value="slow">هادئ وبطيء (Slow) — استرخاء وراحة بصرية</option>
-                  <option value="normal">متوازن وطبيعي (Normal) — الافتراضي الموصى به</option>
-                  <option value="fast">سريع وحيوي (Fast) — استجابة فورية</option>
+                  <option value="slow">{isRtl ? 'هادئ وبطيء (Slow) — استرخاء وراحة بصرية' : 'Slow — relaxed and easy on the eyes'}</option>
+                  <option value="normal">{isRtl ? 'متوازن وطبيعي (Normal) — الافتراضي الموصى به' : 'Normal — recommended default'}</option>
+                  <option value="fast">{isRtl ? 'سريع وحيوي (Fast) — استجابة فورية' : 'Fast — instant response'}</option>
                 </select>
               </div>
 
@@ -1153,10 +1170,10 @@ export function LandingPageManager() {
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                    تفعيل الحركة على أجهزة الموبايل
+                    {isRtl ? 'تفعيل الحركة على أجهزة الموبايل' : 'Enable motion on mobile devices'}
                   </h4>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    تشغيل تأثيرات الحركة المتوازنة لشاشات الهواتف والتابلت مع ترشيد البطارية
+                    {isRtl ? 'تشغيل تأثيرات الحركة المتوازنة لشاشات الهواتف والتابلت مع ترشيد البطارية' : 'Run balanced motion effects on phones and tablets while saving battery'}
                   </p>
                 </div>
                 <Switch
@@ -1174,10 +1191,10 @@ export function LandingPageManager() {
               <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 flex items-center justify-between">
                 <div>
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                    حركة الظهور التتابعي للأقسام (Section Scroll-Reveal)
+                    {isRtl ? 'حركة الظهور التتابعي للأقسام (Section Scroll-Reveal)' : 'Section scroll-reveal'}
                   </h4>
                   <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                    ظهور ناعم متتابع للبطاقات والعناصر أثناء تمرير الصفحة مع الحفاظ الدائم على وضوح المحتوى
+                    {isRtl ? 'ظهور ناعم متتابع للبطاقات والعناصر أثناء تمرير الصفحة مع الحفاظ الدائم على وضوح المحتوى' : 'Cards and elements fade in one after another while scrolling, keeping content always readable'}
                   </p>
                 </div>
                 <Switch
@@ -1199,17 +1216,17 @@ export function LandingPageManager() {
           <section className="p-6 rounded-3xl bg-white dark:bg-[#081526] border border-sky-100 dark:border-slate-800 shadow-sm space-y-5">
             <div>
               <h3 className="text-base font-black text-slate-900 dark:text-white">
-                محتوى وصورة القسم الرئيسي (Hero)
+                {isRtl ? 'محتوى وصورة القسم الرئيسي (Hero)' : 'Hero section content & image'}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
-                العنوان الرئيسي والوصف والصورة ونصوص الأزرار الموجهة للأطباء
+                {isRtl ? 'العنوان الرئيسي والوصف والصورة ونصوص الأزرار الموجهة للأطباء' : 'Main title, description, image and button text aimed at doctors'}
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="sm:col-span-2">
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  الشارة العلوية (Badge)
+                  {isRtl ? 'الشارة العلوية (Badge)' : 'Top badge'}
                 </label>
                 <input
                   type="text"
@@ -1221,7 +1238,7 @@ export function LandingPageManager() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  العنوان الأول
+                  {isRtl ? 'العنوان الأول' : 'First headline'}
                 </label>
                 <input
                   type="text"
@@ -1233,7 +1250,7 @@ export function LandingPageManager() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  الكلمة المميزة الملونة
+                  {isRtl ? 'الكلمة المميزة الملونة' : 'Highlighted colored word'}
                 </label>
                 <input
                   type="text"
@@ -1245,7 +1262,7 @@ export function LandingPageManager() {
 
               <div className="sm:col-span-2">
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  الوصف التوضيحي للعيادات
+                  {isRtl ? 'الوصف التوضيحي للعيادات' : 'Description for clinics'}
                 </label>
                 <textarea
                   rows={3}
@@ -1258,8 +1275,8 @@ export function LandingPageManager() {
               {/* Real System Image Upload from Device */}
               <div className="sm:col-span-2">
                 <MediaUploader
-                  label="صورة شاشة النظام في واجهة الهيرو (رفع من الجهاز)"
-                  hint="اختر لقطة شاشة حقيقية لنظام العيادة من جهازك. يتم الرفع إلى التخزين السحابي وحفظ الرابط تلقائياً."
+                  label={(isRtl ? 'صورة شاشة النظام في واجهة الهيرو (رفع من الجهاز)' : 'Hero system screenshot (upload from device)')}
+                  hint={isRtl ? 'اختر لقطة شاشة حقيقية لنظام العيادة من جهازك. يتم الرفع إلى التخزين السحابي وحفظ الرابط تلقائياً.' : 'Choose a real screenshot of the clinic system from your device. It is uploaded to cloud storage and the link is saved automatically.'}
                   value={config.heroImage || ''}
                   folder="hero"
                   maxSizeMB={2}
@@ -1269,7 +1286,7 @@ export function LandingPageManager() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  نص زر طلب التجربة الأساسي
+                  {isRtl ? 'نص زر طلب التجربة الأساسي' : 'Primary trial request button text'}
                 </label>
                 <input
                   type="text"
@@ -1281,7 +1298,7 @@ export function LandingPageManager() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  نص زر جولة الصور الثانوي
+                  {isRtl ? 'نص زر جولة الصور الثانوي' : 'Secondary screenshot tour button text'}
                 </label>
                 <input
                   type="text"
@@ -1293,7 +1310,7 @@ export function LandingPageManager() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  مدة التجربة المجانية (أيام)
+                  {isRtl ? 'مدة التجربة المجانية (أيام)' : 'Free trial length (days)'}
                 </label>
                 <input
                   type="number"
@@ -1307,7 +1324,7 @@ export function LandingPageManager() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  رابط زر دخول العيادة
+                  {isRtl ? 'رابط زر دخول العيادة' : 'Clinic login button link'}
                 </label>
                 <input
                   type="text"
@@ -1328,10 +1345,10 @@ export function LandingPageManager() {
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                   <Orbit className="w-5 h-5 text-sky-600" />
-                  <span>إدارة المشهد التفاعلي ثلاثي الأبعاد (Orbit 3D Scene Manager)</span>
+                  <span>{isRtl ? 'إدارة المشهد التفاعلي ثلاثي الأبعاد (Orbit 3D Scene Manager)' : 'Orbit 3D scene manager'}</span>
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  تحكم كامل في بطاقات المشهد الدوار في قسم Hero: العناوين، الأوصاف، الأيقونات، الألوان الأساسية ولون التوهج، والبطاقة النشطة افتراضياً.
+                  {isRtl ? 'تحكم كامل في بطاقات المشهد الدوار في قسم Hero: العناوين، الأوصاف، الأيقونات، الألوان الأساسية ولون التوهج، والبطاقة النشطة افتراضياً.' : 'Full control over the rotating Hero scene cards: titles, descriptions, icons, base and glow colors, and the default active card.'}
                 </p>
               </div>
 
@@ -1341,15 +1358,15 @@ export function LandingPageManager() {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    if (confirm('هل أنت متأكد من استعادة بطاقات المشهد الافتراضية؟')) {
+                    if (confirm((isRtl ? 'هل أنت متأكد من استعادة بطاقات المشهد الافتراضية؟' : 'Restore the default scene cards?'))) {
                       setConfigField('orbitCards', structuredClone(DEFAULT_ORBIT_CARDS))
-                      toast.success('تمت استعادة بطاقات المشهد الافتراضية بنجاح')
+                      toast.success((isRtl ? 'تمت استعادة بطاقات المشهد الافتراضية بنجاح' : 'Default scene cards restored'))
                     }
                   }}
                   className="text-xs font-bold"
                 >
                   <RotateCcw className="w-3.5 h-3.5 ml-1" />
-                  <span>استعادة الافتراضي</span>
+                  <span>{isRtl ? 'استعادة الافتراضي' : 'Restore defaults'}</span>
                 </Button>
 
                 <Button
@@ -1375,12 +1392,12 @@ export function LandingPageManager() {
                       order: (config.orbitCards || []).length + 1,
                     }
                     setConfigField('orbitCards', [...(config.orbitCards || DEFAULT_ORBIT_CARDS), newCard])
-                    toast.success('تمت إضافة بطاقة مدارية جديدة')
+                    toast.success((isRtl ? 'تمت إضافة بطاقة مدارية جديدة' : 'New orbit card added'))
                   }}
                   className="rounded-xl bg-sky-600 text-white font-bold text-xs"
                 >
                   <Plus className="w-4 h-4 ml-1" />
-                  <span>إضافة بطاقة جديدة</span>
+                  <span>{isRtl ? 'إضافة بطاقة جديدة' : 'Add new card'}</span>
                 </Button>
               </div>
             </div>
@@ -1405,14 +1422,14 @@ export function LandingPageManager() {
                         <div
                           className="w-4 h-4 rounded-full border border-white shadow-xs"
                           style={{ backgroundColor: card.cardColor || '#0284c7' }}
-                          title="لون البطاقة"
+                          title={(isRtl ? 'لون البطاقة' : 'Card color')}
                         />
                         <strong className="text-sm font-black text-slate-900 dark:text-white">
-                          {card.title || 'بدون عنوان'}
+                          {card.title || (isRtl ? 'بدون عنوان' : 'Untitled')}
                         </strong>
                         {card.isDefaultActive && (
                           <span className="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] font-black">
-                            ★ النشطة افتراضياً
+                            {isRtl ? '★ النشطة افتراضياً' : '★ Default active'}
                           </span>
                         )}
                       </div>
@@ -1431,7 +1448,7 @@ export function LandingPageManager() {
                               setConfigField('orbitCards', cards)
                             }}
                             className="p-1.5 rounded-lg border bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed text-slate-600 dark:text-slate-300"
-                            title="تقديم للأعلى"
+                            title={(isRtl ? 'تقديم للأعلى' : 'Move up')}
                           >
                             <ArrowUp className="w-3.5 h-3.5" />
                           </button>
@@ -1446,7 +1463,7 @@ export function LandingPageManager() {
                               setConfigField('orbitCards', cards)
                             }}
                             className="p-1.5 rounded-lg border bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed text-slate-600 dark:text-slate-300"
-                            title="تأخير للأسفل"
+                            title={(isRtl ? 'تأخير للأسفل' : 'Move down')}
                           >
                             <ArrowDown className="w-3.5 h-3.5" />
                           </button>
@@ -1466,10 +1483,10 @@ export function LandingPageManager() {
                             }
                             cards.splice(idx + 1, 0, cloned)
                             setConfigField('orbitCards', cards)
-                            toast.success('تم تكرار البطاقة')
+                            toast.success((isRtl ? 'تم تكرار البطاقة' : 'Card duplicated'))
                           }}
                           className="p-1.5 rounded-lg border bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
-                          title="تكرار البطاقة"
+                          title={(isRtl ? 'تكرار البطاقة' : 'Duplicate card')}
                         >
                           <Copy className="w-3.5 h-3.5" />
                         </button>
@@ -1480,14 +1497,14 @@ export function LandingPageManager() {
                           onClick={() => {
                             const cards = [...(config.orbitCards || DEFAULT_ORBIT_CARDS)]
                             if (cards.length <= 1) {
-                              toast.error('يجب الإبقاء على بطاقة واحدة على الأقل في المشهد')
+                              toast.error((isRtl ? 'يجب الإبقاء على بطاقة واحدة على الأقل في المشهد' : 'Keep at least one card in the scene'))
                               return
                             }
                             setConfigField('orbitCards', cards.filter((_, i) => i !== idx))
-                            toast.info('تم حذف البطاقة')
+                            toast.info((isRtl ? 'تم حذف البطاقة' : 'Card deleted'))
                           }}
                           className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900 bg-white dark:bg-slate-900 hover:bg-rose-50 dark:hover:bg-rose-950 text-rose-600"
-                          title="حذف البطاقة"
+                          title={(isRtl ? 'حذف البطاقة' : 'Delete card')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -1503,7 +1520,7 @@ export function LandingPageManager() {
                             }}
                           />
                           <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
-                            {card.visible !== false ? 'مفعلة' : 'معطلة'}
+                            {card.visible !== false ? (isRtl ? 'مفعلة' : 'Enabled') : (isRtl ? 'معطلة' : 'Disabled')}
                           </span>
                         </div>
                       </div>
@@ -1513,7 +1530,7 @@ export function LandingPageManager() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                       <div>
                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                          العنوان بالعربية
+                          {isRtl ? 'العنوان بالعربية' : 'Arabic title'}
                         </label>
                         <input
                           type="text"
@@ -1529,7 +1546,7 @@ export function LandingPageManager() {
 
                       <div>
                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                          العنوان بالإنجليزية (EN)
+                          {isRtl ? 'العنوان بالإنجليزية (EN)' : 'English title (EN)'}
                         </label>
                         <input
                           type="text"
@@ -1546,7 +1563,7 @@ export function LandingPageManager() {
 
                       <div>
                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                          العنوان الفرعي (AR)
+                          {isRtl ? 'العنوان الفرعي (AR)' : 'Subtitle (AR)'}
                         </label>
                         <input
                           type="text"
@@ -1562,7 +1579,7 @@ export function LandingPageManager() {
 
                       <div>
                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                          العنوان الفرعي (EN)
+                          {isRtl ? 'العنوان الفرعي (EN)' : 'Subtitle (EN)'}
                         </label>
                         <input
                           type="text"
@@ -1581,7 +1598,7 @@ export function LandingPageManager() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                          الوصف المختصر (AR)
+                          {isRtl ? 'الوصف المختصر (AR)' : 'Short description (AR)'}
                         </label>
                         <textarea
                           rows={2}
@@ -1597,7 +1614,7 @@ export function LandingPageManager() {
 
                       <div>
                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                          الوصف المختصر (EN)
+                          {isRtl ? 'الوصف المختصر (EN)' : 'Short description (EN)'}
                         </label>
                         <textarea
                           rows={2}
@@ -1617,7 +1634,7 @@ export function LandingPageManager() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                       <div>
                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                          الأيقونة
+                          {isRtl ? 'الأيقونة' : 'Icon'}
                         </label>
                         <select
                           value={card.iconName || 'Sparkles'}
@@ -1628,24 +1645,24 @@ export function LandingPageManager() {
                           }}
                           className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border text-xs"
                         >
-                          <option value="Calendar">تقويم الحجز (Calendar)</option>
-                          <option value="FileSignature">الروشتة والتشخيص (FileSignature)</option>
-                          <option value="Database">الملف الطبي EMR (Database)</option>
-                          <option value="Tv">شاشة الانتظار TV (Tv)</option>
-                          <option value="Activity">التقارير والمؤشرات (Activity)</option>
-                          <option value="Stethoscope">سماعة طبيب (Stethoscope)</option>
-                          <option value="ShieldCheck">أمان واعتماد (ShieldCheck)</option>
-                          <option value="TrendingUp">نمو وإيرادات (TrendingUp)</option>
-                          <option value="Sparkles">بريق وذكاء (Sparkles)</option>
-                          <option value="Clock">وقت ومواعيد (Clock)</option>
-                          <option value="CreditCard">فواتير ودفع (CreditCard)</option>
-                          <option value="Users">طاقم واستقبال (Users)</option>
+                          <option value="Calendar">{isRtl ? 'تقويم الحجز (Calendar)' : 'Booking calendar (Calendar)'}</option>
+                          <option value="FileSignature">{isRtl ? 'الروشتة والتشخيص (FileSignature)' : 'Prescription & diagnosis (FileSignature)'}</option>
+                          <option value="Database">{isRtl ? 'الملف الطبي EMR (Database)' : 'Medical record EMR (Database)'}</option>
+                          <option value="Tv">{isRtl ? 'شاشة الانتظار TV (Tv)' : 'Waiting room TV (Tv)'}</option>
+                          <option value="Activity">{isRtl ? 'التقارير والمؤشرات (Activity)' : 'Reports & indicators (Activity)'}</option>
+                          <option value="Stethoscope">{isRtl ? 'سماعة طبيب (Stethoscope)' : 'Stethoscope'}</option>
+                          <option value="ShieldCheck">{isRtl ? 'أمان واعتماد (ShieldCheck)' : 'Security & trust (ShieldCheck)'}</option>
+                          <option value="TrendingUp">{isRtl ? 'نمو وإيرادات (TrendingUp)' : 'Growth & revenue (TrendingUp)'}</option>
+                          <option value="Sparkles">{isRtl ? 'بريق وذكاء (Sparkles)' : 'Sparkle & smart (Sparkles)'}</option>
+                          <option value="Clock">{isRtl ? 'وقت ومواعيد (Clock)' : 'Time & appointments (Clock)'}</option>
+                          <option value="CreditCard">{isRtl ? 'فواتير ودفع (CreditCard)' : 'Invoices & payment (CreditCard)'}</option>
+                          <option value="Users">{isRtl ? 'طاقم واستقبال (Users)' : 'Staff & reception (Users)'}</option>
                         </select>
                       </div>
 
                       <div>
                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                          لون البطاقة الأساسي
+                          {isRtl ? 'لون البطاقة الأساسي' : 'Card base color'}
                         </label>
                         <div className="flex items-center gap-2">
                           <input
@@ -1674,7 +1691,7 @@ export function LandingPageManager() {
 
                       <div>
                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                          لون التوهج والنيون
+                          {isRtl ? 'لون التوهج والنيون' : 'Glow & neon color'}
                         </label>
                         <div className="flex items-center gap-2">
                           <input
@@ -1703,12 +1720,12 @@ export function LandingPageManager() {
 
                       <div>
                         <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                          رابط زر الإجراء
+                          {isRtl ? 'رابط زر الإجراء' : 'Action button link'}
                         </label>
                         <input
                           type="text"
                           dir="ltr"
-                          placeholder="#hero أو #features"
+                          placeholder={(isRtl ? '#hero أو #features' : '#hero or #features')}
                           value={card.buttonLink || '#hero'}
                           onChange={(e) => {
                             const cards = [...(config.orbitCards || DEFAULT_ORBIT_CARDS)]
@@ -1733,11 +1750,11 @@ export function LandingPageManager() {
                               isDefaultActive: i === idx,
                             }))
                             setConfigField('orbitCards', cards)
-                            toast.success(`تم تعيين "${card.title}" كبطاقة نشطة افتراضياً`)
+                            toast.success(isRtl ? `تم تعيين "${card.title}" كبطاقة نشطة افتراضياً` : `“${card.titleEn || card.title}” set as the default active card`)
                           }}
                           className="w-4 h-4 text-sky-600"
                         />
-                        <span>تعيين كبطاقة نشطة أولية عند تحميل المشهد</span>
+                        <span>{isRtl ? 'تعيين كبطاقة نشطة أولية عند تحميل المشهد' : 'Set as the active card when the scene loads'}</span>
                       </label>
                     </div>
                   </div>
@@ -1753,10 +1770,10 @@ export function LandingPageManager() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white">
-                  معرض صور واجهات النظام (System Screenshots Carousel)
+                  {isRtl ? 'معرض صور واجهات النظام (System Screenshots Carousel)' : 'System screenshots carousel'}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  أضف وعدّل لقطات شاشات النظام الحقيقية، مع رفع الملفات مباشرة من جهازك ودعم Lightbox التكبير التلقائي
+                  {isRtl ? 'أضف وعدّل لقطات شاشات النظام الحقيقية، مع رفع الملفات مباشرة من جهازك ودعم Lightbox التكبير التلقائي' : 'Add and edit real system screenshots, uploaded directly from your device, with automatic lightbox zoom'}
                 </p>
               </div>
 
@@ -1782,7 +1799,7 @@ export function LandingPageManager() {
                 className="rounded-xl bg-sky-600 text-white font-bold text-xs"
               >
                 <Plus className="w-4 h-4 ml-1" />
-                <span>إضافة لقطة شاشة</span>
+                <span>{isRtl ? 'إضافة لقطة شاشة' : 'Add screenshot'}</span>
               </Button>
             </div>
 
@@ -1799,13 +1816,13 @@ export function LandingPageManager() {
                   }
                 />
                 <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                  تشغيل التحريك التلقائي للمعرض
+                  {isRtl ? 'تشغيل التحريك التلقائي للمعرض' : 'Autoplay the carousel'}
                 </span>
               </div>
 
               <div className="flex items-center gap-3">
                 <span className="text-xs font-bold text-slate-600 dark:text-slate-300">
-                  سرعة التبديل: {config.gallerySettings?.intervalSeconds || 6} ثوانٍ
+                  {isRtl ? 'سرعة التبديل:' : 'Slide interval:'} {config.gallerySettings?.intervalSeconds || 6} {isRtl ? 'ثوانٍ' : 'seconds'}
                 </span>
                 <input
                   type="range"
@@ -1834,7 +1851,7 @@ export function LandingPageManager() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <span className="text-xs font-black text-sky-600 dark:text-sky-400">
-                        صورة #{idx + 1}: {shot.title}
+                        {isRtl ? 'صورة' : 'Image'} #{idx + 1}: {shot.title}
                       </span>
                       <div className="flex items-center gap-1.5">
                         <Switch
@@ -1846,7 +1863,7 @@ export function LandingPageManager() {
                           }}
                         />
                         <span className="text-[11px] font-bold text-slate-500">
-                          {shot.visible !== false ? 'ظاهرة بالمعرض' : 'مخفية'}
+                          {shot.visible !== false ? (isRtl ? 'ظاهرة بالمعرض' : 'Shown in carousel') : (isRtl ? 'مخفية' : 'Hidden')}
                         </span>
                       </div>
                     </div>
@@ -1860,7 +1877,7 @@ export function LandingPageManager() {
                           setConfigField('screenshots', arr)
                         }}
                         className="w-7 h-7 rounded-lg bg-white dark:bg-slate-700 border flex items-center justify-center text-xs disabled:opacity-30 cursor-pointer"
-                        title="تحريك لأعلى"
+                        title={(isRtl ? 'تحريك لأعلى' : 'Move up')}
                       >
                         ↑
                       </button>
@@ -1873,14 +1890,14 @@ export function LandingPageManager() {
                           setConfigField('screenshots', arr)
                         }}
                         className="w-7 h-7 rounded-lg bg-white dark:bg-slate-700 border flex items-center justify-center text-xs disabled:opacity-30 cursor-pointer"
-                        title="تحريك لأسفل"
+                        title={(isRtl ? 'تحريك لأسفل' : 'Move down')}
                       >
                         ↓
                       </button>
                       <button
                         type="button"
                         onClick={() => {
-                          if (confirm('هل تريد حذف هذه الصورة من المعرض؟')) {
+                          if (confirm((isRtl ? 'هل تريد حذف هذه الصورة من المعرض؟' : 'Delete this image from the carousel?'))) {
                             setConfigField(
                               'screenshots',
                               config.screenshots.filter((_, i) => i !== idx)
@@ -1888,7 +1905,7 @@ export function LandingPageManager() {
                           }
                         }}
                         className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 border border-rose-200 flex items-center justify-center text-xs hover:bg-rose-100 cursor-pointer"
-                        title="حذف"
+                        title={(isRtl ? 'حذف' : 'Delete')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>
@@ -1898,7 +1915,7 @@ export function LandingPageManager() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        عنوان الشاشة
+                        {isRtl ? 'عنوان الشاشة' : 'Screen title'}
                       </label>
                       <input
                         type="text"
@@ -1914,7 +1931,7 @@ export function LandingPageManager() {
 
                     <div>
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        التصنيف (مثال: لوحة الطبيب / الروشتة / شاشة TV)
+                        {isRtl ? 'التصنيف (مثال: لوحة الطبيب / الروشتة / شاشة TV)' : 'Category (e.g. Doctor dashboard / Prescription / TV screen)'}
                       </label>
                       <input
                         type="text"
@@ -1930,7 +1947,7 @@ export function LandingPageManager() {
 
                     <div className="sm:col-span-2">
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        الوصف المختصر
+                        {isRtl ? 'الوصف المختصر' : 'Short description'}
                       </label>
                       <input
                         type="text"
@@ -1947,7 +1964,7 @@ export function LandingPageManager() {
                     {/* MediaUploader for this screenshot */}
                     <div className="sm:col-span-2">
                       <MediaUploader
-                        label="ملف صورة الشاشة (رفع من الجهاز)"
+                        label={(isRtl ? 'ملف صورة الشاشة (رفع من الجهاز)' : 'Screenshot file (upload from device)')}
                         value={shot.imageUrl}
                         folder="screenshots"
                         maxSizeMB={2}
@@ -1971,10 +1988,10 @@ export function LandingPageManager() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white">
-                  مميزات المنصة الطبية (5 ركائز سريرية حقيقية)
+                  {isRtl ? 'مميزات المنصة الطبية (5 ركائز سريرية حقيقية)' : 'Platform features (5 real clinical pillars)'}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  مزايا فعلية تعمل بالنظام دون وعود وهمية أو ادعاءات ذكاء اصطناعي غير منفذة
+                  {isRtl ? 'مزايا فعلية تعمل بالنظام دون وعود وهمية أو ادعاءات ذكاء اصطناعي غير منفذة' : 'Real working features, with no empty promises or unbuilt AI claims'}
                 </p>
               </div>
               <Button
@@ -2001,7 +2018,7 @@ export function LandingPageManager() {
                 className="rounded-xl bg-sky-600 text-white font-bold text-xs"
               >
                 <Plus className="w-4 h-4 ml-1" />
-                <span>إضافة ميزة</span>
+                <span>{isRtl ? 'إضافة ميزة' : 'Add feature'}</span>
               </Button>
             </div>
 
@@ -2014,7 +2031,7 @@ export function LandingPageManager() {
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
                       <span className="text-xs font-bold text-sky-600">
-                        ميزة #{idx + 1}: {feat.title}
+                        {isRtl ? 'ميزة' : 'Feature'} #{idx + 1}: {feat.title}
                       </span>
                       <div className="flex items-center gap-1.5">
                         <Switch
@@ -2026,7 +2043,7 @@ export function LandingPageManager() {
                           }}
                         />
                         <span className="text-[11px] font-bold text-slate-500">
-                          {feat.visible !== false ? 'ظاهرة' : 'مخفية'}
+                          {feat.visible !== false ? (isRtl ? 'ظاهرة' : 'Visible') : (isRtl ? 'مخفية' : 'Hidden')}
                         </span>
                       </div>
                     </div>
@@ -2037,14 +2054,14 @@ export function LandingPageManager() {
                       }}
                       className="text-xs text-rose-500 hover:underline cursor-pointer"
                     >
-                      حذف
+                      {isRtl ? 'حذف' : 'Delete'}
                     </button>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-[11px] font-bold text-slate-500 mb-1">
-                        عنوان الميزة
+                        {isRtl ? 'عنوان الميزة' : 'Feature title'}
                       </label>
                       <input
                         type="text"
@@ -2060,7 +2077,7 @@ export function LandingPageManager() {
 
                     <div>
                       <label className="block text-[11px] font-bold text-slate-500 mb-1">
-                        الشارة الفرعية (Badge)
+                        {isRtl ? 'الشارة الفرعية (Badge)' : 'Sub-badge'}
                       </label>
                       <input
                         type="text"
@@ -2076,7 +2093,7 @@ export function LandingPageManager() {
 
                     <div>
                       <label className="block text-[11px] font-bold text-slate-500 mb-1">
-                        الفئة المستهدفة
+                        {isRtl ? 'الفئة المستهدفة' : 'Target audience'}
                       </label>
                       <select
                         value={feat.targetAudience || 'all'}
@@ -2087,20 +2104,20 @@ export function LandingPageManager() {
                         }}
                         className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border text-xs font-bold"
                       >
-                        <option value="doctor">🩺 للطبيب والعيادة</option>
-                        <option value="reception">📋 للاستقبال والإدارة</option>
-                        <option value="patient">📱 لتجربة المريض</option>
-                        <option value="all">الكل (عامة)</option>
+                        <option value="doctor">{isRtl ? '🩺 للطبيب والعيادة' : '🩺 Doctor & clinic'}</option>
+                        <option value="reception">{isRtl ? '📋 للاستقبال والإدارة' : '📋 Reception & admin'}</option>
+                        <option value="patient">{isRtl ? '📱 لتجربة المريض' : '📱 Patient experience'}</option>
+                        <option value="all">{isRtl ? 'الكل (عامة)' : 'Everyone (general)'}</option>
                       </select>
                     </div>
 
                     <div className="sm:col-span-2">
                       <label className="block text-[11px] font-bold text-slate-500 mb-1">
-                        الفائدة العملية المباشرة للميزة (Practical Benefit)
+                        {isRtl ? 'الفائدة العملية المباشرة للميزة (Practical Benefit)' : 'Direct practical benefit'}
                       </label>
                       <input
                         type="text"
-                        placeholder="مثال: متابعة الدور من المنزل والرجوع الفوري لتاريخ زيارات المريض"
+                        placeholder={(isRtl ? 'مثال: متابعة الدور من المنزل والرجوع الفوري لتاريخ زيارات المريض' : 'e.g. track the queue from home and instantly review the patient\'s visit history')}
                         value={feat.practicalBenefit || ''}
                         onChange={(e) => {
                           const arr = [...config.features]
@@ -2113,7 +2130,7 @@ export function LandingPageManager() {
 
                     <div className="sm:col-span-2">
                       <label className="block text-[11px] font-bold text-slate-500 mb-1">
-                        الوصف
+                        {isRtl ? 'الوصف' : 'Description'}
                       </label>
                       <textarea
                         rows={2}
@@ -2140,10 +2157,10 @@ export function LandingPageManager() {
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                   <Rocket className="w-5 h-5 text-sky-600" />
-                  <span>خطوات بدء الاستخدام (How It Works Dynamic Builder)</span>
+                  <span>{isRtl ? 'خطوات بدء الاستخدام (How It Works Dynamic Builder)' : 'How it works — step builder'}</span>
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  بناء خطوات مرن يقبل أي عدد من الخطوات (3 أو 4 أو 5 أو 6+) مع ترقيم تلقائي ذكي وتكيف تلقائي في العرض.
+                  {isRtl ? 'بناء خطوات مرن يقبل أي عدد من الخطوات (3 أو 4 أو 5 أو 6+) مع ترقيم تلقائي ذكي وتكيف تلقائي في العرض.' : 'A flexible builder for any number of steps (3, 4, 5 or 6+) with automatic numbering and layout.'}
                 </p>
               </div>
 
@@ -2153,15 +2170,15 @@ export function LandingPageManager() {
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    if (confirm('هل أنت متأكد من استعادة خطوات الاستخدام الافتراضية؟')) {
+                    if (confirm((isRtl ? 'هل أنت متأكد من استعادة خطوات الاستخدام الافتراضية؟' : 'Restore the default steps?'))) {
                       setConfigField('steps', structuredClone(DEFAULT_LANDING_CONFIG.steps))
-                      toast.success('تمت استعادة الخطوات الافتراضية')
+                      toast.success((isRtl ? 'تمت استعادة الخطوات الافتراضية' : 'Default steps restored'))
                     }
                   }}
                   className="text-xs font-bold"
                 >
                   <RotateCcw className="w-3.5 h-3.5 ml-1" />
-                  <span>استعادة الافتراضي</span>
+                  <span>{isRtl ? 'استعادة الافتراضي' : 'Restore defaults'}</span>
                 </Button>
 
                 <Button
@@ -2179,12 +2196,12 @@ export function LandingPageManager() {
                       visible: true,
                     }
                     setConfigField('steps', [...(config.steps || []), newStep])
-                    toast.success('تمت إضافة خطوة جديدة')
+                    toast.success((isRtl ? 'تمت إضافة خطوة جديدة' : 'New step added'))
                   }}
                   className="rounded-xl bg-sky-600 text-white font-bold text-xs"
                 >
                   <Plus className="w-4 h-4 ml-1" />
-                  <span>إضافة خطوة</span>
+                  <span>{isRtl ? 'إضافة خطوة' : 'Add step'}</span>
                 </Button>
               </div>
             </div>
@@ -2202,7 +2219,7 @@ export function LandingPageManager() {
                           0{idx + 1}
                         </span>
                         <strong className="text-sm font-black text-slate-900 dark:text-white">
-                          {st.title || 'خطوة بدون عنوان'}
+                          {st.title || (isRtl ? 'خطوة بدون عنوان' : 'Untitled step')}
                         </strong>
                       </div>
 
@@ -2220,7 +2237,7 @@ export function LandingPageManager() {
                             setConfigField('steps', steps)
                           }}
                           className="p-1.5 rounded-lg border bg-white dark:bg-slate-900 disabled:opacity-30 text-slate-600 dark:text-slate-300"
-                          title="تقديم للأعلى"
+                          title={(isRtl ? 'تقديم للأعلى' : 'Move up')}
                         >
                           <ArrowUp className="w-3.5 h-3.5" />
                         </button>
@@ -2238,7 +2255,7 @@ export function LandingPageManager() {
                             setConfigField('steps', steps)
                           }}
                           className="p-1.5 rounded-lg border bg-white dark:bg-slate-900 disabled:opacity-30 text-slate-600 dark:text-slate-300"
-                          title="تأخير للأسفل"
+                          title={(isRtl ? 'تأخير للأسفل' : 'Move down')}
                         >
                           <ArrowDown className="w-3.5 h-3.5" />
                         </button>
@@ -2247,16 +2264,16 @@ export function LandingPageManager() {
                           type="button"
                           onClick={() => {
                             if (config.steps.length <= 1) {
-                              toast.error('يجب الإبقاء على خطوة واحدة على الأقل')
+                              toast.error((isRtl ? 'يجب الإبقاء على خطوة واحدة على الأقل' : 'Keep at least one step'))
                               return
                             }
                             const steps = config.steps.filter((_, i) => i !== idx)
                             steps.forEach((s, i) => { s.number = i + 1 })
                             setConfigField('steps', steps)
-                            toast.info('تم حذف الخطوة')
+                            toast.info((isRtl ? 'تم حذف الخطوة' : 'Step deleted'))
                           }}
                           className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900 bg-white dark:bg-slate-900 text-rose-600"
-                          title="حذف"
+                          title={(isRtl ? 'حذف' : 'Delete')}
                         >
                           <Trash2 className="w-3.5 h-3.5" />
                         </button>
@@ -2271,7 +2288,7 @@ export function LandingPageManager() {
                             }}
                           />
                           <span className="text-[11px] font-bold text-slate-500">
-                            {st.visible !== false ? 'مفعلة' : 'معطلة'}
+                            {st.visible !== false ? (isRtl ? 'مفعلة' : 'Enabled') : (isRtl ? 'معطلة' : 'Disabled')}
                           </span>
                         </div>
                       </div>
@@ -2279,7 +2296,7 @@ export function LandingPageManager() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-1">العنوان بالعربية</label>
+                        <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'العنوان بالعربية' : 'Arabic title'}</label>
                         <input
                           type="text"
                           value={st.title}
@@ -2292,7 +2309,7 @@ export function LandingPageManager() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-1">العنوان بالإنجليزية (EN)</label>
+                        <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'العنوان بالإنجليزية (EN)' : 'English title (EN)'}</label>
                         <input
                           type="text"
                           dir="ltr"
@@ -2309,7 +2326,7 @@ export function LandingPageManager() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-1">الوصف بالعربية</label>
+                        <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'الوصف بالعربية' : 'Arabic description'}</label>
                         <textarea
                           rows={2}
                           value={st.description}
@@ -2322,7 +2339,7 @@ export function LandingPageManager() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-1">الوصف بالإنجليزية (EN)</label>
+                        <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'الوصف بالإنجليزية (EN)' : 'English description (EN)'}</label>
                         <textarea
                           rows={2}
                           dir="ltr"
@@ -2339,7 +2356,7 @@ export function LandingPageManager() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-1">الأيقونة</label>
+                        <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'الأيقونة' : 'Icon'}</label>
                         <select
                           value={st.iconName || 'CheckCircle2'}
                           onChange={(e) => {
@@ -2349,21 +2366,21 @@ export function LandingPageManager() {
                           }}
                           className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border text-xs"
                         >
-                          <option value="Rocket">صاروخ البداية (Rocket)</option>
-                          <option value="Settings">إعدادات النظام (Settings)</option>
-                          <option value="CheckCircle2">اكتمال وجاهزية (CheckCircle2)</option>
-                          <option value="Sparkles">بريق وتفعيل (Sparkles)</option>
-                          <option value="Users">فريق الاستقبال (Users)</option>
-                          <option value="Stethoscope">طبيب وكشف (Stethoscope)</option>
-                          <option value="Laptop">لوحة تحكم (Laptop)</option>
-                          <option value="Calendar">مواعيد وحجوزات (Calendar)</option>
-                          <option value="CreditCard">فواتير واشتراك (CreditCard)</option>
-                          <option value="Layers">طبقات المنظومة (Layers)</option>
+                          <option value="Rocket">{isRtl ? 'صاروخ البداية (Rocket)' : 'Launch (Rocket)'}</option>
+                          <option value="Settings">{isRtl ? 'إعدادات النظام (Settings)' : 'System settings (Settings)'}</option>
+                          <option value="CheckCircle2">{isRtl ? 'اكتمال وجاهزية (CheckCircle2)' : 'Complete & ready (CheckCircle2)'}</option>
+                          <option value="Sparkles">{isRtl ? 'بريق وتفعيل (Sparkles)' : 'Activation (Sparkles)'}</option>
+                          <option value="Users">{isRtl ? 'فريق الاستقبال (Users)' : 'Reception team (Users)'}</option>
+                          <option value="Stethoscope">{isRtl ? 'طبيب وكشف (Stethoscope)' : 'Doctor & visit (Stethoscope)'}</option>
+                          <option value="Laptop">{isRtl ? 'لوحة تحكم (Laptop)' : 'Dashboard (Laptop)'}</option>
+                          <option value="Calendar">{isRtl ? 'مواعيد وحجوزات (Calendar)' : 'Appointments & bookings (Calendar)'}</option>
+                          <option value="CreditCard">{isRtl ? 'فواتير واشتراك (CreditCard)' : 'Invoices & subscription (CreditCard)'}</option>
+                          <option value="Layers">{isRtl ? 'طبقات المنظومة (Layers)' : 'System layers (Layers)'}</option>
                         </select>
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-1">لون الأيقونة</label>
+                        <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'لون الأيقونة' : 'Icon color'}</label>
                         <div className="flex items-center gap-2">
                           <input
                             type="color"
@@ -2403,10 +2420,10 @@ export function LandingPageManager() {
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                   <DollarSign className="w-5 h-5 text-sky-600" />
-                  <span>باقات الاشتراك والأسعار (Single Source of Truth)</span>
+                  <span>{isRtl ? 'باقات الاشتراك والأسعار (Single Source of Truth)' : 'Subscription plans & pricing (single source of truth)'}</span>
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  مصدر البيانات الموحد للباقات: يمكنك تعديل الباقات أو مزامنتها مباشرة من قاعدة بيانات النظام دون التأثير على اشتراكات العيادات الحالية.
+                  {isRtl ? 'مصدر البيانات الموحد للباقات: يمكنك تعديل الباقات أو مزامنتها مباشرة من قاعدة بيانات النظام دون التأثير على اشتراكات العيادات الحالية.' : 'One source for plans: edit them or sync them from the system database without affecting current clinic subscriptions.'}
                 </p>
               </div>
 
@@ -2417,10 +2434,10 @@ export function LandingPageManager() {
                   size="sm"
                   onClick={async () => {
                     try {
-                      toast.loading('جاري سحب الباقات من packages...', { id: 'sync-pkgs' })
+                      toast.loading((isRtl ? 'جاري سحب الباقات من packages...' : 'Fetching plans from packages...'), { id: 'sync-pkgs' })
                       const snap = await getDocs(collection(db, 'packages'))
                       if (snap.empty) {
-                        toast.info('لا توجد باقات مخزنة حالياً في مجموعات Firestore', { id: 'sync-pkgs' })
+                        toast.info((isRtl ? 'لا توجد باقات مخزنة حالياً في مجموعات Firestore' : 'No plans are stored in Firestore yet'), { id: 'sync-pkgs' })
                         return
                       }
                       const loadedPkgs: PricingPlanItem[] = snap.docs.map((d, idx) => {
@@ -2446,15 +2463,15 @@ export function LandingPageManager() {
                         }
                       })
                       setConfigField('pricingPlans', loadedPkgs)
-                      toast.success(`تمت مزامنة ${loadedPkgs.length} باقة بنجاح من باقات المنظومة! 🎯`, { id: 'sync-pkgs' })
+                      toast.success(isRtl ? `تمت مزامنة ${loadedPkgs.length} باقة بنجاح من باقات المنظومة! 🎯` : `Synced ${loadedPkgs.length} plans from the system! 🎯`, { id: 'sync-pkgs' })
                     } catch (err: any) {
-                      toast.error('تعذر المزامنة: ' + (err?.message || 'خطأ غير معروف'), { id: 'sync-pkgs' })
+                      toast.error((isRtl ? 'تعذر المزامنة: ' : 'Sync failed: ') + (err?.message || (isRtl ? 'خطأ غير معروف' : 'Unknown error')), { id: 'sync-pkgs' })
                     }
                   }}
                   className="text-xs font-bold"
                 >
                   <RefreshCw className="w-3.5 h-3.5 ml-1" />
-                  <span>مزامنة من باقات النظام</span>
+                  <span>{isRtl ? 'مزامنة من باقات النظام' : 'Sync from system plans'}</span>
                 </Button>
 
                 <Button
@@ -2476,12 +2493,12 @@ export function LandingPageManager() {
                       visible: true,
                     }
                     setConfigField('pricingPlans', [...config.pricingPlans, newPlan])
-                    toast.success('تمت إضافة باقة جديدة')
+                    toast.success((isRtl ? 'تمت إضافة باقة جديدة' : 'New plan added'))
                   }}
                   className="rounded-xl bg-sky-600 text-white font-bold text-xs"
                 >
                   <Plus className="w-4 h-4 ml-1" />
-                  <span>إضافة باقة</span>
+                  <span>{isRtl ? 'إضافة باقة' : 'Add plan'}</span>
                 </Button>
               </div>
             </div>
@@ -2491,7 +2508,7 @@ export function LandingPageManager() {
                 <div key={plan.id || idx} className="p-5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-black text-sky-600">
-                      باقة: {plan.name}
+                      {isRtl ? 'باقة:' : 'Plan:'} {plan.name}
                     </span>
                     <div className="flex items-center gap-2">
                       <label className="text-xs font-bold text-slate-500 flex items-center gap-1.5 cursor-pointer">
@@ -2504,14 +2521,14 @@ export function LandingPageManager() {
                             setConfigField('pricingPlans', arr)
                           }}
                         />
-                        <span>تمييز كباقة مفضلة (Popular)</span>
+                        <span>{isRtl ? 'تمييز كباقة مفضلة (Popular)' : 'Mark as popular'}</span>
                       </label>
                     </div>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 mb-1">اسم الباقة</label>
+                      <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'اسم الباقة' : 'Plan name'}</label>
                       <input
                         type="text"
                         value={plan.name}
@@ -2524,7 +2541,7 @@ export function LandingPageManager() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 mb-1">السعر (ج.م)</label>
+                      <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'السعر (ج.م)' : 'Price (EGP)'}</label>
                       <input
                         type="text"
                         value={plan.price}
@@ -2537,7 +2554,7 @@ export function LandingPageManager() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 mb-1">الدورية (مثال: شهرياً)</label>
+                      <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'الدورية (مثال: شهرياً)' : 'Billing period (e.g. monthly)'}</label>
                       <input
                         type="text"
                         value={plan.period}
@@ -2553,7 +2570,7 @@ export function LandingPageManager() {
 
                   <div>
                     <label className="block text-[11px] font-bold text-slate-500 mb-1">
-                      المزايا (اكتب كل ميزة في سطر منفصل)
+                      {isRtl ? 'المزايا (اكتب كل ميزة في سطر منفصل)' : 'Features (one per line)'}
                     </label>
                     <textarea
                       rows={4}
@@ -2578,10 +2595,10 @@ export function LandingPageManager() {
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white">
-                  الأسئلة الشائعة (FAQ Accordion)
+                  {isRtl ? 'الأسئلة الشائعة (FAQ Accordion)' : 'Frequently asked questions'}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  إضافة وتعديل الأسئلة وإجاباتها بسهولة دون تعديل الكود
+                  {isRtl ? 'إضافة وتعديل الأسئلة وإجاباتها بسهولة دون تعديل الكود' : 'Add and edit questions and answers without touching code'}
                 </p>
               </div>
               <Button
@@ -2601,7 +2618,7 @@ export function LandingPageManager() {
                 className="rounded-xl bg-sky-600 text-white font-bold text-xs"
               >
                 <Plus className="w-4 h-4 ml-1" />
-                <span>إضافة سؤال</span>
+                <span>{isRtl ? 'إضافة سؤال' : 'Add question'}</span>
               </Button>
             </div>
 
@@ -2610,7 +2627,7 @@ export function LandingPageManager() {
                 <div key={faq.id || idx} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border space-y-3">
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-bold text-sky-600">
-                      سؤال #{idx + 1}
+                      {isRtl ? 'سؤال' : 'Question'} #{idx + 1}
                     </span>
                     <button
                       type="button"
@@ -2619,11 +2636,11 @@ export function LandingPageManager() {
                       }}
                       className="text-xs text-rose-500 hover:underline cursor-pointer"
                     >
-                      حذف
+                      {isRtl ? 'حذف' : 'Delete'}
                     </button>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-500 mb-1">السؤال</label>
+                    <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'السؤال' : 'Question'}</label>
                     <input
                       type="text"
                       value={faq.question}
@@ -2636,7 +2653,7 @@ export function LandingPageManager() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-500 mb-1">الإجابة</label>
+                    <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'الإجابة' : 'Answer'}</label>
                     <textarea
                       rows={2}
                       value={faq.answer}
@@ -2661,15 +2678,15 @@ export function LandingPageManager() {
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
                   <MessageSquare className="w-5 h-5 text-sky-600" />
-                  <span>صندوق وارد الشكاوى والاقتراحات والاستفسارات</span>
+                  <span>{isRtl ? 'صندوق وارد الشكاوى والاقتراحات والاستفسارات' : 'Complaints, suggestions & inquiries inbox'}</span>
                   {newInquiriesCount > 0 && (
                     <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white text-xs font-mono">
-                      {newInquiriesCount} رسائل جديدة
+                      {newInquiriesCount} {isRtl ? 'رسائل جديدة' : 'new messages'}
                     </span>
                   )}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                  رسائل الزوار والأطباء عبر نموذج التواصل. هذه الرسائل سرية للإدارة فقط ولا تظهر بالواجهة.
+                  {isRtl ? 'رسائل الزوار والأطباء عبر نموذج التواصل. هذه الرسائل سرية للإدارة فقط ولا تظهر بالواجهة.' : 'Messages from visitors and doctors via the contact form. They are private to management and never shown on the site.'}
                 </p>
               </div>
 
@@ -2678,32 +2695,32 @@ export function LandingPageManager() {
                 {[
                   {
                     id: 'all',
-                    label: 'الكل',
+                    label: (isRtl ? 'الكل' : 'All'),
                     count: inquiries.filter((i) => !i.isArchived && !i.isDeleted).length,
                   },
                   {
                     id: 'complaint',
-                    label: 'الشكاوى',
+                    label: (isRtl ? 'الشكاوى' : 'Complaints'),
                     count: inquiries.filter((i) => !i.isArchived && !i.isDeleted && i.type === 'complaint').length,
                   },
                   {
                     id: 'suggestion',
-                    label: 'الاقتراحات',
+                    label: (isRtl ? 'الاقتراحات' : 'Suggestions'),
                     count: inquiries.filter((i) => !i.isArchived && !i.isDeleted && i.type === 'suggestion').length,
                   },
                   {
                     id: 'inquiry',
-                    label: 'الاستفسارات',
+                    label: (isRtl ? 'الاستفسارات' : 'Inquiries'),
                     count: inquiries.filter((i) => !i.isArchived && !i.isDeleted && i.type === 'inquiry').length,
                   },
                   {
                     id: 'archived',
-                    label: 'المؤرشفة',
+                    label: (isRtl ? 'المؤرشفة' : 'Archived'),
                     count: inquiries.filter((i) => i.isArchived && !i.isDeleted).length,
                   },
                   {
                     id: 'trash',
-                    label: 'المحذوفات',
+                    label: (isRtl ? 'المحذوفات' : 'Trash'),
                     count: inquiries.filter((i) => i.isDeleted).length,
                   },
                 ].map(({ id, label, count }) => (
@@ -2733,10 +2750,10 @@ export function LandingPageManager() {
                 <MessageSquare className="w-8 h-8 mx-auto opacity-40" />
                 <p>
                   {inquiriesFilter === 'archived'
-                    ? 'لا توجد رسائل مؤرشفة حالياً'
+                    ? (isRtl ? 'لا توجد رسائل مؤرشفة حالياً' : 'No archived messages')
                     : inquiriesFilter === 'trash'
-                    ? 'سلة المهملات فارغة'
-                    : 'لا توجد رسائل واردة في هذا التصنيف حالياً'}
+                    ? (isRtl ? 'سلة المهملات فارغة' : 'The trash is empty')
+                    : (isRtl ? 'لا توجد رسائل واردة في هذا التصنيف حالياً' : 'No messages in this category')}
                 </p>
               </div>
             ) : (
@@ -2770,21 +2787,21 @@ export function LandingPageManager() {
                             }`}
                           >
                             {inq.type === 'complaint'
-                              ? 'شكوى'
+                              ? (isRtl ? 'شكوى' : 'Complaint')
                               : inq.type === 'suggestion'
-                              ? 'اقتراح'
-                              : 'استفسار'}
+                              ? (isRtl ? 'اقتراح' : 'Suggestion')
+                              : (isRtl ? 'استفسار' : 'Inquiry')}
                           </span>
 
                           {inq.isArchived && (
                             <span className="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-[10px] font-bold">
-                              مؤرشفة
+                              {isRtl ? 'مؤرشفة' : 'Archived'}
                             </span>
                           )}
 
                           {inq.isDeleted && (
                             <span className="px-2 py-0.5 rounded-full bg-rose-200 dark:bg-rose-950 text-rose-700 dark:text-rose-300 text-[10px] font-bold">
-                              في سلة المهملات
+                              {isRtl ? 'في سلة المهملات' : 'In trash'}
                             </span>
                           )}
 
@@ -2801,10 +2818,10 @@ export function LandingPageManager() {
                               target="_blank"
                               rel="noopener noreferrer"
                               className="px-3 py-1.5 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 text-xs font-bold transition-all flex items-center gap-1.5 shadow-xs cursor-pointer"
-                              title="فتح محادثة واتساب مع صاحب الرسالة"
+                              title={(isRtl ? 'فتح محادثة واتساب مع صاحب الرسالة' : 'Open a WhatsApp chat with the sender')}
                             >
                               <MessageCircle className="w-3.5 h-3.5 text-emerald-500" />
-                              <span>تواصل عبر واتساب</span>
+                              <span>{isRtl ? 'تواصل عبر واتساب' : 'Contact on WhatsApp'}</span>
                             </a>
                           )}
 
@@ -2815,10 +2832,10 @@ export function LandingPageManager() {
                               onChange={(e) => handleInquiryStatusChange(inq.id, e.target.value)}
                               className="text-xs font-bold rounded-lg px-2 py-1 bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600"
                             >
-                              <option value="new">جديد</option>
-                              <option value="in_progress">قيد المتابعة</option>
-                              <option value="resolved">تم الحل</option>
-                              <option value="closed">مغلق</option>
+                              <option value="new">{isRtl ? 'جديد' : 'New'}</option>
+                              <option value="in_progress">{isRtl ? 'قيد المتابعة' : 'In progress'}</option>
+                              <option value="resolved">{isRtl ? 'تم الحل' : 'Resolved'}</option>
+                              <option value="closed">{isRtl ? 'مغلق' : 'Closed'}</option>
                             </select>
                           )}
 
@@ -2829,19 +2846,19 @@ export function LandingPageManager() {
                                 type="button"
                                 onClick={() => handleRestoreInquiry(inq.id)}
                                 className="px-2.5 py-1 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
-                                title="استعادة الرسالة"
+                                title={(isRtl ? 'استعادة الرسالة' : 'Restore message')}
                               >
                                 <RotateCcw className="w-3.5 h-3.5" />
-                                <span>استعادة</span>
+                                <span>{isRtl ? 'استعادة' : 'Restore'}</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handlePermanentDeleteInquiry(inq.id)}
                                 className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
-                                title="حذف نهائي"
+                                title={(isRtl ? 'حذف نهائي' : 'Delete permanently')}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
-                                <span>حذف نهائي</span>
+                                <span>{isRtl ? 'حذف نهائي' : 'Delete permanently'}</span>
                               </button>
                             </div>
                           ) : inq.isArchived ? (
@@ -2850,19 +2867,19 @@ export function LandingPageManager() {
                                 type="button"
                                 onClick={() => handleArchiveInquiry(inq.id, false)}
                                 className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
-                                title="إلغاء الأرشفة"
+                                title={(isRtl ? 'إلغاء الأرشفة' : 'Unarchive')}
                               >
                                 <RotateCcw className="w-3.5 h-3.5" />
-                                <span>إلغاء الأرشفة</span>
+                                <span>{isRtl ? 'إلغاء الأرشفة' : 'Unarchive'}</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleDeleteInquiry(inq.id)}
                                 className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
-                                title="نقل لسلة المهملات"
+                                title={(isRtl ? 'نقل لسلة المهملات' : 'Move to trash')}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
-                                <span>حذف</span>
+                                <span>{isRtl ? 'حذف' : 'Delete'}</span>
                               </button>
                             </div>
                           ) : (
@@ -2871,19 +2888,19 @@ export function LandingPageManager() {
                                 type="button"
                                 onClick={() => handleArchiveInquiry(inq.id, true)}
                                 className="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
-                                title="أرشفة الرسالة"
+                                title={(isRtl ? 'أرشفة الرسالة' : 'Archive message')}
                               >
                                 <Archive className="w-3.5 h-3.5" />
-                                <span>أرشفة</span>
+                                <span>{isRtl ? 'أرشفة' : 'Archive'}</span>
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleDeleteInquiry(inq.id)}
                                 className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
-                                title="نقل لسلة المهملات"
+                                title={(isRtl ? 'نقل لسلة المهملات' : 'Move to trash')}
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
-                                <span>حذف</span>
+                                <span>{isRtl ? 'حذف' : 'Delete'}</span>
                               </button>
                             </div>
                           )}
@@ -2900,10 +2917,10 @@ export function LandingPageManager() {
 
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1 text-xs text-slate-500">
                         <div>
-                          <span>المرسل: </span>
+                          <span>{isRtl ? 'المرسل:' : 'Sender:'}</span>
                           <strong className="text-slate-800 dark:text-slate-200">{inq.name}</strong>
                           <span className="mx-2">•</span>
-                          <span>التواصل: </span>
+                          <span>{isRtl ? 'التواصل:' : 'Contact:'}</span>
                           <strong className="font-mono text-slate-800 dark:text-slate-200" dir="ltr">
                             {inq.contact}
                           </strong>
@@ -2913,7 +2930,7 @@ export function LandingPageManager() {
                         <div className="flex-1 max-w-sm">
                           <input
                             type="text"
-                            placeholder="ملاحظات داخلية للمالك..."
+                            placeholder={(isRtl ? 'ملاحظات داخلية للمالك...' : 'Internal owner notes...')}
                             defaultValue={inq.internalNotes || ''}
                             onBlur={(e) => handleInquiryNotesChange(inq.id, e.target.value)}
                             className="w-full px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 border text-[11px]"
@@ -2935,15 +2952,15 @@ export function LandingPageManager() {
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
               <div>
                 <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
-                  <span>آراء الأطباء وشعارات العيادات المتعاونة</span>
+                  <span>{isRtl ? 'آراء الأطباء وشعارات العيادات المتعاونة' : 'Doctors\' reviews & partner clinic logos'}</span>
                   {pendingFeedbackCount > 0 && (
                     <span className="px-2 py-0.5 rounded-full bg-rose-500 text-white text-xs font-mono font-bold animate-pulse">
-                      {pendingFeedbackCount} بانتظار المراجعة
+                      {pendingFeedbackCount} {isRtl ? 'بانتظار المراجعة' : 'awaiting review'}
                     </span>
                   )}
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  مراجعة آراء الأطباء الواردة عبر الموقع، الموافقة عليها ونشرها، وإدارة قائمة الشهادات المعروضة بالواجهة.
+                  {isRtl ? 'مراجعة آراء الأطباء الواردة عبر الموقع، الموافقة عليها ونشرها، وإدارة قائمة الشهادات المعروضة بالواجهة.' : 'Review doctors\' feedback from the site, approve and publish it, and manage the testimonials shown on the home page.'}
                 </p>
               </div>
 
@@ -2958,7 +2975,7 @@ export function LandingPageManager() {
                       : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'
                   }`}
                 >
-                  <span>آراء بانتظار المراجعة</span>
+                  <span>{isRtl ? 'آراء بانتظار المراجعة' : 'Pending reviews'}</span>
                   {pendingFeedbackCount > 0 && (
                     <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-mono font-bold">
                       {pendingFeedbackCount}
@@ -2975,7 +2992,7 @@ export function LandingPageManager() {
                       : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'
                   }`}
                 >
-                  <span>الآراء المنشورة</span>
+                  <span>{isRtl ? 'الآراء المنشورة' : 'Published reviews'}</span>
                   <span className="px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-700 dark:text-slate-300 text-[10px] font-mono">
                     {config.feedbacks.filter((f) => f.approved).length}
                   </span>
@@ -2990,7 +3007,7 @@ export function LandingPageManager() {
                       : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-300'
                   }`}
                 >
-                  <span>شعارات العيادات</span>
+                  <span>{isRtl ? 'شعارات العيادات' : 'Clinic logos'}</span>
                   <span className="px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-700 dark:text-slate-300 text-[10px] font-mono">
                     {config.clients.length}
                   </span>
@@ -3006,10 +3023,10 @@ export function LandingPageManager() {
                     <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto" />
                     <div>
                       <h4 className="font-bold text-sm text-slate-800 dark:text-slate-200">
-                        رائع! لا توجد آراء بانتظار المراجعة
+                        {isRtl ? 'رائع! لا توجد آراء بانتظار المراجعة' : 'Great! No reviews are waiting'}
                       </h4>
                       <p className="text-slate-500 mt-1">
-                        جميع تقييمات الأطباء الواردة عبر نموذج الموقع تمت مراجعتها والبت فيها.
+                        {isRtl ? 'جميع تقييمات الأطباء الواردة عبر نموذج الموقع تمت مراجعتها والبت فيها.' : 'All doctors\' reviews from the site form have been reviewed.'}
                       </p>
                     </div>
                   </div>
@@ -3032,13 +3049,13 @@ export function LandingPageManager() {
                             <div className="space-y-1">
                               <div className="flex items-center gap-2 flex-wrap">
                                 <span className="px-2.5 py-0.5 rounded-full bg-amber-100 dark:bg-amber-900/60 text-amber-800 dark:text-amber-200 text-xs font-bold">
-                                  رأي جديد بانتظار المراجعة
+                                  {isRtl ? 'رأي جديد بانتظار المراجعة' : 'New review awaiting approval'}
                                 </span>
                                 <h4 className="font-black text-sm text-slate-900 dark:text-white">
                                   {fb.authorName}
                                 </h4>
                                 <span className="text-xs text-slate-500">
-                                  • {fb.clinicName} ({fb.specialty || 'طب عام'})
+                                  • {fb.clinicName} ({fb.specialty || (isRtl ? 'طب عام' : 'General medicine')})
                                 </span>
                               </div>
                               <div className="flex items-center gap-2">
@@ -3055,7 +3072,7 @@ export function LandingPageManager() {
                                   ))}
                                 </div>
                                 <span className="text-[11px] text-slate-400 font-mono">
-                                  {fb.createdAt ? new Date(fb.createdAt).toLocaleDateString('ar-EG') : 'الآن'}
+                                  {fb.createdAt ? new Date(fb.createdAt).toLocaleDateString('ar-EG') : (isRtl ? 'الآن' : 'Now')}
                                 </span>
                               </div>
                             </div>
@@ -3068,7 +3085,7 @@ export function LandingPageManager() {
                                 className="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
                               >
                                 <CheckCircle2 className="w-3.5 h-3.5" />
-                                <span>موافقة ونشر بالواجهة</span>
+                                <span>{isRtl ? 'موافقة ونشر بالواجهة' : 'Approve & publish'}</span>
                               </button>
 
                               {/* Toggle Edit */}
@@ -3092,7 +3109,7 @@ export function LandingPageManager() {
                                 className="px-3 py-1.5 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 hover:bg-sky-100 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
                               >
                                 <Edit3 className="w-3.5 h-3.5" />
-                                <span>{isEditing ? 'إلغاء التعديل' : 'تعديل قبل النشر'}</span>
+                                <span>{isEditing ? (isRtl ? 'إلغاء التعديل' : 'Cancel editing') : (isRtl ? 'تعديل قبل النشر' : 'Edit before publishing')}</span>
                               </button>
 
                               {/* Reject / Delete */}
@@ -3102,7 +3119,7 @@ export function LandingPageManager() {
                                 className="px-3 py-1.5 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 hover:bg-rose-100 text-xs font-bold flex items-center gap-1 transition-colors cursor-pointer"
                               >
                                 <Trash2 className="w-3.5 h-3.5" />
-                                <span>رفض / حذف</span>
+                                <span>{isRtl ? 'رفض / حذف' : 'Reject / delete'}</span>
                               </button>
                             </div>
                           </div>
@@ -3112,7 +3129,7 @@ export function LandingPageManager() {
                             <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border space-y-3">
                               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                                 <div>
-                                  <label className="block text-[11px] font-bold text-slate-500 mb-1">اسم الطبيب</label>
+                                  <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'اسم الطبيب' : 'Doctor name'}</label>
                                   <input
                                     type="text"
                                     value={curAuthor}
@@ -3121,7 +3138,7 @@ export function LandingPageManager() {
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-[11px] font-bold text-slate-500 mb-1">اسم العيادة</label>
+                                  <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'اسم العيادة' : 'Clinic name'}</label>
                                   <input
                                     type="text"
                                     value={curClinic}
@@ -3130,7 +3147,7 @@ export function LandingPageManager() {
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-[11px] font-bold text-slate-500 mb-1">التخصص</label>
+                                  <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'التخصص' : 'Specialty'}</label>
                                   <input
                                     type="text"
                                     value={curSpecialty}
@@ -3139,7 +3156,7 @@ export function LandingPageManager() {
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-[11px] font-bold text-slate-500 mb-1">التقييم (1-5)</label>
+                                  <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'التقييم (1-5)' : 'Rating (1-5)'}</label>
                                   <input
                                     type="number"
                                     min={1}
@@ -3151,7 +3168,7 @@ export function LandingPageManager() {
                                 </div>
                               </div>
                               <div>
-                                <label className="block text-[11px] font-bold text-slate-500 mb-1">نص الرأي</label>
+                                <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'نص الرأي' : 'Review text'}</label>
                                 <textarea
                                   rows={3}
                                   value={curComment}
@@ -3165,7 +3182,7 @@ export function LandingPageManager() {
                                   onClick={() => handleSaveFeedbackEdits(fb.id)}
                                   className="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs font-bold"
                                 >
-                                  حفظ التعديلات
+                                  {isRtl ? 'حفظ التعديلات' : 'Save changes'}
                                 </button>
                                 <button
                                   type="button"
@@ -3175,7 +3192,7 @@ export function LandingPageManager() {
                                   }}
                                   className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold"
                                 >
-                                  حفظ واعتماد فوري
+                                  {isRtl ? 'حفظ واعتماد فوري' : 'Save & approve now'}
                                 </button>
                               </div>
                             </div>
@@ -3197,7 +3214,7 @@ export function LandingPageManager() {
               <div className="space-y-4">
                 <div className="flex items-center justify-between">
                   <h4 className="font-bold text-sm text-slate-800 dark:text-slate-200">
-                    الشهادات المعروضة في الصفحة الرئيسية
+                    {isRtl ? 'الشهادات المعروضة في الصفحة الرئيسية' : 'Testimonials shown on the home page'}
                   </h4>
                   <Button
                     type="button"
@@ -3219,13 +3236,13 @@ export function LandingPageManager() {
                     className="rounded-xl bg-sky-600 text-white font-bold text-xs"
                   >
                     <Plus className="w-4 h-4 ml-1" />
-                    <span>إضافة رأي يدوي</span>
+                    <span>{isRtl ? 'إضافة رأي يدوي' : 'Add a review manually'}</span>
                   </Button>
                 </div>
 
                 {config.feedbacks.length === 0 ? (
                   <div className="p-10 text-center text-slate-400 text-xs space-y-2 bg-slate-50 dark:bg-slate-900/30 rounded-2xl border border-dashed">
-                    <p>لا توجد آراء منشورة حالياً في الواجهة</p>
+                    <p>{isRtl ? 'لا توجد آراء منشورة حالياً في الواجهة' : 'No published reviews yet'}</p>
                   </div>
                 ) : (
                   config.feedbacks.map((fb, idx) => (
@@ -3235,7 +3252,7 @@ export function LandingPageManager() {
                     >
                       <div className="flex items-center justify-between flex-wrap gap-2">
                         <div className="flex items-center gap-3">
-                          <span className="text-xs font-bold text-sky-600">رأي #{idx + 1}</span>
+                          <span className="text-xs font-bold text-sky-600">{isRtl ? 'رأي' : 'Review'} #{idx + 1}</span>
 
                           {/* Approved status */}
                           <label className="flex items-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-400 cursor-pointer">
@@ -3248,7 +3265,7 @@ export function LandingPageManager() {
                                 setConfigField('feedbacks', arr)
                               }}
                             />
-                            <span>معتمد للنشر (Approved)</span>
+                            <span>{isRtl ? 'معتمد للنشر (Approved)' : 'Approved'}</span>
                           </label>
 
                           {/* Visibility status */}
@@ -3262,7 +3279,7 @@ export function LandingPageManager() {
                                 setConfigField('feedbacks', arr)
                               }}
                             />
-                            <span>معروض بالواجهة (Visible)</span>
+                            <span>{isRtl ? 'معروض بالواجهة (Visible)' : 'Visible on site'}</span>
                           </label>
                         </div>
 
@@ -3271,13 +3288,13 @@ export function LandingPageManager() {
                           onClick={() => setConfigField('feedbacks', config.feedbacks.filter((_, i) => i !== idx))}
                           className="text-xs text-rose-500 hover:underline cursor-pointer"
                         >
-                          حذف من المنشورات
+                          {isRtl ? 'حذف من المنشورات' : 'Remove from published'}
                         </button>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-500 mb-1">اسم الطبيب</label>
+                          <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'اسم الطبيب' : 'Doctor name'}</label>
                           <input
                             type="text"
                             value={fb.authorName}
@@ -3290,7 +3307,7 @@ export function LandingPageManager() {
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-500 mb-1">اسم العيادة</label>
+                          <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'اسم العيادة' : 'Clinic name'}</label>
                           <input
                             type="text"
                             value={fb.clinicName}
@@ -3303,11 +3320,11 @@ export function LandingPageManager() {
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-500 mb-1">التخصص</label>
+                          <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'التخصص' : 'Specialty'}</label>
                           <input
                             type="text"
                             value={fb.specialty || ''}
-                            placeholder="مثال: استشاري باطنة"
+                            placeholder={(isRtl ? 'مثال: استشاري باطنة' : 'e.g. Internal medicine consultant')}
                             onChange={(e) => {
                               const arr = [...config.feedbacks]
                               arr[idx].specialty = e.target.value
@@ -3317,7 +3334,7 @@ export function LandingPageManager() {
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-500 mb-1">التقييم (1-5)</label>
+                          <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'التقييم (1-5)' : 'Rating (1-5)'}</label>
                           <input
                             type="number"
                             min={1}
@@ -3334,7 +3351,7 @@ export function LandingPageManager() {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-1">نص الرأي</label>
+                        <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'نص الرأي' : 'Review text'}</label>
                         <textarea
                           rows={2}
                           value={fb.comment}
@@ -3349,7 +3366,7 @@ export function LandingPageManager() {
 
                       {/* Photo Uploader for Doctor Review */}
                       <MediaUploader
-                        label="صورة الطبيب (اختياري - رفع من الجهاز)"
+                        label={(isRtl ? 'صورة الطبيب (اختياري - رفع من الجهاز)' : 'Doctor\'s photo (optional, upload from device)')}
                         value={fb.avatarUrl || ''}
                         folder="testimonials"
                         maxSizeMB={2}
@@ -3370,7 +3387,7 @@ export function LandingPageManager() {
               <div className="space-y-4">
               <div className="flex items-center justify-between">
                 <h4 className="font-bold text-sm text-slate-800 dark:text-slate-200">
-                  شعارات العيادات المتعاونة (Partner Logos)
+                  {isRtl ? 'شعارات العيادات المتعاونة (Partner Logos)' : 'Partner clinic logos'}
                 </h4>
                 <Button
                   type="button"
@@ -3392,7 +3409,7 @@ export function LandingPageManager() {
                   className="rounded-xl bg-sky-600 text-white font-bold text-xs"
                 >
                   <Plus className="w-4 h-4 ml-1" />
-                  <span>إضافة شعار</span>
+                  <span>{isRtl ? 'إضافة شعار' : 'Add logo'}</span>
                 </Button>
               </div>
 
@@ -3400,19 +3417,19 @@ export function LandingPageManager() {
                 {config.clients.map((cli, idx) => (
                   <div key={cli.id || idx} className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-xs font-bold text-sky-600">عيادة #{idx + 1}</span>
+                      <span className="text-xs font-bold text-sky-600">{isRtl ? 'عيادة' : 'Clinic'} #{idx + 1}</span>
                       <button
                         type="button"
                         onClick={() => setConfigField('clients', config.clients.filter((_, i) => i !== idx))}
                         className="text-xs text-rose-500 hover:underline"
                       >
-                        حذف
+                        {isRtl ? 'حذف' : 'Delete'}
                       </button>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-1">اسم العيادة / المركز</label>
+                        <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'اسم العيادة / المركز' : 'Clinic / center name'}</label>
                         <input
                           type="text"
                           value={cli.name}
@@ -3425,7 +3442,7 @@ export function LandingPageManager() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-1">التخصص أو المدينة</label>
+                        <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'التخصص أو المدينة' : 'Specialty or city'}</label>
                         <input
                           type="text"
                           value={cli.specialty || ''}
@@ -3441,7 +3458,7 @@ export function LandingPageManager() {
 
                     {/* Logo Uploader */}
                     <MediaUploader
-                      label="شعار العيادة (رفع ملف من الجهاز)"
+                      label={(isRtl ? 'شعار العيادة (رفع ملف من الجهاز)' : 'Clinic logo (upload from device)')}
                       value={cli.logoUrl || ''}
                       folder="clients"
                       maxSizeMB={2}
@@ -3467,14 +3484,14 @@ export function LandingPageManager() {
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
-                    الإحصائيات والأرقام (Stats)
+                    {isRtl ? 'الإحصائيات والأرقام (Stats)' : 'Statistics'}
                   </h3>
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 dark:bg-sky-950/80 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
-                    تحكم يدوي مخصص
+                    {isRtl ? 'تحكم يدوي مخصص' : 'Custom manual control'}
                   </span>
                 </div>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  تحكم كامل ومباشر في الأرقام، الرموز، العناوين، والأيقونات التي تظهر لزوار الموقع في قسم الإحصائيات.
+                  {isRtl ? 'تحكم كامل ومباشر في الأرقام، الرموز، العناوين، والأيقونات التي تظهر لزوار الموقع في قسم الإحصائيات.' : 'Full, direct control over the numbers, symbols, titles and icons visitors see in the statistics section.'}
                 </p>
               </div>
 
@@ -3491,10 +3508,10 @@ export function LandingPageManager() {
                     setConfigField('stats', arr)
                   }}
                   className="px-3 py-1.5 rounded-xl border border-sky-300 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 hover:bg-sky-100 text-xs font-bold transition-all flex items-center gap-1.5"
-                  title="تحويل كافة البطاقات إلى الوضع اليدوي المباشر"
+                  title={(isRtl ? 'تحويل كافة البطاقات إلى الوضع اليدوي المباشر' : 'Switch all cards to manual mode')}
                 >
                   <Edit3 className="w-3.5 h-3.5" />
-                  <span>تحويل الكل للوضع اليدوي</span>
+                  <span>{isRtl ? 'تحويل الكل للوضع اليدوي' : 'Switch all to manual'}</span>
                 </button>
 
                 <button
@@ -3561,20 +3578,20 @@ export function LandingPageManager() {
                     setConfigField('stats', presetStats)
                   }}
                   className="px-3 py-1.5 rounded-xl border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 text-xs font-bold transition-all flex items-center gap-1.5"
-                  title="تطبيق أرقام تسويقية مميزة (150+ عيادة، 500+ طبيب، 25,000+ كشف، 50,000+ روشتة)"
+                  title={(isRtl ? 'تطبيق أرقام تسويقية مميزة (150+ عيادة، 500+ طبيب، 25,000+ كشف، 50,000+ روشتة)' : 'Apply marketing figures (150+ clinics, 500+ doctors, 25,000+ visits, 50,000+ prescriptions)')}
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  <span>تطبيق أرقام تسويقية</span>
+                  <span>{isRtl ? 'تطبيق أرقام تسويقية' : 'Apply marketing figures'}</span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setConfigField('stats', structuredClone(DEFAULT_LANDING_CONFIG.stats))}
                   className="px-3 py-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 text-xs font-bold transition-all flex items-center gap-1.5"
-                  title="استعادة الإحصائيات الافتراضية"
+                  title={(isRtl ? 'استعادة الإحصائيات الافتراضية' : 'Restore default statistics')}
                 >
                   <RotateCcw className="w-3.5 h-3.5" />
-                  <span>استعادة الافتراضي</span>
+                  <span>{isRtl ? 'استعادة الافتراضي' : 'Restore defaults'}</span>
                 </button>
 
                 <Button
@@ -3599,7 +3616,7 @@ export function LandingPageManager() {
                   className="rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs shadow-xs"
                 >
                   <Plus className="w-4 h-4 ml-1" />
-                  <span>إضافة إحصائية</span>
+                  <span>{isRtl ? 'إضافة إحصائية' : 'Add statistic'}</span>
                 </Button>
               </div>
             </div>
@@ -3612,10 +3629,10 @@ export function LandingPageManager() {
                 </div>
                 <div>
                   <h4 className="text-sm font-bold text-slate-900 dark:text-white">
-                    ظهور قسم «الإحصائيات والأرقام» في الصفحة الرئيسية
+                    {isRtl ? 'ظهور قسم «الإحصائيات والأرقام» في الصفحة الرئيسية' : 'Show the “Statistics” section on the home page'}
                   </h4>
                   <p className="text-xs text-slate-500 dark:text-slate-400">
-                    عند التعطيل، يتم إخفاء قسم الإحصائيات بالكامل من الصفحة الرئيسية دون حذف بياناتك المحفوظة.
+                    {isRtl ? 'عند التعطيل، يتم إخفاء قسم الإحصائيات بالكامل من الصفحة الرئيسية دون حذف بياناتك المحفوظة.' : 'When disabled, the statistics section is hidden from the home page without deleting your saved data.'}
                   </p>
                 </div>
               </div>
@@ -3663,7 +3680,7 @@ export function LandingPageManager() {
                                 setConfigField('stats', arr)
                               }}
                               className="p-1 rounded border bg-white dark:bg-slate-900 disabled:opacity-30"
-                              title="تقديم"
+                              title={(isRtl ? 'تقديم' : 'Move up')}
                             >
                               <ArrowUp className="w-3 h-3" />
                             </button>
@@ -3678,7 +3695,7 @@ export function LandingPageManager() {
                                 setConfigField('stats', arr)
                               }}
                               className="p-1 rounded border bg-white dark:bg-slate-900 disabled:opacity-30"
-                              title="تأخير"
+                              title={(isRtl ? 'تأخير' : 'Move down')}
                             >
                               <ArrowDown className="w-3 h-3" />
                             </button>
@@ -3694,7 +3711,7 @@ export function LandingPageManager() {
                               setConfigField('stats', arr)
                             }}
                           />
-                          <span>إظهار في الصفحة</span>
+                          <span>{isRtl ? 'إظهار في الصفحة' : 'Show on page'}</span>
                         </label>
                       </div>
 
@@ -3714,7 +3731,7 @@ export function LandingPageManager() {
                           className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-sky-600 text-[11px] font-bold flex items-center gap-1"
                         >
                           <Copy className="w-3 h-3" />
-                          <span>نسخ</span>
+                          <span>{isRtl ? 'نسخ' : 'Duplicate'}</span>
                         </button>
                         <button
                           type="button"
@@ -3722,7 +3739,7 @@ export function LandingPageManager() {
                           className="px-2 py-1 rounded-lg border border-rose-200 dark:border-rose-900/50 bg-rose-50/50 dark:bg-rose-950/30 text-rose-600 hover:bg-rose-100 text-[11px] font-bold flex items-center gap-1"
                         >
                           <Trash2 className="w-3 h-3" />
-                          <span>حذف</span>
+                          <span>{isRtl ? 'حذف' : 'Delete'}</span>
                         </button>
                       </div>
                     </div>
@@ -3730,7 +3747,7 @@ export function LandingPageManager() {
                     {/* Mode Selector (Segmented buttons) */}
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800">
                       <div className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                        طريقة تحديد الإحصائية:
+                        {isRtl ? 'طريقة تحديد الإحصائية:' : 'How the value is set:'}
                       </div>
                       <div className="inline-flex rounded-xl p-1 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs">
                         <button
@@ -3747,7 +3764,7 @@ export function LandingPageManager() {
                           }`}
                         >
                           <Edit3 className="w-3.5 h-3.5" />
-                          <span>✍️ تحكم يدوي بالأرقام (مباشر)</span>
+                          <span>{isRtl ? '✍️ تحكم يدوي بالأرقام (مباشر)' : '✍️ Manual numbers (direct)'}</span>
                         </button>
                         <button
                           type="button"
@@ -3764,7 +3781,7 @@ export function LandingPageManager() {
                           }`}
                         >
                           <Database className="w-3.5 h-3.5" />
-                          <span>⚡ حساب تلقائي من قاعدة البيانات</span>
+                          <span>{isRtl ? '⚡ حساب تلقائي من قاعدة البيانات' : '⚡ Calculated from the database'}</span>
                         </button>
                       </div>
                     </div>
@@ -3774,11 +3791,11 @@ export function LandingPageManager() {
                       <div className="p-3.5 rounded-xl bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200 dark:border-indigo-800/60 space-y-2">
                         <div className="flex items-center gap-2 text-xs font-bold text-indigo-700 dark:text-indigo-300">
                           <Sparkles className="w-4 h-4 text-indigo-500" />
-                          <span>وضع الحساب التلقائي: يتم جلب القيمة تلقائياً من المنظومة في الوقت الحقيقي.</span>
+                          <span>{isRtl ? 'وضع الحساب التلقائي: يتم جلب القيمة تلقائياً من المنظومة في الوقت الحقيقي.' : 'Automatic mode: the value is fetched from the system in real time.'}</span>
                         </div>
                         <div>
                           <label className="block text-[11px] font-bold text-indigo-900 dark:text-indigo-200 mb-1">
-                            اختر المقياس البرمجي من قاعدة البيانات
+                            {isRtl ? 'اختر المقياس البرمجي من قاعدة البيانات' : 'Choose the database metric'}
                           </label>
                           <select
                             value={st.autoMetricKey || 'clinics'}
@@ -3789,17 +3806,17 @@ export function LandingPageManager() {
                             }}
                             className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border text-xs font-bold text-indigo-900 dark:text-indigo-200"
                           >
-                            <option value="clinics">عدد العيادات والمراكز المسجلة الحقيقية</option>
-                            <option value="doctors">عدد الأطباء المعتمدين الحقيقيين</option>
-                            <option value="visits">عدد الكشوفات والزيارات المكتملة</option>
-                            <option value="prescriptions">عدد الروشتات الإلكترونية الصادرة</option>
+                            <option value="clinics">{isRtl ? 'عدد العيادات والمراكز المسجلة الحقيقية' : 'Actual number of registered clinics and centers'}</option>
+                            <option value="doctors">{isRtl ? 'عدد الأطباء المعتمدين الحقيقيين' : 'Actual number of verified doctors'}</option>
+                            <option value="visits">{isRtl ? 'عدد الكشوفات والزيارات المكتملة' : 'Number of completed visits'}</option>
+                            <option value="prescriptions">{isRtl ? 'عدد الروشتات الإلكترونية الصادرة' : 'Number of digital prescriptions issued'}</option>
                           </select>
                         </div>
                       </div>
                     ) : (
                       <div className="p-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/60 flex items-center gap-2 text-xs font-bold text-emerald-700 dark:text-emerald-300">
                         <Check className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                        <span>وضع التحكم اليدوي مفعل: القيمة التي تكتبها أدناه تظهر للزوار فوراً كما هي.</span>
+                        <span>{isRtl ? 'وضع التحكم اليدوي مفعل: القيمة التي تكتبها أدناه تظهر للزوار فوراً كما هي.' : 'Manual mode is on: the value you enter below is shown to visitors exactly as written.'}</span>
                       </div>
                     )}
 
@@ -3807,12 +3824,12 @@ export function LandingPageManager() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                       <div>
                         <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          {isAuto ? 'قيمة احتياطية' : 'القيمة الرقمية (الرقم الظاهر يدويًا)'}
+                          {isAuto ? (isRtl ? 'قيمة احتياطية' : 'Fallback value') : (isRtl ? 'القيمة الرقمية (الرقم الظاهر يدويًا)' : 'Numeric value (shown as entered)')}
                         </label>
                         <input
                           type="text"
                           value={st.value}
-                          placeholder="مثال: 150 أو 25,000 أو 0"
+                          placeholder={(isRtl ? 'مثال: 150 أو 25,000 أو 0' : 'e.g. 150, 25,000 or 0')}
                           onChange={(e) => {
                             const arr = [...config.stats]
                             arr[idx].value = e.target.value
@@ -3825,12 +3842,12 @@ export function LandingPageManager() {
 
                       <div>
                         <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          الوحدة أو الرمز (مثال: + أو % أو عيادة)
+                          {isRtl ? 'الوحدة أو الرمز (مثال: + أو % أو عيادة)' : 'Unit or symbol (e.g. +, % or clinic)'}
                         </label>
                         <input
                           type="text"
                           value={st.unit || ''}
-                          placeholder="مثال: +"
+                          placeholder={(isRtl ? 'مثال: +' : 'e.g. +')}
                           onChange={(e) => {
                             const arr = [...config.stats]
                             arr[idx].unit = e.target.value
@@ -3842,12 +3859,12 @@ export function LandingPageManager() {
 
                       <div>
                         <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          العنوان بالعربية
+                          {isRtl ? 'العنوان بالعربية' : 'Arabic title'}
                         </label>
                         <input
                           type="text"
                           value={st.label}
-                          placeholder="مثال: عيادات ومراكز طبية مسجلة"
+                          placeholder={(isRtl ? 'مثال: عيادات ومراكز طبية مسجلة' : 'e.g. Registered clinics and centers')}
                           onChange={(e) => {
                             const arr = [...config.stats]
                             arr[idx].label = e.target.value
@@ -3859,7 +3876,7 @@ export function LandingPageManager() {
 
                       <div>
                         <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          الأيقونة المعروضة
+                          {isRtl ? 'الأيقونة المعروضة' : 'Displayed icon'}
                         </label>
                         <select
                           value={st.iconName || 'TrendingUp'}
@@ -3870,16 +3887,16 @@ export function LandingPageManager() {
                           }}
                           className="w-full px-3 py-2.5 rounded-xl bg-white dark:bg-slate-900 border text-xs font-bold shadow-xs"
                         >
-                          <option value="Building2">🏢 مبنى وعيادات (Building2)</option>
-                          <option value="Users">👥 أطباء ومستخدمين (Users)</option>
-                          <option value="TrendingUp">📈 معدل نمو وزيارات (TrendingUp)</option>
-                          <option value="Award">🏆 روشتات وجوائز (Award)</option>
-                          <option value="Activity">💓 فحوصات ونشاط طبي (Activity)</option>
-                          <option value="Calendar">📅 مواعيد وجدول (Calendar)</option>
-                          <option value="ShieldCheck">🛡️ أمان وتشفير (ShieldCheck)</option>
-                          <option value="Clock">⏱️ وقت وسرعة (Clock)</option>
-                          <option value="Sparkles">✨ مميزات ذكية (Sparkles)</option>
-                          <option value="Database">🗄️ قاعدة بيانات EMR (Database)</option>
+                          <option value="Building2">{isRtl ? '🏢 مبنى وعيادات (Building2)' : '🏢 Buildings & clinics (Building2)'}</option>
+                          <option value="Users">{isRtl ? '👥 أطباء ومستخدمين (Users)' : '👥 Doctors & users (Users)'}</option>
+                          <option value="TrendingUp">{isRtl ? '📈 معدل نمو وزيارات (TrendingUp)' : '📈 Growth & visits (TrendingUp)'}</option>
+                          <option value="Award">{isRtl ? '🏆 روشتات وجوائز (Award)' : '🏆 Prescriptions & awards (Award)'}</option>
+                          <option value="Activity">{isRtl ? '💓 فحوصات ونشاط طبي (Activity)' : '💓 Exams & medical activity (Activity)'}</option>
+                          <option value="Calendar">{isRtl ? '📅 مواعيد وجدول (Calendar)' : '📅 Appointments & schedule (Calendar)'}</option>
+                          <option value="ShieldCheck">{isRtl ? '🛡️ أمان وتشفير (ShieldCheck)' : '🛡️ Security & encryption (ShieldCheck)'}</option>
+                          <option value="Clock">{isRtl ? '⏱️ وقت وسرعة (Clock)' : '⏱️ Time & speed (Clock)'}</option>
+                          <option value="Sparkles">{isRtl ? '✨ مميزات ذكية (Sparkles)' : '✨ Smart features (Sparkles)'}</option>
+                          <option value="Database">{isRtl ? '🗄️ قاعدة بيانات EMR (Database)' : '🗄️ EMR database (Database)'}</option>
                         </select>
                       </div>
                     </div>
@@ -3888,12 +3905,12 @@ export function LandingPageManager() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                       <div>
                         <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          الوصف المختصر للبطاقة بالعربية (اختياري)
+                          {isRtl ? 'الوصف المختصر للبطاقة بالعربية (اختياري)' : 'Arabic short description (optional)'}
                         </label>
                         <input
                           type="text"
                           value={st.description ?? st.sourceNote ?? ''}
-                          placeholder="مثال: عيادات ومراكز موثقة في المنظومة"
+                          placeholder={(isRtl ? 'مثال: عيادات ومراكز موثقة في المنظومة' : 'e.g. Verified clinics and centers on the platform')}
                           onChange={(e) => {
                             const arr = [...config.stats]
                             arr[idx].description = e.target.value
@@ -3905,7 +3922,7 @@ export function LandingPageManager() {
                       </div>
                       <div>
                         <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                          الوصف المختصر بالإنجليزية (English Description)
+                          {isRtl ? 'الوصف المختصر بالإنجليزية (English Description)' : 'English short description'}
                         </label>
                         <input
                           type="text"
@@ -3925,7 +3942,7 @@ export function LandingPageManager() {
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                       <div>
                         <label className="block text-[11px] font-bold text-slate-500 mb-1">
-                          العنوان بالإنجليزية (English Title)
+                          {isRtl ? 'العنوان بالإنجليزية (English Title)' : 'English title'}
                         </label>
                         <input
                           type="text"
@@ -3941,12 +3958,12 @@ export function LandingPageManager() {
                       </div>
                       <div>
                         <label className="block text-[11px] font-bold text-slate-500 mb-1">
-                          الرقم المعروض بالإنجليزية إن اختلف (اختياري)
+                          {isRtl ? 'الرقم المعروض بالإنجليزية إن اختلف (اختياري)' : 'English display number, if different (optional)'}
                         </label>
                         <input
                           type="text"
                           value={st.valueEn || ''}
-                          placeholder="e.g. 150+ (يُترك فارغاً لاستخدام الرقم الأصلي)"
+                          placeholder={(isRtl ? 'e.g. 150+ (يُترك فارغاً لاستخدام الرقم الأصلي)' : 'e.g. 150+ (leave empty to use the original number)')}
                           onChange={(e) => {
                             const arr = [...config.stats]
                             arr[idx].valueEn = e.target.value
@@ -3975,7 +3992,7 @@ export function LandingPageManager() {
                             )}
                           </div>
                           <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
-                            {st.label || 'عنوان الإحصائية'}
+                            {st.label || (isRtl ? 'عنوان الإحصائية' : 'Statistic title')}
                             {st.labelEn ? <span className="text-slate-400 text-[10px] ml-1.5 font-normal">({st.labelEn})</span> : null}
                           </p>
                           {(st.description || st.sourceNote) ? (
@@ -3991,7 +4008,7 @@ export function LandingPageManager() {
                             ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800'
                             : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
                         }`}>
-                          {isAuto ? '⚡ حساب تلقائي حي' : '✍️ إحصائية يدوية ثابتة'}
+                          {isAuto ? (isRtl ? '⚡ حساب تلقائي حي' : '⚡ Live calculation') : (isRtl ? '✍️ إحصائية يدوية ثابتة' : '✍️ Fixed manual statistic')}
                         </span>
                       </div>
                     </div>
@@ -4010,10 +4027,10 @@ export function LandingPageManager() {
               <div>
                 <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
                   <Phone className="w-5 h-5 text-sky-600" />
-                  <span>أرقام التواصل وقنوات الدعم والفوتر</span>
+                  <span>{isRtl ? 'أرقام التواصل وقنوات الدعم والفوتر' : 'Contact numbers, support channels & footer'}</span>
                 </h3>
                 <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                  إدارة شاملة لكافة أرقام الهواتف وقنوات الواتساب لخدمة العملاء، المبيعات، والدعم الفني المعروضة في الفوتر وقسم التواصل.
+                  {isRtl ? 'إدارة شاملة لكافة أرقام الهواتف وقنوات الواتساب لخدمة العملاء، المبيعات، والدعم الفني المعروضة في الفوتر وقسم التواصل.' : 'Manage all phone numbers and WhatsApp channels for customer service, sales and support shown in the footer and contact section.'}
                 </p>
               </div>
 
@@ -4032,12 +4049,12 @@ export function LandingPageManager() {
                     isPrimary: false,
                   }
                   setConfigField('contacts', [...config.contacts, newContact])
-                  toast.success('تمت إضافة رقم تواصل جديد')
+                  toast.success((isRtl ? 'تمت إضافة رقم تواصل جديد' : 'New contact number added'))
                 }}
                 className="rounded-xl bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs flex items-center gap-1.5 shadow-md"
               >
                 <Plus className="w-4 h-4 ml-1" />
-                <span>إضافة رقم تواصل</span>
+                <span>{isRtl ? 'إضافة رقم تواصل' : 'Add contact number'}</span>
               </Button>
             </div>
 
@@ -4054,7 +4071,7 @@ export function LandingPageManager() {
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-slate-800 dark:text-slate-200 text-xs">
-                            رقم واتساب الرئيسي المعتمد للأزرار العامة:
+                            {isRtl ? 'رقم واتساب الرئيسي المعتمد للأزرار العامة:' : 'Primary WhatsApp number for general buttons:'}
                           </span>
                           <span className="font-bold text-emerald-700 dark:text-emerald-300">
                             ({primaryContact.roleTitle})
@@ -4071,12 +4088,12 @@ export function LandingPageManager() {
                         onClick={() => {
                           const arr = config.contacts.map((item) => ({ ...item, isPrimary: false }))
                           setConfigField('contacts', arr)
-                          toast.success('تم إلغاء تحديد الرقم الرئيسي (ستظهر كافة الأرقام بالتساوي بدون تمييز رقم كرئيسي)')
+                          toast.success((isRtl ? 'تم إلغاء تحديد الرقم الرئيسي (ستظهر كافة الأرقام بالتساوي بدون تمييز رقم كرئيسي)' : 'Primary number cleared (all numbers will be shown equally)'))
                         }}
                         className="px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border text-slate-700 dark:text-slate-300 text-xs font-bold transition-colors cursor-pointer flex items-center gap-1 shadow-xs"
                       >
                         <X className="w-3.5 h-3.5" />
-                        <span>إلغاء التحديد كرئيسي</span>
+                        <span>{isRtl ? 'إلغاء التحديد كرئيسي' : 'Unset as primary'}</span>
                       </button>
                     </div>
                   </div>
@@ -4090,15 +4107,15 @@ export function LandingPageManager() {
                     </div>
                     <div>
                       <span className="font-bold text-slate-800 dark:text-slate-200 text-xs block">
-                        حالة الرقم الرئيسي: غير محدد (اختياري)
+                        {isRtl ? 'حالة الرقم الرئيسي: غير محدد (اختياري)' : 'Primary number: not set (optional)'}
                       </span>
                       <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
-                        ستظهر جميع أرقام التواصل بشكل متساوٍ في الفوتر وقسم التواصل دون تمييز أي رقم كرئيسي.
+                        {isRtl ? 'ستظهر جميع أرقام التواصل بشكل متساوٍ في الفوتر وقسم التواصل دون تمييز أي رقم كرئيسي.' : 'All contact numbers will appear equally in the footer and contact section, with none marked as primary.'}
                       </span>
                     </div>
                   </div>
                   <span className="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 text-[11px] font-bold">
-                    عرض متكافئ بدون شارة رئيسي
+                    {isRtl ? 'عرض متكافئ بدون شارة رئيسي' : 'Equal display without a primary badge'}
                   </span>
                 </div>
               )
@@ -4108,7 +4125,7 @@ export function LandingPageManager() {
             <div className="space-y-4">
               {config.contacts.length === 0 ? (
                 <div className="p-10 text-center text-slate-400 text-xs space-y-2 bg-slate-50 dark:bg-slate-900/30 rounded-2xl border border-dashed">
-                  <p>لا توجد أرقام تواصل مسجلة حاليًا</p>
+                  <p>{isRtl ? 'لا توجد أرقام تواصل مسجلة حاليًا' : 'No contact numbers yet'}</p>
                 </div>
               ) : (
                 config.contacts.map((c, idx) => {
@@ -4130,7 +4147,7 @@ export function LandingPageManager() {
                         isPrimary: false,
                       }))
                       setConfigField('contacts', arr)
-                      toast.success(`تم إلغاء تعيين «${c.roleTitle || 'الرقم'}» كرقم رئيسي`)
+                      toast.success(isRtl ? `تم إلغاء تعيين «${c.roleTitle || 'الرقم'}» كرقم رئيسي` : `“${c.roleTitleEn || c.roleTitle || 'Number'}” is no longer the primary number`)
                     } else {
                       const clean = c.whatsappNumber || normalizePhoneNumber(c.number)
                       const arr = config.contacts.map((item, i) => ({
@@ -4142,19 +4159,19 @@ export function LandingPageManager() {
                         contacts: arr,
                         primaryWhatsapp: clean || prev.primaryWhatsapp,
                       }))
-                      toast.success(`تم تعيين «${c.roleTitle}» كرقم واتساب رئيسي`)
+                      toast.success(isRtl ? `تم تعيين «${c.roleTitle}» كرقم واتساب رئيسي` : `“${c.roleTitleEn || c.roleTitle}” set as the primary WhatsApp number`)
                     }
                   }
 
                   const handleDeleteContact = () => {
                     if (config.contacts.length <= 1) {
-                      toast.error('يجب الإبقاء على رقم تواصل واحد على الأقل للمنظومة')
+                      toast.error((isRtl ? 'يجب الإبقاء على رقم تواصل واحد على الأقل للمنظومة' : 'Keep at least one contact number'))
                       return
                     }
-                    if (!window.confirm('هل أنت متأكد من حذف هذا الرقم؟')) return
+                    if (!window.confirm((isRtl ? 'هل أنت متأكد من حذف هذا الرقم؟' : 'Delete this number?'))) return
                     const next = config.contacts.filter((_, i) => i !== idx)
                     setConfigField('contacts', next)
-                    toast.success('تم حذف الرقم')
+                    toast.success((isRtl ? 'تم حذف الرقم' : 'Number deleted'))
                   }
 
                   // Check duplicate phone in list
@@ -4177,22 +4194,22 @@ export function LandingPageManager() {
                             #{idx + 1}
                           </span>
                           <span className="font-black text-sm text-slate-800 dark:text-slate-100">
-                            {c.roleTitle || 'رقم تواصل'}
+                            {(isRtl ? c.roleTitle : c.roleTitleEn || c.roleTitle) || (isRtl ? 'رقم تواصل' : 'Contact number')}
                           </span>
                           {c.isPrimary && (
                             <span className="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-bold flex items-center gap-1 shadow-xs">
                               <Star className="w-3 h-3 fill-white" />
-                              <span>الرقم الرئيسي للواتساب</span>
+                              <span>{isRtl ? 'الرقم الرئيسي للواتساب' : 'Primary WhatsApp number'}</span>
                             </span>
                           )}
                           {!c.visible && (
                             <span className="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-bold">
-                              مخفي من الموقع
+                              {isRtl ? 'مخفي من الموقع' : 'Hidden from site'}
                             </span>
                           )}
                           {isDuplicate && (
                             <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200 text-[10px] font-bold">
-                              ⚠️ رقم مكرر
+                              {isRtl ? '⚠️ رقم مكرر' : '⚠️ Duplicate number'}
                             </span>
                           )}
                         </div>
@@ -4207,10 +4224,10 @@ export function LandingPageManager() {
                                 ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
                                 : 'bg-slate-100 hover:bg-emerald-50 dark:bg-slate-700 dark:hover:bg-emerald-950/40 text-slate-700 hover:text-emerald-700 dark:text-slate-300 dark:hover:text-emerald-300 border border-slate-200 dark:border-slate-600'
                             }`}
-                            title={c.isPrimary ? 'انقر لإلغاء التعيين كرقم رئيسي' : 'تعيين كرقم واتساب رئيسي'}
+                            title={c.isPrimary ? (isRtl ? 'انقر لإلغاء التعيين كرقم رئيسي' : 'Click to unset as primary') : (isRtl ? 'تعيين كرقم واتساب رئيسي' : 'Set as primary WhatsApp number')}
                           >
                             <Star className={`w-3.5 h-3.5 ${c.isPrimary ? 'fill-white' : ''}`} />
-                            <span>{c.isPrimary ? 'الرقم الرئيسي (انقر للإلغاء)' : 'تعيين كرئيسي'}</span>
+                            <span>{c.isPrimary ? (isRtl ? 'الرقم الرئيسي (انقر للإلغاء)' : 'Primary (click to unset)') : (isRtl ? 'تعيين كرئيسي' : 'Set as primary')}</span>
                           </button>
 
                           <button
@@ -4218,7 +4235,7 @@ export function LandingPageManager() {
                             disabled={idx === 0}
                             onClick={() => moveContact('up')}
                             className="p-1.5 rounded-lg bg-white dark:bg-slate-700 border text-slate-600 dark:text-slate-300 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                            title="تحريك لأعلى"
+                            title={(isRtl ? 'تحريك لأعلى' : 'Move up')}
                           >
                             <ArrowUp className="w-3.5 h-3.5" />
                           </button>
@@ -4227,7 +4244,7 @@ export function LandingPageManager() {
                             disabled={idx === config.contacts.length - 1}
                             onClick={() => moveContact('down')}
                             className="p-1.5 rounded-lg bg-white dark:bg-slate-700 border text-slate-600 dark:text-slate-300 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
-                            title="تحريك لأسفل"
+                            title={(isRtl ? 'تحريك لأسفل' : 'Move down')}
                           >
                             <ArrowDown className="w-3.5 h-3.5" />
                           </button>
@@ -4236,7 +4253,7 @@ export function LandingPageManager() {
                             type="button"
                             onClick={handleDeleteContact}
                             className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition-colors cursor-pointer"
-                            title="حذف الرقم"
+                            title={(isRtl ? 'حذف الرقم' : 'Delete number')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -4248,12 +4265,12 @@ export function LandingPageManager() {
                         {/* Title Arabic */}
                         <div>
                           <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
-                            عنوان الرقم بالعربية (مثل: المبيعات)
+                            {isRtl ? 'عنوان الرقم بالعربية (مثل: المبيعات)' : 'Arabic label (e.g. Sales)'}
                           </label>
                           <input
                             type="text"
                             value={c.roleTitle}
-                            placeholder="مثال: المبيعات والدعم الفني"
+                            placeholder={(isRtl ? 'مثال: المبيعات والدعم الفني' : 'e.g. Sales and support')}
                             onChange={(e) => {
                               const arr = [...config.contacts]
                               arr[idx].roleTitle = e.target.value
@@ -4266,7 +4283,7 @@ export function LandingPageManager() {
                         {/* Title English */}
                         <div>
                           <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
-                            العنوان بالإنجليزية (Title En)
+                            {isRtl ? 'العنوان بالإنجليزية (Title En)' : 'English label'}
                           </label>
                           <input
                             type="text"
@@ -4285,7 +4302,7 @@ export function LandingPageManager() {
                         {/* Country Code */}
                         <div>
                           <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
-                            كود الدولة
+                            {isRtl ? 'كود الدولة' : 'Country code'}
                           </label>
                           <select
                             value={c.countryCode || '+20'}
@@ -4297,30 +4314,30 @@ export function LandingPageManager() {
                             }}
                             className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border text-xs font-bold font-mono"
                           >
-                            <option value="+20">🇪🇬 مصر (+20)</option>
-                            <option value="+966">🇸🇦 السعودية (+966)</option>
-                            <option value="+971">🇦🇪 الإمارات (+971)</option>
-                            <option value="+965">🇰🇼 الكويت (+965)</option>
-                            <option value="+974">🇶🇦 قطر (+974)</option>
-                            <option value="+968">🇴🇲 عُمان (+968)</option>
-                            <option value="+973">🇧🇭 البحرين (+973)</option>
-                            <option value="+962">🇯🇴 الأردن (+962)</option>
-                            <option value="+964">🇮🇶 العراق (+964)</option>
-                            <option value="+1">🇺🇸 أمريكا / كندا (+1)</option>
-                            <option value="+44">🇬🇧 المملكة المتحدة (+44)</option>
-                            <option value="+">🌍 دولي آخر</option>
+                            <option value="+20">{isRtl ? '🇪🇬 مصر (+20)' : '🇪🇬 Egypt (+20)'}</option>
+                            <option value="+966">{isRtl ? '🇸🇦 السعودية (+966)' : '🇸🇦 Saudi Arabia (+966)'}</option>
+                            <option value="+971">{isRtl ? '🇦🇪 الإمارات (+971)' : '🇦🇪 UAE (+971)'}</option>
+                            <option value="+965">{isRtl ? '🇰🇼 الكويت (+965)' : '🇰🇼 Kuwait (+965)'}</option>
+                            <option value="+974">{isRtl ? '🇶🇦 قطر (+974)' : '🇶🇦 Qatar (+974)'}</option>
+                            <option value="+968">{isRtl ? '🇴🇲 عُمان (+968)' : '🇴🇲 Oman (+968)'}</option>
+                            <option value="+973">{isRtl ? '🇧🇭 البحرين (+973)' : '🇧🇭 Bahrain (+973)'}</option>
+                            <option value="+962">{isRtl ? '🇯🇴 الأردن (+962)' : '🇯🇴 Jordan (+962)'}</option>
+                            <option value="+964">{isRtl ? '🇮🇶 العراق (+964)' : '🇮🇶 Iraq (+964)'}</option>
+                            <option value="+1">{isRtl ? '🇺🇸 أمريكا / كندا (+1)' : '🇺🇸 USA / Canada (+1)'}</option>
+                            <option value="+44">{isRtl ? '🇬🇧 المملكة المتحدة (+44)' : '🇬🇧 United Kingdom (+44)'}</option>
+                            <option value="+">{isRtl ? '🌍 دولي آخر' : '🌍 Other international'}</option>
                           </select>
                         </div>
 
                         {/* Phone Number with Normalization */}
                         <div>
                           <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
-                            رقم الهاتف (محلي أو دولي)
+                            {isRtl ? 'رقم الهاتف (محلي أو دولي)' : 'Phone number (local or international)'}
                           </label>
                           <input
                             type="text"
                             value={c.number}
-                            placeholder="مثال: 01551007018"
+                            placeholder={(isRtl ? 'مثال: 01551007018' : 'e.g. 01551007018')}
                             onChange={(e) => {
                               const rawVal = e.target.value
                               // Auto normalize digits
@@ -4355,7 +4372,7 @@ export function LandingPageManager() {
                                 setConfigField('contacts', arr)
                               }}
                             />
-                            <span>يدعم محادثة واتساب (إظهار زر wa.me)</span>
+                            <span>{isRtl ? 'يدعم محادثة واتساب (إظهار زر wa.me)' : 'Supports WhatsApp chat (show wa.me button)'}</span>
                           </label>
 
                           <label className="flex items-center gap-2 cursor-pointer font-bold text-slate-700 dark:text-slate-300">
@@ -4367,7 +4384,7 @@ export function LandingPageManager() {
                                 setConfigField('contacts', arr)
                               }}
                             />
-                            <span>إظهار في الموقع (الفوتر والتواصل)</span>
+                            <span>{isRtl ? 'إظهار في الموقع (الفوتر والتواصل)' : 'Show on site (footer & contact)'}</span>
                           </label>
                         </div>
 
@@ -4376,10 +4393,10 @@ export function LandingPageManager() {
                           <a
                             href={`tel:${c.number.replace(/\s+/g, '')}`}
                             className="px-2 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 hover:bg-sky-100 text-[11px] font-bold flex items-center gap-1"
-                            title="تجربة الاتصال"
+                            title={(isRtl ? 'تجربة الاتصال' : 'Test call')}
                           >
                             <Phone className="w-3 h-3" />
-                            <span>اتصال</span>
+                            <span>{isRtl ? 'اتصال' : 'Call'}</span>
                           </a>
 
                           {c.whatsappEnabled && c.whatsappNumber && (
@@ -4388,10 +4405,10 @@ export function LandingPageManager() {
                               target="_blank"
                               rel="noreferrer"
                               className="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 text-[11px] font-bold flex items-center gap-1"
-                              title="تجربة الواتساب"
+                              title={(isRtl ? 'تجربة الواتساب' : 'Test WhatsApp')}
                             >
                               <MessageCircle className="w-3 h-3" />
-                              <span>واتساب</span>
+                              <span>{isRtl ? 'واتساب' : 'WhatsApp'}</span>
                             </a>
                           )}
                         </div>
@@ -4405,13 +4422,13 @@ export function LandingPageManager() {
             {/* Footer Text Settings */}
             <div className="pt-6 border-t border-slate-100 dark:border-slate-800 space-y-4">
               <h4 className="font-bold text-sm text-slate-800 dark:text-slate-200">
-                إعدادات نصوص وحقوق الملكية بالفوتر
+                {isRtl ? 'إعدادات نصوص وحقوق الملكية بالفوتر' : 'Footer text & copyright settings'}
               </h4>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    نص حقوق الملكية في الفوتر (بالعربية)
+                    {isRtl ? 'نص حقوق الملكية في الفوتر (بالعربية)' : 'Footer copyright text (Arabic)'}
                   </label>
                   <input
                     type="text"
@@ -4423,7 +4440,7 @@ export function LandingPageManager() {
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    نص حقوق الملكية في الفوتر (بالإنجليزية)
+                    {isRtl ? 'نص حقوق الملكية في الفوتر (بالإنجليزية)' : 'Footer copyright text (English)'}
                   </label>
                   <input
                     type="text"
@@ -4452,11 +4469,11 @@ export function LandingPageManager() {
           <section className="p-6 rounded-3xl bg-white dark:bg-[#081526] border border-sky-100 dark:border-slate-800 shadow-sm space-y-5">
             <h3 className="text-base font-black text-slate-900 dark:text-white flex items-center gap-2">
               <FileText className="w-5 h-5 text-sky-600" />
-              <span>طلبات التجربة المجانية الواردة ({trials.length})</span>
+              <span>{isRtl ? 'طلبات التجربة المجانية الواردة' : 'Incoming free trial requests'} ({trials.length})</span>
             </h3>
 
             {trials.length === 0 ? (
-              <p className="text-center text-xs text-slate-400 py-8">لا توجد طلبات تجربة واردة حالياً</p>
+              <p className="text-center text-xs text-slate-400 py-8">{isRtl ? 'لا توجد طلبات تجربة واردة حالياً' : 'No trial requests yet'}</p>
             ) : (
               <div className="space-y-3">
                 {trials.map((tr) => (
@@ -4470,9 +4487,9 @@ export function LandingPageManager() {
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-4 text-slate-600 dark:text-slate-300">
-                      <span>التخصص: {tr.specialty}</span>
-                      <span>الهاتف: <strong className="font-mono" dir="ltr">{tr.phone}</strong></span>
-                      <span>البريد: <strong className="font-mono" dir="ltr">{tr.email}</strong></span>
+                      <span>{isRtl ? 'التخصص:' : 'Specialty:'} {tr.specialty}</span>
+                      <span>{isRtl ? 'الهاتف:' : 'Phone:'}<strong className="font-mono" dir="ltr">{tr.phone}</strong></span>
+                      <span>{isRtl ? 'البريد:' : 'Email:'}<strong className="font-mono" dir="ltr">{tr.email}</strong></span>
                     </div>
                     {tr.notes && (
                       <p className="p-2 rounded-xl bg-white dark:bg-slate-900 border text-slate-700 dark:text-slate-300">

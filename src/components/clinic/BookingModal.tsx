@@ -51,6 +51,7 @@ import {
   validatePhoneNumber,
   parsePhoneAndCountry
 } from '@/lib/countryPhoneHelper'
+import { useLanguage } from '@/context/LanguageContext'
 
 export function BookingModal({
   clinic,
@@ -70,6 +71,10 @@ export function BookingModal({
   isPreview?: boolean
 }) {
   const router = useRouter()
+  const { isRtl, dir, tDynamic } = useLanguage()
+  const currency = isRtl ? 'ج.م' : 'EGP'
+  const paymentMethodLabel = (method: string) =>
+    method === 'instapay' ? 'InstaPay' : method === 'wallet' ? (isRtl ? 'محفظة إلكترونية' : 'E-Wallet') : (isRtl ? 'كاش بالعيادة' : 'Cash at Clinic')
   const clinicId = clinic?.id || clinic?.slug || 'demo'
   const slug = clinic?.slug || 'zizo'
 
@@ -137,9 +142,9 @@ export function BookingModal({
         // The canonical server API prevents cached clinic profile data from
         // falsely advertising a paused branch as available.
         const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/branches`, { cache: 'no-store' })
-        if (!res.ok) throw new Error('تعذر تحميل حالات الفروع')
+        if (!res.ok) throw new Error((isRtl ? 'تعذر تحميل حالات الفروع' : 'Unable to load branch status'))
         const data = await res.json()
-        if (!Array.isArray(data.branches)) throw new Error('بيانات الفروع غير صالحة')
+        if (!Array.isArray(data.branches)) throw new Error((isRtl ? 'بيانات الفروع غير صالحة' : 'Invalid branch data'))
         if (!alive) return
         const list = bookableBranches(data.branches)
           .map((b: any) => ({ ...b, image: b.image || b.imageUrl || fallbackMainImage }))
@@ -199,9 +204,9 @@ export function BookingModal({
       dailyCounts: dailyBookingCounts,
       clinic,
       branch: selectedBranch,
-      isRtl: true
+      isRtl
     })
-  }, [dailyBookingCounts, maxLimit, isTodayOnly, selectedBranch, clinic])
+  }, [dailyBookingCounts, maxLimit, isTodayOnly, selectedBranch, clinic, isRtl])
 
   const availableDays = useMemo(() => {
     return calendarDays.filter((d) => d.isSelectable)
@@ -277,13 +282,13 @@ export function BookingModal({
 
       if (todayInfo && !todayInfo.isSelectable && availableDays[0].iso !== todayCairo) {
         if (todayInfo.status === 'full') {
-          setAutoForwardedNotice(`اكتملت حجوزات هذا اليوم، تم اختيار أقرب يوم متاح: ${availableDays[0].label} (${availableDays[0].subLabel})`)
+          setAutoForwardedNotice((isRtl ? `اكتملت حجوزات هذا اليوم، تم اختيار أقرب يوم متاح: ${availableDays[0].label} (${availableDays[0].subLabel})` : `Today is fully booked. The nearest available day was selected: ${availableDays[0].label} (${availableDays[0].subLabel})`))
         } else if (todayInfo.status === 'reception_ended') {
-          setAutoForwardedNotice(`انتهت مواعيد استقبال الحجوزات لهذا اليوم، تم اختيار أقرب يوم متاح: ${availableDays[0].label} (${availableDays[0].subLabel})`)
+          setAutoForwardedNotice((isRtl ? `انتهت مواعيد استقبال الحجوزات لهذا اليوم، تم اختيار أقرب يوم متاح: ${availableDays[0].label} (${availableDays[0].subLabel})` : `Booking hours have ended for today. The nearest available day was selected: ${availableDays[0].label} (${availableDays[0].subLabel})`))
         } else if (todayInfo.status === 'holiday') {
-          setAutoForwardedNotice(`اليوم المحدد عطلة رسمية، تم اختيار أقرب يوم متاح: ${availableDays[0].label} (${availableDays[0].subLabel})`)
+          setAutoForwardedNotice((isRtl ? `اليوم المحدد عطلة رسمية، تم اختيار أقرب يوم متاح: ${availableDays[0].label} (${availableDays[0].subLabel})` : `The selected day is a holiday. The nearest available day was selected: ${availableDays[0].label} (${availableDays[0].subLabel})`))
         } else if (todayInfo.status === 'paused') {
-          setAutoForwardedNotice(`الحجز متوقف لهذا اليوم، تم اختيار أقرب يوم متاح: ${availableDays[0].label} (${availableDays[0].subLabel})`)
+          setAutoForwardedNotice((isRtl ? `الحجز متوقف لهذا اليوم، تم اختيار أقرب يوم متاح: ${availableDays[0].label} (${availableDays[0].subLabel})` : `Booking is paused for today. The nearest available day was selected: ${availableDays[0].label} (${availableDays[0].subLabel})`))
         } else {
           setAutoForwardedNotice('')
         }
@@ -299,7 +304,7 @@ export function BookingModal({
       setSelectedDate('')
       setAutoForwardedNotice('')
     }
-  }, [availableDays, calendarDays, selectedDate])
+  }, [availableDays, calendarDays, selectedDate, isRtl])
 
   // Live estimated queue & wait time calculation via scoped server API
   const [estimatedQueueNumber, setEstimatedQueueNumber] = useState<number>(1)
@@ -410,13 +415,13 @@ export function BookingModal({
           status: 'waiting'
         },
         allTodayAppointments: [],
-        isRtl: true
+        isRtl
       })
       return res.estimatedEntranceTime12H
     } catch (e) {
       return null
     }
-  }, [selectedDate, selectedBranch, selectedService, clinic])
+  }, [selectedDate, selectedBranch, selectedService, clinic, isRtl])
 
   // Auto-fill from authenticated patient session if available
   useEffect(() => {
@@ -445,7 +450,7 @@ export function BookingModal({
       setPhoneErrorMsg('')
     } else if (isFinalCheck || digitsOnly.length >= (country.minLength || 9)) {
       setPhoneError(true)
-      setPhoneErrorMsg(`يرجى إدخال رقم هاتف محمول صحيح لـ ${country.nameAr} (${country.placeholder})`)
+      setPhoneErrorMsg((isRtl ? `يرجى إدخال رقم هاتف محمول صحيح لـ ${country.nameAr} (${country.placeholder})` : `Please enter a valid mobile number for ${country.nameEn} (${country.placeholder})`))
     } else {
       setPhoneError(false)
       setPhoneErrorMsg('')
@@ -459,18 +464,20 @@ export function BookingModal({
       navigator.clipboard.writeText(text)
     }
     setCopiedKey(keyName)
-    toast.success(keyName === 'amount' ? 'تم نسخ المبلغ بنجاح ✓' : 'تم نسخ رقم / حساب الاستلام بنجاح ✓')
+    toast.success(keyName === 'amount'
+      ? (isRtl ? 'تم نسخ المبلغ بنجاح ✓' : 'Amount copied ✓')
+      : (isRtl ? 'تم نسخ رقم / حساب الاستلام بنجاح ✓' : 'Receiving account copied ✓'))
     setTimeout(() => setCopiedKey(null), 2000)
   }
 
   const handleNext = async () => {
     if (step === 1) {
       if (branchCatalogStatus !== 'ready') {
-        toast.error('لم يتم التأكد من الفروع المتاحة. حاول تحديث الصفحة.')
+        toast.error((isRtl ? 'لم يتم التأكد من الفروع المتاحة. حاول تحديث الصفحة.' : 'Available branches could not be verified. Please refresh the page.'))
         return
       }
       if (!selectedBranch || !branches.some((b: any) => b.id === selectedBranch.id)) {
-        toast.error('لا يوجد فرع مفتوح للحجز حالياً')
+        toast.error((isRtl ? 'لا يوجد فرع مفتوح للحجز حالياً' : 'No branch is currently open for booking'))
         return
       }
       setStep(2)
@@ -487,12 +494,12 @@ export function BookingModal({
 
     if (step === 3) {
       if (!selectedDate) {
-        toast.error('يرجى اختيار يوم الحجز')
+        toast.error((isRtl ? 'يرجى اختيار يوم الحجز' : 'Please select a booking day'))
         return
       }
       const dayCount = dailyBookingCounts[selectedDate] || 0
       if (maxLimit > 0 && dayCount >= maxLimit) {
-        toast.error(`عذراً، اكتمل الحد الأقصى لحجوزات هذا اليوم (${maxLimit} كشف). يرجى اختيار يوم آخر.`)
+        toast.error((isRtl ? `عذراً، اكتمل الحد الأقصى لحجوزات هذا اليوم (${maxLimit} كشف). يرجى اختيار يوم آخر.` : `Sorry, this day has reached its booking limit (${maxLimit} consultations). Please choose another day.`))
         return
       }
       setStep(4)
@@ -501,11 +508,11 @@ export function BookingModal({
 
     if (step === 4) {
       if (!patientName.trim()) {
-        toast.error('يرجى إدخال اسم المريض بالكامل')
+        toast.error((isRtl ? 'يرجى إدخال اسم المريض بالكامل' : 'Please enter the patient\'s full name'))
         return
       }
       if (!patientPhone.trim() || !validatePhoneInput(patientPhone, selectedCountry, true)) {
-        toast.error(`يرجى إدخال رقم هاتف محمول صحيح لـ ${selectedCountry.nameAr}`)
+        toast.error((isRtl ? `يرجى إدخال رقم هاتف محمول صحيح لـ ${selectedCountry.nameAr}` : `Please enter a valid mobile number for ${selectedCountry.nameEn}`))
         setPhoneError(true)
         return
       }
@@ -516,21 +523,21 @@ export function BookingModal({
     if (step === 5) {
       if (paymentMethod === 'instapay') {
         if (!targetInstapayHandle) {
-          toast.error('لم يتم إعداد بيانات InstaPay لهذا الفرع بالعيادة بعد. يرجى اختيار الدفع نقداً بالعيادة.')
+          toast.error((isRtl ? 'لم يتم إعداد بيانات InstaPay لهذا الفرع بالعيادة بعد. يرجى اختيار الدفع نقداً بالعيادة.' : 'InstaPay is not set up for this branch yet. Please choose cash payment at the clinic.'))
           return
         }
         if (!transferAccount.trim()) {
-          toast.error('يرجى إدخال اسم الحساب أو رقم الهاتف المحول منه')
+          toast.error((isRtl ? 'يرجى إدخال اسم الحساب أو رقم الهاتف المحول منه' : 'Please enter the account name or phone number you transferred from'))
           return
         }
       }
       if (paymentMethod === 'wallet') {
         if (!targetWalletNumber) {
-          toast.error('لم يتم إعداد رقم المحفظة الإلكترونية لهذا الفرع بالعيادة بعد. يرجى اختيار الدفع نقداً بالعيادة.')
+          toast.error((isRtl ? 'لم يتم إعداد رقم المحفظة الإلكترونية لهذا الفرع بالعيادة بعد. يرجى اختيار الدفع نقداً بالعيادة.' : 'No e-wallet number is set up for this branch yet. Please choose cash payment at the clinic.'))
           return
         }
         if (!transferAccount.trim()) {
-          toast.error('يرجى إدخال رقم المحفظة المحول منها')
+          toast.error((isRtl ? 'يرجى إدخال رقم المحفظة المحول منها' : 'Please enter the wallet number you transferred from'))
           return
         }
       }
@@ -549,7 +556,7 @@ export function BookingModal({
       // An old browser tab must not accept a branch that the doctor has just paused.
       if (!isPreview) {
         const branchRes = await fetch(`/api/clinic/${encodeURIComponent(slug)}/branches`, { cache: 'no-store' })
-        if (!branchRes.ok) throw new Error('تعذر التأكد من حالة الفرع؛ لم يتم الحجز')
+        if (!branchRes.ok) throw new Error((isRtl ? 'تعذر التأكد من حالة الفرع؛ لم يتم الحجز' : 'Unable to verify branch status; the booking was not made'))
         const latest = await branchRes.json()
         if (!Array.isArray(latest.branches) || !latest.branches.some(
           (b: any) => b.id === branchId && b.isOpen !== false && b.isArchived !== true
@@ -557,7 +564,7 @@ export function BookingModal({
           setStep(1)
           setSelectedBranch(null)
           setBranches(bookableBranches(latest.branches || []))
-          throw new Error('هذا الفرع أُغلق أو أُوقف الحجز فيه. اختر فرعاً آخر.')
+          throw new Error((isRtl ? 'هذا الفرع أُغلق أو أُوقف الحجز فيه. اختر فرعاً آخر.' : 'This branch has closed or paused bookings. Please choose another branch.'))
         }
       }
 
@@ -620,13 +627,13 @@ export function BookingModal({
           queueNumber: 1,
           aheadCount: 0,
           effectivePosition: 1,
-          estimatedEntranceTime12H: '10:15 ص',
+          estimatedEntranceTime12H: isRtl ? '10:15 ص' : '10:15 AM',
           isEstimateConfirmed: true,
           branchName: branchName,
           date: selectedDate,
-          paymentMethod: paymentMethod === 'cash' ? 'كاش بالعيادة' : paymentMethod === 'instapay' ? 'InstaPay' : 'محفظة إلكترونية'
+          paymentMethod: paymentMethodLabel(paymentMethod)
         })
-        toast.info('تمت تجربة الحجز بنجاح (وضع المعاينة) - هذا حجز افتراضي للتجربة فقط')
+        toast.info((isRtl ? 'تمت تجربة الحجز بنجاح (وضع المعاينة) - هذا حجز افتراضي للتجربة فقط' : 'Booking simulated successfully (preview mode). This is a test booking only.'))
         setSubmitting(false)
         return
       }
@@ -666,7 +673,7 @@ export function BookingModal({
           if (bookData?.isFull || bookData?.status === 'full' || String(bookData?.error || '').includes('QUOTA_EXCEEDED')) {
             throw new Error(`QUOTA_EXCEEDED: ${bookData?.error || CAPACITY_FULL_MESSAGE}`)
           }
-          throw new Error(bookData?.error || 'فشل في إتمام الحجز')
+          throw new Error(bookData?.error || (isRtl ? 'فشل في إتمام الحجز' : 'Booking could not be completed'))
         }
 
         newApptId = String(bookData.appointmentId || bookData.id || bookData.appointment?.id || '')
@@ -677,7 +684,7 @@ export function BookingModal({
         }
         // Never bypass server-side branch, subscription and quota validation.
         // A network failure must be retried, not booked directly from the browser.
-        throw new Error('تعذر الاتصال بخدمة الحجز الآمنة. تأكد من الاتصال ثم حاول مرة أخرى.')
+        throw new Error((isRtl ? 'تعذر الاتصال بخدمة الحجز الآمنة. تأكد من الاتصال ثم حاول مرة أخرى.' : 'Unable to reach the secure booking service. Check your connection and try again.'))
       }
 
       if (typeof bookData?.pushRegistrationToken === 'string' && bookData.pushRegistrationToken && newApptId) {
@@ -705,7 +712,7 @@ export function BookingModal({
         console.warn('Could not write patient session:', e)
       }
 
-      toast.success(`تم تأكيد الحجز بنجاح! رقم دورك: #${myQueueNumber}`)
+      toast.success((isRtl ? `تم تأكيد الحجز بنجاح! رقم دورك: #${myQueueNumber}` : `Booking confirmed! Your queue number: #${myQueueNumber}`))
 
       setBookingSuccess({
         appointmentId: newApptId,
@@ -718,7 +725,7 @@ export function BookingModal({
         isEstimateConfirmed: bookData?.isEstimateConfirmed,
         branchName: bookData?.branchName || branchName,
         date: bookData?.date || selectedDate,
-        paymentMethod: paymentMethod === 'cash' ? 'كاش بالعيادة' : paymentMethod === 'instapay' ? 'InstaPay' : 'محفظة إلكترونية'
+        paymentMethod: paymentMethodLabel(paymentMethod)
       })
     } catch (err: any) {
       console.error('Booking submission error:', err)
@@ -732,14 +739,14 @@ export function BookingModal({
         })
         if (nearest && nearest.nearestDateStr) {
           setSelectedDate(nearest.nearestDateStr)
-          setAutoForwardedNotice(`اكتملت حجوزات هذا اليوم أثناء تسجيلك، تم اختيار أقرب يوم متاح: ${nearest.formattedDate}. يرجى تأكيد الحجز.`)
+          setAutoForwardedNotice((isRtl ? `اكتملت حجوزات هذا اليوم أثناء تسجيلك، تم اختيار أقرب يوم متاح: ${nearest.formattedDate}. يرجى تأكيد الحجز.` : `This day filled up while you were booking. The nearest available day was selected: ${nearest.formattedDate}. Please confirm your booking.`))
           setStep(3)
-          toast.error(`اكتملت حجوزات هذا اليوم. تم اختيار أقرب موعد متاح: ${nearest.formattedDate}`)
+          toast.error((isRtl ? `اكتملت حجوزات هذا اليوم. تم اختيار أقرب موعد متاح: ${nearest.formattedDate}` : `This day is fully booked. The nearest available date was selected: ${nearest.formattedDate}`))
         } else {
-          toast.error(CAPACITY_FULL_MESSAGE)
+          toast.error(isRtl ? CAPACITY_FULL_MESSAGE : 'This day has reached its booking limit. Please choose another date.')
         }
       } else {
-        toast.error(err?.message || 'حدث خطأ أثناء إتمام الحجز، يرجى المحاولة ثانيةً')
+        toast.error(err?.message || (isRtl ? 'حدث خطأ أثناء إتمام الحجز، يرجى المحاولة ثانيةً' : 'Something went wrong while completing the booking. Please try again.'))
       }
     } finally {
       setSubmitting(false)
@@ -747,12 +754,12 @@ export function BookingModal({
   }
 
   const stepsMeta = [
-    { id: 1, label: 'الفرع', Icon: MapPin },
-    { id: 2, label: 'الخدمة', Icon: Stethoscope },
-    { id: 3, label: 'الموعد', Icon: Calendar },
-    { id: 4, label: 'بيانات المريض', Icon: UserCheck },
-    { id: 5, label: 'طريقة الدفع', Icon: CreditCard },
-    { id: 6, label: 'تأكيد الحجز', Icon: ClipboardCheck }
+    { id: 1, label: (isRtl ? 'الفرع' : 'Branch'), Icon: MapPin },
+    { id: 2, label: (isRtl ? 'الخدمة' : 'Service'), Icon: Stethoscope },
+    { id: 3, label: (isRtl ? 'الموعد' : 'Date'), Icon: Calendar },
+    { id: 4, label: (isRtl ? 'بيانات المريض' : 'Patient'), Icon: UserCheck },
+    { id: 5, label: (isRtl ? 'طريقة الدفع' : 'Payment'), Icon: CreditCard },
+    { id: 6, label: (isRtl ? 'تأكيد الحجز' : 'Confirm'), Icon: ClipboardCheck }
   ]
 
   // Calculate payable amount and resolve receiver credentials per branch / clinic without static dummy fallbacks
@@ -783,12 +790,13 @@ export function BookingModal({
   }, [effectiveAllowCash, allowInstapay, allowWallet, paymentMethod])
 
   return (
-    <div dir="rtl" className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+    <div dir={dir} className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
       <div className="w-full max-w-[440px] bg-gradient-to-b from-white via-sky-50/30 to-sky-50/70 dark:from-[#081526] dark:to-[#050d1a] rounded-[36px] p-6 shadow-2xl border border-sky-100 dark:border-slate-800 space-y-5 my-auto">
         {/* Header */}
         <div className="flex items-center justify-between">
           <button
             onClick={onClose}
+            aria-label={isRtl ? 'إغلاق' : 'Close'}
             className="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-500 flex items-center justify-center hover:bg-rose-50 hover:text-rose-500 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
@@ -801,47 +809,47 @@ export function BookingModal({
 
         {isPreview && (
           <div className="bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 rounded-2xl p-2.5 text-center text-xs font-bold">
-            ⚡ وضع المعاينة التفاعلية — تجربة الحجز محاكاة فقط ولا تنشئ سجلاً حقيقياً
+            ⚡ {isRtl ? 'وضع المعاينة التفاعلية — تجربة الحجز محاكاة فقط ولا تنشئ سجلاً حقيقياً' : 'Interactive preview mode: bookings are simulated and no real record is created'}
           </div>
         )}
 
         <div className="text-center">
-          <h3 className="text-xl font-black text-slate-900 dark:text-white">حجز موعد جديد</h3>
+          <h3 className="text-xl font-black text-slate-900 dark:text-white">{isRtl ? 'حجز موعد جديد' : 'Book a New Appointment'}</h3>
           {clinic?.clinicName && (
             <p className="text-xs font-bold text-sky-600 dark:text-sky-400 mt-0.5">{clinic.clinicName}</p>
           )}
         </div>
 
         {!bookingSuccess && bookingMode === 'choose' && labBookingEnabled && (
-          <div className="space-y-3 py-2" dir="rtl">
+          <div className="space-y-3 py-2">
             <p className="text-xs font-bold text-center text-slate-600 dark:text-slate-300">
-              اختر نوع الحجز المطلوب
+              {isRtl ? 'اختر نوع الحجز المطلوب' : 'Choose the type of booking'}
             </p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setBookingMode('clinic')}
-                className="p-4 rounded-2xl border-2 border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 hover:border-sky-500 transition-all text-right space-y-2 cursor-pointer"
+                className="p-4 rounded-2xl border-2 border-sky-200 dark:border-sky-800 bg-sky-50/70 dark:bg-sky-950/30 hover:border-sky-500 transition-all text-start space-y-2 cursor-pointer"
               >
                 <div className="w-10 h-10 rounded-xl bg-sky-600 text-white flex items-center justify-center">
                   <Stethoscope className="w-5 h-5" />
                 </div>
-                <div className="text-sm font-black text-slate-900 dark:text-white">حجز كشف بالعيادة</div>
+                <div className="text-sm font-black text-slate-900 dark:text-white">{isRtl ? 'حجز كشف بالعيادة' : 'Clinic Consultation'}</div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  حجز موعد كشف طبي مع الطبيب ومتابعة دور العيادة
+                  {isRtl ? 'حجز موعد كشف طبي مع الطبيب ومتابعة دور العيادة' : 'Book a consultation with the doctor and follow the clinic queue'}
                 </div>
               </button>
               <button
                 type="button"
                 onClick={() => setBookingMode('lab')}
-                className="p-4 rounded-2xl border-2 border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/30 hover:border-teal-500 transition-all text-right space-y-2 cursor-pointer"
+                className="p-4 rounded-2xl border-2 border-teal-200 dark:border-teal-800 bg-teal-50/70 dark:bg-teal-950/30 hover:border-teal-500 transition-all text-start space-y-2 cursor-pointer"
               >
                 <div className="w-10 h-10 rounded-xl bg-teal-600 text-white flex items-center justify-center">
                   <FlaskConical className="w-5 h-5" />
                 </div>
-                <div className="text-sm font-black text-slate-900 dark:text-white">حجز تحليل بالمعمل</div>
+                <div className="text-sm font-black text-slate-900 dark:text-white">{isRtl ? 'حجز تحليل بالمعمل' : 'Lab Test Booking'}</div>
                 <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                  حجز تحاليل طبية بطابور مستقل للمعمل وإرشادات التحضير
+                  {isRtl ? 'حجز تحاليل طبية بطابور مستقل للمعمل وإرشادات التحضير' : 'Book lab tests with a separate lab queue and preparation instructions'}
                 </div>
               </button>
             </div>
@@ -849,33 +857,33 @@ export function BookingModal({
         )}
 
         {!bookingSuccess && bookingMode === 'lab' && labBookingEnabled && (
-          <div className="space-y-4" dir="rtl">
+          <div className="space-y-4">
             <div className="flex items-center justify-between">
               <button
                 type="button"
                 onClick={() => setBookingMode('choose')}
                 className="text-xs font-bold text-slate-500 hover:text-slate-800 flex items-center gap-1 cursor-pointer"
               >
-                <ArrowRight className="w-3.5 h-3.5" />
-                رجوع لاختيار نوع الحجز
+                <ArrowRight className="w-3.5 h-3.5 ltr:rotate-180" />
+                {isRtl ? 'رجوع لاختيار نوع الحجز' : 'Back to booking type'}
               </button>
               <span className="text-xs font-black text-teal-700 bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-full">
-                طابور المعمل المستقل
+                {isRtl ? 'طابور المعمل المستقل' : 'Separate lab queue'}
               </span>
             </div>
 
             <div className="space-y-2">
               <label className="text-xs font-black text-slate-800 dark:text-slate-200 block">
-                اختر التحاليل المطلوبة
+                {isRtl ? 'اختر التحاليل المطلوبة' : 'Select the required tests'}
               </label>
               {labTestsLoading ? (
-                <div className="p-4 text-center text-xs text-slate-500">جاري تحميل قائمة التحاليل...</div>
+                <div className="p-4 text-center text-xs text-slate-500">{isRtl ? 'جاري تحميل قائمة التحاليل...' : 'Loading lab tests...'}</div>
               ) : labTests.length === 0 ? (
                 <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-600 text-center">
-                  يمكنك إرسال حجز المعمل وسيتم تحديد التحاليل عند الاستقبال.
+                  {isRtl ? 'يمكنك إرسال حجز المعمل وسيتم تحديد التحاليل عند الاستقبال.' : 'You can submit the lab booking and the tests will be selected at reception.'}
                 </div>
               ) : (
-                <div className="max-h-44 overflow-y-auto space-y-1.5 pr-1">
+                <div className="max-h-44 overflow-y-auto space-y-1.5 pe-1">
                   {labTests.map((t) => {
                     const checked = selectedLabTests.some((x) => x.id === t.id)
                     return (
@@ -887,7 +895,7 @@ export function BookingModal({
                             checked ? prev.filter((x) => x.id !== t.id) : [...prev, t]
                           )
                         }
-                        className={`w-full p-2.5 rounded-xl border text-right flex items-center justify-between transition cursor-pointer ${
+                        className={`w-full p-2.5 rounded-xl border text-start flex items-center justify-between transition cursor-pointer ${
                           checked
                             ? 'border-teal-500 bg-teal-50/80 dark:bg-teal-950/30'
                             : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800'
@@ -897,13 +905,13 @@ export function BookingModal({
                           <div className="text-xs font-bold text-slate-900 dark:text-white">{t.name}</div>
                           {t.prepInstructions && (
                             <div className="text-[10px] text-amber-700 dark:text-amber-400">
-                              تحضير: {t.prepInstructions}
+                              {isRtl ? 'تحضير:' : 'Preparation:'} {t.prepInstructions}
                             </div>
                           )}
                         </div>
                         {showPrices && (
                           <span className="text-xs font-black text-teal-700 dark:text-teal-300">
-                            {Number(t.price || 0)} ج.م
+                            {Number(t.price || 0)} {currency}
                           </span>
                         )}
                       </button>
@@ -915,17 +923,17 @@ export function BookingModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">اسم المريض</label>
+                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">{isRtl ? 'اسم المريض' : 'Patient name'}</label>
                 <input
                   type="text"
                   value={patientName}
                   onChange={(e) => setPatientName(e.target.value)}
-                  placeholder="الاسم الثلاثي"
+                  placeholder={isRtl ? 'الاسم الثلاثي' : 'Full name'}
                   className="w-full h-10 px-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold"
                 />
               </div>
               <div>
-                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">رقم الهاتف</label>
+                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">{isRtl ? 'رقم الهاتف' : 'Phone number'}</label>
                 <input
                   type="tel"
                   value={patientPhone}
@@ -937,7 +945,7 @@ export function BookingModal({
             </div>
 
             <div>
-              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">التاريخ (بتوقيت القاهرة)</label>
+              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">{isRtl ? 'التاريخ (بتوقيت القاهرة)' : 'Date (Cairo time)'}</label>
               <input
                 type="date"
                 value={labDate}
@@ -988,9 +996,9 @@ export function BookingModal({
                   })
                   const data = await res.json().catch(() => ({}))
                   if (!res.ok || !data?.success) {
-                    throw new Error(data?.error || 'تعذر إتمام حجز المعمل')
+                    throw new Error(data?.error || (isRtl ? 'تعذر إتمام حجز المعمل' : 'Lab booking could not be completed'))
                   }
-                  toast.success(`تم تأكيد حجز المعمل بنجاح! رقم دورك: #${data.labQueueNumber}`)
+                  toast.success((isRtl ? `تم تأكيد حجز المعمل بنجاح! رقم دورك: #${data.labQueueNumber}` : `Lab booking confirmed! Your queue number: #${data.labQueueNumber}`))
                   setBookingSuccess({
                     appointmentId: data.order?.id || 'lab',
                     patientCode: data.patientCode || '',
@@ -1004,14 +1012,16 @@ export function BookingModal({
                     servicePrice: selectedLabTests.reduce((s, t) => s + Number(t.price || 0), 0),
                   })
                 } catch (err: any) {
-                  toast.error(err?.message || 'حدث خطأ أثناء حجز المعمل')
+                  toast.error(err?.message || (isRtl ? 'حدث خطأ أثناء حجز المعمل' : 'Something went wrong while booking the lab test'))
                 } finally {
                   setLabBookingSubmitting(false)
                 }
               }}
               className="w-full h-11 rounded-2xl bg-teal-600 hover:bg-teal-700 disabled:opacity-50 text-white font-black text-sm shadow-lg shadow-teal-600/20 cursor-pointer"
             >
-              {labBookingSubmitting ? 'جاري تأكيد حجز المعمل...' : 'تأكيد حجز المعمل'}
+              {labBookingSubmitting
+                ? (isRtl ? 'جاري تأكيد حجز المعمل...' : 'Confirming lab booking...')
+                : (isRtl ? 'تأكيد حجز المعمل' : 'Confirm Lab Booking')}
             </button>
           </div>
         )}
@@ -1020,7 +1030,7 @@ export function BookingModal({
         <>
         {/* 6-Step Stepper */}
         <div className="flex items-center justify-between relative px-1">
-          <div className="absolute top-4 left-6 right-6 h-0.5 bg-slate-200 dark:bg-slate-700 -z-0" />
+          <div className="absolute top-4 start-6 end-6 h-0.5 bg-slate-200 dark:bg-slate-700 -z-0" />
           {stepsMeta.map(({ id, label, Icon }) => {
             const active = step === id
             const done = step > id
@@ -1057,40 +1067,43 @@ export function BookingModal({
               <Check className="w-7 h-7" />
             </div>
             <div>
-              <h4 className="text-lg font-black text-slate-900 dark:text-white">تم تأكيد حجزك بنجاح!</h4>
+              <h4 className="text-lg font-black text-slate-900 dark:text-white">{isRtl ? 'تم تأكيد حجزك بنجاح!' : 'Your booking is confirmed!'}</h4>
               <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
-                فرع: <strong>{bookingSuccess.branchName}</strong> • {bookingSuccess.date}
+                {isRtl ? 'فرع:' : 'Branch:'} <strong>{tDynamic(bookingSuccess.branchName)}</strong> • {bookingSuccess.date}
               </p>
             </div>
 
             <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/80 border border-emerald-100 dark:border-emerald-800/60 space-y-2">
               <div className="flex items-center justify-center gap-2 flex-wrap">
                 <span className="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[11px] font-bold">
-                  نوع الحجز: {bookingSuccess.bookingType === 'lab' ? 'معمل تحاليل' : 'كشف بالعيادة'}
+                  {isRtl ? 'نوع الحجز:' : 'Booking type:'}{' '}
+                  {bookingSuccess.bookingType === 'lab'
+                    ? (isRtl ? 'معمل تحاليل' : 'Lab tests')
+                    : (isRtl ? 'كشف بالعيادة' : 'Clinic consultation')}
                 </span>
                 {bookingSuccess.patientCode && clinic?.showPatientCodeInBooking !== false && (
                   <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black font-mono">
-                    كود المريض: {bookingSuccess.patientCode}
+                    {isRtl ? 'كود المريض:' : 'Patient code:'} {bookingSuccess.patientCode}
                   </span>
                 )}
               </div>
-              <div className="text-xs font-bold text-slate-500">رقم دورك المعتمد</div>
+              <div className="text-xs font-bold text-slate-500">{isRtl ? 'رقم دورك المعتمد' : 'Your confirmed queue number'}</div>
               <div className="text-4xl font-black text-sky-600 dark:text-sky-400 font-mono">
                 #{bookingSuccess.queueNumber}
               </div>
               <div className="text-[11px] text-slate-400">
                 {bookingSuccess.aheadCount === 0
-                  ? 'أنت الأول في قائمة الانتظار لهذا اليوم'
-                  : `يوجد ${bookingSuccess.aheadCount} في قائمة الانتظار أمامك`}
+                  ? (isRtl ? 'أنت الأول في قائمة الانتظار لهذا اليوم' : 'You are first in the queue for this day')
+                  : (isRtl ? `يوجد ${bookingSuccess.aheadCount} في قائمة الانتظار أمامك` : `${bookingSuccess.aheadCount} ahead of you in the queue`)}
               </div>
               {bookingSuccess.estimatedEntranceTime12H && (
                 <div className="text-xs font-black text-emerald-600 dark:text-emerald-400 pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-center gap-1.5">
                   <Clock className="w-3.5 h-3.5" />
-                  <span>موعد الدخول المتوقع (تقديري): {bookingSuccess.estimatedEntranceTime12H}</span>
+                  <span>{isRtl ? 'موعد الدخول المتوقع (تقديري):' : 'Estimated entry time:'} {bookingSuccess.estimatedEntranceTime12H}</span>
                 </div>
               )}
               <div className="text-[11px] font-bold text-sky-600 dark:text-sky-400 pt-1 border-t border-slate-100 dark:border-slate-800">
-                طريقة الدفع: {bookingSuccess.paymentMethod}
+                {isRtl ? 'طريقة الدفع:' : 'Payment method:'} {bookingSuccess.paymentMethod === 'cash' ? paymentMethodLabel('cash') : bookingSuccess.paymentMethod}
               </div>
             </div>
 
@@ -1110,7 +1123,7 @@ export function BookingModal({
                 onClick={onClose}
                 className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transition-all"
               >
-                <span>متابعة وتتبع الدور المباشر</span>
+                <span>{isRtl ? 'متابعة وتتبع الدور المباشر' : 'Track your live turn'}</span>
                 <ExternalLink className="w-4 h-4" />
               </Link>
 
@@ -1123,7 +1136,7 @@ export function BookingModal({
                 className="w-full py-2.5 rounded-2xl bg-white dark:bg-slate-800 border border-sky-200 dark:border-slate-700 text-sky-700 dark:text-sky-300 font-bold text-xs hover:bg-sky-50 flex items-center justify-center gap-1.5 transition-colors"
               >
                 <Globe className="w-4 h-4" />
-                <span>موقع العيادة والحجز</span>
+                <span>{isRtl ? 'موقع العيادة والحجز' : 'Clinic website & booking'}</span>
               </a>
 
               {/* WhatsApp Share Button */}
@@ -1150,7 +1163,7 @@ export function BookingModal({
                 className="w-full py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
               >
                 <MessageSquare className="w-4 h-4" />
-                <span>إرسال تفاصيل الحجز للمريض عبر واتساب</span>
+                <span>{isRtl ? 'إرسال تفاصيل الحجز للمريض عبر واتساب' : 'Send booking details via WhatsApp'}</span>
               </button>
 
               <button
@@ -1158,7 +1171,7 @@ export function BookingModal({
                 onClick={onClose}
                 className="w-full py-2 rounded-2xl bg-slate-100 dark:bg-slate-800/60 text-slate-500 font-bold text-xs hover:bg-slate-200 transition-colors cursor-pointer"
               >
-                إغلاق
+                {isRtl ? 'إغلاق' : 'Close'}
               </button>
             </div>
           </div>
@@ -1167,10 +1180,10 @@ export function BookingModal({
             {/* STEP 1: BRANCH SELECTION (Using Facility Photo, never doctor portrait) */}
             {step === 1 && (
               <div className="space-y-4">
-                <h4 className="text-center font-extrabold text-slate-800 dark:text-slate-100 text-sm">اختر الفرع المناسب</h4>
-                {branchCatalogStatus === 'loading' && <p className="text-center text-xs text-slate-500">جارٍ التأكد من الفروع المتاحة...</p>}
-                {branchCatalogStatus === 'error' && <p className="text-center text-xs text-rose-600">تعذر التأكد من حالة الفروع. أغلق نافذة الحجز وأعد المحاولة.</p>}
-                {branchCatalogStatus === 'ready' && branches.length === 0 && <p className="text-center text-sm font-bold text-rose-600">لا توجد فروع متاحة للحجز حالياً. تواصل مع العيادة.</p>}
+                <h4 className="text-center font-extrabold text-slate-800 dark:text-slate-100 text-sm">{isRtl ? 'اختر الفرع المناسب' : 'Choose a branch'}</h4>
+                {branchCatalogStatus === 'loading' && <p className="text-center text-xs text-slate-500">{isRtl ? 'جارٍ التأكد من الفروع المتاحة...' : 'Checking available branches...'}</p>}
+                {branchCatalogStatus === 'error' && <p className="text-center text-xs text-rose-600">{isRtl ? 'تعذر التأكد من حالة الفروع. أغلق نافذة الحجز وأعد المحاولة.' : 'Unable to verify branch status. Close the booking window and try again.'}</p>}
+                {branchCatalogStatus === 'ready' && branches.length === 0 && <p className="text-center text-sm font-bold text-rose-600">{isRtl ? 'لا توجد فروع متاحة للحجز حالياً. تواصل مع العيادة.' : 'No branches are currently available for booking. Please contact the clinic.'}</p>}
                 <div className={`grid ${branches.length === 1 ? 'grid-cols-1 max-w-[240px] mx-auto' : branches.length === 2 ? 'grid-cols-2 max-w-[360px] mx-auto' : 'grid-cols-3'} gap-2.5`}>
                   {branches.map((b: any) => {
                     const isSelected = selectedBranch?.id === b.id || selectedBranch?.name === b.name
@@ -1180,7 +1193,7 @@ export function BookingModal({
                         key={b.id || b.name}
                         onClick={() => {
                           if (!isBranchOpen) {
-                            toast.error('عذراً، هذا الفرع مغلق حالياً ولا يستقبل حجوزات')
+                            toast.error((isRtl ? 'عذراً، هذا الفرع مغلق حالياً ولا يستقبل حجوزات' : 'Sorry, this branch is currently closed and not accepting bookings'))
                             return
                           }
                           setSelectedBranch(b)
@@ -1197,7 +1210,7 @@ export function BookingModal({
                           {b.image ? (
                             <img
                               src={b.image}
-                              alt={b.name}
+                              alt={tDynamic(b.name)}
                               loading="eager"
                               decoding="async"
                               className="w-full h-full object-cover transition-transform duration-300"
@@ -1208,17 +1221,17 @@ export function BookingModal({
                             </div>
                           )}
                         </div>
-                        <div className="font-black text-slate-900 dark:text-white text-[11px] leading-tight">{b.name}</div>
+                        <div className="font-black text-slate-900 dark:text-white text-[11px] leading-tight">{tDynamic(b.name)}</div>
                         <div className="text-[10px] text-slate-400 mt-0.5">{b.sub || b.address}</div>
                         <span className={`mt-2 px-2 py-0.5 rounded-full text-[9px] font-extrabold border ${
                           isBranchOpen
                             ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
                             : 'bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800'
                         }`}>
-                          {isBranchOpen ? 'متاح للحجز' : 'مغلق مؤقتاً'}
+                          {isBranchOpen ? (isRtl ? 'متاح للحجز' : 'Open for booking') : (isRtl ? 'مغلق مؤقتاً' : 'Temporarily closed')}
                         </span>
                         {isSelected && isBranchOpen && (
-                          <span className="absolute -bottom-2 -right-2 w-5 h-5 rounded-full bg-sky-600 text-white flex items-center justify-center text-[10px] shadow">
+                          <span className="absolute -bottom-2 -end-2 w-5 h-5 rounded-full bg-sky-600 text-white flex items-center justify-center text-[10px] shadow">
                             <Check className="w-3 h-3" />
                           </span>
                         )}
@@ -1232,7 +1245,7 @@ export function BookingModal({
             {/* STEP 2: SERVICE SELECTION (Respecting clinic hidePrices setting) */}
             {step === 2 && (
               <div className="space-y-2.5">
-                <h4 className="text-center font-extrabold text-slate-800 dark:text-slate-100 text-sm">اختر نوع الكشف أو الخدمة</h4>
+                <h4 className="text-center font-extrabold text-slate-800 dark:text-slate-100 text-sm">{isRtl ? 'اختر نوع الكشف أو الخدمة' : 'Choose a consultation type or service'}</h4>
                 <div className="space-y-2 max-h-64 overflow-y-auto">
                   {defaultServices.map((s: any) => {
                     const active = selectedService?.name === s.name || selectedService?.id === s.id
@@ -1248,14 +1261,14 @@ export function BookingModal({
                       >
                         <div>
                           <div className="font-extrabold text-xs text-slate-900 dark:text-white">
-                            {s.name}
-                            {s.isUrgent && <span className="text-rose-600 font-black mr-1">(أولوية قصوى)</span>}
+                            {tDynamic(s.name)}
+                            {s.isUrgent && <span className="text-rose-600 font-black ms-1">{isRtl ? '(أولوية قصوى)' : '(Top priority)'}</span>}
                           </div>
-                          {s.duration && <div className="text-[10px] text-slate-400">المدة: {s.duration}</div>}
+                          {s.duration && <div className="text-[10px] text-slate-400">{isRtl ? 'المدة:' : 'Duration:'} {tDynamic(s.duration)}</div>}
                         </div>
                         {showPrices && (
                           <span className="font-extrabold text-xs text-sky-600 dark:text-sky-400">
-                            {s.price} ج.م
+                            {s.price} {currency}
                           </span>
                         )}
                       </div>
@@ -1268,17 +1281,17 @@ export function BookingModal({
             {/* STEP 3: QUICK DATE SELECTION & MAX QUOTA CHECK */}
             {step === 3 && (
               <div className="space-y-4">
-                <h4 className="text-center font-extrabold text-slate-800 dark:text-slate-100 text-sm">اختر يوم الكشف</h4>
+                <h4 className="text-center font-extrabold text-slate-800 dark:text-slate-100 text-sm">{isRtl ? 'اختر يوم الكشف' : 'Choose a consultation day'}</h4>
 
                 {/* Quick Days Grid */}
                 <div>
                   <div className="flex items-center justify-between mb-2">
                     <label className="block text-xs font-extrabold text-slate-700 dark:text-slate-200">
-                      أيام الحجز المتاحة
+                      {isRtl ? 'أيام الحجز المتاحة' : 'Available booking days'}
                     </label>
                     {maxLimit > 0 && (
                       <span className="text-[10px] text-slate-400 font-bold">
-                        الحد اليومي: {maxLimit} كشوفات
+                        {isRtl ? `الحد اليومي: ${maxLimit} كشوفات` : `Daily limit: ${maxLimit} consultations`}
                       </span>
                     )}
                   </div>
@@ -1293,10 +1306,10 @@ export function BookingModal({
                   {calendarDays.length === 0 ? (
                     <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-center space-y-1.5 my-2">
                       <p className="text-xs sm:text-sm font-black text-rose-700 dark:text-rose-300">
-                        لا توجد مواعيد متاحة حاليًا
+                        {isRtl ? 'لا توجد مواعيد متاحة حاليًا' : 'No appointments are available right now'}
                       </p>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                        اكتمل عدد الحجوزات المتاحة لجميع الأيام في فترة الحجز المسموحة. يرجى المتابعة لاحقاً أو التواصل مع العيادة.
+                        {isRtl ? 'اكتمل عدد الحجوزات المتاحة لجميع الأيام في فترة الحجز المسموحة. يرجى المتابعة لاحقاً أو التواصل مع العيادة.' : 'All days in the booking window are fully booked. Please check back later or contact the clinic.'}
                       </p>
                     </div>
                   ) : (
@@ -1351,7 +1364,7 @@ export function BookingModal({
                   )}
                   {isTodayOnly && (
                     <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-center text-[10.5px] font-bold text-amber-700 dark:text-amber-400">
-                      ⚡ تنبيه: الحجز متاح لليوم الحالي فقط بتعليمات العيادة
+                      ⚡ {isRtl ? 'تنبيه: الحجز متاح لليوم الحالي فقط بتعليمات العيادة' : 'Note: per clinic policy, booking is available for today only'}
                     </div>
                   )}
                 </div>
@@ -1365,28 +1378,30 @@ export function BookingModal({
                       </div>
                       <div>
                         <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
-                          {selectedDate > getCairoDateString() ? `دورك المتوقع لتاريخ ${selectedDate}` : 'دورك المتوقع لهذا اليوم'}
+                          {selectedDate > getCairoDateString()
+                            ? (isRtl ? `دورك المتوقع لتاريخ ${selectedDate}` : `Your expected turn on ${selectedDate}`)
+                            : (isRtl ? 'دورك المتوقع لهذا اليوم' : 'Your expected turn today')}
                         </div>
                         <div className="text-sm font-black text-slate-900 dark:text-white font-mono">
-                          {isEstimating ? 'جاري الحساب...' : `دور رقم #${estimatedQueueNumber}`}
+                          {isEstimating ? (isRtl ? 'جاري الحساب...' : 'Calculating...') : (isRtl ? `دور رقم #${estimatedQueueNumber}` : `Queue #${estimatedQueueNumber}`)}
                         </div>
                       </div>
                     </div>
-                    <div className="text-left">
+                    <div className="text-end">
                       <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
-                        {selectedDate > getCairoDateString() ? 'حالة الحجز' : 'الوقت التقريبي للدخول'}
+                        {selectedDate > getCairoDateString() ? (isRtl ? 'حالة الحجز' : 'Booking status') : (isRtl ? 'الوقت التقريبي للدخول' : 'Estimated entry time')}
                       </div>
                       <div className="text-xs font-black text-sky-600 dark:text-sky-400">
                         {selectedDate > getCairoDateString()
-                          ? 'حجز مسبق مؤكد'
+                          ? (isRtl ? 'حجز مسبق مؤكد' : 'Advance booking confirmed')
                           : estimatedWaitMins > 0
-                          ? `~ ${estimatedWaitMins} دقيقة`
-                          : 'أنت التالي بالدور'}
+                          ? (isRtl ? `~ ${estimatedWaitMins} دقيقة` : `~ ${estimatedWaitMins} min`)
+                          : (isRtl ? 'أنت التالي بالدور' : 'You are next')}
                       </div>
                     </div>
                   </div>
                   <p className="text-[10px] text-slate-500 dark:text-slate-400 border-t border-sky-100 dark:border-slate-800 pt-1.5">
-                    * يتم حساب رقم الدور والوقت فورياً وبشكل تسلسلي وفقاً للحجوزات المسجلة.
+                    * {isRtl ? 'يتم حساب رقم الدور والوقت فورياً وبشكل تسلسلي وفقاً للحجوزات المسجلة.' : 'Queue number and time are calculated instantly and in sequence based on existing bookings.'}
                   </p>
                 </div>
               </div>
@@ -1395,23 +1410,23 @@ export function BookingModal({
             {/* STEP 4: PATIENT FORM (Without birth date) */}
             {step === 4 && (
               <div className="space-y-3">
-                <div className="text-xs font-extrabold text-sky-600 dark:text-sky-400">+ بيانات المريض الأساسية</div>
+                <div className="text-xs font-extrabold text-sky-600 dark:text-sky-400">+ {isRtl ? 'بيانات المريض الأساسية' : 'Basic patient details'}</div>
                 <div>
                   <label className="block text-xs font-extrabold text-slate-700 dark:text-slate-200 mb-1">
-                    الاسم الكامل للمريض <span className="text-rose-500">*</span>
+                    {isRtl ? 'الاسم الكامل للمريض' : 'Patient full name'} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
                     value={patientName}
                     onChange={(e) => setPatientName(e.target.value)}
-                    placeholder="مثال: محمد أحمد علي"
+                    placeholder={isRtl ? 'مثال: محمد أحمد علي' : 'e.g. Mohamed Ahmed Ali'}
                     className="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white outline-none text-sm font-bold text-slate-900 dark:text-white"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-extrabold text-slate-700 dark:text-slate-200 mb-1">
-                    رقم الهاتف المحمول (واتساب) <span className="text-rose-500">*</span>
+                    {isRtl ? 'رقم الهاتف المحمول (واتساب)' : 'Mobile number (WhatsApp)'} <span className="text-rose-500">*</span>
                   </label>
                   <PhoneInputWithCountry
                     value={patientPhone}
@@ -1429,7 +1444,7 @@ export function BookingModal({
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-extrabold text-slate-700 dark:text-slate-200 mb-1">
-                      السن (بالسنوات)
+                      {isRtl ? 'السن (بالسنوات)' : 'Age (years)'}
                     </label>
                     <input
                       type="number"
@@ -1437,13 +1452,13 @@ export function BookingModal({
                       max="120"
                       value={age}
                       onChange={(e) => setAge(e.target.value)}
-                      placeholder="مثال: 28"
+                      placeholder={isRtl ? 'مثال: 28' : 'e.g. 28'}
                       className="w-full px-3 py-2.5 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-sky-500 outline-none text-sm font-bold text-slate-900 dark:text-white"
                     />
                   </div>
                   <div>
                     <label className="block text-xs font-extrabold text-slate-700 dark:text-slate-200 mb-1">
-                      النوع
+                      {isRtl ? 'النوع' : 'Gender'}
                     </label>
                     <div className="grid grid-cols-2 gap-2">
                       <button
@@ -1455,7 +1470,7 @@ export function BookingModal({
                             : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200'
                         }`}
                       >
-                        ذكر
+                        {isRtl ? 'ذكر' : 'Male'}
                       </button>
                       <button
                         type="button"
@@ -1466,7 +1481,7 @@ export function BookingModal({
                             : 'border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200'
                         }`}
                       >
-                        أنثى
+                        {isRtl ? 'أنثى' : 'Female'}
                       </button>
                     </div>
                   </div>
@@ -1489,13 +1504,13 @@ export function BookingModal({
             {step === 5 && (
               <div className="space-y-4">
                 <div className="text-center">
-                  <h4 className="font-extrabold text-slate-800 dark:text-slate-100 text-sm">اختر طريقة الدفع</h4>
+                  <h4 className="font-extrabold text-slate-800 dark:text-slate-100 text-sm">{isRtl ? 'اختر طريقة الدفع' : 'Choose a payment method'}</h4>
                   <p className="text-[11px] text-slate-400 mt-0.5">
                     {effectiveAllowCash && (allowInstapay || allowWallet)
-                      ? 'يمكنك الدفع كاش في العيادة أو إلكترونياً'
+                      ? (isRtl ? 'يمكنك الدفع كاش في العيادة أو إلكترونياً' : 'You can pay cash at the clinic or online')
                       : effectiveAllowCash
-                      ? 'الدفع نقداً عند الحضور بالعيادة'
-                      : 'يرجى إتمام التحويل الإلكتروني لتأكيد الحجز'}
+                      ? (isRtl ? 'الدفع نقداً عند الحضور بالعيادة' : 'Pay cash when you arrive at the clinic')
+                      : (isRtl ? 'يرجى إتمام التحويل الإلكتروني لتأكيد الحجز' : 'Please complete the online transfer to confirm your booking')}
                   </p>
                 </div>
 
@@ -1512,8 +1527,8 @@ export function BookingModal({
                       }`}
                     >
                       <Banknote className="w-5 h-5 text-emerald-600 mb-1" />
-                      <span className="text-xs font-black text-slate-900 dark:text-white">كاش بالعيادة</span>
-                      <span className="text-[9px] text-slate-400 mt-0.5">عند الحضور</span>
+                      <span className="text-xs font-black text-slate-900 dark:text-white">{isRtl ? 'كاش بالعيادة' : 'Cash at Clinic'}</span>
+                      <span className="text-[9px] text-slate-400 mt-0.5">{isRtl ? 'عند الحضور' : 'On arrival'}</span>
                     </button>
                   )}
 
@@ -1529,7 +1544,7 @@ export function BookingModal({
                     >
                       <CreditCard className="w-5 h-5 text-purple-600 mb-1" />
                       <span className="text-xs font-black text-slate-900 dark:text-white">InstaPay</span>
-                      <span className="text-[9px] text-slate-400 mt-0.5">تحويل فوري</span>
+                      <span className="text-[9px] text-slate-400 mt-0.5">{isRtl ? 'تحويل فوري' : 'Instant transfer'}</span>
                     </button>
                   )}
 
@@ -1544,8 +1559,8 @@ export function BookingModal({
                       }`}
                     >
                       <Wallet className="w-5 h-5 text-rose-600 mb-1" />
-                      <span className="text-xs font-black text-slate-900 dark:text-white">محفظة ذكية</span>
-                      <span className="text-[9px] text-slate-400 mt-0.5">كاش / محافظ</span>
+                      <span className="text-xs font-black text-slate-900 dark:text-white">{isRtl ? 'محفظة ذكية' : 'Mobile Wallet'}</span>
+                      <span className="text-[9px] text-slate-400 mt-0.5">{isRtl ? 'كاش / محافظ' : 'Cash / wallets'}</span>
                     </button>
                   )}
                 </div>
@@ -1557,20 +1572,22 @@ export function BookingModal({
                       <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold leading-relaxed space-y-1">
                         <p className="flex items-center gap-1.5 font-black">
                           <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                          <span>بيانات InstaPay غير متوفرة لهذا الفرع</span>
+                          <span>{isRtl ? 'بيانات InstaPay غير متوفرة لهذا الفرع' : 'InstaPay details are not available for this branch'}</span>
                         </p>
-                        <p className="text-[11px] font-medium">لم يتم إعداد حساب InstaPay خاص بهذا الفرع بالعيادة. يرجى اختيار الدفع نقداً بالعيادة أو التواصل مع الاستقبال.</p>
+                        <p className="text-[11px] font-medium">{isRtl ? 'لم يتم إعداد حساب InstaPay خاص بهذا الفرع بالعيادة. يرجى اختيار الدفع نقداً بالعيادة أو التواصل مع الاستقبال.' : 'No InstaPay account is set up for this branch. Please choose cash payment at the clinic or contact reception.'}</p>
                       </div>
                     ) : (
                       <>
                         {/* Prominent Transfer Notice Callout */}
                         <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-purple-200 dark:border-purple-800 shadow-xs space-y-2.5">
                           <p className="text-xs sm:text-sm font-black text-purple-950 dark:text-purple-100 leading-relaxed text-center">
-                            برجاء تحويل مبلغ{' '}
+                            {isRtl ? 'برجاء تحويل مبلغ' : 'Please transfer'}{' '}
                             <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 font-mono font-black text-sm sm:text-base">
                               {payableAmount}
                             </span>{' '}
-                            جنيه مصري إلى {targetInstapayHandle.includes('@') ? 'حساب' : 'رقم'} الاستلام:
+                            {isRtl
+                              ? `جنيه مصري إلى ${targetInstapayHandle.includes('@') ? 'حساب' : 'رقم'} الاستلام:`
+                              : `EGP to the receiving ${targetInstapayHandle.includes('@') ? 'account' : 'number'}:`}
                           </p>
                           <div className="text-center">
                             <span className="inline-block font-mono text-base font-black text-purple-700 dark:text-purple-300 px-3 py-1 bg-purple-50 dark:bg-purple-900/40 border border-purple-200 dark:border-purple-800 rounded-xl tracking-wider select-all" dir="ltr">
@@ -1586,7 +1603,7 @@ export function BookingModal({
                               className="px-3 py-1.5 rounded-xl bg-purple-100 hover:bg-purple-200 dark:bg-purple-900/50 text-purple-800 dark:text-purple-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                             >
                               <Copy className="w-3.5 h-3.5" />
-                              <span>{copiedKey === 'amount' ? 'تم نسخ المبلغ ✓' : `نسخ المبلغ (${payableAmount} ج.م)`}</span>
+                              <span>{copiedKey === 'amount' ? (isRtl ? 'تم نسخ المبلغ ✓' : 'Amount copied ✓') : (isRtl ? `نسخ المبلغ (${payableAmount} ج.م)` : `Copy amount (${payableAmount} EGP)`)}</span>
                             </button>
                             <button
                               type="button"
@@ -1594,25 +1611,25 @@ export function BookingModal({
                               className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
                             >
                               <Copy className="w-3.5 h-3.5" />
-                              <span>{copiedKey === 'target' ? 'تم نسخ الحساب ✓' : 'نسخ حساب الاستلام'}</span>
+                              <span>{copiedKey === 'target' ? (isRtl ? 'تم نسخ الحساب ✓' : 'Account copied ✓') : (isRtl ? 'نسخ حساب الاستلام' : 'Copy receiving account')}</span>
                             </button>
                           </div>
                         </div>
 
                         <p className="text-[11px] text-purple-800 dark:text-purple-300 font-bold text-center leading-relaxed">
-                          ⚠️ تظل حالة الدفع الإلكتروني «بانتظار التأكيد» إلى أن يؤكدها الطبيب أو الموظف المختص.
+                          ⚠️ {isRtl ? 'تظل حالة الدفع الإلكتروني «بانتظار التأكيد» إلى أن يؤكدها الطبيب أو الموظف المختص.' : 'Online payments remain "Pending confirmation" until the doctor or authorized staff confirms them.'}
                         </p>
 
                         {/* Sender Account Input */}
                         <div>
                           <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                            اسم الحساب أو رقم الهاتف الذي قمت بالتحويل منه: <span className="text-rose-500">*</span>
+                            {isRtl ? 'اسم الحساب أو رقم الهاتف الذي قمت بالتحويل منه:' : 'Account name or phone number you transferred from:'} <span className="text-rose-500">*</span>
                           </label>
                           <input
                             type="text"
                             value={transferAccount}
                             onChange={(e) => setTransferAccount(e.target.value)}
-                            placeholder="مثال: أحمد محمد أو 01012345678"
+                            placeholder={isRtl ? 'مثال: أحمد محمد أو 01012345678' : 'e.g. Ahmed Mohamed or 01012345678'}
                             className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-purple-200 dark:border-purple-700 text-xs font-bold outline-none"
                           />
                         </div>
@@ -1628,20 +1645,20 @@ export function BookingModal({
                       <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold leading-relaxed space-y-1">
                         <p className="flex items-center gap-1.5 font-black">
                           <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                          <span>رقم المحفظة الإلكترونية غير متوفر لهذا الفرع</span>
+                          <span>{isRtl ? 'رقم المحفظة الإلكترونية غير متوفر لهذا الفرع' : 'No e-wallet number is available for this branch'}</span>
                         </p>
-                        <p className="text-[11px] font-medium">لم يتم إعداد رقم محفظة إلكترونية خاص بهذا الفرع بالعيادة. يرجى اختيار الدفع نقداً بالعيادة أو التواصل مع الاستقبال.</p>
+                        <p className="text-[11px] font-medium">{isRtl ? 'لم يتم إعداد رقم محفظة إلكترونية خاص بهذا الفرع بالعيادة. يرجى اختيار الدفع نقداً بالعيادة أو التواصل مع الاستقبال.' : 'No e-wallet number is set up for this branch. Please choose cash payment at the clinic or contact reception.'}</p>
                       </div>
                     ) : (
                       <>
                         {/* Prominent Transfer Notice Callout */}
                         <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800 shadow-xs space-y-2.5">
                           <p className="text-xs sm:text-sm font-black text-rose-950 dark:text-rose-100 leading-relaxed text-center">
-                            برجاء تحويل مبلغ{' '}
+                            {isRtl ? 'برجاء تحويل مبلغ' : 'Please transfer'}{' '}
                             <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 font-mono font-black text-sm sm:text-base">
                               {payableAmount}
                             </span>{' '}
-                            جنيه مصري إلى رقم الاستلام:
+                            {isRtl ? 'جنيه مصري إلى رقم الاستلام:' : 'EGP to the receiving number:'}
                           </p>
                           <div className="text-center">
                             <span className="inline-block font-mono text-base font-black text-rose-700 dark:text-rose-300 px-3 py-1 bg-rose-50 dark:bg-rose-900/40 border border-rose-200 dark:border-rose-800 rounded-xl tracking-wider select-all" dir="ltr">
@@ -1657,7 +1674,7 @@ export function BookingModal({
                               className="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 dark:bg-rose-900/50 text-rose-800 dark:text-rose-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
                             >
                               <Copy className="w-3.5 h-3.5" />
-                              <span>{copiedKey === 'amount' ? 'تم نسخ المبلغ ✓' : `نسخ المبلغ (${payableAmount} ج.م)`}</span>
+                              <span>{copiedKey === 'amount' ? (isRtl ? 'تم نسخ المبلغ ✓' : 'Amount copied ✓') : (isRtl ? `نسخ المبلغ (${payableAmount} ج.م)` : `Copy amount (${payableAmount} EGP)`)}</span>
                             </button>
                             <button
                               type="button"
@@ -1665,19 +1682,19 @@ export function BookingModal({
                               className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
                             >
                               <Copy className="w-3.5 h-3.5" />
-                              <span>{copiedKey === 'target' ? 'تم نسخ الرقم ✓' : 'نسخ رقم الاستلام'}</span>
+                              <span>{copiedKey === 'target' ? (isRtl ? 'تم نسخ الرقم ✓' : 'Number copied ✓') : (isRtl ? 'نسخ رقم الاستلام' : 'Copy receiving number')}</span>
                             </button>
                           </div>
                         </div>
 
                         <p className="text-[11px] text-rose-800 dark:text-rose-300 font-bold text-center leading-relaxed">
-                          ⚠️ تظل حالة الدفع الإلكتروني «بانتظار التأكيد» إلى أن يؤكدها الطبيب أو الموظف المختص.
+                          ⚠️ {isRtl ? 'تظل حالة الدفع الإلكتروني «بانتظار التأكيد» إلى أن يؤكدها الطبيب أو الموظف المختص.' : 'Online payments remain "Pending confirmation" until the doctor or authorized staff confirms them.'}
                         </p>
 
                         {/* Sender Account Input */}
                         <div>
                           <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                            رقم المحفظة التي قمت بالتحويل منها: <span className="text-rose-500">*</span>
+                            {isRtl ? 'رقم المحفظة التي قمت بالتحويل منها:' : 'Wallet number you transferred from:'} <span className="text-rose-500">*</span>
                           </label>
                           <PhoneInputWithCountry
                             value={transferAccount}
@@ -1695,49 +1712,49 @@ export function BookingModal({
             {/* STEP 6: REVIEW & CONFIRM */}
             {step === 6 && (
               <div className="space-y-3">
-                <h4 className="text-center font-extrabold text-slate-800 dark:text-slate-100 text-sm">مراجعة وتأكيد الحجز</h4>
+                <h4 className="text-center font-extrabold text-slate-800 dark:text-slate-100 text-sm">{isRtl ? 'مراجعة وتأكيد الحجز' : 'Review & confirm booking'}</h4>
                 <div className="p-4 rounded-2xl bg-white dark:bg-slate-800 border border-sky-200 dark:border-slate-700 space-y-2.5 text-xs">
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-700">
-                    <span className="text-slate-400">اسم المريض:</span>
+                    <span className="text-slate-400">{isRtl ? 'اسم المريض:' : 'Patient name:'}</span>
                     <strong className="text-slate-900 dark:text-white">{patientName}</strong>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-700">
-                    <span className="text-slate-400">رقم الهاتف:</span>
+                    <span className="text-slate-400">{isRtl ? 'رقم الهاتف:' : 'Phone:'}</span>
                     <strong dir="ltr">{patientPhone}</strong>
                   </div>
                   {age && (
                     <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-700">
-                      <span className="text-slate-400">السن:</span>
-                      <strong>{age} سنة</strong>
+                      <span className="text-slate-400">{isRtl ? 'السن:' : 'Age:'}</span>
+                      <strong>{age} {isRtl ? 'سنة' : 'years'}</strong>
                     </div>
                   )}
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-700">
-                    <span className="text-slate-400">الفرع:</span>
-                    <strong className="text-sky-600">{selectedBranch?.name || 'الفرع الرئيسي'}</strong>
+                    <span className="text-slate-400">{isRtl ? 'الفرع:' : 'Branch:'}</span>
+                    <strong className="text-sky-600">{selectedBranch?.name ? tDynamic(selectedBranch.name) : (isRtl ? 'الفرع الرئيسي' : 'Main Branch')}</strong>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-700">
-                    <span className="text-slate-400">الخدمة:</span>
-                    <strong>{selectedService?.name} {showPrices ? `(${selectedService?.price} ج.م)` : ''}</strong>
+                    <span className="text-slate-400">{isRtl ? 'الخدمة:' : 'Service:'}</span>
+                    <strong>{tDynamic(selectedService?.name)} {showPrices ? `(${selectedService?.price} ${currency})` : ''}</strong>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-700">
-                    <span className="text-slate-400">تاريخ ويوم الكشف:</span>
+                    <span className="text-slate-400">{isRtl ? 'تاريخ ويوم الكشف:' : 'Consultation date:'}</span>
                     <strong>{selectedDate}</strong>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-700">
-                    <span className="text-slate-400">طريقة الدفع:</span>
+                    <span className="text-slate-400">{isRtl ? 'طريقة الدفع:' : 'Payment method:'}</span>
                     <strong className="text-emerald-600">
-                      {paymentMethod === 'cash' ? 'كاش في العيادة' : paymentMethod === 'instapay' ? 'InstaPay' : 'محفظة إلكترونية'}
+                      {paymentMethodLabel(paymentMethod)}
                     </strong>
                   </div>
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-700">
-                    <span className="text-slate-400">الدور المتوقع:</span>
+                    <span className="text-slate-400">{isRtl ? 'الدور المتوقع:' : 'Expected queue number:'}</span>
                     <strong className="text-sky-600 font-mono">#{estimatedQueueNumber}</strong>
                   </div>
                   {provisionalEntranceEstimate && (
                     <div className="flex justify-between py-1">
                       <span className="text-slate-400 flex items-center gap-1">
                         <Clock className="w-3.5 h-3.5 text-emerald-500" />
-                        موعد الدخول المتوقع (تقديري):
+                        {isRtl ? 'موعد الدخول المتوقع (تقديري):' : 'Estimated entry time:'}
                       </span>
                       <strong className="text-emerald-600 dark:text-emerald-400 font-mono">{provisionalEntranceEstimate}</strong>
                     </div>
@@ -1750,10 +1767,10 @@ export function BookingModal({
             {step === 6 && (
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={whatsappConsent} onChange={(event) => setWhatsappConsent(event.target.checked)} />
-                أوافق على استلام تأكيد الحجز والتذكيرات عبر واتساب
+                {isRtl ? 'أوافق على استلام تأكيد الحجز والتذكيرات عبر واتساب' : 'I agree to receive booking confirmation and reminders via WhatsApp'}
               </label>
             )}
-            <div className="pt-4 flex items-center justify-between gap-3">
+            <div className="pt-4 flex items-center justify-between gap-3 ltr:flex-row-reverse">
               <button
                 type="button"
                 disabled={submitting || (step === 3 && availableDays.length === 0) || (step === 6 && !selectedDate)}
@@ -1763,12 +1780,12 @@ export function BookingModal({
                 {submitting ? (
                   <>
                     <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>جاري تأكيد الحجز...</span>
+                    <span>{isRtl ? 'جاري تأكيد الحجز...' : 'Confirming booking...'}</span>
                   </>
                 ) : (
                   <>
-                    <span>{step === 6 ? 'تأكيد الحجز الآن' : 'التالي'}</span>
-                    <ArrowLeft className="w-4 h-4" />
+                    <span>{step === 6 ? (isRtl ? 'تأكيد الحجز الآن' : 'Confirm Booking') : (isRtl ? 'التالي' : 'Next')}</span>
+                    <ArrowLeft className="w-4 h-4 ltr:rotate-180" />
                   </>
                 )}
               </button>
@@ -1777,7 +1794,7 @@ export function BookingModal({
                 onClick={() => (step > 1 ? setStep(step - 1) : labBookingEnabled ? setBookingMode('choose') : onClose())}
                 className="py-3.5 px-6 rounded-full bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 font-bold text-sm hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
               >
-                السابق
+                {isRtl ? 'السابق' : 'Back'}
               </button>
             </div>
           </div>

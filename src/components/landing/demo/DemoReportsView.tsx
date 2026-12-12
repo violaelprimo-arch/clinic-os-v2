@@ -59,11 +59,11 @@ export function DemoReportsView({ demo }: DemoReportsViewProps) {
 
   // Hourly distribution bars
   const hourlyData = [
-    { hour: '04:00 م', visits: 1, active: true },
-    { hour: '05:00 م', visits: 2, active: true },
-    { hour: '06:00 م', visits: 1, active: true },
-    { hour: '07:00 م', visits: 0, active: false },
-    { hour: '08:00 م', visits: 0, active: false },
+    { hour: copy('04:00 م', '04:00 PM'), visits: 1, active: true },
+    { hour: copy('05:00 م', '05:00 PM'), visits: 2, active: true },
+    { hour: copy('06:00 م', '06:00 PM'), visits: 1, active: true },
+    { hour: copy('07:00 م', '07:00 PM'), visits: 0, active: false },
+    { hour: copy('08:00 م', '08:00 PM'), visits: 0, active: false },
   ]
 
   return (
@@ -129,7 +129,7 @@ export function DemoReportsView({ demo }: DemoReportsViewProps) {
           </div>
           <strong className="mt-2 block text-2xl font-black text-primary">
             {displayTotalRevenue.toLocaleString()}{' '}
-            <span className="text-xs font-normal text-muted-foreground">ج.م</span>
+            <span className="text-xs font-normal text-muted-foreground">{copy('ج.م', 'EGP')}</span>
           </strong>
           <span className="mt-1 block text-[11px] text-muted-foreground">
             {period === 'today'
@@ -148,7 +148,7 @@ export function DemoReportsView({ demo }: DemoReportsViewProps) {
           </div>
           <strong className="mt-2 block text-2xl font-black text-foreground">
             {displayCashRevenue.toLocaleString()}{' '}
-            <span className="text-xs font-normal text-muted-foreground">ج.م</span>
+            <span className="text-xs font-normal text-muted-foreground">{copy('ج.م', 'EGP')}</span>
           </strong>
           <span className="mt-1 block text-[11px] text-muted-foreground">
             {Math.round(
@@ -165,7 +165,7 @@ export function DemoReportsView({ demo }: DemoReportsViewProps) {
           </div>
           <strong className="mt-2 block text-2xl font-black text-foreground">
             {displayDigitalRevenue.toLocaleString()}{' '}
-            <span className="text-xs font-normal text-muted-foreground">ج.م</span>
+            <span className="text-xs font-normal text-muted-foreground">{copy('ج.م', 'EGP')}</span>
           </strong>
           <span className="mt-1 block text-[11px] text-muted-foreground">
             {Math.round(
@@ -182,7 +182,7 @@ export function DemoReportsView({ demo }: DemoReportsViewProps) {
           </div>
           <strong className="mt-2 block text-2xl font-black text-amber-600 dark:text-amber-400">
             {displayPendingRevenue.toLocaleString()}{' '}
-            <span className="text-xs font-normal text-muted-foreground">ج.م</span>
+            <span className="text-xs font-normal text-muted-foreground">{copy('ج.م', 'EGP')}</span>
           </strong>
           <span className="mt-1 block text-[11px] text-muted-foreground">
             {copy(
@@ -215,7 +215,7 @@ export function DemoReportsView({ demo }: DemoReportsViewProps) {
                 <div className="flex items-center justify-between font-bold">
                   <span className="text-foreground">{item.service.name}</span>
                   <span className="font-mono text-primary">
-                    {item.revenue.toLocaleString()} ج.م
+                    {item.revenue.toLocaleString()} {copy('ج.م', 'EGP')}
                   </span>
                 </div>
 

@@ -2,6 +2,7 @@
 
 import React, { useState, useMemo } from 'react'
 import dynamic from 'next/dynamic'
+import { useLanguage } from '@/context/LanguageContext'
 import {
   MapPin, Search, ShieldCheck, AlertCircle, Users,
   Compass, Sparkles, Navigation, X, ExternalLink, ChevronLeft
@@ -33,13 +34,18 @@ export interface GeographicDistributionCardProps {
 // Dynamically import Leaflet RealInteractiveMap without SSR to guarantee zero window reference errors
 const RealInteractiveMap = dynamic(() => import('./RealInteractiveMap'), {
   ssr: false,
-  loading: () => (
+  loading: () => <MapLoadingPlaceholder />
+})
+
+function MapLoadingPlaceholder() {
+  const { isRtl } = useLanguage()
+  return (
     <div className="w-full h-[520px] rounded-3xl bg-[#091220] flex flex-col items-center justify-center gap-3 border border-cyan-500/20 text-cyan-400">
       <div className="w-10 h-10 border-3 border-cyan-500/20 border-t-cyan-400 rounded-full animate-spin"></div>
-      <span className="text-xs font-bold text-slate-300">جاري تحميل خريطة جوجل الحية والأحياء...</span>
+      <span className="text-xs font-bold text-slate-300">{isRtl ? 'جاري تحميل خريطة جوجل الحية والأحياء...' : 'Loading the live Google map and districts...'}</span>
     </div>
   )
-})
+}
 
 export function GeographicDistributionCard({
   areaData,

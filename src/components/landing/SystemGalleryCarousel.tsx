@@ -51,6 +51,8 @@ export function SystemGalleryCarousel({
   const count = screenshots.length
   const safeIndex = count > 0 ? (currentIndex % count + count) % count : 0
   const currentItem = screenshots[safeIndex]
+  const currentHighlights =
+    (!isRtl && currentItem?.highlightsEn?.length ? currentItem.highlightsEn : currentItem?.highlights) || []
 
   const nextSlide = useCallback(() => {
     if (count <= 1) return
@@ -178,10 +180,10 @@ export function SystemGalleryCarousel({
         <div className="bg-white dark:bg-slate-900 rounded-3xl p-10 border border-dashed border-slate-200 dark:border-slate-800 space-y-3">
           <Monitor className="w-12 h-12 text-slate-300 dark:text-slate-600 mx-auto" />
           <h3 className="text-base font-black text-slate-800 dark:text-slate-200">
-            {sectionTitle || 'معرض واجهات يلا كلينيك'}
+            {sectionTitle || (isRtl ? 'معرض واجهات يلا كلينيك' : 'Yalla Clinic screens gallery')}
           </h3>
           <p className="text-xs text-slate-400 max-w-md mx-auto">
-            {sectionSubtitle || 'يمكن لمالك المنصة إضافة لقطات وصور حقيقية للنظام بسهولة من لوحة تحكم المالك.'}
+            {sectionSubtitle || (isRtl ? 'يمكن لمالك المنصة إضافة لقطات وصور حقيقية للنظام بسهولة من لوحة تحكم المالك.' : 'The platform owner can add real system screenshots from the owner dashboard.')}
           </p>
         </div>
       </section>
@@ -191,7 +193,7 @@ export function SystemGalleryCarousel({
   return (
     <section
       id="gallery"
-      aria-label="معرض صور النظام"
+      aria-label={(isRtl ? 'معرض صور النظام' : 'System screenshots gallery')}
       className="py-16 sm:py-24 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto relative select-none"
     >
       {/* Section Header */}
@@ -230,7 +232,7 @@ export function SystemGalleryCarousel({
               <span className="w-3 h-3 rounded-full bg-amber-400/80 inline-block" />
               <span className="w-3 h-3 rounded-full bg-emerald-400/80 inline-block" />
               <span className="mr-2 text-xs font-bold text-slate-500 dark:text-slate-400 hidden sm:inline">
-                Yalla Clinic OS — {currentItem.category || (isRtl ? 'شاشة النظام' : 'System View')}
+                Yalla Clinic OS — {(isRtl ? currentItem.category : currentItem.categoryEn || currentItem.category) || (isRtl ? 'شاشة النظام' : 'System View')}
               </span>
             </div>
 
@@ -245,7 +247,7 @@ export function SystemGalleryCarousel({
                   type="button"
                   onClick={() => setIsPlaying((p) => !p)}
                   className="w-7 h-7 rounded-lg bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 flex items-center justify-center hover:bg-sky-50 dark:hover:bg-slate-600 transition-colors cursor-pointer"
-                  title={isPlaying ? 'إيقاف التحريك التلقائي' : 'تشغيل التحريك التلقائي'}
+                  title={isPlaying ? (isRtl ? 'إيقاف التحريك التلقائي' : 'Pause autoplay') : (isRtl ? 'تشغيل التحريك التلقائي' : 'Start autoplay')}
                 >
                   {isPlaying ? <Pause className="w-3 h-3" /> : <Play className="w-3 h-3" />}
                 </button>
@@ -255,7 +257,7 @@ export function SystemGalleryCarousel({
                 type="button"
                 onClick={() => openLightbox(safeIndex)}
                 className="w-7 h-7 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-800 flex items-center justify-center hover:bg-sky-100 transition-colors cursor-pointer"
-                title="تكبير الصورة بالحجم الكامل"
+                title={(isRtl ? 'تكبير الصورة بالحجم الكامل' : 'View image full size')}
               >
                 <Maximize2 className="w-3 h-3" />
               </button>
@@ -268,7 +270,7 @@ export function SystemGalleryCarousel({
             onPointerMove={handlePointerMove}
             onPointerUp={handlePointerUp}
             className="relative bg-slate-950/5 dark:bg-slate-950/40 min-h-[260px] sm:min-h-[440px] md:min-h-[500px] flex items-center justify-center p-2 sm:p-4 cursor-zoom-in touch-pan-y"
-            title="اضغط للتكبير (Lightbox) أو اسحب للتنقل بين الصور"
+            title={(isRtl ? 'اضغط للتكبير (Lightbox) أو اسحب للتنقل بين الصور' : 'Click to zoom or swipe to browse')}
           >
             <AnimatePresence mode="wait">
               <motion.div
@@ -281,7 +283,7 @@ export function SystemGalleryCarousel({
               >
                 <img
                   src={currentItem.imageUrl}
-                  alt={currentItem.altText || currentItem.title || 'لقطة شاشة من نظام يلا كلينيك'}
+                  alt={currentItem.altText || currentItem.title || (isRtl ? 'لقطة شاشة من نظام يلا كلينيك' : 'Yalla Clinic system screenshot')}
                   draggable={false}
                   loading="lazy"
                   className="max-h-[340px] sm:max-h-[520px] w-auto max-w-full rounded-2xl object-contain shadow-lg border border-slate-200/50 dark:border-slate-700/50"
@@ -299,7 +301,7 @@ export function SystemGalleryCarousel({
                     isRtl ? prevSlide() : prevSlide()
                   }}
                   className="absolute right-2 sm:right-4 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-white/90 dark:bg-slate-900/90 backdrop-blur-md shadow-xl border border-sky-100 dark:border-slate-800 text-slate-800 dark:text-white flex items-center justify-center hover:bg-sky-50 dark:hover:bg-slate-800 hover:scale-105 active:scale-95 transition-all cursor-pointer z-10"
-                  aria-label="الصورة السابقة"
+                  aria-label={(isRtl ? 'الصورة السابقة' : 'Previous image')}
                 >
                   {isRtl ? <ChevronRight className="w-6 h-6" /> : <ChevronLeft className="w-6 h-6" />}
                 </button>
@@ -311,7 +313,7 @@ export function SystemGalleryCarousel({
                     isRtl ? nextSlide() : nextSlide()
                   }}
                   className="absolute left-2 sm:left-4 top-1/2 -translate-y-1/2 w-10 h-10 sm:w-12 sm:h-12 rounded-2xl bg-white/90 dark:bg-slate-900/90 backdrop-blur-md shadow-xl border border-sky-100 dark:border-slate-800 text-slate-800 dark:text-white flex items-center justify-center hover:bg-sky-50 dark:hover:bg-slate-800 hover:scale-105 active:scale-95 transition-all cursor-pointer z-10"
-                  aria-label="الصورة التالية"
+                  aria-label={(isRtl ? 'الصورة التالية' : 'Next image')}
                 >
                   {isRtl ? <ChevronLeft className="w-6 h-6" /> : <ChevronRight className="w-6 h-6" />}
                 </button>
@@ -325,7 +327,7 @@ export function SystemGalleryCarousel({
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
                   <span className="px-2.5 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 font-bold text-xs border border-sky-100 dark:border-sky-800">
-                    {currentItem.category || (isRtl ? 'النظام الطبي' : 'Clinical OS')}
+                    {(isRtl ? currentItem.category : currentItem.categoryEn || currentItem.category) || (isRtl ? 'النظام الطبي' : 'Clinical OS')}
                   </span>
                   <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
                     {isRtl ? currentItem.title : currentItem.titleEn || currentItem.title}
@@ -337,9 +339,9 @@ export function SystemGalleryCarousel({
               </div>
 
               {/* Highlights Pill Badges */}
-              {currentItem.highlights && currentItem.highlights.length > 0 && (
+              {currentHighlights.length > 0 && (
                 <div className="flex flex-wrap gap-1.5 pt-1 sm:pt-0">
-                  {currentItem.highlights.map((tag, idx) => (
+                  {currentHighlights.map((tag, idx) => (
                     <span
                       key={idx}
                       className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-bold"
@@ -366,7 +368,7 @@ export function SystemGalleryCarousel({
                     ? 'w-8 h-2.5 bg-sky-600 dark:bg-sky-400'
                     : 'w-2.5 h-2.5 bg-slate-300 dark:bg-slate-700 hover:bg-slate-400'
                 }`}
-                aria-label={`الانتقال إلى الشريحة ${idx + 1}`}
+                aria-label={isRtl ? `الانتقال إلى الشريحة ${idx + 1}` : `Go to slide ${idx + 1}`}
               />
             ))}
           </div>
@@ -386,10 +388,10 @@ export function SystemGalleryCarousel({
           <div className="w-full max-w-6xl flex items-center justify-between text-white pb-3 border-b border-white/10 shrink-0">
             <div className="flex items-center gap-3">
               <span className="px-2.5 py-0.5 rounded-md bg-sky-600 text-white text-xs font-black">
-                {screenshots[lightboxIndex]?.category || 'يلا كلينيك'}
+                {(isRtl ? screenshots[lightboxIndex]?.category : screenshots[lightboxIndex]?.categoryEn || screenshots[lightboxIndex]?.category) || (isRtl ? 'يلا كلينيك' : 'Yalla Clinic')}
               </span>
               <h4 className="text-sm sm:text-base font-black truncate max-w-sm sm:max-w-md">
-                {screenshots[lightboxIndex]?.title}
+                {isRtl ? screenshots[lightboxIndex]?.title : screenshots[lightboxIndex]?.titleEn || screenshots[lightboxIndex]?.title}
               </h4>
               <span className="text-xs text-slate-400 font-mono hidden sm:inline">
                 ({lightboxIndex + 1} / {count})
@@ -401,7 +403,7 @@ export function SystemGalleryCarousel({
                 type="button"
                 onClick={() => setLightboxZoom((z) => (z > 1 ? 1 : 1.6))}
                 className="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition-colors cursor-pointer"
-                title={lightboxZoom > 1 ? 'تصغير' : 'تكبير'}
+                title={lightboxZoom > 1 ? (isRtl ? 'تصغير' : 'Zoom out') : (isRtl ? 'تكبير' : 'Zoom in')}
               >
                 {lightboxZoom > 1 ? <ZoomOut className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
               </button>
@@ -410,10 +412,10 @@ export function SystemGalleryCarousel({
                 type="button"
                 onClick={closeLightbox}
                 className="p-2 rounded-xl bg-rose-500/20 hover:bg-rose-500/40 text-rose-200 border border-rose-500/40 transition-colors cursor-pointer flex items-center gap-1 text-xs font-bold"
-                title="إغلاق (Escape)"
+                title={(isRtl ? 'إغلاق (Escape)' : 'Close (Escape)')}
               >
                 <X className="w-4 h-4" />
-                <span className="hidden sm:inline">إغلاق</span>
+                <span className="hidden sm:inline">{isRtl ? 'إغلاق' : 'Close'}</span>
               </button>
             </div>
           </div>
@@ -422,7 +424,7 @@ export function SystemGalleryCarousel({
           <div className="relative flex-1 w-full max-w-6xl flex items-center justify-center overflow-auto p-2">
             <img
               src={screenshots[lightboxIndex]?.imageUrl}
-              alt={screenshots[lightboxIndex]?.title || 'لقطة شاشة مكبرة'}
+              alt={screenshots[lightboxIndex]?.title || (isRtl ? 'لقطة شاشة مكبرة' : 'Enlarged screenshot')}
               style={{
                 transform: `scale(${lightboxZoom})`,
                 transition: 'transform 0.2s ease-out',
@@ -437,7 +439,7 @@ export function SystemGalleryCarousel({
                   type="button"
                   onClick={isRtl ? prevLightbox : nextLightbox}
                   className="absolute right-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-2xl bg-black/60 hover:bg-black/90 text-white flex items-center justify-center border border-white/20 transition-all cursor-pointer"
-                  aria-label="السابق"
+                  aria-label={(isRtl ? 'السابق' : 'Previous')}
                 >
                   {isRtl ? <ChevronRight className="w-6 h-6" /> : <ChevronLeft className="w-6 h-6" />}
                 </button>
@@ -446,7 +448,7 @@ export function SystemGalleryCarousel({
                   type="button"
                   onClick={isRtl ? nextLightbox : prevLightbox}
                   className="absolute left-2 top-1/2 -translate-y-1/2 w-11 h-11 rounded-2xl bg-black/60 hover:bg-black/90 text-white flex items-center justify-center border border-white/20 transition-all cursor-pointer"
-                  aria-label="التالي"
+                  aria-label={(isRtl ? 'التالي' : 'Next')}
                 >
                   {isRtl ? <ChevronLeft className="w-6 h-6" /> : <ChevronRight className="w-6 h-6" />}
                 </button>
@@ -456,7 +458,7 @@ export function SystemGalleryCarousel({
 
           {/* Lightbox Footer */}
           <div className="w-full max-w-6xl pt-2 text-center text-xs text-slate-400 shrink-0">
-            <p>{screenshots[lightboxIndex]?.subtitle}</p>
+            <p>{isRtl ? screenshots[lightboxIndex]?.subtitle : screenshots[lightboxIndex]?.subtitleEn || screenshots[lightboxIndex]?.subtitle}</p>
           </div>
         </div>
       )}

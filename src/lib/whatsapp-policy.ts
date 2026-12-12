@@ -421,46 +421,66 @@ export function canStaffUseWhatsAppFeature(
   return Boolean(f && f.visible && f.enabled)
 }
 
-export const WHATSAPP_SUB_FEATURE_LABELS: Record<WhatsAppSubFeatureKey, { titleAr: string; descAr: string }> = {
+export const WHATSAPP_SUB_FEATURE_LABELS: Record<WhatsAppSubFeatureKey, { titleAr: string; descAr: string; titleEn: string; descEn: string }> = {
   booking_confirmation: {
     titleAr: 'تأكيد الحجز',
     descAr: 'إرسال تأكيد فوري فور إنشاء الحجز عبر الإنترنت أو من العيادة.',
+    titleEn: 'Booking Confirmation',
+    descEn: 'Send an instant confirmation as soon as a booking is created online or at the clinic.',
   },
   appointment_reminder: {
     titleAr: 'تذكير الموعد',
     descAr: 'إرسال تذكيرات مجدولة قبل موعد الكشف بوقت كافٍ.',
+    titleEn: 'Appointment Reminder',
+    descEn: 'Send scheduled reminders well before the appointment.',
   },
   appointment_rescheduled: {
     titleAr: 'تعديل الموعد',
     descAr: 'إشعار المريض عند تغيير موعد الزيارة وجدولة تذكيرات الموعد الجديد.',
+    titleEn: 'Appointment Rescheduled',
+    descEn: 'Notify the patient when the visit time changes and schedule reminders for the new time.',
   },
   appointment_cancelled: {
     titleAr: 'إلغاء الحجز',
     descAr: 'إشعار المريض فور إلغاء الحجز وإلغاء أي تذكيرات سابقة مرتبطة به.',
+    titleEn: 'Booking Cancelled',
+    descEn: 'Notify the patient when a booking is cancelled and cancel any related reminders.',
   },
   queue_alert: {
     titleAr: 'اقتراب الدور في الطابور',
     descAr: 'تنبيه المريض باقتراب دوره للدخول إلى غرفة الكشف.',
+    titleEn: 'Queue Turn Approaching',
+    descEn: 'Alert the patient that their turn to enter the exam room is close.',
   },
   prescription_ready: {
     titleAr: 'الروشتة الطبية',
     descAr: 'إرسال رابط الروشتة الآمن لعرضها وتحميلها بصيغة PDF أو طباعتها.',
+    titleEn: 'Prescription',
+    descEn: 'Send the secure prescription link to view, download as PDF or print.',
   },
   invoice_ready: {
     titleAr: 'الفاتورة والإيصال',
     descAr: 'إرسال رابط الفاتورة الرسمي للتحميل والطباعة ومراجعة الحسابات.',
+    titleEn: 'Invoice & Receipt',
+    descEn: 'Send the official invoice link to download, print and review.',
   },
   // Backwards-compatible aliases
   reschedule_cancel: {
     titleAr: 'تعديل وإلغاء الحجز',
     descAr: 'إشعار المريض عند تغيير الموعد أو إلغائه وإيقاف التذكيرات القديمة.',
+    titleEn: 'Reschedule & Cancellation',
+    descEn: 'Notify the patient when the appointment changes or is cancelled, and stop old reminders.',
   },
   prescription: {
     titleAr: 'الروشتة الطبية',
     descAr: 'التحكم في إخفاء الميزة أو الإرسال التلقائي أو مشاركة الروشتة يدويًا.',
+    titleEn: 'Prescription',
+    descEn: 'Control hiding the feature, automatic sending, or sharing the prescription manually.',
   },
   invoice: {
     titleAr: 'الفاتورة والإيصال',
     descAr: 'التحكم في إخفاء الميزة أو الإرسال التلقائي أو مشاركة الفاتورة يدويًا.',
+    titleEn: 'Invoice & Receipt',
+    descEn: 'Control hiding the feature, automatic sending, or sharing the invoice manually.',
   },
 }

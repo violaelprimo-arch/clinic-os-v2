@@ -5,6 +5,7 @@ import { Bell, CheckCheck, Inbox, Check, ExternalLink, X, Clock } from 'lucide-r
 import { collection, query, where, onSnapshot, orderBy, doc, updateDoc, writeBatch } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { playNotificationSound } from '@/lib/notificationService'
+import { useLanguage } from '@/context/LanguageContext'
 
 interface OwnerNotificationItem {
   id: string
@@ -26,6 +27,7 @@ interface OwnerNotificationsDropdownProps {
 export function OwnerNotificationsDropdown({
   onSelectRequest,
 }: OwnerNotificationsDropdownProps) {
+  const { isRtl, dir } = useLanguage()
   const [notifications, setNotifications] = useState<OwnerNotificationItem[]>([])
   const [isOpen, setIsOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
@@ -136,8 +138,8 @@ export function OwnerNotificationsDropdown({
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         className="relative h-11 w-11 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 flex items-center justify-center text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 transition-all cursor-pointer shadow-xs"
-        title="إشعارات طلبات العيادات"
-        aria-label="إشعارات المالك"
+        title={(isRtl ? 'إشعارات طلبات العيادات' : 'Clinic request notifications')}
+        aria-label={isRtl ? 'إشعارات المالك' : 'Owner notifications'}
       >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
@@ -150,18 +152,18 @@ export function OwnerNotificationsDropdown({
       {/* Floating Dropdown */}
       {isOpen && (
         <div
-          dir="rtl"
+          dir={dir}
           className="absolute left-0 sm:left-auto sm:right-0 mt-2 w-80 sm:w-96 rounded-2xl bg-white dark:bg-[#081526] border border-slate-200 dark:border-slate-800 shadow-2xl z-50 overflow-hidden animate-in fade-in zoom-in-95 duration-150"
         >
           {/* Header */}
           <div className="p-3.5 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="font-black text-xs text-slate-900 dark:text-white">
-                إشعارات المنصة
+                {isRtl ? 'إشعارات المنصة' : 'Platform notifications'}
               </span>
               {unreadCount > 0 && (
                 <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 text-[10px] font-black">
-                  {unreadCount} غير مقروء
+                  {unreadCount} {isRtl ? 'غير مقروء' : 'unread'}
                 </span>
               )}
             </div>
@@ -173,7 +175,7 @@ export function OwnerNotificationsDropdown({
                 className="text-[11px] text-sky-600 hover:text-sky-700 font-bold transition-colors cursor-pointer flex items-center gap-1"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
-                <span>تعليم الكل كمقروء</span>
+                <span>{isRtl ? 'تعليم الكل كمقروء' : 'Mark all as read'}</span>
               </button>
             )}
           </div>
@@ -183,9 +185,9 @@ export function OwnerNotificationsDropdown({
             {notifications.length === 0 ? (
               <div className="p-8 text-center space-y-2">
                 <Inbox className="w-8 h-8 text-slate-300 dark:text-slate-700 mx-auto" />
-                <p className="text-xs text-slate-500 font-bold">لا توجد إشعارات حتى الآن</p>
+                <p className="text-xs text-slate-500 font-bold">{isRtl ? 'لا توجد إشعارات حتى الآن' : 'No notifications yet'}</p>
                 <p className="text-[11px] text-slate-400">
-                  عند وصول أي طلب عيادة جديد سيظهر التنبيه هنا فوراً.
+                  {isRtl ? 'عند وصول أي طلب عيادة جديد سيظهر التنبيه هنا فوراً.' : 'New clinic requests will show up here instantly.'}
                 </p>
               </div>
             ) : (
@@ -220,7 +222,7 @@ export function OwnerNotificationsDropdown({
                       </h4>
                       <span className="text-[10px] text-slate-400 shrink-0 font-medium">
                         {n.createdAt
-                          ? new Date(n.createdAt).toLocaleTimeString('ar-EG', {
+                          ? new Date(n.createdAt).toLocaleTimeString(isRtl ? 'ar-EG' : 'en-US', {
                               hour: '2-digit',
                               minute: '2-digit',
                             })
@@ -234,7 +236,7 @@ export function OwnerNotificationsDropdown({
 
                     <div className="pt-1 flex items-center justify-between gap-2">
                       <span className="text-[10px] font-bold text-sky-600 flex items-center gap-1">
-                        <span>عرض تفاصيل الطلب</span>
+                        <span>{isRtl ? 'عرض تفاصيل الطلب' : 'View request details'}</span>
                         <ExternalLink className="w-2.5 h-2.5" />
                       </span>
 
@@ -243,9 +245,9 @@ export function OwnerNotificationsDropdown({
                           type="button"
                           onClick={(e) => handleMarkAsRead(n.id, e)}
                           className="text-[10px] text-slate-400 hover:text-slate-600 font-bold"
-                          title="تعليم كمقروء"
+                          title={(isRtl ? 'تعليم كمقروء' : 'Mark as read')}
                         >
-                          تم القراءة
+                          {isRtl ? 'تم القراءة' : 'Mark read'}
                         </button>
                       )}
                     </div>

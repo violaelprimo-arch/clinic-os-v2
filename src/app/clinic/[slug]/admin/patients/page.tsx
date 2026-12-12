@@ -324,12 +324,12 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
         })
       }
 
-      toast.success('تم حفظ وتحديث منطقة السكن للمريض بنجاح')
+      toast.success((isRtl ? 'تم حفظ وتحديث منطقة السكن للمريض بنجاح' : 'Patient\'s residential area saved'))
       setEditingPatientResidence(null)
       setEditResidenceValue(null)
     } catch (e) {
       console.error(e)
-      toast.error('حدث خطأ أثناء حفظ منطقة السكن')
+      toast.error((isRtl ? 'حدث خطأ أثناء حفظ منطقة السكن' : 'Something went wrong while saving the residential area'))
     } finally {
       setIsSavingResidence(false)
     }
@@ -339,11 +339,11 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
     e.preventDefault()
     if (isReadOnly) return
     if (!newName.trim() || !newPhone.trim()) {
-      return toast.error('يرجى كتابة الاسم ورقم الهاتف')
+      return toast.error((isRtl ? 'يرجى كتابة الاسم ورقم الهاتف' : 'Please enter the name and phone number'))
     }
     if (!validatePhoneNumber(newPhone, newCountry)) {
       setNewPhoneError(true)
-      return toast.error(`يرجى كتابة رقم هاتف صحيح لـ ${newCountry.nameAr}`)
+      return toast.error(isRtl ? `يرجى كتابة رقم هاتف صحيح لـ ${newCountry.nameAr}` : `Please enter a valid phone number for ${newCountry.nameEn}`)
     }
     setNewPhoneError(false)
     setIsAdding(true)
@@ -362,7 +362,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
         const branch = openBranches.find((item: any) => item.id === rememberedBranch)
           || openBranches.find((item: any) => item.isMain)
           || openBranches[0]
-        if (!branch) throw new Error('لا توجد فروع مفتوحة للحجز؛ اضبط فرعًا من إدارة الفروع أولًا.')
+        if (!branch) throw new Error((isRtl ? 'لا توجد فروع مفتوحة للحجز؛ اضبط فرعًا من إدارة الفروع أولًا.' : 'No branches are open for booking; set one up in Branch Management first.'))
         const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/in-clinic-booking`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -381,7 +381,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
           }),
         })
         const data = await res.json().catch(() => ({}))
-        if (!res.ok || !data.success) throw new Error(data.error || 'تعذر إضافة المريض')
+        if (!res.ok || !data.success) throw new Error(data.error || (isRtl ? 'تعذر إضافة المريض' : 'Unable to add the patient'))
       }
 
       // Add to local state immediately
@@ -398,9 +398,9 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
       setNewName('')
       setNewPhone('')
       setNewResidence(null)
-      toast.success('تمت إضافة المريض بنجاح إلى السجل')
+      toast.success((isRtl ? 'تمت إضافة المريض بنجاح إلى السجل' : 'Patient added to the records'))
     } catch (err: any) {
-      toast.error(err?.message || 'حدث خطأ أثناء إضافة المريض')
+      toast.error(err?.message || (isRtl ? 'حدث خطأ أثناء إضافة المريض' : 'Something went wrong while adding the patient'))
     } finally {
       setIsAdding(false)
     }
@@ -409,8 +409,8 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
   
   const handleDeleteAllPatients = async () => {
     if (isReadOnly) return
-    if (!confirm('هل أنت متأكد من حذف جميع المرضى من السجل بشكل نهائي؟ لا يمكن التراجع عن هذا الإجراء.')) return
-    if (!confirm('تأكيد أخير: سيتم مسح جميع سجلات المرضى والروشتات وحسابات المرضى والزيارات بالكامل. هل تريد المتابعة؟')) return
+    if (!confirm((isRtl ? 'هل أنت متأكد من حذف جميع المرضى من السجل بشكل نهائي؟ لا يمكن التراجع عن هذا الإجراء.' : 'Permanently delete all patients from the records? This cannot be undone.'))) return
+    if (!confirm((isRtl ? 'تأكيد أخير: سيتم مسح جميع سجلات المرضى والروشتات وحسابات المرضى والزيارات بالكامل. هل تريد المتابعة؟' : 'Final confirmation: all patient records, prescriptions, patient accounts, and visits will be erased. Continue?'))) return
 
     try {
       const targetClinicIds = Array.from(new Set([clinicId, slug].filter(Boolean) as string[]))
@@ -446,16 +446,16 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
       }
 
       setRawAppointments([])
-      toast.success('تم مسح جميع المرضى وسجلات الروشتات والحسابات والزيارات بنجاح')
+      toast.success((isRtl ? 'تم مسح جميع المرضى وسجلات الروشتات والحسابات والزيارات بنجاح' : 'All patients, prescriptions, accounts, and visits were erased'))
     } catch (err) {
       console.error(err)
-      toast.error('حدث خطأ أثناء المسح')
+      toast.error((isRtl ? 'حدث خطأ أثناء المسح' : 'Something went wrong while erasing'))
     }
   }
 
   const handleDeletePatient = async (phone: string, name: string) => {
     if (isReadOnly) return
-    if (!confirm(`هل أنت متأكد من حذف المريض ${name} وجميع زياراته وروشتاته وحسابه نهائياً؟`)) return
+    if (!confirm(isRtl ? `هل أنت متأكد من حذف المريض ${name} وجميع زياراته وروشتاته وحسابه نهائياً؟` : `Permanently delete ${name} with all visits, prescriptions, and account?`)) return
     try {
       const targetClinicIds = Array.from(new Set([clinicId, slug].filter(Boolean) as string[]))
       const phoneVariants = getPhoneSearchVariants(phone)
@@ -506,10 +506,10 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
       }
 
       setRawAppointments((prev: any[]) => prev.filter((a: any) => a.phone !== phone))
-      toast.success(`تم حذف المريض ${name} وكافة سجلاته بنجاح`)
+      toast.success(isRtl ? `تم حذف المريض ${name} وكافة سجلاته بنجاح` : `${name} and all their records were deleted`)
     } catch (err) {
       console.error(err)
-      toast.error('حدث خطأ أثناء الحذف')
+      toast.error((isRtl ? 'حدث خطأ أثناء الحذف' : 'Something went wrong while deleting'))
     }
   }
 
@@ -523,15 +523,15 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
 
   // Export Patients List to Excel
   const handleExportExcel = async () => {
-    if (filtered.length === 0) return toast.info('لا يوجد مرضى لتصديرهم في النطاق المحدد')
+    if (filtered.length === 0) return toast.info((isRtl ? 'لا يوجد مرضى لتصديرهم في النطاق المحدد' : 'No patients to export in the selected range'))
     await exportPatientsToExcel(filtered, clinic?.clinicName || 'العيادة', { fromDate, toDate })
-    toast.success('تم تصدير سجل المرضى إلى إكسيل بنجاح')
+    toast.success((isRtl ? 'تم تصدير سجل المرضى إلى إكسيل بنجاح' : 'Patient records exported to Excel'))
   }
 
   // Print Isolated A4 Patients Report
   const handlePrintPatientsReport = () => {
     if (filtered.length === 0) {
-      return toast.info('لا يوجد مرضى لتصديرهم في النطاق المحدد')
+      return toast.info((isRtl ? 'لا يوجد مرضى لتصديرهم في النطاق المحدد' : 'No patients to export in the selected range'))
     }
     const effectiveFrom = fromDate || (filtered.length > 0 ? filtered[filtered.length - 1].lastVisit : todayCairoStr)
     const effectiveTo = toDate || todayCairoStr
@@ -721,7 +721,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                         : newPrice}
                       onChange={e => setNewPrice(Number(e.target.value))}
                       readOnly={Array.isArray(clinic?.services) && clinic.services.length > 0}
-                      title="السعر يعتمد على الخدمة المحددة في إعدادات العيادة، ولا يتغير من سجل المرضى."
+                      title={(isRtl ? 'السعر يعتمد على الخدمة المحددة في إعدادات العيادة، ولا يتغير من سجل المرضى.' : 'The price depends on the service set in clinic settings and can\'t be changed from patient records.')}
                       className="h-10 text-sm rounded-xl bg-background border-border text-foreground"
                     />
                   </div>
@@ -752,7 +752,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                     onClick={() => setIsAddOpen(false)}
                     className="h-10 text-xs font-bold rounded-xl border-border"
                   >
-                    {t('cancel', 'إلغاء')}
+                    {t('cancel', (isRtl ? 'إلغاء' : 'Cancel'))}
                   </Button>
                 </div>
               </form>
@@ -864,9 +864,9 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
             onChange={e => { setResidenceFilter(e.target.value as any); setCurrentPage(1); }}
             className="h-10 px-3 rounded-xl border border-border text-xs font-bold text-foreground bg-background focus:outline-none focus:ring-2 focus:ring-primary/20"
           >
-            <option value="ALL">كل مناطق السكن</option>
-            <option value="INCOMPLETE">⚠️ منطقة السكن غير مكتملة</option>
-            <option value="COMPLETED">✅ منطقة السكن مكتملة</option>
+            <option value="ALL">{isRtl ? 'كل مناطق السكن' : 'All residential areas'}</option>
+            <option value="INCOMPLETE">{isRtl ? '⚠️ منطقة السكن غير مكتملة' : '⚠️ Residential area incomplete'}</option>
+            <option value="COMPLETED">{isRtl ? '✅ منطقة السكن مكتملة' : '✅ Residential area complete'}</option>
           </select>
 
           <select
@@ -922,8 +922,8 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                     staffRole,
                     privacy
                   )
-                  const displayName = redacted.name || (patient.patientCode ? `مريض #${patient.patientCode}` : 'مريض')
-                  const displayPhone = redacted.phone || 'مخفي'
+                  const displayName = redacted.name || (patient.patientCode ? `${isRtl ? 'مريض' : 'Patient'} #${patient.patientCode}` : (isRtl ? 'مريض' : 'Patient'))
+                  const displayPhone = redacted.phone || (isRtl ? 'مخفي' : 'Hidden')
                   const canOpenMedicalFile = staffRole !== 'assistant' || privacy.allowOpenMedicalFile
                   const patientProfileIdentifier = patient.patientRecordId || patient.patientCode || patient.latestApptId || patient.phone
                   return (
@@ -962,7 +962,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                                       setEditResidenceValue(patient.residence)
                                     }}
                                     className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-600 dark:text-sky-400 bg-sky-500/10 hover:bg-sky-500/20 px-2 py-0.5 rounded-md border border-sky-500/20 cursor-pointer"
-                                    title="تعديل منطقة السكن" disabled={isReadOnly}
+                                    title={(isRtl ? 'تعديل منطقة السكن' : 'Edit residential area')} disabled={isReadOnly}
                                   >
                                     <MapPin className="w-3 h-3 shrink-0" />
                                     <span>{patient.residence.governorateNameAr} - {patient.residence.areaNameAr || patient.residence.cityNameAr}</span>
@@ -977,10 +977,10 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                                       setEditResidenceValue(null)
                                     }}
                                     className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 px-2 py-0.5 rounded-md border border-amber-500/30 cursor-pointer"
-                                    title="استكمال منطقة السكن" disabled={isReadOnly}
+                                    title={(isRtl ? 'استكمال منطقة السكن' : 'Complete residential area')} disabled={isReadOnly}
                                   >
                                     <AlertCircle className="w-3 h-3 shrink-0" />
-                                    <span>منطقة السكن غير مكتملة</span>
+                                    <span>{isRtl ? 'منطقة السكن غير مكتملة' : 'Residential area incomplete'}</span>
                                   </button>
                                 )}
                               </div>
@@ -991,7 +991,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
 
                       {/* Phone */}
                       <td className="py-3.5 px-4 font-mono text-xs text-muted-foreground">
-                        {staffRole === 'assistant' && !privacy.showPatientPhone ? 'مخفي' : patient.phone}
+                        {staffRole === 'assistant' && !privacy.showPatientPhone ? (isRtl ? 'مخفي' : 'Hidden') : patient.phone}
                       </td>
 
                       {/* Visits Count */}
@@ -1122,7 +1122,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
           <DialogHeader>
             <DialogTitle className="text-base font-black flex items-center gap-2">
               <MapPin className="w-5 h-5 text-primary" />
-              <span>استكمال وتعديل منطقة السكن للمريض</span>
+              <span>{isRtl ? 'استكمال وتعديل منطقة السكن للمريض' : 'Complete / edit the patient\'s residential area'}</span>
             </DialogTitle>
           </DialogHeader>
 
@@ -1148,7 +1148,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                   onClick={() => setEditingPatientResidence(null)}
                   className="rounded-xl"
                 >
-                  إلغاء
+                  {isRtl ? 'إلغاء' : 'Cancel'}
                 </Button>
                 <Button
                   type="button"
@@ -1156,7 +1156,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                   disabled={isSavingResidence}
                   className="yalla-gradient-btn text-white rounded-xl"
                 >
-                  {isSavingResidence ? 'جاري الحفظ...' : 'حفظ منطقة السكن'}
+                  {isSavingResidence ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : (isRtl ? 'حفظ منطقة السكن' : 'Save residential area')}
                 </Button>
               </div>
             </div>

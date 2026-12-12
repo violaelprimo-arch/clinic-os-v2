@@ -40,10 +40,10 @@ export function DemoPatientPortal({
   const [selectedServiceId, setSelectedServiceId] = useState<string>(
     demo.services[0].id,
   )
-  const [patientName, setPatientName] = useState('كريم عبد الفتاح')
+  const [patientName, setPatientName] = useState(() => copy('كريم عبد الفتاح', 'Karim Abdel-Fattah'))
   const [phone, setPhone] = useState('01099887766')
   const [age, setAge] = useState('31')
-  const [notes, setNotes] = useState('أرغب في فحص نظر شامل ومراجعة مقاس النظارة')
+  const [notes, setNotes] = useState(() => copy('أرغب في فحص نظر شامل ومراجعة مقاس النظارة', 'I would like a full eye exam and a check of my glasses prescription'))
   const [bookedAppt, setBookedAppt] = useState<DemoAppointment | null>(
     demo.lastBookedTicket,
   )
@@ -124,7 +124,7 @@ export function DemoPatientPortal({
 
           <div className="flex flex-col items-start gap-1 rounded-2xl border border-border/60 bg-background/60 p-3 text-xs md:items-end">
             <span className="text-muted-foreground">{copy('مواعيد العمل اليوم:', "Today's Hours:")}</span>
-            <strong className="font-bold text-foreground">04:00 م — 10:00 م</strong>
+            <strong className="font-bold text-foreground">{copy('04:00 م — 10:00 م', '04:00 PM — 10:00 PM')}</strong>
             <span className="text-[10px] text-emerald-600 dark:text-emerald-400">
               {copy('استقبال الحجوزات مباشر', 'Direct booking available')}
             </span>
@@ -165,7 +165,7 @@ export function DemoPatientPortal({
                         {srv.name}
                       </strong>
                       <span className="font-mono text-xs font-black text-primary">
-                        {srv.price} ج.م
+                        {srv.price} {copy('ج.م', 'EGP')}
                       </span>
                     </div>
                     <p className="mt-1 line-clamp-2 text-[11px] text-muted-foreground">
@@ -242,7 +242,7 @@ export function DemoPatientPortal({
                   </label>
                   <div className="flex h-9 items-center justify-between rounded-xl border border-border bg-muted/30 px-3 font-bold text-primary">
                     <span className="truncate">{selectedService.name}</span>
-                    <span className="font-mono">{selectedService.price} ج.م</span>
+                    <span className="font-mono">{selectedService.price} {copy('ج.م', 'EGP')}</span>
                   </div>
                 </div>
 
@@ -304,7 +304,7 @@ export function DemoPatientPortal({
                     <span className="block text-[10px] text-muted-foreground">
                       {copy('الرسوم المستحقة:', 'Total Fee:')}
                     </span>
-                    <strong className="font-mono text-sm">{bookedAppt.servicePrice} ج.م</strong>
+                    <strong className="font-mono text-sm">{bookedAppt.servicePrice} {copy('ج.م', 'EGP')}</strong>
                   </div>
                   <div className="text-end">
                     <span className="block text-[10px] text-muted-foreground">

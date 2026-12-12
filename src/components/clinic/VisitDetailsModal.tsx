@@ -20,6 +20,7 @@ import {
   AlertCircle
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { useLanguage } from '@/context/LanguageContext'
 
 interface VisitDetailsModalProps {
   visit: any | null
@@ -38,6 +39,7 @@ export function VisitDetailsModal({
   onOpenPrescription,
   onOpenInvoice
 }: VisitDetailsModalProps) {
+  const { isRtl, dir, tDynamic } = useLanguage()
   if (!visit) return null
 
   const isCompleted = visit.status === 'completed'
@@ -54,7 +56,7 @@ export function VisitDetailsModal({
     vitals.weightKg
 
   return (
-    <div dir="rtl" className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div dir={dir} className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 12 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -70,7 +72,7 @@ export function VisitDetailsModal({
             </div>
             <div>
               <h3 className="font-black text-slate-900 dark:text-white text-base">
-                تفاصيل الزيارة الطبية
+                {isRtl ? 'تفاصيل الزيارة الطبية' : 'Visit Details'}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 {visit.date} {visit.time ? `• ${visit.time}` : ''}
@@ -89,7 +91,7 @@ export function VisitDetailsModal({
         {/* Visit Key Facts */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-100 dark:border-slate-700/60">
-            <span className="text-[10px] text-slate-400 block font-bold">حالة الكشف</span>
+            <span className="text-[10px] text-slate-400 block font-bold">{isRtl ? 'حالة الكشف' : 'Visit status'}</span>
             <span
               className={`inline-flex items-center gap-1 mt-1 px-2.5 py-0.5 rounded-full text-xs font-black ${
                 isCompleted
@@ -101,21 +103,21 @@ export function VisitDetailsModal({
                   : 'bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300'
               }`}
             >
-              {isCompleted ? 'تم الكشف' : isInProgress ? 'دورك الآن' : isCancelled ? 'ملغي' : 'في الانتظار'}
+              {isCompleted ? (isRtl ? 'تم الكشف' : 'Completed') : isInProgress ? (isRtl ? 'دورك الآن' : 'It\'s your turn') : isCancelled ? (isRtl ? 'ملغي' : 'Cancelled') : (isRtl ? 'في الانتظار' : 'Waiting')}
             </span>
           </div>
 
           <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-100 dark:border-slate-700/60">
-            <span className="text-[10px] text-slate-400 block font-bold">الطبيب المعالج</span>
+            <span className="text-[10px] text-slate-400 block font-bold">{isRtl ? 'الطبيب المعالج' : 'Treating doctor'}</span>
             <strong className="text-xs text-slate-800 dark:text-slate-100 block mt-1 truncate">
-              {visit.doctorName ? `د. ${visit.doctorName}` : clinic?.doctorName ? `د. ${clinic.doctorName}` : 'طبيب العيادة'}
+              {visit.doctorName ? (isRtl ? `د. ${visit.doctorName}` : `Dr. ${visit.doctorName}`) : clinic?.doctorName ? (isRtl ? `د. ${clinic.doctorName}` : `Dr. ${clinic.doctorName}`) : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')}
             </strong>
           </div>
 
           <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-100 dark:border-slate-700/60 col-span-2 sm:col-span-1">
-            <span className="text-[10px] text-slate-400 block font-bold">الفرع والخدمة</span>
+            <span className="text-[10px] text-slate-400 block font-bold">{isRtl ? 'الفرع والخدمة' : 'Branch & service'}</span>
             <strong className="text-xs text-slate-800 dark:text-slate-100 block mt-1 truncate">
-              {visit.serviceName || 'كشف'} • {visit.branchName || 'الفرع الرئيسي'}
+              {visit.serviceName ? tDynamic(visit.serviceName) : (isRtl ? 'كشف' : 'Visit')} • {visit.branchName ? tDynamic(visit.branchName) : (isRtl ? 'الفرع الرئيسي' : 'Main Branch')}
             </strong>
           </div>
         </div>
@@ -125,7 +127,7 @@ export function VisitDetailsModal({
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
               <FileText className="w-3.5 h-3.5 text-slate-500" />
-              <span>الشكوى الرئيسية</span>
+              <span>{isRtl ? 'الشكوى الرئيسية' : 'Chief complaint'}</span>
             </label>
             <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700/60">
               <p className="text-xs font-bold text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
@@ -139,11 +141,11 @@ export function VisitDetailsModal({
         <div className="space-y-1.5">
           <label className="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
             <Activity className="w-3.5 h-3.5 text-sky-600" />
-            <span>التشخيص الطبي</span>
+            <span>{isRtl ? 'التشخيص الطبي' : 'Diagnosis'}</span>
           </label>
           <div className="p-3.5 rounded-2xl bg-sky-50/70 dark:bg-sky-950/40 border border-sky-100 dark:border-sky-800/60">
             <p className="text-xs font-bold text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
-              {visit.diagnosis || linkedPrescription?.diagnosis || 'لم يُسجل تشخيص محدد لهذه الزيارة أو قيد المتابعة.'}
+              {visit.diagnosis || linkedPrescription?.diagnosis || (isRtl ? 'لم يُسجل تشخيص محدد لهذه الزيارة أو قيد المتابعة.' : 'No specific diagnosis recorded for this visit, or still under follow-up.')}
             </p>
           </div>
         </div>
@@ -153,7 +155,7 @@ export function VisitDetailsModal({
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-amber-500" />
-              <span>تعليمات وإرشادات الطبيب للمريض</span>
+              <span>{isRtl ? 'تعليمات وإرشادات الطبيب للمريض' : 'Doctor\'s instructions'}</span>
             </label>
             <div className="p-3.5 rounded-2xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-200/60 dark:border-amber-800/50">
               <p className="text-xs text-slate-700 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">
@@ -168,12 +170,12 @@ export function VisitDetailsModal({
           <div className="space-y-2">
             <label className="text-xs font-bold text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
               <Heart className="w-3.5 h-3.5 text-rose-500" />
-              <span>العلامات الحيوية المسجلة بالزيارة</span>
+              <span>{isRtl ? 'العلامات الحيوية المسجلة بالزيارة' : 'Vital signs recorded at this visit'}</span>
             </label>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {vitals.bloodPressureSystolic && (
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-center">
-                  <span className="text-[10px] text-slate-400 block">ضغط الدم</span>
+                  <span className="text-[10px] text-slate-400 block">{isRtl ? 'ضغط الدم' : 'Blood pressure'}</span>
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 font-mono">
                     {vitals.bloodPressureSystolic} / {vitals.bloodPressureDiastolic || '—'}
                   </span>
@@ -181,7 +183,7 @@ export function VisitDetailsModal({
               )}
               {vitals.heartRate && (
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-center">
-                  <span className="text-[10px] text-slate-400 block">نبض القلب</span>
+                  <span className="text-[10px] text-slate-400 block">{isRtl ? 'نبض القلب' : 'Heart rate'}</span>
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 font-mono">
                     {vitals.heartRate} bpm
                   </span>
@@ -189,7 +191,7 @@ export function VisitDetailsModal({
               )}
               {vitals.temperature && (
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-center">
-                  <span className="text-[10px] text-slate-400 block">حرارة الجسم</span>
+                  <span className="text-[10px] text-slate-400 block">{isRtl ? 'حرارة الجسم' : 'Temperature'}</span>
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 font-mono">
                     {vitals.temperature}°C
                   </span>
@@ -197,7 +199,7 @@ export function VisitDetailsModal({
               )}
               {vitals.glucoseLevel && (
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-center">
-                  <span className="text-[10px] text-slate-400 block">سكر الدم</span>
+                  <span className="text-[10px] text-slate-400 block">{isRtl ? 'سكر الدم' : 'Blood sugar'}</span>
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 font-mono">
                     {vitals.glucoseLevel} mg/dL
                   </span>
@@ -205,9 +207,9 @@ export function VisitDetailsModal({
               )}
               {vitals.weightKg && (
                 <div className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 text-center">
-                  <span className="text-[10px] text-slate-400 block">الوزن</span>
+                  <span className="text-[10px] text-slate-400 block">{isRtl ? 'الوزن' : 'Weight'}</span>
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200 font-mono">
-                    {vitals.weightKg} كجم
+                    {vitals.weightKg} {isRtl ? 'كجم' : 'kg'}
                   </span>
                 </div>
               )}
@@ -228,19 +230,19 @@ export function VisitDetailsModal({
             >
               <div className="flex items-center gap-2">
                 <FileText className="w-4 h-4 text-sky-600" />
-                <div className="text-right">
-                  <span className="block font-black">الروشتة الطبية</span>
+                <div className="text-start">
+                  <span className="block font-black">{isRtl ? 'الروشتة الطبية' : 'Prescription'}</span>
                   <span className="text-[10px] text-slate-500 font-normal">
-                    {linkedPrescription.drugs?.length || 0} أدوية موصوفة
+                    {linkedPrescription.drugs?.length || 0} {isRtl ? 'أدوية موصوفة' : 'prescribed medicines'}
                   </span>
                 </div>
               </div>
-              <span className="text-[11px] underline">فتح PDF</span>
+              <span className="text-[11px] underline">{isRtl ? 'فتح PDF' : 'Open PDF'}</span>
             </button>
           ) : (
             <div className="p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 text-slate-400 text-xs flex items-center gap-2">
               <FileText className="w-4 h-4 opacity-40" />
-              <span>لا توجد روشتة صادرة لهذه الزيارة</span>
+              <span>{isRtl ? 'لا توجد روشتة صادرة لهذه الزيارة' : 'No prescription issued for this visit'}</span>
             </div>
           )}
 
@@ -255,15 +257,15 @@ export function VisitDetailsModal({
             >
               <div className="flex items-center gap-2">
                 <Receipt className="w-4 h-4 text-emerald-600" />
-                <div className="text-right">
-                  <span className="block font-black">فاتورة الكشف</span>
+                <div className="text-start">
+                  <span className="block font-black">{isRtl ? 'فاتورة الكشف' : 'Visit invoice'}</span>
                   <span className="text-[10px] text-slate-500 font-normal font-mono">
-                    {visit.netTotal || visit.servicePrice || 250} ج.م
+                    {visit.netTotal || visit.servicePrice || 250} {isRtl ? 'ج.م' : 'EGP'}
                   </span>
                 </div>
               </div>
               <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold underline">
-                عرض الفاتورة
+                {isRtl ? 'عرض الفاتورة' : 'View invoice'}
               </span>
             </button>
           )}
@@ -276,7 +278,7 @@ export function VisitDetailsModal({
             onClick={onClose}
             className="w-full py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer text-center"
           >
-            إغلاق
+            {isRtl ? 'إغلاق' : 'Close'}
           </button>
         </div>
       </motion.div>

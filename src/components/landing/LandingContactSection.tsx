@@ -69,7 +69,7 @@ export function LandingContactSection({
     e.preventDefault()
 
     if (!name.trim() || !contact.trim() || !subject.trim() || !message.trim()) {
-      toast.error('يرجى ملء جميع الحقول المطلوبة')
+      toast.error((isRtl ? 'يرجى ملء جميع الحقول المطلوبة' : 'Please fill in all required fields'))
       return
     }
 
@@ -89,10 +89,10 @@ export function LandingContactSection({
       setContact('')
       setSubject('')
       setMessage('')
-      toast.success('تم إرسال رسالتك بنجاح وسيتم الرد عليك في أقرب وقت.')
+      toast.success((isRtl ? 'تم إرسال رسالتك بنجاح وسيتم الرد عليك في أقرب وقت.' : 'Your message was sent. We will get back to you soon.'))
     } catch (err: any) {
       console.error('Contact submit error:', err)
-      toast.error(err?.message || 'تعذر إرسال الرسالة، يرجى المحاولة ثانيةً')
+      toast.error(err?.message || (isRtl ? 'تعذر إرسال الرسالة، يرجى المحاولة ثانيةً' : 'Could not send the message. Please try again.'))
     } finally {
       setIsSubmitting(false)
     }
@@ -193,7 +193,7 @@ export function LandingContactSection({
                           title={isRtl ? 'محادثة واتساب' : 'WhatsApp Chat'}
                         >
                           <MessageCircle className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline text-[11px]">واتساب</span>
+                          <span className="hidden sm:inline text-[11px]">{isRtl ? 'واتساب' : 'WhatsApp'}</span>
                         </a>
                       )}
                     </div>
@@ -204,7 +204,7 @@ export function LandingContactSection({
 
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 text-[11px] text-slate-400">
               <Clock className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-              <span>أوقات العمل والدعم: السبت إلى الخميس (09:00 ص - 10:00 م)</span>
+              <span>{isRtl ? 'أوقات العمل والدعم: السبت إلى الخميس (09:00 ص - 10:00 م)' : 'Support hours: Saturday to Thursday (09:00 AM - 10:00 PM)'}</span>
             </div>
           </div>
         </div>
@@ -218,17 +218,17 @@ export function LandingContactSection({
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
                 <h3 className="text-lg font-black text-slate-900 dark:text-white">
-                  تم استلام رسالتك بنجاح!
+                  {isRtl ? 'تم استلام رسالتك بنجاح!' : 'Your message was received!'}
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto leading-relaxed">
-                  شكراً لتواصلك مع إدارة Yalla Clinic. تم تسجيل طلبك في صندوق وارد الإدارة وستتم مراجعته والتواصل معك عند الحاجة.
+                  {isRtl ? 'شكراً لتواصلك مع إدارة Yalla Clinic. تم تسجيل طلبك في صندوق وارد الإدارة وستتم مراجعته والتواصل معك عند الحاجة.' : 'Thank you for contacting Yalla Clinic. Your request is in our inbox; we will review it and get in touch if needed.'}
                 </p>
                 <button
                   type="button"
                   onClick={() => setIsSuccess(false)}
                   className="px-6 py-2.5 rounded-xl bg-sky-600 text-white font-bold text-xs hover:bg-sky-500 transition-colors cursor-pointer"
                 >
-                  إرسال رسالة أخرى
+                  {isRtl ? 'إرسال رسالة أخرى' : 'Send another message'}
                 </button>
               </div>
             ) : (
@@ -236,13 +236,13 @@ export function LandingContactSection({
                 {/* Type Selection Tabs */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-2">
-                    نوع الرسالة
+                    {isRtl ? 'نوع الرسالة' : 'Message type'}
                   </label>
                   <div className="grid grid-cols-3 gap-2">
                     {[
-                      { id: 'inquiry', label: 'استفسار عام', Icon: HelpCircle },
-                      { id: 'suggestion', label: 'اقتراح تطوير', Icon: Lightbulb },
-                      { id: 'complaint', label: 'شكوى أو بلاغ', Icon: AlertTriangle },
+                      { id: 'inquiry', label: (isRtl ? 'استفسار عام' : 'General inquiry'), Icon: HelpCircle },
+                      { id: 'suggestion', label: (isRtl ? 'اقتراح تطوير' : 'Feature suggestion'), Icon: Lightbulb },
+                      { id: 'complaint', label: (isRtl ? 'شكوى أو بلاغ' : 'Complaint or report'), Icon: AlertTriangle },
                     ].map(({ id, label, Icon }) => {
                       const active = type === id
                       return (
@@ -268,28 +268,28 @@ export function LandingContactSection({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      الاسم الكامل <span className="text-rose-500">*</span>
+                      {isRtl ? 'الاسم الكامل' : 'Full name'} <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"
                       required
                       value={name}
                       onChange={(e) => setName(e.target.value)}
-                      placeholder="د. أحمد محمود"
+                      placeholder={(isRtl ? 'د. أحمد محمود' : 'Dr. Ahmed Mahmoud')}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-sky-500"
                     />
                   </div>
 
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      رقم الموبايل أو البريد <span className="text-rose-500">*</span>
+                      {isRtl ? 'رقم الموبايل أو البريد' : 'Mobile number or email'} <span className="text-rose-500">*</span>
                     </label>
                     <input
                       type="text"
                       required
                       value={contact}
                       onChange={(e) => setContact(e.target.value)}
-                      placeholder="010XXXXXXXX أو بريد إلكتروني"
+                      placeholder={(isRtl ? '010XXXXXXXX أو بريد إلكتروني' : '010XXXXXXXX or email')}
                       className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-sky-500"
                       dir="ltr"
                     />
@@ -299,14 +299,14 @@ export function LandingContactSection({
                 {/* Subject */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    عنوان الرسالة <span className="text-rose-500">*</span>
+                    {isRtl ? 'عنوان الرسالة' : 'Subject'} <span className="text-rose-500">*</span>
                   </label>
                   <input
                     type="text"
                     required
                     value={subject}
                     onChange={(e) => setSubject(e.target.value)}
-                    placeholder="موضوع الاستفسار أو الاقتراح..."
+                    placeholder={(isRtl ? 'موضوع الاستفسار أو الاقتراح...' : 'Subject of your inquiry or suggestion...')}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-sky-500"
                   />
                 </div>
@@ -314,14 +314,14 @@ export function LandingContactSection({
                 {/* Message Details */}
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    تفاصيل الرسالة <span className="text-rose-500">*</span>
+                    {isRtl ? 'تفاصيل الرسالة' : 'Message details'} <span className="text-rose-500">*</span>
                   </label>
                   <textarea
                     required
                     rows={4}
                     value={message}
                     onChange={(e) => setMessage(e.target.value)}
-                    placeholder="اكتب استفسارك أو اقتراحك أو تفاصيل الشكوى بوضوح..."
+                    placeholder={(isRtl ? 'اكتب استفسارك أو اقتراحك أو تفاصيل الشكوى بوضوح...' : 'Describe your inquiry, suggestion or complaint clearly...')}
                     className="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 text-xs text-slate-900 dark:text-white focus:outline-sky-500 resize-none leading-relaxed"
                   />
                 </div>
@@ -347,12 +347,12 @@ export function LandingContactSection({
                     {isSubmitting ? (
                       <>
                         <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>جاري إرسال الرسالة...</span>
+                        <span>{isRtl ? 'جاري إرسال الرسالة...' : 'Sending message...'}</span>
                       </>
                     ) : (
                       <>
                         <Send className="w-4 h-4" />
-                        <span>إرسال الرسالة إلى إدارة المنصة</span>
+                        <span>{isRtl ? 'إرسال الرسالة إلى إدارة المنصة' : 'Send message to the platform team'}</span>
                       </>
                     )}
                   </button>
@@ -360,7 +360,7 @@ export function LandingContactSection({
 
                 <p className="text-[11px] text-slate-400 text-center flex items-center justify-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
-                  <span>جميع البيانات والشكاوى سرية وتصل للإدارة العامة مباشرة.</span>
+                  <span>{isRtl ? 'جميع البيانات والشكاوى سرية وتصل للإدارة العامة مباشرة.' : 'All details and complaints are confidential and go directly to management.'}</span>
                 </p>
               </form>
             )}

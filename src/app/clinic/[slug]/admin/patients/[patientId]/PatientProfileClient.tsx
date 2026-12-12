@@ -63,7 +63,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
   const phoneParam = (searchParams?.get('phone') || '').trim()
   const rawDecodedId = safeDecodePatientId(patientId)
   const phone = rawDecodedId
-  const { t, dir } = useLanguage()
+  const { t, dir, isRtl, tDynamic } = useLanguage()
   const isReadOnly = useClinicReadOnly()
   // Diagnosis is clinical data: Firestore rules only let the doctor change it.
   const [canEditDiagnosis, setCanEditDiagnosis] = useState(false)
@@ -117,9 +117,9 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
         fileName,
         { format: 'a4', orientation: 'portrait' }
       )
-      toast.success(`تم تحميل ملف الروشتة PDF (${fileName}) بنجاح`)
+      toast.success(isRtl ? `تم تحميل ملف الروشتة PDF (${fileName}) بنجاح` : `Prescription PDF (${fileName}) downloaded`)
     } catch {
-      toast.error('حدث خطأ أثناء تحميل الروشتة')
+      toast.error((isRtl ? 'حدث خطأ أثناء تحميل الروشتة' : 'An error occurred while downloading the prescription'))
     } finally {
       setDownloadingApptId(null)
     }
@@ -134,14 +134,14 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
         target,
       })
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'تعذر مشاركة الروشتة')
+      toast.error(error instanceof Error ? error.message : (isRtl ? 'تعذر مشاركة الروشتة' : 'Could not share the prescription'))
     } finally {
       setSharingApptId(null)
     }
   }
 
   const [appointments, setAppointments] = useState<any[]>([])
-  const [patientData, setPatientData] = useState<any>({ name: 'جاري التحميل...', age: '', dob: '' })
+  const [patientData, setPatientData] = useState<any>({ name: (isRtl ? 'جاري التحميل...' : 'Downloading...'), age: '', dob: '' })
   const [loading, setLoading] = useState(true)
   const [privacyBlocked, setPrivacyBlocked] = useState(false)
   const [expandedVisitId, setExpandedVisitId] = useState<string | null>(null)
@@ -220,10 +220,10 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
           recordedAt: new Date().toISOString()
         }
       })
-      toast.success('تم حفظ العلامات الحيوية بنجاح')
+      toast.success((isRtl ? 'تم حفظ العلامات الحيوية بنجاح' : 'Vital signs saved'))
       setEditingVitalsFor(null)
     } catch {
-      toast.error('حدث خطأ أثناء حفظ العلامات الحيوية')
+      toast.error((isRtl ? 'حدث خطأ أثناء حفظ العلامات الحيوية' : 'An error occurred while saving vital signs'))
     } finally {
       setIsSavingVitals(false)
     }
@@ -378,11 +378,11 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
         residence: editResidenceValue
       }))
 
-      toast.success('تم حفظ وتحديث منطقة السكن للمريض بنجاح')
+      toast.success((isRtl ? 'تم حفظ وتحديث منطقة السكن للمريض بنجاح' : 'Patient\'s residential area saved'))
       setIsEditResidenceOpen(false)
     } catch (e) {
       console.error(e)
-      toast.error('حدث خطأ أثناء حفظ منطقة السكن')
+      toast.error((isRtl ? 'حدث خطأ أثناء حفظ منطقة السكن' : 'An error occurred while saving the residential area'))
     } finally {
       setIsSavingResidence(false)
     }
@@ -393,23 +393,23 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
     try {
       await updateDoc(doc(db, 'appointments', apptId), { diagnosis: tempDiagnosis })
       setEditingDiagnosisFor(null)
-      toast.success('تم حفظ التشخيص بنجاح')
+      toast.success((isRtl ? 'تم حفظ التشخيص بنجاح' : 'Diagnosis saved'))
     } catch {
-      toast.error('حدث خطأ أثناء الحفظ')
+      toast.error((isRtl ? 'حدث خطأ أثناء الحفظ' : 'An error occurred while saving'))
     }
   }
 
-  if (loading) return <div className="p-8 text-center text-muted-foreground font-bold" dir={dir}>جاري تحميل الملف الطبي...</div>
+  if (loading) return <div className="p-8 text-center text-muted-foreground font-bold" dir={dir}>{isRtl ? 'جاري تحميل الملف الطبي...' : 'Loading medical record...'}</div>
 
   if (privacyBlocked) {
     return (
       <div className="max-w-xl mx-auto my-12 p-8 rounded-3xl border border-amber-200 bg-amber-50/70 dark:bg-amber-950/30 dark:border-amber-800 text-center space-y-4" dir={dir}>
-        <h2 className="text-xl font-black text-amber-900 dark:text-amber-200">تم تقييد الوصول إلى الملف الطبي</h2>
+        <h2 className="text-xl font-black text-amber-900 dark:text-amber-200">{isRtl ? 'تم تقييد الوصول إلى الملف الطبي' : 'Access to the medical record is restricted'}</h2>
         <p className="text-xs font-bold text-amber-700 dark:text-amber-300">
-          إعدادات خصوصية العيادة تمنع عرض الملف الطبي للمساعدين. يرجى مراجعة الطبيب المسؤول.
+          {isRtl ? 'إعدادات خصوصية العيادة تمنع عرض الملف الطبي للمساعدين. يرجى مراجعة الطبيب المسؤول.' : 'The clinic\'s privacy settings prevent assistants from viewing medical records. Please contact the responsible doctor.'}
         </p>
         <Link href={`/clinic/${slug}/admin/patients`}>
-          <Button variant="outline" className="rounded-xl font-bold">العودة إلى سجل المرضى</Button>
+          <Button variant="outline" className="rounded-xl font-bold">{isRtl ? 'العودة إلى سجل المرضى' : 'Back to patient records'}</Button>
         </Link>
       </div>
     )
@@ -421,12 +421,12 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
       <div className="flex items-center gap-4">
         <Link href={`/clinic/${slug}/admin/patients`}>
           <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl border-border text-foreground hover:bg-secondary">
-            <ArrowRight className="w-5 h-5" />
+            <ArrowRight className="w-5 h-5 ltr:rotate-180" />
           </Button>
         </Link>
         <div>
-          <h1 className="text-2xl font-black text-foreground">الملف الطبي الشامل</h1>
-          <p className="text-sm text-muted-foreground font-medium">سجل المريض وتاريخ الزيارات</p>
+          <h1 className="text-2xl font-black text-foreground">{isRtl ? 'الملف الطبي الشامل' : 'Complete Medical Record'}</h1>
+          <p className="text-sm text-muted-foreground font-medium">{isRtl ? 'سجل المريض وتاريخ الزيارات' : 'Patient record and visit history'}</p>
         </div>
       </div>
 
@@ -436,7 +436,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
           <div className="w-24 h-24 rounded-3xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
             <User className="w-10 h-10" />
           </div>
-          <div className="flex-1 text-center md:text-right space-y-3">
+          <div className="flex-1 text-center md:text-start space-y-3">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div>
                 <h2 className="text-2xl font-black text-foreground">{patientData.name}</h2>
@@ -448,7 +448,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                   {(patientData.age || patientData.dob) && (
                     <span className="flex items-center gap-1.5 text-sm font-bold text-muted-foreground">
                       <Calendar className="w-4 h-4 text-muted-foreground/60" />
-                      <span>{patientData.age ? `${patientData.age} سنة` : patientData.dob}</span>
+                      <span>{patientData.age ? (isRtl ? `${patientData.age} سنة` : `${patientData.age} yrs`) : patientData.dob}</span>
                     </span>
                   )}
                 </div>
@@ -459,8 +459,10 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                     <MapPin className="w-3.5 h-3.5 text-primary" />
                     <span>
                       {patientData.residence?.governorateNameAr
-                        ? `${patientData.residence.governorateNameAr} - ${patientData.residence.areaNameAr || patientData.residence.cityNameAr}`
-                        : 'منطقة السكن: غير مسجلة'}
+                        ? (isRtl || !patientData.residence.governorateNameEn
+                          ? `${patientData.residence.governorateNameAr} - ${patientData.residence.areaNameAr || patientData.residence.cityNameAr}`
+                          : `${patientData.residence.governorateNameEn} - ${patientData.residence.areaNameEn || patientData.residence.cityNameEn || patientData.residence.areaNameAr || patientData.residence.cityNameAr}`)
+                        : (isRtl ? 'منطقة السكن: غير مسجلة' : 'Residential area: not recorded')}
                     </span>
                   </span>
                   <Button
@@ -472,22 +474,22 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                     }}
                     className="h-7 text-xs font-bold text-primary hover:bg-primary/10 rounded-lg px-2 cursor-pointer"
                   >
-                    {patientData.residence?.governorateNameAr ? 'تعديل السكن' : 'استكمال منطقة السكن'}
+                    {patientData.residence?.governorateNameAr ? (isRtl ? 'تعديل السكن' : 'Edit Residence') : (isRtl ? 'استكمال منطقة السكن' : 'Add Residential Area')}
                   </Button>
                 </div>
               </div>
               <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-bold px-4 py-2 text-sm rounded-xl">
-                مريض نشط
+                {isRtl ? 'مريض نشط' : 'Active Patient'}
               </Badge>
             </div>
             <div className="flex items-center gap-6 pt-2">
               <div className="space-y-1">
-                <p className="text-xs font-bold text-muted-foreground">إجمالي الزيارات</p>
+                <p className="text-xs font-bold text-muted-foreground">{isRtl ? 'إجمالي الزيارات' : 'Total Visits'}</p>
                 <p className="text-xl font-black text-foreground">{appointments.length}</p>
               </div>
               <div className="space-y-1">
-                <p className="text-xs font-bold text-muted-foreground">آخر زيارة</p>
-                <p className="text-sm font-bold text-primary">{appointments[0]?.date || 'لا يوجد'}</p>
+                <p className="text-xs font-bold text-muted-foreground">{isRtl ? 'آخر زيارة' : 'Last Visit'}</p>
+                <p className="text-sm font-bold text-primary">{appointments[0]?.date || (isRtl ? 'لا يوجد' : 'None')}</p>
               </div>
             </div>
           </div>
@@ -498,12 +500,12 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
       <div className="space-y-4">
         <h3 className="font-black text-lg text-foreground flex items-center gap-2">
           <Clock className="w-5 h-5 text-primary" />
-          السجل التاريخي للزيارات
+          {isRtl ? 'السجل التاريخي للزيارات' : 'Visit History'}
         </h3>
         
         {appointments.length === 0 ? (
           <div className="p-8 text-center border-2 border-dashed border-border rounded-3xl yalla-card">
-            <p className="text-muted-foreground font-bold text-sm">لا يوجد سجل تاريخي لهذا المريض.</p>
+            <p className="text-muted-foreground font-bold text-sm">{isRtl ? 'لا يوجد سجل تاريخي لهذا المريض.' : 'No visit history for this patient.'}</p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -524,7 +526,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                       </div>
                       <div>
                         <h4 className="font-bold text-base text-foreground flex items-center gap-2">
-                          {appt.serviceName || 'كشف طبي'}
+                          {appt.serviceName ? tDynamic(appt.serviceName) : (isRtl ? 'كشف طبي' : 'Medical Visit')}
                           {appt.status === 'completed' && <CheckCircle className="w-4 h-4 text-emerald-500" />}
                         </h4>
                         <p className="text-sm text-muted-foreground font-mono mt-0.5">{appt.date}</p>
@@ -532,9 +534,9 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                     </div>
                     <div className="flex items-center gap-4 self-end sm:self-center">
                       {appt.paymentStatus === 'paid' ? (
-                        <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-bold">دفع: {appt.servicePrice} {t('currency_egp', 'ج.م')}</Badge>
+                        <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-bold">{isRtl ? 'دفع:' : 'Paid:'} {appt.servicePrice} {t('currency_egp', 'ج.م')}</Badge>
                       ) : (
-                        <Badge variant="outline" className="text-amber-600 dark:text-amber-400 border-amber-500/20 bg-amber-500/10 font-bold">مستحق: {appt.servicePrice} {t('currency_egp', 'ج.م')}</Badge>
+                        <Badge variant="outline" className="text-amber-600 dark:text-amber-400 border-amber-500/20 bg-amber-500/10 font-bold">{isRtl ? 'مستحق:' : 'Due:'} {appt.servicePrice} {t('currency_egp', 'ج.م')}</Badge>
                       )}
                       {isExpanded ? <ChevronUp className="w-5 h-5 text-muted-foreground" /> : <ChevronDown className="w-5 h-5 text-muted-foreground" />}
                     </div>
@@ -549,7 +551,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                         <div className="flex items-center justify-between">
                           <h5 className="font-bold text-sm text-foreground flex items-center gap-1.5">
                             <Activity className="w-4 h-4 text-rose-500" />
-                            العلامات الحيوية (Vital Signs)
+                            {isRtl ? 'العلامات الحيوية (Vital Signs)' : 'Vital Signs'}
                           </h5>
                           {!isReadOnly && editingVitalsFor !== appt.id && (
                             <Button
@@ -557,7 +559,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                               onClick={() => handleOpenEditVitals(appt)}
                               className="h-auto p-0 text-xs text-primary font-bold"
                             >
-                              {appt.vitalSigns ? 'تعديل القياسات' : 'تسجيل القياسات'}
+                              {appt.vitalSigns ? (isRtl ? 'تعديل القياسات' : 'Edit Measurements') : (isRtl ? 'تسجيل القياسات' : 'Record Measurements')}
                             </Button>
                           )}
                         </div>
@@ -566,7 +568,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                           <div className="bg-card p-4 rounded-xl border border-border space-y-3 shadow-2xs">
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                               <div className="space-y-1">
-                                <label className="text-[11px] font-bold text-muted-foreground">ضغط الدم الانقباضي (SYS)</label>
+                                <label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'ضغط الدم الانقباضي (SYS)' : 'Systolic BP (SYS)'}</label>
                                 <Input
                                   value={vitalsBpSys}
                                   onChange={e => setVitalsBpSys(e.target.value)}
@@ -575,7 +577,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                                 />
                               </div>
                               <div className="space-y-1">
-                                <label className="text-[11px] font-bold text-muted-foreground">ضغط الدم الانبساطي (DIA)</label>
+                                <label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'ضغط الدم الانبساطي (DIA)' : 'Diastolic BP (DIA)'}</label>
                                 <Input
                                   value={vitalsBpDia}
                                   onChange={e => setVitalsBpDia(e.target.value)}
@@ -584,7 +586,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                                 />
                               </div>
                               <div className="space-y-1">
-                                <label className="text-[11px] font-bold text-muted-foreground">النبض (HR bpm)</label>
+                                <label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'النبض (HR bpm)' : 'Pulse (HR bpm)'}</label>
                                 <Input
                                   value={vitalsPulse}
                                   onChange={e => setVitalsPulse(e.target.value)}
@@ -593,7 +595,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                                 />
                               </div>
                               <div className="space-y-1">
-                                <label className="text-[11px] font-bold text-muted-foreground">درجة الحرارة (°C)</label>
+                                <label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'درجة الحرارة (°C)' : 'Temperature (°C)'}</label>
                                 <Input
                                   value={vitalsTemp}
                                   onChange={e => setVitalsTemp(e.target.value)}
@@ -602,7 +604,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                                 />
                               </div>
                               <div className="space-y-1">
-                                <label className="text-[11px] font-bold text-muted-foreground">مستوى السكر (mg/dL)</label>
+                                <label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'مستوى السكر (mg/dL)' : 'Blood sugar (mg/dL)'}</label>
                                 <Input
                                   value={vitalsGlucose}
                                   onChange={e => setVitalsGlucose(e.target.value)}
@@ -611,7 +613,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                                 />
                               </div>
                               <div className="space-y-1">
-                                <label className="text-[11px] font-bold text-muted-foreground">الوزن (kg)</label>
+                                <label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'الوزن (kg)' : 'Weight (kg)'}</label>
                                 <Input
                                   value={vitalsWeight}
                                   onChange={e => setVitalsWeight(e.target.value)}
@@ -626,14 +628,14 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                                 disabled={isSavingVitals}
                                 className="yalla-gradient-btn text-white text-xs h-8 font-bold"
                               >
-                                {isSavingVitals ? 'جاري الحفظ...' : 'حفظ القياسات'}
+                                {isSavingVitals ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : (isRtl ? 'حفظ القياسات' : 'Save Measurements')}
                               </Button>
                               <Button
                                 variant="outline"
                                 onClick={() => setEditingVitalsFor(null)}
                                 className="text-xs h-8 font-bold border-border"
                               >
-                                إلغاء
+                                {isRtl ? 'إلغاء' : 'Cancel'}
                               </Button>
                             </div>
                           </div>
@@ -643,7 +645,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
                                 {(appt.vitalSigns.bloodPressureSystolic || appt.vitalSigns.bloodPressureDiastolic) && (
                                   <div className="p-2 rounded-lg bg-secondary/50 border border-border">
-                                    <span className="text-[10px] text-muted-foreground font-bold block">ضغط الدم</span>
+                                    <span className="text-[10px] text-muted-foreground font-bold block">{isRtl ? 'ضغط الدم' : 'Blood Pressure'}</span>
                                     <span className="text-xs font-black text-foreground">
                                       {appt.vitalSigns.bloodPressureSystolic || '--'}/{appt.vitalSigns.bloodPressureDiastolic || '--'}
                                     </span>
@@ -652,28 +654,28 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                                 )}
                                 {appt.vitalSigns.heartRate && (
                                   <div className="p-2 rounded-lg bg-rose-500/10 border border-rose-500/20">
-                                    <span className="text-[10px] text-rose-500 font-bold block">النبض</span>
+                                    <span className="text-[10px] text-rose-500 font-bold block">{isRtl ? 'النبض' : 'Pulse'}</span>
                                     <span className="text-xs font-black text-rose-700 dark:text-rose-400">{appt.vitalSigns.heartRate}</span>
                                     <span className="text-[9px] text-rose-400 block">bpm</span>
                                   </div>
                                 )}
                                 {appt.vitalSigns.temperature && (
                                   <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/20">
-                                    <span className="text-[10px] text-amber-500 font-bold block">الحرارة</span>
+                                    <span className="text-[10px] text-amber-500 font-bold block">{isRtl ? 'الحرارة' : 'Temperature'}</span>
                                     <span className="text-xs font-black text-amber-700 dark:text-amber-400">{appt.vitalSigns.temperature}</span>
                                     <span className="text-[9px] text-amber-400 block">°C</span>
                                   </div>
                                 )}
                                 {appt.vitalSigns.glucoseLevel && (
                                   <div className="p-2 rounded-lg bg-primary/10 border border-primary/20">
-                                    <span className="text-[10px] text-primary font-bold block">السكر</span>
+                                    <span className="text-[10px] text-primary font-bold block">{isRtl ? 'السكر' : 'Blood Sugar'}</span>
                                     <span className="text-xs font-black text-primary">{appt.vitalSigns.glucoseLevel}</span>
                                     <span className="text-[9px] text-primary/60 block">mg/dL</span>
                                   </div>
                                 )}
                                 {appt.vitalSigns.weightKg && (
                                   <div className="p-2 rounded-lg bg-teal-500/10 border border-teal-500/20">
-                                    <span className="text-[10px] text-teal-600 dark:text-teal-400 font-bold block">الوزن</span>
+                                    <span className="text-[10px] text-teal-600 dark:text-teal-400 font-bold block">{isRtl ? 'الوزن' : 'Weight'}</span>
                                     <span className="text-xs font-black text-teal-800 dark:text-teal-300">{appt.vitalSigns.weightKg}</span>
                                     <span className="text-[9px] text-teal-500 block">kg</span>
                                   </div>
@@ -681,7 +683,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                               </div>
                             ) : (
                               <p className="text-xs text-muted-foreground italic text-center py-2">
-                                لم يتم تسجيل علامات حيوية لهذه الزيارة بعد.
+                                {isRtl ? 'لم يتم تسجيل علامات حيوية لهذه الزيارة بعد.' : 'No vital signs recorded for this visit yet.'}
                               </p>
                             )}
                           </div>
@@ -693,11 +695,11 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                         <div className="flex items-center justify-between">
                           <h5 className="font-bold text-sm text-foreground flex items-center gap-1.5">
                             <Stethoscope className="w-4 h-4 text-primary" />
-                            التشخيص والملاحظات
+                            {isRtl ? 'التشخيص والملاحظات' : 'Diagnosis & Notes'}
                           </h5>
                           {!isReadOnly && canEditDiagnosis && editingDiagnosisFor !== appt.id && (
                             <Button variant="link" onClick={() => { setEditingDiagnosisFor(appt.id); setTempDiagnosis(appt.diagnosis || ''); }} className="h-auto p-0 text-xs text-primary font-bold">
-                              {appt.diagnosis ? 'تعديل التشخيص' : 'إضافة تشخيص'}
+                              {appt.diagnosis ? (isRtl ? 'تعديل التشخيص' : 'Edit Diagnosis') : (isRtl ? 'إضافة تشخيص' : 'Add Diagnosis')}
                             </Button>
                           )}
                         </div>
@@ -707,17 +709,17 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                             <Input 
                               value={tempDiagnosis}
                               onChange={e => setTempDiagnosis(e.target.value)}
-                              placeholder="اكتب التشخيص هنا..."
+                              placeholder={(isRtl ? 'اكتب التشخيص هنا...' : 'Write the diagnosis here...')}
                               className="bg-background border-border text-foreground"
                             />
                             <div className="flex gap-2">
-                              <Button onClick={() => handleSaveDiagnosis(appt.id)} className="yalla-gradient-btn text-white text-xs h-8">حفظ</Button>
-                              <Button variant="outline" onClick={() => setEditingDiagnosisFor(null)} className="text-xs h-8 border-border">إلغاء</Button>
+                              <Button onClick={() => handleSaveDiagnosis(appt.id)} className="yalla-gradient-btn text-white text-xs h-8">{isRtl ? 'حفظ' : 'Save'}</Button>
+                              <Button variant="outline" onClick={() => setEditingDiagnosisFor(null)} className="text-xs h-8 border-border">{isRtl ? 'إلغاء' : 'Cancel'}</Button>
                             </div>
                           </div>
                         ) : (
                           <div className="bg-card p-4 rounded-xl border border-border text-sm text-foreground min-h-[60px]">
-                            {appt.diagnosis ? appt.diagnosis : <span className="text-muted-foreground italic">لا يوجد تشخيص مسجل لهذه الزيارة.</span>}
+                            {appt.diagnosis ? appt.diagnosis : <span className="text-muted-foreground italic">{isRtl ? 'لا يوجد تشخيص مسجل لهذه الزيارة.' : 'No diagnosis recorded for this visit.'}</span>}
                           </div>
                         )}
                       </div>
@@ -727,12 +729,12 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                         <div className="flex items-center justify-between">
                           <h5 className="font-bold text-sm text-foreground flex items-center gap-1.5">
                             <Pill className="w-4 h-4 text-primary" />
-                            الروشتة الدوائية
+                            {isRtl ? 'الروشتة الدوائية' : 'Prescription'}
                           </h5>
                           <div className="flex items-center gap-2">
                             <Link href={`/clinic/${slug}/admin/prescriptions?appointmentId=${appt.id}&phone=${phone}&patientName=${patientData?.name}&age=${patientData?.age || patientData?.dob}`}>
                               <Button variant="outline" size="sm" className="h-8 text-xs font-bold border-border text-primary hover:bg-primary/10">
-                                {appt.drugs ? 'تعديل الروشتة' : 'كتابة روشتة جديدة'}
+                                {appt.drugs ? (isRtl ? 'تعديل الروشتة' : 'Edit Prescription') : (isRtl ? 'كتابة روشتة جديدة' : 'Write New Prescription')}
                               </Button>
                             </Link>
                           </div>
@@ -742,21 +744,21 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                           <Dialog>
                             <DialogTrigger>
                               <Button variant="outline" className="w-full h-12 bg-primary/10 border-primary/20 text-primary hover:bg-primary/20 font-bold">
-                                <FileText className="w-4 h-4 ml-2" />
-                                عرض الروشتة وإرسالها
+                                <FileText className="w-4 h-4 me-2" />
+                                {isRtl ? 'عرض الروشتة وإرسالها' : 'View & Send Prescription'}
                               </Button>
                             </DialogTrigger>
                             <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto bg-card border border-border print:max-w-none print:w-full print:h-auto print:max-h-none print:overflow-visible print:border-none print:shadow-none print:bg-transparent print:p-0 print:m-0" dir={dir}>
                               <DialogHeader className="print:hidden">
-                                <DialogTitle className="text-foreground">الروشتة الطبية - {appt.date}</DialogTitle>
+                                <DialogTitle className="text-foreground">{isRtl ? 'الروشتة الطبية' : 'Prescription'} - {appt.date}</DialogTitle>
                               </DialogHeader>
                               <div className="flex flex-wrap items-center gap-2 mb-4 print:hidden">
                                 <Button
                                   onClick={() => handlePrintRx(appt)}
                                   className="h-9 px-3.5 text-xs font-bold yalla-gradient-btn text-white rounded-xl shadow-xs"
                                 >
-                                  <Printer className="w-4 h-4 ml-1.5" />
-                                  طباعة الروشتة A4
+                                  <Printer className="w-4 h-4 me-1.5" />
+                                  {isRtl ? 'طباعة الروشتة A4' : 'Print A4 Prescription'}
                                 </Button>
                                 <Button
                                   onClick={() => handleDownloadRxPdf(appt)}
@@ -764,8 +766,8 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                                   variant="outline"
                                   className="h-9 px-3.5 text-xs font-bold border-border text-foreground hover:bg-secondary rounded-xl"
                                 >
-                                  <Download className="w-4 h-4 ml-1.5" />
-                                  {downloadingApptId === appt.id ? 'جاري التحميل...' : 'تحميل الروشتة PDF'}
+                                  <Download className="w-4 h-4 me-1.5" />
+                                  {downloadingApptId === appt.id ? (isRtl ? 'جاري التحميل...' : 'Downloading...') : (isRtl ? 'تحميل الروشتة PDF' : 'Download Prescription PDF')}
                                 </Button>
                                 {waPolicy.sectionVisible && rxWaPolicy.visible && rxWaPolicy.enabled && (
                                   rxWaPolicy.autoSend ? (
@@ -775,7 +777,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                                       onSend={(target) => sendWhatsAppRx(appt, target)}
                                       phone={phone}
                                       loading={sharingApptId === appt.id}
-                                      label={sharingApptId === appt.id ? 'جاري الفتح...' : 'إرسال واتساب للمريض'}
+                                      label={sharingApptId === appt.id ? (isRtl ? 'جاري الفتح...' : 'Opening...') : (isRtl ? 'إرسال واتساب للمريض' : 'Send to Patient via WhatsApp')}
                                       size="sm"
                                       showPhoneBadge={false}
                                     />
@@ -783,7 +785,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                                 )}
                                 <Link href={`/clinic/${slug}/admin/prescriptions?appointmentId=${appt.id}&phone=${phone}&patientName=${patientData.name}&age=${patientData.age || patientData.dob}`}>
                                   <Button variant="outline" className="h-9 px-3.5 text-xs font-bold rounded-xl border-border">
-                                    تعديل الروشتة
+                                    {isRtl ? 'تعديل الروشتة' : 'Edit Prescription'}
                                   </Button>
                                 </Link>
                               </div>
@@ -810,7 +812,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                           </Dialog>
                         ) : (
                           <div className="bg-card p-4 rounded-xl border border-border text-sm text-muted-foreground italic">
-                            لم يتم صرف روشتة لهذه الزيارة.
+                            {isRtl ? 'لم يتم صرف روشتة لهذه الزيارة.' : 'No prescription issued for this visit.'}
                           </div>
                         )}
                       </div>
@@ -820,11 +822,11 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                         <div className="flex items-center justify-between flex-wrap gap-2">
                           <h5 className="font-bold text-sm text-foreground flex items-center gap-1.5">
                             <Receipt className="w-4 h-4 text-emerald-600" />
-                            <span>الفاتورة والإيصال المالي</span>
+                            <span>{isRtl ? 'الفاتورة والإيصال المالي' : 'Invoice & Receipt'}</span>
                           </h5>
                           <div className="flex items-center gap-2">
                             <span className="font-mono font-bold text-xs text-foreground">
-                              {resolveAppointmentFinancials(appt).netPrice} ج.م
+                              {resolveAppointmentFinancials(appt).netPrice} {isRtl ? 'ج.م' : 'EGP'}
                             </span>
                             <Badge
                               variant="outline"
@@ -837,12 +839,12 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                               }`}
                             >
                               {resolveAppointmentFinancials(appt).effectivePaymentStatus === 'paid'
-                                ? 'تم السداد بالكامل'
+                                ? (isRtl ? 'تم السداد بالكامل' : 'Paid in full')
                                 : resolveAppointmentFinancials(appt).effectivePaymentStatus === 'partial'
-                                ? `مدفوع جزئياً (${resolveAppointmentFinancials(appt).paidAmt})`
+                                ? (isRtl ? `مدفوع جزئياً (${resolveAppointmentFinancials(appt).paidAmt})` : `Partially paid (${resolveAppointmentFinancials(appt).paidAmt})`)
                                 : resolveAppointmentFinancials(appt).effectivePaymentStatus === 'refunded'
-                                ? 'مسترد'
-                                : 'غير مدفوعة / سداد نقدي'}
+                                ? (isRtl ? 'مسترد' : 'Refunded')
+                                : (isRtl ? 'غير مدفوعة / سداد نقدي' : 'Unpaid / cash payment')}
                             </Badge>
                           </div>
                         </div>
@@ -856,7 +858,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                                 className="w-full h-12 bg-emerald-500/10 border-emerald-500/20 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 font-bold flex items-center justify-center gap-2 cursor-pointer transition-all hover:shadow-xs"
                               >
                                 <Receipt className="w-4 h-4" />
-                                <span>عرض الفاتورة والإيصال المالي</span>
+                                <span>{isRtl ? 'عرض الفاتورة والإيصال المالي' : 'View Invoice & Receipt'}</span>
                               </Button>
                             </DialogTrigger>
                             <DialogContent
@@ -866,7 +868,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                               <DialogHeader className="print:hidden pb-3 border-b border-border">
                                 <DialogTitle className="text-foreground text-sm font-black flex items-center gap-2">
                                   <Receipt className="w-4 h-4 text-emerald-600" />
-                                  <span>فاتورة الكشف الطبي الرسمية - {appt.date}</span>
+                                  <span>{isRtl ? 'فاتورة الكشف الطبي الرسمية' : 'Official Visit Invoice'} - {appt.date}</span>
                                 </DialogTitle>
                               </DialogHeader>
 
@@ -903,10 +905,10 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                               target="_blank"
                               rel="noopener noreferrer"
                               className="inline-flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground hover:text-primary transition-colors cursor-pointer py-1"
-                              title="فتح الفاتورة الإلكترونية في صفحة مستقلة"
+                              title={(isRtl ? 'فتح الفاتورة الإلكترونية في صفحة مستقلة' : 'Open e-invoice in a separate page')}
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
-                              <span>رابط الفاتورة العامة المستقلة</span>
+                              <span>{isRtl ? 'رابط الفاتورة العامة المستقلة' : 'Public invoice link'}</span>
                             </a>
                           </div>
                         </div>
@@ -934,7 +936,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
           <DialogHeader>
             <DialogTitle className="text-base font-black flex items-center gap-2">
               <MapPin className="w-5 h-5 text-primary" />
-              <span>استكمال وتعديل منطقة السكن للمريض</span>
+              <span>{isRtl ? 'استكمال وتعديل منطقة السكن للمريض' : 'Complete / edit patient\'s residential area'}</span>
             </DialogTitle>
           </DialogHeader>
 
@@ -959,7 +961,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                 onClick={() => setIsEditResidenceOpen(false)}
                 className="rounded-xl"
               >
-                إلغاء
+                {isRtl ? 'إلغاء' : 'Cancel'}
               </Button>
               <Button
                 type="button"
@@ -967,7 +969,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                 disabled={isSavingResidence}
                 className="yalla-gradient-btn text-white rounded-xl"
               >
-                {isSavingResidence ? 'جاري الحفظ...' : 'حفظ منطقة السكن'}
+                {isSavingResidence ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : (isRtl ? 'حفظ منطقة السكن' : 'Save Residential Area')}
               </Button>
             </div>
           </div>

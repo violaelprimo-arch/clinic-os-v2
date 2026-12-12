@@ -67,7 +67,7 @@ export function PeakTimesHeatmapCard({
             <span className="text-[10px] font-bold px-2.5 py-1 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/25 flex items-center gap-1">
               <Flame className="w-3.5 h-3.5" />
               <span>
-                {language === 'en' ? 'Peak Hour:' : 'أعلى ذروة:'} {peakCell.dayLabelAr} ({peakCell.hourLabelAr}) — {peakCell.count} كشف
+                {language === 'en' ? 'Peak Hour:' : 'أعلى ذروة:'} {isRtl ? peakCell.dayLabelAr : peakCell.dayLabelEn} ({isRtl ? peakCell.hourLabelAr : peakCell.hourLabelEn || peakCell.hourLabelAr}) — {peakCell.count} {isRtl ? 'كشف' : 'visits'}
               </span>
             </span>
           )}
@@ -110,7 +110,7 @@ export function PeakTimesHeatmapCard({
               const h12 = h === 0 ? 12 : h > 12 ? h - 12 : h
               return (
                 <div key={h} className="col-span-1 truncate font-mono">
-                  {h12}{isPm ? 'م' : 'ص'}
+                  {h12}{isPm ? (isRtl ? 'م' : 'p') : (isRtl ? 'ص' : 'a')}
                 </div>
               )
             })}
@@ -151,7 +151,7 @@ export function PeakTimesHeatmapCard({
                     className={`col-span-1 h-9 rounded-xl flex items-center justify-center text-xs font-mono transition-all cursor-pointer ${bgStyle} ${
                       isSelected ? 'ring-2 ring-foreground scale-105 z-10' : 'hover:scale-105'
                     }`}
-                    title={`${d.ar} ${h}:00 — ${count} كشف`}
+                    title={isRtl ? `${d.ar} ${h}:00 — ${count} كشف` : `${d.en} ${h}:00 — ${count} visits`}
                   >
                     {count > 0 ? count : '·'}
                   </button>
@@ -168,7 +168,7 @@ export function PeakTimesHeatmapCard({
           <div className="inline-flex items-center gap-2 p-2 rounded-xl bg-muted/60 text-foreground font-bold">
             <Clock className="w-3.5 h-3.5 text-primary" />
             <span>
-              {activeCell.dayLabelAr} {activeCell.hourLabelAr}: <strong>{activeCell.count} كشف مسجل</strong>
+              {isRtl ? activeCell.dayLabelAr : activeCell.dayLabelEn} {isRtl ? activeCell.hourLabelAr : activeCell.hourLabelEn || activeCell.hourLabelAr}: <strong>{activeCell.count} {isRtl ? 'كشف مسجل' : 'recorded visits'}</strong>
             </span>
           </div>
         ) : (
@@ -180,10 +180,10 @@ export function PeakTimesHeatmapCard({
         {/* Legend */}
         <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
           <span>{language === 'en' ? 'Density:' : 'التدرج:'}</span>
-          <span className="px-2 py-0.5 rounded-md bg-secondary text-[10px] font-bold">هادئ</span>
-          <span className="px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-700 text-[10px] font-bold">معتدل</span>
-          <span className="px-2 py-0.5 rounded-md bg-primary text-white text-[10px] font-bold">مزدحم</span>
-          <span className="px-2 py-0.5 rounded-md bg-amber-500 text-white text-[10px] font-black">ذروة قصوى 🔥</span>
+          <span className="px-2 py-0.5 rounded-md bg-secondary text-[10px] font-bold">{isRtl ? 'هادئ' : 'Quiet'}</span>
+          <span className="px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-700 text-[10px] font-bold">{isRtl ? 'معتدل' : 'Moderate'}</span>
+          <span className="px-2 py-0.5 rounded-md bg-primary text-white text-[10px] font-bold">{isRtl ? 'مزدحم' : 'Busy'}</span>
+          <span className="px-2 py-0.5 rounded-md bg-amber-500 text-white text-[10px] font-black">{isRtl ? 'ذروة قصوى 🔥' : 'Peak 🔥'}</span>
         </div>
       </div>
     </div>
