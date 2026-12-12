@@ -237,11 +237,14 @@ export default function AdminLayout({
   const localizedDate = useMemo(() => {
     try {
       const locale = language === 'ar' ? 'ar-EG' : 'en-US'
+      // Same clock as the reception desk (Africa/Cairo), so the header date
+      // never differs from the queue date on devices set to another time zone.
       return new Intl.DateTimeFormat(locale, {
         weekday: 'short',
         day: 'numeric',
         month: 'short',
-        year: 'numeric'
+        year: 'numeric',
+        timeZone: 'Africa/Cairo'
       }).format(new Date())
     } catch (e) {
       return new Date().toLocaleDateString()

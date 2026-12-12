@@ -95,7 +95,7 @@ export default function ClinicPage({ params }: { params: Promise<{ slug: string 
             clinicName: isRtl ? 'العيادة التخصصية' : 'Specialized Clinic',
             doctorName: isRtl ? 'الطبيب' : 'Physician',
             specialty: isRtl ? 'استشاري الطب المتخصص وعلاج الحالات المتقدمة' : 'Consultant Physician & Specialist',
-            heroImage: 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=1000&auto=format&fit=crop',
+            heroImage: '/brand/yalla-clinic/doctor-placeholder.svg',
             clinicPhone: '01012345678',
             clinicAddress: isRtl ? 'شارع التسعين الشمالي، التجمع الخامس، القاهرة' : '90th North St, 5th Settlement, New Cairo',
             primaryColor: '#087CF4',

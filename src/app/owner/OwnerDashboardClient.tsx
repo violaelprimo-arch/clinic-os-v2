@@ -403,7 +403,7 @@ function OwnerDashboard() {
   const [bookingAvailability, setBookingAvailability] = useState<'all_days' | 'today_only'>('all_days')
 
   // Landing page customization
-  const [heroImage, setHeroImage] = useState('https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=2000&auto=format&fit=crop')
+  const [heroImage, setHeroImage] = useState('')
   const [heroTitle, setHeroTitle] = useState('صحتك تستحق العناية الفائقة')
   const [heroSubtitle, setHeroSubtitle] = useState('نقدم لك ولعائلتك رعاية صحية متكاملة تعتمد على أحدث التقنيات وأفضل الكوادر الطبية المتخصصة لضمان سلامتك وتوفير راحتك.')
 
@@ -431,7 +431,7 @@ function OwnerDashboard() {
       specialty: specialty || 'استشاري الطب التخصصي',
       certificationTitle: certificationTitle || '',
       heroSubtitle: heroSubtitle || '',
-      heroImage: heroImage || 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=1000&auto=format&fit=crop',
+      heroImage: heroImage || '',
       logoUrl: logoUrl || '',
       primaryColor: primaryColor || '#087CF4',
       secondaryColor: secondaryColor || '#02CFF3',
@@ -1639,7 +1639,7 @@ function OwnerDashboard() {
       setSpecialty('')
       setCertificationTitle('')
       setClinicAddress('')
-      setHeroImage('https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=2000&auto=format&fit=crop')
+      setHeroImage('')
       setHeroTitle('صحتك تستحق العناية الفائقة')
       setHeroSubtitle('نقدم لك ولعائلتك رعاية صحية متكاملة تعتمد على أحدث التقنيات وأفضل الكوادر الطبية المتخصصة لضمان سلامتك وتوفير راحتك.')
       setBadge1Title('أطباء معتمدون')
@@ -1705,7 +1705,7 @@ function OwnerDashboard() {
     setCertificationTitle(c.certificationTitle || '')
     setClinicAddress(c.clinicAddress || c.address || '')
     setBookingAvailability(c.bookingAvailability || (c.allowFutureBookings === false ? 'today_only' : 'all_days'))
-    setHeroImage(c.heroImage || 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=2000&auto=format&fit=crop')
+    setHeroImage(c.heroImage || '')
     setHeroTitle(c.heroTitle || 'صحتك تستحق العناية الفائقة')
     setHeroSubtitle(c.heroSubtitle || 'نقدم لك ولعائلتك رعاية صحية متكاملة تعتمد على أحدث التقنيات وأفضل الكوادر الطبية المتخصصة لضمان سلامتك وتوفير راحتك.')
     setBadge1Title(c.badge1Title || 'أطباء معتمدون')

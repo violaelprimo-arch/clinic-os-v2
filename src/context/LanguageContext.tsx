@@ -1210,7 +1210,7 @@ const translations: Record<Language, Record<string, string>> = {
 
     // Prescriptions Engine
     'prescriptions_engine': 'Digital Prescriptions Engine',
-    'issue_rx_title': 'Medical Prescription (A4 Premium)',
+    'issue_rx_title': 'Prescription (A4)',
     'issue_rx_desc': 'Fill clinical diagnosis and medications with live preview and authentic PDF export',
     'send_whatsapp_img': 'Send Image via WhatsApp',
     'send_whatsapp_pdf': 'Send PDF via WhatsApp',

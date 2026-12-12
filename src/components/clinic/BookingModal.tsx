@@ -102,7 +102,7 @@ export function BookingModal({
   const fallbackMainImage =
     clinic?.branchImage ||
     clinic?.clinicPhoto ||
-    'https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?q=80&w=600&auto=format&fit=crop'
+    '/brand/yalla-clinic/clinic-placeholder.svg'
 
   // Only enabled, non-archived branches may be offered for NEW patient bookings.
   // Admin screens still show closed branches for maintenance.

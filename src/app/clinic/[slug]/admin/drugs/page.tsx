@@ -612,11 +612,11 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
                           className="text-start font-bold text-xs text-foreground hover:text-primary transition-colors cursor-pointer flex flex-col items-start gap-0.5"
                         >
                           <span className="font-extrabold text-sm text-foreground hover:text-primary">
-                            {drug.nameAr || drug.commercial_name_ar || drug.name}
+                            {isRtl ? (drug.nameAr || drug.commercial_name_ar || drug.name) : (drug.commercial_name_en || drug.name)}
                           </span>
                           {(drug.nameAr || drug.commercial_name_ar) && (
                             <span className="text-[11px] text-muted-foreground font-mono">
-                              {drug.commercial_name_en || drug.name}
+                              {isRtl ? (drug.commercial_name_en || drug.name) : (drug.nameAr || drug.commercial_name_ar)}
                             </span>
                           )}
                         </button>
@@ -635,7 +635,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
                       {/* Form */}
                       <td className="py-3.5 px-4">
                         <span className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md bg-primary/10 text-primary">
-                          {tDynamic(drug.form)}
+                          {drugFormLabel(drug.form, isRtl) || tDynamic(drug.form)}
                         </span>
                       </td>
 
@@ -768,11 +768,11 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
                 <div className="flex items-start justify-between gap-2">
                   <div className="flex-1">
                     <h3 className="font-extrabold text-sm text-foreground leading-snug">
-                      {drug.nameAr || drug.commercial_name_ar || drug.name}
+                      {isRtl ? (drug.nameAr || drug.commercial_name_ar || drug.name) : (drug.commercial_name_en || drug.name)}
                     </h3>
                     {(drug.nameAr || drug.commercial_name_ar) && (
                       <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
-                        {drug.commercial_name_en || drug.name}
+                        {isRtl ? (drug.commercial_name_en || drug.name) : (drug.nameAr || drug.commercial_name_ar)}
                       </p>
                     )}
                     <p className="text-[11px] text-primary/80 font-mono mt-0.5">

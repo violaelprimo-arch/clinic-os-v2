@@ -1290,7 +1290,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
         </div>
 
         {/* BENTO CARD 2: Next in Queue (التالي في الدور) */}
-        <div className="ios-glass-card p-5 sm:p-6 space-y-4 relative overflow-hidden border border-border/80 rounded-3xl flex flex-col justify-between">
+        <div className="ios-glass-card p-5 sm:p-6 space-y-4 relative overflow-hidden border border-border/80 rounded-3xl flex flex-col">
           <div className="flex items-center justify-between pb-3 border-b border-border/80">
             <div className="flex items-center gap-2">
               <Clock className="w-4 h-4 text-amber-500" />
@@ -1388,7 +1388,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
             const otherOffset = -(completedDash + waitingDash + inProgressDash)
 
             return (
-              <div className="flex items-center justify-between gap-4">
+              <div className="flex flex-1 items-center justify-between gap-4">
                 <div className="relative w-28 h-28 shrink-0 flex items-center justify-center">
                   <svg viewBox="0 0 100 100" className="w-full h-full -rotate-90 transform">
                     <circle cx="50" cy="50" r="38" className="stroke-secondary" strokeWidth="11" fill="none" />

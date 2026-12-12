@@ -122,10 +122,13 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
         .filter((b: any) => b.isArchived !== true && b.isOpen !== false)
 
   // Doctor portrait strictly from doctor/hero photo
-  const rawDoctorImage = clinic?.heroImage || clinic?.doctorPhoto || ''
+  // Older clinics were saved with a stock Unsplash photo as the default; treat
+  // it as "no photo" so the page never depends on (or breaks with) Unsplash.
+  const isStockDefault = (url: unknown) => typeof url === 'string' && url.includes('images.unsplash.com/photo-1622253692010')
+  const rawDoctorImage = [clinic?.heroImage, clinic?.doctorPhoto].find((u) => u && !isStockDefault(u)) || ''
   const heroDoctorImage = rawDoctorImage
     ? safeImageUrl(rawDoctorImage)
-    : 'https://images.unsplash.com/photo-1622253692010-333f2da6031d?q=80&w=1000&auto=format&fit=crop'
+    : '/brand/yalla-clinic/doctor-placeholder.svg'
 
   const formattedDoctorName = displayDoctorName(clinic?.doctorName, clinic?.doctorTitle)
 
@@ -224,8 +227,10 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
             </nav>
           )}
 
-          <Link href={clinicWebsiteUrl} className="flex items-center shrink-0" dir="ltr">
-            <ClinicLogo size="md" variant="auto" />
+          <Link href={clinicWebsiteUrl} className="flex items-center shrink-0" dir="ltr" aria-label="Yalla Clinic">
+            {/* The full wordmark does not fit next to the actions on small phones. */}
+            <span className="sm:hidden"><ClinicLogo size="md" variant="auto" iconOnly /></span>
+            <span className="hidden sm:block"><ClinicLogo size="md" variant="auto" /></span>
           </Link>
         </div>
       </header>

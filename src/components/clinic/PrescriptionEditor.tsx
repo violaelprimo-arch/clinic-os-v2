@@ -1599,10 +1599,10 @@ export function PrescriptionEditor({
     >
       
       {/* 1. Header Toolbar */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 yalla-card p-4 sm:p-5 border border-border shadow-xs">
-        <div className="space-y-1">
+      <div className="flex flex-col sm:flex-row sm:flex-wrap justify-between items-start sm:items-center gap-4 yalla-card p-4 sm:p-5 border border-border shadow-xs">
+        <div className="space-y-1 shrink-0">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className={`${embeddedInWorkspace ? 'text-lg sm:text-xl' : 'text-2xl'} font-black text-foreground flex items-center gap-2`}>
+            <h1 className={`${embeddedInWorkspace ? 'text-lg sm:text-xl' : 'text-2xl'} font-black text-foreground flex items-center gap-2 whitespace-nowrap`}>
               <FileSignature className="w-5 h-5 sm:w-6 sm:h-6 text-primary" />
               {t('issue_rx_title', 'إصدار روشتة طبية (A4 Premium)')}
             </h1>
