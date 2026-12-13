@@ -4,16 +4,16 @@
  * Staff main navigation: desktop sidebar (expanded / compact) and the
  * mobile + tablet drawer share one look and one item list.
  *
- * Compact mode is stored in localStorage `yc_sidebar` and applied before
- * first paint by the inline script in src/app/layout.tsx
- * (html[data-yc-sidebar="compact"]). Styles: src/styles/shell.css.
+ * Mode (expanded | compact | hidden) is stored in localStorage `yc_sidebar`
+ * and applied before first paint by the inline script in src/app/layout.tsx
+ * (html[data-yc-sidebar="compact" | "hidden"]). Styles: src/styles/shell.css.
  */
 
 import * as React from 'react'
 import Link from 'next/link'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { Tooltip } from '@base-ui/react/tooltip'
-import { ExternalLink, LogOut, Search, Sparkles, User, X, PanelRightClose } from 'lucide-react'
+import { ChevronsLeft, ChevronsRight, ExternalLink, LogOut, Search, Sparkles, User, X, PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
@@ -24,11 +24,14 @@ export const SIDEBAR_STORAGE_KEY = 'yc_sidebar'
 /** Old key from the hide/show toggle; migrated by the head script. */
 export const LEGACY_SIDEBAR_KEY = 'clinic_admin_sidebar_open'
 
-export type SidebarMode = 'expanded' | 'compact'
+export type SidebarMode = 'expanded' | 'compact' | 'hidden'
+/** Last visible mode, restored when the hidden sidebar is shown again. */
+const SIDEBAR_LAST_VISIBLE_KEY = 'yc_sidebar_last'
 
 function readMode(): SidebarMode {
   if (typeof document === 'undefined') return 'expanded'
-  return document.documentElement.dataset.ycSidebar === 'compact' ? 'compact' : 'expanded'
+  const v = document.documentElement.dataset.ycSidebar
+  return v === 'compact' || v === 'hidden' ? v : 'expanded'
 }
 
 const modeListeners = new Set<() => void>()
@@ -42,16 +45,27 @@ export function useSidebarMode() {
   const mode = React.useSyncExternalStore<SidebarMode>(subscribeMode, readMode, () => 'expanded')
   const setMode = React.useCallback((next: SidebarMode) => {
     const root = document.documentElement
-    if (next === 'compact') root.dataset.ycSidebar = 'compact'
-    else delete root.dataset.ycSidebar
+    if (next === 'expanded') delete root.dataset.ycSidebar
+    else root.dataset.ycSidebar = next
     try {
       localStorage.setItem(SIDEBAR_STORAGE_KEY, next)
+      if (next !== 'hidden') localStorage.setItem(SIDEBAR_LAST_VISIBLE_KEY, next)
       localStorage.removeItem(LEGACY_SIDEBAR_KEY)
     } catch {}
     modeListeners.forEach((l) => l())
   }, [])
+  /** Expanded <-> compact (used inside the sidebar). */
   const toggle = React.useCallback(() => setMode(readMode() === 'compact' ? 'expanded' : 'compact'), [setMode])
-  return { mode, setMode, toggle }
+  /** Hidden <-> last visible mode (top bar show/hide button). */
+  const toggleHidden = React.useCallback(() => {
+    if (readMode() !== 'hidden') return setMode('hidden')
+    let last: SidebarMode = 'expanded'
+    try {
+      if (localStorage.getItem(SIDEBAR_LAST_VISIBLE_KEY) === 'compact') last = 'compact'
+    } catch {}
+    setMode(last)
+  }, [setMode])
+  return { mode, setMode, toggle, toggleHidden }
 }
 
 export interface SidebarNavItem {
@@ -233,8 +247,22 @@ function ProfileCard(props: SidebarProps & { compactAware: boolean }) {
 
 /** Desktop sidebar (lg and up). */
 export function ClinicSidebar(props: SidebarProps) {
-  const { mode } = useSidebarMode()
+  const { mode, toggle, toggleHidden } = useSidebarMode()
   const compact = mode === 'compact'
+
+  // Ctrl/Cmd + B shows or hides the sidebar (desktop).
+  React.useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'b') {
+        const t = e.target as HTMLElement | null
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+        e.preventDefault()
+        toggleHidden()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [toggleHidden])
   const tipSide: 'left' | 'right' = props.isRtl ? 'left' : 'right'
   const en = props.language !== 'ar'
 
@@ -269,6 +297,18 @@ export function ClinicSidebar(props: SidebarProps) {
         </nav>
 
         <div className="shrink-0 space-y-1.5 border-t border-white/10 px-3 py-3">
+          <NavTip enabled={compact} label={compact ? (en ? 'Expand menu' : 'توسيع القائمة') : (en ? 'Shrink to icons' : 'تصغير القائمة')} side={tipSide}>
+            <button
+              type="button"
+              onClick={toggle}
+              aria-pressed={compact}
+              className="yc-sb-item motion-press w-full text-white/70 hover:text-white"
+              aria-label={compact ? (en ? 'Expand menu' : 'توسيع القائمة') : (en ? 'Shrink to icons' : 'تصغير القائمة')}
+            >
+              {(compact ? !props.isRtl : props.isRtl) ? <ChevronsRight /> : <ChevronsLeft />}
+              <span className="yc-sb-label flex-1 text-start text-xs font-bold">{en ? 'Shrink to icons' : 'تصغير القائمة'}</span>
+            </button>
+          </NavTip>
           <NavTip enabled={compact} label={en ? 'Quick search (Ctrl K)' : 'بحث سريع (Ctrl K)'} side={tipSide}>
             <button type="button" onClick={props.onOpenPalette} className="yc-sb-item motion-press w-full border border-[#02CFF3]/20 bg-[#02CFF3]/[0.06]" aria-label={en ? 'Quick search' : 'بحث سريع'}>
               <Search />
@@ -312,24 +352,27 @@ export function ClinicSidebar(props: SidebarProps) {
   )
 }
 
-/** Desktop toggle between full and compact sidebar. */
+/** Top-bar button that shows or hides the desktop sidebar (Ctrl/Cmd + B). */
 export function SidebarModeToggle({ isRtl, language, className = '' }: { isRtl: boolean; language: string; className?: string }) {
-  const { mode, toggle } = useSidebarMode()
+  const { mode, toggleHidden } = useSidebarMode()
   const en = language !== 'ar'
-  const label =
-    mode === 'compact'
-      ? en ? 'Expand sidebar' : 'توسيع القائمة'
-      : en ? 'Collapse sidebar' : 'تصغير القائمة'
+  const hidden = mode === 'hidden'
+  const label = hidden ? (en ? 'Show menu' : 'إظهار القائمة') : en ? 'Hide menu' : 'إخفاء القائمة'
+  const Icon = hidden ? PanelRightOpen : PanelRightClose
   return (
     <button
       type="button"
-      onClick={toggle}
-      title={label}
+      onClick={toggleHidden}
+      title={`${label} (Ctrl B)`}
       aria-label={label}
-      aria-pressed={mode === 'compact'}
-      className={`yc-sb-toggle motion-press hidden h-10 w-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-primary transition-colors hover:bg-secondary lg:inline-flex ${className}`}
+      aria-pressed={hidden}
+      aria-keyshortcuts="Control+B"
+      className={`yc-sb-toggle motion-press hidden h-10 shrink-0 cursor-pointer items-center justify-center gap-2 rounded-xl border px-3 text-xs font-black transition-colors lg:inline-flex ${
+        hidden ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15' : 'border-border text-foreground/80 hover:bg-secondary'
+      } ${className}`}
     >
-      <PanelRightClose className={`h-[1.15rem] w-[1.15rem] ${isRtl ? '' : 'rotate-180'}`} />
+      <Icon className={`h-[1.15rem] w-[1.15rem] text-primary ${isRtl ? '' : 'rotate-180'}`} />
+      <span className="hidden xl:inline">{label}</span>
     </button>
   )
 }
