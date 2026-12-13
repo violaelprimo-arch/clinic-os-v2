@@ -2,9 +2,6 @@ node_modules/
 .venv/
 out/*
 !out/final/
-out/final/*
-!out/final/yalla-clinic-ad-15s-1080p.mp4
-!out/final/*.sheet.jpg
 projects/hf-test/
 *.pyc
 __pycache__/
