@@ -8,13 +8,14 @@ import {
   LogOut, Receipt, Pill, Bell, Search, ExternalLink, Menu,
   X, CheckCircle, ChevronLeft, User, Building2, Sparkles, Clock, Crown, Tv, BarChart3, UserPlus,
   Package, FlaskConical, Stethoscope,
-  Plus, PanelLeftClose, PanelLeftOpen,
+  Plus,
 } from 'lucide-react'
 import { db, auth } from '@/lib/firebase'
 import { CommandPalette } from '@/components/clinic/CommandPalette'
 import { collection, query, where, onSnapshot, doc } from 'firebase/firestore'
 import { signOut, signInWithCustomToken } from 'firebase/auth'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
+import { ClinicSidebar, ClinicNavDrawer, SidebarModeToggle } from '@/components/clinic/ClinicSidebar'
 import { ClinicAdminBootShell } from '@/components/clinic/ClinicAdminBootShell'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { BranchSelector } from '@/components/clinic/BranchSelector'
@@ -62,7 +63,6 @@ export default function AdminLayout({
   const { policy: waPolicy } = useClinicWhatsAppPolicy(slug, clinic)
   const [loading, setLoading] = useState(true)
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
-  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true)
   const [selectedBranchId, setSelectedBranchId] = useState<string>('all')
   const [showUpgradeModal, setShowUpgradeModal] = useState(false)
   const [packages, setPackages] = useState<any[]>([])
@@ -76,8 +76,6 @@ export default function AdminLayout({
   useEffect(() => {
     const saved = localStorage.getItem('clinic_selected_branch') || 'all'
     setSelectedBranchId(saved)
-    const savedSidebar = localStorage.getItem('clinic_admin_sidebar_open')
-    if (savedSidebar === 'false') setDesktopSidebarOpen(false)
   }, [])
 
   // Delay the Firestore listeners until the session's Firebase identity is
@@ -481,6 +479,31 @@ export default function AdminLayout({
 
   const [paletteOpen, setPaletteOpen] = useState(false)
 
+
+  const sidebarProps = {
+    slug,
+    items: filteredNav as any,
+    pathname,
+    isRtl,
+    language,
+    clinic,
+    roleLabel: role === 'assistant' ? t('assistant', (isRtl ? 'مساعد العيادة' : 'Clinic assistant')) : t('certified_doctor', (isRtl ? 'طبيب معتمد' : 'Doctor')),
+    displayName: clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : (clinic?.clinicName || (isRtl ? 'العيادة الطبية' : 'Clinic')),
+    showUpgrade: showPackagesInClinics,
+    packageLabel: clinic?.packageName || (isRtl ? 'الأساسية' : 'Basic'),
+    upgradeLabel: t('upgrade_account', (isRtl ? 'ترقية الحساب / الباقات' : 'Upgrade plan')),
+    onUpgrade: () => setShowUpgradeModal(true),
+    onOpenPalette: () => setPaletteOpen(true),
+    onLogout: handleLogout,
+    showBookingLink: sessionVerified && role !== 'doctor',
+    bookingLinkLabel: t('patient_booking_page', (isRtl ? 'صفحة الحجز للمرضى' : 'Patient booking page')),
+    logoutLabel: t('logout', (isRtl ? 'تسجيل الخروج' : 'Log out')),
+    copyright: t('copyright_notice', 'جميع الحقوق محفوظة YallaCodeX 2026'),
+    prefetch: prefetchOnIntent,
+    cancelPrefetch,
+    onPrefetchNow: (href: string) => router.prefetch(href),
+  }
+
   if (authError) {
     return <div role="alert" className="min-h-screen flex flex-col items-center justify-center gap-4 p-6 text-center">
       <p>{authError}</p>
@@ -496,155 +519,8 @@ export default function AdminLayout({
       <DynamicTheme color={primaryColor} />
       <style dangerouslySetInnerHTML={{ __html: `:root { --primary: ${primaryColor}; }` }} />
 
-      {/* =========================================================================
-          1. DESKTOP SIDEBAR (Theme-Aware: Clean White in Light / Deep Navy in Dark)
-         ========================================================================= */}
-      <aside className={`dark w-68 bg-gradient-to-b from-[#0B1E45] to-[#06132E] text-white hidden ${desktopSidebarOpen ? 'lg:flex' : 'lg:hidden'} flex-col border-e border-white/5 relative z-30 shrink-0 select-none shadow-xl print:hidden`}>
-        {/* Brand Header */}
-        <div className="p-4 pb-2">
-          <Link href={`/clinic/${slug}/admin`} className="flex items-center gap-3 px-1 py-1">
-            <ClinicLogo size="md" variant="dark" />
-          </Link>
+      <ClinicSidebar {...sidebarProps} />
 
-          {/* Doctor Profile Mini Card */}
-          <div className="mt-4 p-3 rounded-2xl bg-white/[0.05] border border-white/10">
-            <div className="flex items-center gap-3">
-              <Avatar className="w-10 h-10 rounded-2xl border-2 border-primary/40 shadow-sm shrink-0">
-                <AvatarImage src={clinic?.heroImage} alt="Doctor" className="object-cover rounded-2xl" />
-                <AvatarFallback className="bg-primary/10 text-primary font-bold text-sm rounded-2xl">
-                  <User className="w-5 h-5" />
-                </AvatarFallback>
-              </Avatar>
-              <div className="overflow-hidden flex-1 text-start">
-                <h3 className="font-bold text-xs text-foreground truncate">
-                  {clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : (clinic?.clinicName || 'العيادة الطبية')}
-                </h3>
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-                  <span className="text-[10px] text-muted-foreground font-medium truncate">
-                    {role === 'assistant' ? t('assistant', (isRtl ? 'مساعد العيادة' : 'Clinic assistant')) : t('certified_doctor', 'طبيب معتمد')}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            {/* Upgrade Account Button right under the doctor's name */}
-            {showPackagesInClinics && (
-              <button
-                type="button"
-                onClick={() => setShowUpgradeModal(true)}
-                className="mt-2.5 w-full py-1.5 px-2.5 rounded-xl bg-gradient-to-r from-primary/15 via-primary/10 to-primary/5 hover:from-primary/20 hover:to-primary/10 border border-primary/25 text-primary flex items-center justify-between text-xs font-bold transition-all cursor-pointer shadow-2xs group active:scale-95"
-              >
-                <span className="flex items-center gap-1.5">
-                  <Sparkles className="w-3.5 h-3.5 text-primary group-hover:rotate-12 transition-transform" />
-                  {t('upgrade_account', 'ترقية الحساب / الباقات')}
-                </span>
-                <span className="text-[10px] bg-primary/20 text-primary px-1.5 py-0.5 rounded font-mono font-bold">
-                  {clinic?.packageName || (isRtl ? 'الأساسية' : 'Basic')}
-                </span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        {/* Navigation Links */}
-        <nav className="flex-1 overflow-y-auto p-3 space-y-1 py-3">
-          {filteredNav.map((item) => {
-            const Icon = item.icon
-            const isActive = item.href ? pathname === item.href : false
-
-            if ((item as any).isAction) {
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={(item as any).onClick}
-                  className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 cursor-pointer text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 font-bold active:scale-98 border border-amber-500/25 shadow-xs group"
-                >
-                  <div className="flex items-center gap-3">
-                    <Icon className="w-4.5 h-4.5 text-amber-500 group-hover:scale-110 transition-transform" />
-                    <span className="text-xs tracking-wide">{item.name}</span>
-                  </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/20">
-                    {clinic?.packageName || t('upgrade', 'ترقية')}
-                  </span>
-                </button>
-              )
-            }
-
-            return (
-              <Link key={item.href} href={item.href} target={(item as any).target} prefetch={item.id === 'appointments' || item.id === 'doctor-workspace'} onMouseEnter={() => prefetchOnIntent(item.href)} onMouseLeave={cancelPrefetch} onFocus={() => router.prefetch(item.href)}>
-                <div
-                  className={`relative flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-colors duration-200 cursor-pointer ${
-                    isActive
-                      ? 'relative bg-white/[0.09] text-white font-black before:absolute before:inset-y-2 before:start-0 before:w-1 before:rounded-full before:bg-[#02CFF3]'
-                      : 'text-white/60 hover:text-white hover:bg-white/[0.05] font-semibold'
-                  } motion-press`}
-                >
-                  <div className="flex items-center gap-3">
-                    <Icon className={`w-4.5 h-4.5 ${isActive ? 'text-[#02CFF3]' : 'text-white/50'}`} />
-                    <span className="text-xs tracking-wide">{item.name}</span>
-                  </div>
-                  {item.badge && !isActive && (
-                    <span className="relative z-10 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
-                      {item.badge}
-                    </span>
-                  )}
-                </div>
-              </Link>
-            )
-          })}
-        </nav>
-
-        <div className="px-3 pb-3">
-          <button
-            type="button"
-            onClick={() => setPaletteOpen(true)}
-            className="motion-press w-full rounded-2xl border border-[#02CFF3]/20 bg-[#02CFF3]/[0.06] p-3.5 text-start hover:bg-[#02CFF3]/10"
-          >
-            <span className="flex items-center justify-between text-xs font-black text-white">
-              {isRtl ? 'بحث سريع' : 'Quick search'}
-              <kbd className="rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white/80" dir="ltr">Ctrl K</kbd>
-            </span>
-            <span className="mt-1 block text-[11px] font-medium leading-relaxed text-white/55">
-              {isRtl ? 'دوّر على أي مريض أو افتح أي صفحة من الكيبورد' : 'Find any patient or open any screen from the keyboard'}
-            </span>
-          </button>
-        </div>
-
-        {/* Sidebar Footer */}
-        <div className="p-3 border-t border-white/10 space-y-2">
-          <div className="flex items-center justify-between px-2 py-1.5 rounded-xl bg-white/[0.05] border border-white/10">
-            <span className="text-[10px] font-bold text-muted-foreground">{language === 'ar' ? 'المظهر واللغة:' : 'Theme & language:'}</span>
-            <div className="flex items-center gap-1.5">
-              <LanguageToggle variant="icon" />
-              <ThemeToggle />
-            </div>
-          </div>
-          <TechnicalSupportButton variant="block" className="bg-white/[0.05] text-white/85 border-white/10 hover:bg-white/10 hover:text-white rounded-xl" />
-          {sessionVerified && role !== 'doctor' && <Link
-            href={`/clinic/${slug}`}
-            target="_blank"
-            className="flex items-center justify-between px-3 py-2 rounded-xl text-xs font-bold text-muted-foreground hover:text-primary hover:bg-secondary/70 dark:hover:bg-white/5 transition-colors"
-          >
-            <span className="flex items-center gap-2">
-              <ExternalLink className="w-3.5 h-3.5 text-primary" />
-              {t('patient_booking_page', 'صفحة الحجز للمرضى')}
-            </span>
-            <ChevronLeft className="w-3.5 h-3.5 rtl:rotate-0 ltr:rotate-180" />
-          </Link>}
-          <button
-            onClick={handleLogout}
-            className="w-full flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-destructive hover:bg-destructive/10 transition-colors cursor-pointer"
-          >
-            <LogOut className="w-3.5 h-3.5" />
-            {t('logout', 'تسجيل الخروج')}
-          </button>
-          <div className="pt-1.5 text-center text-[10px] text-white/35 font-medium border-t border-white/10">
-            {t('copyright_notice', 'جميع الحقوق محفوظة YallaCodeX 2026')}
-          </div>
-        </div>
-      </aside>
 
       <CommandPalette
         slug={slug}
@@ -654,119 +530,7 @@ export default function AdminLayout({
         navItems={filteredNav.filter((item: any) => item.href) as any}
       />
 
-      {/* =========================================================================
-          2. MOBILE DRAWER OVERLAY
-         ========================================================================= */}
-      {mobileDrawerOpen && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs lg:hidden transition-opacity"
-          onClick={() => setMobileDrawerOpen(false)}
-        >
-          <div
-            className={`fixed inset-y-0 ${isRtl ? 'right-0 border-l' : 'left-0 border-r'} w-72 bg-sidebar text-sidebar-foreground shadow-2xl flex flex-col z-50 p-4 border-sidebar-border`}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-sidebar-border">
-              <ClinicLogo size="md" variant="auto" />
-              <div className="flex items-center gap-1.5">
-                <LanguageToggle variant="icon" />
-                <ThemeToggle />
-                <button
-                  onClick={() => setMobileDrawerOpen(false)}
-                  className="p-1.5 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
-
-            {/* Mobile Doctor Profile */}
-            <div className="mt-3 p-2.5 rounded-2xl bg-secondary/60 dark:bg-card-elevated border border-sidebar-border">
-              <div className="flex items-center gap-2.5">
-                <Avatar className="w-9 h-9 border border-primary/30 shadow-2xs shrink-0">
-                  <AvatarImage src={clinic?.heroImage} alt="Doctor" className="object-cover" />
-                  <AvatarFallback className="bg-primary/10 text-primary font-bold text-xs">
-                    <User className="w-4 h-4" />
-                  </AvatarFallback>
-                </Avatar>
-                <div className="overflow-hidden flex-1 text-start">
-                  <h3 className="font-bold text-xs text-foreground truncate">
-                    {clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : (clinic?.clinicName || 'العيادة الطبية')}
-                  </h3>
-                  <span className="text-[10px] text-muted-foreground font-medium block truncate">
-                    {role === 'assistant' ? t('assistant', (isRtl ? 'مساعد العيادة' : 'Clinic assistant')) : t('certified_doctor', 'طبيب معتمد')}
-                  </span>
-                </div>
-              </div>
-            </div>
-
-            <nav className="flex-1 overflow-y-auto py-3 space-y-1">
-              {filteredNav.map((item) => {
-                const Icon = item.icon
-                const isActive = item.href ? pathname === item.href : false
-
-                if ((item as any).isAction) {
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => {
-                        setMobileDrawerOpen(false)
-                        if ((item as any).onClick) (item as any).onClick()
-                      }}
-                      className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/25 font-bold cursor-pointer"
-                    >
-                      <div className="flex items-center gap-3">
-                        <Icon className="w-4.5 h-4.5 text-amber-500" />
-                        <span className="text-xs font-bold">{item.name}</span>
-                      </div>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20">
-                        {clinic?.packageName || t('upgrade', 'ترقية')}
-                      </span>
-                    </button>
-                  )
-                }
-
-                return (
-                  <Link key={item.href} href={item.href} target={(item as any).target} prefetch={item.id === 'appointments' || item.id === 'doctor-workspace'} onMouseEnter={() => prefetchOnIntent(item.href)} onMouseLeave={cancelPrefetch} onFocus={() => router.prefetch(item.href)}>
-                    <div
-                      className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all ${
-                        isActive
-                          ? 'bg-primary text-primary-foreground font-bold shadow-md shadow-primary/25 border border-white/20'
-                          : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70 dark:hover:bg-card-elevated'
-                      }`}
-                    >
-                      <div className="flex items-center gap-3">
-                        <Icon className="w-4.5 h-4.5" />
-                        <span className="text-xs font-bold">{item.name}</span>
-                      </div>
-                    </div>
-                  </Link>
-                )
-              })}
-            </nav>
-
-            <div className="pt-3 border-t border-sidebar-border space-y-2">
-              <TechnicalSupportButton variant="block" className="bg-secondary/60 dark:bg-card-elevated text-foreground border-sidebar-border hover:bg-secondary" />
-              {sessionVerified && role !== 'doctor' && <Link
-                href={`/clinic/${slug}`}
-                target="_blank"
-                className="flex items-center justify-between px-3 py-2 text-xs font-bold text-primary bg-secondary/80 dark:bg-card-elevated rounded-xl border border-sidebar-border"
-              >
-                <span className="flex items-center gap-2">
-                  <ExternalLink className="w-3.5 h-3.5" /> {t('patient_booking_page', 'صفحة حجز المرضى')}
-                </span>
-              </Link>}
-              <button
-                onClick={handleLogout}
-                className="w-full flex items-center gap-2 px-3 py-2 text-xs font-bold text-destructive hover:bg-destructive/10 rounded-xl"
-              >
-                <LogOut className="w-3.5 h-3.5" /> {t('logout', 'تسجيل الخروج')}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      <ClinicNavDrawer {...sidebarProps} open={mobileDrawerOpen} onOpenChange={setMobileDrawerOpen} />
 
       {/* =========================================================================
           3. MAIN WORKSPACE AREA & TOPBAR
@@ -781,28 +545,15 @@ export default function AdminLayout({
           {/* Start side: Mobile Menu Button & Search */}
           <div className="flex items-center gap-3 flex-1 max-w-lg">
             <button
+              type="button"
               onClick={() => setMobileDrawerOpen(true)}
-              className="lg:hidden p-2 rounded-xl border border-border text-foreground hover:bg-secondary focus:outline-none"
+              aria-label={isRtl ? 'فتح القائمة' : 'Open menu'}
+              aria-expanded={mobileDrawerOpen}
+              className="motion-press lg:hidden grid h-10 w-10 place-items-center rounded-xl border border-border text-foreground hover:bg-secondary"
             >
               <Menu className="w-5 h-5" />
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                const next = !desktopSidebarOpen
-                setDesktopSidebarOpen(next)
-                try { localStorage.setItem('clinic_admin_sidebar_open', String(next)) } catch {}
-              }}
-              title={desktopSidebarOpen ? (language === 'ar' ? 'إخفاء القائمة' : 'Hide Sidebar') : (language === 'ar' ? 'إظهار القائمة' : 'Show Sidebar')}
-              aria-label={desktopSidebarOpen ? (language === 'ar' ? 'إخفاء القائمة' : 'Hide Sidebar') : (language === 'ar' ? 'إظهار القائمة' : 'Show Sidebar')}
-              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-border text-foreground hover:bg-secondary focus:outline-none transition-colors cursor-pointer shrink-0"
-            >
-              {desktopSidebarOpen ? (
-                <PanelLeftClose className={`w-4.5 h-4.5 text-primary ${isRtl ? 'rotate-180' : ''}`} />
-              ) : (
-                <PanelLeftOpen className={`w-4.5 h-4.5 text-primary ${isRtl ? 'rotate-180' : ''}`} />
-              )}
-            </button>
+            <SidebarModeToggle isRtl={isRtl} language={language} />
 
             {/* Quick Search (opens the Ctrl/Cmd + K palette) */}
             <button

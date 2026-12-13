@@ -10,6 +10,7 @@ import {
   printHtmlViaIframe,
   generateThermalReceiptHtml
 } from '@/lib/printService'
+import { Modal, ModalHeader, useLatched } from '@/components/ui/modal'
 import { shareDocumentOrImage, sharePdfDocument, openManualWhatsAppChat, getSavedWhatsAppTarget, formatInvoiceWhatsAppMessage } from '@/lib/whatsappShare'
 import { WhatsAppShareButton } from '@/components/common/WhatsAppShareButton'
 import { WhatsAppDeliveryBadge } from '@/components/clinic/WhatsAppDeliveryBadge'
@@ -19,7 +20,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { toast } from 'sonner'
 
 export function ThermalReceiptModal({
-  data,
+  data: dataProp,
   isOpen,
   onClose,
   clinicSlug,
@@ -32,6 +33,7 @@ export function ThermalReceiptModal({
   appointmentId?: string
 }) {
   const { t, isRtl, dir } = useLanguage()
+  const data = useLatched(isOpen ? dataProp : null)
   const receiptRef = useRef<HTMLDivElement>(null)
   const [isProcessing, setIsProcessing] = useState(false)
   const [waDocStatus, setWaDocStatus] = useState<any>(null)
@@ -108,7 +110,7 @@ export function ThermalReceiptModal({
     }
   }
 
-  if (!isOpen || !data) return null
+  if (!data) return null
 
   const handlePrint = () => {
     const html = generateThermalReceiptHtml(data)
@@ -208,26 +210,14 @@ export function ThermalReceiptModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 backdrop-blur-xs animate-in fade-in" dir={dir}>
-      <div className="bg-card text-card-foreground rounded-3xl shadow-2xl border border-border w-full max-w-md overflow-hidden flex flex-col max-h-[92vh]">
-        {/* Header */}
-        <div className="p-4 border-b border-border flex items-center justify-between bg-muted/40">
-          <div className="flex items-center gap-2">
-            <Receipt className="w-5 h-5 text-primary" />
-            <h3 className="font-black text-sm text-foreground">
-              {t('thermal_receipt_title', isRtl ? 'فاتورة كشف حرارية (80mm)' : 'Thermal Receipt (80mm)')}
-            </h3>
-          </div>
-          <button
-            onClick={onClose}
-            className="text-muted-foreground hover:text-foreground p-1.5 rounded-lg hover:bg-muted transition-colors"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
+    <Modal open={isOpen && !!dataProp} onClose={onClose} size="sm" mobile="sheet" dir={dir}>
+      <ModalHeader
+        icon={<Receipt />}
+        title={t('thermal_receipt_title', isRtl ? 'فاتورة كشف حرارية (80mm)' : 'Thermal receipt (80mm)')}
+        description={isRtl ? 'راجع الفاتورة قبل الطباعة أو المشاركة' : 'Review the receipt before printing or sharing'}
+      />
         {/* 80mm Preview Scrollable Box */}
-        <div className="overflow-y-auto p-4 sm:p-5 bg-muted/20 flex justify-center flex-1">
+        <div className="yc-body flex justify-center bg-muted/20 !pt-4">
           <div
             ref={receiptRef}
             className={`w-[290px] bg-white p-4 rounded-xl shadow-md border border-slate-200 font-sans text-xs space-y-3 ${isRtl ? 'text-right' : 'text-left'} text-black`}
@@ -349,7 +339,7 @@ export function ThermalReceiptModal({
         </div>
 
         {/* Action Buttons Toolbar */}
-        <div className="p-3 sm:p-4 border-t border-border flex flex-wrap items-center justify-between gap-2 bg-card">
+        <div className="yc-footer" data-align="between">
           <div className="flex items-center gap-1.5 flex-wrap">
             {policy.sectionVisible && invoicePolicy.visible && invoicePolicy.enabled && (
               invoicePolicy.autoSend ? (
@@ -416,6 +406,7 @@ export function ThermalReceiptModal({
 
           {/* Thermal Print xp-80 */}
           <Button
+            data-primary=""
             onClick={handlePrint}
             className="h-9 px-4 yalla-gradient-btn text-white font-bold rounded-xl shadow-md text-xs shrink-0 transition-colors"
           >
@@ -423,7 +414,6 @@ export function ThermalReceiptModal({
             {t('print_80mm', isRtl ? 'طباعة (80mm)' : 'Print (80mm)')}
           </Button>
         </div>
-      </div>
-    </div>
+      </Modal>
   )
 }

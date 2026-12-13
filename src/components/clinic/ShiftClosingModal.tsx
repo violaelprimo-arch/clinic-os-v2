@@ -15,6 +15,7 @@ import { printHtmlViaIframe } from '@/lib/printService'
 import { openManualWhatsAppChat, getSavedWhatsAppTarget } from '@/lib/whatsappShare'
 import { useLanguage } from '@/context/LanguageContext'
 import { toast } from 'sonner'
+import { Modal, ModalHeader } from '@/components/ui/modal'
 import { resolveAppointmentFinancials } from '@/lib/financial-reporting'
 
 export interface ShiftClosingModalProps {
@@ -153,7 +154,6 @@ export function ShiftClosingModal({
     }
   }, [todayAppts, pettyExpenses])
 
-  if (!isOpen) return null
 
   // Active branch name
   const branchName = selectedBranchId && selectedBranchId !== 'all'
@@ -322,44 +322,16 @@ ${metrics.totalDue > 0 ? `⚠️ مبالغ آجلة متبقية: ${metrics.tot
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-md flex items-center justify-center p-3 sm:p-4 overflow-y-auto" dir={dir}>
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 15 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 15 }}
-        className="w-full max-w-2xl bg-card border border-border rounded-3xl shadow-2xl overflow-hidden my-auto"
+    <Modal open={isOpen} onClose={onClose} size="lg" mobile="sheet" dir={dir}>
+      <ModalHeader
+        icon={<DollarSign />}
+        title={isRtl ? 'تقفيل الخزينة وتقرير الوردية' : 'Daily cash closing & shift report'}
+        description={`${isRtl ? 'راجع كاش الدرج والمحافظ والنثريات وصافي التسليم للدكتور' : 'Review drawer cash, e-wallets, petty expenses and the net handover to the doctor'} (${branchName})`}
       >
-        {/* Header */}
-        <div className="p-5 sm:p-6 bg-gradient-to-r from-primary/10 via-primary/5 to-transparent border-b border-border flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-primary/15 text-primary flex items-center justify-center shadow-xs">
-              <DollarSign className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-black text-foreground">
-                  {isRtl ? 'تقفيل الخزينة اليومي وتقرير الوردية' : 'Daily Cash Closing & Shift Report'}
-                </h2>
-                <Badge className="bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30 text-[10px] font-bold">
-                  {activeDate}
-                </Badge>
-              </div>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {isRtl ? 'مراجعة كاش الدرج، المحافظ الإلكترونية، النثريات، وصافي التسليم للدكتور' : 'Review drawer cash, e-wallets, petty expenses and net handover to the doctor'} ({branchName})
-              </p>
-            </div>
-          </div>
-
-          <button
-            onClick={onClose}
-            className="p-2 rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary transition-colors cursor-pointer"
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
+        <Badge className="mt-2 border-emerald-500/30 bg-emerald-500/15 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">{activeDate}</Badge>
+      </ModalHeader>
         {/* Modal Body */}
-        <div className="p-5 sm:p-6 space-y-5 max-h-[75vh] overflow-y-auto">
+        <div className="yc-body space-y-5">
           
           {/* Staff & Shift Input */}
           <div className="grid sm:grid-cols-2 gap-3 p-4 rounded-2xl bg-secondary/30 border border-border">
@@ -511,7 +483,7 @@ ${metrics.totalDue > 0 ? `⚠️ مبالغ آجلة متبقية: ${metrics.tot
         </div>
 
         {/* Footer Actions */}
-        <div className="p-4 sm:p-5 bg-secondary/30 border-t border-border flex flex-wrap items-center justify-between gap-3">
+        <div className="yc-footer" data-align="between">
           <Button
             variant="ghost"
             onClick={onClose}
@@ -542,7 +514,6 @@ ${metrics.totalDue > 0 ? `⚠️ مبالغ آجلة متبقية: ${metrics.tot
           </div>
         </div>
 
-      </motion.div>
-    </div>
+      </Modal>
   )
 }

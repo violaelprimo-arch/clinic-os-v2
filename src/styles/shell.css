@@ -1,0 +1,210 @@
+/* =========================================================================
+   STAFF SHELL: main sidebar (expanded / compact) + mobile navigation drawer.
+
+   The compact preference is applied before first paint by the inline script
+   in src/app/layout.tsx (html[data-yc-sidebar="compact"]), so the boot shell,
+   the server HTML and the hydrated app all start at the same width: no jump.
+   ========================================================================= */
+
+@layer components {
+  .yc-sidebar {
+    --yc-sb-w: 17rem;
+    width: var(--yc-sb-w);
+    transition: width 300ms var(--yc-ease-sheet, cubic-bezier(0.32, 0.72, 0, 1));
+    overflow-x: hidden;
+    contain: layout paint;
+  }
+  html[data-yc-sidebar='compact'] .yc-sidebar {
+    --yc-sb-w: 4.75rem;
+  }
+
+  /* Labels clip instead of re-flowing, so icons never move */
+  .yc-sb-label {
+    min-width: 0;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    transition: opacity 180ms ease-out;
+  }
+  html[data-yc-sidebar='compact'] .yc-sidebar .yc-sb-label,
+  html[data-yc-sidebar='compact'] .yc-sidebar .yc-sb-x {
+    opacity: 0;
+    pointer-events: none;
+  }
+  html[data-yc-sidebar='compact'] .yc-sidebar .yc-sb-xhide {
+    display: none !important;
+  }
+  .yc-sidebar .yc-sb-c {
+    display: none !important;
+  }
+  html[data-yc-sidebar='compact'] .yc-sidebar .yc-sb-c {
+    display: flex !important;
+  }
+
+  /* Nav item: fixed icon column so expand/collapse never shifts icons */
+  .yc-sb-item {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    height: 2.625rem;
+    padding-inline: 0.95rem 0.75rem;
+    border-radius: 0.85rem;
+    font-size: 0.75rem;
+    color: rgb(255 255 255 / 0.62);
+    font-weight: 600;
+    transition: background-color 160ms ease-out, color 160ms ease-out;
+    outline: none;
+  }
+  .yc-sb-item:hover {
+    color: #fff;
+    background: rgb(255 255 255 / 0.06);
+  }
+  .yc-sb-item:focus-visible {
+    box-shadow: 0 0 0 2px #02cff3;
+    color: #fff;
+  }
+  .yc-sb-item svg {
+    width: 1.15rem;
+    height: 1.15rem;
+    flex-shrink: 0;
+    color: rgb(255 255 255 / 0.5);
+    transition: color 160ms ease-out, transform 200ms var(--yc-ease-land, ease-out);
+  }
+  .yc-sb-item:hover svg {
+    color: rgb(255 255 255 / 0.85);
+  }
+  .yc-sb-item[data-active] {
+    color: #fff;
+    font-weight: 900;
+    background: linear-gradient(90deg, rgb(2 207 243 / 0.14), rgb(255 255 255 / 0.06));
+  }
+  [dir='rtl'] .yc-sb-item[data-active] {
+    background: linear-gradient(270deg, rgb(2 207 243 / 0.14), rgb(255 255 255 / 0.06));
+  }
+  .yc-sb-item[data-active] svg {
+    color: #02cff3;
+  }
+  .yc-sb-item[data-active]::before {
+    content: '';
+    position: absolute;
+    inset-block: 0.55rem;
+    inset-inline-start: 0;
+    width: 3px;
+    border-radius: 999px;
+    background: #02cff3;
+    box-shadow: 0 0 12px rgb(2 207 243 / 0.7);
+    animation: ycSbMark 320ms var(--yc-ease-land, ease-out) both;
+  }
+  @keyframes ycSbMark {
+    from { transform: scaleY(0.2); opacity: 0; }
+    to { transform: none; opacity: 1; }
+  }
+  .yc-sb-item[data-tone='amber'] {
+    color: #fbbf24;
+    border: 1px solid rgb(245 158 11 / 0.28);
+  }
+  .yc-sb-item[data-tone='amber'] svg {
+    color: #f59e0b;
+  }
+
+  /* Tooltip shown for compact items (Base UI Tooltip) */
+  .yc-sb-tip {
+    z-index: 70;
+    padding: 0.4rem 0.7rem;
+    border-radius: 0.6rem;
+    background: #061a38;
+    color: #fff;
+    font-size: 0.75rem;
+    font-weight: 700;
+    box-shadow: 0 10px 24px -10px rgb(6 26 56 / 0.6), 0 0 0 1px rgb(2 207 243 / 0.25);
+    transform-origin: var(--transform-origin);
+    transition: opacity 120ms ease-out, transform 160ms var(--yc-ease-land, ease-out);
+  }
+  .yc-sb-tip[data-starting-style],
+  .yc-sb-tip[data-ending-style] {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+
+  /* Collapse toggle */
+  .yc-sb-toggle svg {
+    transition: transform 300ms var(--yc-ease-sheet, ease-out);
+  }
+  html[data-yc-sidebar='compact'] .yc-sb-toggle svg {
+    transform: scaleX(-1);
+  }
+
+  /* ---------- Mobile / tablet navigation drawer ---------- */
+  .yc-navdrawer-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 55;
+    background: rgb(6 19 46 / 0.55);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+    transition: opacity 260ms ease-out;
+  }
+  .yc-navdrawer-backdrop[data-starting-style],
+  .yc-navdrawer-backdrop[data-ending-style] {
+    opacity: 0;
+  }
+  .yc-navdrawer {
+    --yc-nd-from: 100%;
+    position: fixed;
+    inset-block: 0;
+    inset-inline-start: 0;
+    z-index: 56;
+    width: min(19rem, 86vw);
+    display: flex;
+    flex-direction: column;
+    outline: none;
+    box-shadow: 0 0 60px -10px rgb(0 0 0 / 0.55);
+    transition: transform 380ms var(--yc-ease-sheet, cubic-bezier(0.32, 0.72, 0, 1));
+  }
+  [dir='ltr'] .yc-navdrawer {
+    --yc-nd-from: -100%;
+  }
+  .yc-navdrawer[data-starting-style],
+  .yc-navdrawer[data-ending-style] {
+    transform: translate3d(var(--yc-nd-from), 0, 0);
+  }
+  .yc-navdrawer[data-ending-style] {
+    transition-duration: 240ms;
+    transition-timing-function: var(--yc-ease-exit, ease-in);
+  }
+  .yc-navdrawer[data-dragging] {
+    transition: none;
+  }
+  /* Items cascade in once when the drawer opens */
+  .yc-navdrawer[data-open] .yc-nd-cascade > * {
+    animation: ycNdItem 360ms var(--yc-ease-sheet, ease-out) both;
+  }
+  .yc-navdrawer .yc-nd-cascade > *:nth-child(1) { animation-delay: 40ms; }
+  .yc-navdrawer .yc-nd-cascade > *:nth-child(2) { animation-delay: 60ms; }
+  .yc-navdrawer .yc-nd-cascade > *:nth-child(3) { animation-delay: 80ms; }
+  .yc-navdrawer .yc-nd-cascade > *:nth-child(4) { animation-delay: 100ms; }
+  .yc-navdrawer .yc-nd-cascade > *:nth-child(5) { animation-delay: 120ms; }
+  .yc-navdrawer .yc-nd-cascade > *:nth-child(6) { animation-delay: 140ms; }
+  .yc-navdrawer .yc-nd-cascade > *:nth-child(n + 7) { animation-delay: 160ms; }
+  @keyframes ycNdItem {
+    from { opacity: 0; transform: translate3d(calc(var(--yc-nd-from) * -0.12), 0, 0); }
+    to { opacity: 1; transform: none; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .yc-sidebar,
+    .yc-navdrawer {
+      transition: none !important;
+    }
+    .yc-navdrawer[data-starting-style],
+    .yc-navdrawer[data-ending-style] {
+      transform: none;
+      opacity: 0;
+    }
+    .yc-sb-item[data-active]::before,
+    .yc-navdrawer .yc-nd-cascade > * {
+      animation: none !important;
+    }
+  }
+}

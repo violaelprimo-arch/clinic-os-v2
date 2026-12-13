@@ -1,11 +1,8 @@
 'use client'
 
-import { useState } from 'react'
-import {
-  Printer, X, Receipt, CheckCircle2, Ticket, QrCode, Calendar, Clock, User, Phone
-} from 'lucide-react'
+import { Printer, Ticket } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { motion } from 'framer-motion'
+import { Modal, ModalBody, ModalFooter, ModalHeader } from '@/components/ui/modal'
 import {
   ExaminationTicketData,
   printHtmlViaIframe,
@@ -29,107 +26,74 @@ export function ExaminationTicketModal({
 }: ExaminationTicketModalProps) {
   const { t, isRtl, dir } = useLanguage()
 
-  if (!isOpen || !appointment) return null
-
+  const L = (ar: string, en: string) => (isRtl ? ar : en)
+  const appt = appointment || {}
   const ticketData: ExaminationTicketData = {
     clinicName: clinic?.clinicName || 'العيادة الطبية',
-    branchName: appointment.branchName || clinic?.branchName,
+    branchName: appt.branchName || clinic?.branchName,
     logoUrl: clinic?.logoUrl,
-    queueNumber: appointment.queue_number || appointment.turnNumber || '1',
-    effectivePosition: appointment.queue_number || '1',
-    patientName: appointment.patientName || 'المريض',
-    patientPhone: appointment.phone || '',
-    serviceName: appointment.serviceName || appointment.service || 'كشف طبي',
-    isUrgent: appointment.isUrgent || false,
-    date: appointment.date || new Date().toISOString().split('T')[0],
-    time: appointment.time || '',
-    paymentStatus: appointment.paymentStatus || 'pending',
-    appointmentId: appointment.id
+    queueNumber: appt.queue_number || appt.turnNumber || '1',
+    effectivePosition: appt.queue_number || '1',
+    patientName: appt.patientName || 'المريض',
+    patientPhone: appt.phone || '',
+    serviceName: appt.serviceName || appt.service || 'كشف طبي',
+    isUrgent: appt.isUrgent || false,
+    date: appt.date || new Date().toISOString().split('T')[0],
+    time: appt.time || '',
+    paymentStatus: appt.paymentStatus || 'pending',
+    appointmentId: appt.id
   }
 
   const handlePrint = () => {
     const html = generateExaminationTicketHtml(ticketData)
     printHtmlViaIframe(html, '80mm')
-    toast.success('تم إرسال تيكت الدور إلى الطابعة الحرارية (80mm) 🎫')
+    toast.success(L('تم إرسال تيكت الدور للطابعة الحرارية (80mm)', 'Queue ticket sent to the 80mm printer'))
   }
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" dir={dir}>
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95 }}
-        animate={{ opacity: 1, scale: 1 }}
-        exit={{ opacity: 0, scale: 0.95 }}
-        className="w-full max-w-sm bg-card border border-border rounded-3xl shadow-2xl overflow-hidden"
-      >
-        {/* Header */}
-        <div className="p-4 bg-secondary/50 border-b border-border flex items-center justify-between">
-          <div className="flex items-center gap-2">
-            <Ticket className="w-5 h-5 text-primary" />
-            <h3 className="font-black text-sm text-foreground">
-              تيكت الدور الحراري (80mm)
-            </h3>
+    <Modal open={isOpen && !!appointment} onClose={onClose} size="xs" dir={dir}>
+      <ModalHeader
+        icon={<Ticket />}
+        title={L('تيكت الدور', 'Queue ticket')}
+        description={L('معاينة قبل الطباعة على الطابعة الحرارية 80mm', 'Preview before printing on the 80mm thermal printer')}
+      />
+      <ModalBody>
+        {/* Printed ticket stays in the clinic's print language (Arabic) */}
+        <div className="motion-pop relative mx-auto max-w-[17rem] space-y-3 rounded-2xl border border-slate-200 bg-white p-5 text-center font-mono text-slate-900 shadow-[0_18px_40px_-24px_rgba(6,26,56,0.45)]" dir="rtl">
+          <span className="absolute -start-2 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full bg-card" aria-hidden="true" />
+          <span className="absolute -end-2 top-1/2 h-4 w-4 -translate-y-1/2 rounded-full bg-card" aria-hidden="true" />
+          <div className="border-b border-dashed border-slate-300 pb-2 text-sm font-black tracking-wide">
+            {ticketData.clinicName}
+            {ticketData.branchName && <div className="text-[11px] font-normal text-slate-600">{ticketData.branchName}</div>}
           </div>
-          <button
-            onClick={onClose}
-            className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
-        {/* Visual Ticket Preview */}
-        <div className="p-5 space-y-4 text-center">
-          <div className="p-5 rounded-2xl bg-white text-slate-900 border border-slate-200 shadow-inner space-y-3 font-mono">
-            <div className="text-sm font-black tracking-wide border-b border-dashed border-slate-300 pb-2">
-              {ticketData.clinicName}
-              {ticketData.branchName && <div className="text-[11px] font-normal text-slate-600">{ticketData.branchName}</div>}
-            </div>
-
-            <div className="py-2">
-              <span className="text-xs uppercase text-slate-500 font-bold block">رقم الدور الحـالي</span>
-              <span className="text-5xl font-black tracking-tight text-blue-600 block mt-1">
-                #{ticketData.queueNumber}
+          <div className="py-1">
+            <span className="block text-xs font-bold text-slate-500">رقم الدور</span>
+            <span className="mt-1 block text-5xl font-black tracking-tight text-[#087CF4] tabular-nums">#{ticketData.queueNumber}</span>
+          </div>
+          <div className="space-y-1 border-t border-dashed border-slate-300 pt-2 text-start text-xs text-slate-700">
+            <div><strong>المريض:</strong> {ticketData.patientName}</div>
+            <div><strong>الخدمة:</strong> {ticketData.serviceName}</div>
+            <div><strong>التاريخ:</strong> {ticketData.date}</div>
+            {ticketData.time && <div><strong>الموعد:</strong> {ticketData.time}</div>}
+            <div>
+              <strong>حالة السداد:</strong>{' '}
+              <span className={ticketData.paymentStatus === 'paid' ? 'font-bold text-emerald-600' : 'font-bold text-amber-600'}>
+                {ticketData.paymentStatus === 'paid' ? 'تم السداد ✓' : 'غير مسدد'}
               </span>
             </div>
-
-            <div className="space-y-1 text-xs text-slate-700 border-t border-dashed border-slate-300 pt-2 text-right">
-              <div><strong>المريض:</strong> {ticketData.patientName}</div>
-              <div><strong>الخدمة:</strong> {ticketData.serviceName}</div>
-              <div><strong>التاريخ:</strong> {ticketData.date}</div>
-              {ticketData.time && <div><strong>الموعد:</strong> {ticketData.time}</div>}
-              <div>
-                <strong>حالة السداد:</strong>{' '}
-                <span className={ticketData.paymentStatus === 'paid' ? 'text-emerald-600 font-bold' : 'text-amber-600 font-bold'}>
-                  {ticketData.paymentStatus === 'paid' ? 'تم السداد ✓' : 'غير مسدد'}
-                </span>
-              </div>
-            </div>
-
-            <div className="pt-2 border-t border-dashed border-slate-300 text-[10px] text-slate-500">
-              يرجى الاحتفاظ بالتيكت حتى مناداة رقمك
-            </div>
           </div>
+          <div className="border-t border-dashed border-slate-300 pt-2 text-[10px] text-slate-500">يرجى الاحتفاظ بالتيكت حتى مناداة رقمك</div>
         </div>
-
-        {/* Actions */}
-        <div className="p-4 bg-secondary/30 border-t border-border flex items-center justify-between gap-2">
-          <Button
-            variant="ghost"
-            onClick={onClose}
-            className="h-10 text-xs font-bold rounded-xl cursor-pointer"
-          >
-            إلغاء
-          </Button>
-
-          <Button
-            onClick={handlePrint}
-            className="h-10 px-5 text-xs font-bold yalla-gradient-btn text-white rounded-xl shadow-md gap-1.5 cursor-pointer"
-          >
-            <Printer className="w-4 h-4" />
-            طباعة التيكت الآن
-          </Button>
-        </div>
-      </motion.div>
-    </div>
+      </ModalBody>
+      <ModalFooter>
+        <Button variant="outline" onClick={onClose} className="h-10 rounded-xl px-4 text-xs font-bold">
+          {L('إلغاء', 'Cancel')}
+        </Button>
+        <Button data-primary="" onClick={handlePrint} autoFocus className="h-10 gap-1.5 rounded-xl px-5 text-xs font-bold yalla-gradient-btn text-white shadow-md">
+          <Printer className="h-4 w-4" />
+          {L('اطبع التيكت', 'Print ticket')}
+        </Button>
+      </ModalFooter>
+    </Modal>
   )
 }
