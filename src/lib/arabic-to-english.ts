@@ -1,4 +1,5 @@
 import englishCatalog from './ui-english-catalog'
+import labEnglishCatalog from './lab-english-catalog'
 const ARABIC_CHAR_RE = /[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]/
 
 export function containsArabic(text: string): boolean {
@@ -322,6 +323,7 @@ const RAW_PHRASES: Array<[string, string]> = [
 
 const EXACT_TRANSLATIONS: Record<string, string> = {
   ...Object.fromEntries(RAW_PHRASES),
+  ...labEnglishCatalog,
   ...englishCatalog,
 }
 
