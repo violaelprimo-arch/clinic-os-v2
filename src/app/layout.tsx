@@ -5,6 +5,7 @@ import "@/styles/shell.css"
 import { Toaster } from 'sonner'
 import { ConfirmHost } from '@/components/ui/confirm-dialog'
 import { PwaRegistrar } from '@/components/pwa/PwaRegistrar'
+import { AppVersionGuard } from '@/components/pwa/AppVersionGuard'
 import { ThemeProvider } from '@/context/ThemeContext'
 import { LanguageProvider } from '@/context/LanguageContext'
 
@@ -106,6 +107,7 @@ export default function RootLayout({
         <ThemeProvider>
           <LanguageProvider>
             <PwaRegistrar />
+            <AppVersionGuard />
             {children}
             <Toaster
               position="top-center"

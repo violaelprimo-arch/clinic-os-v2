@@ -1,6 +1,9 @@
 // Clinic OS / Yalla Clinic - Service Worker for Background Web Push Notifications
 
-const CACHE_NAME = 'clinic-os-pwa-v3';
+// This worker only handles push notifications: it must never serve pages or
+// assets from a cache, or users would keep seeing an old design after deploys.
+// Bumping the version replaces any older worker and wipes every cache it left.
+const CACHE_NAME = 'clinic-os-pwa-v4-push-only';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
@@ -10,11 +13,7 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        })
+        keys.map((key) => caches.delete(key))
       )
     ).then(() => self.clients.claim())
   );
