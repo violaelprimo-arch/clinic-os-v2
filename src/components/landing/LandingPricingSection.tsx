@@ -89,7 +89,7 @@ export function LandingPricingSection({ plans, onSelectPlan }: LandingPricingSec
                   onClick={() => onSelectPlan?.(plan.name)}
                   className={`landing-btn-press w-full py-3.5 rounded-2xl font-black text-xs sm:text-sm flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm ${
                     isPop
-                      ? 'bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white hover:opacity-95'
+                      ? 'bg-[#087CF4] hover:bg-[#0769D1] text-white hover:opacity-95'
                       : 'bg-sky-50 dark:bg-sky-950/60 hover:bg-sky-100 text-sky-600 dark:text-sky-300 border border-sky-200 dark:border-sky-800'
                   }`}
                 >

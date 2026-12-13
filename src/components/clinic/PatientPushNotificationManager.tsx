@@ -11,7 +11,6 @@ import {
   Loader2,
   Share2,
   PlusSquare,
-  ExternalLink,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { toast } from 'sonner'
@@ -27,6 +26,56 @@ import {
 } from '@/lib/pwaService'
 import { serverMessage } from '@/lib/utils'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
+
+// One layout for every state: icon + text on top, actions underneath. The
+// card sizes itself from its own width (container query), not the screen,
+// so it never squeezes text into a narrow column inside a modal.
+function Shell({
+  dir,
+  className = '',
+  tone,
+  icon,
+  title,
+  body,
+  children,
+}: {
+  tone: 'brand' | 'success' | 'warning'
+  icon: React.ReactNode
+  title: React.ReactNode
+  body?: React.ReactNode
+  children?: React.ReactNode
+  dir: 'rtl' | 'ltr'
+  className?: string
+}) {
+  const tones = {
+    brand: 'border-[#087CF4]/15 bg-[#F4FAFF] dark:bg-slate-900/70 dark:border-slate-700',
+    success: 'border-emerald-200 bg-emerald-50/70 dark:bg-emerald-950/30 dark:border-emerald-800/60',
+    warning: 'border-amber-200 bg-amber-50/80 dark:bg-amber-950/30 dark:border-amber-800/60',
+  }[tone]
+  const iconTone = {
+    brand: 'bg-[#087CF4] text-white shadow-[#087CF4]/25',
+    success: 'bg-emerald-500 text-white shadow-emerald-500/25',
+    warning: 'bg-amber-500 text-white shadow-amber-500/25',
+  }[tone]
+  return (
+    <section
+      dir={dir}
+      className={`@container w-full rounded-2xl border p-4 text-start ${tones} ${className}`}
+    >
+      <div className="flex flex-col gap-3 @md:flex-row @md:items-center @md:justify-between">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className={`grid size-10 shrink-0 place-items-center rounded-xl shadow-md ${iconTone}`}>{icon}</div>
+          <div className="min-w-0 flex-1">
+            <h5 className="text-sm font-black leading-6 text-slate-900 dark:text-white">{title}</h5>
+            {body && <div className="mt-0.5 text-xs leading-5 text-slate-600 dark:text-slate-300">{body}</div>}
+          </div>
+        </div>
+        {children && <div className="flex flex-col gap-2 @md:shrink-0 @md:items-end">{children}</div>}
+      </div>
+    </section>
+  )
+}
+
 
 interface PatientPushNotificationManagerProps {
   clinicId?: string
@@ -169,34 +218,30 @@ export function PatientPushNotificationManager({
     return null
   }
 
+  // Secondary weight on purpose: on the booking ticket "Track your turn" stays
+  // the one solid primary action.
+  const btnPrimary =
+    'h-11 w-full @md:w-auto px-5 rounded-xl bg-white hover:bg-[#087CF4]/5 text-[#087CF4] ring-1 ring-[#087CF4]/30 font-black text-sm gap-2 cursor-pointer motion-press dark:bg-slate-900 dark:text-[#77E7FF]'
+
   // 1. STATE: Active / Subscribed
   if (isSubscribed) {
     return (
-      <div
-        className={`rounded-2xl border border-emerald-200/80 bg-emerald-50/70 dark:bg-emerald-950/30 dark:border-emerald-800/60 p-4 transition-all ${className}`}
+      <Shell
         dir={dir}
+        className={className}
+        tone="success"
+        icon={<CheckCircle2 className="size-5" />}
+        title={
+          <span className="inline-flex flex-wrap items-center gap-1.5">
+            {isRtl ? 'التنبيهات شغالة على الجهاز ده' : 'Alerts are on for this device'}
+            <span className="rounded-full bg-emerald-600/15 px-2 py-0.5 text-[11px] font-black text-emerald-700 dark:text-emerald-300">
+              {isRtl ? 'مفعّلة' : 'Enabled'}
+            </span>
+          </span>
+        }
+        body={isRtl ? 'هيوصلك إشعار لما دورك يقرب ولما الروشتة تجهز. جرّب إشعار تجريبي للتأكد.' : 'You will be notified when your turn is near and when your prescription is ready. Send a test to make sure.'}
       >
-        <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-emerald-500 text-white flex items-center justify-center shadow-md shadow-emerald-500/20 shrink-0">
-              <CheckCircle2 className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="font-extrabold text-sm text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5 flex-wrap">
-                <span>{isRtl ? 'تم تسجيل هذا الجهاز لاستقبال إشعارات الحجز' : 'This device is registered for booking notifications'}</span>
-                <span className="inline-flex items-center rounded-full bg-emerald-600/15 px-2 py-0.5 text-[11px] font-black text-emerald-700 dark:text-emerald-300">
-                  {isRtl ? 'مفعّلة' : 'Enabled'}
-                </span>
-                <span className="inline-block w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              </div>
-              <p className="text-[11px] text-emerald-700 dark:text-emerald-300/80 mt-0.5">
-                {isRtl ? 'الإشعارات الخارجية متاحة عند وجود اشتراك فعّال وخدمة Push تعمل؛ جرّب الإرسال وتحقق من إعدادات الجهاز.' : 'Push notifications work while the subscription is active and the push service is running. Send a test and check your device settings.'}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="mt-3.5 flex flex-wrap items-center gap-2 pt-2.5 border-t border-emerald-200/50 dark:border-emerald-800/40">
+        <div className="flex flex-wrap gap-2">
           <Button
             type="button"
             variant="outline"
@@ -204,94 +249,69 @@ export function PatientPushNotificationManager({
             onClick={handleTestPush}
             disabled={testing || loading}
             aria-busy={testing}
-            className="h-8 text-xs font-bold gap-1.5 rounded-xl border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100/60 dark:hover:bg-emerald-900/40"
+            className="h-9 text-xs font-bold gap-1.5 rounded-xl border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-100/60 dark:hover:bg-emerald-900/40"
           >
             {testing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-            <span>{isRtl ? 'إرسال إشعار تجريبي لموبايلك الآن' : 'Send a test notification to my phone'}</span>
+            <span>{isRtl ? 'إشعار تجريبي' : 'Send a test'}</span>
           </Button>
-
           <Button
             type="button"
             variant="ghost"
             size="sm"
             onClick={handleUnsubscribe}
             disabled={loading}
-            className="h-8 text-xs text-slate-500 dark:text-slate-400 hover:text-destructive dark:hover:text-destructive rounded-xl"
+            className="h-9 text-xs text-slate-500 dark:text-slate-400 hover:text-destructive dark:hover:text-destructive rounded-xl"
           >
             <BellOff className="w-3.5 h-3.5" />
-            <span>{isRtl ? 'إلغاء تنبيهات هذا الحجز' : 'Turn off alerts for this booking'}</span>
+            <span>{isRtl ? 'إيقاف التنبيهات' : 'Turn off'}</span>
           </Button>
         </div>
-      </div>
+      </Shell>
     )
   }
 
   // 2. STATE: Blocked / Denied
   if (capability.permission === 'denied') {
     return (
-      <div
-        className={`rounded-2xl border border-amber-200 bg-amber-50/80 dark:bg-amber-950/30 dark:border-amber-800/60 p-4 ${className}`}
+      <Shell
         dir={dir}
-      >
-        <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0">
-            <BellOff className="w-5 h-5" />
-          </div>
-          <div>
-            <h5 className="font-extrabold text-sm text-amber-900 dark:text-amber-200">
-              {isRtl ? 'الإشعارات محظورة في متصفحك' : 'Notifications are blocked in your browser'}
-            </h5>
-            <p className="text-xs text-amber-800/90 dark:text-amber-300/80 mt-1 leading-relaxed">
-              {isRtl ? 'لتلقي إشعارات دورك والروشتة فوراً، يرجى الضغط على أيقونة القفل أو إعدادات الموقع بجوار شريط العنوان في المتصفح، ثم السماح بالإشعارات (Allow Notifications) وتحديث الصفحة.' : 'To get instant alerts about your turn and prescription, tap the lock icon or site settings next to the address bar, allow notifications, then refresh the page.'}
-            </p>
-          </div>
-        </div>
-      </div>
+        className={className}
+        tone="warning"
+        icon={<BellOff className="size-5" />}
+        title={isRtl ? 'الإشعارات مقفولة في المتصفح' : 'Notifications are blocked in your browser'}
+        body={isRtl ? 'اضغط على علامة القفل جنب عنوان الموقع، واسمح بالإشعارات، وبعدين حدّث الصفحة.' : 'Tap the lock icon next to the address bar, allow notifications, then refresh the page.'}
+      />
     )
   }
 
   // 3. STATE: iOS Safari Not Installed Notice
   if (showIosGuide || (capability.isIos && !capability.isStandalone)) {
     return (
-      <div
-        className={`rounded-2xl border border-sky-200 bg-sky-50/80 dark:bg-sky-950/30 dark:border-sky-800/60 p-4 ${className}`}
+      <Shell
         dir={dir}
+        className={className}
+        tone="brand"
+        icon={<Share2 className="size-5" />}
+        title={isRtl ? 'تفعيل التنبيهات على iPhone / iPad' : 'Enable alerts on iPhone / iPad'}
+        body={
+          <ol className="mt-1 list-decimal space-y-1 ps-4">
+            <li>
+              {isRtl ? 'اضغط زر المشاركة' : 'Tap the Share button'} <Share2 className="mx-0.5 inline size-3.5 text-[#087CF4]" /> {isRtl ? 'تحت في Safari.' : 'at the bottom of Safari.'}
+            </li>
+            <li>
+              {isRtl ? 'اختار' : 'Choose'} <strong>{isRtl ? '«إضافة إلى الشاشة الرئيسية»' : '“Add to Home Screen”'}</strong> <PlusSquare className="mx-0.5 inline size-3.5 text-[#087CF4]" />
+            </li>
+            <li>{isRtl ? 'افتح الأيقونة من شاشة موبايلك واضغط «فعّل التنبيهات».' : 'Open the icon from your Home Screen and tap “Enable alerts”.'}</li>
+          </ol>
+        }
       >
-        <div className="flex items-start gap-3">
-          <div className="w-9 h-9 rounded-xl bg-sky-500 text-white flex items-center justify-center shrink-0">
-            <Share2 className="w-5 h-5" />
-          </div>
-          <div className="space-y-2">
-            <h5 className="font-extrabold text-sm text-sky-950 dark:text-sky-100">
-              {isRtl ? 'تفعيل التنبيهات على أجهزة iPhone / iPad' : 'Enable alerts on iPhone / iPad'}
-            </h5>
-            <p className="text-xs text-sky-800 dark:text-sky-200 leading-relaxed">
-              {isRtl ? 'يتطلب نظام Apple (iOS) إضافة الصفحة للشاشة الرئيسية أولاً لتشغيل إشعارات الخلفية وشاشة القفل:' : 'Apple iOS requires adding this page to your Home Screen first to enable background and lock-screen notifications:'}
-            </p>
-            <ol className="text-xs text-slate-700 dark:text-slate-300 space-y-1 list-decimal list-inside pe-1">
-              <li>
-                {isRtl ? 'اضغط على زر المشاركة' : 'Tap the Share button'} <Share2 className="w-3.5 h-3.5 inline mx-1 text-sky-600" /> {isRtl ? 'في أسفل متصفح Safari.' : 'at the bottom of Safari.'}
-              </li>
-              <li>
-                {isRtl ? 'مرر لأسفل واختر' : 'Scroll down and choose'} <strong>{isRtl ? '«إضافة إلى الصفحة الرئيسية»' : '“Add to Home Screen”'}</strong>{isRtl ? ' (Add to Home Screen)' : ''} <PlusSquare className="w-3.5 h-3.5 inline mx-1 text-sky-600" />.
-              </li>
-              <li>{isRtl ? 'افتح الأيقونة من شاشة هاتفك واضغط زر' : 'Open the icon from your Home Screen and tap'} <strong>{isRtl ? '«فعّل التنبيهات على موبايلك»' : '“Enable alerts on my phone”'}</strong>.</li>
-            </ol>
-            {capability.isStandalone && (
-              <Button
-                type="button"
-                size="sm"
-                onClick={handleSubscribe}
-                disabled={loading}
-                className="mt-2 text-xs font-bold rounded-xl"
-              >
-                {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <BellRing className="w-3.5 h-3.5" />}
-                <span>{isRtl ? 'فعّل التنبيهات على موبايلك الآن' : 'Enable alerts on my phone now'}</span>
-              </Button>
-            )}
-          </div>
-        </div>
-      </div>
+        {capability.isStandalone && (
+          <Button type="button" onClick={handleSubscribe} disabled={loading} className={btnPrimary}>
+            {loading ? <Loader2 className="size-4 animate-spin" /> : <BellRing className="size-4" />}
+            <span>{isRtl ? 'فعّل التنبيهات' : 'Enable alerts'}</span>
+          </Button>
+        )}
+      </Shell>
     )
   }
 
@@ -302,45 +322,27 @@ export function PatientPushNotificationManager({
 
   // 5. STATE: Default Actionable Button
   return (
-    <div
-      className={`rounded-2xl border border-sky-100 dark:border-slate-800 bg-gradient-to-br from-sky-50/90 to-blue-50/50 dark:from-slate-900 dark:to-slate-900/60 p-4 shadow-sm ${className}`}
-      dir={dir}
+    <Shell
+        dir={dir}
+        className={className}
+      tone="brand"
+      icon={<Bell className="size-5" />}
+      title={isRtl ? 'نبّهني لما دوري يقرب' : 'Alert me when my turn is near'}
+      body={isRtl ? 'إشعار على شاشة القفل لما دورك يقرب ولما الروشتة تجهز، حتى لو الصفحة مقفولة.' : 'A lock-screen notification when your turn is near and your prescription is ready, even with this page closed.'}
     >
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-2xl bg-gradient-to-tr from-sky-600 to-blue-500 text-white flex items-center justify-center shadow-md shadow-sky-500/20 shrink-0">
-            <Bell className="w-5 h-5 animate-bounce" />
-          </div>
-          <div>
-            <h5 className="font-extrabold text-sm text-slate-900 dark:text-white">
-              {isRtl ? 'تنبيهات الموبايل وشاشة القفل' : 'Phone & lock-screen alerts'}
-            </h5>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
-              {isRtl ? 'لتصلك إشعارات حقيقية على شاشة القفل وشريط إشعارات هاتفك باقتراب دورك والروشتة حتى لو كانت الصفحة مغلقة.' : 'Get real notifications on your lock screen when your turn is near or your prescription is ready, even with this page closed.'}
-            </p>
-          </div>
-        </div>
-
-        <Button
-          type="button"
-          onClick={handleSubscribe}
-          disabled={loading}
-          size={compact ? 'sm' : 'default'}
-          className="h-10 px-4 bg-gradient-to-r from-sky-600 to-blue-600 hover:from-sky-700 hover:to-blue-700 text-white font-black text-xs rounded-xl shadow-md shadow-sky-600/20 gap-2 shrink-0 cursor-pointer"
-        >
-          {loading ? (
-            <>
-              <Loader2 className="w-4 h-4 animate-spin" />
-              <span>{isRtl ? 'جاري التفعيل...' : 'Enabling...'}</span>
-            </>
-          ) : (
-            <>
-              <BellRing className="w-4 h-4" />
-              <span>{isRtl ? 'فعّل التنبيهات على موبايلك' : 'Enable alerts on my phone'}</span>
-            </>
-          )}
-        </Button>
-      </div>
-    </div>
+      <Button type="button" onClick={handleSubscribe} disabled={loading} size={compact ? 'sm' : 'default'} className={btnPrimary}>
+        {loading ? (
+          <>
+            <Loader2 className="size-4 animate-spin" />
+            <span>{isRtl ? 'جاري التفعيل...' : 'Enabling...'}</span>
+          </>
+        ) : (
+          <>
+            <BellRing className="size-4" />
+            <span>{isRtl ? 'فعّل التنبيهات على موبايلك' : 'Enable alerts on my phone'}</span>
+          </>
+        )}
+      </Button>
+    </Shell>
   )
 }

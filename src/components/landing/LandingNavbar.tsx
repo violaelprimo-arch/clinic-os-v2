@@ -86,7 +86,7 @@ export function LandingNavbar({ config, onOpenTrial }: LandingNavbarProps) {
           <button
             type="button"
             onClick={onOpenTrial}
-            className="landing-btn-press hidden sm:flex px-4 py-2 rounded-xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-black text-xs shadow-sm hover:opacity-95 transition-all items-center gap-1.5 cursor-pointer"
+            className="landing-btn-press hidden sm:flex px-4 py-2 rounded-xl bg-[#087CF4] hover:bg-[#0769D1] text-white font-black text-xs shadow-sm hover:opacity-95 transition-all items-center gap-1.5 cursor-pointer"
           >
             <span>{isRtl ? config.trialButtonText || 'طلب تجربة' : config.english.trialButtonText || 'Free Trial'}</span>
             {isRtl ? <ArrowLeft className="w-3.5 h-3.5" /> : <ArrowRight className="w-3.5 h-3.5" />}

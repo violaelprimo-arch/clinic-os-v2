@@ -246,7 +246,7 @@ export function PatientLiveTurn({
               {searchError && <p className="text-xs font-bold text-rose-400">{searchError}</p>}
               <button
                 type="submit"
-                className="w-full py-3.5 rounded-2xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-extrabold text-sm shadow-lg hover:shadow-xl transition-all cursor-pointer"
+                className="w-full py-3.5 rounded-2xl bg-[#087CF4] hover:bg-[#0769D1] text-white font-extrabold text-sm shadow-lg hover:shadow-xl transition-all cursor-pointer"
               >
                 {isRtl ? 'تتبع الدور الآن' : 'Track my turn'}
               </button>
@@ -309,7 +309,7 @@ export function PatientLiveTurn({
                 <Link
                   href={getClinicTrackUrl(slug, undefined, { appointmentId: otherDateAppt.id })}
                   onClick={onClose}
-                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow hover:opacity-95 transition-all"
+                  className="w-full py-3 rounded-2xl bg-[#087CF4] hover:bg-[#0769D1] text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow hover:opacity-95 transition-all"
                 >
                   <span>{isRtl ? 'عرض تذكرة الحجز الكاملة' : 'View full booking ticket'}</span>
                   <ExternalLink className="w-3.5 h-3.5" />
@@ -348,7 +348,7 @@ export function PatientLiveTurn({
                 <button
                   type="button"
                   onClick={handleStartManualSearch}
-                  className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-extrabold text-xs hover:opacity-95 transition-all cursor-pointer"
+                  className="w-full py-3 rounded-2xl bg-[#087CF4] hover:bg-[#0769D1] text-white font-extrabold text-xs hover:opacity-95 transition-all cursor-pointer"
                 >
                   {isRtl ? 'البحث برقم هاتف آخر' : 'Search another phone number'}
                 </button>
@@ -493,7 +493,7 @@ export function PatientLiveTurn({
                 <Link
                   href={getClinicTrackUrl(slug, undefined, { appointmentId: myAppt.id })}
                   onClick={onClose}
-                  className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow hover:opacity-95 transition-all"
+                  className="w-full py-2.5 rounded-xl bg-[#087CF4] hover:bg-[#0769D1] text-white font-extrabold text-xs flex items-center justify-center gap-1.5 shadow hover:opacity-95 transition-all"
                 >
                   <span>{isRtl ? 'صفحة المتابعة الكاملة' : 'Full tracking page'}</span>
                   <ExternalLink className="w-3.5 h-3.5" />

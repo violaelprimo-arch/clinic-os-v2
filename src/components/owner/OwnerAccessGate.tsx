@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import {
   signInWithEmailAndPassword,
   signOut,
@@ -8,15 +8,27 @@ import {
 } from 'firebase/auth'
 import { auth } from '@/lib/firebase'
 import { OWNER_EMAIL } from '@/lib/owner-session'
-import { ShieldCheck, LoaderCircle, LogOut } from 'lucide-react'
+import { ShieldCheck, LoaderCircle, ArrowLeft } from 'lucide-react'
+import Link from 'next/link'
+import { ClinicLogo } from '@/components/clinic/ClinicLogo'
+import { ClinicLoading } from '@/components/clinic/ClinicLoading'
+import { ThemeToggle } from '@/components/common/ThemeToggle'
+import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { Button } from '@/components/ui/button'
 import { PasswordInput } from '@/components/ui/password-input'
 import { useLanguage } from '@/context/LanguageContext'
 import { serverMessage } from '@/lib/utils'
+type OwnerSession = { logout: () => Promise<void>; busy: boolean; error: string }
+const OwnerSessionContext = createContext<OwnerSession | null>(null)
+/** Sign-out and session state for screens inside the owner gate (sidebar footer). */
+export function useOwnerSession() {
+  return useContext(OwnerSessionContext)
+}
+
 export function OwnerAccessGate({ children }: { children: ReactNode }) {
   const { isRtl } = useLanguage()
   const [state, setState] = useState<'loading' | 'login' | 'ready'>('loading')
-  const [email, setEmail] = useState(OWNER_EMAIL),
+  const [email, setEmail] = useState(''),
     [password, setPassword] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false)
@@ -120,80 +132,89 @@ export function OwnerAccessGate({ children }: { children: ReactNode }) {
       setBusy(false)
     }
   }
+  // The whole owner panel (sidebar included) stays hidden until the session is
+  // confirmed, so visitors never see the dashboard frame behind the login form.
   if (state === 'loading')
-    return (
-      <div className="min-h-96 grid place-items-center" role="status">
-        <LoaderCircle className="animate-spin text-primary" />
-        <span>
-          {isRtl ? 'جارٍ التحقق من حساب المالك…' : 'Checking owner session…'}
-        </span>
-      </div>
-    )
+    return <ClinicLoading fullScreen size="lg" label={isRtl ? 'جاري التحقق من صلاحية الوصول...' : 'Checking access...'} />
   if (state === 'ready')
     return (
-      <>
-        <div className="flex justify-end mb-5">
-          <Button variant="outline" disabled={busy} onClick={logout}>
-            <LogOut />
-            {isRtl ? 'تسجيل الخروج' : 'Sign out'}
-          </Button>
-        </div>
-        {error && (
-          <p role="alert" className="text-destructive">
-            {error}
-          </p>
-        )}
+      <OwnerSessionContext.Provider value={{ logout, busy, error }}>
         {children}
-      </>
+      </OwnerSessionContext.Provider>
     )
   return (
-    <div className="max-w-md mx-auto my-12 rounded-3xl border border-border bg-card p-8 shadow-xl">
-      <ShieldCheck className="size-10 text-primary mb-5" />
-      <h1 className="text-2xl font-black">
-        {isRtl ? 'دخول مالك المنصة' : 'Platform owner login'}
-      </h1>
-      <p className="text-muted-foreground text-sm mt-2 mb-7">
-        {isRtl
-          ? 'استخدم حساب المالك لإدارة العيادات والواجهة الرئيسية.'
-          : 'Use the owner account to manage clinics and the landing page.'}
-      </p>
-      <form onSubmit={login} className="space-y-5">
-        <label className="grid gap-2 text-sm font-bold">
-          {isRtl ? 'البريد الإلكتروني' : 'Email'} *
-          <input
-            name="email"
-            type="email"
-            dir="ltr"
-            autoComplete="username"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            className="h-12 rounded-xl border border-border bg-background px-4"
-          />
-        </label>
-        <label className="grid gap-2 text-sm font-bold">
-          {isRtl ? 'كلمة المرور' : 'Password'} *
-          <PasswordInput
-            name="password"
-            dir="ltr"
-            autoComplete="current-password"
-            required
-            maxLength={256}
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            className="h-12 rounded-xl border border-border bg-background px-4"
-          />
-        </label>
-        {error && (
-          <p role="alert" className="text-sm text-destructive leading-7">
-            {error}
+    <div className="min-h-dvh bg-[#F4FAFF] dark:bg-background flex flex-col items-center justify-center p-4 sm:p-6 font-sans" dir={isRtl ? 'rtl' : 'ltr'}>
+      <div className="mb-4 flex w-full max-w-4xl items-center justify-between">
+        <Link href="/" className="inline-flex items-center gap-1.5 text-xs font-bold text-muted-foreground hover:text-foreground">
+          <ArrowLeft className="size-4 rtl:rotate-180" />
+          {isRtl ? 'الموقع الرئيسي' : 'Main website'}
+        </Link>
+        <div className="flex items-center gap-2">
+          <ThemeToggle />
+          <LanguageToggle />
+        </div>
+      </div>
+      <div className="motion-enter grid w-full max-w-4xl overflow-hidden rounded-3xl border border-slate-200/80 bg-card shadow-[0_30px_80px_-30px_rgba(6,26,56,0.45)] dark:border-white/10 lg:grid-cols-12">
+        <aside className="relative hidden flex-col justify-between overflow-hidden bg-gradient-to-b from-[#0B1E45] to-[#06132E] p-8 text-white lg:col-span-5 lg:flex">
+          <div className="pointer-events-none absolute -top-20 -start-16 size-72 rounded-full bg-[#087CF4]/35 blur-3xl" />
+          <div className="relative"><ClinicLogo size="md" variant="dark" /></div>
+          <div className="relative space-y-3">
+            <span className="grid size-14 place-items-center rounded-2xl bg-white/10 ring-1 ring-white/15">
+              <ShieldCheck className="size-7 text-[#02CFF3]" />
+            </span>
+            <h2 className="text-2xl font-black leading-tight">{isRtl ? 'لوحة إدارة المنصة' : 'Platform control panel'}</h2>
+            <p className="text-sm leading-7 text-white/65">
+              {isRtl ? 'العيادات، الاشتراكات، الواجهة الرئيسية وواتساب من مكان واحد.' : 'Clinics, subscriptions, the landing page and WhatsApp in one place.'}
+            </p>
+          </div>
+          <p className="relative text-[11px] font-semibold text-white/45">{isRtl ? 'دخول مؤمّن للمالك فقط' : 'Secure owner-only access'}</p>
+        </aside>
+        <div className="p-6 sm:p-10 lg:col-span-7">
+          <div className="mb-6 flex justify-center lg:hidden"><ClinicLogo size="md" /></div>
+          <h1 className="text-2xl font-black text-foreground sm:text-3xl">{isRtl ? 'دخول مالك المنصة' : 'Platform owner sign-in'}</h1>
+          <p className="mt-2 mb-7 text-sm text-muted-foreground">
+            {isRtl ? 'سجّل بحساب المالك عشان تدير العيادات والواجهة الرئيسية.' : 'Sign in with the owner account to manage clinics and the landing page.'}
           </p>
-        )}
-        <Button type="submit" disabled={busy} className="w-full h-12">
-          {busy ? <LoaderCircle className="animate-spin" /> : <ShieldCheck />}
-          {isRtl ? 'تسجيل الدخول' : 'Sign in'}
-        </Button>
-      </form>
+          <form onSubmit={login} className="space-y-5">
+            <label className="grid gap-2 text-xs font-bold text-muted-foreground">
+              {isRtl ? 'البريد الإلكتروني' : 'Email'}
+              <input
+                name="email"
+                type="email"
+                dir="ltr"
+                autoComplete="username"
+                required
+                placeholder="owner@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="h-12 rounded-xl border border-border bg-background px-4 text-sm text-foreground outline-none focus:border-[#087CF4] focus:ring-4 focus:ring-[#087CF4]/15"
+              />
+            </label>
+            <label className="grid gap-2 text-xs font-bold text-muted-foreground">
+              {isRtl ? 'كلمة المرور' : 'Password'}
+              <PasswordInput
+                name="password"
+                dir="ltr"
+                autoComplete="current-password"
+                required
+                maxLength={256}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="h-12 rounded-xl border border-border bg-background px-4"
+              />
+            </label>
+            {error && (
+              <p role="alert" className="rounded-xl bg-destructive/10 px-3 py-2 text-sm leading-7 text-destructive">
+                {error}
+              </p>
+            )}
+            <Button type="submit" disabled={busy} className="motion-press h-12 w-full rounded-xl bg-[#087CF4] text-sm font-black text-white hover:bg-[#0769D1]">
+              {busy ? <LoaderCircle className="animate-spin" /> : <ShieldCheck />}
+              {isRtl ? 'تسجيل الدخول' : 'Sign in'}
+            </Button>
+          </form>
+        </div>
+      </div>
     </div>
   )
 }

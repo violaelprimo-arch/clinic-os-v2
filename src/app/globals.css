@@ -176,21 +176,25 @@ html[dir="ltr"], [dir="ltr"] {
    ========================================================================= */
 
 /* Primary Gradient CTA */
+/* Primary action. Solid brand blue (PR #42 identity): one strong color, no
+   gradient, no lift, so every screen's main button reads the same. */
 .yalla-gradient-btn {
-  background: linear-gradient(135deg, #087CF4 0%, #0284C7 100%);
+  background: #087CF4;
   color: #FFFFFF;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 4px 14px 0 rgba(8, 124, 244, 0.28), inset 0 1px 0 0 rgba(255, 255, 255, 0.3);
+  border: 1px solid transparent;
+  box-shadow: 0 8px 20px -10px rgba(8, 124, 244, 0.55);
   border-radius: 14px;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 150ms ease-out, box-shadow 150ms ease-out, transform 120ms ease-out;
 }
 .yalla-gradient-btn:hover {
-  filter: brightness(1.05);
-  box-shadow: 0 6px 20px 0 rgba(8, 124, 244, 0.38), inset 0 1px 0 0 rgba(255, 255, 255, 0.4);
-  transform: translateY(-1px);
+  background: #0769D1;
+  box-shadow: 0 10px 24px -10px rgba(8, 124, 244, 0.6);
 }
 .yalla-gradient-btn:active {
   transform: scale(0.98);
+}
+.yalla-gradient-btn:disabled {
+  opacity: 0.55;
 }
 
 /* Base card (squircle with layered highlight) */

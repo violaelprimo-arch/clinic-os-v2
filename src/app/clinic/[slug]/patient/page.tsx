@@ -467,7 +467,7 @@ export default function PatientDashboardPage() {
               <button
                 type="button"
                 onClick={() => setBookingModalOpen(true)}
-                className="w-full py-4 rounded-2xl bg-gradient-to-r from-[#087BFF] to-[#0D9488] text-white font-black text-sm shadow-lg shadow-[#087BFF]/20 hover:opacity-95 transition-all cursor-pointer flex items-center justify-center gap-2"
+                className="w-full py-4 rounded-2xl bg-[#087CF4] hover:bg-[#0769D1] text-white font-black text-sm shadow-lg shadow-[#087CF4]/20 motion-press transition-all cursor-pointer flex items-center justify-center gap-2"
               >
                 <Plus className="w-5 h-5" />
                 <span>{isRtl ? 'احجز موعدك الآن' : 'Book an appointment now'}</span>
@@ -588,7 +588,7 @@ export default function PatientDashboardPage() {
 
             {/* Next Upcoming Appointment & Live Queue Banner */}
             {nextAppt ? (
-              <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-r from-sky-600 via-sky-700 to-indigo-700 text-white shadow-lg space-y-4">
+              <div className="p-5 sm:p-6 rounded-3xl bg-gradient-to-b from-[#0B1E45] to-[#06132E] text-white ring-1 ring-white/5 shadow-lg space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                   <div className="space-y-1">
                     <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-sm text-white text-xs font-black">
@@ -653,7 +653,7 @@ export default function PatientDashboardPage() {
                 </div>
               </div>
             ) : (
-              <div className="p-6 rounded-3xl bg-gradient-to-br from-[#082544] via-[#0a4e99] to-[#0D9488] text-white shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
+              <div className="p-6 rounded-3xl bg-gradient-to-b from-[#0B1E45] to-[#06132E] text-white shadow-xl flex flex-col sm:flex-row items-center justify-between gap-4">
                 <div className="flex items-center gap-4 text-center sm:text-start">
                   <div className="w-14 h-14 rounded-2xl bg-white/15 backdrop-blur-md text-cyan-200 flex items-center justify-center shrink-0">
                     <Calendar className="w-7 h-7" />
@@ -686,50 +686,31 @@ export default function PatientDashboardPage() {
                 <div className="space-y-6">
                   {/* Large Senior-Friendly Quick Action Bento Tiles */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setBookingModalOpen(true)}
-                      className="p-4 rounded-3xl bg-[#087BFF]/10 hover:bg-[#087BFF]/15 border border-[#087BFF]/25 text-right space-y-2 transition-all cursor-pointer"
-                    >
-                      <div className="w-11 h-11 rounded-2xl bg-[#087BFF] text-white flex items-center justify-center shadow-sm">
-                        <Plus className="w-5 h-5" />
-                      </div>
-                      <span className="block font-black text-sm text-[#082544] dark:text-white">حجز جديد</span>
-                      <span className="block text-[11px] text-muted-foreground">كشف أو تحاليل</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('prescriptions')}
-                      className="p-4 rounded-3xl bg-[#0D9488]/10 hover:bg-[#0D9488]/15 border border-[#0D9488]/25 text-right space-y-2 transition-all cursor-pointer"
-                    >
-                      <div className="w-11 h-11 rounded-2xl bg-[#0D9488] text-white flex items-center justify-center shadow-sm">
-                        <FileText className="w-5 h-5" />
-                      </div>
-                      <span className="block font-black text-sm text-[#082544] dark:text-white">الروشتات والنتائج</span>
-                      <span className="block text-[11px] text-muted-foreground">{prescriptions.length} روشتة مسجلة</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('visits')}
-                      className="p-4 rounded-3xl bg-[#06B6D4]/10 hover:bg-[#06B6D4]/15 border border-[#06B6D4]/25 text-right space-y-2 transition-all cursor-pointer"
-                    >
-                      <div className="w-11 h-11 rounded-2xl bg-[#06B6D4] text-white flex items-center justify-center shadow-sm">
-                        <Stethoscope className="w-5 h-5" />
-                      </div>
-                      <span className="block font-black text-sm text-[#082544] dark:text-white">الزيارات السابقة</span>
-                      <span className="block text-[11px] text-muted-foreground">{completedVisits.length} زيارة مكتملة</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab('invoices')}
-                      className="p-4 rounded-3xl bg-slate-100 hover:bg-slate-200/80 dark:bg-slate-800/70 dark:hover:bg-slate-800 border border-border text-right space-y-2 transition-all cursor-pointer"
-                    >
-                      <div className="w-11 h-11 rounded-2xl bg-[#082544] text-white flex items-center justify-center shadow-sm">
-                        <Receipt className="w-5 h-5" />
-                      </div>
-                      <span className="block font-black text-sm text-[#082544] dark:text-white">الفواتير والإشعارات</span>
-                      <span className="block text-[11px] text-muted-foreground">سجل المدفوعات</span>
-                    </button>
+                    {[
+                      { key: 'book', onClick: () => setBookingModalOpen(true), icon: Plus, tone: 'bg-[#087CF4] text-white', title: isRtl ? 'حجز جديد' : 'New booking', sub: isRtl ? 'كشف أو تحاليل' : 'Visit or lab tests', primary: true },
+                      { key: 'rx', onClick: () => setActiveTab('prescriptions'), icon: FileText, tone: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400', title: isRtl ? 'الروشتات والنتائج' : 'Prescriptions & results', sub: isRtl ? `${prescriptions.length} روشتة مسجلة` : `${prescriptions.length} on file` },
+                      { key: 'visits', onClick: () => setActiveTab('visits'), icon: Stethoscope, tone: 'bg-[#02CFF3]/12 text-[#0789B0] dark:text-[#77E7FF]', title: isRtl ? 'الزيارات السابقة' : 'Past visits', sub: isRtl ? `${completedVisits.length} زيارة مكتملة` : `${completedVisits.length} completed` },
+                      { key: 'invoices', onClick: () => setActiveTab('invoices'), icon: Receipt, tone: 'bg-slate-500/10 text-slate-700 dark:text-slate-300', title: isRtl ? 'الفواتير والمدفوعات' : 'Invoices & payments', sub: isRtl ? 'سجل المدفوعات' : 'Payment history' },
+                    ].map(({ key, onClick, icon: TileIcon, tone, title, sub, primary }) => (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={onClick}
+                        className={`motion-press group flex min-h-[132px] flex-col justify-between gap-3 rounded-3xl border p-4 text-start transition-colors cursor-pointer ${
+                          primary
+                            ? 'border-transparent bg-gradient-to-b from-[#0B1E45] to-[#06132E] text-white shadow-lg shadow-[#061A38]/20'
+                            : 'border-slate-200/80 bg-white hover:border-[#087CF4]/40 dark:border-slate-800 dark:bg-[#081526]'
+                        }`}
+                      >
+                        <span className={`grid size-11 place-items-center rounded-2xl ${tone}`}>
+                          <TileIcon className="size-5" />
+                        </span>
+                        <span>
+                          <span className={`block text-sm font-black ${primary ? 'text-white' : 'text-slate-900 dark:text-white'}`}>{title}</span>
+                          <span className={`mt-0.5 block text-[11px] ${primary ? 'text-white/60' : 'text-muted-foreground'}`}>{sub}</span>
+                        </span>
+                      </button>
+                    ))}
                   </div>
 
                   {/* Two columns: Recent Visits & Recent Prescriptions */}
@@ -845,7 +826,7 @@ export default function PatientDashboardPage() {
                           <button
                             type="button"
                             onClick={() => setSelectedRx(lastRx)}
-                            className="w-full py-2 rounded-xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-bold text-xs shadow-xs hover:opacity-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                            className="w-full py-2 rounded-xl bg-[#087CF4] hover:bg-[#0769D1] text-white font-bold text-xs shadow-xs hover:opacity-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                           >
                             <Download className="w-3.5 h-3.5" />
                             <span>{isRtl ? 'عرض وتحميل الروشتة PDF' : 'View & download prescription PDF'}</span>
@@ -1018,7 +999,7 @@ export default function PatientDashboardPage() {
                                       setSelectedApptForLive(appt)
                                       setLiveTurnOpen(true)
                                     }}
-                                    className="w-full py-2.5 rounded-xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-extrabold text-xs shadow-xs hover:opacity-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
+                                    className="w-full py-2.5 rounded-xl bg-[#087CF4] hover:bg-[#0769D1] text-white font-extrabold text-xs shadow-xs hover:opacity-95 transition-all flex items-center justify-center gap-1.5 cursor-pointer"
                                   >
                                     <Hourglass className="w-3.5 h-3.5" />
                                     <span>{isRtl ? 'متابعة الدور وتتبع الانتظار اللحظي' : 'Track your live turn & wait time'}</span>
@@ -1184,7 +1165,7 @@ export default function PatientDashboardPage() {
                               <button
                                 type="button"
                                 onClick={() => setSelectedVisitForDetails(visit)}
-                                className="py-2.5 px-4 rounded-xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-extrabold text-xs shadow-xs hover:opacity-95 transition-all flex items-center gap-1.5 cursor-pointer"
+                                className="py-2.5 px-4 rounded-xl bg-[#087CF4] hover:bg-[#0769D1] text-white font-extrabold text-xs shadow-xs hover:opacity-95 transition-all flex items-center gap-1.5 cursor-pointer"
                               >
                                 <Eye className="w-3.5 h-3.5" />
                                 <span>{isRtl ? 'تفاصيل الزيارة' : 'Visit details'}</span>
@@ -1615,7 +1596,7 @@ export default function PatientDashboardPage() {
         <button
           type="button"
           onClick={() => setBookingModalOpen(true)}
-          className="-mt-5 px-4 py-2.5 rounded-2xl bg-gradient-to-r from-[#087BFF] to-[#0D9488] text-white font-black text-xs shadow-lg shadow-[#087BFF]/30 flex items-center gap-1.5 cursor-pointer"
+          className="-mt-5 px-4 py-2.5 rounded-2xl bg-[#087CF4] text-white font-black text-xs shadow-lg shadow-[#087CF4]/30 flex items-center gap-1.5 cursor-pointer"
         >
           <Plus className="w-4 h-4" />
           <span>احجز</span>
@@ -1707,7 +1688,7 @@ export default function PatientDashboardPage() {
                 type="button"
                 disabled={isDownloadingPdf}
                 onClick={handleDownloadRx}
-                className="flex-1 py-3 rounded-2xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow hover:opacity-95 transition-all cursor-pointer disabled:opacity-50"
+                className="flex-1 py-3 rounded-2xl bg-[#087CF4] hover:bg-[#0769D1] text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow hover:opacity-95 transition-all cursor-pointer disabled:opacity-50"
               >
                 {isDownloadingPdf ? (
                   <>

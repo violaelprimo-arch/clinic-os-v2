@@ -106,11 +106,11 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
 
   const handleOpenBooking = (service?: any, branch?: any) => {
     if (!branchesResolved) {
-      toast.error('جارٍ التأكد من الفروع المتاحة؛ أعد المحاولة بعد لحظات')
+      toast.error(isRtl ? 'جارٍ التأكد من الفروع المتاحة؛ أعد المحاولة بعد لحظات' : 'Checking available branches, please try again in a moment')
       return
     }
     if (branches.length === 0 || (branch && !branches.some((b: any) => b.id === branch.id))) {
-      toast.error('لا يوجد فرع مفتوح لاستقبال الحجوزات حالياً')
+      toast.error(isRtl ? 'لا يوجد فرع مفتوح لاستقبال الحجوزات حالياً' : 'No branch is open for bookings right now')
       return
     }
     if (service) setSelectedService(service)

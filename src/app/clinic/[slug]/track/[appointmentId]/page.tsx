@@ -297,15 +297,21 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
 
   if (!appointment) {
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-4 text-foreground" dir={dir}>
-        <div className="yalla-card p-8 text-center max-w-sm w-full space-y-4">
-          <AlertCircle className="w-12 h-12 text-destructive mx-auto" />
-          <h2 className="text-lg font-bold text-foreground">{t('booking_not_found', 'لم يتم العثور على تذكرة الحجز')}</h2>
-          <div className="pt-2">
-            <a href={`/clinic/${slug}`} className="block w-full">
-              <Button variant="outline" className="w-full text-xs font-bold rounded-xl border-border">
-                {t('back_to_clinic', 'العودة لرئيسية العيادة')}
-              </Button>
+      <div className="min-h-dvh bg-[#F4FAFF] dark:bg-background flex items-center justify-center p-4 text-foreground" dir={dir}>
+        <div className="motion-enter w-full max-w-sm rounded-3xl border border-slate-200/80 bg-card p-8 text-center shadow-[0_24px_60px_-28px_rgba(6,26,56,0.4)] dark:border-white/10">
+          <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-rose-500/10 text-rose-600">
+            <AlertCircle className="size-8" />
+          </span>
+          <h2 className="mt-5 text-xl font-black text-foreground">{t('booking_not_found', 'لم يتم العثور على تذكرة الحجز')}</h2>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            {isRtl ? 'ممكن يكون الرابط ناقص أو الحجز اتلغى. تقدر تدوّر على دورك برقم موبايلك.' : 'The link may be incomplete or the booking was cancelled. You can look up your turn with your phone number.'}
+          </p>
+          <div className="mt-6 grid gap-2.5">
+            <a href={`/clinic/${slug}/track`} className="motion-press flex h-12 items-center justify-center rounded-xl bg-[#087CF4] text-sm font-black text-white hover:bg-[#0769D1]">
+              {isRtl ? 'دوّر على دوري برقم الموبايل' : 'Find my turn by phone'}
+            </a>
+            <a href={`/clinic/${slug}`} className="flex h-11 items-center justify-center rounded-xl text-sm font-bold text-muted-foreground hover:bg-muted">
+              {t('back_to_clinic', 'العودة لرئيسية العيادة')}
             </a>
           </div>
         </div>

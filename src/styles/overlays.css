@@ -394,6 +394,13 @@
   .yc-surface[data-has-close] > .yc-handle + :not(.yc-header):not(.yc-body) {
     padding-inline-end: 2.75rem;
   }
+  /* When a popup scrolls as a whole (overflow-y-auto on the surface), its
+     sections must keep their height. Otherwise the flex column squeezes the
+     header into a thin strip (booking popup: half-hidden doctor header). */
+  .yc-surface.overflow-y-auto > *,
+  .yc-surface.overflow-auto > * {
+    flex-shrink: 0;
+  }
   .yc-body {
     flex: 1 1 auto;
     min-height: 0;
