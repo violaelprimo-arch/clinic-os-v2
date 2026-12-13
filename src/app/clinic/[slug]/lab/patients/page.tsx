@@ -9,7 +9,6 @@ import {
   ScanLine,
   Printer,
   Phone,
-  X,
   FileText,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -21,6 +20,7 @@ import { MotionStagger, MotionStaggerItem } from '@/components/common/MotionShel
 import { getLabDisplayPatientName, type LabOrder, type LabResultRecord } from '@/lib/clinic-erp'
 import { toast } from 'sonner'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
+import { LatchedModal } from '@/components/ui/modal'
 
 export default function LabPatientsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
@@ -369,9 +369,7 @@ export default function LabPatientsPage({ params }: { params: Promise<{ slug: st
       )}
 
       {/* Patient Detail & Barcode Modal */}
-      {selectedPatient && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
-          <div className="bg-card border border-border rounded-3xl w-full max-w-4xl max-h-[90vh] overflow-y-auto p-6 space-y-5 shadow-2xl">
+      <LatchedModal value={selectedPatient} onClose={() => setSelectedPatient(null)} size="xl" tone="lab" mobile="fullscreen" className="overflow-y-auto p-6 space-y-5">{(selectedPatient) => (<>
             <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
@@ -394,15 +392,6 @@ export default function LabPatientsPage({ params }: { params: Promise<{ slug: st
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>طباعة الباركود والملف</span>
-                </Button>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  onClick={() => setSelectedPatient(null)}
-                  className="rounded-xl cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
                 </Button>
               </div>
             </div>
@@ -531,9 +520,7 @@ export default function LabPatientsPage({ params }: { params: Promise<{ slug: st
                 ))}
               </div>
             )}
-          </div>
-        </div>
-      )}
+          </>)}</LatchedModal>
     </div>
   )
 }

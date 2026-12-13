@@ -33,6 +33,7 @@ import { publishClinicQueueSignal } from '@/lib/queueSync'
 import { useLanguage } from '@/context/LanguageContext'
 import { serverMessage } from '@/lib/utils'
 import { AnimatedNumber } from '@/components/common/AnimatedNumber'
+import { Modal, ModalHeader, LatchedModal } from '@/components/ui/modal'
 
 const LAB_FLOW_ORDER: LabOrderStatus[] = [
   'requested',
@@ -876,15 +877,9 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
       )}
 
       {/* Add Lab Test Drawer */}
-      {testDrawerOpen && (
-        <div className="fixed inset-0 z-50 flex">
-          <div onClick={() => setTestDrawerOpen(false)} className="flex-1 bg-black/50" />
-          <div className="w-full max-w-md bg-card border-s border-border shadow-2xl flex flex-col h-full">
-            <div className="p-5 border-b border-border flex items-center justify-between">
-              <h3 className="font-black text-sm">{isRtl ? 'إضافة تحليل معمل جديد' : 'Add New Lab Test'}</h3>
-              <Button type="button" size="icon" variant="ghost" onClick={() => setTestDrawerOpen(false)}><X className="w-4 h-4" /></Button>
-            </div>
-            <form onSubmit={handleSaveTest} className="flex-1 overflow-y-auto p-5 space-y-3">
+      <Modal open={testDrawerOpen} onOpenChange={setTestDrawerOpen} presentation="drawer" size="md" tone="lab" mobile="fullscreen" dirty={Boolean(testForm.name)}>
+        <ModalHeader icon={<FlaskConical className="h-5 w-5" />} title={isRtl ? 'إضافة تحليل معمل جديد' : 'Add New Lab Test'} />
+            <form onSubmit={handleSaveTest} className="yc-body space-y-3">
               <div><Label className="text-xs font-bold">{isRtl ? 'اسم التحليل *' : 'Test name *'}</Label><Input required value={testForm.name} onChange={(e) => setTestForm({ ...testForm, name: e.target.value })} placeholder={(isRtl ? 'مثال: صورة دم كاملة (CBC)' : 'e.g. Complete Blood Count (CBC)')} className="h-9 text-xs mt-1" /></div>
               <div className="grid grid-cols-2 gap-3">
                 <div><Label className="text-xs font-bold">{isRtl ? 'كود التحليل' : 'Test code'}</Label><Input value={testForm.code} onChange={(e) => setTestForm({ ...testForm, code: e.target.value })} placeholder="CBC-01" className="h-9 text-xs mt-1 font-mono" /></div>
@@ -923,22 +918,25 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
                 </div>
               )}
 
-              <Button type="submit" disabled={savingTest} className="w-full h-10 text-xs font-black bg-teal-600 text-white rounded-xl mt-4">
-                {savingTest ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : (isRtl ? 'حفظ التحليل' : 'Save Test')}
-              </Button>
+              <div className="yc-footer">
+                <Button type="button" variant="outline" onClick={() => setTestDrawerOpen(false)} className="rounded-xl text-xs">
+                  {isRtl ? 'إلغاء' : 'Cancel'}
+                </Button>
+                <Button data-primary type="submit" disabled={savingTest} className="h-10 px-6 text-xs font-black bg-teal-600 text-white rounded-xl">
+                  {savingTest ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : (isRtl ? 'حفظ التحليل' : 'Save Test')}
+                </Button>
+              </div>
             </form>
-          </div>
-        </div>
-      )}
+      </Modal>
 
       {/* Result Modal */}
-      {resultOrder && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-card border border-border rounded-2xl max-w-2xl w-full p-6 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
-              <h3 className="font-black text-sm">{isRtl ? 'نتيجة التحليل:' : 'Test result:'} {resultOrder.orderNumber} — {resultOrder.patientName}</h3>
-              <Button type="button" size="icon" variant="ghost" onClick={() => setResultOrder(null)}><X className="w-4 h-4" /></Button>
-            </div>
+      <LatchedModal value={resultOrder} onClose={() => setResultOrder(null)} size="lg" tone="lab" mobile="fullscreen">{(resultOrder) => (<>
+            <ModalHeader
+              icon={<FlaskConical className="h-5 w-5" />}
+              title={isRtl ? 'نتيجة التحليل' : 'Test result'}
+              description={`${resultOrder.orderNumber} — ${resultOrder.patientName}`}
+            />
+            <div className="yc-body space-y-4">
 
             <div className="space-y-2 max-h-60 overflow-y-auto">
               {resultRows.map((row, i) => (
@@ -957,18 +955,17 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
             <Input value={resultPdfUrl} onChange={(e) => setResultPdfUrl(e.target.value)} placeholder={(isRtl ? 'رابط ملف PDF للنتيجة (اختياري)' : 'Result PDF link (optional)')} className="h-9 text-xs font-mono" dir="ltr" />
             <textarea rows={2} value={resultNotes} onChange={(e) => setResultNotes(e.target.value)} placeholder={(isRtl ? 'ملاحظات فنية...' : 'Technical notes...')} className="w-full rounded-xl border bg-background p-2.5 text-xs" />
 
-            <div className="flex items-center justify-end gap-2 pt-2 border-t">
+            <div className="yc-footer">
               <Button type="button" variant="outline" onClick={() => handleSaveResult(false)} disabled={savingResult} className="h-9 text-xs font-bold">
                 {isRtl ? 'حفظ للمراجعة' : 'Save for Review'}
               </Button>
-              <Button type="button" onClick={() => handleSaveResult(true)} disabled={savingResult} className="h-9 text-xs font-black bg-teal-600 text-white">
+              <Button data-primary type="button" onClick={() => handleSaveResult(true)} disabled={savingResult} className="h-9 text-xs font-black bg-teal-600 text-white">
                 <CheckCircle2 className="w-4 h-4 me-1.5" />
                 {isRtl ? 'اعتماد النتيجة وإتاحتها للمريض' : 'Approve Result & Share with Patient'}
               </Button>
             </div>
-          </div>
-        </div>
-      )}
+            </div>
+          </>)}</LatchedModal>
     </div>
   )
 }
