@@ -663,6 +663,38 @@ export function resolveEffectiveWhatsAppTemplates(
   return result
 }
 
+// Queue clicks (call/skip/complete) check WhatsApp opt-in settings on every
+// transition. Reading clinic_whatsapp_configs each time cost one Firestore read
+// per click, so the queue paths use this short per-isolate cache. It is only an
+// opt-in gate: actual sending re-reads the config. Settings routes invalidate it.
+const QUEUE_CONFIG_TTL_MS = 30_000
+const queueConfigCache = new WeakMap<object, Map<string, { value: Promise<ClinicWhatsAppConfig | null>; expiresAt: number }>>()
+
+export function invalidateClinicWhatsAppConfigCache(clinicId?: string) {
+  const perStore = queueConfigCache.get(activeStore as object)
+  if (!perStore) return
+  if (clinicId) perStore.delete(clinicId)
+  else perStore.clear()
+}
+
+export function getClinicWhatsAppConfigForQueue(
+  clinicId: string,
+  store: WhatsAppQueueStore = activeStore,
+): Promise<ClinicWhatsAppConfig | null> {
+  if (!clinicId) return Promise.resolve(null)
+  let perStore = queueConfigCache.get(store as object)
+  if (!perStore) {
+    perStore = new Map()
+    queueConfigCache.set(store as object, perStore)
+  }
+  const now = Date.now()
+  const hit = perStore.get(clinicId)
+  if (hit && hit.expiresAt > now) return hit.value
+  const value = getClinicWhatsAppConfig(clinicId, store).catch(() => null)
+  perStore.set(clinicId, { value, expiresAt: now + QUEUE_CONFIG_TTL_MS })
+  return value
+}
+
 export async function getClinicWhatsAppConfig(
   clinicId: string,
   store: WhatsAppQueueStore = activeStore,
@@ -1575,7 +1607,7 @@ export async function schedulePostVisitReview(params: PostVisitReviewParams) {
   if (!params.clinicId || ids.length === 0) return { scheduled: 0 }
   try {
     // Cheap opt-in check first: most clinics never turn this on, so skip the policy reads.
-    const waConfigOnly = await getClinicWhatsAppConfig(params.clinicId, store)
+    const waConfigOnly = await getClinicWhatsAppConfigForQueue(params.clinicId, store)
     if (waConfigOnly?.settings?.sendReviewRequest !== true) return { scheduled: 0, skipped: 'FEATURE_DISABLED' }
     const { clinicDoc, waConfig, policy } = await resolveClinicAndPolicy(params.clinicId, params.clinicDoc, waConfigOnly, store)
     if (!policy.features.post_visit_review?.autoSend) return { scheduled: 0, skipped: 'FEATURE_DISABLED' }

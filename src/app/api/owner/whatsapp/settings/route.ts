@@ -5,6 +5,7 @@ import {
   ClinicWhatsAppSettings,
   DEFAULT_WHATSAPP_SETTINGS
 } from '@/lib/server/whatsapp-scheduler'
+import { invalidateClinicWhatsAppConfigCache } from '@/lib/server/whatsapp-scheduler'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,6 +15,8 @@ const noStore = {
 }
 
 export async function POST(req: NextRequest) {
+  // Queue paths cache WhatsApp opt-in settings briefly; drop it on any settings change.
+  invalidateClinicWhatsAppConfigCache()
   try {
     // 1. Authenticate Platform Owner
     await authenticateOwnerRequest(req)

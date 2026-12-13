@@ -29,6 +29,7 @@ import {
 } from '@/lib/clinic-message-templates'
 import { isSafeReviewUrl, resolveEffectiveWhatsAppPolicy } from '@/lib/whatsapp-policy'
 import { queryDocumentsByField, queryAllDocumentsByField } from '@/lib/server/firebase-rest'
+import { invalidateClinicWhatsAppConfigCache } from '@/lib/server/whatsapp-scheduler'
 
 export const dynamic = 'force-dynamic'
 
@@ -317,6 +318,8 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ slug: string }> },
 ) {
+  // Queue paths cache WhatsApp opt-in settings briefly; drop it on any settings change.
+  invalidateClinicWhatsAppConfigCache()
   if (!sameOriginMutation(req)) {
     return NextResponse.json({ error: 'غير مصرح' }, { status: 403, headers: noStore })
   }
