@@ -96,7 +96,7 @@ export default function RootLayout({
                     localStorage.setItem('yc_sidebar', sb);
                   }
                   if (legacy !== null) localStorage.removeItem('clinic_admin_sidebar_open');
-                  if (sb === 'compact') document.documentElement.setAttribute('data-yc-sidebar', 'compact');
+                  if (sb === 'compact' || sb === 'hidden') document.documentElement.setAttribute('data-yc-sidebar', sb);
                 } catch (e) {}
               })();
             `,

@@ -17,6 +17,14 @@
   html[data-yc-sidebar='compact'] .yc-sidebar {
     --yc-sb-w: 4.75rem;
   }
+  /* Hidden: slides to zero width; the top-bar button brings it back. */
+  html[data-yc-sidebar='hidden'] .yc-sidebar {
+    --yc-sb-w: 0rem;
+    border-inline-end-width: 0 !important;
+    box-shadow: none;
+    visibility: hidden;
+    transition: width 300ms var(--yc-ease-sheet, cubic-bezier(0.32, 0.72, 0, 1)), visibility 0s linear 300ms;
+  }
 
   /* Labels clip instead of re-flowing, so icons never move */
   .yc-sb-label {
@@ -130,9 +138,6 @@
   /* Collapse toggle */
   .yc-sb-toggle svg {
     transition: transform 300ms var(--yc-ease-sheet, ease-out);
-  }
-  html[data-yc-sidebar='compact'] .yc-sb-toggle svg {
-    transform: scaleX(-1);
   }
 
   /* ---------- Mobile / tablet navigation drawer ---------- */

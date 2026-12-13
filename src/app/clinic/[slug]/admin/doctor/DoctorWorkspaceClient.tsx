@@ -67,7 +67,28 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null)
   const [lastVisitDate, setLastVisitDate] = useState<string | null>(null)
   const [focusMode, setFocusMode] = useState(false)
-  const [queueCollapsed, setQueueCollapsed] = useState(false)
+  // The live queue is hidden by default to keep the workspace calm; the doctor
+  // opens it with the "Show queue" button and the choice is remembered.
+  const [queueCollapsed, setQueueCollapsedState] = useState(true)
+  const queuePrefRef = React.useRef(true)
+  useEffect(() => {
+    try {
+      if (localStorage.getItem('yc_doctor_queue') === 'shown') {
+        queuePrefRef.current = false
+        setQueueCollapsedState(false)
+      }
+    } catch {}
+  }, [])
+  const setQueueCollapsed = useCallback((value: boolean | ((prev: boolean) => boolean), remember = true) => {
+    setQueueCollapsedState((prev) => {
+      const next = typeof value === 'function' ? value(prev) : value
+      if (remember) {
+        queuePrefRef.current = next
+        try { localStorage.setItem('yc_doctor_queue', next ? 'hidden' : 'shown') } catch {}
+      }
+      return next
+    })
+  }, [])
   const [animationsPaused, setAnimationsPaused] = useState(false)
   const [showShortcutsModal, setShowShortcutsModal] = useState(false)
   const [isBusyQueue, setIsBusyQueue] = useState(false)
@@ -520,7 +541,8 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
   const handleToggleFocusMode = () => {
     setFocusMode((prev) => {
       const next = !prev
-      setQueueCollapsed(next)
+      // Focus mode hides the queue; leaving it restores the doctor's choice.
+      setQueueCollapsed(next ? true : queuePrefRef.current, false)
       return next
     })
   }
@@ -639,10 +661,13 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
               size="sm"
               variant="outline"
               onClick={() => setQueueCollapsed((c) => !c)}
-              className="h-8 text-xs font-bold rounded-xl cursor-pointer gap-1.5"
+              aria-expanded={!queueCollapsed}
+              aria-controls="doctor-live-queue"
+              className={`h-8 text-xs font-bold rounded-xl cursor-pointer gap-1.5 ${queueCollapsed ? 'border-[#086BFA]/40 bg-[#086BFA]/8 text-[#086BFA] hover:bg-[#086BFA]/12' : ''}`}
             >
               <Users className="w-3.5 h-3.5 text-[#086BFA]" />
-              <span>{queueCollapsed ? (isRtl ? `إظهار الطابور (${waitingPatients.length})` : `Show queue (${waitingPatients.length})`) : (isRtl ? 'إخفاء الطابور' : 'Hide queue')}</span>
+              <span>{queueCollapsed ? (isRtl ? 'إظهار الطابور' : 'Show queue') : (isRtl ? 'إخفاء الطابور' : 'Hide queue')}</span>
+              <span className="min-w-5 rounded-full bg-[#086BFA] px-1.5 text-[10px] font-black leading-5 text-white tabular-nums">{waitingPatients.length}</span>
             </Button>
             <Button
               type="button"
@@ -712,7 +737,8 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
           />
         </div>
 
-        <div className={queueCollapsed ? 'order-1' : 'lg:col-span-3 order-1 lg:order-2'}>
+        {!queueCollapsed && (
+        <div id="doctor-live-queue" className="motion-pop lg:col-span-3 order-1 lg:order-2">
           <CollapsibleQueueSidebar
             collapsed={queueCollapsed}
             onToggleCollapse={() => setQueueCollapsed((c) => !c)}
@@ -727,6 +753,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
             stats={statsSummary}
           />
         </div>
+        )}
       </div>
 
       {/* Unsaved / Active Exam Guardrail Confirmation Modal */}
