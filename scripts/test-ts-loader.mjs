@@ -11,7 +11,8 @@ export async function resolve(specifier, context, next) {
       url: 'data:text/javascript,export class DurableObject{constructor(ctx,env){this.ctx=ctx;this.env=env}}',
       shortCircuit: true,
     }
-  if (specifier === 'next/server') return next('next/server.js', context)
+  // next/* subpaths (next/server, next/link, next/navigation...) have no ESM "exports"; add .js
+  if (/^next\/[a-z-]+$/.test(specifier)) return next(`${specifier}.js`, context)
   if (specifier.startsWith('@/'))
     specifier = pathToFileURL(path.join(root, 'src', specifier.slice(2))).href
   if (specifier.startsWith('.') || specifier.startsWith('file:')) {
