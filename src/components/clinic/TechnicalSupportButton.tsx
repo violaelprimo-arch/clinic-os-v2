@@ -4,9 +4,8 @@ import { useState, useEffect } from 'react'
 import { db } from '@/lib/firebase'
 import { collection, getDocs } from 'firebase/firestore'
 import { Button } from '@/components/ui/button'
-import {
-  Headphones, Phone, MessageSquare, X, ShieldCheck, CheckCircle2, ChevronLeft
-} from 'lucide-react'
+import { Headphones, Phone, MessageSquare } from 'lucide-react'
+import { Modal, ModalBody, ModalHeader } from '@/components/ui/modal'
 import { formatEgyptianPhoneForWhatsApp } from '@/lib/whatsappShare'
 
 export interface SupportNumber {
@@ -25,7 +24,7 @@ export function TechnicalSupportButton({
   variant?: 'compact' | 'pill' | 'block' | 'floating'
   className?: string
 }) {
-  const { t } = useLanguage()
+  const { t, isRtl } = useLanguage()
   const [supportNumbers, setSupportNumbers] = useState<SupportNumber[]>([])
   const [isOpen, setIsOpen] = useState(false)
   const [loading, setLoading] = useState(true)
@@ -104,69 +103,43 @@ export function TechnicalSupportButton({
         </button>
       )}
 
-      {/* Support Numbers Modal */}
-      {isOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4" dir="rtl">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full shadow-2xl border border-slate-100 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-slate-100">
-              <div className="flex items-center gap-2">
-                <div className="w-9 h-9 rounded-xl bg-blue-50 text-[#087CF4] flex items-center justify-center">
-                  <Headphones className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-black text-sm text-[#182230]">الدعم الفني — Yalla Clinic</h3>
-                  <p className="text-[10px] text-slate-400">يسعدنا تقديم المساعدة على مدار الساعة</p>
-                </div>
+      {/* Support numbers */}
+      <Modal open={isOpen} onClose={() => setIsOpen(false)} size="xs" mobile="sheet" dir={isRtl ? 'rtl' : 'ltr'}>
+        <ModalHeader
+          icon={<Headphones />}
+          title={isRtl ? 'الدعم الفني' : 'Technical support'}
+          description={isRtl ? 'كلّمنا أو ابعت واتساب، وهنرد عليك في أسرع وقت' : 'Call us or send a WhatsApp message and we will get back to you'}
+        />
+        <ModalBody className="space-y-2.5" reveal>
+          {supportNumbers.map((num, i) => (
+            <div key={i} className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-muted/40 p-3">
+              <div className="min-w-0 space-y-0.5">
+                <span className="block truncate text-xs font-bold text-foreground">
+                  {num.label || num.department || (isRtl ? 'الدعم الفني للمنصة' : 'Platform support')}
+                </span>
+                <span className="block font-mono text-[11px] text-muted-foreground" dir="ltr">{num.phone}</span>
               </div>
-              <button
-                onClick={() => setIsOpen(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-
-            <div className="space-y-2.5">
-              {supportNumbers.map((num, i) => (
-                <div
-                  key={i}
-                  className="p-3 rounded-2xl bg-slate-50 border border-slate-100 flex items-center justify-between gap-3"
+              <div className="flex shrink-0 items-center gap-1.5">
+                <a
+                  href={`tel:${num.phone}`}
+                  className="motion-press grid h-10 w-10 place-items-center rounded-xl border border-border bg-card text-foreground transition-colors hover:border-primary hover:text-primary"
+                  aria-label={isRtl ? 'اتصال' : 'Call'}
                 >
-                  <div className="space-y-0.5">
-                    <span className="font-bold text-xs text-[#182230] block">
-                      {num.label || num.department || 'الدعم الفني للمنصة'}
-                    </span>
-                    <span className="text-[11px] font-mono text-slate-500 block" dir="ltr">
-                      {num.phone}
-                    </span>
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <a
-                      href={`tel:${num.phone}`}
-                      className="p-2 rounded-xl bg-white border border-slate-200 text-slate-700 hover:text-[#087CF4] hover:border-[#087CF4] transition-colors"
-                      title="اتصال هاتفي"
-                    >
-                      <Phone className="w-4 h-4" />
-                    </a>
-                    <button
-                      onClick={() => openWhatsApp(num.phone)}
-                      className="p-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-600 hover:bg-emerald-100 transition-colors"
-                      title="مراسلة عبر واتساب"
-                    >
-                      <MessageSquare className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
+                  <Phone className="h-4 w-4" />
+                </a>
+                <button
+                  type="button"
+                  onClick={() => openWhatsApp(num.phone)}
+                  className="motion-press grid h-10 w-10 place-items-center rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-600 transition-colors hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-400"
+                  aria-label={isRtl ? 'مراسلة على واتساب' : 'Message on WhatsApp'}
+                >
+                  <MessageSquare className="h-4 w-4" />
+                </button>
+              </div>
             </div>
-
-            <div className="pt-2 text-center text-[10px] text-slate-400 border-t border-slate-100">
-              جميع الحقوق محفوظة YallaCodeX 2026
-            </div>
-          </div>
-        </div>
-      )}
+          ))}
+        </ModalBody>
+      </Modal>
     </>
   )
 }

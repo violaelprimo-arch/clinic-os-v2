@@ -64,6 +64,7 @@ import {
 import { serverMessage } from '@/lib/utils'
 import { drugCompanyLabel } from '@/lib/drugCompanyNames'
 import { searchMasterCatalog } from '@/lib/lab-templates'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 export interface PrescriptionEditorProps {
   slug: string
@@ -1064,16 +1065,19 @@ export function PrescriptionEditor({
     toast.success((isRtl ? 'تم مسح المسودة والبدء بروشتة جديدة' : 'Draft cleared; started a new prescription'))
   }
 
-  const handleRepeatLastRx = () => {
+  const handleRepeatLastRx = async () => {
     if (!lastRxCandidate) return
     const hasCurrentDrugs = drugs.some((d: any) => String(d?.name || '').trim())
     if (
       hasCurrentDrugs &&
-      !window.confirm(
-        isRtl
-          ? 'الروشتة الحالية فيها أدوية. تحب تستبدلها بأدوية آخر روشتة؟'
-          : 'The current prescription already has drugs. Replace them with the last prescription?',
-      )
+      !(await confirmDialog({
+        tone: 'warning',
+        title: isRtl ? 'استبدال أدوية الروشتة الحالية؟' : 'Replace the current drugs?',
+        description: isRtl
+          ? 'الروشتة الحالية فيها أدوية. هتتستبدل بأدوية آخر روشتة للمريض.'
+          : 'The current prescription already has drugs. They will be replaced with the last prescription.',
+        confirmLabel: isRtl ? 'استبدل' : 'Replace',
+      }))
     ) {
       return
     }
@@ -1243,7 +1247,12 @@ export function PrescriptionEditor({
   // Delete template (built-in or custom) with safety confirm dialog
   const handleDeleteTemplate = async (tmpl: any) => {
     const templateName = tmpl.name ? tmpl.name.split('(')[0].trim() : (isRtl ? 'القالب' : 'template')
-    const confirmed = window.confirm(isRtl ? `هل تريد حذف قالب «${templateName}»؟ ستبقى الروشتات السابقة محفوظة.` : `Delete the template "${templateName}"? Previous prescriptions will be kept.`)
+    const confirmed = await confirmDialog({
+      tone: 'danger',
+      title: isRtl ? `حذف قالب «${templateName}»؟` : `Delete the template "${templateName}"?`,
+      description: isRtl ? 'الروشتات اللي اتكتبت قبل كده هتفضل محفوظة.' : 'Prescriptions written before stay saved.',
+      confirmLabel: isRtl ? 'احذف القالب' : 'Delete template',
+    })
     if (!confirmed) return
 
     try {

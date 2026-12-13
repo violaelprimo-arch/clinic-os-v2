@@ -95,6 +95,8 @@ import {
 } from '@/lib/landing-service'
 import { toast } from 'sonner'
 import { LandingPageTabsBar } from './LandingPageTabsBar'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { Modal } from '@/components/ui/modal'
 import '@/components/landing/landing.css'
 
 const STAT_ICONS: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -333,8 +335,7 @@ function LivePreview({
       </div>
 
       {/* Fullscreen Modal Preview Overlay */}
-      {isFullscreen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex flex-col p-4 sm:p-6 animate-in fade-in duration-200">
+      <Modal open={isFullscreen} onClose={() => setIsFullscreen(false)} size="full" mobile="fullscreen" edge={false} showClose={false} aria-label={isRtl ? 'معاينة بملء الشاشة' : 'Full-screen preview'} className="dark border-white/10 bg-slate-950 p-4 text-white sm:p-6">
           <div className="flex items-center justify-between pb-4 border-b border-white/10 text-white">
             <div className="flex items-center gap-3">
               <h3 className="text-sm font-black flex items-center gap-2">
@@ -418,8 +419,7 @@ function LivePreview({
               />
             </div>
           </div>
-        </div>
-      )}
+        </Modal>
     </section>
   )
 }
@@ -614,7 +614,7 @@ export function LandingPageManager() {
   }
 
   const handleDeleteInquiry = async (id: string) => {
-    if (!window.confirm((isRtl ? 'هل تريد نقل هذه الرسالة إلى سلة المهملات؟' : 'Move this message to the trash?'))) return
+    if (!(await confirmDialog({ title: (isRtl ? 'هل تريد نقل هذه الرسالة إلى سلة المهملات؟' : 'Move this message to the trash?'), tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) return
     try {
       await updateLandingInquiry(id, {
         isDeleted: true,
@@ -661,7 +661,7 @@ export function LandingPageManager() {
   }
 
   const handlePermanentDeleteInquiry = async (id: string) => {
-    if (!window.confirm((isRtl ? 'تحذير: هل أنت متأكد من حذف هذه الرسالة نهائيًا؟ لن يمكنك استعادتها.' : 'Warning: permanently delete this message? You will not be able to restore it.'))) return
+    if (!(await confirmDialog({ title: (isRtl ? 'تحذير: هل أنت متأكد من حذف هذه الرسالة نهائيًا؟ لن يمكنك استعادتها.' : 'Warning: permanently delete this message? You will not be able to restore it.'), tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) return
     try {
       await deleteLandingInquiry(id)
       setInquiries((prev) => prev.filter((i) => i.id !== id))
@@ -698,7 +698,7 @@ export function LandingPageManager() {
   }
 
   const handleRejectFeedback = async (id: string) => {
-    if (!window.confirm((isRtl ? 'هل تريد بالتأكيد رفض وحذف هذا الرأي؟' : 'Reject and delete this review?'))) return
+    if (!(await confirmDialog({ title: (isRtl ? 'هل تريد بالتأكيد رفض وحذف هذا الرأي؟' : 'Reject and delete this review?'), tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) return
     try {
       await deleteClientFeedback(id)
       setClientFeedbacks((prev) => prev.filter((f) => f.id !== id))
@@ -752,8 +752,8 @@ export function LandingPageManager() {
           {isDirty && (
             <button
               type="button"
-              onClick={() => {
-                if (confirm((isRtl ? 'هل أنت متأكد من التراجع عن جميع التعديلات غير المنشورة؟' : 'Discard all unpublished changes?'))) {
+              onClick={async () => {
+                if ((await confirmDialog({ title: (isRtl ? 'هل أنت متأكد من التراجع عن جميع التعديلات غير المنشورة؟' : 'Discard all unpublished changes?'), tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) {
                   setConfig(JSON.parse(savedJson))
                 }
               }}
@@ -1357,8 +1357,8 @@ export function LandingPageManager() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => {
-                    if (confirm((isRtl ? 'هل أنت متأكد من استعادة بطاقات المشهد الافتراضية؟' : 'Restore the default scene cards?'))) {
+                  onClick={async () => {
+                    if ((await confirmDialog({ title: (isRtl ? 'هل أنت متأكد من استعادة بطاقات المشهد الافتراضية؟' : 'Restore the default scene cards?'), tone: 'warning', confirmLabel: isRtl ? 'تأكيد' : 'Confirm' }))) {
                       setConfigField('orbitCards', structuredClone(DEFAULT_ORBIT_CARDS))
                       toast.success((isRtl ? 'تمت استعادة بطاقات المشهد الافتراضية بنجاح' : 'Default scene cards restored'))
                     }
@@ -1896,8 +1896,8 @@ export function LandingPageManager() {
                       </button>
                       <button
                         type="button"
-                        onClick={() => {
-                          if (confirm((isRtl ? 'هل تريد حذف هذه الصورة من المعرض؟' : 'Delete this image from the carousel?'))) {
+                        onClick={async () => {
+                          if ((await confirmDialog({ title: (isRtl ? 'هل تريد حذف هذه الصورة من المعرض؟' : 'Delete this image from the carousel?'), tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) {
                             setConfigField(
                               'screenshots',
                               config.screenshots.filter((_, i) => i !== idx)
@@ -2169,8 +2169,8 @@ export function LandingPageManager() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => {
-                    if (confirm((isRtl ? 'هل أنت متأكد من استعادة خطوات الاستخدام الافتراضية؟' : 'Restore the default steps?'))) {
+                  onClick={async () => {
+                    if ((await confirmDialog({ title: (isRtl ? 'هل أنت متأكد من استعادة خطوات الاستخدام الافتراضية؟' : 'Restore the default steps?'), tone: 'warning', confirmLabel: isRtl ? 'تأكيد' : 'Confirm' }))) {
                       setConfigField('steps', structuredClone(DEFAULT_LANDING_CONFIG.steps))
                       toast.success((isRtl ? 'تمت استعادة الخطوات الافتراضية' : 'Default steps restored'))
                     }
@@ -4163,12 +4163,12 @@ export function LandingPageManager() {
                     }
                   }
 
-                  const handleDeleteContact = () => {
+                  const handleDeleteContact = async () => {
                     if (config.contacts.length <= 1) {
                       toast.error((isRtl ? 'يجب الإبقاء على رقم تواصل واحد على الأقل للمنظومة' : 'Keep at least one contact number'))
                       return
                     }
-                    if (!window.confirm((isRtl ? 'هل أنت متأكد من حذف هذا الرقم؟' : 'Delete this number?'))) return
+                    if (!(await confirmDialog({ title: (isRtl ? 'هل أنت متأكد من حذف هذا الرقم؟' : 'Delete this number?'), tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) return
                     const next = config.contacts.filter((_, i) => i !== idx)
                     setConfigField('contacts', next)
                     toast.success((isRtl ? 'تم حذف الرقم' : 'Number deleted'))

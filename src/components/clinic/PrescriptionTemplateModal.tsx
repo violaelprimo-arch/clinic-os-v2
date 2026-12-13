@@ -13,6 +13,8 @@ import { toast } from 'sonner'
 import { db } from '@/lib/firebase'
 import { collection, addDoc, updateDoc, doc, arrayUnion } from 'firebase/firestore'
 import { useEgyptianDrugs } from '@/hooks/useEgyptianDrugs'
+import { Modal, ModalHeader } from '@/components/ui/modal'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { useLanguage } from '@/context/LanguageContext'
 
 export interface TemplateDrugItem {
@@ -168,9 +170,15 @@ export function PrescriptionTemplateModal({
     return current !== initialSnapshot
   }
 
-  const handleClose = () => {
+  const handleClose = async () => {
     if (isDirty()) {
-      const confirmDiscard = window.confirm((isRtl ? 'توجد تعديلات غير محفوظة على القالب، هل تريد إغلاق النافذة وتجاهلها؟' : 'The template has unsaved changes. Close and discard them?'))
+      const confirmDiscard = await confirmDialog({
+        tone: 'warning',
+        title: isRtl ? 'تجاهل تعديلات القالب؟' : 'Discard template changes?',
+        description: isRtl ? 'فيه تعديلات على القالب لسه ما اتحفظتش. لو قفلت النافذة هتضيع.' : 'The template has unsaved changes. Closing the window discards them.',
+        confirmLabel: isRtl ? 'تجاهل وإغلاق' : 'Discard and close',
+        cancelLabel: isRtl ? 'كمّل التعديل' : 'Keep editing',
+      })
       if (!confirmDiscard) return
     }
     onClose()
@@ -364,52 +372,24 @@ export function PrescriptionTemplateModal({
     }
   }
 
-  if (!isOpen) return null
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.96, y: 10 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.96, y: 10 }}
-        className="w-full max-w-2xl bg-card border border-border rounded-3xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden my-auto"
+    <Modal open={isOpen} onClose={handleClose} size="lg" mobile="fullscreen">
+      <ModalHeader
+        icon={<BookmarkCheck />}
+        title={isEditMode ? (isRtl ? 'تعديل قالب الروشتة' : 'Edit prescription template') : (isRtl ? 'قالب روشتة جديد' : 'New prescription template')}
+        description={isEditMode
+          ? (isRtl ? 'عدّل الأدوية والجرعات والإرشادات الخاصة بالبروتوكول ده' : 'Edit the medicines, doses and instructions for this protocol')
+          : (isRtl ? 'جهّز بروتوكول علاج تطبّقه على الروشتة بضغطة واحدة' : 'Prepare a treatment protocol you can apply to prescriptions in one click')}
       >
-        {/* Sticky Header */}
-        <div className="px-6 py-4 border-b border-border flex items-center justify-between shrink-0 bg-secondary/30">
-          <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-2xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
-              <BookmarkCheck className="w-5 h-5 fill-amber-400 text-amber-500" />
-            </div>
-            <div>
-              <h3 className="font-black text-sm text-foreground flex items-center gap-2">
-                <span>{isEditMode ? (isRtl ? 'تعديل قالب الروشتة' : 'Edit Prescription Template') : (isRtl ? 'إضافة قالب روشتة جديد' : 'Add New Prescription Template')}</span>
-                {templateToEdit?.isBuiltin && (
-                  <span className="text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-bold">
-                    {isRtl ? 'تخصيص للعيادة' : 'Clinic customization'}
-                  </span>
-                )}
-              </h3>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
-                {isEditMode
-                  ? (isRtl ? 'تعديل الأدوية والجرعات والإرشادات الخاصة بهذا البروتوكول' : 'Edit the medicines, doses and instructions for this protocol')
-                  : (isRtl ? 'تجهيز بروتوكول علاجي جاهز للتطبيق بنقرة واحدة داخل الروشتات' : 'Prepare a treatment protocol you can apply to prescriptions in one click')}
-              </p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleClose}
-            className="p-1.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-secondary cursor-pointer transition-colors"
-            title={(isRtl ? 'إغلاق' : 'Close')}
-            aria-label={(isRtl ? 'إغلاق النافذة' : 'Close window')}
-          >
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
+        {templateToEdit?.isBuiltin && (
+          <span className="mt-2 inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
+            {isRtl ? 'تخصيص للعيادة' : 'Clinic customization'}
+          </span>
+        )}
+      </ModalHeader>
         {/* Scrollable Form Body */}
-        <form id="template-modal-form" onSubmit={handleSubmit} className="flex-1 overflow-y-auto p-6 space-y-5">
+        <form id="template-modal-form" onSubmit={handleSubmit} className="yc-body space-y-5">
           {/* Section: Name & Category */}
           <div className="grid sm:grid-cols-12 gap-3.5">
             <div className="sm:col-span-8 space-y-1.5">
@@ -612,7 +592,7 @@ export function PrescriptionTemplateModal({
         </form>
 
         {/* Sticky Footer */}
-        <div className="px-6 py-4 border-t border-border bg-secondary/30 flex items-center justify-between shrink-0">
+        <div className="yc-footer" data-align="between">
           <Button
             type="button"
             variant="ghost"
@@ -624,6 +604,7 @@ export function PrescriptionTemplateModal({
           </Button>
 
           <Button
+            data-primary=""
             type="submit"
             form="template-modal-form"
             disabled={isSubmitting || !name.trim()}
@@ -639,7 +620,6 @@ export function PrescriptionTemplateModal({
             )}
           </Button>
         </div>
-      </motion.div>
-    </div>
+      </Modal>
   )
 }

@@ -19,7 +19,7 @@ import {
   CheckCircle2,
   AlertCircle
 } from 'lucide-react'
-import { motion, AnimatePresence } from 'framer-motion'
+import { Modal, ModalBody, ModalFooter, ModalHeader, useLatched } from '@/components/ui/modal'
 import { useLanguage } from '@/context/LanguageContext'
 import { doctorDisplayName } from '@/lib/utils'
 
@@ -41,6 +41,8 @@ export function VisitDetailsModal({
   onOpenInvoice
 }: VisitDetailsModalProps) {
   const { isRtl, dir, tDynamic } = useLanguage()
+  const open = !!visit
+  visit = useLatched(visit)
   if (!visit) return null
 
   const isCompleted = visit.status === 'completed'
@@ -57,38 +59,13 @@ export function VisitDetailsModal({
     vitals.weightKg
 
   return (
-    <div dir={dir} className="fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
-      <motion.div
-        initial={{ opacity: 0, scale: 0.95, y: 12 }}
-        animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.95, y: 12 }}
-        transition={{ duration: 0.2 }}
-        className="w-full max-w-xl bg-white dark:bg-[#081526] rounded-3xl p-6 shadow-2xl border border-sky-100 dark:border-slate-800 space-y-5 my-auto max-h-[90vh] overflow-y-auto"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between pb-3 border-b border-slate-100 dark:border-slate-800">
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-2xl bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 flex items-center justify-center">
-              <Stethoscope className="w-5 h-5" />
-            </div>
-            <div>
-              <h3 className="font-black text-slate-900 dark:text-white text-base">
-                {isRtl ? 'تفاصيل الزيارة الطبية' : 'Visit Details'}
-              </h3>
-              <p className="text-xs text-slate-500 dark:text-slate-400">
-                {visit.date} {visit.time ? `• ${visit.time}` : ''}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:bg-rose-50 hover:text-rose-500 transition-colors cursor-pointer"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-
+    <Modal open={open} onClose={onClose} size="md" dir={dir}>
+      <ModalHeader
+        icon={<Stethoscope />}
+        title={isRtl ? 'تفاصيل الزيارة' : 'Visit details'}
+        description={`${visit.date || ''}${visit.time ? ` • ${visit.time}` : ''}`}
+      />
+      <ModalBody className="space-y-5" reveal>
         {/* Visit Key Facts */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-100 dark:border-slate-700/60">
@@ -272,17 +249,17 @@ export function VisitDetailsModal({
           )}
         </div>
 
-        {/* Close Button */}
-        <div className="pt-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="w-full py-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors cursor-pointer text-center"
-          >
-            {isRtl ? 'إغلاق' : 'Close'}
-          </button>
-        </div>
-      </motion.div>
-    </div>
+      </ModalBody>
+      <ModalFooter>
+        <button
+          type="button"
+          data-primary=""
+          onClick={onClose}
+          className="h-10 rounded-xl border border-border bg-card px-5 text-xs font-bold text-foreground transition-colors hover:bg-muted motion-press"
+        >
+          {isRtl ? 'إغلاق' : 'Close'}
+        </button>
+      </ModalFooter>
+    </Modal>
   )
 }

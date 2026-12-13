@@ -26,6 +26,7 @@ import {
   isRunningStandalone,
 } from '@/lib/pwaService'
 import { serverMessage } from '@/lib/utils'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 interface PatientPushNotificationManagerProps {
   clinicId?: string
@@ -124,7 +125,7 @@ export function PatientPushNotificationManager({
   }
 
   const handleUnsubscribe = async () => {
-    if (!confirm((isRtl ? 'هل تريد بالتأكيد إلغاء تنبيهات هذا الحجز على هذا الجهاز؟' : 'Turn off alerts for this booking on this device?'))) return
+    if (!(await confirmDialog({ title: (isRtl ? 'هل تريد بالتأكيد إلغاء تنبيهات هذا الحجز على هذا الجهاز؟' : 'Turn off alerts for this booking on this device?'), tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) return
 
     setLoading(true)
     try {

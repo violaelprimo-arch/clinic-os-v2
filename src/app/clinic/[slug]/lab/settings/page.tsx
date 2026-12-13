@@ -12,7 +12,6 @@ import {
   ScanLine,
   CheckCircle2,
   PackagePlus,
-  X,
 } from 'lucide-react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Button } from '@/components/ui/button'
@@ -28,6 +27,7 @@ import {
 } from '@/lib/lab-templates'
 import { MotionStagger, MotionStaggerItem } from '@/components/common/MotionShell'
 import type { LabTestDefinition } from '@/lib/clinic-erp'
+import { LatchedModal, ModalHeader } from '@/components/ui/modal'
 
 export default function LabCatalogSettingsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
@@ -582,40 +582,9 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
       </section>
 
       {/* Edit Item Modal (opens in place without scrolling) */}
-      <AnimatePresence>
-        {editingItem && (
-          <motion.div
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
-            onClick={() => setEditingItem(null)}
-          >
-            <motion.form
-              initial={{ opacity: 0, scale: 0.95, y: 12 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 12 }}
-              transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-              onClick={(e) => e.stopPropagation()}
-              onSubmit={handleSaveEditModal}
-              className="bg-card border border-border rounded-3xl p-5 sm:p-6 w-full max-w-lg shadow-2xl space-y-4"
-            >
-              <div className="flex items-center justify-between border-b border-border pb-3">
-                <h3 className="text-sm font-black flex items-center gap-2">
-                  <Edit3 className="w-4 h-4 text-primary" />
-                  <span>تعديل البند والسعر</span>
-                </h3>
-                <Button
-                  type="button"
-                  size="icon"
-                  variant="ghost"
-                  onClick={() => setEditingItem(null)}
-                  className="h-8 w-8 rounded-xl"
-                >
-                  <X className="w-4 h-4" />
-                </Button>
-              </div>
-
+      <LatchedModal value={editingItem} onClose={() => setEditingItem(null)} size="md" tone="lab" mobile="fullscreen">{() => (<>
+            <ModalHeader icon={<Edit3 className="h-5 w-5" />} title="تعديل البند والسعر" />
+            <form onSubmit={handleSaveEditModal} className="yc-body space-y-4">
               <div className="grid sm:grid-cols-2 gap-3">
                 <div className="space-y-1 sm:col-span-2">
                   <Label className="text-[11px] font-bold">اسم التحليل أو فحص الأشعة</Label>
@@ -709,18 +678,16 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
                 </div>
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-border">
+              <div className="yc-footer">
                 <Button type="button" variant="outline" onClick={() => setEditingItem(null)} className="rounded-xl text-xs">
                   إلغاء
                 </Button>
-                <Button type="submit" disabled={savingEdit} className="rounded-xl text-xs font-bold px-5 cursor-pointer">
+                <Button data-primary type="submit" disabled={savingEdit} className="rounded-xl text-xs font-bold px-5 cursor-pointer">
                   {savingEdit ? 'جاري الحفظ...' : 'حفظ التعديلات'}
                 </Button>
               </div>
-            </motion.form>
-          </motion.div>
-        )}
-      </AnimatePresence>
+            </form>
+          </>)}</LatchedModal>
     </div>
   )
 }

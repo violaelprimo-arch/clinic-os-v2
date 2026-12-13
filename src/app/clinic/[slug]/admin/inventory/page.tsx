@@ -1,20 +1,7 @@
 'use client'
 
 import React, { use, useEffect, useMemo, useState } from 'react'
-import {
-  Package,
-  Plus,
-  ShoppingCart,
-  ArrowLeftRight,
-  Users,
-  AlertTriangle,
-  Search,
-  CheckCircle2,
-  X,
-  RotateCcw,
-  Sparkles,
-  Trash2,
-} from 'lucide-react'
+import { Package, Plus, ShoppingCart, ArrowLeftRight, Users, AlertTriangle, Search, CheckCircle2, X, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -38,6 +25,8 @@ import {
 import { publishClinicQueueSignal } from '@/lib/queueSync'
 import { useLanguage } from '@/context/LanguageContext'
 import { serverMessage } from '@/lib/utils'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { Modal, ModalHeader, LatchedModal } from '@/components/ui/modal'
 
 export default function InventoryPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
@@ -360,7 +349,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
   }
 
   const handleReversePurchase = async (purchaseId: string) => {
-    if (!confirm((isRtl ? 'هل تريد إلغاء / إرجاع فاتورة المشتريات عبر حركة عكسية موثقة؟' : 'Cancel / return this purchase invoice with a documented reversal entry?'))) return
+    if (!(await confirmDialog({ title: (isRtl ? 'هل تريد إلغاء / إرجاع فاتورة المشتريات عبر حركة عكسية موثقة؟' : 'Cancel / return this purchase invoice with a documented reversal entry?'), tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) return
     try {
       const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory`, {
         method: 'POST',
@@ -940,15 +929,9 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
       )}
 
       {/* Item Drawer */}
-      {itemDrawerOpen && (
-        <div className="fixed inset-0 z-50 flex">
-          <div onClick={() => setItemDrawerOpen(false)} className="flex-1 bg-black/50" />
-          <div className="w-full max-w-md bg-card border-s border-border shadow-2xl flex flex-col h-full">
-            <div className="p-5 border-b border-border flex items-center justify-between">
-              <h3 className="font-black text-sm">{editingItem ? (isRtl ? 'تعديل صنف' : 'Edit Item') : (isRtl ? 'إضافة صنف مخزون جديد' : 'Add New Stock Item')}</h3>
-              <Button type="button" size="icon" variant="ghost" onClick={() => setItemDrawerOpen(false)}><X className="w-4 h-4" /></Button>
-            </div>
-            <form onSubmit={handleSaveItem} className="flex-1 overflow-y-auto p-5 space-y-3">
+      <Modal open={itemDrawerOpen} onClose={() => setItemDrawerOpen(false)} presentation="drawer" size="md" dir={isRtl ? 'rtl' : 'ltr'}>
+          <ModalHeader icon={<Package />} title={<>{editingItem ? (isRtl ? 'تعديل صنف' : 'Edit Item') : (isRtl ? 'إضافة صنف مخزون جديد' : 'Add New Stock Item')}</>} />
+            <form onSubmit={handleSaveItem} className="yc-body space-y-3">
               <div><Label className="text-xs font-bold">{isRtl ? 'اسم الصنف *' : 'Item Name *'}</Label><Input required value={itemForm.name} onChange={(e) => setItemForm({ ...itemForm, name: e.target.value })} className="h-9 text-xs mt-1" /></div>
               <div className="grid grid-cols-2 gap-3">
                 <div><Label className="text-xs font-bold">{isRtl ? 'التصنيف' : 'Category'}</Label><Input value={itemForm.category} onChange={(e) => setItemForm({ ...itemForm, category: e.target.value })} className="h-9 text-xs mt-1" /></div>
@@ -972,19 +955,12 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                 {savingItem ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : (isRtl ? 'حفظ الصنف' : 'Save Item')}
               </Button>
             </form>
-          </div>
-        </div>
-      )}
+          </Modal>
 
       {/* Supplier Subsequent Payment Modal */}
-      {payingPurchase && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <form onSubmit={handleRecordPurchasePayment} className="bg-card rounded-2xl border border-border max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <LatchedModal value={payingPurchase} onClose={() => setPayingPurchase(null)} size="md" mobile="sheet" className="p-5 space-y-4 overflow-y-auto">{(payingPurchase) => (<>
             <div className="flex items-center justify-between border-b pb-3">
               <h4 className="font-black text-sm">{isRtl ? 'سداد دفعة فاتورة' : 'Payment for invoice'} {payingPurchase.invoiceNumber}</h4>
-              <Button type="button" size="icon" variant="ghost" onClick={() => setPayingPurchase(null)}>
-                <X className="w-4 h-4" />
-              </Button>
             </div>
             <div className="text-xs text-muted-foreground">
               {isRtl ? 'المورد:' : 'Supplier:'} <strong className="text-foreground">{payingPurchase.supplierName || (isRtl ? 'مورد عام' : 'General supplier')}</strong> • {isRtl ? 'المتبقي:' : 'Remaining:'}{' '}
@@ -1042,9 +1018,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                 {submittingPayment ? (isRtl ? 'جاري التسجيل...' : 'Saving...') : (isRtl ? 'تأكيد السداد' : 'Confirm Payment')}
               </Button>
             </div>
-          </form>
-        </div>
-      )}
+          </>)}</LatchedModal>
     </div>
   )
 }

@@ -1,22 +1,7 @@
 'use client'
 
 import React, { useEffect, useMemo, useState } from 'react'
-import {
-  Plus,
-  Search,
-  Download,
-  Edit,
-  Ban,
-  Receipt,
-  Calendar,
-  Clock,
-  Wallet,
-  Building2,
-  X,
-  History,
-  CheckCircle2,
-  AlertTriangle,
-} from 'lucide-react'
+import { Plus, Search, Download, Edit, Ban, Receipt, Calendar, Clock, Wallet, Building2, X, History, CheckCircle2, AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -34,6 +19,7 @@ import {
 import { publishClinicQueueSignal } from '@/lib/queueSync'
 import { useLanguage } from '@/context/LanguageContext'
 import { serverMessage } from '@/lib/utils'
+import { Modal, ModalHeader, LatchedModal } from '@/components/ui/modal'
 
 interface ExpensesTabProps {
   slug: string
@@ -487,21 +473,13 @@ export function ExpensesTab({
       </div>
 
       {/* Add / Edit Expense Slide Drawer */}
-      {drawerOpen && (
-        <div className="fixed inset-0 z-50 flex">
-          <div onClick={() => setDrawerOpen(false)} className="flex-1 bg-black/50 backdrop-blur-xs" />
-          <div className="w-full max-w-md bg-card border-s border-border shadow-2xl flex flex-col h-full">
-            <div className="p-5 border-b border-border flex items-center justify-between">
-              <h3 className="text-base font-black text-foreground flex items-center gap-2">
-                <Receipt className="w-5 h-5 text-primary" />
-                <span>{editingExpense ? (isRtl ? 'تعديل مصروف مسجل' : 'Edit Recorded Expense') : (isRtl ? 'تسجيل مصروف جديد' : 'Record New Expense')}</span>
-              </h3>
-              <Button type="button" size="icon" variant="ghost" onClick={() => setDrawerOpen(false)}>
-                <X className="w-4 h-4" />
-              </Button>
-            </div>
-
-            <form onSubmit={handleSave} className="flex-1 overflow-y-auto p-5 space-y-4">
+      <Modal open={drawerOpen} onClose={() => setDrawerOpen(false)} presentation="drawer" size="md" dir={isRtl ? 'rtl' : 'ltr'}>
+            <ModalHeader
+              icon={<Receipt />}
+              title={editingExpense ? (isRtl ? 'تعديل مصروف مسجّل' : 'Edit recorded expense') : (isRtl ? 'تسجيل مصروف جديد' : 'Record a new expense')}
+              description={isRtl ? 'المصروف بيتخصم من خزينة اليوم ويظهر في تقرير الوردية' : 'The expense is deducted from today\'s cash and shows in the shift report'}
+            />
+            <form onSubmit={handleSave} className="yc-body space-y-4">
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold">{isRtl ? 'البيان (سبب المصروف) *' : 'Description (reason for expense) *'}</Label>
                 <Input
@@ -650,21 +628,12 @@ export function ExpensesTab({
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+      </Modal>
 
       {/* Edit History Modal */}
-      {historyModalExpense && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-card rounded-2xl border border-border max-w-lg w-full p-5 space-y-4">
-            <div className="flex items-center justify-between border-b pb-3">
-              <h4 className="font-black text-sm">{isRtl ? 'سجل التعديلات السابقة للمصروف' : 'Previous edits for this expense'}</h4>
-              <Button type="button" size="icon" variant="ghost" onClick={() => setHistoryModalExpense(null)}>
-                <X className="w-4 h-4" />
-              </Button>
-            </div>
-            <div className="space-y-2 max-h-72 overflow-y-auto text-xs">
+      <LatchedModal value={historyModalExpense} onClose={() => setHistoryModalExpense(null)} size="md" mobile="sheet">{(historyModalExpense) => (<>
+            <ModalHeader icon={<History />} title={isRtl ? 'سجل تعديلات المصروف' : 'Expense edit history'} />
+            <div className="yc-body space-y-2 text-xs">
               {(historyModalExpense.editHistory || []).map((h, i) => (
                 <div key={i} className="rounded-xl border border-border p-3 bg-muted/30 space-y-1">
                   <div className="font-bold">{isRtl ? 'المبلغ السابق:' : 'Previous amount:'} {h.previousAmount} {currency} — {h.previousDescription}</div>
@@ -674,9 +643,7 @@ export function ExpensesTab({
                 </div>
               ))}
             </div>
-          </div>
-        </div>
-      )}
+          </>)}</LatchedModal>
     </div>
   )
 }

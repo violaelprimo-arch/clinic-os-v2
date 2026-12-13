@@ -9,14 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import {
-  Save, Plus, Trash2, Palette, Phone, MapPin, Bot,
-  Wallet, Users, Clock, Printer, ShieldCheck, Settings, Lock,
-  CheckCircle2, Bell, Sparkles, Building2, Copy, ExternalLink,
-  Monitor, Tablet, Smartphone, User, RefreshCw,
-  ArrowUp, ArrowDown, Zap, Banknote, CreditCard, AlertCircle, Check,
-  Eye, EyeOff, X
-} from 'lucide-react'
+import { Save, Plus, Trash2, Palette, Phone, MapPin, Bot, Wallet, Users, Clock, Printer, ShieldCheck, Settings, Lock, CheckCircle2, Bell, Sparkles, Building2, Copy, ExternalLink, Monitor, Tablet, Smartphone, User, RefreshCw, ArrowUp, ArrowDown, Zap, Banknote, CreditCard, AlertCircle, Check, Eye, EyeOff, X } from 'lucide-react'
 import {
   BookingPageConfig,
   DEFAULT_BOOKING_PAGE_CONFIG,
@@ -51,6 +44,7 @@ import { serverMessage } from '@/lib/utils'
 import { Tv } from 'lucide-react'
 import { DEFAULT_TV_CONFIG, mergeTvConfig, type TvConfig } from '@/lib/tv-config'
 import { TvSettingsSection } from '@/components/settings/TvSettingsSection'
+import { LatchedModal, ModalHeader } from '@/components/ui/modal'
 
 export const COLOR_PRESETS = [
   { label: 'أزرق ملكي طبي', labelEn: 'Royal Medical Blue', primary: '#087CF4', secondary: '#0284C7' },
@@ -2651,19 +2645,8 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           <span className="w-2 h-2 rounded-full bg-emerald-400 animate-ping" />
         </button>
 
-        {isMobilePreviewOpen && (
-          <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-xs flex flex-col justify-end sm:justify-center p-0 sm:p-4">
-            <div className="bg-background rounded-t-3xl sm:rounded-3xl border border-border shadow-2xl flex flex-col h-[92vh] sm:h-[88vh] max-w-2xl w-full mx-auto overflow-hidden">
-              <div className="p-2.5 border-b border-border bg-card flex items-center justify-between shrink-0">
-                <span className="font-bold text-xs text-foreground px-2">{isRtl ? 'معاينة حية حقيقية' : 'Real live preview'}</span>
-                <button
-                  type="button"
-                  onClick={() => setIsMobilePreviewOpen(false)}
-                  className="p-1.5 text-muted-foreground hover:text-foreground cursor-pointer"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
+        <LatchedModal value={isMobilePreviewOpen} onClose={() => setIsMobilePreviewOpen(false)} size="lg" mobile="fullscreen" dir={isRtl ? 'rtl' : 'ltr'} className="sm:h-[88vh]">{(isMobilePreviewOpen) => (<>
+              <ModalHeader icon={<Eye />} title={isRtl ? 'معاينة حية لصفحة الحجز' : 'Live booking page preview'} />
               <LiveViewportPreview
                 title={(isRtl ? 'معاينة صفحة الحجز الحية' : 'Live booking page preview')}
                 src={`/clinic/${slug}?preview=1`}
@@ -2674,9 +2657,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 minInlineHeight={460}
                 className="flex-1 rounded-none border-0 shadow-none"
               />
-            </div>
-          </div>
-        )}
+            </>)}</LatchedModal>
       </div>
 
     </div>

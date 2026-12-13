@@ -11,6 +11,7 @@ import { Bot, User, Send, Loader2, Info, Sparkles, Trash2, AlertTriangle, ArrowL
 import { toast } from 'sonner'
 import Link from 'next/link'
 import { useLanguage } from '@/context/LanguageContext'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 export default function AITrainingPage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = use(params)
@@ -96,7 +97,7 @@ export default function AITrainingPage({ params }: { params: Promise<{ slug: str
 
   const handleClearMemory = async () => {
     if (!clinicId) return
-    if (!confirm(t('ai_confirm_clear'))) return
+    if (!(await confirmDialog({ title: t('ai_confirm_clear'), tone: 'warning' }))) return
 
     const initial = [{
       role: 'model' as const,

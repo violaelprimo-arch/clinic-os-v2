@@ -19,6 +19,7 @@ import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { TechnicalSupportButton } from '@/components/clinic/TechnicalSupportButton'
 import { useLanguage } from '@/context/LanguageContext'
 import { toast } from 'sonner'
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 
 export default function OwnerLayout({ children }: { children: ReactNode }) {
   const { dir, isRtl } = useLanguage()
@@ -276,8 +277,13 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
           </header>
 
           {/* Mobile Nav Drawer */}
-          {mobileDrawerOpen && (
-            <div className="fixed inset-0 z-50 flex flex-col bg-background/95 p-4 backdrop-blur-xl md:hidden">
+          <DialogPrimitive.Root open={mobileDrawerOpen} onOpenChange={setMobileDrawerOpen}>
+            <DialogPrimitive.Portal>
+              <DialogPrimitive.Backdrop className="yc-navdrawer-backdrop md:hidden" />
+              <DialogPrimitive.Popup
+                className="yc-navdrawer border-e border-border bg-background p-4 md:hidden"
+                aria-label={isRtl ? 'قائمة لوحة المالك' : 'Owner navigation'}
+              >
               <div className="mb-4 flex shrink-0 items-center justify-between border-b border-border/50 pb-3">
                 <ClinicLogo size="sm" className="max-w-[140px]" />
                 <button
@@ -381,8 +387,9 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
                   Clinic OS v2 Owner Dashboard
                 </p>
               </div>
-            </div>
-          )}
+            </DialogPrimitive.Popup>
+            </DialogPrimitive.Portal>
+          </DialogPrimitive.Root>
 
           {/* Dynamic Page Content */}
           <main className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-gradient-to-b from-background via-background/95 to-muted/20 p-3 sm:p-4 md:p-6 xl:p-8">

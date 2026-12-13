@@ -38,6 +38,7 @@ import {
 import { MediaUploader } from '@/components/common/MediaUploader'
 import { useLanguage } from '@/context/LanguageContext'
 import { serverMessage, doctorDisplayName } from '@/lib/utils'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 export function OwnerBranchManager({
   clinics,
@@ -288,7 +289,7 @@ export function OwnerBranchManager({
       ? (isRtl ? `هل تريد استعادة فرع «${branch.name}» إلى قائمة الفروع النشطة؟` : `Restore the branch “${branch.name}” to the active branches?`)
       : (isRtl ? `هل تريد إزالة فرع «${branch.name}» من الموقع والحجز؟ سيتم أرشفته وليس حذف سجلات المرضى أو الحجوزات السابقة.` : `Remove the branch “${branch.name}” from the site and booking? It will be archived; patient records and past bookings are not deleted.`)
 
-    if (!window.confirm(confirmMsg)) return
+    if (!(await confirmDialog({ title: confirmMsg, tone: 'warning', confirmLabel: isRtl ? 'تأكيد' : 'Confirm' }))) return
 
     try {
       if (isCurrentlyArchived) {

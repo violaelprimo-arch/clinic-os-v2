@@ -20,6 +20,7 @@ import { getClinicTrackUrl } from '@/lib/clinicUrls'
 import { PhoneInputWithCountry } from '@/components/ui/PhoneInputWithCountry'
 import { normalizePhoneDigits } from '@/lib/countryPhoneHelper'
 import { useLanguage } from '@/context/LanguageContext'
+import { Modal } from '@/components/ui/modal'
 
 export function PatientLiveTurn({
   clinic,
@@ -181,8 +182,18 @@ export function PatientLiveTurn({
   const branchLabel = (name?: string) => (name ? tDynamic(name) : (isRtl ? 'الفرع الرئيسي' : 'Main Branch'))
 
   return (
-    <div dir={dir} className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-      <div className="w-full max-w-[420px] rounded-[40px] bg-gradient-to-b from-[#071529] via-[#091b34] to-[#051020] text-white p-6 shadow-2xl border border-sky-400/25 space-y-5 my-auto">
+    <Modal
+      open
+      onClose={onClose}
+      dismissible={!!onClose}
+      showClose={false}
+      size="xs"
+      mobile="fullscreen"
+      dir={dir}
+      aria-label={isRtl ? 'متابعة الدور لحظيًا' : 'Live turn tracking'}
+      className="dark max-w-[420px] border-sky-400/25 bg-gradient-to-b from-[#071529] via-[#091b34] to-[#051020] text-white sm:rounded-[40px]"
+    >
+      <div className="yc-body space-y-5 !p-6">
         {/* Top Bar */}
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
@@ -499,6 +510,6 @@ export function PatientLiveTurn({
           </div>
         )}
       </div>
-    </div>
+    </Modal>
   )
 }

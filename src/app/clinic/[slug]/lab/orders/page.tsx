@@ -23,6 +23,7 @@ import { toast } from 'sonner'
 import { useLanguage } from '@/context/LanguageContext'
 import { LAB_STATUS_LABELS, LAB_STATUS_LABELS_EN, type LabOrder, type LabTestDefinition } from '@/lib/clinic-erp'
 import { LabKpiCard } from '@/components/clinic/lab/YallaLabMotion'
+import { Modal, ModalHeader } from '@/components/ui/modal'
 
 export default function LabOrdersPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
@@ -360,22 +361,16 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
       </div>
 
       {/* Create New Order Modal */}
-      {showNewModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-          <form onSubmit={handleCreateOrder} className="bg-card border border-border rounded-3xl p-5 w-full max-w-lg space-y-4 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-border pb-3">
-              <h3 className="text-sm font-black">إنشاء طلب تحليل / أشعة جديد</h3>
-              <Button type="button" size="icon" variant="ghost" onClick={() => setShowNewModal(false)} className="h-8 w-8 rounded-xl">
-                <X className="w-4 h-4" />
-              </Button>
-            </div>
+      <Modal open={showNewModal} onOpenChange={setShowNewModal} size="md" tone="lab" mobile="fullscreen" dirty={Boolean(newPatientName || newSelectedIds.length)}>
+        <ModalHeader icon={<FlaskConical className="h-5 w-5" />} title={isRtl ? 'إنشاء طلب تحليل / أشعة جديد' : 'New lab / radiology order'} />
+        <form onSubmit={handleCreateOrder} className="yc-body space-y-4">
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label className="text-xs font-bold">اسم المريض</Label>
+                <Label className="text-xs font-bold">{isRtl ? 'اسم المريض' : 'Patient name'}</Label>
                 <Input value={newPatientName} onChange={(e) => setNewPatientName(e.target.value)} className="h-9 text-xs" required />
               </div>
               <div className="space-y-1">
-                <Label className="text-xs font-bold">رقم الهاتف</Label>
+                <Label className="text-xs font-bold">{isRtl ? 'رقم الهاتف' : 'Phone number'}</Label>
                 <Input value={newPatientPhone} onChange={(e) => setNewPatientPhone(e.target.value)} className="h-9 text-xs font-mono" dir="ltr" />
               </div>
             </div>
@@ -392,7 +387,7 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
                     newOrderType === t ? 'bg-[#087BFF] text-white' : 'bg-muted text-muted-foreground'
                   }`}
                 >
-                  {t === 'lab' ? 'تحاليل طبية' : 'أشعة تشخيصية'}
+                  {t === 'lab' ? (isRtl ? 'تحاليل طبية' : 'Lab tests') : (isRtl ? 'أشعة تشخيصية' : 'Radiology')}
                 </button>
               ))}
             </div>
@@ -408,27 +403,26 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
                       onClick={() =>
                         setNewSelectedIds((prev) => (active ? prev.filter((id) => id !== t.id) : [...prev, t.id]))
                       }
-                      className={`w-full text-right px-3 py-2 rounded-lg text-xs flex justify-between cursor-pointer ${
+                      className={`w-full text-start px-3 py-2 rounded-lg text-xs flex justify-between cursor-pointer ${
                         active ? 'bg-[#087BFF]/15 text-[#087BFF] font-bold' : 'hover:bg-muted/50'
                       }`}
                     >
                       <span>{t.name}</span>
-                      <span className="font-mono">{t.price} ج.م</span>
+                      <span className="font-mono">{t.price} {isRtl ? 'ج.م' : 'EGP'}</span>
                     </button>
                   )
                 })}
             </div>
-            <div className="flex justify-end gap-2">
+            <div className="yc-footer">
               <Button type="button" variant="outline" onClick={() => setShowNewModal(false)} className="rounded-xl text-xs">
-                إلغاء
+                {isRtl ? 'إلغاء' : 'Cancel'}
               </Button>
-              <Button type="submit" disabled={creating} className="rounded-xl bg-[#087BFF] text-white text-xs font-bold px-5 cursor-pointer">
-                {creating ? 'جاري الإنشاء...' : 'حفظ الطلب'}
+              <Button data-primary type="submit" disabled={creating} className="rounded-xl bg-[#087BFF] text-white text-xs font-bold px-5 cursor-pointer">
+                {creating ? (isRtl ? 'جاري الإنشاء...' : 'Creating...') : (isRtl ? 'حفظ الطلب' : 'Save order')}
               </Button>
             </div>
-          </form>
-        </div>
-      )}
+        </form>
+      </Modal>
     </div>
   )
 }

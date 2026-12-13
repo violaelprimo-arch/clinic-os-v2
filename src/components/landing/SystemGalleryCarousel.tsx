@@ -20,6 +20,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion'
 import { type ScreenshotItem } from '@/lib/landing-config'
 import { useLanguage } from '@/context/LanguageContext'
+import { LatchedModal } from '@/components/ui/modal'
 
 export interface SystemGalleryCarouselProps {
   screenshots: ScreenshotItem[]
@@ -378,12 +379,16 @@ export function SystemGalleryCarousel({
       {/* ============================================================ */}
       {/* FULLSCREEN LIGHTBOX MODAL */}
       {/* ============================================================ */}
-      {lightboxIndex !== null && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex flex-col items-center justify-between p-3 sm:p-6 overflow-hidden select-none"
-        >
+      <LatchedModal
+          value={lightboxIndex}
+          onClose={closeLightbox}
+          size="full"
+          mobile="fullscreen"
+          edge={false}
+          showClose={false}
+          aria-label={isRtl ? 'عرض الصور' : 'Image viewer'}
+          className="dark select-none items-center justify-between border-white/10 bg-slate-950 p-3 text-white sm:p-6"
+        >{(lightboxIndex) => (<>
           {/* Lightbox Header */}
           <div className="w-full max-w-6xl flex items-center justify-between text-white pb-3 border-b border-white/10 shrink-0">
             <div className="flex items-center gap-3">
@@ -460,8 +465,7 @@ export function SystemGalleryCarousel({
           <div className="w-full max-w-6xl pt-2 text-center text-xs text-slate-400 shrink-0">
             <p>{isRtl ? screenshots[lightboxIndex]?.subtitle : screenshots[lightboxIndex]?.subtitleEn || screenshots[lightboxIndex]?.subtitle}</p>
           </div>
-        </div>
-      )}
+        </>)}</LatchedModal>
     </section>
   )
 }

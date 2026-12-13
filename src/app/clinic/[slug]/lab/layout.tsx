@@ -25,6 +25,7 @@ import {
   Activity,
 } from 'lucide-react'
 import { motion } from 'framer-motion'
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
 import { ClinicLoading } from '@/components/clinic/ClinicLoading'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
@@ -306,21 +307,26 @@ export default function LabPortalLayout({
       </aside>
 
       {/* Mobile Drawer */}
-      {mobileOpen && (
-        <div className="fixed inset-0 z-50 lg:hidden flex">
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-xs" onClick={() => setMobileOpen(false)} />
-          <div className={`relative z-10 w-72 max-w-[85vw] h-full ${isRtl ? 'ml-auto' : 'mr-auto'}`}>
+      <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Backdrop className="yc-navdrawer-backdrop lg:hidden" />
+          <DialogPrimitive.Popup
+            dir={dir}
+            className="yc-navdrawer lg:hidden"
+            aria-label={isRtl ? 'قائمة بوابة المعمل' : 'Lab portal navigation'}
+          >
             <button
               type="button"
               onClick={() => setMobileOpen(false)}
-              className="absolute top-3 left-3 p-1.5 rounded-lg bg-muted text-foreground"
+              aria-label={isRtl ? 'إغلاق القائمة' : 'Close navigation'}
+              className="absolute top-3 end-3 z-10 p-1.5 rounded-lg bg-muted text-foreground"
             >
               <X className="w-4 h-4" />
             </button>
             <SidebarContent />
-          </div>
-        </div>
-      )}
+          </DialogPrimitive.Popup>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
 
       {/* Main Workspace */}
       <div className="flex-1 min-w-0 flex flex-col">
@@ -331,7 +337,8 @@ export default function LabPortalLayout({
               type="button"
               onClick={() => setMobileOpen(true)}
               className="lg:hidden p-2 rounded-xl border border-border hover:bg-muted"
-              aria-label="Menu"
+              aria-label={isRtl ? 'فتح القائمة' : 'Open menu'}
+              aria-expanded={mobileOpen}
             >
               <Menu className="w-4 h-4" />
             </button>

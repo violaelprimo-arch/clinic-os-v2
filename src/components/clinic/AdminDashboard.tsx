@@ -40,6 +40,8 @@ import {
 } from '@/lib/queueSync'
 import { serverMessage } from '@/lib/utils'
 import { AnimatedNumber } from '@/components/common/AnimatedNumber'
+import { LatchedModal, ModalHeader } from '@/components/ui/modal'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 export function AdminDashboard({ clinic }: { clinic: any }) {
   const { t, tDynamic, language, dir, isRtl } = useLanguage()
@@ -777,7 +779,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
   // Payment Rejection Handler
   const handleRejectPayment = async (patient: any) => {
     if (!patient || transitionLockRef.current || isProcessing) return
-    const confirmed = window.confirm(isRtl ? `هل أنت متأكد من رفض التحويل للمريض ${patient.patientName}؟` : `Reject the transfer for ${patient.patientName}?`)
+    const confirmed = (await confirmDialog({ title: isRtl ? `هل أنت متأكد من رفض التحويل للمريض ${patient.patientName}؟` : `Reject the transfer for ${patient.patientName}?`, tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))
     if (!confirmed) return
 
     transitionLockRef.current = true
@@ -931,11 +933,9 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
   const handleStartExam = async (patient: any) => {
     if (!patient || transitionLockRef.current || isProcessing) return
     if (patient.paymentStatus !== 'paid' && patient.status !== 'completed') {
-      const confirmed = window.confirm(
-        isRtl
+      const confirmed = (await confirmDialog({ title: isRtl
           ? `⚠️ لم يتم تأكيد الدفع (${patient.servicePrice || 0} ج.م). هل استلمت المبلغ وتريد إدخال المريض؟`
-          : `⚠️ Payment (${patient.servicePrice || 0} EGP) is not confirmed. Have you received it and want to call the patient in?`
-      )
+          : `⚠️ Payment (${patient.servicePrice || 0} EGP) is not confirmed. Have you received it and want to call the patient in?`, tone: 'warning', confirmLabel: isRtl ? 'تأكيد' : 'Confirm' }))
       if (!confirmed) return
     }
     if (transitionLockRef.current) return
@@ -1871,28 +1871,12 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
       </div>
 
       {/* Edit Turn Modal */}
-      {editingPatient && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-md animate-in fade-in">
-          <div className="bg-card rounded-2xl shadow-2xl border border-border w-full max-w-md p-6 space-y-5 text-card-foreground" dir={dir}>
-            <div className="flex items-center justify-between pb-3 border-b border-border">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-                  <ArrowUpDown className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-base text-foreground">{t('edit_turn_title', 'تعديل دور المريض')}</h3>
-                  <p className="text-xs text-muted-foreground font-medium">{editingPatient.patientName} ({t('turn_num', 'دور')} #{editingPatient.queue_number})</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingPatient(null)}
-                className="text-muted-foreground hover:text-foreground p-1.5 rounded-lg hover:bg-secondary transition-colors"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
+      <LatchedModal value={editingPatient} onClose={() => setEditingPatient(null)} size="sm" mobile="sheet" dir={dir}>{(editingPatient) => (<><ModalHeader
+              icon={<ArrowUpDown />}
+              title={t('edit_turn_title', isRtl ? 'تعديل دور المريض' : 'Edit patient turn')}
+              description={`${editingPatient.patientName} (${t('turn_num', isRtl ? 'دور' : 'Turn')} #${editingPatient.queue_number})`}
+            />
+            <div className="yc-body space-y-5">
             <div className="space-y-4">
               <div className="bg-rose-500/10 border border-rose-500/20 rounded-xl p-3 flex items-center justify-between">
                 <div>
@@ -1993,33 +1977,15 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                 {t('cancel', 'إلغاء')}
               </Button>
             </div>
-          </div>
-        </div>
-      )}
+          </div></>)}</LatchedModal>
 
       {/* Discount Modal */}
-      {discountModalAppt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-md animate-in fade-in">
-          <div className="bg-card rounded-2xl shadow-2xl border border-border w-full max-w-sm p-6 space-y-5 text-card-foreground" dir={dir}>
-            <div className="flex items-center justify-between pb-3 border-b border-border">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-                  <Percent className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="font-bold text-base text-foreground">{t('apply_discount', 'تطبيق خصم مالي')}</h3>
-                  <p className="text-xs text-muted-foreground">{discountModalAppt.patientName}</p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDiscountModalAppt(null)}
-                className="text-muted-foreground hover:text-foreground p-1.5 rounded-lg hover:bg-secondary"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
+      <LatchedModal value={discountModalAppt} onClose={() => setDiscountModalAppt(null)} size="sm" mobile="sheet" dir={dir}>{(discountModalAppt) => (<><ModalHeader
+              icon={<Percent />}
+              title={t('apply_discount', isRtl ? 'تطبيق خصم' : 'Apply discount')}
+              description={discountModalAppt.patientName}
+            />
+            <div className="yc-body space-y-5">
             <div className="space-y-4">
               <div className="bg-secondary p-3 rounded-xl flex justify-between items-center text-xs">
                 <span className="font-semibold text-muted-foreground">{t('original_price', 'السعر الأصلي:')}</span>
@@ -2089,24 +2055,14 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                 {t('cancel', 'إلغاء')}
               </Button>
             </div>
-          </div>
-        </div>
-      )}
+          </div></>)}</LatchedModal>
 
       {/* Proof Image Preview Modal */}
-      {previewProofUrl && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-md animate-in fade-in">
-          <div className="bg-card rounded-2xl shadow-2xl border border-border max-w-lg w-full overflow-hidden text-card-foreground" dir={dir}>
-            <div className="p-4 border-b border-border flex items-center justify-between">
-              <h3 className="font-bold text-sm text-foreground">{t('receipt_proof', 'إشعار التحويل المرفق')}</h3>
-              <button
-                onClick={() => setPreviewProofUrl(null)}
-                className="p-1 rounded-lg hover:bg-secondary text-muted-foreground"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <div className="p-4 bg-secondary/50 flex items-center justify-center max-h-[70vh] overflow-auto">
+      <LatchedModal value={previewProofUrl} onClose={() => setPreviewProofUrl(null)} size="lg" mobile="sheet" dir={dir}>{(previewProofUrl) => (<>
+            <ModalHeader
+              title={t('receipt_proof', isRtl ? 'إشعار التحويل المرفق' : 'Attached transfer receipt')}
+            />
+            <div className="yc-body flex items-center justify-center bg-secondary/50 !pt-4">
               <img
                 src={previewProofUrl}
                 alt="Receipt proof"
@@ -2123,9 +2079,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                 {t('close', 'إغلاق')}
               </Button>
             </div>
-          </div>
-        </div>
-      )}
+          </>)}</LatchedModal>
 
       {/* 80mm Thermal Receipt Modal */}
       {selectedReceiptAppt && thermalReceiptData && (

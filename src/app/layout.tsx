@@ -1,6 +1,9 @@
 import type { Metadata, Viewport } from "next"
 import "./globals.css"
+import "@/styles/overlays.css"
+import "@/styles/shell.css"
 import { Toaster } from 'sonner'
+import { ConfirmHost } from '@/components/ui/confirm-dialog'
 import { PwaRegistrar } from '@/components/pwa/PwaRegistrar'
 import { ThemeProvider } from '@/context/ThemeContext'
 import { LanguageProvider } from '@/context/LanguageContext'
@@ -34,6 +37,9 @@ export const viewport: Viewport = {
   initialScale: 1,
   maximumScale: 5,
   viewportFit: "cover",
+  // Android: shrink the layout viewport when the keyboard opens, so sticky
+  // save buttons in sheets stay visible (iOS is handled in ui/modal.tsx).
+  interactiveWidget: "resizes-content",
   themeColor: "#087CF4"
 }
 
@@ -80,6 +86,16 @@ export default function RootLayout({
                     document.documentElement.classList.add('rtl');
                     document.documentElement.classList.remove('ltr');
                   }
+                  // Staff sidebar: apply the compact preference before first
+                  // paint. Migrates the old hide/show key once.
+                  var sb = localStorage.getItem('yc_sidebar');
+                  var legacy = localStorage.getItem('clinic_admin_sidebar_open');
+                  if (!sb && legacy !== null) {
+                    sb = legacy === 'false' ? 'compact' : 'expanded';
+                    localStorage.setItem('yc_sidebar', sb);
+                  }
+                  if (legacy !== null) localStorage.removeItem('clinic_admin_sidebar_open');
+                  if (sb === 'compact') document.documentElement.setAttribute('data-yc-sidebar', 'compact');
                 } catch (e) {}
               })();
             `,
@@ -91,7 +107,15 @@ export default function RootLayout({
           <LanguageProvider>
             <PwaRegistrar />
             {children}
-            <Toaster position="top-center" />
+            <Toaster
+              position="top-center"
+              dir="auto"
+              richColors
+              closeButton
+              duration={3500}
+              toastOptions={{ className: 'yc-toast' }}
+            />
+            <ConfirmHost />
           </LanguageProvider>
         </ThemeProvider>
       </body>
