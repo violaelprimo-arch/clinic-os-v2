@@ -117,6 +117,7 @@ export function Modal({
   ...rest
 }: ModalProps) {
   const surfaceRef = React.useRef<HTMLDivElement | null>(null)
+  const showCloseButton = showClose ?? dismissible
   const dragRef = React.useRef<{ y: number; dy: number; id: number } | null>(null)
   const askingRef = React.useRef(false)
   useKeyboardInset(open)
@@ -195,7 +196,6 @@ export function Modal({
     if (d.dy > Math.min(140, el.offsetHeight * 0.28)) void requestClose()
   }
 
-  const showCloseButton = showClose ?? dismissible
 
   return (
     <DialogPrimitive.Root
@@ -225,6 +225,7 @@ export function Modal({
             data-size={size}
             data-tone={tone}
             data-edge={edge ? undefined : 'none'}
+            data-has-close={showCloseButton ? '' : undefined}
             className={cn('yc-surface', className)}
             onPointerDown={onPointerDown}
             onPointerMove={onPointerMove}
@@ -347,4 +348,29 @@ export function useLatched<T>(value: T | null | undefined): T | null {
   const ref = React.useRef<T | null>(value ?? null)
   if (value !== null && value !== undefined) ref.current = value
   return value ?? ref.current
+}
+
+/**
+ * Modal driven by an `item | null` value. Children receive the item, and the
+ * last item stays rendered while the exit animation plays.
+ *
+ *   <LatchedModal value={editing} onClose={() => setEditing(null)}>
+ *     {(editing) => <>...</>}
+ *   </LatchedModal>
+ */
+export function LatchedModal<T>({
+  value,
+  children,
+  ...props
+}: Omit<ModalProps, 'open' | 'children'> & {
+  value: T | null | undefined | false
+  children: (value: T) => React.ReactNode
+}) {
+  const latched = useLatched(value === false ? null : value)
+  if (latched === null) return null
+  return (
+    <Modal open={value !== null && value !== undefined && value !== false} {...props}>
+      {children(latched)}
+    </Modal>
+  )
 }

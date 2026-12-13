@@ -22,46 +22,10 @@ import { ClinicLogo } from '@/components/clinic/ClinicLogo'
 import { NotificationCenter } from '@/components/clinic/NotificationCenter'
 import { getPhoneSearchVariants } from '@/lib/countryPhoneHelper'
 import { resolveAppointmentFinancials } from '@/lib/financial-reporting'
-import {
-  CalendarCheck,
-  FileText,
-  Receipt,
-  ClipboardList,
-  Phone,
-  Hourglass,
-  MessageCircle,
-  LogOut,
-  Pill,
-  CheckCircle2,
-  AlertCircle,
-  X,
-  Download,
-  Calendar,
-  Building2,
-  Stethoscope,
-  Plus,
-  Loader2,
-  Eye,
-  ShieldCheck,
-  ExternalLink,
-  MapPin,
-  Navigation,
-  Compass,
-  ChevronLeft,
-  Trash2,
-  Clock,
-  Activity,
-  CreditCard,
-  LayoutDashboard,
-  Search,
-  Filter,
-  User,
-  ArrowRight,
-  TrendingUp,
-  Sparkles,
-  Heart
-} from 'lucide-react'
+import { CalendarCheck, FileText, Receipt, ClipboardList, Phone, Hourglass, MessageCircle, LogOut, Pill, CheckCircle2, AlertCircle, X, Download, Calendar, Building2, Stethoscope, Plus, Loader2, Eye, ShieldCheck, ExternalLink, MapPin, Navigation, Compass, ChevronLeft, Trash2, Clock, Activity, CreditCard, LayoutDashboard, Search, Filter, User, ArrowRight, TrendingUp, Sparkles, Heart } from 'lucide-react'
 import { doctorDisplayName } from '@/lib/utils'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { LatchedModal, ModalHeader } from '@/components/ui/modal'
 
 type TabType = 'overview' | 'appointments' | 'visits' | 'prescriptions' | 'invoices' | 'medical' | 'location'
 
@@ -211,7 +175,7 @@ export default function PatientDashboardPage() {
 
   // Cancel Appointment Handler
   const handleCancelAppointment = async (apptId: string) => {
-    if (!confirm((isRtl ? 'هل أنت متأكد من رغبتك في إلغاء هذا الحجز؟' : 'Are you sure you want to cancel this booking?'))) return
+    if (!(await confirmDialog({ title: (isRtl ? 'هل أنت متأكد من رغبتك في إلغاء هذا الحجز؟' : 'Are you sure you want to cancel this booking?'), tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) return
     setCancellingId(apptId)
     try {
       const res = await fetch('/api/patient/appointments/cancel', {
@@ -1717,21 +1681,9 @@ export default function PatientDashboardPage() {
       )}
 
       {/* 5. Prescription View Modal (A4 Print / PDF) */}
-      {selectedRx && (
-        <div dir="rtl" className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 overflow-y-auto">
-          <div className="w-full max-w-2xl bg-white dark:bg-[#081526] rounded-3xl p-5 shadow-2xl border border-sky-100 dark:border-slate-800 space-y-4 my-auto">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-              <h3 className="font-black text-slate-900 dark:text-white text-base">
-                {isRtl ? 'الروشتة الطبية الرسمية' : 'Official Medical Prescription'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setSelectedRx(null)}
-                className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:bg-rose-50 hover:text-rose-500 transition-colors cursor-pointer"
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <LatchedModal value={selectedRx} onClose={() => setSelectedRx(null)} size="lg" mobile="fullscreen" dir={dir} >{(selectedRx) => (<>
+            <ModalHeader icon={<FileText />} title={<>{isRtl ? 'الروشتة الطبية الرسمية' : 'Official Medical Prescription'}</>} />
+<div className="yc-body space-y-4">
 
             {/* Printable Rx Sheet */}
             <div ref={rxSheetRef} className="overflow-x-auto bg-white p-2 rounded-2xl">
@@ -1777,30 +1729,12 @@ export default function PatientDashboardPage() {
                 {isRtl ? 'إغلاق' : 'Close'}
               </button>
             </div>
-          </div>
-        </div>
-      )}
+          </div></>)}</LatchedModal>
 
       {/* 6. Invoice View Modal (Matches Prescription Modal Exactly) */}
-      {selectedInvoice && (
-        <div dir="rtl" className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-3 overflow-y-auto">
-          <div className="w-full max-w-2xl bg-white dark:bg-[#081526] rounded-3xl p-5 shadow-2xl border border-sky-100 dark:border-slate-800 space-y-4 my-auto max-h-[92vh] overflow-y-auto">
-            <div className="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-              <div className="flex items-center gap-2">
-                <Receipt className="w-5 h-5 text-emerald-600" />
-                <h3 className="font-black text-slate-900 dark:text-white text-base">
-                  {isRtl ? 'فاتورة الكشف الطبي الرسمية' : 'Official Consultation Invoice'}
-                </h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedInvoice(null)}
-                className="w-8 h-8 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 hover:bg-rose-50 hover:text-rose-500 transition-colors cursor-pointer"
-                title={(isRtl ? 'إغلاق' : 'Close')}
-              >
-                <X className="w-4 h-4" />
-              </button>
-            </div>
+      <LatchedModal value={selectedInvoice} onClose={() => setSelectedInvoice(null)} size="lg" mobile="fullscreen" dir={dir} >{(selectedInvoice) => (<>
+            <ModalHeader icon={<Receipt />} title={<>{isRtl ? 'فاتورة الكشف الطبي الرسمية' : 'Official Consultation Invoice'}</>} />
+<div className="yc-body space-y-4">
 
             <InvoiceView
               invoice={selectedInvoice}
@@ -1808,9 +1742,7 @@ export default function PatientDashboardPage() {
               slug={slug}
               onClose={() => setSelectedInvoice(null)}
             />
-          </div>
-        </div>
-      )}
+          </div></>)}</LatchedModal>
     </div>
   )
 }

@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ArrowLeft, CornerDownLeft, FileText, Loader2, Search, User } from 'lucide-react'
+import { Modal } from '@/components/ui/modal'
 
 export interface CommandPaletteNavItem {
   id: string
@@ -154,8 +155,6 @@ export function CommandPalette({ slug, isRtl, navItems, open, onOpenChange }: Co
     listRef.current?.querySelector(`[data-index="${active}"]`)?.scrollIntoView({ block: 'nearest' })
   }, [active])
 
-  if (!open) return null
-
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault()
@@ -182,20 +181,19 @@ export function CommandPalette({ slug, isRtl, navItems, open, onOpenChange }: Co
   let lastGroup: string | null = null
 
   return (
-    <div
-      className="motion-fade fixed inset-0 z-[60] flex items-start justify-center bg-[#06132E]/45 p-4 pt-[12vh] backdrop-blur-sm"
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) onOpenChange(false)
-      }}
+    <Modal
+      open={open}
+      onOpenChange={onOpenChange}
+      size="md"
+      mobile="fullscreen"
+      showClose={false}
+      edge={false}
+      initialFocus={inputRef}
       dir={isRtl ? 'rtl' : 'ltr'}
+      aria-label={isRtl ? 'بحث سريع' : 'Quick search'}
+      className="bg-popover sm:mt-[12vh] sm:max-w-xl"
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-label={isRtl ? 'بحث سريع' : 'Quick search'}
-        className="motion-pop w-full max-w-xl overflow-hidden rounded-3xl border border-border bg-popover shadow-2xl shadow-black/25"
-        onKeyDown={onKeyDown}
-      >
+      <div className="flex min-h-0 flex-1 flex-col" onKeyDown={onKeyDown}>
         <div className="flex items-center gap-3 border-b border-border px-4">
           {loading ? (
             <Loader2 className="h-5 w-5 shrink-0 animate-spin text-primary" />
@@ -274,7 +272,7 @@ export function CommandPalette({ slug, isRtl, navItems, open, onOpenChange }: Co
           <span className="ms-auto"><kbd className="font-mono" dir="ltr">Ctrl K</kbd></span>
         </div>
       </div>
-    </div>
+    </Modal>
   )
 }
 

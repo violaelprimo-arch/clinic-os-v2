@@ -33,6 +33,7 @@ import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { useLanguage } from '@/context/LanguageContext'
 import { toast } from 'sonner'
+import { LatchedModal } from '@/components/ui/modal'
 
 export default function TrackPatientPage({ params }: { params: Promise<{ slug: string; appointmentId: string }> }) {
   const resolvedParams = use(params)
@@ -631,9 +632,7 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
         />
 
         {/* Modal for Electronic PDF Invoice */}
-        {showInvoiceModal && (
-          <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-            <div className="bg-card text-card-foreground rounded-3xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl border border-border">
+        <LatchedModal value={showInvoiceModal} onClose={() => setShowInvoiceModal(false)} size="lg" mobile="fullscreen" className="p-6 overflow-y-auto">{(showInvoiceModal) => (<>
               <InvoiceView
                 slug={slug}
                 invoice={{
@@ -660,9 +659,7 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
                 isPatientView={true}
                 onClose={() => setShowInvoiceModal(false)}
               />
-            </div>
-          </div>
-        )}
+            </>)}</LatchedModal>
 
         {/* Action CTAs */}
         <div className="space-y-2.5 pt-2 border-t border-border">

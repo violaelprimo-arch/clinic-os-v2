@@ -42,6 +42,7 @@ import {
   SmartHospitalTvDisplay,
   type CinematicCallPayload,
 } from '@/components/tv/SmartHospitalTvDisplay'
+import { Modal, ModalHeader } from '@/components/ui/modal'
 
 // Capped/LRU In-memory cache for decoded audio buffers (max 25 entries)
 const MAX_AUDIO_CACHE_SIZE = 25
@@ -1103,35 +1104,22 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
       />
 
       {/* CUSTOMIZE TV SCREEN MODAL */}
-      {isSettingsOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-          <div className={`w-full max-w-xl rounded-3xl border shadow-2xl overflow-hidden my-auto p-6 space-y-4 transition-colors max-h-[92vh] overflow-y-auto ${
-            isDark ? 'bg-slate-900 border-white/15 text-white' : 'bg-white border-slate-200 text-slate-900'
-          }`}>
-            
-            {/* Modal Header */}
-            <div className={`flex items-center justify-between pb-3 border-b ${
-              isDark ? 'border-white/10' : 'border-slate-200'
-            }`}>
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-blue-600/20 text-blue-500 flex items-center justify-center">
-                  <Settings className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-black">{isRtl ? 'إعدادات الشاشة الذكية والنداء الصوتي' : 'Smart screen & voice calling settings'}</h3>
-                  <p className="text-xs text-muted-foreground">{isRtl ? 'تخصيص شريط التنبيهات، اتجاه الحركة، وصوت النداء (ذكر / أنثى)' : 'Customize the ticker, scroll direction, and calling voice (male / female)'}</p>
-                </div>
-              </div>
-              <button
-                onClick={() => setIsSettingsOpen(false)}
-                className="p-1.5 rounded-xl text-muted-foreground hover:text-foreground hover:bg-slate-500/10 transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+      <Modal
+        open={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        size="md"
+        mobile="sheet"
+        dir={isRtl ? 'rtl' : 'ltr'}
+        className={isDark ? 'dark border-white/15 bg-slate-900 text-white' : ''}
+      >
+            <ModalHeader
+              icon={<Settings />}
+              title={isRtl ? 'إعدادات الشاشة والنداء الصوتي' : 'Screen & voice calling settings'}
+              description={isRtl ? 'خصّص شريط التنبيهات واتجاه الحركة وصوت النداء (رجالي / حريمي)' : 'Customize the ticker, scroll direction and calling voice (male / female)'}
+            />
 
             {/* Modal Body */}
-            <div className="space-y-4 text-xs font-semibold">
+            <div className="yc-body space-y-4 text-xs font-semibold">
               
               {/* Ticker Text Input */}
               <div className="space-y-1.5">
@@ -1639,9 +1627,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
               </div>
             </div>
 
-          </div>
-        </div>
-      )}
+          </Modal>
 
       {/* Marquee Keyframes for RTL and LTR */}
       <style jsx global>{`

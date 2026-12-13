@@ -8,11 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import {
-  Search, UserPlus, Phone, Calendar, Clock, MessageCircle,
-  FileText, ChevronLeft, ChevronRight, Filter, User, Plus,
-  FileSignature, ArrowUpDown, MoreVertical, X, Trash2, FileSpreadsheet, Printer, MapPin, AlertCircle, Eye, Users, Activity
-} from 'lucide-react'
+import { Search, UserPlus, Phone, Calendar, Clock, MessageCircle, FileText, ChevronLeft, ChevronRight, Filter, User, Plus, FileSignature, ArrowUpDown, MoreVertical, X, Trash2, FileSpreadsheet, Printer, MapPin, AlertCircle, Eye, Users, Activity } from 'lucide-react'
 import { AnimatedNumber } from '@/components/common/AnimatedNumber'
 import Link from 'next/link'
 import { db } from '@/lib/firebase'
@@ -35,6 +31,8 @@ import {
   redactPatientForStaff,
 } from '@/lib/clinic-erp'
 import { serverMessage } from '@/lib/utils'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { LatchedModal, ModalHeader, ModalBody, ModalFooter } from '@/components/ui/modal'
 
 export default function PatientsPage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = use(params)
@@ -412,8 +410,15 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
   
   const handleDeleteAllPatients = async () => {
     if (isReadOnly) return
-    if (!confirm((isRtl ? 'هل أنت متأكد من حذف جميع المرضى من السجل بشكل نهائي؟ لا يمكن التراجع عن هذا الإجراء.' : 'Permanently delete all patients from the records? This cannot be undone.'))) return
-    if (!confirm((isRtl ? 'تأكيد أخير: سيتم مسح جميع سجلات المرضى والروشتات وحسابات المرضى والزيارات بالكامل. هل تريد المتابعة؟' : 'Final confirmation: all patient records, prescriptions, patient accounts, and visits will be erased. Continue?'))) return
+    if (!(await confirmDialog({
+      tone: 'danger',
+      title: isRtl ? 'حذف كل المرضى نهائيًا؟' : 'Permanently delete all patients?',
+      description: isRtl
+        ? 'هيتمسح كل سجل المرضى والروشتات وحسابات المرضى والزيارات. الإجراء ده مالوش رجوع.'
+        : 'All patient records, prescriptions, patient accounts and visits will be erased. This cannot be undone.',
+      requireText: isRtl ? 'حذف الكل' : 'DELETE ALL',
+      confirmLabel: isRtl ? 'احذف كل المرضى' : 'Delete all patients',
+    }))) return
 
     try {
       const targetClinicIds = Array.from(new Set([clinicId, slug].filter(Boolean) as string[]))
@@ -458,7 +463,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
 
   const handleDeletePatient = async (phone: string, name: string) => {
     if (isReadOnly) return
-    if (!confirm(isRtl ? `هل أنت متأكد من حذف المريض ${name} وجميع زياراته وروشتاته وحسابه نهائياً؟` : `Permanently delete ${name} with all visits, prescriptions, and account?`)) return
+    if (!(await confirmDialog({ title: isRtl ? `هل أنت متأكد من حذف المريض ${name} وجميع زياراته وروشتاته وحسابه نهائياً؟` : `Permanently delete ${name} with all visits, prescriptions, and account?`, tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) return
     try {
       const targetClinicIds = Array.from(new Set([clinicId, slug].filter(Boolean) as string[]))
       const phoneVariants = getPhoneSearchVariants(phone)
@@ -1220,50 +1225,35 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
       </Dialog>
 
       {/* Quick Medical File Preview Modal */}
-      {quickPreviewPatient && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" onClick={() => setQuickPreviewPatient(null)}>
-          <div className="bg-card border border-border rounded-3xl max-w-md w-full p-5 space-y-4 shadow-2xl" onClick={(e) => e.stopPropagation()} dir={dir}>
-            <div className="flex items-start justify-between gap-3 border-b border-border pb-3">
-              <div>
-                <span className="text-[10px] font-black text-[#087BFF] uppercase">معاينة سريعة للملف الطبي</span>
-                <h3 className="text-base font-black text-foreground mt-0.5">
-                  {staffRole === 'assistant' && !privacy.showPatientName ? 'مريض (مخفي)' : quickPreviewPatient.patient.name}
-                </h3>
-                <p className="text-xs text-muted-foreground font-mono">
-                  {staffRole === 'assistant' && !privacy.showPatientPhone ? 'مخفي' : quickPreviewPatient.patient.phone}
-                </p>
+      <LatchedModal value={quickPreviewPatient} onClose={() => setQuickPreviewPatient(null)} size="sm" mobile="sheet" dir={dir}>{(quickPreviewPatient) => (<>
+            <ModalHeader
+              icon={<FileText />}
+              title={staffRole === 'assistant' && !privacy.showPatientName ? (isRtl ? 'مريض (مخفي)' : 'Patient (hidden)') : quickPreviewPatient.patient.name}
+              description={<span dir="ltr" className="font-mono">{staffRole === 'assistant' && !privacy.showPatientPhone ? (isRtl ? 'مخفي' : 'Hidden') : quickPreviewPatient.patient.phone}</span>}
+            />
+            <ModalBody reveal className="grid grid-cols-2 content-start gap-2.5 text-xs">
+              <div className="rounded-xl bg-[#F1F7FC] p-3 dark:bg-muted/40">
+                <span className="block text-[10px] text-muted-foreground">{isRtl ? 'عدد الزيارات' : 'Visits'}</span>
+                <strong className="text-base font-black text-[#087BFF] tabular-nums">{quickPreviewPatient.patient.visitsCount || 0}</strong>
               </div>
-              <button type="button" onClick={() => setQuickPreviewPatient(null)} className="p-1.5 rounded-xl hover:bg-muted cursor-pointer">
-                <X className="w-4 h-4" />
-              </button>
-            </div>
-            <div className="grid grid-cols-2 gap-2.5 text-xs">
-              <div className="rounded-xl bg-[#F1F7FC] dark:bg-muted/40 p-3">
-                <span className="text-[10px] text-muted-foreground block">عدد الزيارات</span>
-                <strong className="text-base font-black text-[#087BFF]">{quickPreviewPatient.patient.visitsCount || 0}</strong>
+              <div className="rounded-xl bg-[#F1F7FC] p-3 dark:bg-muted/40">
+                <span className="block text-[10px] text-muted-foreground">{isRtl ? 'آخر زيارة' : 'Last visit'}</span>
+                <strong className="font-mono text-xs font-black">{quickPreviewPatient.patient.lastVisit || '—'}</strong>
               </div>
-              <div className="rounded-xl bg-[#F1F7FC] dark:bg-muted/40 p-3">
-                <span className="text-[10px] text-muted-foreground block">آخر زيارة</span>
-                <strong className="text-xs font-mono font-black">{quickPreviewPatient.patient.lastVisit || '—'}</strong>
-              </div>
-              <div className="col-span-2 rounded-xl bg-[#F1F7FC] dark:bg-muted/40 p-3">
-                <span className="text-[10px] text-muted-foreground block">آخر خدمة مسجلة</span>
+              <div className="col-span-2 rounded-xl bg-[#F1F7FC] p-3 dark:bg-muted/40">
+                <span className="block text-[10px] text-muted-foreground">{isRtl ? 'آخر خدمة مسجلة' : 'Last recorded service'}</span>
                 <strong className="text-xs font-bold text-[#0D9488]">{tDynamic(quickPreviewPatient.patient.lastService || 'كشف')}</strong>
               </div>
-            </div>
-            <div className="flex items-center gap-2 pt-1">
-              <Link href={`/clinic/${slug}/admin/patients/${encodeURIComponent(quickPreviewPatient.profileId)}`} className="flex-1">
-                <Button type="button" className="w-full rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white text-xs font-bold cursor-pointer">
-                  فتح الملف الطبي الكامل
-                </Button>
-              </Link>
-              <Button type="button" variant="outline" onClick={() => setQuickPreviewPatient(null)} className="rounded-xl text-xs font-bold cursor-pointer">
-                إغلاق
+            </ModalBody>
+            <ModalFooter>
+              <Button type="button" variant="outline" onClick={() => setQuickPreviewPatient(null)} className="h-10 rounded-xl text-xs font-bold">
+                {isRtl ? 'إغلاق' : 'Close'}
               </Button>
-            </div>
-          </div>
-        </div>
-      )}
+              <Link data-primary="" href={`/clinic/${slug}/admin/patients/${encodeURIComponent(quickPreviewPatient.profileId)}`} className="motion-press inline-flex h-10 items-center justify-center rounded-xl bg-[#087BFF] px-5 text-xs font-bold text-white hover:bg-[#087BFF]/90">
+                {isRtl ? 'افتح الملف الطبي الكامل' : 'Open full medical record'}
+              </Link>
+            </ModalFooter>
+          </>)}</LatchedModal>
     </div>
   )
 }

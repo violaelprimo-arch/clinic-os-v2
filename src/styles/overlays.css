@@ -389,6 +389,11 @@
     width: 1.1rem;
     height: 1.1rem;
   }
+  /* Legacy dialogs that keep their own heading row: leave room for the close button */
+  .yc-surface[data-has-close] > :first-child:not(.yc-header):not(.yc-handle):not(.yc-body),
+  .yc-surface[data-has-close] > .yc-handle + :not(.yc-header):not(.yc-body) {
+    padding-inline-end: 2.75rem;
+  }
   .yc-body {
     flex: 1 1 auto;
     min-height: 0;
@@ -417,6 +422,10 @@
     -webkit-backdrop-filter: blur(10px);
     flex-shrink: 0;
   }
+  /* Footer placed at the end of a scrolling body/form: bleed to the edges and stick */
+  .yc-body .yc-footer {
+    margin: 1.25rem -1.5rem -1.5rem;
+  }
   .yc-footer[data-align='between'] {
     justify-content: space-between;
   }
@@ -430,6 +439,9 @@
     }
     .yc-footer {
       padding-inline: 1.1rem;
+    }
+    .yc-body .yc-footer {
+      margin: 1rem -1.1rem -1.25rem;
     }
     /* Primary action becomes a full-width thumb target */
     .yc-footer > [data-primary],

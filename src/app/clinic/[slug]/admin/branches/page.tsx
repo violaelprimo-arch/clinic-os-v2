@@ -37,6 +37,8 @@ import { sanitizeAddress, isPlaceholderAddress, extractCoordsFromLink } from '@/
 import { useLanguage } from '@/context/LanguageContext'
 import { PageSkeleton } from '@/components/common/PageSkeleton'
 import { serverMessage } from '@/lib/utils'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { LatchedModal, ModalHeader } from '@/components/ui/modal'
 
 export default function BranchesPage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = use(params)
@@ -301,7 +303,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
     if (isMain) {
       return toast.error((isRtl ? 'لا يمكن أرشفة الفرع الرئيسي للعيادة' : 'The clinic\'s main branch cannot be archived'))
     }
-    if (!confirm((isRtl ? 'هل أنت متأكد من أرشفة هذا الفرع؟ سيتوقف استقبال الحجوزات عليه مع الاحتفاظ بسجلات المرضى والفواتير القديمة.' : 'Are you sure you want to archive this branch? It will stop accepting bookings, while patient records and past invoices are kept.'))) {
+    if (!(await confirmDialog({ title: (isRtl ? 'هل أنت متأكد من أرشفة هذا الفرع؟ سيتوقف استقبال الحجوزات عليه مع الاحتفاظ بسجلات المرضى والفواتير القديمة.' : 'Are you sure you want to archive this branch? It will stop accepting bookings, while patient records and past invoices are kept.'), tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) {
       return
     }
     try {
@@ -560,27 +562,12 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
       )}
 
       {/* Add / Edit Branch Modal */}
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in" dir={dir}>
-          <div className="bg-card text-card-foreground rounded-3xl shadow-2xl border border-border w-full max-w-2xl overflow-hidden flex flex-col max-h-[92vh]">
+      <LatchedModal value={isModalOpen} onClose={() => setIsModalOpen(false)} size="lg" mobile="fullscreen" dir={dir}>{(isModalOpen) => (<>
             {/* Modal Header */}
-            <div className="p-4 border-b border-border flex items-center justify-between bg-muted/40">
-              <div className="flex items-center gap-2">
-                <Building2 className="w-5 h-5 text-primary" />
-                <h3 className="font-black text-sm text-foreground">
-                  {language === 'en' ? 'Branch hours and booking settings' : 'إعدادات مواعيد الفرع والحجز'}
-                </h3>
-              </div>
-              <button
-                onClick={() => setIsModalOpen(false)}
-                className="text-muted-foreground hover:text-foreground p-1.5 rounded-lg transition-colors cursor-pointer"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
+            <ModalHeader icon={<Building2 />} title={<>{language === 'en' ? 'Branch hours and booking settings' : 'إعدادات مواعيد الفرع والحجز'}</>} />
 
             {/* Modal Scrollable Body */}
-            <form onSubmit={handleSaveBranch} className="overflow-y-auto p-6 space-y-6 flex-1">
+            <form onSubmit={handleSaveBranch} className="yc-body space-y-6">
               {/* Conflicts Alert Banner if any */}
               {conflicts.length > 0 && (
                 <div className="p-3 bg-amber-500/10 border border-amber-500/30 rounded-xl space-y-1 text-xs text-amber-700 dark:text-amber-400">
@@ -674,7 +661,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
               </div>
 
               {/* Submit Buttons */}
-              <div className="pt-4 border-t border-border flex items-center justify-end gap-2">
+              <div className="yc-footer">
                 <Button
                   type="button"
                   variant="outline"
@@ -685,6 +672,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
                 </Button>
                 <Button
                   type="submit"
+                  data-primary=""
                   disabled={isSaving}
                   className="yalla-gradient-btn text-white font-bold rounded-xl text-xs px-6 shadow-xs"
                 >
@@ -692,9 +680,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
                 </Button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
+          </>)}</LatchedModal>
     </div>
   )
 }

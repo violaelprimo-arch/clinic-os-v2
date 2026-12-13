@@ -32,6 +32,7 @@ import {
 } from '@/lib/financial-reporting'
 import { publishClinicQueueSignal, subscribeClinicQueueSignal } from '@/lib/queueSync'
 import { useSearchParams } from 'next/navigation'
+import { LatchedModal } from '@/components/ui/modal'
 
 const InvoiceView = dynamic(
   () => import('@/components/clinic/InvoiceView').then(mod => mod.InvoiceView),
@@ -1072,18 +1073,14 @@ export default function AccountsClient({ slug }: { slug: string }) {
       </div>
 
       {/* Invoice Modal for Selected Transaction */}
-      {selectedInvoice && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-card border border-border text-foreground rounded-3xl p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl">
+      <LatchedModal value={selectedInvoice} onClose={() => setSelectedInvoice(null)} size="lg" mobile="fullscreen" className="text-foreground p-6 overflow-y-auto">{(selectedInvoice) => (<>
             <InvoiceView
               invoice={selectedInvoice}
               isPatientView={false}
               slug={slug}
               onClose={() => setSelectedInvoice(null)}
             />
-          </div>
-        </div>
-      )}
+          </>)}</LatchedModal>
 
       {/* Standardized Copyright Footer */}
       <footer className="text-center text-xs text-muted-foreground pt-6 border-t border-border">

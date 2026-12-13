@@ -55,6 +55,8 @@ import { type BookingPageConfig, DEFAULT_BOOKING_PAGE_CONFIG, normalizeBookingPa
 import { LiveViewportPreview } from '@/components/shared/LiveViewportPreview'
 import { serverMessage, doctorDisplayName } from '@/lib/utils'
 import { optimizeImageForUpload } from '@/lib/imageCompression'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { LatchedModal, ModalHeader } from '@/components/ui/modal'
 
 function formatTime12(timeStr?: string, isRtl: boolean = true): string {
   if (!timeStr) return ''
@@ -816,7 +818,7 @@ function OwnerDashboard() {
 
   const handleResetSettlement = async () => {
     if (!paymentModalClinic) return
-    if (!confirm(isRtl ? `هل أنت متأكد من إلغاء سداد اشتراك عيادة (${paymentModalClinic.clinicName}) وتعيينها كغير مسددة؟` : `Cancel the subscription payment for (${paymentModalClinic.clinicName}) and mark it as unpaid?`)) return
+    if (!(await confirmDialog({ title: isRtl ? `هل أنت متأكد من إلغاء سداد اشتراك عيادة (${paymentModalClinic.clinicName}) وتعيينها كغير مسددة؟` : `Cancel the subscription payment for (${paymentModalClinic.clinicName}) and mark it as unpaid?`, tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) return
     setIsSubmittingPayment(true)
     try {
       const payload = {
@@ -854,7 +856,7 @@ function OwnerDashboard() {
   }
 
   const handleResetAiCount = async (clinicId: string) => {
-    if (!confirm((isRtl ? 'هل أنت متأكد من تصفير عداد ردود الذكاء الاصطناعي لهذه العيادة؟' : 'Are you sure you want to reset this clinic\'s AI reply counter?'))) return
+    if (!(await confirmDialog({ title: (isRtl ? 'هل أنت متأكد من تصفير عداد ردود الذكاء الاصطناعي لهذه العيادة؟' : 'Are you sure you want to reset this clinic\'s AI reply counter?'), tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) return
     try {
       await updateDoc(doc(db, 'clinics', clinicId), { aiResponsesCount: 0 })
       setAiResponsesCount(0)
@@ -1227,7 +1229,7 @@ function OwnerDashboard() {
   }
 
   const handleDeletePackage = async (pkgId: string, pkgName: string) => {
-    if (!confirm(isRtl ? `هل أنت متأكد من حذف باقة (${pkgName})؟` : `Delete the package (${pkgName})?`)) return
+    if (!(await confirmDialog({ title: isRtl ? `هل أنت متأكد من حذف باقة (${pkgName})؟` : `Delete the package (${pkgName})?`, tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) return
     try {
       await deleteDoc(doc(db, 'packages', pkgId))
       toast.success((isRtl ? 'تم حذف الباقة بنجاح' : 'Package deleted'))
@@ -5634,28 +5636,9 @@ function OwnerDashboard() {
       )}
 
       {/* 7. Modal for Previewing Uploaded Prescription Template */}
-      {previewTemplateModal && (
-        <div
-          className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4"
-          onClick={() => setPreviewTemplateModal(null)}
-        >
-          <div
-            className="bg-card rounded-3xl p-6 max-w-lg w-full space-y-4 shadow-2xl border border-border"
-            onClick={e => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between pb-3 border-b border-border">
-              <h3 className="font-black text-sm text-foreground flex items-center gap-2">
-                <FileSignature className="w-4 h-4 text-primary" />
-                {isRtl ? 'معاينة تصميم ورقة الروشتة المعتمد للعيادة' : 'Preview of the clinic\'s approved prescription sheet design'}
-              </h3>
-              <button
-                onClick={() => setPreviewTemplateModal(null)}
-                className="text-slate-400 hover:text-slate-700 font-bold text-sm cursor-pointer"
-              >
-                ✕
-              </button>
-            </div>
-
+      <LatchedModal value={previewTemplateModal} onClose={() => setPreviewTemplateModal(null)} size="lg" mobile="sheet" dir={dir}>{(previewTemplateModal) => (<>
+            <ModalHeader icon={<FileSignature />} title={isRtl ? 'معاينة ورقة الروشتة المعتمدة للعيادة' : 'Clinic prescription sheet preview'} />
+            <div className="yc-body space-y-4">
             <div className="max-h-[500px] overflow-auto rounded-xl border bg-slate-50 dark:bg-[#07162D] p-3 flex flex-col items-center justify-center min-h-[220px]">
               {previewTemplateModal.toLowerCase().endsWith('.pdf') ? (
                 <div className="text-center space-y-3 p-4">
@@ -5710,9 +5693,7 @@ function OwnerDashboard() {
                 {isRtl ? 'إغلاق المعاينة' : 'Close preview'}
               </Button>
             </div>
-          </div>
-        </div>
-      )}
+          </div></>)}</LatchedModal>
 
       {/* Central Interactive Branch Manager for Platform Owner */}
       {selectedBranchesModal && (
@@ -5724,9 +5705,7 @@ function OwnerDashboard() {
       )}
 
       {/* Audited Clinic Deletion Modal */}
-      {deletionModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4" dir="rtl">
-          <div className="bg-white dark:bg-[#0B192C] border border-red-500/30 rounded-3xl max-w-lg w-full p-6 space-y-4 shadow-2xl">
+      <LatchedModal value={deletionModal} onClose={() => setDeletionModal(null)} size="md" mobile="sheet" dir={dir} className="p-6 space-y-4 overflow-y-auto" tone="danger" showClose={false} dismissible={!deletionModal?.executing}>{(deletionModal) => (<>
             <div className="flex items-center justify-between">
               <h3 className="text-base font-black text-red-600 dark:text-red-400">
                 الحذف الكامل والموثق للعيادة
@@ -5841,9 +5820,7 @@ function OwnerDashboard() {
                 </div>
               </div>
             )}
-          </div>
-        </div>
-      )}
+          </>)}</LatchedModal>
 
       {/* Platform Owner Footer */}
       <footer className="mt-12 pt-6 border-t border-[#E5EAF0] dark:border-[#1E3A5F] text-center text-xs text-slate-400 font-medium">

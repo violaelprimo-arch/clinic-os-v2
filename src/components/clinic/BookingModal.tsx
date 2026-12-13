@@ -56,6 +56,7 @@ import {
 } from '@/lib/countryPhoneHelper'
 import { doctorDisplayName } from '@/lib/utils'
 import { useLanguage } from '@/context/LanguageContext'
+import { Modal } from '@/components/ui/modal'
 
 export function BookingModal({
   clinic,
@@ -794,8 +795,17 @@ export function BookingModal({
   }, [effectiveAllowCash, allowInstapay, allowWallet, paymentMethod])
 
   return (
-    <div dir={dir} className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
-      <div className="motion-pop my-auto w-full max-w-[440px] overflow-hidden rounded-[32px] border border-slate-200/70 bg-[#F6F8FC] shadow-2xl dark:border-slate-800 dark:bg-[#081526]">
+    <Modal
+      open
+      onClose={onClose}
+      showClose={false}
+      size="sm"
+      mobile="fullscreen"
+      dir={dir}
+      edge={false}
+      aria-label={isRtl ? 'حجز موعد' : 'Book an appointment'}
+      className="max-w-[440px] overflow-y-auto overscroll-contain border-slate-200/70 bg-[#F6F8FC] dark:border-slate-800 dark:bg-[#081526] sm:rounded-[32px]"
+    >
         {/* Header: doctor identity on a navy stage */}
         <div className="relative overflow-hidden bg-gradient-to-b from-[#0B1E45] to-[#06132E] px-5 pb-6 pt-5 text-white">
           <div className="pointer-events-none absolute -top-16 start-[-40px] h-48 w-48 rounded-full bg-[#087CF4]/40 blur-3xl" />
@@ -1065,7 +1075,7 @@ export function BookingModal({
 
         {/* Step Content */}
         {bookingSuccess ? (
-          <div className="p-5 rounded-3xl bg-gradient-to-b from-emerald-50 to-[#F1F7FC] dark:from-emerald-950/40 dark:to-[#081526] border border-emerald-200 dark:border-emerald-800 text-center space-y-4">
+          <div className="yc-reveal p-5 rounded-3xl bg-gradient-to-b from-emerald-50 to-[#F1F7FC] dark:from-emerald-950/40 dark:to-[#081526] border border-emerald-200 dark:border-emerald-800 text-center space-y-4">
             <div className="flex justify-center">
               <PatientSuccessCheckmark size={60} />
             </div>
@@ -1823,7 +1833,6 @@ export function BookingModal({
         </>
         )}
         </div>
-      </div>
-    </div>
+    </Modal>
   )
 }

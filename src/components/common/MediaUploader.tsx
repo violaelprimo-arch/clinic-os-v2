@@ -18,6 +18,7 @@ import { ImageFramingEditor } from './ImageFramingEditor'
 import { optimizeImageForUpload, formatBytes, MAX_RAW_IMAGE_BYTES } from '@/lib/imageCompression'
 import { useOptionalLanguage } from '@/context/LanguageContext'
 import { toast } from 'sonner'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 export interface MediaUploaderProps {
   value: string
@@ -134,7 +135,7 @@ export function MediaUploader({
 
   const handleRemove = async (e: React.MouseEvent) => {
     e.stopPropagation()
-    if (!confirm(L('هل أنت متأكد من حذف هذه الصورة؟', 'Remove this image?'))) return
+    if (!(await confirmDialog({ title: L('هل أنت متأكد من حذف هذه الصورة؟', 'Remove this image?'), tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) return
     const prev = value
     onChange('')
     if (prev) {

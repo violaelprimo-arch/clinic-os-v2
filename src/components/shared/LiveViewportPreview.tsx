@@ -17,6 +17,7 @@ import {
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { useOptionalLanguage } from '@/context/LanguageContext'
+import { Modal } from '@/components/ui/modal'
 
 export type PreviewDevice = 'mobile' | 'tablet' | 'desktop'
 
@@ -450,8 +451,7 @@ export function LiveViewportPreview({
       />
 
       {/* Expanded Fullscreen Modal */}
-      {isExpanded && (
-        <div className="fixed inset-0 z-50 bg-slate-950/90 backdrop-blur-md flex flex-col p-3 sm:p-5 animate-in fade-in duration-150">
+      <Modal open={isExpanded} onClose={() => setIsExpanded(false)} size="full" mobile="fullscreen" edge={false} showClose={false} aria-label={L('العرض الموسّع', 'Expanded view')} className="dark border-white/10 bg-slate-950 p-3 text-white sm:p-5">
           <div className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-white/10 text-white shrink-0">
             <div className="flex items-center gap-2.5">
               <Sparkles className="w-4 h-4 text-amber-400" />
@@ -527,8 +527,7 @@ export function LiveViewportPreview({
               minHeight={400}
             />
           </div>
-        </div>
-      )}
+        </Modal>
     </div>
   )
 }

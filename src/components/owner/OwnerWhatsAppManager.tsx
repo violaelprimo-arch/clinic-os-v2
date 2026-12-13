@@ -2,43 +2,7 @@
 
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { useLanguage } from '@/context/LanguageContext'
-import {
-  MessageSquare,
-  Radio,
-  Wifi,
-  WifiOff,
-  ShieldAlert,
-  AlertTriangle,
-  Play,
-  RotateCcw,
-  CheckCircle2,
-  XCircle,
-  Clock,
-  Search,
-  Sliders,
-  X,
-  QrCode,
-  RefreshCw,
-  Unlink,
-  Send,
-  Eye,
-  EyeOff,
-  Sparkles,
-  CheckCheck,
-  Building2,
-  Moon,
-  Copy,
-  History,
-  FileText,
-  CalendarCheck2,
-  CalendarClock,
-  CalendarX2,
-  BellRing,
-  Receipt,
-  AlertOctagon,
-  Trash2,
-  Plus,
-} from 'lucide-react'
+import { MessageSquare, Radio, Wifi, WifiOff, ShieldAlert, AlertTriangle, Play, RotateCcw, CheckCircle2, XCircle, Clock, Search, Sliders, X, QrCode, RefreshCw, Unlink, Send, Eye, EyeOff, Sparkles, CheckCheck, Building2, Moon, Copy, History, FileText, CalendarCheck2, CalendarClock, CalendarX2, BellRing, Receipt, AlertOctagon, Trash2, Plus, MessageCircle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -76,6 +40,8 @@ import {
   type WhatsAppTemplateKey,
 } from '@/lib/clinic-message-templates'
 import { serverMessage } from '@/lib/utils'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { LatchedModal, ModalHeader } from '@/components/ui/modal'
 
 export interface ClinicPolicyItem {
   clinicId: string
@@ -399,7 +365,7 @@ export function OwnerWhatsAppManager() {
 
   // Unlink Clinic Session
   const handleUnlinkClinic = async (clinicId: string) => {
-    if (!confirm((isRtl ? 'هل أنت متأكد من رغبتك في فصل رقم واتساب لهذه العيادة وإلغاء الجلسة؟' : 'Are you sure you want to disconnect this clinic\'s WhatsApp number and end the session?'))) return
+    if (!(await confirmDialog({ title: (isRtl ? 'هل أنت متأكد من رغبتك في فصل رقم واتساب لهذه العيادة وإلغاء الجلسة؟' : 'Are you sure you want to disconnect this clinic\'s WhatsApp number and end the session?'), tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) return
     try {
       const res = await fetch('/api/owner/whatsapp/unlink', {
         method: 'POST',
@@ -636,7 +602,7 @@ export function OwnerWhatsAppManager() {
 
   // Cancel Job (Tab 5)
   const handleCancelJob = async (jobId: string) => {
-    if (!confirm((isRtl ? 'هل أنت متأكد من إلغاء هذه الرسالة المعلقة؟' : 'Are you sure you want to cancel this pending message?'))) return
+    if (!(await confirmDialog({ title: (isRtl ? 'هل أنت متأكد من إلغاء هذه الرسالة المعلقة؟' : 'Are you sure you want to cancel this pending message?'), tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) return
     setCancellingJobId(jobId)
     try {
       const res = await fetch('/api/owner/whatsapp/logs', {
@@ -1765,36 +1731,12 @@ export function OwnerWhatsAppManager() {
       {/* ========================================================================= */}
       {/* SLIDE-OVER DRAWER FOR CLINIC MANAGEMENT                                    */}
       {/* ========================================================================= */}
-      {drawerClinic && (
-        <div className="fixed inset-0 z-50 overflow-hidden">
-          {/* Backdrop */}
-          <div
-            onClick={() => setDrawerClinic(null)}
-            className="absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity"
-          />
-
-          {/* Slide Drawer Panel */}
-          <div className="fixed inset-y-0 right-0 max-w-full flex">
-            <div className="w-screen max-w-xl bg-white shadow-2xl flex flex-col dark:bg-slate-900 border-r">
-              {/* Drawer Header */}
-              <div className="flex items-center justify-between border-b p-5">
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-                    {isRtl ? 'إدارة واتساب عيادة:' : 'Clinic WhatsApp management:'} {drawerClinic.clinicName}
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    {drawerClinic.doctorName} • {drawerClinic.slug}
-                  </p>
-                </div>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  onClick={() => setDrawerClinic(null)}
-                  className="rounded-full"
-                >
-                  <X className="h-5 w-5" />
-                </Button>
-              </div>
+      <LatchedModal value={drawerClinic} onClose={() => setDrawerClinic(null)} presentation="drawer" size="lg" dir={dir}>{(drawerClinic) => (<>
+              <ModalHeader
+                icon={<MessageCircle />}
+                title={<>{isRtl ? 'واتساب عيادة:' : 'Clinic WhatsApp:'} {drawerClinic.clinicName}</>}
+                description={<>{drawerClinic.doctorName} • <span dir="ltr">{drawerClinic.slug}</span></>}
+              />
 
               {/* Drawer Sub-navigation */}
               <div className="flex items-center gap-1 border-b bg-slate-50 p-2 dark:bg-slate-800 text-xs font-semibold overflow-x-auto">
@@ -2130,10 +2072,7 @@ export function OwnerWhatsAppManager() {
                   {isRtl ? 'حفظ تغييرات العيادة' : 'Save clinic changes'}
                 </Button>
               </div>
-            </div>
-          </div>
-        </div>
-      )}
+            </>)}</LatchedModal>
 
       {/* ========================================================================= */}
       {/* DIALOG 1: Emergency Stop Confirmation                                     */}

@@ -32,6 +32,7 @@ import { Badge } from '@/components/ui/badge'
 import { WhatsAppDeliveryBadge } from '@/components/clinic/WhatsAppDeliveryBadge'
 import { useLanguage } from '@/context/LanguageContext'
 import { serverMessage } from '@/lib/utils'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 interface ClinicPolicyRow {
   clinicId: string
@@ -186,9 +187,7 @@ export function OwnerWhatsAppGovernancePanel() {
   const handleRetryJob = async (job: any) => {
     const isUncertain = job.status === 'uncertain' || job.uncertainOutcome === true
     if (isUncertain) {
-      const confirmed = window.confirm(
-        (isRtl ? 'هذه الرسالة انتهت بحالة غير مؤكدة من مزود الخدمة (احتمال وصولها وارد). هل أنت متأكد أنك تريد إعادة إرسالها؟' : 'This message ended with an unconfirmed status from the provider (it may have been delivered). Are you sure you want to resend it?'),
-      )
+      const confirmed = (await confirmDialog({ title: (isRtl ? 'هذه الرسالة انتهت بحالة غير مؤكدة من مزود الخدمة (احتمال وصولها وارد). هل أنت متأكد أنك تريد إعادة إرسالها؟' : 'This message ended with an unconfirmed status from the provider (it may have been delivered). Are you sure you want to resend it?'), tone: 'warning', confirmLabel: isRtl ? 'تأكيد' : 'Confirm' }))
       if (!confirmed) return
     }
     setRetryingJobId(job.id)

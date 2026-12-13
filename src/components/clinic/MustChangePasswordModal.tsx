@@ -1,9 +1,12 @@
 'use client'
 
 import React, { useState } from 'react'
-import { ShieldAlert, KeyRound, Loader2, CheckCircle2, Lock } from 'lucide-react'
+import { ShieldAlert, Loader2, Lock } from 'lucide-react'
 import { toast } from 'sonner'
 import { PasswordInput } from '@/components/ui/password-input'
+import { Modal, ModalBody, ModalFooter, ModalHeader } from '@/components/ui/modal'
+import { useLanguage } from '@/context/LanguageContext'
+import { serverMessage } from '@/lib/utils'
 
 interface MustChangePasswordModalProps {
   slug: string
@@ -22,30 +25,27 @@ export function MustChangePasswordModal({
 
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-
-  if (!isOpen) return null
+  const { isRtl, dir } = useLanguage()
+  const L = (ar: string, en: string) => (isRtl ? ar : en)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError('')
 
     if (!currentPassword.trim() || !newPassword.trim() || !confirmPassword.trim()) {
-      setError('يرجى ملء جميع الحقول المطلوبة')
+      setError(L('املأ كل الحقول المطلوبة', 'Fill in all required fields'))
       return
     }
-
     if (newPassword.length < 6) {
-      setError('كلمة المرور الجديدة يجب ألا تقل عن 6 خانات')
+      setError(L('كلمة المرور الجديدة لازم تكون 6 خانات على الأقل', 'The new password must be at least 6 characters'))
       return
     }
-
     if (newPassword !== confirmPassword) {
-      setError('كلمة المرور الجديدة وتأكيدها غير متطابقين')
+      setError(L('كلمة المرور الجديدة وتأكيدها مش متطابقين', 'The new password and its confirmation do not match'))
       return
     }
-
     if (currentPassword === newPassword) {
-      setError('كلمة المرور الجديدة يجب أن تكون مختلفة عن كلمة المرور الحالية')
+      setError(L('كلمة المرور الجديدة لازم تكون مختلفة عن الحالية', 'The new password must be different from the current one'))
       return
     }
 
@@ -62,120 +62,73 @@ export function MustChangePasswordModal({
 
       const data = await res.json()
       if (!res.ok) {
-        throw new Error(data.error || 'تعذر تغيير كلمة المرور')
+        throw new Error(serverMessage(data.error, isRtl) || L('تعذر تغيير كلمة المرور', 'Could not change the password'))
       }
 
-      toast.success('تم تغيير كلمة المرور بنجاح!')
+      toast.success(L('اتغيّرت كلمة المرور', 'Password changed'))
       if (data.token) {
         localStorage.setItem('clinic_session_token', data.token)
       }
       onSuccess(data.token || '')
     } catch (err: any) {
       console.error('Password change failed:', err)
-      setError(err?.message || 'حدث خطأ أثناء تغيير كلمة المرور')
+      setError(err?.message || L('حصل خطأ أثناء تغيير كلمة المرور', 'Something went wrong while changing the password'))
     } finally {
       setLoading(false)
     }
   }
 
+  const inputClass = 'w-full py-2.5 rounded-xl bg-background border border-border text-sm text-foreground font-medium'
+
   return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/80 backdrop-blur-md p-4 animate-in fade-in duration-200"
-    >
-      <div className="w-full max-w-md bg-white dark:bg-[#0b1626] rounded-3xl border border-sky-200 dark:border-slate-800 shadow-2xl p-6 sm:p-8 space-y-6 text-right">
-        {/* Header with security icon */}
-        <div className="text-center space-y-3">
-          <div className="mx-auto w-14 h-14 rounded-2xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center border border-amber-200 dark:border-amber-800 shadow-xs">
-            <ShieldAlert className="w-7 h-7" />
-          </div>
-          <div>
-            <h2 className="text-xl font-black text-slate-900 dark:text-white">
-              تعيين كلمة المرور الجديدة
-            </h2>
-            <p className="text-xs text-slate-500 dark:text-slate-400 font-medium mt-1 leading-relaxed">
-              تم تسجيل دخولك بكلمة المرور الأولية. لضمان أمان حسابك وحماية سرية بيانات المرضى، يجب تعيين كلمة مرور شخصية جديدة قبل المتابعة.
-            </p>
-          </div>
-        </div>
-
-        {error && (
-          <div className="p-3.5 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 text-xs font-bold leading-relaxed">
-            {error}
-          </div>
+    <Modal open={isOpen} dismissible={false} size="sm" mobile="fullscreen" tone="warning" dir={dir}>
+      <ModalHeader
+        icon={<ShieldAlert />}
+        title={L('عيّن كلمة مرور جديدة', 'Set a new password')}
+        description={L(
+          'دخلت بكلمة المرور الأولية. عشان تحمي حسابك وبيانات المرضى، عيّن كلمة مرور شخصية قبل ما تكمل.',
+          'You signed in with the initial password. To protect your account and patient data, set a personal password before you continue.'
         )}
-
-        {/* Password Form */}
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Current / Initial Password */}
+      />
+      <ModalBody>
+        <form id="must-change-password" onSubmit={handleSubmit} className="space-y-4">
+          {error && (
+            <div role="alert" className="motion-enter rounded-xl border border-rose-200 bg-rose-50 p-3.5 text-xs font-bold leading-relaxed text-rose-700 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300">
+              {error}
+            </div>
+          )}
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-              كلمة المرور الحالية (الأولية) <span className="text-rose-500">*</span>
+            <label className="mb-1.5 block text-xs font-bold text-foreground">
+              {L('كلمة المرور الحالية (الأولية)', 'Current (initial) password')} <span className="text-rose-500">*</span>
             </label>
-            <PasswordInput
-              required
-              value={currentPassword}
-              onChange={(e) => setCurrentPassword(e.target.value)}
-              placeholder="أدخل كلمة المرور الحالية..."
-              className="w-full py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white font-medium"
-              dir="ltr"
-            />
+            <PasswordInput required autoFocus value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} className={inputClass} dir="ltr" autoComplete="current-password" />
           </div>
-
-          {/* New Password */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-              كلمة المرور الجديدة (6 خانات على الأقل) <span className="text-rose-500">*</span>
+            <label className="mb-1.5 block text-xs font-bold text-foreground">
+              {L('كلمة المرور الجديدة (6 خانات على الأقل)', 'New password (at least 6 characters)')} <span className="text-rose-500">*</span>
             </label>
-            <PasswordInput
-              required
-              minLength={6}
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              placeholder="أدخل كلمة مرور جديدة قوية..."
-              className="w-full py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white font-medium"
-              dir="ltr"
-            />
+            <PasswordInput required minLength={6} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className={inputClass} dir="ltr" autoComplete="new-password" />
           </div>
-
-          {/* Confirm New Password */}
           <div>
-            <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
-              تأكيد كلمة المرور الجديدة <span className="text-rose-500">*</span>
+            <label className="mb-1.5 block text-xs font-bold text-foreground">
+              {L('تأكيد كلمة المرور الجديدة', 'Confirm new password')} <span className="text-rose-500">*</span>
             </label>
-            <PasswordInput
-              required
-              minLength={6}
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              placeholder="أعد إدخال كلمة المرور الجديدة..."
-              className="w-full py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white font-medium"
-              dir="ltr"
-            />
-          </div>
-
-          <div className="pt-2">
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-3 rounded-xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-black text-xs shadow-md hover:opacity-95 transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-2"
-            >
-              {loading ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>جاري حفظ كلمة المرور...</span>
-                </>
-              ) : (
-                <>
-                  <Lock className="w-4 h-4" />
-                  <span>حفظ كلمة المرور ومتابعة الدخول</span>
-                </>
-              )}
-            </button>
+            <PasswordInput required minLength={6} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} className={inputClass} dir="ltr" autoComplete="new-password" />
           </div>
         </form>
-      </div>
-    </div>
+      </ModalBody>
+      <ModalFooter>
+        <button
+          type="submit"
+          form="must-change-password"
+          data-primary=""
+          disabled={loading}
+          className="motion-press flex h-11 min-w-[14rem] items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] px-5 text-xs font-black text-white shadow-md transition-opacity hover:opacity-95 disabled:opacity-50"
+        >
+          {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
+          {loading ? L('بيتحفظ...', 'Saving...') : L('احفظ كلمة المرور وكمّل', 'Save password and continue')}
+        </button>
+      </ModalFooter>
+    </Modal>
   )
 }
