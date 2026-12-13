@@ -25,6 +25,9 @@ export async function GET(request: NextRequest) {
       hasResendApiKey: typeof config?.resendApiKey === 'string' && config.resendApiKey.length > 0,
       supportNumbers: Array.isArray(settings?.supportNumbers) ? settings.supportNumbers : [],
       showPackagesInClinics: settings?.showPackagesInClinics === true,
+      trialAlertSenderClinicId: typeof settings?.trialAlertSenderClinicId === 'string'
+        ? settings.trialAlertSenderClinicId
+        : '',
     }, { headers: { 'Cache-Control': 'private, no-store' } })
   } catch (error) {
     return apiFailure(error)
@@ -56,6 +59,12 @@ export async function PUT(request: NextRequest) {
       }
       return { phone, label, isActive: entry.isActive }
     })
+    // Optional: clinic whose linked WP Sender number sends new-trial alerts.
+    const senderRaw = data.trialAlertSenderClinicId
+    if (senderRaw !== undefined && (typeof senderRaw !== 'string' ||
+        (senderRaw !== '' && !/^[A-Za-z0-9_-]{1,128}$/.test(senderRaw)))) {
+      throw new ApiError(400, 'INVALID_SETTINGS', 'عيادة إرسال تنبيهات الطلبات غير صالحة.')
+    }
     const secretChanges: Record<string, string> = {}
     const ai = data.globalAiKey.trim()
     const resend = data.resendApiKey.trim()
@@ -72,6 +81,7 @@ export async function PUT(request: NextRequest) {
     }
     await writeDocument('platformSettings/main', {
       supportNumbers,
+      ...(typeof senderRaw === 'string' ? { trialAlertSenderClinicId: senderRaw } : {}),
       updatedAt: new Date().toISOString(),
       updatedBy: owner.email,
     }, true)
