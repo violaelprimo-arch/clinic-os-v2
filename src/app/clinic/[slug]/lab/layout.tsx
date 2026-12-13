@@ -34,6 +34,7 @@ import { MotionShell } from '@/components/common/MotionShell'
 import { useLanguage } from '@/context/LanguageContext'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
 import { normalizeLabPermissions } from '@/lib/clinic-erp'
+import { doctorDisplayName } from '@/lib/utils'
 
 export default function LabPortalLayout({
   children,
@@ -221,7 +222,7 @@ export default function LabPortalLayout({
 
         <div className="rounded-xl bg-white/10 border border-white/10 px-3 py-2 text-[11px] flex items-center justify-between gap-2">
           <span className="font-bold text-white truncate">
-            {user?.name || (clinic?.doctorName ? `د. ${clinic.doctorName}` : 'مسؤول المعمل')}
+            {user?.name || (clinic?.doctorName ? doctorDisplayName(clinic.doctorName, language !== 'en') : (language === 'en' ? 'Lab manager' : 'مسؤول المعمل'))}
           </span>
           <span className="text-[10px] font-bold text-[#06B6D4] shrink-0">
             {user?.branchName || (user?.role === 'doctor' ? 'كل الفروع' : 'الفرع الرئيسي')}
