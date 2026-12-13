@@ -26,6 +26,7 @@ import Link from 'next/link'
 import type { TvConfig } from '@/lib/tv-config'
 import { isClinicCurrentlyOpen } from '@/lib/tv-config'
 import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
+import { doctorDisplayName } from '@/lib/utils'
 
 export interface CinematicCallPayload {
   id: string
@@ -305,7 +306,7 @@ export function SmartHospitalTvDisplay({
               </span>
             </div>
             <p className={`text-xs lg:text-sm font-semibold mt-0.5 ${isDark ? 'text-slate-300' : 'text-slate-600'}`}>
-              د. {clinic?.doctorName || 'العيادة'} {clinic?.specialty ? `• ${clinic.specialty}` : ''}
+              {doctorDisplayName(clinic?.doctorName, true) || 'العيادة'} {clinic?.specialty ? `• ${clinic.specialty}` : ''}
             </p>
           </div>
         </div>
@@ -541,7 +542,7 @@ export function SmartHospitalTvDisplay({
 
                 <div className={`pt-3 border-t flex items-center justify-between text-xs font-bold ${isDark ? 'border-white/10 text-slate-300' : 'border-slate-200 text-slate-600'}`}>
                   <span>المنتظرون للكشف: {clinicWaitingTotal}</span>
-                  <span>د. {clinic?.doctorName || 'العيادة'}</span>
+                  <span>{doctorDisplayName(clinic?.doctorName, true) || 'العيادة'}</span>
                 </div>
               </section>
 
@@ -810,7 +811,7 @@ export function SmartHospitalTvDisplay({
                     </div>
 
                     <div className={`pt-4 border-t flex items-center justify-between text-xs font-bold ${isDark ? 'border-white/10 text-slate-300' : 'border-slate-200 text-slate-600'}`}>
-                      <span>د. {clinic?.doctorName || 'العيادة'}</span>
+                      <span>{doctorDisplayName(clinic?.doctorName, true) || 'العيادة'}</span>
                       <span>إجمالي المنتظرين: {isLabOnly ? labWaitingTotal : clinicWaitingTotal}</span>
                     </div>
                   </>

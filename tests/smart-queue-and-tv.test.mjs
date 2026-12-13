@@ -190,6 +190,41 @@ test('3. executeLabQueueActionServer enforces single-room occupancy, complete_sa
   }
 })
 
+test('3b. lab queue actions never touch the exam (doctor) queue', async () => {
+  const examAppt = {
+    clinicId: 'clinic_test', clinic_id: 'clinic_test', branchId: 'main', branch_id: 'main',
+    date: today, status: 'waiting', queue_number: 3, queueNumber: 3, patientName: 'مريض كشف',
+  }
+  const inProgress = { ...examAppt, status: 'in_progress', queue_number: 1, queueNumber: 1 }
+  const store = createInMemoryErpStore({
+    'appointments/appt_exam_waiting': examAppt,
+    'appointments/appt_exam_current': inProgress,
+  })
+  setErpStoreForTesting(store)
+  try {
+    const before = JSON.stringify([...store.docs.entries()].filter(([k]) => k.startsWith('appointments/')))
+    const order = await createLabOrderServer({
+      clinicId: 'clinic_test',
+      branchId: 'main',
+      appointmentId: 'appt_exam_waiting',
+      patientName: 'مريض كشف',
+      patientPhone: '01033333333',
+      tests: [{ testId: 't1', testName: 'CBC', testCode: 'CBC', price: 100 }],
+      requestedBy: 'doctor',
+      orderDate: today,
+      assignLabQueue: true,
+    })
+    for (const action of ['call', 'recall', 'complete_sample']) {
+      const r = await executeLabQueueActionServer({ clinicId: 'clinic_test', orderId: order.id, action, actor: 'lab_staff', actorRole: 'lab' })
+      assert.equal(r.blockedReason, undefined, action)
+    }
+    const after = JSON.stringify([...store.docs.entries()].filter(([k]) => k.startsWith('appointments/')))
+    assert.equal(after, before, 'exam appointments must stay unchanged by lab calls')
+  } finally {
+    setErpStoreForTesting(null)
+  }
+})
+
 test('4. calculateLabLivePosition and sanitizeLabOrderForTracking resolve lab ticket tracking', () => {
   const o1 = { id: 'l1', clinicId: 'c1', orderDate: today, labQueueNumber: 1, orderNumber: 'LAB-1001', patientName: 'أ', status: 'sample_collected', branchId: 'main' }
   const o2 = { id: 'l2', clinicId: 'c1', orderDate: today, labQueueNumber: 2, orderNumber: 'LAB-1002', patientName: 'ب', status: 'requested', branchId: 'main', tests: [{ testName: 'CBC' }] }

@@ -276,18 +276,25 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(data.error || 'تعذر تنفيذ إجراء طابور المعمل')
+        toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر تنفيذ إجراء طابور المعمل' : 'Could not update the lab queue'))
         return
       }
-      const labelMap: Record<string, string> = {
+      const labelMap: Record<string, string> = isRtl ? {
         call: 'تم استدعاء المريض للمعمل',
         recall: 'تمت إعادة النداء على المريض',
         skip: 'تم تخطي الدور مؤقتاً',
         no_show: 'تم تسجيل عدم الحضور',
         complete_sample: 'تم إنهاء سحب العينة ونقل الطلب للتحليل',
         requeue: 'تمت إعادة المريض لطابور انتظار المعمل',
+      } : {
+        call: 'Patient called to the lab',
+        recall: 'Patient called again',
+        skip: 'Turn skipped for now',
+        no_show: 'Marked as no-show',
+        complete_sample: 'Sample collected, order moved to analysis',
+        requeue: 'Patient returned to the lab queue',
       }
-      toast.success(`${successPrefix || labelMap[queueAction] || 'تم التحديث'} #${data.order?.labQueueNumber || ''}`)
+      toast.success(`${successPrefix || labelMap[queueAction] || (isRtl ? 'تم التحديث' : 'Updated')} #${data.order?.labQueueNumber || ''}`)
       publishClinicQueueSignal(slug)
       void loadLab()
     } catch {
@@ -476,10 +483,10 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
                   <div>
                     <h2 className="text-base font-black text-foreground flex items-center gap-2">
                       <Megaphone className="w-5 h-5 text-teal-600" />
-                      <span>تنظيم دخول مرضى المعمل (دور مستقل عن الكشف)</span>
+                      <span>{isRtl ? 'تنظيم دخول مرضى المعمل (دور مستقل عن الكشف)' : 'Lab patient flow (separate from the exam queue)'}</span>
                     </h2>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      النداء هنا يوجّه المريض على شاشة الانتظار مباشرة إلى المعمل بلون المعمل المميز، مع فصل مرحلة سحب العينة عن تنفيذ التحليل.
+                      {isRtl ? 'النداء هنا يوجّه المريض على شاشة الانتظار مباشرة إلى المعمل بلون المعمل المميز، مع فصل مرحلة سحب العينة عن تنفيذ التحليل.' : 'Calling here sends the patient to the lab on the waiting-room screen in the lab colour, keeping sample collection separate from analysis.'}
                     </p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -493,7 +500,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
                           className="h-9 text-xs font-black rounded-xl border-teal-500/40 text-teal-700 hover:bg-teal-500/10 gap-1.5"
                         >
                           <Megaphone className="w-3.5 h-3.5" />
-                          <span>إعادة النداء (#{currentLab.labQueueNumber})</span>
+                          <span>{isRtl ? 'إعادة النداء' : 'Recall'} (#{currentLab.labQueueNumber})</span>
                         </Button>
                         <Button
                           type="button"
@@ -502,7 +509,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
                           className="h-9 text-xs font-black rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white gap-1.5"
                         >
                           <CheckCircle2 className="w-3.5 h-3.5" />
-                          <span>إنهاء سحب العينة</span>
+                          <span>{isRtl ? 'إنهاء سحب العينة' : 'Finish sample collection'}</span>
                         </Button>
                       </>
                     )}
@@ -514,7 +521,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
                       className="h-9 text-xs font-black rounded-xl bg-teal-600 hover:bg-teal-700 text-white gap-1.5"
                     >
                       <SkipForward className="w-3.5 h-3.5" />
-                      <span>{nextWaiting ? `استدعاء التالي (#${nextWaiting.labQueueNumber})` : 'لا يوجد منتظرين'}</span>
+                      <span>{nextWaiting ? (isRtl ? `استدعاء التالي (#${nextWaiting.labQueueNumber})` : `Call next (#${nextWaiting.labQueueNumber})`) : (isRtl ? 'لا يوجد منتظرين' : 'No one waiting')}</span>
                     </Button>
                   </div>
                 </div>
@@ -522,13 +529,13 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
                 <div className="grid md:grid-cols-2 gap-4">
                   <div className="rounded-2xl border border-teal-500/30 bg-card p-4 flex flex-col justify-between gap-3">
                     <div>
-                      <span className="text-[11px] font-bold text-teal-600 block">الدور الحالي داخل المعمل (سحب العينة)</span>
-                      <div className="text-2xl font-black font-mono text-teal-700 mt-0.5">
-                        {currentLab ? `#${currentLab.labQueueNumber} • ${currentLab.patientName}` : 'الغرفة متاحة لاستدعاء المريض التالي'}
+                      <span className="text-[11px] font-bold text-teal-600 block">{isRtl ? 'الدور الحالي داخل المعمل (سحب العينة)' : 'Now in the lab (sample collection)'}</span>
+                      <div key={currentLab ? `${currentLab.id}-${currentLab.labQueueNumber}` : 'lab-idle'} aria-live="polite" className="motion-pop text-2xl font-black font-mono text-teal-700 mt-0.5">
+                        {currentLab ? `#${currentLab.labQueueNumber} • ${currentLab.patientName}` : (isRtl ? 'الغرفة متاحة لاستدعاء المريض التالي' : 'Room free for the next patient')}
                       </div>
                       {currentLab && (
                         <span className="text-[11px] text-muted-foreground">
-                          {LAB_STATUS_LABELS[currentLab.status]} {currentLab.patientCode ? `• كود ${currentLab.patientCode}` : ''}
+                          {isRtl ? LAB_STATUS_LABELS[currentLab.status] : LAB_STATUS_LABELS_EN[currentLab.status]} {currentLab.patientCode ? `• ${isRtl ? 'كود' : 'Code'} ${currentLab.patientCode}` : ''}
                         </span>
                       )}
                     </div>
@@ -541,7 +548,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
                           onClick={() => handleLabQueueAction(currentLab.id, 'skip')}
                           className="h-8 text-[11px] font-bold rounded-lg border-amber-500/40 text-amber-700"
                         >
-                          تخطي الدور
+                          {isRtl ? 'تخطي الدور' : 'Skip turn'}
                         </Button>
                         <Button
                           type="button"
@@ -550,30 +557,30 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
                           onClick={() => handleLabQueueAction(currentLab.id, 'no_show')}
                           className="h-8 text-[11px] font-bold rounded-lg border-rose-500/40 text-rose-700"
                         >
-                          لم يحضر
+                          {isRtl ? 'لم يحضر' : 'No-show'}
                         </Button>
                       </div>
                     )}
                     {!currentLab && inAnalysisLab.length > 0 && (
                       <div className="text-[11px] text-emerald-700 font-bold bg-emerald-500/10 border border-emerald-500/20 rounded-xl px-3 py-1.5">
-                        يوجد {inAnalysisLab.length} طلب قيد التحليل بالمعمل حالياً
+                        {isRtl ? `يوجد ${inAnalysisLab.length} طلب قيد التحليل بالمعمل حالياً` : `${inAnalysisLab.length} order(s) currently in analysis`}
                       </div>
                     )}
                   </div>
 
                   <div className="rounded-2xl border border-border bg-card p-4 space-y-2">
                     <div className="flex items-center justify-between text-xs font-black">
-                      <span>القادمون في طابور المعمل</span>
-                      <Badge variant="outline" className="font-mono text-[10px]">{waitingLab.length} بالانتظار</Badge>
+                      <span>{isRtl ? 'القادمون في طابور المعمل' : 'Next in the lab queue'}</span>
+                      <Badge variant="outline" className="font-mono text-[10px]">{waitingLab.length} {isRtl ? 'بالانتظار' : 'waiting'}</Badge>
                     </div>
                     {waitingLab.length === 0 ? (
-                      <p className="text-xs text-muted-foreground py-2">لا يوجد مرضى في انتظار المعمل حالياً.</p>
+                      <p className="text-xs text-muted-foreground py-2">{isRtl ? 'لا يوجد مرضى في انتظار المعمل حالياً.' : 'No patients waiting for the lab.'}</p>
                     ) : (
-                      <div className="space-y-1.5 max-h-32 overflow-y-auto">
+                      <div className="motion-stagger space-y-1.5 max-h-32 overflow-y-auto">
                         {waitingLab.slice(0, 6).map((ord) => (
                           <div key={ord.id} className="flex items-center justify-between gap-2 text-xs py-1 border-b border-border/60 last:border-0">
                             <span className="font-bold truncate">
-                              <span className="font-mono text-teal-700 ml-1">#{ord.labQueueNumber}</span>
+                              <span className="font-mono text-teal-700 me-1">#{ord.labQueueNumber}</span>
                               {ord.patientName}
                             </span>
                             <div className="flex items-center gap-1.5 shrink-0">
@@ -584,7 +591,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
                                 onClick={() => handleLabQueueAction(ord.id, 'skip')}
                                 className="h-7 px-2 text-[10px] font-bold rounded-lg border-amber-500/30 text-amber-700"
                               >
-                                تخطي
+                                {isRtl ? 'تخطي' : 'Skip'}
                               </Button>
                               <Button
                                 type="button"
@@ -593,7 +600,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
                                 onClick={() => handleLabQueueAction(ord.id, 'call')}
                                 className="h-7 px-2 text-[11px] font-bold rounded-lg border-teal-500/40 text-teal-700"
                               >
-                                دخول ونداء
+                                {isRtl ? 'دخول ونداء' : 'Call in'}
                               </Button>
                             </div>
                           </div>
@@ -602,7 +609,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
                     )}
                     {skippedLab.length > 0 && (
                       <div className="pt-2 border-t border-border/70 space-y-1">
-                        <span className="text-[10px] font-black text-amber-700 block">متخطون / لم يحضروا ({skippedLab.length})</span>
+                        <span className="text-[10px] font-black text-amber-700 block">{isRtl ? 'متخطون / لم يحضروا' : 'Skipped / no-show'} ({skippedLab.length})</span>
                         <div className="flex flex-wrap gap-1.5">
                           {skippedLab.slice(0, 4).map((ord) => (
                             <button
@@ -611,7 +618,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
                               onClick={() => handleLabQueueAction(ord.id, 'requeue')}
                               className="text-[10px] font-bold px-2 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-800 hover:bg-amber-500/20 cursor-pointer"
                             >
-                              إعادة #{ord.labQueueNumber} {ord.patientName}
+                              {isRtl ? 'إعادة' : 'Requeue'} #{ord.labQueueNumber} {ord.patientName}
                             </button>
                           ))}
                         </div>

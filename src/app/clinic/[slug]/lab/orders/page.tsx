@@ -20,11 +20,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
-import { LAB_STATUS_LABELS, type LabOrder, type LabTestDefinition } from '@/lib/clinic-erp'
+import { useLanguage } from '@/context/LanguageContext'
+import { LAB_STATUS_LABELS, LAB_STATUS_LABELS_EN, type LabOrder, type LabTestDefinition } from '@/lib/clinic-erp'
 import { LabKpiCard } from '@/components/clinic/lab/YallaLabMotion'
 
 export default function LabOrdersPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
+  const { isRtl } = useLanguage()
   const [orders, setOrders] = useState<LabOrder[]>([])
   const [tests, setTests] = useState<LabTestDefinition[]>([])
   const [summary, setSummary] = useState<any>({})
@@ -168,8 +170,8 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
           onChange={(e) => setStatusFilter(e.target.value)}
           className="h-9 rounded-xl border border-border bg-background px-3 text-xs font-bold"
         >
-          <option value="all">كل الحالات</option>
-          {Object.entries(LAB_STATUS_LABELS).map(([k, v]) => (
+          <option value="all">{isRtl ? 'كل الحالات' : 'All statuses'}</option>
+          {Object.entries(isRtl ? LAB_STATUS_LABELS : LAB_STATUS_LABELS_EN).map(([k, v]) => (
             <option key={k} value={k}>
               {v}
             </option>
@@ -180,9 +182,9 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
           onChange={(e) => setSourceFilter(e.target.value as any)}
           className="h-9 rounded-xl border border-border bg-background px-3 text-xs font-bold"
         >
-          <option value="all">كل المصادر</option>
-          <option value="rx">من الروشتة الطبية</option>
-          <option value="direct">حجز مباشر</option>
+          <option value="all">{isRtl ? 'كل المصادر' : 'All sources'}</option>
+          <option value="rx">{isRtl ? 'من الروشتة الطبية' : 'From prescription'}</option>
+          <option value="direct">{isRtl ? 'حجز مباشر' : 'Direct booking'}</option>
         </select>
       </div>
 

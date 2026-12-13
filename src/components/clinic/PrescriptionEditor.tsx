@@ -1603,8 +1603,8 @@ export function PrescriptionEditor({
                 r.ok
                   ? toast.success(
                       group.orderType === 'radiology'
-                        ? 'تم إرسال طلب الأشعة للمعمل وربطه بسجل المريض'
-                        : 'تم إرسال طلب التحليل للمعمل وربطه بسجل المريض',
+                        ? (isRtl ? 'تم إرسال طلب الأشعة للمعمل وربطه بسجل المريض' : 'Radiology request sent to the lab and linked to the patient record')
+                        : (isRtl ? 'تم إرسال طلب التحليل للمعمل وربطه بسجل المريض' : 'Lab request sent to the lab and linked to the patient record'),
                     )
                   : null,
               )
@@ -2826,7 +2826,7 @@ export function PrescriptionEditor({
                       >
                         <span>+ {item.name}</span>
                         <span className="text-[9px] opacity-75 px-1 rounded bg-background/60">
-                          {item.type === 'lab' ? 'تحليل' : 'أشعة'}
+                          {item.type === 'lab' ? (isRtl ? 'تحليل' : 'Lab') : (isRtl ? 'أشعة' : 'Radiology')}
                         </span>
                       </button>
                     ))
@@ -2835,7 +2835,7 @@ export function PrescriptionEditor({
               ) : (
                 <div className="space-y-1.5">
                   <span className="text-[10px] font-bold text-muted-foreground block">
-                    الأكثر استخداماً في العيادة:
+                    {isRtl ? 'الأكثر استخداماً في العيادة:' : 'Most used in this clinic:'}
                   </span>
                   <div className="flex flex-wrap gap-1.5">
                     {mostUsedLabAndRad.map((preset) => (
@@ -2851,7 +2851,7 @@ export function PrescriptionEditor({
                       >
                         <span>+ {preset.name}</span>
                         <span className="text-[9px] opacity-75 px-1 rounded bg-background/60">
-                          {preset.type === 'lab' ? 'تحليل' : 'أشعة'}
+                          {preset.type === 'lab' ? (isRtl ? 'تحليل' : 'Lab') : (isRtl ? 'أشعة' : 'Radiology')}
                         </span>
                       </button>
                     ))}
@@ -2880,7 +2880,7 @@ export function PrescriptionEditor({
                               isLabItem ? 'text-primary' : 'text-indigo-700 dark:text-indigo-300'
                             }`}
                           >
-                            {isLabItem ? `تحليل #${rIdx + 1}` : `أشعة #${rIdx + 1}`}
+                            {isLabItem ? (isRtl ? `تحليل #${rIdx + 1}` : `Lab test #${rIdx + 1}`) : (isRtl ? `أشعة #${rIdx + 1}` : `Radiology #${rIdx + 1}`)}
                           </span>
                           <span
                             className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
@@ -2889,7 +2889,7 @@ export function PrescriptionEditor({
                                 : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
                             }`}
                           >
-                            {isLabItem ? 'تحليل' : 'أشعة'}
+                            {isLabItem ? (isRtl ? 'تحليل' : 'Lab') : (isRtl ? 'أشعة' : 'Radiology')}
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
