@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifySessionToken } from '@/lib/auth-crypto'
 import { verifyOwnerSession, OWNER_COOKIE } from '@/lib/owner-session'
 import { googleAccessToken, getFirebaseServerCredentials } from '@/lib/server/firebase-rest'
+import { TRIAL_PHOTO_FOLDER } from '@/lib/landing-config'
+import { enforceSubmissionLimit } from '@/lib/server/owner-access'
 
 export const dynamic = 'force-dynamic'
 
@@ -66,6 +68,33 @@ export async function POST(request: NextRequest) {
     // Booking receipts can be uploaded during booking flow
     if (!isAuthorized && (folder === 'receipts' || folder === 'patient_receipts')) {
       isAuthorized = true
+    }
+
+    // The public free-trial form uploads the doctor's photo and a branch photo
+    // before the clinic exists. These always go to the shared public trial
+    // folder (never a clinic folder) and are rate limited per IP and slot.
+    const isTrialPhoto = folder === TRIAL_PHOTO_FOLDER
+    if (isTrialPhoto) {
+      const slot = String(formData.get('slot') || '')
+      if (slot !== 'doctor' && slot !== 'branch') {
+        return NextResponse.json({ error: 'نوع الصورة غير صالح', code: 'INVALID_SLOT' }, { status: 400 })
+      }
+      try {
+        await enforceSubmissionLimit(request, `trial_photo_${slot}`, 8000)
+      } catch (limitErr) {
+        if (limitErr instanceof Error && limitErr.message === 'RATE_LIMITED') {
+          return NextResponse.json(
+            { error: 'انتظر ثواني قليلة قبل رفع صورة أخرى', code: 'RATE_LIMITED' },
+            { status: 429 }
+          )
+        }
+        return NextResponse.json(
+          { error: 'رفع الصور غير متاح مؤقتًا، حاول بعد قليل', code: 'UPLOAD_UNAVAILABLE' },
+          { status: 503 }
+        )
+      }
+      isAuthorized = true
+      clinicIdForUpload = ''
     }
 
     if (!isAuthorized) {

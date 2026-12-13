@@ -55,6 +55,7 @@ import { type BookingPageConfig, DEFAULT_BOOKING_PAGE_CONFIG, normalizeBookingPa
 import { LiveViewportPreview } from '@/components/shared/LiveViewportPreview'
 import { serverMessage, doctorDisplayName } from '@/lib/utils'
 import { optimizeImageForUpload } from '@/lib/imageCompression'
+import { findAreaById } from '@/data/egyptGeographicData'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { LatchedModal, ModalHeader } from '@/components/ui/modal'
 
@@ -261,6 +262,10 @@ function OwnerDashboard() {
     setSpecialty(req.specialty || '')
     const fullAddr = [req.governorate, req.city, req.address].filter(Boolean).join(' - ')
     setClinicAddress(fullAddr || '')
+    // Photos and location the doctor sent with the request appear on the
+    // clinic's public page (doctor photo = hero image, map = clinic map link).
+    if (req.doctorPhotoUrl) setHeroImage(req.doctorPhotoUrl)
+    if (req.mapsLink) setMapsLink(req.mapsLink)
     const autoSlug = (req.clinicName || req.doctorName || '')
       .toLowerCase()
       .trim()
@@ -366,6 +371,7 @@ function OwnerDashboard() {
     resend: false,
   })
   const [supportNumbers, setSupportNumbers] = useState<any[]>([{phone: '01551007018', label: 'دعم المنصة', isActive: true}])
+  const [trialAlertSenderClinicId, setTrialAlertSenderClinicId] = useState('')
   const [isSavingGlobal, setIsSavingGlobal] = useState(false)
   const [previewTemplateModal, setPreviewTemplateModal] = useState<string | null>(null)
 
@@ -527,6 +533,9 @@ function OwnerDashboard() {
           })
           if (Array.isArray(config.supportNumbers)) {
             setSupportNumbers(config.supportNumbers)
+          }
+          if (typeof config.trialAlertSenderClinicId === 'string') {
+            setTrialAlertSenderClinicId(config.trialAlertSenderClinicId)
           }
         }
         
@@ -1248,6 +1257,7 @@ function OwnerDashboard() {
           globalAiKey: globalApiKey,
           resendApiKey,
           supportNumbers,
+          trialAlertSenderClinicId,
         }),
       })
       const result = await response.json().catch(() => ({}))
@@ -1573,6 +1583,41 @@ function OwnerDashboard() {
             )
           } catch (err) {
             console.warn('Could not link trial request:', err)
+          }
+          // Register the main branch from the request (branch photo, location,
+          // governorate/area) so it shows on the clinic's public page. Owner
+          // registered branches start closed until the doctor sets the schedule.
+          const sourceRequest = allTrialRequests.find((r) => r.id === selectedRequestIdForCreation)
+          if (sourceRequest && (sourceRequest.branchPhotoUrl || sourceRequest.mapsLink || sourceRequest.governorate)) {
+            const geo = sourceRequest.areaId ? findAreaById(String(sourceRequest.areaId)) : null
+            await fetch(`/api/clinic/${encodeURIComponent(slug.trim().toLowerCase())}/branches`, {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                name: 'الفرع الرئيسي',
+                isMain: true,
+                governorate: sourceRequest.governorate || '',
+                city: geo?.city.nameAr || sourceRequest.city || '',
+                area: sourceRequest.city || '',
+                address: sourceRequest.address || clinicAddress || '',
+                mapsLink: sourceRequest.mapsLink || '',
+                ...(typeof sourceRequest.latitude === 'number' && typeof sourceRequest.longitude === 'number'
+                  ? { latitude: sourceRequest.latitude, longitude: sourceRequest.longitude }
+                  : {}),
+                phone: clinicPhone || doctorPhone || '',
+                whatsapp: doctorPhone || '',
+                image: sourceRequest.branchPhotoUrl || '',
+              }),
+            })
+              .then((res) => {
+                if (!res.ok) throw new Error(String(res.status))
+              })
+              .catch(() => {
+                toast.warning(isRtl
+                  ? 'تم إنشاء العيادة، لكن تعذر تسجيل الفرع الرئيسي من بيانات الطلب. أضفه من إدارة الفروع.'
+                  : 'Clinic created, but the main branch from the request could not be registered. Add it from branch management.')
+              })
           }
           setSelectedRequestIdForCreation(null)
         }
@@ -5621,6 +5666,29 @@ function OwnerDashboard() {
               <Button variant="outline" onClick={() => setSupportNumbers([...supportNumbers, {phone: '', label: '', isActive: true}])} className="w-full border-dashed h-12 text-xs font-bold text-[#087CF4] border-blue-200 dark:border-blue-900/40 hover:bg-blue-50 dark:hover:bg-blue-950/30">
                 <Plus className="w-4 h-4 me-2" /> {isRtl ? 'إضافة رقم دعم جديد' : 'Add new support number'}
               </Button>
+            </div>
+
+            <div className="mt-6 space-y-2 p-4 bg-emerald-50/60 border border-emerald-200 rounded-2xl">
+              <Label className="text-xs font-bold text-slate-700">
+                {isRtl ? 'رقم واتساب المرسِل لتنبيهات طلبات تسجيل العيادات' : 'WhatsApp sender for new clinic request alerts'}
+              </Label>
+              <select
+                value={trialAlertSenderClinicId}
+                onChange={(e) => setTrialAlertSenderClinicId(e.target.value)}
+                className="w-full h-10 px-3 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800"
+              >
+                <option value="">{isRtl ? '— بدون إرسال تنبيه —' : '— No alert —'}</option>
+                {clinics.map((c: any) => (
+                  <option key={c.id} value={c.id}>
+                    {(c.clinicName || c.name || c.slug || c.id) + (c.slug ? ` (${c.slug})` : '')}
+                  </option>
+                ))}
+              </select>
+              <p className="text-[11px] text-slate-500 leading-relaxed">
+                {isRtl
+                  ? 'لما دكتور يبعت طلب تجربة مجانية، الموقع يبعت رسالة تنبيه لأرقام الدعم المفعّلة فوق من رقم واتساب العيادة دي (لازم يكون رقمها مربوط بـ WP Sender).'
+                  : 'When a doctor submits a free-trial request, an alert is sent to the active support numbers above from this clinic\'s WhatsApp number (it must be linked to WP Sender).'}
+              </p>
             </div>
 
               <Button

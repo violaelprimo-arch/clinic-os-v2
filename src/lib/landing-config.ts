@@ -369,6 +369,13 @@ export type TrialRequestItem = {
   address?: string
   expectedPatientsPerDay?: string
   notes: string
+  governorateId?: string
+  areaId?: string
+  mapsLink?: string
+  latitude?: number | null
+  longitude?: number | null
+  doctorPhotoUrl?: string
+  branchPhotoUrl?: string
   createdAt: string
   status: 'new' | 'reviewing' | 'approved' | 'rejected' | 'clinic_created' | 'contacted' | 'activated'
 }
@@ -1166,6 +1173,80 @@ export const feedbackSubmissionSchema = z.object({
   website: z.string().max(0).optional(),
 })
 
+/** Storage folder used by the public free-trial form for doctor and branch photos. */
+export const TRIAL_PHOTO_FOLDER = 'trial_requests'
+
+const GOOGLE_MAPS_HOSTS = new Set([
+  'google.com',
+  'www.google.com',
+  'maps.google.com',
+  'goo.gl',
+  'maps.app.goo.gl',
+  'g.co',
+])
+
+/** True for https Google Maps links (full, short or app share links). */
+export function isGoogleMapsLink(value: string): boolean {
+  try {
+    const url = new URL(value)
+    if (url.protocol !== 'https:') return false
+    const host = url.hostname.toLowerCase()
+    if (!GOOGLE_MAPS_HOSTS.has(host) && !/^(www\.)?google\.com\.[a-z]{2}$/.test(host)) return false
+    if (host === 'goo.gl' || host === 'g.co') return url.pathname.startsWith('/maps') || url.pathname.startsWith('/kgs')
+    if (host.includes('google.com') && host !== 'maps.google.com') return url.pathname.startsWith('/maps')
+    return true
+  } catch {
+    return false
+  }
+}
+
+/** Google Maps link that opens the exact coordinates. */
+export function googleMapsLinkFromCoords(lat: number, lng: number): string {
+  return `https://www.google.com/maps?q=${lat.toFixed(6)},${lng.toFixed(6)}`
+}
+
+/**
+ * Only photos uploaded by the trial form itself (our Firebase Storage bucket,
+ * public trial folder) are accepted, never arbitrary external image URLs.
+ */
+export function isTrialPhotoUrl(value: string): boolean {
+  try {
+    const url = new URL(value)
+    return (
+      url.protocol === 'https:' &&
+      url.hostname === 'firebasestorage.googleapis.com' &&
+      /^\/v0\/b\/[A-Za-z0-9._-]+\/o\/media%2Ftrial_requests%2F[A-Za-z0-9._%-]+$/.test(url.pathname) &&
+      url.searchParams.get('alt') === 'media'
+    )
+  } catch {
+    return false
+  }
+}
+
+const optionalTrialPhotoUrl = z
+  .string()
+  .nullish()
+  .transform((val) => (val ? val.trim() : ''))
+  .pipe(z.string().max(600))
+  .refine((val) => !val || isTrialPhotoUrl(val), { message: 'الصورة المرفوعة غير صالحة، ارفعها مرة أخرى' })
+
+const optionalGeoId = z
+  .string()
+  .nullish()
+  .transform((val) => (val ? val.trim() : ''))
+  .pipe(z.string().max(80).regex(/^[a-z0-9_]*$/))
+
+const optionalCoordinate = (limit: number) =>
+  z
+    .union([z.number(), z.string()])
+    .nullish()
+    .transform((val) => {
+      if (val === null || val === undefined || val === '') return null
+      const num = Number(val)
+      return Number.isFinite(num) && Math.abs(num) <= limit ? Math.round(num * 1e6) / 1e6 : NaN
+    })
+    .refine((val) => val === null || Number.isFinite(val), { message: 'إحداثيات الموقع غير صالحة' })
+
 export const trialSubmissionSchema = z.object({
   doctorName: z
     .string()
@@ -1223,6 +1304,20 @@ export const trialSubmissionSchema = z.object({
     .nullish()
     .transform((val) => (val ? val.trim() : ''))
     .pipe(z.string().max(2000)),
+  governorateId: optionalGeoId,
+  areaId: optionalGeoId,
+  mapsLink: z
+    .string()
+    .nullish()
+    .transform((val) => (val ? val.trim() : ''))
+    .pipe(z.string().max(500))
+    .refine((val) => !val || isGoogleMapsLink(val), {
+      message: 'رابط اللوكيشن يجب أن يكون رابط Google Maps صحيح',
+    }),
+  latitude: optionalCoordinate(90),
+  longitude: optionalCoordinate(180),
+  doctorPhotoUrl: optionalTrialPhotoUrl,
+  branchPhotoUrl: optionalTrialPhotoUrl,
   website: z
     .string()
     .nullish()

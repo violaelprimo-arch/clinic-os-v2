@@ -55,6 +55,14 @@ export interface ClinicRegistrationRequest {
   address?: string
   expectedPatientsPerDay?: string
   notes?: string
+  governorateId?: string
+  areaId?: string
+  mapsLink?: string
+  latitude?: number | null
+  longitude?: number | null
+  doctorPhotoUrl?: string
+  branchPhotoUrl?: string
+  supportAlert?: { status?: string; delivered?: number; recipients?: number; error?: string } | null
   status: 'new' | 'reviewing' | 'approved' | 'rejected' | 'clinic_created'
   internalNotes?: string
   rejectionReason?: string
@@ -116,6 +124,14 @@ export function ClinicRequestsManager({
           address: r.address || '',
           expectedPatientsPerDay: r.expectedPatientsPerDay || '',
           notes: r.notes || '',
+          governorateId: r.governorateId || '',
+          areaId: r.areaId || '',
+          mapsLink: r.mapsLink || '',
+          latitude: typeof r.latitude === 'number' ? r.latitude : null,
+          longitude: typeof r.longitude === 'number' ? r.longitude : null,
+          doctorPhotoUrl: r.doctorPhotoUrl || '',
+          branchPhotoUrl: r.branchPhotoUrl || '',
+          supportAlert: r.supportAlert || null,
           status: r.status || 'new',
           internalNotes: r.internalNotes || '',
           rejectionReason: r.rejectionReason || '',
@@ -156,6 +172,14 @@ export function ClinicRequestsManager({
             address: data.address || '',
             expectedPatientsPerDay: data.expectedPatientsPerDay || '',
             notes: data.notes || '',
+            governorateId: data.governorateId || '',
+            areaId: data.areaId || '',
+            mapsLink: data.mapsLink || '',
+            latitude: typeof data.latitude === 'number' ? data.latitude : null,
+            longitude: typeof data.longitude === 'number' ? data.longitude : null,
+            doctorPhotoUrl: data.doctorPhotoUrl || '',
+            branchPhotoUrl: data.branchPhotoUrl || '',
+            supportAlert: data.supportAlert || null,
             status: data.status || 'new',
             internalNotes: data.internalNotes || '',
             rejectionReason: data.rejectionReason || '',
@@ -745,6 +769,50 @@ export function ClinicRequestsManager({
                     {[selectedRequest.governorate, selectedRequest.city, selectedRequest.address].filter(Boolean).join(' - ') || (isRtl ? 'لم يُحدد' : 'Not specified')}
                   </span>
                 </div>
+                {selectedRequest.mapsLink && (
+                  <div className="sm:col-span-2">
+                    <span className="text-slate-400 block text-[11px] font-bold">{isRtl ? 'لوكيشن العيادة' : 'Clinic location'}</span>
+                    <a
+                      href={selectedRequest.mapsLink}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="font-bold text-sky-600 hover:underline break-all"
+                      dir="ltr"
+                    >
+                      {isRtl ? 'فتح على Google Maps' : 'Open in Google Maps'}
+                    </a>
+                  </div>
+                )}
+                {(selectedRequest.doctorPhotoUrl || selectedRequest.branchPhotoUrl) && (
+                  <div className="sm:col-span-2 grid grid-cols-2 gap-3">
+                    {selectedRequest.doctorPhotoUrl && (
+                      <a href={selectedRequest.doctorPhotoUrl} target="_blank" rel="noreferrer" className="block">
+                        <span className="text-slate-400 block text-[11px] font-bold mb-1">{isRtl ? 'صورة الطبيب' : 'Doctor photo'}</span>
+                        <img src={selectedRequest.doctorPhotoUrl} alt={isRtl ? 'صورة الطبيب' : 'Doctor photo'} loading="lazy" className="w-full h-32 object-cover rounded-xl border border-slate-200 dark:border-slate-700" />
+                      </a>
+                    )}
+                    {selectedRequest.branchPhotoUrl && (
+                      <a href={selectedRequest.branchPhotoUrl} target="_blank" rel="noreferrer" className="block">
+                        <span className="text-slate-400 block text-[11px] font-bold mb-1">{isRtl ? 'صورة الفرع' : 'Branch photo'}</span>
+                        <img src={selectedRequest.branchPhotoUrl} alt={isRtl ? 'صورة الفرع' : 'Branch photo'} loading="lazy" className="w-full h-32 object-cover rounded-xl border border-slate-200 dark:border-slate-700" />
+                      </a>
+                    )}
+                  </div>
+                )}
+                {selectedRequest.supportAlert?.status && (
+                  <div className="sm:col-span-2">
+                    <span className="text-slate-400 block text-[11px] font-bold">{isRtl ? 'تنبيه واتساب للدعم' : 'WhatsApp support alert'}</span>
+                    <span className={`font-bold ${selectedRequest.supportAlert.status === 'sent' ? 'text-emerald-600' : 'text-amber-600'}`}>
+                      {selectedRequest.supportAlert.status === 'sent'
+                        ? (isRtl ? 'اتبعت بنجاح' : 'Sent')
+                        : selectedRequest.supportAlert.status === 'not_configured'
+                          ? (isRtl ? 'لم يُرسل: اختار رقم المرسِل من إعدادات المنصة' : 'Not sent: choose the sender in platform settings')
+                          : selectedRequest.supportAlert.status === 'partial'
+                            ? (isRtl ? 'اتبعت لبعض الأرقام فقط' : 'Sent to some numbers only')
+                            : (isRtl ? 'تعذر الإرسال، راجع ربط واتساب عيادة الإرسال' : 'Failed; check the sender clinic WhatsApp link')}
+                    </span>
+                  </div>
+                )}
                 {selectedRequest.notes && (
                   <div className="sm:col-span-2 pt-2 border-t border-slate-200 dark:border-slate-800">
                     <span className="text-slate-400 block text-[11px] font-bold">{isRtl ? 'ملاحظات الطبيب عند الطلب' : 'Doctor\'s notes on the request'}</span>

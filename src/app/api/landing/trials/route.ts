@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { trialSubmissionSchema } from '@/lib/landing-config'
-import { createDocument } from '@/lib/server/firebase-rest'
+import { createDocument, writeDocument } from '@/lib/server/firebase-rest'
+import { scheduleBackgroundTask } from '@/lib/server/background-task'
+import { sendTrialSupportAlert } from '@/lib/server/trial-support-alert'
 import { readLandingConfig } from '@/lib/server/landing-store'
 import {
   ApiError,
@@ -95,6 +97,49 @@ export async function POST(request: NextRequest) {
     } catch (notifErr) {
       console.warn('Could not persist owner notification')
     }
+
+    // WhatsApp alert to the support number(s); never delays or fails the request.
+    const savedId = requestId || ''
+    const ownerPanelUrl = `${request.nextUrl.origin}/owner`
+    scheduleBackgroundTask(async () => {
+      const outcome = await sendTrialSupportAlert(
+        {
+          requestId: savedId || requestNumber,
+          requestNumber,
+          doctorName: data.doctorName,
+          clinicName: data.clinicName,
+          specialty: data.specialty,
+          phone: data.phone,
+          email: data.email,
+          governorate: data.governorate,
+          city: data.city,
+          address: data.address,
+          mapsLink: data.mapsLink,
+          expectedPatientsPerDay: data.expectedPatientsPerDay,
+          doctorPhotoUrl: data.doctorPhotoUrl,
+          branchPhotoUrl: data.branchPhotoUrl,
+        },
+        ownerPanelUrl,
+      )
+      if (outcome.status !== 'sent') {
+        console.warn('Trial support alert not delivered:', outcome.status, outcome.error || '')
+      }
+      if (savedId) {
+        await writeDocument(
+          `trial_requests/${savedId}`,
+          {
+            supportAlert: {
+              status: outcome.status,
+              delivered: outcome.delivered,
+              recipients: outcome.recipients,
+              error: outcome.error || '',
+              at: new Date().toISOString(),
+            },
+          },
+          true,
+        )
+      }
+    }, 'trial-support-alert')
 
     return NextResponse.json(
       {
