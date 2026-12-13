@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useEffect, useMemo, useRef } from 'react'
+import { useLanguage } from '@/context/LanguageContext'
 import {
   MessageSquare,
   Radio,
@@ -38,7 +39,6 @@ import {
   Trash2,
   Plus,
 } from 'lucide-react'
-import { useLanguage } from '@/context/LanguageContext'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
@@ -89,6 +89,7 @@ export interface ClinicPolicyItem {
   wpSender?: {
     configured: boolean
     mode: string
+    sessionId?: string
     senderNumber: string
     livePlatformEnabled: boolean
   }
@@ -142,6 +143,7 @@ export function OwnerWhatsAppManager() {
   const [drawerSettingsDraft, setDrawerSettingsDraft] = useState<any>({ reminders: [[24, 'hour'], [2, 'hour']] })
   const [savingDrawer, setSavingDrawer] = useState(false)
   const [qrCodeData, setQrCodeData] = useState<string | null>(null)
+  const [qrError, setQrError] = useState<string | null>(null)
   const [loadingQr, setLoadingQr] = useState(false)
 
   // Queue Monitor & Logs state
@@ -235,6 +237,28 @@ export function OwnerWhatsAppManager() {
     }
   }, [activeTab, logClinicFilter, logStatusFilter, drawerSubTab])
 
+  useEffect(() => {
+    if (!drawerClinic || !qrCodeData || drawerClinic.sessionStatus === 'connected') return
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetch('/api/owner/whatsapp/sync-status', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ clinicId: drawerClinic.clinicId, requeueWaiting: false }),
+        })
+        const data = await res.json().catch(() => ({}))
+        if (data.connected) {
+          setQrCodeData(null)
+          setQrError(null)
+          toast.success(`تم ربط واتساب العيادة بنجاح (${data.senderNumber || 'متصل'})`)
+          void fetchData()
+        }
+      } catch {}
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [drawerClinic, qrCodeData])
+
   // Overview metrics derived calculations
   const overviewStats = useMemo(() => {
     const total = clinics.length
@@ -314,11 +338,13 @@ export function OwnerWhatsAppManager() {
     setDrawerPolicyDraft(clinic.rawPolicy ? structuredClone(clinic.rawPolicy) : {})
     setDrawerSettingsDraft(clinic.settings ? structuredClone(clinic.settings) : { reminders: [[24, 'hour'], [2, 'hour']] })
     setQrCodeData(null)
+    setQrError(null)
   }
 
   // Fetch QR Code for clinic in drawer
   const handleFetchQr = async (clinicId: string) => {
     setLoadingQr(true)
+    setQrError(null)
     try {
       const res = await fetch('/api/owner/whatsapp/link', {
         method: 'POST',
@@ -326,19 +352,24 @@ export function OwnerWhatsAppManager() {
         credentials: 'same-origin',
         body: JSON.stringify({ clinicId }),
       })
-      const data = await res.json()
-      if (!res.ok) throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'فشل توليد رمز QR' : 'Failed to generate the QR code'))
-      if (data.qrCode) {
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.success) {
+        throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'فشل توليد رمز QR من المزود' : 'The provider failed to generate a QR code'))
+      }
+      if (data.connected) {
+        setQrCodeData(null)
+        toast.success(isRtl ? `الرقم متصل بالفعل بهذه الجلسة (${data.senderNumber || 'متصل'})` : `This number is already connected to this session (${data.senderNumber || 'connected'})`)
+      } else if (data.qrCode) {
         setQrCodeData(data.qrCode)
         toast.success((isRtl ? 'تم تحميل رمز QR لجلسة العيادة بنجاح' : 'Clinic session QR code loaded'))
-      } else if (data.connected) {
-        toast.success((isRtl ? 'الرقم متصل بالفعل بهذه الجلسة!' : 'This number is already connected to this session!'))
       } else {
-        toast.info((isRtl ? 'تم إنشاء الجلسة، بانتظار مسح الرمز من تطبيق واتساب.' : 'Session created; waiting for the code to be scanned in WhatsApp.'))
+        throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'لم يرجع المزود رمز QR — يرجى المحاولة مرة أخرى' : 'The provider did not return a QR code. Please try again.'))
       }
       fetchData()
     } catch (err: any) {
-      toast.error(err.message || (isRtl ? 'تعذر جلب رمز QR' : 'Could not fetch the QR code'))
+      const msg = err.message || (isRtl ? 'تعذر جلب رمز QR' : 'Could not fetch the QR code')
+      setQrError(msg)
+      toast.error(msg)
     } finally {
       setLoadingQr(false)
     }
@@ -448,7 +479,7 @@ export function OwnerWhatsAppManager() {
         credentials: 'same-origin',
         body: JSON.stringify({
           scope: 'templates',
-          templates: nextTemplates,
+          templates: { [activeTemplateKey]: templateDraft },
         }),
       })
       const data = await res.json()
@@ -497,6 +528,8 @@ export function OwnerWhatsAppManager() {
         date: 'الأحد 3 مايو 2026',
         time: '07:30 م',
         queueNumber: 'A-14',
+        trackingUrl: 'https://yalla-clinic.com/clinic/clinic-demo/track/sample',
+        portalUrl: 'https://yalla-clinic.com/clinic/clinic-demo/patient',
         link: 'https://yalla-clinic.com/track/preview-test',
         documentUrl: 'https://yalla-clinic.com/track/preview-test',
       })
@@ -654,6 +687,8 @@ export function OwnerWhatsAppManager() {
       date: 'الأحد 3 مايو 2026',
       time: '07:30 م',
       queueNumber: 'A-14',
+      trackingUrl: 'https://yalla-clinic.com/clinic/clinic-demo/track/sample',
+      portalUrl: 'https://yalla-clinic.com/clinic/clinic-demo/patient',
       link: 'https://yalla-clinic.com/track/rx-sample',
       documentUrl: 'https://yalla-clinic.com/track/rx-sample',
     })
@@ -1337,7 +1372,7 @@ export function OwnerWhatsAppManager() {
                   </Badge>
                 </div>
                 <div className="mx-auto max-w-sm rounded-2xl bg-[#efeae2] p-4 shadow-md dark:bg-slate-900 border border-slate-300 dark:border-slate-800">
-                  <div className="rounded-xl bg-white p-3.5 text-slate-900 shadow-sm dark:bg-[#005c4b] dark:text-white text-xs leading-relaxed space-y-1">
+                  <div className="rounded-xl bg-white p-3.5 text-slate-900 shadow-sm dark:bg-[#005c4b] dark:text-white text-xs leading-relaxed space-y-1" data-no-translate dir="auto">
                     {renderedMockupLines.map((line, idx) => {
                       const segments = parseWhatsAppPreviewLine(line)
                       return (
@@ -1803,12 +1838,18 @@ export function OwnerWhatsAppManager() {
                         )}
                       </div>
                       <div className="text-xs font-mono text-slate-600 dark:text-slate-300">
-                        Session ID: {`session_${drawerClinic.clinicId.slice(0, 8)}`}
+                        Session ID: {drawerClinic.wpSender?.sessionId || 'غير منشأة بعد'}
                       </div>
                       <div className="text-xs font-mono text-slate-600 dark:text-slate-300">
-                        {isRtl ? 'رقم المرسل:' : 'Sender number:'} {drawerClinic.wpSender?.senderNumber || drawerClinic.phone || (isRtl ? 'غير محدد' : 'Not set')}
+                        {isRtl ? 'رقم المرسل:' : 'Sender number:'} {drawerClinic.wpSender?.senderNumber || (isRtl ? 'غير مرتبط برقم بعد' : 'No number linked yet')}
                       </div>
                     </div>
+
+                    {qrError && (
+                      <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-bold text-rose-600 dark:text-rose-300">
+                        {qrError}
+                      </div>
+                    )}
 
                     {/* QR Code Container */}
                     <div className="rounded-xl border p-5 text-center space-y-3 bg-white dark:bg-slate-950">

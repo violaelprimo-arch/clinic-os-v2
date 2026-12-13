@@ -34,6 +34,7 @@ export async function GET(req: NextRequest) {
   try {
     const res = await fetch(target.href, {
       redirect: 'manual',
+      signal: AbortSignal.timeout(8000),
       headers: { Accept: 'image/*', 'User-Agent': 'ClinicOS-ImageProxy/2.0' },
     })
     if (res.status >= 300 && res.status < 400) return fail('Redirects are not allowed', 502)
@@ -54,7 +55,7 @@ export async function GET(req: NextRequest) {
         'X-Content-Type-Options': 'nosniff',
         'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
         'Cross-Origin-Resource-Policy': 'same-origin',
-        'Cache-Control': 'public, max-age=86400, s-maxage=86400',
+        'Cache-Control': 'public, max-age=86400, s-maxage=604800, stale-while-revalidate=86400',
       },
     })
   } catch {

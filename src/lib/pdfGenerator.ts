@@ -15,9 +15,13 @@ export interface PdfRenderOptions {
  * 2. Server-side /api/image-proxy
  * 3. In-memory Image element + Canvas draw
  */
+const base64ImageCache = new Map<string, string>()
+
 async function convertImageUrlToBase64(url: string): Promise<string | null> {
   if (!url) return null
   if (url.startsWith('data:')) return url
+  const cached = base64ImageCache.get(url)
+  if (cached) return cached
 
   // Resolve relative URLs to full origin URLs
   let resolvedUrl = url
@@ -25,16 +29,22 @@ async function convertImageUrlToBase64(url: string): Promise<string | null> {
     resolvedUrl = new URL(url, window.location.origin).href
   }
 
+  const cacheAndReturn = (dataUrl: string | null) => {
+    if (dataUrl) base64ImageCache.set(url, dataUrl)
+    return dataUrl
+  }
+
   // Tier 1: Direct CORS fetch
   try {
     const res = await fetch(resolvedUrl, { mode: 'cors' })
     if (res.ok) {
       const blob = await res.blob()
-      return await new Promise<string>((resolve) => {
+      const dataUrl = await new Promise<string>((resolve) => {
         const reader = new FileReader()
         reader.onloadend = () => resolve(reader.result as string)
         reader.readAsDataURL(blob)
       })
+      return cacheAndReturn(dataUrl)
     }
   } catch {}
 
@@ -44,18 +54,19 @@ async function convertImageUrlToBase64(url: string): Promise<string | null> {
     const res = await fetch(proxyUrl)
     if (res.ok) {
       const blob = await res.blob()
-      return await new Promise<string>((resolve) => {
+      const dataUrl = await new Promise<string>((resolve) => {
         const reader = new FileReader()
         reader.onloadend = () => resolve(reader.result as string)
         reader.readAsDataURL(blob)
       })
+      return cacheAndReturn(dataUrl)
     }
   } catch {}
 
   // Tier 3: In-memory Canvas
   if (typeof window !== 'undefined') {
     try {
-      return await new Promise<string | null>((resolve) => {
+      const dataUrl = await new Promise<string | null>((resolve) => {
         const img = new Image()
         img.crossOrigin = 'anonymous'
         img.onload = () => {
@@ -75,6 +86,7 @@ async function convertImageUrlToBase64(url: string): Promise<string | null> {
         img.onerror = () => resolve(null)
         img.src = resolvedUrl
       })
+      return cacheAndReturn(dataUrl)
     } catch {}
   }
 
@@ -86,9 +98,8 @@ async function convertImageUrlToBase64(url: string): Promise<string | null> {
  * Guarantees zero tainted canvas SecurityError on export.
  */
 async function inlineImagesAsBase64(element: HTMLElement): Promise<void> {
-  // 1. Process <img> elements
   const imgs = Array.from(element.querySelectorAll('img'))
-  for (const img of imgs) {
+  const imgTasks = imgs.map(async (img) => {
     const src = img.getAttribute('src')
     if (src && !src.startsWith('data:') && !src.startsWith('blob:')) {
       try {
@@ -102,9 +113,8 @@ async function inlineImagesAsBase64(element: HTMLElement): Promise<void> {
         img.crossOrigin = 'anonymous'
       }
     }
-  }
+  })
 
-  // 2. Process background-image elements
   const bgElements = Array.from(element.querySelectorAll<HTMLElement>('*')).filter(
     (el) => el.style && el.style.backgroundImage && el.style.backgroundImage.includes('url(')
   )
@@ -112,7 +122,7 @@ async function inlineImagesAsBase64(element: HTMLElement): Promise<void> {
     bgElements.push(element)
   }
 
-  for (const el of bgElements) {
+  const bgTasks = bgElements.map(async (el) => {
     const match = el.style.backgroundImage.match(/url\(["']?(.*?)["']?\)/)
     if (match && match[1] && !match[1].startsWith('data:') && !match[1].startsWith('blob:')) {
       try {
@@ -122,7 +132,9 @@ async function inlineImagesAsBase64(element: HTMLElement): Promise<void> {
         }
       } catch {}
     }
-  }
+  })
+
+  await Promise.all([...imgTasks, ...bgTasks])
 }
 
 /**
@@ -266,7 +278,7 @@ export function sanitizeAllColors(clonedDoc: Document, clonedEl: HTMLElement) {
     clonedDoc.documentElement,
     clonedDoc.body,
     clonedEl,
-    ...Array.from(clonedDoc.querySelectorAll<HTMLElement>('*'))
+    ...Array.from(clonedEl.querySelectorAll<HTMLElement>('*'))
   ].filter(Boolean)
 
   const win = clonedDoc.defaultView || (typeof window !== 'undefined' ? window : null)

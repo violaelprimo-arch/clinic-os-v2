@@ -5,6 +5,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
+import { AnimatedNumber } from '@/components/common/AnimatedNumber'
 import {
   Search, Pill, Star, Filter, Plus, FileSignature,
   Building2, Sparkles, Check, ChevronLeft, ChevronRight,
@@ -114,30 +115,53 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
     const targetQ = typeof customQuery === 'string' ? customQuery : search.trim()
     toast.info(
       targetQ
-        ? `جاري فحص وتحديث أسعار (${targetQ}) من بوابة الدواء...`
-        : 'جاري فحص وتحديث أحدث أسعار الأدوية من بوابة الدواء...'
+        ? (isRtl ? `جاري فحص وتحديث أسعار (${targetQ}) من بوابة الدواء...` : `Checking and updating prices for (${targetQ}) from the drug portal...`)
+        : (isRtl ? 'جاري فحص وتحديث أحدث أسعار الأدوية من بوابة الدواء...' : 'Checking and updating the latest drug prices from the drug portal...')
     )
     try {
-      const res = await fetch('/api/sync-daily-prices', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ query: targetQ || undefined, pages: 3 })
-      })
-      const data = await res.json()
-      if (res.ok && data.success) {
-        if (!targetQ && data.status === 'COMPLETED') setLastSyncDate(data.cairoDate)
-        if (data.addedCount !== undefined) {
-          setSyncStats({
-            added: data.addedCount,
-            updated: data.priceChangedCount ?? data.updatedCount,
-            unchanged: data.verifiedCount ?? data.unchangedCount
-          })
+      let totalAdded = 0
+      let totalUpdated = 0
+      let totalUnchanged = 0
+      let lastData: any = null
+      const maxBatches = targetQ ? 1 : 20
+
+      for (let batch = 0; batch < maxBatches; batch++) {
+        const res = await fetch('/api/sync-daily-prices', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ query: targetQ || undefined, pages: 6, force: !targetQ && batch === 0 })
+        })
+        const data = await res.json()
+        lastData = data
+        if (!res.ok || !data.success) {
+          toast.error(serverMessage(data.message, isRtl) || serverMessage(data.error, isRtl) || (isRtl ? 'تعذر إكمال التحديث حالياً.' : 'Could not complete the update right now.'))
+          return
         }
-        await refreshDrugs()
-        if (data.status === 'COMPLETED') toast.success(serverMessage(data.message, isRtl) || (isRtl ? 'تمت مزامنة الأسعار بنجاح!' : 'Prices synced successfully!'))
-        else toast.info(serverMessage(data.message, isRtl) || (isRtl ? 'التحديث جارٍ ويُستكمل تلقائيًا' : 'Update in progress and will finish automatically'))
-      } else {
-        toast.error(data.message || serverMessage(data.error, isRtl) || (isRtl ? 'تعذر إكمال التحديث حالياً.' : 'Could not complete the update right now.'))
+
+        totalAdded += Number(data.addedCount) || 0
+        totalUpdated += Number(data.priceChangedCount ?? data.updatedCount) || 0
+        totalUnchanged += Number(data.verifiedCount ?? data.unchangedCount) || 0
+        setSyncStats({ added: totalAdded, updated: totalUpdated, unchanged: totalUnchanged })
+
+        if (data.status === 'COMPLETED' || data.status === 'ALREADY_RUNNING') {
+          if (!targetQ && data.status === 'COMPLETED') setLastSyncDate(data.cairoDate)
+          await refreshDrugs()
+          toast.success(
+            targetQ
+              ? (serverMessage(data.message, isRtl) || (isRtl ? 'تم تحديث الدواء بنجاح!' : 'Drug updated successfully!'))
+              : (isRtl
+                ? `تمت مزامنة أحدث الأدوية بنجاح (${totalAdded} جديد، ${totalUpdated} تحديث سعر).`
+                : `Latest drugs synced successfully (${totalAdded} new, ${totalUpdated} price updates).`)
+          )
+          return
+        }
+
+        if (data.status !== 'PARTIAL') break
+      }
+
+      await refreshDrugs()
+      if (lastData?.status === 'PARTIAL') {
+        toast.info(serverMessage(lastData.message, isRtl) || (isRtl ? 'التحديث جارٍ ويُستكمل تلقائيًا' : 'Update in progress and will finish automatically'))
       }
     } catch (e: any) {
       toast.error((isRtl ? 'حدث خطأ أثناء فحص وتحديث الأسعار: ' : 'Error while checking and updating prices: ') + (e.message || ''))
@@ -447,7 +471,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
           </div>
           <div>
             <div className="text-[11px] text-muted-foreground font-semibold">{t('loaded_drugs', 'دليل الأدوية الفوري')}</div>
-            <div className="text-base font-black text-foreground">{allDrugs.length.toLocaleString()} {t('medication', 'دواء')}</div>
+            <div className="text-base font-black text-foreground"><AnimatedNumber value={allDrugs.length} /> {t('medication', 'دواء')}</div>
           </div>
         </div>
 
@@ -457,7 +481,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
           </div>
           <div>
             <div className="text-[11px] text-muted-foreground font-semibold">{t('national_drugs_coverage', 'سجل الأدوية المعتمدة')}</div>
-            <div className="text-base font-black text-foreground">27,600+ {t('medication', 'دواء')}</div>
+            <div className="text-base font-black text-foreground"><AnimatedNumber value={27600} suffix="+" /> {t('medication', 'دواء')}</div>
           </div>
         </div>
 

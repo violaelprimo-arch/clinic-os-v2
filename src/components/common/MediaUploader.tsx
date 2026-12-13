@@ -171,6 +171,8 @@ export function MediaUploader({
               <img
                 src={value}
                 alt={L('معاينة الصورة', 'Image preview')}
+                loading="lazy"
+                decoding="async"
                 className="w-full h-full object-contain"
                 referrerPolicy="no-referrer"
               />

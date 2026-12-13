@@ -1,0 +1,370 @@
+'use client'
+
+import React, { use, useEffect, useState } from 'react'
+import Link from 'next/link'
+import { usePathname } from 'next/navigation'
+import {
+  Calendar,
+  Tv,
+  Users,
+  FlaskConical,
+  ScanLine,
+  Package,
+  Receipt,
+  BarChart3,
+  MessageSquare,
+  LogOut,
+  Menu,
+  X,
+  Stethoscope,
+  ExternalLink,
+  Microscope,
+  SlidersHorizontal,
+  ClipboardList,
+  TestTube2,
+  Activity,
+} from 'lucide-react'
+import { motion } from 'framer-motion'
+import { ClinicLogo } from '@/components/clinic/ClinicLogo'
+import { ClinicLoading } from '@/components/clinic/ClinicLoading'
+import { ThemeToggle } from '@/components/common/ThemeToggle'
+import { LanguageToggle } from '@/components/common/LanguageToggle'
+import { DynamicTheme } from '@/components/DynamicTheme'
+import { MotionShell } from '@/components/common/MotionShell'
+import { useLanguage } from '@/context/LanguageContext'
+import { loadClinicProfile } from '@/lib/clinic-profile-client'
+import { normalizeLabPermissions } from '@/lib/clinic-erp'
+import { doctorDisplayName } from '@/lib/utils'
+
+export default function LabPortalLayout({
+  children,
+  params,
+}: {
+  children: React.ReactNode
+  params: Promise<{ slug: string }>
+}) {
+  const { slug } = use(params)
+  const pathname = usePathname()
+  const { language, dir, isRtl } = useLanguage()
+
+  const [loading, setLoading] = useState(true)
+  const [user, setUser] = useState<any>(null)
+  const [clinic, setClinic] = useState<any>(null)
+  const [mobileOpen, setMobileOpen] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    const init = async () => {
+      try {
+        const [sessRes, profileClinic] = await Promise.all([
+          fetch('/api/auth/session', { cache: 'no-store' }),
+          loadClinicProfile(slug, { force: true }).catch(() => null),
+        ])
+        if (!active) return
+        if (!sessRes.ok) {
+          window.location.href = `/clinic/${slug}/login`
+          return
+        }
+        const sessData = await sessRes.json().catch(() => null)
+        const u = sessData?.user
+        if (!u || (u.slug && u.slug !== slug)) {
+          window.location.href = `/clinic/${slug}/login`
+          return
+        }
+        if (u.role === 'assistant') {
+          window.location.href = `/clinic/${slug}/admin`
+          return
+        }
+        setUser(u)
+        setClinic(profileClinic)
+      } catch {
+        if (active) window.location.href = `/clinic/${slug}/login`
+      } finally {
+        if (active) setLoading(false)
+      }
+    }
+    void init()
+    return () => {
+      active = false
+    }
+  }, [slug])
+
+  useEffect(() => {
+    setMobileOpen(false)
+  }, [pathname])
+
+  const handleLogout = async () => {
+    localStorage.removeItem('clinic_role')
+    localStorage.removeItem('clinic_session_token')
+    await fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {})
+    window.location.href = `/clinic/${slug}/login`
+  }
+
+  if (loading) {
+    return <ClinicLoading fullScreen size="lg" label="جاري تحميل بوابة المعمل والأشعة..." />
+  }
+
+  const base = `/clinic/${slug}/lab`
+  const navItems = [
+    {
+      id: 'reception',
+      name: language === 'en' ? 'Lab Dashboard' : 'لوحة المعمل',
+      href: base,
+      icon: Calendar,
+      badge: language === 'en' ? 'Live' : 'مباشر',
+    },
+    {
+      id: 'orders',
+      name: language === 'en' ? 'Lab Orders' : 'طلبات التحاليل',
+      href: `${base}/orders`,
+      icon: ClipboardList,
+    },
+    {
+      id: 'samples',
+      name: language === 'en' ? 'Samples & Workflow' : 'العينات ومراحل التنفيذ',
+      href: `${base}/samples`,
+      icon: TestTube2,
+    },
+    {
+      id: 'tests',
+      name: language === 'en' ? 'Lab Results' : 'نتائج التحاليل',
+      href: `${base}/tests`,
+      icon: FlaskConical,
+    },
+    {
+      id: 'radiology',
+      name: language === 'en' ? 'Radiology & Imaging' : 'الأشعة والتصوير',
+      href: `${base}/radiology`,
+      icon: ScanLine,
+    },
+    {
+      id: 'settings',
+      name: language === 'en' ? 'Tests & Packages' : 'دليل التحاليل والباقات',
+      href: `${base}/settings`,
+      icon: SlidersHorizontal,
+    },
+    {
+      id: 'patients',
+      name: language === 'en' ? 'Lab Patients & QR' : 'سجل مرضى المعمل',
+      href: `${base}/patients`,
+      icon: Users,
+    },
+    {
+      id: 'inventory',
+      name: language === 'en' ? 'Inventory & Reagents' : 'المخزون والمستلزمات',
+      href: `${base}/inventory`,
+      icon: Package,
+    },
+    {
+      id: 'accounts',
+      name: language === 'en' ? 'Accounts & Invoices' : 'الحسابات والفواتير',
+      href: `${base}/accounts`,
+      icon: Receipt,
+    },
+    {
+      id: 'finance',
+      name: language === 'en' ? 'Reports & Analytics' : 'التقارير والإحصائيات',
+      href: `${base}/finance`,
+      icon: BarChart3,
+    },
+    {
+      id: 'tv',
+      name: language === 'en' ? 'Lab Call Screen (TV)' : 'شاشة نداء المعمل',
+      href: `${base}/tv`,
+      icon: Tv,
+      badge: 'TV',
+    },
+    {
+      id: 'whatsapp',
+      name: language === 'en' ? 'WhatsApp Messages' : 'رسائل الواتساب',
+      href: `${base}/whatsapp`,
+      icon: MessageSquare,
+    },
+  ]
+
+  const labPerms = normalizeLabPermissions(clinic?.labPermissions)
+  const visibleNavItems =
+    user?.role === 'lab'
+      ? navItems.filter((item) => item.id === 'reception' || labPerms.modules.includes(item.id))
+      : navItems
+
+  const isItemActive = (href: string) => {
+    if (href === base) return pathname === base
+    return pathname === href || pathname.startsWith(`${href}/`)
+  }
+
+  const SidebarContent = () => (
+    <div className="flex flex-col h-full bg-gradient-to-b from-[#082544] via-[#0B2E52] to-[#082544] text-white border-e border-white/10">
+      {/* Yalla Lab Brand Header */}
+      <div className="p-4 border-b border-white/10 space-y-3">
+        <div className="flex items-center gap-3">
+          {clinic?.logoUrl ? (
+            <img
+              src={clinic.logoUrl}
+              alt={clinic.clinicName || 'Yalla Clinic'}
+              className="w-10 h-10 rounded-xl object-cover border border-[#06B6D4]/40 shadow-sm bg-white shrink-0"
+            />
+          ) : (
+            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#087BFF] to-[#0D9488] flex items-center justify-center shadow-md shadow-[#087BFF]/30 shrink-0">
+              <Activity className="w-5 h-5 text-white" />
+            </div>
+          )}
+          <div className="min-w-0 flex-1">
+            <div className="flex items-center gap-1.5">
+              <h2 className="text-sm font-black text-white truncate">Yalla Lab</h2>
+              <span className="w-2 h-2 rounded-full bg-[#06B6D4] animate-pulse shrink-0" />
+            </div>
+            <p className="text-[10px] font-bold text-cyan-200/80 truncate">
+              {clinic?.clinicName || 'Yalla Clinic'}
+            </p>
+          </div>
+        </div>
+
+        <div className="rounded-xl bg-white/10 border border-white/10 px-3 py-2 text-[11px] flex items-center justify-between gap-2">
+          <span className="font-bold text-white truncate">
+            {user?.name || (clinic?.doctorName ? doctorDisplayName(clinic.doctorName, language !== 'en') : (language === 'en' ? 'Lab manager' : 'مسؤول المعمل'))}
+          </span>
+          <span className="text-[10px] font-bold text-[#06B6D4] shrink-0">
+            {user?.branchName || (user?.role === 'doctor' ? 'كل الفروع' : 'الفرع الرئيسي')}
+          </span>
+        </div>
+      </div>
+
+      {/* Navigation Links */}
+      <nav className="flex-1 overflow-y-auto p-3 space-y-1">
+        {visibleNavItems.map((item) => {
+          const Icon = item.icon
+          const active = isItemActive(item.href)
+          return (
+            <Link
+              key={item.id}
+              href={item.href}
+              className={`relative flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                active
+                  ? 'text-white shadow-md shadow-[#087BFF]/30'
+                  : 'text-slate-300 hover:bg-white/10 hover:text-white'
+              }`}
+            >
+              {active && (
+                <motion.span
+                  layoutId="lab-sidebar-active"
+                  transition={{ type: 'spring', stiffness: 380, damping: 32 }}
+                  className="absolute inset-0 rounded-xl bg-gradient-to-l from-[#087BFF] to-[#0D9488] -z-0"
+                />
+              )}
+              <span className="relative z-10 flex items-center gap-2.5 min-w-0">
+                <Icon className="w-4 h-4 shrink-0" />
+                <span className="truncate">{item.name}</span>
+              </span>
+              {item.badge && (
+                <span
+                  className={`relative z-10 text-[10px] font-black px-2 py-0.5 rounded-full ${
+                    active ? 'bg-white/20 text-white' : 'bg-[#06B6D4]/20 text-[#06B6D4]'
+                  }`}
+                >
+                  {item.badge}
+                </span>
+              )}
+            </Link>
+          )
+        })}
+      </nav>
+
+      {/* Footer Actions */}
+      <div className="p-3 border-t border-white/10 space-y-2">
+        {user?.role === 'doctor' && (
+          <Link
+            href={`/clinic/${slug}/admin/doctor`}
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold bg-white/10 text-white hover:bg-white/20 transition"
+          >
+            <Stethoscope className="w-4 h-4 text-[#06B6D4]" />
+            <span>العودة للوحة العيادة</span>
+          </Link>
+        )}
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-rose-300 hover:bg-rose-500/20 transition cursor-pointer"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>{language === 'en' ? 'Sign Out' : 'تسجيل الخروج'}</span>
+        </button>
+        <div className="pt-1 text-center text-[10px] text-slate-400 font-medium">
+          Yalla Lab • Yalla Clinic 2026
+        </div>
+      </div>
+    </div>
+  )
+
+  return (
+    <div dir={dir} className="min-h-screen bg-[#F1F7FC] dark:bg-slate-950 text-foreground flex">
+      <DynamicTheme color={clinic?.primaryColor} />
+
+      {/* Desktop Sidebar */}
+      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen print:hidden">
+        <SidebarContent />
+      </aside>
+
+      {/* Mobile Drawer */}
+      {mobileOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden flex">
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-xs" onClick={() => setMobileOpen(false)} />
+          <div className={`relative z-10 w-72 max-w-[85vw] h-full ${isRtl ? 'ml-auto' : 'mr-auto'}`}>
+            <button
+              type="button"
+              onClick={() => setMobileOpen(false)}
+              className="absolute top-3 left-3 p-1.5 rounded-lg bg-muted text-foreground"
+            >
+              <X className="w-4 h-4" />
+            </button>
+            <SidebarContent />
+          </div>
+        </div>
+      )}
+
+      {/* Main Workspace */}
+      <div className="flex-1 min-w-0 flex flex-col">
+        {/* Top Bar */}
+        <header className="sticky top-0 z-30 h-14 bg-card/90 backdrop-blur-md border-b border-border px-4 flex items-center justify-between gap-3 print:hidden">
+          <div className="flex items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              className="lg:hidden p-2 rounded-xl border border-border hover:bg-muted"
+              aria-label="Menu"
+            >
+              <Menu className="w-4 h-4" />
+            </button>
+            <div className="flex items-center gap-2">
+              <span className="w-2.5 h-2.5 rounded-full bg-primary animate-pulse" />
+              <span className="text-xs sm:text-sm font-black text-foreground">
+                {clinic?.clinicName ? `${clinic.clinicName} — بوابة المعمل والأشعة` : 'نظام المعمل والأشعة الذكي'}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <a
+              href={`/clinic/${slug}/tv?mode=dual`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 text-primary border border-primary/25 text-xs font-bold hover:bg-primary/20 transition"
+            >
+              <Tv className="w-3.5 h-3.5" />
+              <span>فتح شاشة النداء</span>
+              <ExternalLink className="w-3 h-3" />
+            </a>
+            <LanguageToggle />
+            <ThemeToggle />
+          </div>
+        </header>
+
+        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto print:p-0 print:max-w-none">
+          <MotionShell motionKey={pathname}>
+            {children}
+          </MotionShell>
+        </main>
+      </div>
+    </div>
+  )
+}

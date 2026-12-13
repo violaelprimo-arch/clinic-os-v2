@@ -57,6 +57,19 @@ test('Owner-hidden fields cannot be saved through doctor settings API', () => {
   assert.deepEqual(changes, { clinicName: 'Allowed Name', showPrices: false })
 })
 
+test('Lab accounts and TV settings are permitted unless their sections are hidden', () => {
+  const labAccounts = [{ id: 'lab_1', username: 'lab_main', branchId: 'main' }]
+  const tvSettings = { displayMode: 'dual' }
+  assert.deepEqual(
+    pickNormalClinicSettings({ labAccounts, tvSettings }, { hiddenSections: [] }),
+    { labAccounts, tvSettings },
+  )
+  assert.deepEqual(
+    pickNormalClinicSettings({ labAccounts, tvSettings }, { hiddenSections: ['settings.staff.permissions', 'tvScreen'] }),
+    {},
+  )
+})
+
 test('Doctor email normalization rejects invalid addresses', () => {
   assert.equal(normalizeDoctorEmail(' Doctor@Example.Com '), 'doctor@example.com')
   assert.equal(normalizeDoctorEmail('not-an-email'), null)

@@ -5,6 +5,7 @@ import {
   ClinicWhatsAppSettings,
   DEFAULT_WHATSAPP_SETTINGS
 } from '@/lib/server/whatsapp-scheduler'
+import { invalidateClinicWhatsAppConfigCache } from '@/lib/server/whatsapp-scheduler'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,6 +15,8 @@ const noStore = {
 }
 
 export async function POST(req: NextRequest) {
+  // Queue paths cache WhatsApp opt-in settings briefly; drop it on any settings change.
+  invalidateClinicWhatsAppConfigCache()
   try {
     // 1. Authenticate Platform Owner
     await authenticateOwnerRequest(req)
@@ -32,8 +35,9 @@ export async function POST(req: NextRequest) {
     reminders = reminders
       .slice(0, 5)
       .map((r: any, idx: number) => {
-        const value = Math.max(1, Math.min(1000, Number(r.value) || 1))
-        const unit = ['minute', 'hour', 'day'].includes(r.unit) ? r.unit : 'hour'
+        const value = Math.max(1, Math.min(1000, Number(Array.isArray(r) ? r[0] : r.value) || 1))
+        const rawUnit = Array.isArray(r) ? r[1] : r.unit
+        const unit = ['hour', 'day'].includes(rawUnit) ? rawUnit : 'hour'
         return {
           id: r.id || `rem-${idx + 1}-${Date.now()}`,
           value,
@@ -49,6 +53,12 @@ export async function POST(req: NextRequest) {
       sendRescheduledNotification: Boolean(rawSettings.sendRescheduledNotification ?? true),
       sendCancelledNotification: Boolean(rawSettings.sendCancelledNotification ?? rawSettings.sendCancellationNotification ?? true),
       sendCancellationNotification: Boolean(rawSettings.sendCancellationNotification ?? true),
+      sendPrescription: rawSettings.sendPrescription !== false,
+      sendInvoice: rawSettings.sendInvoice !== false,
+      sendPaymentConfirmation: rawSettings.sendPaymentConfirmation !== false,
+      sendLabResult: rawSettings.sendLabResult !== false,
+      sendQueueAlert: rawSettings.sendQueueAlert !== false,
+      queueAlertAhead: Math.max(1, Math.min(10, Math.round(Number(rawSettings.queueAlertAhead) || 2))),
       monthlyLimit: Math.max(1, Math.min(10000, Number(rawSettings.monthlyLimit) || 500))
     }
 

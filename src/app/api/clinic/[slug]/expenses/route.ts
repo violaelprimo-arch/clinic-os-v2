@@ -34,7 +34,7 @@ export async function GET(
     const toDate = searchParams.get('to') || ''
     const requestedBranchId = searchParams.get('branchId') || ''
     const branchId =
-      staff.user.role === 'assistant' && staff.user.branchId
+      (staff.user.role === 'assistant' || staff.user.role === 'lab') && staff.user.branchId
         ? String(staff.user.branchId)
         : requestedBranchId
     const category = searchParams.get('category') || ''
@@ -81,7 +81,7 @@ export async function POST(
 
   const body = await req.json().catch(() => ({}))
   const effectiveBranchId =
-    staff.user.role === 'assistant' && staff.user.branchId
+    (staff.user.role === 'assistant' || staff.user.role === 'lab') && staff.user.branchId
       ? String(staff.user.branchId)
       : body.branchId || 'main'
 

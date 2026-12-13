@@ -95,7 +95,10 @@ test('6. Queue API, transition API, TV client, and Push manager maintain sync co
   const queueRoute = fs.readFileSync('src/app/api/clinic/[slug]/queue/route.ts', 'utf8');
   const transitionRoute = fs.readFileSync('src/app/api/clinic/[slug]/appointments/transition/route.ts', 'utf8');
   const queueTransition = fs.readFileSync('src/lib/server/queue-transition.ts', 'utf8');
-  const tvClient = fs.readFileSync('src/app/clinic/[slug]/tv/WaitingRoomTvClient.tsx', 'utf8');
+  // The TV render moved into SmartHospitalTvDisplay (dual exam/lab screen); check both files.
+  const tvClient =
+    fs.readFileSync('src/app/clinic/[slug]/tv/WaitingRoomTvClient.tsx', 'utf8') +
+    fs.readFileSync('src/components/tv/SmartHospitalTvDisplay.tsx', 'utf8');
   const pushMgr = fs.readFileSync('src/components/clinic/PatientPushNotificationManager.tsx', 'utf8');
 
   assert.match(queueRoute, /sortQueue\(allTodayAppts/);
@@ -104,7 +107,9 @@ test('6. Queue API, transition API, TV client, and Push manager maintain sync co
   assert.match(queueTransition, /alertWaitingPatients\([\s\S]*?clinicDoc/);
   assert.doesNotMatch(queueTransition, /if\s*\(\s*called\s*&&\s*String\(called\.phone/);
   assert.match(tvClient, /totalWaitingCount \?\? nextWaitingPatients\.length/);
-  assert.match(tvClient, /if \(!isAudioEnabled\) return\s+lastAnnouncedCallKeyRef\.current = currentCallKey/);
+  // Smart TV: the visual call overlay always shows; chime/voice only play when audio is enabled.
+  assert.match(tvClient, /if \(isAudioEnabledRef\.current\) \{\s*const chimeType/);
+  assert.match(tvClient, /lastAnnouncedCallKeyRef\.current = currentCallKey\s+triggerPatientVoiceCall/);
   assert.doesNotMatch(tvClient, /heldUntilRef/);
   assert.match(pushMgr, /if \(isSubscribed\)[\s\S]*مفعّلة/);
 });

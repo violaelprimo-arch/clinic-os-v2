@@ -10,14 +10,25 @@ import {
 import {
   getClinicMetaFromRoom,
   getOrHydrateDayFromRoom,
+  getOrHydrateLabDayFromRoom,
   resolveClinicSlugFromRoom,
   setClinicSlugInRoom,
   updateClinicMetaInRoom,
 } from '@/lib/server/queue-room-client'
+import {
+  buildLabQueueProjection,
+  calculateLabLivePosition,
+  sanitizeLabOrderForTracking,
+} from '@/lib/queue-projections'
 import { calculatePatientLivePosition, sortQueue } from '@/lib/queueCalculations'
 import { getPhoneSearchVariants, normalizeTrackingPhone } from '@/lib/countryPhoneHelper'
 import { computeQueueWatermark } from '@/lib/queueSync'
 import { isClinicFeatureEnabled } from '@/lib/feature-flags'
+import {
+  checkEdgeRateLimit,
+  getClientIp,
+  startApiTrace,
+} from '@/lib/server/edge-resilience'
 
 export const dynamic = 'force-dynamic'
 
@@ -87,11 +98,29 @@ export async function GET(
   req: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
+  const trace = startApiTrace('api.clinic.queue')
   try {
     const resolvedParams = await params
     const slug = resolvedParams.slug || 'zizo'
+    const rl = checkEdgeRateLimit({
+      key: `queue:${slug}:${getClientIp(req)}`,
+      limit: 150,
+      windowMs: 60_000,
+    })
+    if (!rl.allowed) {
+      return trace.finish(
+        NextResponse.json(
+          { error: 'تم تجاوز الحد المسموح للطلبات، يرجى المحاولة بعد قليل' },
+          {
+            status: 429,
+            headers: { ...noStore, 'Retry-After': String(rl.retryAfterSec) },
+          },
+        ),
+      )
+    }
     const { searchParams } = new URL(req.url)
     const phone = searchParams.get('phone')
+    const patientCodeParam = searchParams.get('patientCode')?.trim() || ''
     const branchId = searchParams.get('branchId')
     const appointmentId = searchParams.get('appointmentId')
     if (appointmentId && !/^[A-Za-z0-9_-]{1,128}$/.test(appointmentId)) {
@@ -186,6 +215,18 @@ export async function GET(
       return NextResponse.json({ error: 'الحجز لا يتبع هذه العيادة' }, { status: 403, headers: noStore })
     }
 
+    // If appointmentId was not found in `appointments`, check `clinic_lab_orders`
+    let directlyRequestedLabOrder: any = null
+    if (appointmentId && !directlyRequested) {
+      const labDoc = await readDocument(`clinic_lab_orders/${appointmentId}`).catch(() => null)
+      if (labDoc) {
+        if (String(labDoc.clinicId || '') !== clinicId) {
+          return NextResponse.json({ error: 'تذكرة المعمل لا تتبع هذه العيادة' }, { status: 403, headers: noStore })
+        }
+        directlyRequestedLabOrder = { ...labDoc, id: appointmentId }
+      }
+    }
+
     if (appointmentId && directlyRequested?.date && String(directlyRequested.date) !== todayStr && !phone) {
       const targetDateAppts = await queryDocumentsByFields(
         'appointments',
@@ -222,11 +263,11 @@ export async function GET(
     const inProgressAppt = allTodayAppts.find((a: any) => a.status === 'in_progress' || a.status === 'examining')
     const waitingAppts = sortQueue(allTodayAppts, clinicData)
 
-    // 3. Handle phone / appointment search
+    // 3. Handle phone / appointment / patientCode search (both Clinic Exams & Lab Orders)
     let matchingAppointments: any[] = []
     let patientQueueInfo: any = null
 
-    if (appointmentId || phone) {
+    if (appointmentId || phone || patientCodeParam) {
       let matchedDocs: any[] = []
 
       if (appointmentId) {
@@ -238,6 +279,21 @@ export async function GET(
 
       if (phone && matchedDocs.length === 0) {
         matchedDocs = clinicAppts.filter(matchesPhone)
+      }
+
+      if (patientCodeParam && !appointmentId) {
+        const byCodeAppts = await queryDocumentsByFields(
+          'appointments',
+          { clinic_id: clinicId, patientCode: patientCodeParam },
+          50,
+        ).catch(() => [])
+        const seen = new Set(matchedDocs.map((m) => String(m.id)))
+        for (const a of byCodeAppts) {
+          if (!seen.has(String(a.id))) {
+            seen.add(String(a.id))
+            matchedDocs.push(a)
+          }
+        }
       }
 
       // Sort matching appointments: Today's active first, then future upcoming, then past
@@ -281,12 +337,15 @@ export async function GET(
 
         return {
           id: appt.id,
+          bookingType: 'clinic' as const,
+          destination: 'غرفة الكشف',
           clinic_id: appt.clinic_id || appt.clinicId,
           branch_id: appt.branch_id || appt.branchId,
           queue_number: appt.queue_number ?? appt.queueNumber,
           calledAt: appt.calledAt,
           startedAt: appt.startedAt,
           patientName: appt.patientName,
+          patientCode: appt.patientCode || '',
           phone: appt.phone || appt.patientPhone,
           serviceId: appt.serviceId,
           serviceName: appt.serviceName || 'كشف',
@@ -303,6 +362,44 @@ export async function GET(
           queueInfo
         }
       })
+
+      // Also match Lab Orders (`clinic_lab_orders`) for ticket ID, phone, or patientCode
+      let matchedLabDocs: any[] = []
+      if (directlyRequestedLabOrder) {
+        matchedLabDocs.push(directlyRequestedLabOrder)
+      } else if (phone && !appointmentId) {
+        const variants = getPhoneSearchVariants(phone || '')
+        const labLookups = variants.map((value) =>
+          queryDocumentsByFields('clinic_lab_orders', { clinicId, patientPhone: value }, 50).catch(() => []),
+        )
+        const byLabId = new Map<string, any>()
+        for (const o of (await Promise.all(labLookups)).flat()) {
+          if (o?.id && !byLabId.has(String(o.id))) byLabId.set(String(o.id), o)
+        }
+        matchedLabDocs = [...byLabId.values()]
+      } else if (patientCodeParam && !appointmentId) {
+        matchedLabDocs = await queryDocumentsByFields(
+          'clinic_lab_orders',
+          { clinicId, patientCode: patientCodeParam },
+          50,
+        ).catch(() => [])
+      }
+
+      if (matchedLabDocs.length > 0) {
+        const warmLab = await getOrHydrateLabDayFromRoom(clinicId, todayStr).catch(() => null)
+        const todayLabOrders = warmLab
+          ? warmLab.orders
+          : await queryDocumentsByFields('clinic_lab_orders', { clinicId, orderDate: todayStr }, 250).catch(() => [])
+        for (const labOrd of matchedLabDocs) {
+          const qInfo = calculateLabLivePosition({
+            targetOrder: labOrd,
+            allTodayLabOrders: todayLabOrders,
+            clinic: clinicData,
+            todayStr,
+          })
+          matchingAppointments.push(sanitizeLabOrderForTracking(labOrd, qInfo, todayStr))
+        }
+      }
 
       // Sort: active/today first, then future by date ascending, then past by date descending
       matchingAppointments.sort((a, b) => {
@@ -344,47 +441,26 @@ export async function GET(
       clinicData?.patientPrivacy?.showPatientName === false
 
     let labQueue: any = null
-    if (tvOnly && clinicData && isClinicFeatureEnabled(clinicData, 'dualTvScreen')) {
-      const labOrders = await queryAllDocumentsByField('clinic_lab_orders', 'clinicId', clinicId)
-      const todayLabOrders = labOrders
-        .filter((o: any) => o && o.orderDate === todayStr && o.status !== 'cancelled' && o.status !== 'approved' && o.status !== 'delivered')
-        .filter((o: any) => !branchId || branchId === 'all' || o.branchId === branchId)
-        .sort((a: any, b: any) => Number(a.labQueueNumber || 9999) - Number(b.labQueueNumber || 9999))
-      const currentLab =
-        todayLabOrders.find(
-          (o: any) => o.status === 'sample_collected' || o.status === 'in_analysis' || o.status === 'in_progress',
-        ) || null
-      const waitingLab = todayLabOrders.filter(
-        (o: any) => o.status === 'requested' || o.status === 'awaiting_sample' || o.status === 'pending',
-      )
-      labQueue = {
-        currentLabOrder: currentLab
-          ? {
-              id: currentLab.id,
-              labQueueNumber: currentLab.labQueueNumber || currentLab.orderNumber,
-              patientName: hideTvPatientName
-                ? `معمل #${currentLab.labQueueNumber || currentLab.orderNumber}`
-                : currentLab.patientName,
-              patientCode: clinicData?.patientPrivacy?.showPatientCode === false ? '••••' : currentLab.patientCode,
-              status: currentLab.status,
-              calledAt: currentLab.updatedAt || currentLab.createdAt,
-            }
-          : null,
-        nextWaitingLabOrders: waitingLab.slice(0, 6).map((o: any) => ({
-          id: o.id,
-          labQueueNumber: o.labQueueNumber || o.orderNumber,
-          patientName: hideTvPatientName ? `معمل #${o.labQueueNumber || o.orderNumber}` : o.patientName,
-          patientCode: clinicData?.patientPrivacy?.showPatientCode === false ? '••••' : o.patientCode,
-          status: o.status,
-        })),
-        totalWaitingLab: waitingLab.length,
-      }
+    let labWatermark: any = null
+    if (tvOnly && clinicData && (isClinicFeatureEnabled(clinicData, 'dualTvScreen') || isClinicFeatureEnabled(clinicData, 'lab') || isClinicFeatureEnabled(clinicData, 'labBooking'))) {
+      const warmLab = await getOrHydrateLabDayFromRoom(clinicId, todayStr).catch(() => null)
+      const labOrders = warmLab
+        ? warmLab.orders
+        : await queryDocumentsByFields('clinic_lab_orders', { clinicId, orderDate: todayStr }, 250).catch(() => [])
+      labWatermark = warmLab?.labWatermark || computeQueueWatermark(labOrders, snapshotStartedAt)
+      labQueue = buildLabQueueProjection({
+        clinic: clinicData,
+        date: todayStr,
+        branchId,
+        labOrders,
+      })
     }
 
     return NextResponse.json({
       success: true,
       serverTime: new Date().toISOString(),
       queueWatermark,
+      ...(labWatermark ? { labWatermark } : {}),
       currentTurn,
       aheadCount,
       waitMinutes,
@@ -407,6 +483,7 @@ export async function GET(
           patientName: hideTvPatientName
             ? `مريض #${inProgressAppt.queue_number ?? inProgressAppt.queueNumber}`
             : inProgressAppt.patientName,
+          patientCode: clinicData?.patientPrivacy?.showPatientCode === false ? undefined : inProgressAppt.patientCode,
           status: inProgressAppt.status,
           calledAt: inProgressAppt.calledAt,
           startedAt: inProgressAppt.startedAt,
@@ -421,6 +498,7 @@ export async function GET(
           patientName: hideTvPatientName
             ? `مريض #${a.queue_number ?? a.queueNumber}`
             : a.patientName,
+          patientCode: clinicData?.patientPrivacy?.showPatientCode === false ? undefined : a.patientCode,
           status: a.status || 'waiting',
           branchId: a.branch_id || a.branchId || null,
           branchName: a.branchName || '',

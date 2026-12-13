@@ -82,9 +82,6 @@ export async function handleScheduledEvent(
   if (!isRetryTrigger && cairoHour !== 6) {
     return { skipped: true, reason: 'NOT_0600_CAIRO', cairoHour, cairoDate }
   }
-  if (isRetryTrigger && (cairoHour < 6 || cairoHour > 22)) {
-    return { skipped: true, reason: 'RETRY_OUTSIDE_ALLOWED_WINDOW', cairoHour, cairoDate }
-  }
 
   let metadata: any = null
   try {
@@ -94,10 +91,17 @@ export async function handleScheduledEvent(
     console.error('[Worker Scheduled] Unable to read authoritative sync metadata', err)
     return { success: false, reason: 'SYNC_METADATA_UNAVAILABLE', cairoDate }
   }
-  if (metadata?.pipelineVersion === 2 && metadata?.lastSuccessDate === cairoDate && metadata?.lastAttemptStatus === 'COMPLETED') {
+  const hasPartialCheckpoint = metadata?.lastAttemptStatus === 'PARTIAL' && Boolean(metadata?.checkpoint)
+  const isFifteenMinutePoll = cronExpr === '*/15 * * * *'
+  const isCompletedToday = metadata?.pipelineVersion === 2 && metadata?.lastSuccessDate === cairoDate && metadata?.lastAttemptStatus === 'COMPLETED'
+
+  if (!isRetryTrigger && isCompletedToday) {
     return { skipped: true, reason: 'ALREADY_COMPLETED_TODAY', cairoDate }
   }
-  if (isRetryTrigger && metadata?.lastAttemptTimestamp) {
+  if (cronExpr === '*/5 * * * *' && isCompletedToday && !hasPartialCheckpoint) {
+    return { skipped: true, reason: 'ALREADY_COMPLETED_TODAY', cairoDate }
+  }
+  if (isRetryTrigger && !hasPartialCheckpoint && !isFifteenMinutePoll && metadata?.lastAttemptTimestamp) {
     const elapsed = eventTime.getTime() - Date.parse(String(metadata.lastAttemptTimestamp))
     if (Number.isFinite(elapsed) && elapsed >= 0 && elapsed < 12 * 60 * 1000) {
       return { skipped: true, reason: 'RECENT_ATTEMPT_IN_PROGRESS', cairoDate }
@@ -113,7 +117,7 @@ export async function handleScheduledEvent(
       console.log(`[Worker Scheduled] Starting medicine sync attempt ${attempt}/${MAX_ATTEMPTS} for ${cairoDate}...`)
       const result = await runMedicineSync({
         triggeredBy: 'cron',
-        pages: 3
+        pages: isCompletedToday && !hasPartialCheckpoint ? 1 : 6
       })
 
       if (result.status === 'COMPLETED') {

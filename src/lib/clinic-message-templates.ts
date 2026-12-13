@@ -3,6 +3,8 @@ export type WhatsAppTemplateKey =
   | 'appointment_reminder'
   | 'appointment_rescheduled'
   | 'appointment_cancelled'
+  | 'payment_confirmed'
+  | 'lab_result_ready'
   | 'queue_alert'
   | 'prescription'
   | 'invoice'
@@ -16,6 +18,8 @@ export const PRIMARY_TEMPLATE_KEYS: WhatsAppTemplateKey[] = [
   'appointment_reminder',
   'appointment_rescheduled',
   'appointment_cancelled',
+  'payment_confirmed',
+  'lab_result_ready',
   'queue_alert',
   'prescription',
   'invoice',
@@ -28,6 +32,8 @@ export const WHATSAPP_TEMPLATE_KEYS: WhatsAppTemplateKey[] = [
   'appointment_reminder',
   'appointment_rescheduled',
   'appointment_cancelled',
+  'payment_confirmed',
+  'lab_result_ready',
   'queue_alert',
   'prescription',
   'invoice',
@@ -51,8 +57,12 @@ export interface TemplateVariableDef {
     | 'link'
     | 'date'
     | 'time'
+    | 'paymentAmount'
+    | 'paymentMethod'
     | 'queueNumber'
     | 'documentUrl'
+    | 'trackingUrl'
+    | 'portalUrl'
   labelAr: string
   descriptionAr: string
   labelEn?: string
@@ -62,6 +72,10 @@ export interface TemplateVariableDef {
 }
 
 export const TEMPLATE_VARIABLE_DEFS: TemplateVariableDef[] = [
+  { token: '{رابط_متابعة_الدور}', key: 'trackingUrl', labelAr: 'رابط متابعة الدور', descriptionAr: 'رابط متابعة الحجز الفعلي', sampleValue: 'https://yalla-clinic.com/clinic/clinic-demo/track/sample' },
+  { token: '{رابط_بوابة_المريض}', key: 'portalUrl', labelAr: 'رابط بوابة المريض', descriptionAr: 'بوابة المريض للعيادة الفعلية', sampleValue: 'https://yalla-clinic.com/clinic/clinic-demo/patient' },
+  { token: '{المبلغ}', key: 'paymentAmount', labelAr: 'المبلغ المدفوع', descriptionAr: 'المبلغ المسجل بالحسابات', sampleValue: '250' },
+  { token: '{طريقة_الدفع}', key: 'paymentMethod', labelAr: 'طريقة الدفع', descriptionAr: 'طريقة الدفع المسجلة', sampleValue: 'نقدي' },
   {
     token: '{اسم_المريض}',
     key: 'patientName',
@@ -160,11 +174,13 @@ export const TEMPLATE_VARIABLE_DEFS: TemplateVariableDef[] = [
 export const ALLOWED_TEMPLATE_TOKENS = new Set(TEMPLATE_VARIABLE_DEFS.map((v) => v.token))
 
 export const TEMPLATE_ALLOWED_TOKENS_PER_KEY: Record<string, string[]> = {
-  booking_confirmation: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}', '{رقم_الحجز}'],
-  appointment_reminder: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}', '{رقم_الحجز}'],
-  appointment_rescheduled: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}', '{رقم_الحجز}'],
+  booking_confirmation: ['{رابط_متابعة_الدور}', '{رابط_بوابة_المريض}', '{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}', '{رقم_الحجز}'],
+  appointment_reminder: ['{رابط_متابعة_الدور}', '{رابط_بوابة_المريض}', '{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}', '{رقم_الحجز}'],
+  appointment_rescheduled: ['{رابط_متابعة_الدور}', '{رابط_بوابة_المريض}', '{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}', '{رقم_الحجز}'],
   appointment_cancelled: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}', '{رقم_الحجز}'],
-  queue_alert: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}', '{رقم_الحجز}'],
+  payment_confirmed: ['{اسم_المريض}', '{اسم_العيادة}', '{المبلغ}', '{طريقة_الدفع}'],
+  lab_result_ready: ['{اسم_المريض}', '{اسم_العيادة}'],
+  queue_alert: ['{رابط_متابعة_الدور}', '{رابط_بوابة_المريض}', '{رابط_المستند}', '{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{التاريخ}', '{الوقت}', '{رقم_الحجز}'],
   prescription: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{رابط_المستند}'],
   invoice: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{رابط_المستند}'],
   prescription_ready: ['{اسم_المريض}', '{اسم_الدكتور}', '{اسم_العيادة}', '{اسم_الفرع}', '{رابط_المستند}'],
@@ -235,6 +251,8 @@ export const TEMPLATE_CATALOG: Record<WhatsAppTemplateKey, TemplateCatalogItem> 
     recommendedVars: ['{اسم_المريض}', '{اسم_العيادة}', '{التاريخ}', '{الوقت}'],
     requiresWhen: true,
   },
+  payment_confirmed: { key: 'payment_confirmed', titleAr: 'تأكيد الدفع', subtitleAr: 'يُرسل بعد تأكيد استلام الدفع مرة واحدة.', categoryAr: 'المالية والفواتير', recommendedVars: ['{اسم_المريض}', '{اسم_العيادة}', '{المبلغ}', '{طريقة_الدفع}'] },
+  lab_result_ready: { key: 'lab_result_ready', titleAr: 'جاهزية نتائج المعمل والأشعة', subtitleAr: 'يُرسل عند اعتماد النتيجة دون تفاصيل طبية.', categoryAr: 'المستندات الطبية', recommendedVars: ['{اسم_المريض}', '{اسم_العيادة}'] },
   queue_alert: {
     key: 'queue_alert',
     titleAr: 'اقتراب الدور في الطابور',
@@ -327,8 +345,10 @@ export const messageDefaults: Record<WhatsAppTemplateKey, string> = {
     'أهلًا *{اسم_المريض}* 📅\nتم تعديل موعد زيارتك في *{اسم_العيادة}*.\n• الطبيب: {اسم_الدكتور}\n• الفرع: {اسم_الفرع}\n• الموعد الجديد: {الموعد}\n\nنتطلع لخدمتكم بكل سرور.',
   appointment_cancelled:
     'مرحبًا *{اسم_المريض}*\nنود إعلامك بأنه تم إلغاء موعدك في *{اسم_العيادة}* ({الموعد}).\nفي حال رغبتك بحجز موعد جديد في أي وقت، يسعدنا تواصلك معنا.',
+  payment_confirmed: 'أهلًا *{اسم_المريض}* ✅\nتم تأكيد استلام دفعتك في *{اسم_العيادة}*.\nالمبلغ: {المبلغ} ج.م\nطريقة الدفع: {طريقة_الدفع}\nشكرًا لثقتك بنا.',
+  lab_result_ready: 'مرحبًا *{اسم_المريض}*، نتائج الفحوصات الخاصة بك أصبحت جاهزة. يمكنك الاطلاع عليها بأمان من خلال بوابة المريض في *{اسم_العيادة}*. نتمنى لك دوام الصحة.',
   queue_alert:
-    'أهلًا *{اسم_المريض}* 👋\nنود إعلامك باقتراب دورك في *{اسم_العيادة}* ({اسم_الدكتور}).\nرقم حجزك: {رقم_الحجز}.\nيرجى التواجد بالقرب من غرفة الكشف.',
+    'أهلًا *{اسم_المريض}* 👋\nنود إعلامك باقتراب دورك في *{اسم_العيادة}* ({اسم_الدكتور}).\nرقم حجزك: {رقم_الحجز}.\nيرجى الاستعداد للدور القادم.\nمتابعة الدور: {رابط_المستند}',
   prescription:
     'مرحبًا *{اسم_المريض}* 📄\nتم إصدار روشتتك الطبية من *{اسم_العيادة}* ({اسم_الدكتور}).\nيمكنك عرض الروشتة وتحميلها أو طباعتها من الرابط التالي:\n{رابط_المستند}\n\nنتمنى لك الشفاء العاجل ودوام العافية.',
   invoice:
@@ -360,6 +380,10 @@ export interface WhatsAppMessageRenderContext {
   branchName?: string | null
   link?: string | null
   documentUrl?: string | null
+  trackingUrl?: string | null
+  portalUrl?: string | null
+  paymentAmount?: string | null
+  paymentMethod?: string | null
   queueNumber?: string | null
   appointmentId?: string | null
 }
@@ -381,6 +405,10 @@ export const TEMPLATE_SAMPLE_CONTEXT: Required<WhatsAppMessageRenderContext> = {
   branchName: 'فرع مدينة نصر',
   link: 'https://yalla-clinic.com/clinic/clinic-demo/prescription/sample',
   documentUrl: 'https://yalla-clinic.com/clinic/clinic-demo/prescription/sample',
+  trackingUrl: 'https://yalla-clinic.com/clinic/clinic-demo/track/sample',
+  portalUrl: 'https://yalla-clinic.com/clinic/clinic-demo/patient',
+  paymentAmount: '250',
+  paymentMethod: 'نقدي',
   queueNumber: 'A-14',
   appointmentId: 'apt-demo-101',
 }
@@ -449,7 +477,11 @@ function buildContextMap(ctx: WhatsAppMessageRenderContext): Record<string, stri
     '{التاريخ}': dateVal || (whenVal.includes('الساعة') ? whenVal.split('الساعة')[0].replace(/[،,-]\s*$/, '').trim() : whenVal),
     '{الوقت}': timeVal || (whenVal.includes('الساعة') ? whenVal.split('الساعة')[1]?.trim() || '' : ''),
     '{الموعد}': whenVal,
+    '{المبلغ}': String(ctx.paymentAmount ?? '').trim(),
+    '{طريقة_الدفع}': String(ctx.paymentMethod ?? '').trim(),
     '{رقم_الحجز}': queueVal,
+    '{رابط_متابعة_الدور}': String(ctx.trackingUrl || '').trim(),
+    '{رابط_بوابة_المريض}': String(ctx.portalUrl || '').trim(),
     '{رابط_المستند}': docUrl,
     '{الرابط}': docUrl,
   }

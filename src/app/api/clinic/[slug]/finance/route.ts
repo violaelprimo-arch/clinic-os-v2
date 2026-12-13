@@ -51,7 +51,7 @@ export async function GET(
     const requestedBranchId = searchParams.get('branchId') || 'all'
     // Lock assistant to assigned branch if configured
     const branchId =
-      staff.user.role === 'assistant' && staff.user.branchId
+      (staff.user.role === 'assistant' || staff.user.role === 'lab') && staff.user.branchId
         ? String(staff.user.branchId)
         : requestedBranchId
 

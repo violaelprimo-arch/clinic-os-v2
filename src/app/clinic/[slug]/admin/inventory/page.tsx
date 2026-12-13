@@ -20,6 +20,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
+import { AnimatedNumber } from '@/components/common/AnimatedNumber'
 import {
   INVENTORY_UNIT_LABELS,
   INVENTORY_UNIT_LABELS_EN,
@@ -507,21 +508,21 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
           <div className="yalla-card p-5 border border-border">
             <span className="text-xs font-bold text-muted-foreground block">{isRtl ? 'إجمالي الأصناف المسجلة' : 'Total Registered Items'}</span>
-            <span className="text-2xl font-black text-foreground mt-1 block">{items.length}</span>
+            <span className="text-2xl font-black text-foreground mt-1 block"><AnimatedNumber value={items.length} /></span>
           </div>
           <div className="yalla-card p-5 border border-border">
             <span className="text-xs font-bold text-muted-foreground block">{isRtl ? 'القيمة التقديرية للمخزون' : 'Estimated Stock Value'}</span>
             <span className="text-2xl font-black text-emerald-600 mt-1 block font-mono">
-              {totalInventoryValue.toLocaleString(numLocale)} {currency}
+              <AnimatedNumber value={totalInventoryValue} suffix={` ${currency}`} />
             </span>
           </div>
           <div className="yalla-card p-5 border border-border">
             <span className="text-xs font-bold text-muted-foreground block">{isRtl ? 'فواتير المشتريات' : 'Purchase Invoices'}</span>
-            <span className="text-2xl font-black text-primary mt-1 block">{purchases.length}</span>
+            <span className="text-2xl font-black text-primary mt-1 block"><AnimatedNumber value={purchases.length} /></span>
           </div>
           <div className="yalla-card p-5 border border-border">
             <span className="text-xs font-bold text-muted-foreground block">{isRtl ? 'التنبيهات النشطة' : 'Active Alerts'}</span>
-            <span className="text-2xl font-black text-rose-600 mt-1 block">{alerts.length}</span>
+            <span className="text-2xl font-black text-rose-600 mt-1 block"><AnimatedNumber value={alerts.length} /></span>
           </div>
         </div>
       )}

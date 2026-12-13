@@ -23,6 +23,7 @@ import {
   UserCheck, ShieldCheck, FileText, Stethoscope
 } from 'lucide-react'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
+import { PatientHeroAura, EcgPulseLine } from '@/components/clinic/patient/YallaPatientMotion'
 import { ClinicLoading } from '@/components/clinic/ClinicLoading'
 import { formatCairo12Hour } from '@/lib/queue-calculator'
 import { InvoiceView } from '@/components/clinic/InvoiceView'
@@ -267,12 +268,23 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
     previousExaminingRef.current = examiningKey
 
     const ready = liveQueue.isCurrentTurn ||
-      appointment.status === 'in_progress' || appointment.status === 'examining'
+      appointment.status === 'in_progress' ||
+      appointment.status === 'examining' ||
+      appointment.status === 'sample_collected'
+    const isLab = appointment.bookingType === 'lab'
     const readyKey = `${appointmentId}:${appointment.calledAt || appointment.startedAt || 'ready'}`
     if (ready && lastReadyAlertRef.current !== readyKey) {
       lastReadyAlertRef.current = readyKey
       playNotificationSound('turn_ready')
-      toast.success(isRtl ? 'حان دورك الآن! تفضل بالدخول إلى غرفة الكشف.' : 'It is your turn. Please enter the examination room.')
+      toast.success(
+        isLab
+          ? isRtl
+            ? 'حان دورك الآن! برجاء التوجه إلى معمل التحاليل.'
+            : 'It is your turn. Please proceed to the Medical Lab.'
+          : isRtl
+            ? 'حان دورك الآن! تفضل بالدخول إلى غرفة الكشف.'
+            : 'It is your turn. Please enter the examination room.',
+      )
     }
   }, [appointmentId, appointment?.status, appointment?.calledAt,
       appointment?.startedAt, liveQueue.aheadCount, liveQueue.isCurrentTurn,
@@ -306,10 +318,15 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
   const isFuture = apptDateStr > todayCairoStr
   const isPast = apptDateStr < todayCairoStr
 
-  const isCompleted = liveQueue.status === 'completed' || appointment.status === 'completed'
+  const isLabTicket = appointment.bookingType === 'lab'
+  const isCompleted =
+    liveQueue.status === 'completed' ||
+    appointment.status === 'completed' ||
+    (isLabTicket && ['in_analysis', 'ready_for_review', 'approved', 'delivered'].includes(appointment.status))
   const isExaminingNow =
     !isFuture && !isPast && !isCompleted &&
     (appointment.status === 'in_progress' ||
+      appointment.status === 'sample_collected' ||
       (liveQueue.currentPatientExamining?.queueNumber &&
         Number(liveQueue.currentPatientExamining.queueNumber) === Number(appointment.queue_number)))
   const isCurrentTurn = !isFuture && !isPast && !isExaminingNow && !isCompleted && liveQueue.isCurrentTurn
@@ -322,16 +339,17 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
   const expectedClockTime = liveQueue.estimatedEntranceTime12H
 
   return (
-    <div className="min-h-screen bg-background flex flex-col items-center justify-center p-4 font-sans text-foreground transition-colors" dir={dir}>
-      
+    <div className="min-h-screen relative overflow-hidden bg-[#F1F7FC] dark:bg-[#050d1a] flex flex-col items-center justify-center p-4 font-sans text-foreground transition-colors" dir={dir}>
+      <PatientHeroAura />
+
       {/* Top Floating Controls */}
-      <div className="w-full max-w-md flex justify-end gap-2 mb-3">
+      <div className="relative z-10 w-full max-w-md flex justify-end gap-2 mb-3">
         <LanguageToggle />
         <ThemeToggle />
       </div>
 
       {/* Container Card */}
-      <div className="w-full max-w-md bg-card border border-border shadow-2xl rounded-3xl p-6 sm:p-8 space-y-6 text-card-foreground">
+      <div className={`relative z-10 w-full max-w-md bg-card/95 backdrop-blur-md border shadow-2xl rounded-3xl p-6 sm:p-8 space-y-6 text-card-foreground ${isCurrentTurn || isExaminingNow ? 'border-[#0D9488] ring-4 ring-[#0D9488]/20' : 'border-border'}`}>
         
         {/* Brand Top Header */}
         <div className="relative text-center space-y-2 border-b border-border pb-5">
@@ -351,7 +369,18 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
             </div>
           )}
           <ClinicLogo size="md" variant="auto" />
-          <div className="pt-2">
+          <div className="flex items-center justify-center gap-2 pt-1">
+            <span className={`px-3 py-1 rounded-full text-[11px] font-black inline-flex items-center gap-1.5 ${
+              isLabTicket ? 'bg-[#0D9488]/15 text-[#0D9488]' : 'bg-[#087BFF]/15 text-[#087BFF]'
+            }`}>
+              <Navigation className="w-3 h-3" />
+              <span>{isLabTicket ? 'الوجهة: غرفة المعمل' : 'الوجهة: غرفة الكشف'}</span>
+            </span>
+          </div>
+          <div className="flex justify-center opacity-70">
+            <EcgPulseLine height={20} color={isLabTicket ? '#0D9488' : '#087BFF'} />
+          </div>
+          <div className="pt-1">
             <h1 className="text-lg font-black text-foreground">
               {clinic?.clinicName || t('clinic', 'العيادة')}
             </h1>
@@ -454,17 +483,35 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
             </p>
           </div>
         ) : isExaminingNow ? (
-          <div className="p-6 rounded-3xl bg-sky-500/15 border-2 border-sky-500 text-center space-y-3 animate-pulse shadow-xl shadow-sky-500/20">
-            <div className="w-16 h-16 rounded-full bg-sky-600 text-white flex items-center justify-center mx-auto shadow-lg">
+          <div className={`p-6 rounded-3xl text-center space-y-3 animate-pulse shadow-xl border-2 ${
+            isLabTicket
+              ? 'bg-teal-500/15 border-teal-500 shadow-teal-500/20'
+              : 'bg-sky-500/15 border-sky-500 shadow-sky-500/20'
+          }`}>
+            <div className={`w-16 h-16 rounded-full text-white flex items-center justify-center mx-auto shadow-lg ${
+              isLabTicket ? 'bg-teal-600' : 'bg-sky-600'
+            }`}>
               <Stethoscope className="w-8 h-8 animate-bounce" />
             </div>
-            <h3 className="text-2xl font-black text-sky-600 dark:text-sky-400">جاري الكشف الطبي الآن...</h3>
+            <h3 className={`text-2xl font-black ${
+              isLabTicket ? 'text-teal-600 dark:text-teal-400' : 'text-sky-600 dark:text-sky-400'
+            }`}>
+              {isLabTicket ? 'دورك الآن في معمل التحاليل!' : 'جاري الكشف الطبي الآن...'}
+            </h3>
             <p className="text-xs text-foreground font-bold">
-              أنت الآن داخل غرفة الكشف الطبي لمقابلة الطبيب. نتمنى لك الشفاء العاجل.
+              {isLabTicket
+                ? 'يرجى التوجه فوراً إلى معمل التحاليل لسحب العينة.'
+                : 'أنت الآن داخل غرفة الكشف الطبي لمقابلة الطبيب. نتمنى لك الشفاء العاجل.'}
             </p>
             <div className="pt-2">
-              <span className="px-4 py-1.5 rounded-full bg-sky-600/20 text-sky-700 dark:text-sky-300 text-xs font-black font-mono">
-                تذكرة رقم #{appointment.queue_number} • مع الطبيب حالياً
+              <span className={`px-4 py-1.5 rounded-full text-xs font-black font-mono ${
+                isLabTicket
+                  ? 'bg-teal-600/20 text-teal-700 dark:text-teal-300'
+                  : 'bg-sky-600/20 text-sky-700 dark:text-sky-300'
+              }`}>
+                {isLabTicket
+                  ? `دور المعمل #${appointment.queue_number} • ${appointment.orderNumber || ''}`
+                  : `تذكرة رقم #${appointment.queue_number} • مع الطبيب حالياً`}
               </span>
             </div>
           </div>

@@ -7,7 +7,7 @@ import {
   Building2, Users, FileSpreadsheet, Printer, ShieldCheck
 } from 'lucide-react'
 import { db } from '@/lib/firebase'
-import { collection, query, where, getDocs, onSnapshot } from 'firebase/firestore'
+import { collection, query, where, getDocs, onSnapshot, limit } from 'firebase/firestore'
 import { toast } from 'sonner'
 import { useLanguage } from '@/context/LanguageContext'
 import { PageSkeleton } from '@/components/common/PageSkeleton'
@@ -237,7 +237,8 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
     try {
       const apptsQ = query(
         collection(db, 'appointments'),
-        where('clinic_id', '==', clinic.id)
+        where('clinic_id', '==', clinic.id),
+        limit(500)
       )
       unsubAppts = onSnapshot(
         apptsQ,
@@ -264,7 +265,8 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
 
       const rxQ = query(
         collection(db, 'prescriptions'),
-        where('clinic_id', '==', clinic.id)
+        where('clinic_id', '==', clinic.id),
+        limit(500)
       )
       unsubRx = onSnapshot(rxQ, (snap) => {
         const list = snap.docs.map((d) => ({ id: d.id, ...(d.data() as any) }))

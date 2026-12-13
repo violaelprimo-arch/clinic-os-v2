@@ -3,6 +3,7 @@
 import React from 'react'
 import { motion, useReducedMotion } from 'framer-motion'
 import { useLanguage } from '@/context/LanguageContext'
+import { AnimatedNumber } from '@/components/common/AnimatedNumber'
 import {
   Activity,
   AlertTriangle,
@@ -105,7 +106,11 @@ export function DoctorStatsGrid({
                 {card.label}
               </span>
               <span className="text-lg sm:text-xl font-black text-foreground font-mono mt-0.5 block">
-                {card.value}
+                {card.id === 'current' || card.id === 'avg' ? (
+                  card.value
+                ) : (
+                  <AnimatedNumber value={Number(card.value) || 0} />
+                )}
               </span>
             </div>
             <div className={`w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${card.tone}`}>

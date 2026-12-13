@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { authenticateOwnerRequest, readJson, apiFailure } from '@/lib/server/owner-access'
 import { writeDocument, queryDocumentsByField } from '@/lib/server/firebase-rest'
 import { unlinkWpSenderSession } from '@/lib/server/wp-sender'
+import { invalidateClinicWhatsAppConfigCache } from '@/lib/server/whatsapp-scheduler'
 
 export const dynamic = 'force-dynamic'
 
@@ -11,6 +12,8 @@ const noStore = {
 }
 
 export async function POST(req: NextRequest) {
+  // Queue paths cache WhatsApp opt-in settings briefly; drop it on any settings change.
+  invalidateClinicWhatsAppConfigCache()
   try {
     // 1. Authenticate Platform Owner
     await authenticateOwnerRequest(req)

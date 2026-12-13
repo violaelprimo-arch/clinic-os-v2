@@ -4,6 +4,7 @@ import { queryDocuments, readDocument, writeDocument, createDocument } from '@/l
 import {
   getClinicWhatsAppConfig,
   getPlatformWhatsAppDefaults,
+  resolvePlatformTemplates,
   requeueWaitingJobsForClinic,
 } from '@/lib/server/whatsapp-scheduler'
 import {
@@ -12,9 +13,9 @@ import {
   resolveEffectiveWhatsAppPolicy,
   ALL_WHATSAPP_SUB_FEATURES,
 } from '@/lib/whatsapp-policy'
-import { messageDefaults } from '@/lib/clinic-message-templates'
+import { messageDefaults, WHATSAPP_TEMPLATE_KEYS, normalizeTemplateText, validateTemplateText } from '@/lib/clinic-message-templates'
 import { updateClinicMetaInRoom } from '@/lib/server/queue-room-client'
-import { getPublicWpSenderSummary } from '@/lib/server/wp-sender'
+import { getPublicWpSenderSummary, getWpSenderConfig, listWpSenderSessions, isMockSessionId } from '@/lib/server/wp-sender'
 
 export const dynamic = 'force-dynamic'
 
@@ -23,33 +24,98 @@ const noStore = { 'Cache-Control': 'no-store' }
 export async function GET(req: NextRequest) {
   try {
     await authenticateOwnerRequest(req)
-    const [platformDoc, clinics, auditLogs] = await Promise.all([
+    const [platformDoc, clinics, auditLogs, sessionsRes] = await Promise.all([
       readDocument('platform_config/global').catch(() => null),
       queryDocuments('clinics').catch(() => []),
       queryDocuments('whatsapp_audit_logs').catch(() => []),
+      listWpSenderSessions().catch(() => ({ success: false, sessions: [], error: 'unavailable' })),
     ])
 
     const platformDefaults = normalizePlatformWhatsAppDefaults(platformDoc?.whatsappDefaults)
-    const savedTemplates = platformDoc?.whatsappTemplates || messageDefaults
+    const savedTemplates = resolvePlatformTemplates(platformDoc?.whatsappTemplates)
+    const liveSessionsMap = new Map(
+      (sessionsRes.sessions || []).filter((s) => s.sessionId).map((s) => [s.sessionId, s]),
+    )
 
     const clinicPolicies = await Promise.all(
       clinics.map(async (c: any) => {
         const waConfig = await getClinicWhatsAppConfig(c.id).catch(() => null)
+        const persisted = waConfig
+          ? { clinicId: c.id, sessionId: waConfig.sessionId || null, senderNumber: waConfig.senderNumber || null }
+          : { clinicId: c.id, sessionId: null, senderNumber: null }
+        const wpCfg = getWpSenderConfig(c.id, persisted)
+        const liveSession = wpCfg?.sessionId ? liveSessionsMap.get(wpCfg.sessionId) : undefined
+
+        let resolvedSessionStatus = 'disconnected'
+        let resolvedSenderNumber: string | null = null
+        if (wpCfg?.mode === 'mock') {
+          resolvedSessionStatus = 'mock'
+          resolvedSenderNumber = wpCfg.senderNumber || null
+        } else if (!sessionsRes.success) {
+          resolvedSessionStatus = 'verification_failed'
+        } else if (liveSession?.connected) {
+          resolvedSessionStatus = 'connected'
+          resolvedSenderNumber = liveSession.phone || wpCfg?.senderNumber || null
+        } else {
+          resolvedSessionStatus = 'disconnected'
+          resolvedSenderNumber = null
+          // Clean up stale Firebase connected/mock flags if WP Sender confirms not connected
+          const hasDummy = String(waConfig?.senderNumber || '').includes('201000000000')
+          const hasMockSession = isMockSessionId(waConfig?.sessionId)
+          if (waConfig && (waConfig.connected === true || waConfig.sessionStatus === 'connected' || hasDummy || hasMockSession)) {
+            const nowIso = new Date().toISOString()
+            await writeDocument(
+              `clinic_whatsapp_configs_backup/${c.id}_${Date.now()}`,
+              { clinicId: c.id, backedUpAt: nowIso, reason: hasMockSession ? 'mock_session_id_cleanup' : hasDummy ? 'dummy_201000000000_cleanup' : 'stale_connected_reset', previousConfig: waConfig },
+              false,
+            ).catch(() => {})
+            await writeDocument(
+              `clinic_whatsapp_configs/${c.id}`,
+              {
+                connected: false,
+                sessionStatus: 'disconnected',
+                status: 'disconnected',
+                ...(hasDummy ? { senderNumber: null } : {}),
+                ...(liveSession && !hasMockSession ? {} : { sessionId: null }),
+                updatedAt: nowIso,
+              },
+              true,
+            ).catch(() => {})
+          }
+        }
+
+        const verifiedWaConfig = waConfig
+          ? {
+              ...waConfig,
+              connected: resolvedSessionStatus === 'connected',
+              sessionStatus: resolvedSessionStatus,
+              senderNumber: resolvedSenderNumber || undefined,
+            }
+          : null
         const effective = resolveEffectiveWhatsAppPolicy({
           platformDefaults,
           clinic: c,
-          waConfig,
+          waConfig: verifiedWaConfig,
         })
+        const publicSummary = getPublicWpSenderSummary(c.id, {
+          clinicId: c.id,
+          sessionId: liveSession?.sessionId || (sessionsRes.success ? null : wpCfg?.sessionId || null),
+          senderNumber: resolvedSenderNumber,
+        })
+
         return {
           clinicId: c.id,
           slug: c.slug,
           clinicName: c.clinicName || c.name || c.slug,
           doctorName: c.doctorName || c.doctor?.name || '',
-          phone: c.phone || c.whatsappPhoneNumber || '',
+          phone: resolvedSenderNumber || '',
           rawPolicy: c.whatsappPolicy || waConfig?.ownerPolicy || null,
           effectivePolicy: effective,
-          sessionStatus: waConfig?.sessionStatus || (waConfig?.connected ? 'connected' : 'disconnected'),
-          wpSender: getPublicWpSenderSummary(c.id),
+          sessionStatus: resolvedSessionStatus,
+          wpSender: {
+            ...publicSummary,
+            senderNumber: resolvedSenderNumber || '',
+          },
           settings: waConfig?.settings || null,
           templates: waConfig?.templates || null,
           monthlyUsage: (waConfig as any)?.monthlyUsage || 0,
@@ -137,12 +203,23 @@ export async function PUT(req: NextRequest) {
 
     // 2. Save platform-wide default message templates or clinic custom templates
     if (body?.scope === 'templates') {
+      const incoming = body.templates
+      if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming)) return NextResponse.json({ error: 'القوالب غير صالحة' }, { status: 400 })
+      const patch: Record<string, string> = {}
+      for (const key of Object.keys(incoming)) {
+        if (!WHATSAPP_TEMPLATE_KEYS.includes(key as any)) return NextResponse.json({ error: 'نوع قالب غير معروف' }, { status: 400 })
+        const value = normalizeTemplateText(incoming[key])
+        if (!validateTemplateText(value).valid) return NextResponse.json({ error: 'نص القالب أو متغيراته غير صالحة' }, { status: 400 })
+        patch[key] = value
+      }
+
       if (body?.clinicId && typeof body.clinicId === 'string') {
         const clinicId = body.clinicId.trim()
         await writeDocument(
           `clinic_whatsapp_configs/${clinicId}`,
           {
-            templates: body.templates,
+            templates: { ...((await readDocument(`clinic_whatsapp_configs/${clinicId}`))?.templates || {}), ...patch },
+            templateAudit: { ...((await readDocument(`clinic_whatsapp_configs/${clinicId}`))?.templateAudit || {}), ...Object.fromEntries(Object.keys(patch).map(key => [key, { updatedAt: nowIso, updatedBy: owner.uid, updatedByRole: 'owner', mode: 'custom' }])) },
             updatedAt: nowIso,
             updatedBy: owner.uid,
           },
@@ -155,7 +232,7 @@ export async function PUT(req: NextRequest) {
       await writeDocument(
         'platform_config/global',
         {
-          whatsappTemplates: body.templates,
+          whatsappTemplates: { ...((await readDocument('platform_config/global'))?.whatsappTemplates || {}), ...patch },
           updatedAt: nowIso,
           updatedBy: owner.uid,
         },
