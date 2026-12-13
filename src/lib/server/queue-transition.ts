@@ -20,7 +20,7 @@ import {
   getOrHydrateDayFromRoom,
   publishDaySnapshotToRoom,
 } from '@/lib/server/queue-room-client'
-import { cancelPendingAppointmentJobs, enqueueTransactionalWhatsApp, getClinicWhatsAppConfig, schedulePostVisitReview } from '@/lib/server/whatsapp-scheduler'
+import { cancelPendingAppointmentJobs, enqueueTransactionalWhatsApp, getClinicWhatsAppConfigForQueue, schedulePostVisitReview } from '@/lib/server/whatsapp-scheduler'
 
 export type QueueTransitionAction =
   | 'start'
@@ -545,7 +545,7 @@ export async function executeQueueTransition(
   }
   if (['start', 'skip', 'complete', 'no_show', 'requeue'].includes(action) && usesDefaultDataDeps) {
     deps.scheduleBackgroundTask(async () => {
-      const config = await getClinicWhatsAppConfig(staff.clinicId)
+      const config = await getClinicWhatsAppConfigForQueue(staff.clinicId)
       if (!config || config.settings.sendQueueAlert === false) return
       const threshold = config.settings.queueAlertAhead ?? 2
       const records = mergedRecords.filter(a => inClinic(a, staff.clinicId) && branch(a) === branch(appt!) && a.date === today)

@@ -29,7 +29,7 @@ import {
   transitionLabOrderServer,
   type LabQueueAction,
 } from '@/lib/server/erp-store'
-import { enqueueTransactionalWhatsApp, getClinicWhatsAppConfig } from '@/lib/server/whatsapp-scheduler'
+import { enqueueTransactionalWhatsApp, getClinicWhatsAppConfigForQueue } from '@/lib/server/whatsapp-scheduler'
 import { scheduleBackgroundTask } from '@/lib/server/background-task'
 import { upsertLabOrderInRoom } from '@/lib/server/queue-room-client'
 
@@ -355,7 +355,7 @@ export async function POST(
       }).catch(() => null)
       if (['call', 'skip', 'complete_sample', 'no_show', 'requeue'].includes(requestedAction)) {
         scheduleBackgroundTask(async () => {
-          const config = await getClinicWhatsAppConfig(staff.clinicId)
+          const config = await getClinicWhatsAppConfigForQueue(staff.clinicId)
           if (!config || config.settings.sendQueueAlert === false) return
           const orders = await queryDocumentsByFields('clinic_lab_orders', { clinicId: staff.clinicId, orderDate: res.order.orderDate }, 250)
           const same = orders.filter(o => o.clinicId === staff.clinicId && String(o.branchId || 'main') === String(res.order.branchId || 'main'))
