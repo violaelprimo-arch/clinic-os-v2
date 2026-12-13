@@ -8,7 +8,9 @@
  * the first paint shows a different, older-looking layout that then jumps.
  * No confidential data is cached or shown.
  */
-export function ClinicAdminBootShell({ dir }: { dir: 'rtl' | 'ltr' | string }) {
+export function ClinicAdminBootShell({ dir }: { dir?: 'rtl' | 'ltr' | string }) {
+  // Without an explicit dir the shell inherits <html dir>, which the head
+  // script sets from the saved language before first paint.
   const en = dir === 'ltr'
   return (
     <div
@@ -62,7 +64,17 @@ export function ClinicAdminBootShell({ dir }: { dir: 'rtl' | 'ltr' | string }) {
               <div className="h-[420px] rounded-2xl border border-border bg-card" />
             </div>
           </div>
-          <span className="sr-only" role="status">{en ? 'Restoring your clinic session' : 'جارٍ استعادة جلسة العيادة الآمنة'}</span>
+          <span role="status">
+            {/* With no explicit dir, <html dir> picks the language before paint. */}
+            {dir ? (
+              <span className="sr-only">{en ? 'Restoring your clinic session' : 'جارٍ استعادة جلسة العيادة الآمنة'}</span>
+            ) : (
+              <>
+                <span className="sr-only ltr:hidden">جارٍ استعادة جلسة العيادة الآمنة</span>
+                <span className="sr-only rtl:hidden">Restoring your clinic session</span>
+              </>
+            )}
+          </span>
         </main>
       </div>
     </div>

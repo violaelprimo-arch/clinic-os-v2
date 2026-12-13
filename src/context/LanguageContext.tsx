@@ -1,6 +1,10 @@
 'use client'
 
-import React, { createContext, useContext, useEffect, useState } from 'react'
+import React, { createContext, useContext, useEffect, useLayoutEffect, useState } from 'react'
+
+// Layout effect on the client so the saved language is applied before the
+// first hydrated paint (a plain effect showed Arabic text for a frame in EN).
+const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect
 import { containsArabic, translateArabicToEnglish } from '@/lib/arabic-to-english'
 import { GlobalCountUpAndLangBridge } from '@/components/common/AnimatedNumber'
 
@@ -1738,7 +1742,7 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   const [language, setLanguageState] = useState<Language>('ar')
   const [mounted, setMounted] = useState(false)
 
-  useEffect(() => {
+  useIsomorphicLayoutEffect(() => {
     setMounted(true)
     const storedLang = localStorage.getItem('clinic_os_lang') as Language | null
     if (storedLang === 'en' || storedLang === 'ar') {

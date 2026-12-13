@@ -15,7 +15,14 @@ const LOADING_LABELS_EN: Record<string, string> = {
   'جاري تحميل نتائج التحاليل...': 'Loading lab results...',
   'جاري تحميل نظام التحليلات والإحصائيات...': 'Loading analytics...',
   'جارٍ تجهيز لوحة الاستقبال...': 'Preparing reception desk...',
+  'جاري تجهيز العيادة...': 'Loading clinic...',
+  'جاري تحميل بيانات العيادة...': 'Loading clinic details...',
+  'جاري تحميل بوابة المعمل والأشعة...': 'Loading lab and radiology portal...',
+  'جاري مزامنة الدور المباشر...': 'Syncing live queue...',
 }
+const LOADING_LABELS_AR: Record<string, string> = Object.fromEntries(
+  Object.entries(LOADING_LABELS_EN).map(([ar, en]) => [en, ar]),
+)
 
 interface ClinicLoadingProps {
   label?: string
@@ -31,7 +38,12 @@ export function ClinicLoading({
   className = ''
 }: ClinicLoadingProps) {
   const lang = useOptionalLanguage()
-  if (label && lang?.language === 'en') label = LOADING_LABELS_EN[label] ?? label
+  // Server HTML is rendered before the saved language is known. When both
+  // versions of a label exist, render both and let <html dir> (set by the
+  // head script before paint) pick one, so EN users never see an Arabic frame.
+  const arLabel = label ? (LOADING_LABELS_AR[label] ?? label) : undefined
+  const enLabel = arLabel ? LOADING_LABELS_EN[arLabel] : undefined
+  if (label && lang?.language === 'en') label = enLabel ?? label
   const iconSizeClasses = {
     sm: 'w-10 h-10',
     md: 'w-16 h-16',
@@ -68,7 +80,14 @@ export function ClinicLoading({
       {label && (
         <div className="flex items-center gap-2.5 text-xs sm:text-sm font-bold text-muted-foreground mt-1">
           <div className="w-4 h-4 border-2 border-primary dark:border-[#02CFF3] border-t-transparent rounded-full animate-spin shrink-0" />
-          <span className="tracking-wide text-foreground/80">{label}</span>
+          {arLabel && enLabel ? (
+            <>
+              <span className="tracking-wide text-foreground/80 ltr:hidden" lang="ar">{arLabel}</span>
+              <span className="tracking-wide text-foreground/80 rtl:hidden" lang="en">{enLabel}</span>
+            </>
+          ) : (
+            <span className="tracking-wide text-foreground/80">{label}</span>
+          )}
         </div>
       )}
     </div>

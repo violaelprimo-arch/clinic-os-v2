@@ -511,7 +511,7 @@ export default function AdminLayout({
     </div>
   }
   if (loading || !sessionVerified || !isAuthenticated) {
-    return <ClinicAdminBootShell dir={dir} />
+    return <ClinicAdminBootShell />
   }
 
   return (
