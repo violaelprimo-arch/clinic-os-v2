@@ -1,7 +1,7 @@
 'use client'
 
 type ClinicProfile = Record<string, any>
-type ProfileLoader = (slug: string) => Promise<ClinicProfile>
+type ProfileLoader = (slug: string, options?: { force?: boolean }) => Promise<ClinicProfile>
 type ProfileSubscriber = {
   onChange: (clinic: ClinicProfile) => void | Promise<void>
   onError: (error: unknown) => void
@@ -18,13 +18,61 @@ type ProfileWatch = {
 // into localStorage or cached past the final unsubscribe.
 const profileWatches = new Map<ProfileLoader, Map<string, ProfileWatch>>()
 
-export async function loadClinicProfile(slug: string): Promise<ClinicProfile> {
-  const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/staff-profile`, {
-    credentials: 'same-origin', cache: 'no-store',
-  })
-  const result = await res.json().catch(() => ({}))
-  if (!res.ok || !result.clinic) throw new Error(result.error || 'تعذر تحميل بيانات العيادة')
-  return result.clinic
+const CLINIC_PROFILE_TTL_MS = 15_000
+const PUBLIC_PROFILE_TTL_MS = 30_000
+
+const staffCache = new Map<string, { clinic: Record<string, any>; expiresAt: number }>()
+const staffInFlight = new Map<string, Promise<Record<string, any>>>()
+
+const publicCache = new Map<string, { clinic: Record<string, any>; expiresAt: number }>()
+const publicInFlight = new Map<string, Promise<Record<string, any>>>()
+
+export function primeClinicProfileCache(slug: string, clinic: Record<string, any>) {
+  if (!slug || !clinic) return
+  staffCache.set(slug, { clinic, expiresAt: Date.now() + CLINIC_PROFILE_TTL_MS })
+}
+
+export function invalidateClinicProfileCache(slug?: string) {
+  if (!slug) {
+    staffCache.clear()
+    publicCache.clear()
+    return
+  }
+  staffCache.delete(slug)
+  publicCache.delete(slug)
+}
+
+export async function loadClinicProfile(
+  slug: string,
+  options?: { force?: boolean },
+): Promise<Record<string, any>> {
+  const now = Date.now()
+  if (!options?.force) {
+    const cached = staffCache.get(slug)
+    if (cached && cached.expiresAt > now) return cached.clinic
+    const pending = staffInFlight.get(slug)
+    if (pending) return pending
+  }
+
+  const req = (async () => {
+    const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/staff-profile`, {
+      credentials: 'same-origin',
+      cache: 'no-store',
+    })
+    const result = await res.json().catch(() => ({}))
+    if (!res.ok || !result.clinic) {
+      throw new Error(result.error || 'تعذر تحميل بيانات العيادة')
+    }
+    staffCache.set(slug, { clinic: result.clinic, expiresAt: Date.now() + CLINIC_PROFILE_TTL_MS })
+    return result.clinic
+  })()
+
+  staffInFlight.set(slug, req)
+  try {
+    return await req
+  } finally {
+    staffInFlight.delete(slug)
+  }
 }
 
 export function watchClinicProfile(
@@ -53,7 +101,7 @@ export function watchClinicProfile(
         // Avoid network churn and wake-ups on hidden/offline browser tabs.
         if (closed || pending || document.visibilityState === 'hidden' || !navigator.onLine) return
         pending = true
-        void load(slug).then((clinic) => {
+        void load(slug, session.lastValue ? { force: true } : undefined).then((clinic) => {
           if (closed) return
           session.lastValue = clinic
           lastUpdated = Date.now()
@@ -113,11 +161,34 @@ export function watchClinicProfile(
   }
 }
 
-export async function loadPublicClinicProfile(slug: string): Promise<ClinicProfile> {
-  const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/settings`, { cache: 'no-store' })
-  const result = await res.json().catch(() => ({}))
-  if (!res.ok || !result.clinic) throw new Error(result.error || 'تعذر تحميل بيانات العيادة')
-  return result.clinic
+export async function loadPublicClinicProfile(
+  slug: string,
+  options?: { force?: boolean },
+): Promise<Record<string, any>> {
+  const now = Date.now()
+  if (!options?.force) {
+    const cached = publicCache.get(slug)
+    if (cached && cached.expiresAt > now) return cached.clinic
+    const pending = publicInFlight.get(slug)
+    if (pending) return pending
+  }
+
+  const req = (async () => {
+    const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/settings`, { cache: 'no-store' })
+    const result = await res.json().catch(() => ({}))
+    if (!res.ok || !result.clinic) {
+      throw new Error(result.error || 'تعذر تحميل بيانات العيادة')
+    }
+    publicCache.set(slug, { clinic: result.clinic, expiresAt: Date.now() + PUBLIC_PROFILE_TTL_MS })
+    return result.clinic
+  })()
+
+  publicInFlight.set(slug, req)
+  try {
+    return await req
+  } finally {
+    publicInFlight.delete(slug)
+  }
 }
 
 export function watchPublicClinicProfile(

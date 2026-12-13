@@ -13,7 +13,7 @@ import { getFirebaseServerCredentials, signServiceJwt } from '@/lib/server/fireb
  */
 export async function createClinicFirebaseCustomToken(args: {
   clinicId: string
-  role: 'doctor' | 'assistant'
+  role: 'doctor' | 'assistant' | 'lab'
   accountKey: string
   credentialsVersion?: number
   branchId?: string
@@ -22,7 +22,7 @@ export async function createClinicFirebaseCustomToken(args: {
   const accountKey = args.accountKey.trim().toLowerCase()
   if (!args.clinicId || args.clinicId.length > 256 ||
       !accountKey || accountKey.length > 254 ||
-      !['doctor', 'assistant'].includes(args.role)) {
+      !['doctor', 'assistant', 'lab'].includes(args.role)) {
     throw new Error('INVALID_CLINIC_AUTH_IDENTITY')
   }
 

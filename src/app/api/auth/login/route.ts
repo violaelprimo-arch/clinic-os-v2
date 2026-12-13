@@ -53,7 +53,8 @@ export async function POST(req: NextRequest) {
       if (slug && c.slug !== slug) return false
       const values = [
         c.doctorEmail, c.assistantEmail, c.doctorUsername, c.assistantUsername,
-        ...(Array.isArray(c.assistants) ? c.assistants.flatMap((a: any) => [a.email, a.username]) : [])
+        ...(Array.isArray(c.assistants) ? c.assistants.flatMap((a: any) => [a.email, a.username]) : []),
+        ...(Array.isArray(c.labAccounts) ? c.labAccounts.flatMap((l: any) => [l.email, l.username]) : [])
       ]
       return values.some(v => typeof v === 'string' && v.trim().toLowerCase() === loginIdentifier)
     })
@@ -105,26 +106,61 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    if (!isDoctorMatch && !isAssMatch && !matchedSecondaryAss) {
+    // Check dedicated Lab accounts array
+    let matchedLabAccount: any = null
+    if (!isDoctorMatch && !isAssMatch && !matchedSecondaryAss && Array.isArray(clinic.labAccounts)) {
+      for (const labAcc of clinic.labAccounts) {
+        if (labAcc.isActive !== false && [labAcc.email, labAcc.username].some((v: unknown) => typeof v === 'string' && v.trim().toLowerCase() === loginIdentifier)) {
+          const matched = await verifyPassword(password, labAcc.passwordHash || labAcc.password)
+          if (matched) {
+            matchedLabAccount = labAcc
+            break
+          }
+        }
+      }
+    }
+
+    if (!isDoctorMatch && !isAssMatch && !matchedSecondaryAss && !matchedLabAccount) {
       return NextResponse.json({ error: 'اسم المستخدم أو البريد الإلكتروني أو كلمة المرور غير صحيحة' }, { status: 401 })
     }
 
     attempts.delete(attempt.key)
-    const role: 'doctor' | 'assistant' = isDoctorMatch ? 'doctor' : 'assistant'
+    const role: 'doctor' | 'assistant' | 'lab' = isDoctorMatch ? 'doctor' : matchedLabAccount ? 'lab' : 'assistant'
     const userName = isDoctorMatch
       ? (clinic.doctorName || 'دكتور العيادة')
+      : matchedLabAccount
+      ? (matchedLabAccount.name || 'مسؤول المعمل والأشعة')
       : (matchedSecondaryAss?.name || 'مساعد العيادة')
 
-    const assignedBranchId = isDoctorMatch ? undefined : (matchedSecondaryAss?.branchId || clinic.assistantBranchId || undefined)
-    const assignedBranchName = isDoctorMatch ? undefined : (matchedSecondaryAss?.branchName || clinic.assistantBranchName || undefined)
+    const assignedBranchId = isDoctorMatch
+      ? undefined
+      : matchedLabAccount
+      ? (matchedLabAccount.branchId || undefined)
+      : (matchedSecondaryAss?.branchId || clinic.assistantBranchId || undefined)
+    const assignedBranchName = isDoctorMatch
+      ? undefined
+      : matchedLabAccount
+      ? (matchedLabAccount.branchName || undefined)
+      : (matchedSecondaryAss?.branchName || clinic.assistantBranchName || undefined)
 
     const isMustChangePassword = isDoctorMatch && clinic.mustChangePassword === true
+
+    const resolvedEmail = isDoctorMatch
+      ? clinic.doctorEmail
+      : matchedLabAccount
+      ? (matchedLabAccount.email || '')
+      : (matchedSecondaryAss?.email || clinic.assistantEmail || '')
+    const resolvedUsername = isDoctorMatch
+      ? (clinic.doctorUsername || undefined)
+      : matchedLabAccount
+      ? (matchedLabAccount.username || undefined)
+      : (matchedSecondaryAss?.username || clinic.assistantUsername || undefined)
 
     // Create cryptographically signed session token
     const token = await createSessionToken({
       role,
-      email: isDoctorMatch ? clinic.doctorEmail : (matchedSecondaryAss?.email || clinic.assistantEmail || ''),
-      username: isDoctorMatch ? (clinic.doctorUsername || undefined) : (matchedSecondaryAss?.username || clinic.assistantUsername || undefined),
+      email: resolvedEmail,
+      username: resolvedUsername,
       name: userName,
       clinicId,
       slug: effectiveSlug,
@@ -140,7 +176,9 @@ export async function POST(req: NextRequest) {
         role,
         branchId: assignedBranchId,
         credentialsVersion: Number(clinic.credentialsVersion || 0),
-        accountKey: isDoctorMatch ? 'doctor' : (
+        accountKey: isDoctorMatch ? 'doctor' : matchedLabAccount ? (
+          String(matchedLabAccount.id || matchedLabAccount.email || matchedLabAccount.username)
+        ) : (
           matchedSecondaryAss
             ? String(matchedSecondaryAss.id || matchedSecondaryAss.email || matchedSecondaryAss.username)
             : 'primary-assistant'
@@ -159,6 +197,8 @@ export async function POST(req: NextRequest) {
     const defaultDashboardPath =
       role === 'doctor'
         ? (clinic.isActive === false ? `/clinic/${effectiveSlug}/admin/patients` : `/clinic/${effectiveSlug}/admin/doctor`)
+        : role === 'lab'
+        ? `/clinic/${effectiveSlug}/lab`
         : `/clinic/${effectiveSlug}/admin`
     const canonicalDashboardUrl = defaultDashboardPath
 
@@ -170,7 +210,7 @@ export async function POST(req: NextRequest) {
       user: {
         role,
         name: userName,
-        email: isDoctorMatch ? clinic.doctorEmail : (matchedSecondaryAss?.email || clinic.assistantEmail || ''),
+        email: resolvedEmail,
         clinicId,
         slug: effectiveSlug,
         branchId: assignedBranchId,

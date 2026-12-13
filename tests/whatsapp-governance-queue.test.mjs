@@ -23,6 +23,9 @@ import {
   handleAppointmentRescheduled,
   handleAppointmentCancelled,
   enqueueDocumentWhatsAppJob,
+  enqueueTransactionalWhatsApp,
+  resolveEffectiveWhatsAppTemplates,
+  resolvePlatformTemplates,
   requeueWaitingJobsForClinic,
   retryWhatsAppJobById,
   handleWpSenderWebhookEvent,
@@ -753,4 +756,83 @@ test('21. Queue alert (queue_alert) message type rendering', () => {
   assert.ok(queueMsg.includes('مركز الشفاء'))
   assert.ok(queueMsg.includes('A-22'))
   assert.ok(queueMsg.includes('اقتراب دورك'))
+})
+
+test('Payment confirmation is queued once, renders actual payment data, and respects consent', async () => {
+  const clinicId = 'payment-clinic'
+  const store = createTestClinicStore(clinicId)
+  const appointment = { clinicId, paymentStatus: 'paid', patientName: 'Test Patient', phone: '01555555555', whatsappConsent: true }
+  await store.writeDoc('appointments/test-payment', appointment)
+  const params = { clinicId, clinicSlug: 'test-slug', clinicName: 'Test Clinic', eventId: 'test-payment',
+    jobType: 'payment_confirmed', appointmentId: 'test-payment', patientName: 'Test Patient',
+    patientPhone: appointment.phone, consentRecord: appointment, paymentAmount: '250', paymentMethod: 'نقدي', store }
+  const first = await enqueueTransactionalWhatsApp(params)
+  assert.equal(first.enqueued, true)
+  const second = await enqueueTransactionalWhatsApp(params)
+  assert.equal(second.enqueued, false)
+  assert.equal(second.reason, 'DUPLICATE_EVENT')
+  const rejected = await enqueueTransactionalWhatsApp({ ...params, eventId: 'opted-out', consentRecord: { ...appointment, whatsappConsent: false } })
+  assert.equal(rejected.enqueued, false)
+  const job = await store.readDoc('whatsapp_jobs/payment_confirmed_payment-clinic_test-payment')
+  assert.equal(job.paymentAmount, '250')
+  assert.match(renderClinicMessage(messageDefaults.payment_confirmed, { patientName: 'Test Patient', clinicName: 'Test Clinic', paymentAmount: '250', paymentMethod: 'نقدي' }), /250/)
+})
+
+test('New document defaults are automatic, queue alert is active', () => {
+  assert.equal(DEFAULT_PLATFORM_WHATSAPP_DEFAULTS.features.invoice.mode, 'auto')
+  assert.equal(DEFAULT_PLATFORM_WHATSAPP_DEFAULTS.features.prescription.mode, 'auto')
+  assert.equal(DEFAULT_PLATFORM_WHATSAPP_DEFAULTS.features.queue_alert.visible, true)
+})
+
+test('Approved lab result notification uses the patient consent and never duplicates', async () => {
+  const clinicId = 'lab-notice-clinic'
+  const store = createTestClinicStore(clinicId)
+  const patient = { clinicId, phone: '01555555555', whatsappConsent: true, whatsappConsentPreferences: { documents: true } }
+  await store.writeDoc('clinic_patients/patient-test', patient)
+  await store.writeDoc('clinic_lab_orders/order-test', { clinicId, patientId: 'patient-test', status: 'approved' })
+  const params = { clinicId, clinicSlug: 'test-slug', clinicName: 'Test Clinic', eventId: 'order-test',
+    jobType: 'lab_result_ready', labOrderId: 'order-test', patientName: 'Test Patient', patientPhone: patient.phone,
+    consentRecord: patient, store }
+  const result = await enqueueTransactionalWhatsApp(params)
+  assert.equal(result.enqueued, true)
+  assert.equal((await enqueueTransactionalWhatsApp(params)).reason, 'DUPLICATE_EVENT')
+  assert.equal((await enqueueTransactionalWhatsApp({ ...params, eventId: 'opted-out', consentRecord: { ...patient, whatsappConsentPreferences: { documents: false } } })).enqueued, false)
+})
+
+test('Clinic queue alert: once per booking, correct number and tracking URL, consent respected', async () => {
+  const clinicId = 'queue-alert-test'
+  const store = createTestClinicStore(clinicId)
+  const appointment = { clinicId, status: 'waiting', patientName: 'Test Patient', phone: '01555555555', whatsappConsent: true }
+  await store.writeDoc('appointments/queue-test', appointment)
+  const params = { clinicId, clinicSlug: 'test-slug', clinicName: 'Test Clinic', eventId: 'clinic_queue-test',
+    jobType: 'queue_alert', appointmentId: 'queue-test', patientName: 'Test Patient', patientPhone: appointment.phone,
+    consentRecord: appointment, queueNumber: '12', documentUrl: 'https://yalla-clinic.com/clinic/test-slug/track/queue-test', store }
+  assert.equal((await enqueueTransactionalWhatsApp(params)).enqueued, true)
+  assert.equal((await enqueueTransactionalWhatsApp(params)).reason, 'DUPLICATE_EVENT')
+  assert.equal((await enqueueTransactionalWhatsApp({...params, eventId: 'optout', consentRecord: {...appointment, whatsappConsentPreferences: {reminders: false}}})).enqueued, false)
+  const job = await store.readDoc('whatsapp_jobs/queue_alert_queue-alert-test_clinic_queue-test')
+  assert.equal(job.queueNumber, '12')
+  assert.equal(job.documentUrl, params.documentUrl)
+})
+
+
+test('Owner templates propagate to locked clinics while explicitly editable custom templates remain', () => {
+  const platform = resolvePlatformTemplates({ booking_confirmation: 'رسالة المالك الجديدة {اسم_المريض}' })
+  const locked = resolveEffectiveWhatsAppPolicy({platformDefaults: DEFAULT_PLATFORM_WHATSAPP_DEFAULTS, clinic: {whatsappAutomationEnabled: true}, waConfig: null})
+  const local = {templates: {booking_confirmation: 'نسخة العيادة القديمة'}}
+  assert.equal(resolveEffectiveWhatsAppTemplates(platform, local, locked).booking_confirmation, platform.booking_confirmation)
+  const editable = {...locked, features: {...locked.features, booking_confirmation: {...locked.features.booking_confirmation, editPermission: 'editable'}}}
+  assert.equal(resolveEffectiveWhatsAppTemplates(platform, local, editable).booking_confirmation, local.templates.booking_confirmation)
+  assert.equal(resolveEffectiveWhatsAppTemplates(platform, {templates: {booking_confirmation: messageDefaults.booking_confirmation}}, editable).booking_confirmation, platform.booking_confirmation)
+  assert.equal(resolveEffectiveWhatsAppTemplates(platform, {templates: local.templates, templateAudit: {booking_confirmation: {mode: 'default'}}}, editable).booking_confirmation, platform.booking_confirmation)
+  assert.equal(resolveEffectiveWhatsAppTemplates(platform, {templates: local.templates, templateAudit: {booking_confirmation: {mode: 'custom', updatedByRole: 'owner'}}}, locked).booking_confirmation, local.templates.booking_confirmation)
+})
+
+test('English UI uses semantic translations and never transliterates unknown text or template tokens', async () => {
+  const { translateArabicToEnglish } = await import('../src/lib/arabic-to-english.ts')
+  assert.equal(translateArabicToEnglish('إعدادات وقوالب رسائل واتساب'), 'WhatsApp Message Settings & Templates')
+  assert.equal(translateArabicToEnglish('تلقائي'), 'Automatic')
+  assert.equal(translateArabicToEnglish('متصل وجاهز (201551007018)'), 'Connected & Ready (201551007018)')
+  assert.equal(translateArabicToEnglish('{اسم_المريض}'), '{اسم_المريض}')
+  assert.equal(translateArabicToEnglish('اسم شخص غير معروف تجريبي'), 'اسم شخص غير معروف تجريبي')
 })

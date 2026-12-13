@@ -2,6 +2,7 @@
 
 import { use, useEffect, useMemo, useRef, useState } from 'react'
 import { toast } from 'sonner'
+import { useLanguage } from '@/context/LanguageContext'
 import {
   MessageSquare,
   CheckCheck,
@@ -32,6 +33,7 @@ import {
   TEMPLATE_CATALOG,
   TEMPLATE_VARIABLE_DEFS,
   TEMPLATE_ALLOWED_TOKENS_PER_KEY,
+  PRIMARY_TEMPLATE_KEYS,
   WHATSAPP_TEMPLATE_KEYS,
   renderClinicMessage,
   resolveSampleContextForKey,
@@ -44,11 +46,10 @@ import {
 import type { EffectiveWhatsAppPolicy, WhatsAppSubFeatureKey } from '@/lib/whatsapp-policy'
 import { WhatsAppDeliveryBadge } from '@/components/clinic/WhatsAppDeliveryBadge'
 import { Button } from '@/components/ui/button'
+import { serverMessage } from '@/lib/utils'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
 import { PageSkeleton } from '@/components/common/PageSkeleton'
-import { useLanguage } from '@/context/LanguageContext'
-import { serverMessage } from '@/lib/utils'
 
 type SettingsState = {
   sendBookingConfirmation: boolean
@@ -57,9 +58,13 @@ type SettingsState = {
   sendCancelledNotification: boolean
   sendPrescription: boolean
   sendInvoice: boolean
+  sendPaymentConfirmation: boolean
   sendFollowUpReminder: boolean
   sendReviewRequest: boolean
   googleReviewUrl: string
+  sendLabResult: boolean
+  sendQueueAlert: boolean
+  queueAlertAhead: number
 }
 
 const TEMPLATE_ICONS: Record<WhatsAppTemplateKey, any> = {
@@ -67,6 +72,8 @@ const TEMPLATE_ICONS: Record<WhatsAppTemplateKey, any> = {
   appointment_reminder: BellRing,
   appointment_rescheduled: CalendarClock,
   appointment_cancelled: CalendarX2,
+  payment_confirmed: Receipt,
+  lab_result_ready: FileText,
   queue_alert: BellRing,
   prescription: FileText,
   invoice: Receipt,
@@ -87,8 +94,7 @@ export default function ClinicWhatsAppSettingsPage({
   params: Promise<{ slug: string }>
 }) {
   const { slug } = use(params)
-  const { isRtl, dir } = useLanguage()
-  const numLocale = isRtl ? 'ar-EG' : 'en-US'
+  const { language, dir, isRtl, tDynamic } = useLanguage()
 
   const [loading, setLoading] = useState(true)
   const [forbidden, setForbidden] = useState(false)
@@ -97,6 +103,7 @@ export default function ClinicWhatsAppSettingsPage({
 
   const [activeKey, setActiveKey] = useState<WhatsAppTemplateKey>('booking_confirmation')
   const [templates, setTemplates] = useState<Record<WhatsAppTemplateKey, string>>(messageDefaults)
+  const [platformTemplates, setPlatformTemplates] = useState<Record<WhatsAppTemplateKey, string>>(messageDefaults)
   const [savedTemplates, setSavedTemplates] = useState<Record<WhatsAppTemplateKey, string>>(messageDefaults)
   const [templateAudit, setTemplateAudit] = useState<Partial<Record<WhatsAppTemplateKey, WhatsAppTemplateAuditEntry>>>({})
   const [settings, setSettings] = useState<SettingsState>({
@@ -104,17 +111,24 @@ export default function ClinicWhatsAppSettingsPage({
     sendAppointmentReminder: true,
     sendRescheduledNotification: true,
     sendCancelledNotification: true,
-    sendPrescription: false,
-    sendInvoice: false,
+    sendPrescription: true,
+    sendInvoice: true,
     sendFollowUpReminder: false,
     sendReviewRequest: false,
     googleReviewUrl: '',
+    sendPaymentConfirmation: true,
+    sendLabResult: true,
+    sendQueueAlert: true,
+    queueAlertAhead: 2,
   })
   const [policy, setPolicy] = useState<EffectiveWhatsAppPolicy | null>(null)
   const [mode, setMode] = useState<string>('off')
   const [sessionStatus, setSessionStatus] = useState<string>('unknown')
   const [senderNumber, setSenderNumber] = useState<string>('')
   const [qrReady, setQrReady] = useState(false)
+  const [canAutoCreateSession, setCanAutoCreateSession] = useState(false)
+  const [sessionId, setSessionId] = useState('')
+  const [linkingSession, setLinkingSession] = useState(false)
   const [qrUrl, setQrUrl] = useState('')
   const [qrConnectedMsg, setQrConnectedMsg] = useState('')
   const [deliverySummary, setDeliverySummary] = useState<Record<string, number>>({})
@@ -136,12 +150,13 @@ export default function ClinicWhatsAppSettingsPage({
         return
       }
       if (!res.ok) {
-        toast.error((isRtl ? 'تعذر تحميل إعدادات رسائل واتساب' : 'Could not load WhatsApp message settings'))
+        toast.error(tDynamic("تعذر تحميل إعدادات رسائل واتساب"))
         setLoading(false)
         return
       }
       const data = await res.json()
       setForbidden(false)
+      if (data.defaults) setPlatformTemplates({ ...messageDefaults, ...data.defaults })
       if (data.templates) {
         const merged = { ...messageDefaults, ...data.templates }
         setTemplates(merged)
@@ -152,12 +167,14 @@ export default function ClinicWhatsAppSettingsPage({
       if (data.policy) setPolicy(data.policy)
       if (data.mode) setMode(data.mode)
       if (data.sessionStatus) setSessionStatus(data.sessionStatus)
-      if (data.wpSender?.senderNumber) setSenderNumber(data.wpSender.senderNumber)
+      setSenderNumber(data.wpSender?.senderNumber || '')
+      setSessionId(data.wpSender?.sessionId || '')
+      setCanAutoCreateSession(Boolean(data.wpSender?.canAutoCreateSession))
       setQrReady(Boolean(data.qrReady))
       if (data.deliverySummary) setDeliverySummary(data.deliverySummary)
       if (Array.isArray(data.recentJobs)) setRecentJobs(data.recentJobs)
     } catch {
-      toast.error((isRtl ? 'تعذر الاتصال بالخادم لتحميل إعدادات الواتساب' : 'Could not reach the server to load WhatsApp settings'))
+      toast.error(tDynamic("تعذر الاتصال بالخادم لتحميل إعدادات الواتساب"))
     } finally {
       setLoading(false)
     }
@@ -168,9 +185,49 @@ export default function ClinicWhatsAppSettingsPage({
     void loadData()
   }, [slug])
 
+  useEffect(() => {
+    if (!qrUrl || sessionStatus === 'connected') return
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/whatsapp?qr=1&t=${Date.now()}`, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        })
+        const data = await res.json().catch(() => ({}))
+        if (data.connected) {
+          setQrUrl('')
+          setSessionStatus('connected')
+          if (data.senderNumber) setSenderNumber(data.senderNumber)
+          if (data.sessionId) setSessionId(data.sessionId)
+          setQrConnectedMsg(`تم ربط واتساب العيادة بنجاح (${data.senderNumber || 'متصل'})`)
+          toast.success(tDynamic("تم ربط جلسة واتساب العيادة بنجاح"))
+          void loadData()
+        } else if (data.qrCode && data.qrCode !== qrUrl) {
+          setQrUrl(data.qrCode)
+        }
+      } catch {}
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [qrUrl, sessionStatus, slug])
+
+  useEffect(() => {
+    const refresh = async () => {
+      if (document.visibilityState !== 'visible') return
+      try {
+        const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/whatsapp?history=1`, { cache: 'no-store', credentials: 'same-origin' })
+        if (!res.ok) return
+        const data = await res.json()
+        if (Array.isArray(data.recentJobs)) setRecentJobs(data.recentJobs)
+        if (data.deliverySummary) setDeliverySummary(data.deliverySummary)
+      } catch {}
+    }
+    const timer = setInterval(refresh, 30000)
+    return () => clearInterval(timer)
+  }, [slug])
+
   const visibleTemplateKeys = useMemo(() => {
-    if (!policy) return WHATSAPP_TEMPLATE_KEYS
-    return WHATSAPP_TEMPLATE_KEYS.filter((k) => {
+    if (!policy) return PRIMARY_TEMPLATE_KEYS
+    return PRIMARY_TEMPLATE_KEYS.filter((k) => {
       const pk = templateKeyToPolicyKey(k)
       return policy.features[pk]?.visible !== false
     })
@@ -186,7 +243,7 @@ export default function ClinicWhatsAppSettingsPage({
   const activeText = templates[currentKey] ?? messageDefaults[currentKey]
   const validation = useMemo(() => validateTemplateText(activeText), [activeText])
   const hasUnsavedChanges = useMemo(
-    () => WHATSAPP_TEMPLATE_KEYS.some((k) => templates[k] !== savedTemplates[k]),
+    () => PRIMARY_TEMPLATE_KEYS.some((k) => templates[k] !== savedTemplates[k]),
     [templates, savedTemplates],
   )
 
@@ -199,6 +256,9 @@ export default function ClinicWhatsAppSettingsPage({
 
   const getSettingChecked = (key: WhatsAppTemplateKey): boolean => {
     switch (key) {
+      case 'payment_confirmed': return settings.sendPaymentConfirmation
+      case 'queue_alert': return settings.sendQueueAlert
+      case 'lab_result_ready': return settings.sendLabResult
       case 'booking_confirmation':
         return settings.sendBookingConfirmation
       case 'appointment_reminder':
@@ -225,6 +285,9 @@ export default function ClinicWhatsAppSettingsPage({
   const setSettingChecked = (key: WhatsAppTemplateKey, checked: boolean) => {
     setSettings((prev) => {
       switch (key) {
+        case 'payment_confirmed': return { ...prev, sendPaymentConfirmation: checked }
+        case 'queue_alert': return { ...prev, sendQueueAlert: checked }
+        case 'lab_result_ready': return { ...prev, sendLabResult: checked }
         case 'booking_confirmation':
           return { ...prev, sendBookingConfirmation: checked }
         case 'appointment_reminder':
@@ -266,19 +329,19 @@ export default function ClinicWhatsAppSettingsPage({
       const separator = current && !current.endsWith(' ') && !current.endsWith('\n') ? ' ' : ''
       setTemplates((prev) => ({ ...prev, [activeKey]: `${current}${separator}${token}` }))
     }
-    toast.success(isRtl ? `تم إدراج المتغير ${token}` : `Variable ${token} inserted`)
+    toast.success(`تم إدراج المتغير ${token}`)
   }
 
   const handleRestoreCurrentDefault = () => {
-    setTemplates((prev) => ({ ...prev, [activeKey]: messageDefaults[activeKey] }))
-    toast.info(isRtl ? `تم استعادة النص الافتراضي لقالب «${activeMeta.titleAr}». اضغط حفظ للاعتماد.` : `Default text restored for “${activeMeta.titleEn || activeMeta.titleAr}”. Press Save to apply.`)
+    setTemplates((prev) => ({ ...prev, [activeKey]: platformTemplates[activeKey] }))
+    toast.info(`تم استعادة النص الافتراضي لقالب «${tDynamic(activeMeta.titleAr)}». اضغط حفظ للاعتماد.`)
   }
 
   const handleSave = async (restoreAll = false) => {
     if (!restoreAll && !validation.valid) {
       toast.error(
         validation.lengthError ||
-          (isRtl ? `توجد متغيرات غير صالحة: ${validation.unknownTokens.join('، ')}` : `Invalid variables: ${validation.unknownTokens.join(', ')}`),
+          `توجد متغيرات غير صالحة: ${validation.unknownTokens.join('، ')}`,
       )
       return
     }
@@ -302,14 +365,15 @@ export default function ClinicWhatsAppSettingsPage({
         body: JSON.stringify(
           restoreAll
             ? { restoreAllDefaults: true, ...settings }
-            : { templates, ...settings },
+            : { templates: Object.fromEntries(PRIMARY_TEMPLATE_KEYS.filter(k => templates[k] !== savedTemplates[k]).map(k => [k, templates[k]])), ...settings },
         ),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
-        toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر حفظ التغييرات' : 'Could not save changes'))
+        toast.error(data.error || 'تعذر حفظ التغييرات')
         return
       }
+      if (data.defaults) setPlatformTemplates({ ...messageDefaults, ...data.defaults })
       if (data.templates) {
         const merged = { ...messageDefaults, ...data.templates }
         setTemplates(merged)
@@ -317,9 +381,9 @@ export default function ClinicWhatsAppSettingsPage({
       }
       if (data.templateAudit) setTemplateAudit(data.templateAudit)
       if (data.settings) setSettings((prev) => ({ ...prev, ...data.settings, googleReviewUrl: String(data.settings.googleReviewUrl || '') }))
-      toast.success(restoreAll ? (isRtl ? 'تمت استعادة كافة القوالب الافتراضية وحفظها' : 'All default templates restored and saved') : (isRtl ? 'تم حفظ قوالب وإعدادات رسائل واتساب بنجاح' : 'WhatsApp templates and settings saved'))
+      toast.success(restoreAll ? tDynamic("تمت استعادة كافة القوالب الافتراضية وحفظها") : tDynamic("تم حفظ قوالب وإعدادات رسائل واتساب بنجاح"))
     } catch {
-      toast.error((isRtl ? 'تعذر الاتصال بالخادم أثناء الحفظ' : 'Could not reach the server while saving'))
+      toast.error(tDynamic("تعذر الاتصال بالخادم أثناء الحفظ"))
     } finally {
       setSaving(false)
     }
@@ -338,16 +402,16 @@ export default function ClinicWhatsAppSettingsPage({
       if (data.success) {
         toast.success(
           data.drained?.requeued > 0
-            ? (isRtl ? `الجلسة متصلة وتم استئناف ${data.drained.requeued} رسالة منتظرة` : `Session connected; ${data.drained.requeued} pending messages resumed`)
-            : (isRtl ? 'جلسة الواتساب متصلة وتعمل بشكل طبيعي' : 'The WhatsApp session is connected and working normally'),
+            ? `الجلسة متصلة وتم استئناف ${data.drained.requeued} رسالة منتظرة`
+            : tDynamic("جلسة الواتساب متصلة وتعمل بشكل طبيعي"),
         )
         void loadData()
       } else {
-        toast.warning((isRtl ? 'الجلسة غير متصلة حاليًا — تأكد من مسح رمز QR من هاتف العيادة' : 'The session is not connected. Make sure the QR code was scanned from the clinic\'s phone'))
+        toast.warning(tDynamic("الجلسة غير متصلة حاليًا — تأكد من مسح رمز QR من هاتف العيادة"))
         setSessionStatus('disconnected')
       }
     } catch {
-      toast.error((isRtl ? 'تعذر فحص حالة الاتصال' : 'Could not check the connection status'))
+      toast.error(tDynamic("تعذر فحص حالة الاتصال"))
     } finally {
       setRechecking(false)
     }
@@ -365,21 +429,118 @@ export default function ClinicWhatsAppSettingsPage({
       if (res.ok && cType.startsWith('image/')) {
         const blob = await res.blob()
         setQrUrl(URL.createObjectURL(blob))
-        toast.info((isRtl ? 'امسح رمز QR من تطبيق واتساب على هاتف العيادة' : 'Scan the QR code with WhatsApp on the clinic\'s phone'))
+        toast.info(tDynamic("امسح رمز QR من تطبيق واتساب على هاتف العيادة"))
         return
       }
       const data = await res.json().catch(() => ({}))
+      if (data.sessionId) setSessionId(data.sessionId)
+      if (data.senderNumber) setSenderNumber(data.senderNumber)
       if (data.connected) {
-        setQrConnectedMsg(serverMessage(data.message, isRtl) || (isRtl ? 'الجلسة متصلة بالفعل ولا تحتاج إلى مسح QR' : 'The session is already connected; no QR scan needed'))
+        setQrConnectedMsg(data.message || 'الجلسة متصلة بالفعل ولا تحتاج إلى مسح QR')
         setSessionStatus('connected')
-        toast.success((isRtl ? 'الجلسة متصلة بالفعل' : 'The session is already connected'))
+        setQrUrl('')
+        toast.success(tDynamic("الجلسة متصلة بالفعل"))
+      } else if (data.qrCode) {
+        setQrUrl(data.qrCode)
+        toast.info(tDynamic("امسح رمز QR من تطبيق واتساب على هاتف العيادة"))
       } else {
-        toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر عرض رمز QR حاليًا' : 'The QR code cannot be shown right now'))
+        toast.error(data.error || 'تعذر عرض رمز QR حاليًا')
       }
     } catch {
-      toast.error((isRtl ? 'تعذر جلب رمز QR' : 'Could not fetch the QR code'))
+      toast.error(tDynamic("تعذر جلب رمز QR"))
     }
   }
+
+  const handleInitSession = async () => {
+    setLinkingSession(true)
+    setQrConnectedMsg('')
+    try {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/whatsapp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ action: 'init_session' }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.success) {
+        toast.error(data.error || 'تعذر إنشاء جلسة واتساب للعيادة')
+        return
+      }
+      if (data.sessionId) setSessionId(data.sessionId)
+      if (data.senderNumber) setSenderNumber(data.senderNumber)
+      setQrReady(true)
+      if (data.connected) {
+        setSessionStatus('connected')
+        setQrUrl('')
+        setQrConnectedMsg('الجلسة متصلة وجاهزة للإرسال')
+        toast.success(tDynamic("تم ربط جلسة واتساب العيادة بنجاح"))
+      } else if (data.qrCode) {
+        setSessionStatus('disconnected')
+        setQrUrl(data.qrCode)
+        toast.info(tDynamic("امسح رمز QR من تطبيق واتساب لربط رقم العيادة"))
+      } else {
+        await handleLoadQr()
+      }
+    } catch {
+      toast.error(tDynamic("تعذر الاتصال بالخادم"))
+    } finally {
+      setLinkingSession(false)
+    }
+  }
+
+  const handleReconnectSession = async () => {
+    setLinkingSession(true)
+    try {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/whatsapp`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ action: 'reconnect_session' }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (data.connected) {
+        setSessionStatus('connected')
+        setQrUrl('')
+        setQrConnectedMsg('تمت إعادة الاتصال بالجلسة بنجاح')
+        toast.success(tDynamic("تمت إعادة الاتصال بنجاح"))
+        void loadData()
+      } else if (data.qrCode) {
+        setQrUrl(data.qrCode)
+        toast.info(tDynamic("يرجى مسح رمز QR لإعادة الربط"))
+      } else {
+        toast.error(data.error || 'تعذر إعادة الاتصال بالجلسة')
+      }
+    } catch {
+      toast.error(tDynamic("تعذر الاتصال بالخادم"))
+    } finally {
+      setLinkingSession(false)
+    }
+  }
+
+  // Auto-poll connection status while QR code is displayed
+  useEffect(() => {
+    if (!qrUrl || sessionStatus === 'connected') return
+    const timer = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/whatsapp`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          credentials: 'same-origin',
+          body: JSON.stringify({ action: 'recheck_session' }),
+        })
+        const data = await res.json().catch(() => ({}))
+        if (data?.health?.connected) {
+          setSessionStatus('connected')
+          setQrUrl('')
+          setQrConnectedMsg('تم مسح الكود والاتصال بنجاح!')
+          if (data.health.senderNumber) setSenderNumber(data.health.senderNumber)
+          toast.success(tDynamic("تم ربط واتساب العيادة بنجاح"))
+          void loadData()
+        }
+      } catch {}
+    }, 5000)
+    return () => clearInterval(timer)
+  }, [qrUrl, sessionStatus, slug])
 
   if (loading) return <PageSkeleton variant="cards" />
 
@@ -390,10 +551,8 @@ export default function ClinicWhatsAppSettingsPage({
           <div className="w-14 h-14 mx-auto rounded-2xl bg-muted flex items-center justify-center text-muted-foreground">
             <Lock className="w-7 h-7" />
           </div>
-          <h1 className="text-xl font-black text-foreground">{isRtl ? 'قسم رسائل واتساب غير متاح' : 'WhatsApp messaging is not available'}</h1>
-          <p className="text-sm text-muted-foreground leading-relaxed">
-            {isRtl ? 'تم إخفاء أو تعطيل ميزة رسائل واتساب لهذه العيادة من قِبل إدارة المنصة. كافة القوالب والبيانات السابقة تبقى محفوظة بأمان.' : 'WhatsApp messaging has been hidden or disabled for this clinic by the platform administration. All templates and previous data remain safely stored.'}
-          </p>
+          <h1 className="text-xl font-black text-foreground">{tDynamic("قسم رسائل واتساب غير متاح")}</h1>
+          <p className="text-sm text-muted-foreground leading-relaxed">{tDynamic("تم إخفاء أو تعطيل ميزة رسائل واتساب لهذه العيادة من قِبل إدارة المنصة. كافة القوالب والبيانات السابقة تبقى محفوظة بأمان.")}</p>
         </div>
       </div>
     )
@@ -413,12 +572,8 @@ export default function ClinicWhatsAppSettingsPage({
                 <MessageSquare className="w-5 h-5" />
               </div>
               <div>
-                <h1 className="text-xl md:text-2xl font-black text-foreground">
-                  {isRtl ? 'إعدادات وقوالب رسائل واتساب' : 'WhatsApp Message Settings & Templates'}
-                </h1>
-                <p className="text-xs text-muted-foreground">
-                  {isRtl ? 'صمّم رسائل عيادتك الاحترافية عبر WP Sender مع معاينة فورية مطابقة لشكل الرسالة لدى المريض.' : 'Design your clinic\'s professional messages via WP Sender with a live preview that matches what the patient sees.'}
-                </p>
+                <h1 className="text-xl md:text-2xl font-black text-foreground">{tDynamic("إعدادات وقوالب رسائل واتساب")}</h1>
+                <p className="text-xs text-muted-foreground">{tDynamic("صمّم رسائل عيادتك الاحترافية عبر WP Sender مع معاينة فورية مطابقة لشكل الرسالة لدى المريض.")}</p>
               </div>
             </div>
           </div>
@@ -427,28 +582,20 @@ export default function ClinicWhatsAppSettingsPage({
             {/* Connection Status Pill */}
             {isOwnerServiceOff ? (
               <Badge className="bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/25 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5">
-                <Lock className="w-3.5 h-3.5" />
-                {isRtl ? 'متوقف من إدارة المنصة' : 'Paused by platform admin'}
-              </Badge>
-            ) : sessionStatus === 'disconnected' ? (
-              <Badge className="bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5">
-                <WifiOff className="w-3.5 h-3.5" />
-                {isRtl ? 'الجلسة غير متصلة' : 'Session disconnected'}
-              </Badge>
+                <Lock className="w-3.5 h-3.5" />{tDynamic("متوقف من إدارة المنصة")}</Badge>
+            ) : sessionStatus === 'verification_failed' ? (
+              <Badge className="bg-rose-500/10 text-rose-700 dark:text-rose-300 border-rose-500/30 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5" />{tDynamic("تعذر التحقق من الاتصال")}</Badge>
             ) : mode === 'mock' ? (
               <Badge className="bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5">
-                <Sparkles className="w-3.5 h-3.5" />
-                {isRtl ? 'وضع تجريبي (Mock)' : 'Test Mode (Mock)'}
-              </Badge>
-            ) : mode === 'live' ? (
+                <Sparkles className="w-3.5 h-3.5" />{tDynamic("وضع تجريبي (Mock)")}</Badge>
+            ) : sessionStatus === 'connected' ? (
               <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5">
-                <Wifi className="w-3.5 h-3.5" />
-                {isRtl ? 'متصل وجاهز' : 'Connected & ready'} {senderNumber ? `(${senderNumber})` : ''}
+                <Wifi className="w-3.5 h-3.5" />{tDynamic("متصل وجاهز")}{senderNumber ? `(${senderNumber})` : ''}
               </Badge>
             ) : (
-              <Badge className="bg-muted text-muted-foreground border-border px-3 py-1.5 rounded-xl font-bold">
-                {isRtl ? 'الخدمة قيد التجهيز' : 'Service being set up'}
-              </Badge>
+              <Badge className="bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30 px-3 py-1.5 rounded-xl font-bold flex items-center gap-1.5">
+                <WifiOff className="w-3.5 h-3.5" />{tDynamic("غير متصل")}</Badge>
             )}
 
             <Button
@@ -459,9 +606,7 @@ export default function ClinicWhatsAppSettingsPage({
               disabled={rechecking || Boolean(isOwnerServiceOff)}
               className="rounded-xl text-xs font-bold h-9"
             >
-              <RefreshCw className={`w-3.5 h-3.5 me-1.5 ${rechecking ? 'animate-spin' : ''}`} />
-              {isRtl ? 'فحص الاتصال واستئناف الطابور' : 'Check Connection & Resume Queue'}
-            </Button>
+              <RefreshCw className={`w-3.5 h-3.5 ml-1.5 ${rechecking ? 'animate-spin' : ''}`} />{tDynamic("فحص الاتصال واستئناف الطابور")}</Button>
 
             <Button
               type="button"
@@ -471,40 +616,38 @@ export default function ClinicWhatsAppSettingsPage({
               disabled={saving}
               className="rounded-xl text-xs font-bold h-9 text-amber-700 dark:text-amber-300 border-amber-500/30 hover:bg-amber-500/10"
             >
-              <RotateCcw className="w-3.5 h-3.5 me-1.5" />
-              {isRtl ? 'استعادة الافتراضي للكل' : 'Restore All Defaults'}
-            </Button>
+              <RotateCcw className="w-3.5 h-3.5 ml-1.5" />{tDynamic("استعادة الافتراضي للكل")}</Button>
           </div>
         </div>
 
         {/* Live Queue Telemetry Strip */}
         <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 pt-3 border-t border-border">
           <div className="rounded-xl bg-muted/40 border border-border px-3 py-2">
-            <span className="text-[11px] text-muted-foreground block">{isRtl ? 'في الطابور' : 'Queued'}</span>
+            <span className="text-[11px] text-muted-foreground block">{tDynamic("في الطابور")}</span>
             <span className="text-base font-black font-mono text-sky-600 dark:text-sky-400">
               {deliverySummary.queued || 0}
             </span>
           </div>
           <div className="rounded-xl bg-muted/40 border border-border px-3 py-2">
-            <span className="text-[11px] text-muted-foreground block">{isRtl ? 'بانتظار الاتصال' : 'Awaiting connection'}</span>
+            <span className="text-[11px] text-muted-foreground block">{tDynamic("بانتظار الاتصال")}</span>
             <span className="text-base font-black font-mono text-amber-600 dark:text-amber-400">
               {deliverySummary.waiting_for_connection || 0}
             </span>
           </div>
           <div className="rounded-xl bg-muted/40 border border-border px-3 py-2">
-            <span className="text-[11px] text-muted-foreground block">{isRtl ? 'مُرسلة للمزود' : 'Sent to provider'}</span>
+            <span className="text-[11px] text-muted-foreground block">{tDynamic("مقبولة / مرسلة للمزود")}</span>
             <span className="text-base font-black font-mono text-emerald-600 dark:text-emerald-400">
-              {deliverySummary.sent || 0}
+              {(deliverySummary.accepted_by_provider || 0) + (deliverySummary.sent || 0)}
             </span>
           </div>
           <div className="rounded-xl bg-muted/40 border border-border px-3 py-2">
-            <span className="text-[11px] text-muted-foreground block">{isRtl ? 'تم التسليم المؤكد' : 'Delivered'}</span>
+            <span className="text-[11px] text-muted-foreground block">{tDynamic("تم التسليم المؤكد")}</span>
             <span className="text-base font-black font-mono text-emerald-700 dark:text-emerald-300">
               {deliverySummary.delivered || 0}
             </span>
           </div>
           <div className="rounded-xl bg-muted/40 border border-border px-3 py-2 col-span-2 sm:col-span-1">
-            <span className="text-[11px] text-muted-foreground block">{isRtl ? 'تعذّر / يحتاج مراجعة' : 'Failed / needs review'}</span>
+            <span className="text-[11px] text-muted-foreground block">{tDynamic("تعذّر / يحتاج مراجعة")}</span>
             <span className="text-base font-black font-mono text-rose-600 dark:text-rose-400">
               {deliverySummary.failed || 0}
             </span>
@@ -514,7 +657,7 @@ export default function ClinicWhatsAppSettingsPage({
         {isOwnerServiceOff && (
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-xs font-bold text-amber-800 dark:text-amber-200 flex items-center gap-2">
             <AlertTriangle className="w-4 h-4 shrink-0" />
-            <span>{isRtl ? 'تم إيقاف خدمة الإرسال التلقائي مؤقتًا من مالك المنصة. يمكنك مراجعة نصوص القوالب، ولن تُرسل رسائل حتى إعادة التفعيل.' : 'Automatic sending has been paused by the platform owner. You can review template texts, but no messages will be sent until it is re-enabled.'}</span>
+            <span>{tDynamic("تم إيقاف خدمة الإرسال التلقائي مؤقتًا من مالك المنصة. يمكنك مراجعة نصوص القوالب، ولن تُرسل رسائل حتى إعادة التفعيل.")}</span>
           </div>
         )}
       </div>
@@ -532,7 +675,7 @@ export default function ClinicWhatsAppSettingsPage({
               key={key}
               type="button"
               onClick={() => setActiveKey(key)}
-              className={`text-start p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+              className={`text-right p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-2 ${
                 isSelected
                   ? 'border-primary bg-primary/8 shadow-xs ring-2 ring-primary/20'
                   : 'border-border bg-card hover:bg-muted/40'
@@ -553,12 +696,12 @@ export default function ClinicWhatsAppSettingsPage({
                       : 'bg-muted text-muted-foreground'
                   }`}
                 >
-                  {subPol?.autoSend ? (isRtl ? 'تلقائي' : 'Auto') : subPol?.allowManualSend ? (isRtl ? 'يدوي' : 'Manual') : isActive ? (isRtl ? 'مفعل' : 'Enabled') : (isRtl ? 'متوقف' : 'Paused')}
+                  {subPol?.autoSend ? tDynamic("تلقائي") : subPol?.allowManualSend ? tDynamic("يدوي") : isActive ? tDynamic("مفعل") : tDynamic("متوقف")}
                 </span>
               </div>
               <div>
-                <p className="text-xs font-black text-foreground leading-snug">{isRtl ? item.titleAr : item.titleEn || item.titleAr}</p>
-                <p className="text-[10px] text-muted-foreground mt-0.5">{isRtl ? item.categoryAr : item.categoryEn || item.categoryAr}</p>
+                <p className="text-xs font-black text-foreground leading-snug">{item.titleAr}</p>
+                <p className="text-[10px] text-muted-foreground mt-0.5">{item.categoryAr}</p>
               </div>
             </button>
           )
@@ -572,18 +715,14 @@ export default function ClinicWhatsAppSettingsPage({
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-border">
             <div className="space-y-1">
               <div className="flex items-center gap-2">
-                <h2 className="text-lg font-black text-foreground">{isRtl ? activeMeta.titleAr : activeMeta.titleEn || activeMeta.titleAr}</h2>
+                <h2 className="text-lg font-black text-foreground">{tDynamic(activeMeta.titleAr)}</h2>
                 {auditInfo?.mode === 'custom' ? (
-                  <Badge variant="outline" className="text-[10px] font-bold border-primary/30 text-primary">
-                    {isRtl ? 'مخصص' : 'Custom'}
-                  </Badge>
+                  <Badge variant="outline" className="text-[10px] font-bold border-primary/30 text-primary">{tDynamic("مخصص")}</Badge>
                 ) : (
-                  <Badge variant="outline" className="text-[10px] font-bold">
-                    {isRtl ? 'افتراضي' : 'Default'}
-                  </Badge>
+                  <Badge variant="outline" className="text-[10px] font-bold">{tDynamic("افتراضي")}</Badge>
                 )}
               </div>
-              <p className="text-xs text-muted-foreground">{isRtl ? activeMeta.subtitleAr : activeMeta.subtitleEn || activeMeta.subtitleAr}</p>
+              <p className="text-xs text-muted-foreground">{tDynamic(activeMeta.subtitleAr)}</p>
             </div>
 
             {/* Active Toggle (respecting Owner Lock) */}
@@ -591,12 +730,12 @@ export default function ClinicWhatsAppSettingsPage({
               {activeSubPolicy?.lockedByOwner ? (
                 <div className="flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground">
                   <Lock className="w-3.5 h-3.5" />
-                  <span>{isRtl ? 'مضبوط من الإدارة' : 'Set by admin'} ({activeSubPolicy.autoSend ? (isRtl ? 'تلقائي' : 'Auto') : activeSubPolicy.allowManualSend ? (isRtl ? 'يدوي' : 'Manual') : (isRtl ? 'معطل' : 'Disabled')})</span>
+                  <span>مضبوط من الإدارة ({activeSubPolicy.autoSend ? tDynamic("تلقائي") : activeSubPolicy.allowManualSend ? tDynamic("يدوي") : tDynamic("معطل")})</span>
                 </div>
               ) : (
                 <>
                   <span className="text-xs font-bold text-foreground">
-                    {activeKey === 'prescription' || activeKey === 'invoice' ? (isRtl ? 'الإرسال التلقائي' : 'Automatic sending') : (isRtl ? 'تفعيل الرسالة' : 'Enable message')}
+                    {activeKey === 'prescription' || activeKey === 'invoice' ? tDynamic("الإرسال التلقائي") : tDynamic("تفعيل الرسالة")}
                   </span>
                   <Switch
                     checked={getSettingChecked(activeKey)}
@@ -607,6 +746,7 @@ export default function ClinicWhatsAppSettingsPage({
             </div>
           </div>
 
+          {activeKey === 'queue_alert' && <label className="flex items-center gap-3 text-sm font-bold">{tDynamic("عدد المرضى المتبقين قبل التنبيه")}<input type="number" min={1} max={10} value={settings.queueAlertAhead ?? 2} onChange={e => setSettings(prev => ({...prev, queueAlertAhead: Math.max(1, Math.min(10, Number(e.target.value) || 2))}))} className="border rounded-lg p-2 w-20 bg-background" /></label>}
           {currentKey === 'post_visit_review' && (
             <div className="rounded-xl border border-border bg-muted/30 p-3.5 space-y-2">
               <label htmlFor="google-review-url" className="flex items-center gap-1.5 text-xs font-black text-foreground">
@@ -646,22 +786,22 @@ export default function ClinicWhatsAppSettingsPage({
           {activeMeta.privacyNoteAr && (
             <div className="rounded-xl bg-emerald-500/8 border border-emerald-500/20 px-3.5 py-2.5 flex items-center gap-2 text-xs font-medium text-emerald-800 dark:text-emerald-200">
               <ShieldCheck className="w-4 h-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
-              <span>{isRtl ? activeMeta.privacyNoteAr : activeMeta.privacyNoteEn || activeMeta.privacyNoteAr}</span>
+              <span>{tDynamic(activeMeta.privacyNoteAr)}</span>
             </div>
           )}
 
           {activeSubPolicy?.editPermission === 'read_only' && (
             <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-3.5 py-2.5 flex items-center gap-2 text-xs font-bold text-amber-800 dark:text-amber-200">
               <Lock className="w-4 h-4 shrink-0 text-amber-600 dark:text-amber-400" />
-              <span>{isRtl ? 'محدد بواسطة إدارة المنصة: هذا القالب للقراءة فقط ومضبوط مركزيًا لحماية الهوية، ولا يمكن تعديله من العيادة.' : 'Set by platform administration: this template is read-only and centrally managed to protect branding. It cannot be edited by the clinic.'}</span>
+              <span>{tDynamic("محدد بواسطة إدارة المنصة: هذا القالب للقراءة فقط ومضبوط مركزيًا لحماية الهوية، ولا يمكن تعديله من العيادة.")}</span>
             </div>
           )}
 
           {/* 1-Click Variable Insertion Bar */}
           <div className="space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black text-foreground">{isRtl ? 'إدراج متغير ديناميكي بضغطة واحدة' : 'Insert a dynamic variable with one click'}</span>
-              <span className="text-[11px] text-muted-foreground">{isRtl ? 'يُضاف مكان المؤشر' : 'Inserted at the cursor'}</span>
+              <span className="text-xs font-black text-foreground">{tDynamic("إدراج متغير ديناميكي بضغطة واحدة")}</span>
+              <span className="text-[11px] text-muted-foreground">{tDynamic("يُضاف مكان المؤشر")}</span>
             </div>
             <div className="flex flex-wrap gap-2">
               {TEMPLATE_VARIABLE_DEFS.filter((v) => {
@@ -680,7 +820,7 @@ export default function ClinicWhatsAppSettingsPage({
                   <button
                     key={v.token}
                     type="button"
-                    title={isRtl ? v.descriptionAr : v.descriptionEn || v.descriptionAr}
+                    title={tDynamic(v.descriptionAr)}
                     disabled={isReadOnly}
                     onClick={() => handleInsertToken(v.token)}
                     className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-bold border transition-all ${
@@ -692,9 +832,9 @@ export default function ClinicWhatsAppSettingsPage({
                     }`}
                   >
                     <Plus className="w-3 h-3" />
-                    <span>{isRtl ? v.labelAr : v.labelEn || v.labelAr}</span>
+                    <span>{tDynamic(v.labelAr)}</span>
                     <code className="text-[10px] font-mono opacity-80" dir="ltr">
-                      {v.token}
+                      {language === 'en' ? '' : v.token}
                     </code>
                   </button>
                 )
@@ -705,8 +845,7 @@ export default function ClinicWhatsAppSettingsPage({
           {/* Wide Editor Textarea */}
           <div className="space-y-2">
             <div className="flex items-center justify-between text-xs">
-              <span className="font-bold text-foreground">
-                {isRtl ? 'نص الرسالة' : 'Message text'} {activeSubPolicy?.editPermission === 'read_only' ? (isRtl ? '(🔒 للعرض فقط)' : '(🔒 View only)') : (isRtl ? '(يدعم *التنسيق العريض* والرموز التعبيرية والأسطر)' : '(Supports *bold*, emoji and line breaks)')}
+              <span className="font-bold text-foreground">{tDynamic("نص الرسالة")}{activeSubPolicy?.editPermission === 'read_only' ? tDynamic("(🔒 للعرض فقط)") : tDynamic("(يدعم *التنسيق العريض* والرموز التعبيرية والأسطر)")}
               </span>
               <span
                 className={`font-mono font-bold ${
@@ -728,12 +867,12 @@ export default function ClinicWhatsAppSettingsPage({
                   ? 'bg-muted/30 border-border text-muted-foreground cursor-not-allowed'
                   : 'border-input bg-background focus:ring-2 focus:ring-primary/40'
               }`}
-              placeholder={(isRtl ? 'اكتب نص رسالة الواتساب هنا...' : 'Write the WhatsApp message text here...')}
+              placeholder={tDynamic("اكتب نص رسالة الواتساب هنا...")}
             />
             {!validation.valid && (
               <div className="rounded-xl bg-rose-500/10 border border-rose-500/25 px-3 py-2 text-xs font-bold text-rose-700 dark:text-rose-300">
                 {validation.lengthError ||
-                  (isRtl ? `متغير غير مدعوم: ${validation.unknownTokens.join('، ')} — استخدم المتغيرات الجاهزة بالأعلى فقط.` : `Unsupported variable: ${validation.unknownTokens.join(', ')}. Use only the variables above.`)}
+                  `متغير غير مدعوم: ${validation.unknownTokens.join('، ')} — استخدم المتغيرات الجاهزة بالأعلى فقط.`}
               </div>
             )}
           </div>
@@ -743,12 +882,11 @@ export default function ClinicWhatsAppSettingsPage({
             <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
               <Clock className="w-3.5 h-3.5 shrink-0" />
               {auditInfo?.updatedAt ? (
-                <span>
-                  {isRtl ? 'آخر تعديل:' : 'Last edited:'} {new Date(auditInfo.updatedAt).toLocaleString(numLocale)}
-                  {auditInfo.updatedBy ? (isRtl ? ` • بواسطة ${auditInfo.updatedBy}` : ` • by ${auditInfo.updatedBy}`) : ''}
+                <span>{tDynamic("آخر تعديل:")}{new Date(auditInfo.updatedAt).toLocaleString(language === 'en' ? 'en-GB' : 'ar-EG')}
+                  {auditInfo.updatedBy ? ` • بواسطة ${auditInfo.updatedBy}` : ''}
                 </span>
               ) : (
-                <span>{isRtl ? 'قالب افتراضي قياسي' : 'Standard default template'}</span>
+                <span>{tDynamic("قالب افتراضي قياسي")}</span>
               )}
             </div>
 
@@ -763,9 +901,7 @@ export default function ClinicWhatsAppSettingsPage({
                 }}
                 className="rounded-xl text-xs font-bold h-9"
               >
-                <Eye className="w-3.5 h-3.5 me-1.5" />
-                {isRtl ? 'معاينة ببيانات تجريبية' : 'Preview with sample data'}
-              </Button>
+                <Eye className="w-3.5 h-3.5 ml-1.5" />{tDynamic("معاينة ببيانات تجريبية")}</Button>
               {activeSubPolicy?.editPermission !== 'read_only' && (
                 <>
                   <Button
@@ -775,9 +911,7 @@ export default function ClinicWhatsAppSettingsPage({
                     onClick={handleRestoreCurrentDefault}
                     className="rounded-xl text-xs font-bold h-9"
                   >
-                    <RotateCcw className="w-3.5 h-3.5 me-1.5" />
-                    {isRtl ? 'استعادة الافتراضي' : 'Restore Default'}
-                  </Button>
+                    <RotateCcw className="w-3.5 h-3.5 ml-1.5" />{tDynamic("استعادة الافتراضي")}</Button>
                   <Button
                     type="button"
                     size="sm"
@@ -785,8 +919,8 @@ export default function ClinicWhatsAppSettingsPage({
                     disabled={saving || !validation.valid}
                     className="rounded-xl text-xs font-black h-9 px-5 yalla-gradient-btn text-white shadow-sm"
                   >
-                    <Save className="w-3.5 h-3.5 me-1.5" />
-                    {saving ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : hasUnsavedChanges ? (isRtl ? 'حفظ التعديلات' : 'Save Changes') : (isRtl ? 'حفظ القالب' : 'Save Template')}
+                    <Save className="w-3.5 h-3.5 ml-1.5" />
+                    {saving ? tDynamic("جاري الحفظ...") : hasUnsavedChanges ? tDynamic("حفظ التعديلات") : tDynamic("حفظ القالب")}
                   </Button>
                 </>
               )}
@@ -800,7 +934,7 @@ export default function ClinicWhatsAppSettingsPage({
             <div className="px-4 py-3 border-b border-border flex items-center justify-between bg-muted/30">
               <div className="flex items-center gap-2">
                 <Eye className="w-4 h-4 text-primary" />
-                <h3 className="text-xs font-black text-foreground">{isRtl ? 'معاينة حية كما تظهر للمريض' : 'Live preview as the patient sees it'}</h3>
+                <h3 className="text-xs font-black text-foreground">{tDynamic("معاينة حية كما تظهر للمريض")}</h3>
               </div>
               <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20 text-[10px]">
                 WhatsApp Chat
@@ -813,17 +947,17 @@ export default function ClinicWhatsAppSettingsPage({
               <div className="rounded-xl bg-[#075E54] dark:bg-[#202C33] text-white px-3.5 py-2.5 flex items-center justify-between shadow-xs mb-4">
                 <div className="flex items-center gap-2.5">
                   <div className="w-8 h-8 rounded-full bg-emerald-400/25 flex items-center justify-center text-xs font-black">
-                    {sampleContext.clinicName?.slice(0, 1) || 'ع'}
+                    {tDynamic(sampleContext.clinicName)?.slice(0, 1) || (language === "en" ? "C" : tDynamic("ع"))}
                   </div>
                   <div>
                     <p className="text-xs font-bold leading-tight">{sampleContext.clinicName || 'العيادة'}</p>
                     <p className="text-[10px] text-emerald-200 font-mono" dir="ltr">
-                      {senderNumber || '+20 100 000 0000'}
+                      {senderNumber || 'غير مرتبط برقم بعد'}
                     </p>
                   </div>
                 </div>
                 <span className="text-[10px] bg-white/15 px-2 py-0.5 rounded-md font-bold">
-                  {isRtl ? activeMeta.titleAr : activeMeta.titleEn || activeMeta.titleAr}
+                  {tDynamic(activeMeta.titleAr)}
                 </span>
               </div>
 
@@ -834,7 +968,7 @@ export default function ClinicWhatsAppSettingsPage({
                     previewSampleFlash ? 'ring-2 ring-primary scale-[1.01]' : ''
                   }`}
                 >
-                  <div className="space-y-1 break-words">
+                  <div className="space-y-1 break-words" data-no-translate dir="auto">
                     {previewLines.map((line, i) =>
                       line.trim() === '' ? (
                         <div key={i} className="h-2" />
@@ -858,43 +992,66 @@ export default function ClinicWhatsAppSettingsPage({
                     )}
                   </div>
                   <div className="flex items-center justify-end gap-1 mt-1.5 text-[10px] text-[#667781] dark:text-[#8696A0]">
-                    <span>{isRtl ? '07:32 م' : '7:32 PM'}</span>
+                    <span>{tDynamic("07:32 م")}</span>
                     <CheckCheck className="w-3.5 h-3.5 text-[#53BDEB]" />
                   </div>
                 </div>
               </div>
 
-              <div className="mt-4 pt-2 text-[10px] text-[#667781] dark:text-[#8696A0] text-center">
-                {isRtl
-                  ? <>بيانات المعاينة: {sampleContext.patientName} • {sampleContext.branchName}</>
-                  : <>Sample data: Ahmed Mahmoud • Nasr City branch. Patients receive this message in Arabic, exactly as shown.</>}
+              <div className="mt-4 pt-2 text-[10px] text-[#667781] dark:text-[#8696A0] text-center">{tDynamic("بيانات المعاينة:")}{sampleContext.patientName} • {sampleContext.branchName}
               </div>
             </div>
           </div>
 
           {/* QR Session Link Card */}
           <div className="yalla-card p-4 border border-border space-y-3">
-            <div className="flex items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <QrCode className="w-4 h-4 text-primary" />
-                <h3 className="text-xs font-black text-foreground">{isRtl ? 'ربط جلسة واتساب الخاصة بالعيادة' : 'Connect the clinic\'s WhatsApp session'}</h3>
+                <div>
+                  <h3 className="text-xs font-black text-foreground">{tDynamic("ربط جلسة واتساب الخاصة بالعيادة")}</h3>
+                  {sessionId && (
+                    <span className="text-[10px] font-mono text-muted-foreground block">
+                      Session: {sessionId} {senderNumber ? `• ${senderNumber}` : ''}
+                    </span>
+                  )}
+                </div>
               </div>
-              {qrReady && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={handleLoadQr}
-                  className="rounded-xl text-xs font-bold h-8"
-                >
-                  {isRtl ? 'عرض رمز QR' : 'Show QR Code'}
-                </Button>
-              )}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {!sessionId && (canAutoCreateSession || policy?.serviceEnabled) && !isOwnerServiceOff && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={linkingSession}
+                    onClick={handleInitSession}
+                    className="rounded-xl bg-[#0D9488] hover:bg-[#0D9488]/90 text-white text-xs font-bold h-8 cursor-pointer"
+                  >
+                    {linkingSession ? tDynamic("جاري الإنشاء...") : tDynamic("إنشاء وربط جلسة واتساب")}
+                  </Button>
+                )}
+                {sessionId && sessionStatus !== 'connected' && (
+                  <>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={handleLoadQr}
+                      className="rounded-xl text-xs font-bold h-8 cursor-pointer"
+                    >{tDynamic("عرض / تحديث QR")}</Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={linkingSession}
+                      onClick={handleReconnectSession}
+                      className="rounded-xl text-xs font-bold h-8 cursor-pointer"
+                    >{tDynamic("إعادة الاتصال")}</Button>
+                  </>
+                )}
+              </div>
             </div>
-            {!qrReady && (
-              <p className="text-xs text-muted-foreground">
-                {isRtl ? 'لم يتم تفعيل جلسة WP Sender مستقلة لهذه العيادة بعد. تواصل مع مدير المنصة لربط رقم العيادة.' : 'A dedicated WP Sender session has not been activated for this clinic yet. Contact the platform admin to link the clinic\'s number.'}
-              </p>
+            {!qrReady && !sessionId && (
+              <p className="text-xs text-muted-foreground">{tDynamic("اضغط على «إنشاء وربط جلسة واتساب» لإنشاء جلسة مستقلة لعيادتك ومسح كود QR.")}</p>
             )}
             {qrConnectedMsg && (
               <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/25 px-3 py-2 text-xs font-bold text-emerald-700 dark:text-emerald-300">
@@ -905,7 +1062,7 @@ export default function ClinicWhatsAppSettingsPage({
               <div className="flex flex-col items-center gap-2 p-3 rounded-xl bg-white border border-border">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={qrUrl} alt="WhatsApp Session QR" className="w-48 h-48 object-contain" />
-                <span className="text-[11px] font-bold text-slate-600">{isRtl ? 'افتح واتساب ← الأجهزة المرتبطة ← ربط جهاز' : 'Open WhatsApp → Linked devices → Link a device'}</span>
+                <span className="text-[11px] font-bold text-slate-600">{tDynamic("افتح واتساب ← الأجهزة المرتبطة ← ربط جهاز")}</span>
               </div>
             )}
           </div>
@@ -916,35 +1073,38 @@ export default function ClinicWhatsAppSettingsPage({
       {recentJobs.length > 0 && (
         <div className="yalla-card p-5 border border-border space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-black text-foreground">{isRtl ? 'أحدث حالات الإرسال لهذه العيادة' : 'Latest delivery statuses for this clinic'}</h3>
-            <span className="text-[11px] text-muted-foreground">{isRtl ? 'الحالات الفعلية من طابور الخادم' : 'Live statuses from the server queue'}</span>
+            <h3 className="text-sm font-black text-foreground">{tDynamic("أحدث حالات الإرسال لهذه العيادة")}</h3>
+            <span className="text-[11px] text-muted-foreground">{tDynamic("الحالات الفعلية من طابور الخادم")}</span>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-border text-muted-foreground text-start">
-                  <th className="py-2 px-2 font-bold">{isRtl ? 'المريض' : 'Patient'}</th>
-                  <th className="py-2 px-2 font-bold">{isRtl ? 'النوع' : 'Type'}</th>
-                  <th className="py-2 px-2 font-bold">{isRtl ? 'الحالة' : 'Status'}</th>
-                  <th className="py-2 px-2 font-bold">{isRtl ? 'ملاحظة' : 'Note'}</th>
+                <tr className="border-b border-border text-muted-foreground text-right">
+                  <th className="py-2 px-2 font-bold">{tDynamic("المريض")}</th>
+                  <th className="py-2 px-2 font-bold">{tDynamic("النوع")}</th>
+                  <th className="py-2 px-2 font-bold">{tDynamic("الحالة")}</th>
+                  <th className="py-2 px-2 font-bold">{tDynamic("ملاحظة")}</th>
                 </tr>
               </thead>
               <tbody>
                 {recentJobs.map((j) => (
                   <tr key={j.id} className="border-b border-border/60 last:border-0">
-                    <td className="py-2.5 px-2 font-bold text-foreground">{j.patientName || (isRtl ? 'مريض' : 'Patient')}</td>
+                    <td className="py-2.5 px-2 font-bold text-foreground">{j.patientName || 'مريض'}</td>
                     <td className="py-2.5 px-2 text-muted-foreground">
                       {j.jobType === 'booking_confirmation'
-                        ? (isRtl ? 'تأكيد الحجز' : 'Booking confirmation')
+                        ? tDynamic("تأكيد الحجز")
                         : j.jobType === 'appointment_reminder'
-                        ? (isRtl ? 'تذكير موعد' : 'Appointment reminder')
+                        ? tDynamic("تذكير موعد")
                         : j.jobType === 'appointment_rescheduled'
-                        ? (isRtl ? 'تعديل موعد' : 'Appointment change')
+                        ? tDynamic("تعديل موعد")
                         : j.jobType === 'appointment_cancelled'
-                        ? (isRtl ? 'إلغاء موعد' : 'Appointment cancellation')
+                        ? tDynamic("إلغاء موعد")
                         : j.jobType === 'prescription_ready'
-                        ? (isRtl ? 'روشتة' : 'Prescription')
-                        : (isRtl ? 'فاتورة' : 'Invoice')}
+                        ? tDynamic("روشتة")
+                        : j.jobType === 'payment_confirmed' ? tDynamic("تأكيد الدفع")
+                        : j.jobType === 'queue_alert' ? tDynamic("اقتراب الدور")
+                        : j.jobType === 'lab_result_ready' ? tDynamic("جاهزية النتائج")
+                        : tDynamic("فاتورة")}
                     </td>
                     <td className="py-2.5 px-2">
                       <WhatsAppDeliveryBadge

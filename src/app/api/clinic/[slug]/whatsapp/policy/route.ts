@@ -5,7 +5,7 @@ import {
   getPlatformWhatsAppDefaults,
 } from '@/lib/server/whatsapp-scheduler'
 import { getClinicDocumentWhatsAppStatus } from '@/lib/server/send-clinic-document'
-import { getPublicWpSenderSummary } from '@/lib/server/wp-sender'
+import { getPublicWpSenderSummary, checkWpSenderSessionHealth } from '@/lib/server/wp-sender'
 import { resolveEffectiveWhatsAppPolicy } from '@/lib/whatsapp-policy'
 
 export const dynamic = 'force-dynamic'
@@ -50,11 +50,37 @@ export async function GET(
     documentStatus = await getClinicDocumentWhatsAppStatus(staff.clinicId, docId, docType)
   }
 
+  const persistedCfg = waConfig
+    ? { clinicId: staff.clinicId, sessionId: waConfig.sessionId || null, senderNumber: waConfig.senderNumber || null }
+    : { clinicId: staff.clinicId, sessionId: null, senderNumber: null }
+
+  let resolvedSessionStatus = 'disconnected'
+  let resolvedSenderNumber: string | null = null
+  if (waConfig?.mode === 'mock') {
+    resolvedSessionStatus = 'mock'
+    resolvedSenderNumber = waConfig.senderNumber || null
+  } else if (persistedCfg.sessionId) {
+    const health = await checkWpSenderSessionHealth(staff.clinicId, { persistedConfig: persistedCfg })
+    resolvedSessionStatus =
+      health.state === 'unknown' ? 'verification_failed' : health.connected ? 'connected' : 'disconnected'
+    resolvedSenderNumber = health.connected ? health.senderNumber || null : null
+  }
+
+  const publicSummary = getPublicWpSenderSummary(staff.clinicId, {
+    clinicId: staff.clinicId,
+    sessionId: persistedCfg.sessionId,
+    senderNumber: resolvedSenderNumber,
+  })
+
   return NextResponse.json(
     {
       policy,
-      wpSender: getPublicWpSenderSummary(staff.clinicId),
-      sessionStatus: waConfig?.sessionStatus || 'unknown',
+      wpSender: {
+        ...publicSummary,
+        senderNumber: resolvedSenderNumber,
+      },
+      sessionStatus: resolvedSessionStatus,
+      sessionConnected: resolvedSessionStatus === 'connected',
       documentStatus,
     },
     { headers: noStore },

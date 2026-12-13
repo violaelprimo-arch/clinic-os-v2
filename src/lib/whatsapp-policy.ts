@@ -5,6 +5,8 @@ export type WhatsAppSubFeatureKey =
   | 'appointment_reminder'
   | 'appointment_rescheduled'
   | 'appointment_cancelled'
+  | 'payment_confirmed'
+  | 'lab_result_ready'
   | 'queue_alert'
   | 'prescription_ready'
   | 'invoice_ready'
@@ -22,6 +24,8 @@ export const PRIMARY_WHATSAPP_SUB_FEATURES = [
   'appointment_reminder',
   'appointment_rescheduled',
   'appointment_cancelled',
+  'payment_confirmed',
+  'lab_result_ready',
   'queue_alert',
   'prescription_ready',
   'invoice_ready',
@@ -34,6 +38,8 @@ export const ALL_WHATSAPP_SUB_FEATURES: WhatsAppSubFeatureKey[] = [
   'appointment_reminder',
   'appointment_rescheduled',
   'appointment_cancelled',
+  'payment_confirmed',
+  'lab_result_ready',
   'queue_alert',
   'prescription_ready',
   'invoice_ready',
@@ -104,13 +110,15 @@ export const DEFAULT_PLATFORM_WHATSAPP_DEFAULTS: PlatformWhatsAppDefaults = {
     appointment_reminder: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
     appointment_rescheduled: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
     appointment_cancelled: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
+    payment_confirmed: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
+    lab_result_ready: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
     queue_alert: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
-    prescription_ready: { visible: true, enabled: true, mode: 'manual', editPermission: 'read_only' },
-    invoice_ready: { visible: true, enabled: true, mode: 'manual', editPermission: 'read_only' },
+    prescription_ready: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
+    invoice_ready: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
     // Backwards-compatible aliases
     reschedule_cancel: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
-    prescription: { visible: true, enabled: true, mode: 'manual', editPermission: 'read_only' },
-    invoice: { visible: true, enabled: true, mode: 'manual', editPermission: 'read_only' },
+    prescription: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
+    invoice: { visible: true, enabled: true, mode: 'auto', editPermission: 'read_only' },
     // Post-visit (opt-in per clinic via settings.sendFollowUpReminder / sendReviewRequest)
     follow_up_reminder: { visible: true, enabled: true, mode: 'auto', editPermission: 'editable' },
     post_visit_review: { visible: true, enabled: true, mode: 'auto', editPermission: 'editable' },
@@ -153,6 +161,10 @@ export interface ClinicWhatsAppSettingsLike {
   sendFollowUpReminder?: boolean
   sendReviewRequest?: boolean
   googleReviewUrl?: string
+  sendPaymentConfirmation?: boolean
+  sendLabResult?: boolean
+  sendQueueAlert?: boolean
+  queueAlertAhead?: number
   reminders?: any[]
 }
 
@@ -387,7 +399,13 @@ export function resolveEffectiveWhatsAppPolicy(params: {
       effectiveMode = 'disabled'
     }
     if (effectiveMode !== 'disabled' && settings) {
-      if (key === 'booking_confirmation' && settings.sendBookingConfirmation === false) {
+      if (key === 'payment_confirmed' && settings.sendPaymentConfirmation === false) {
+        effectiveMode = 'disabled'
+      } else if (key === 'queue_alert' && settings.sendQueueAlert === false) {
+        effectiveMode = 'disabled'
+      } else if (key === 'lab_result_ready' && settings.sendLabResult === false) {
+        effectiveMode = 'disabled'
+      } else if (key === 'booking_confirmation' && settings.sendBookingConfirmation === false) {
         effectiveMode = 'disabled'
       } else if (key === 'appointment_reminder' && settings.sendAppointmentReminder === false) {
         effectiveMode = 'disabled'
@@ -481,6 +499,8 @@ export const WHATSAPP_SUB_FEATURE_LABELS: Record<WhatsAppSubFeatureKey, { titleA
     titleEn: 'Booking Cancelled',
     descEn: 'Notify the patient when a booking is cancelled and cancel any related reminders.',
   },
+  payment_confirmed: { titleAr: 'تأكيد الدفع', descAr: 'إشعار بعد تأكيد استلام الدفع.', titleEn: 'Payment Confirmed', descEn: 'Notify the patient after the payment is confirmed.' },
+  lab_result_ready: { titleAr: 'جاهزية نتائج المعمل والأشعة', descAr: 'إشعار بعد اعتماد النتيجة.', titleEn: 'Lab & Imaging Results Ready', descEn: 'Notify the patient once the result is approved.' },
   queue_alert: {
     titleAr: 'اقتراب الدور في الطابور',
     descAr: 'تنبيه المريض باقتراب دوره للدخول إلى غرفة الكشف.',

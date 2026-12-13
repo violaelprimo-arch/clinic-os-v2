@@ -445,16 +445,20 @@ export type LabOrderStatus =
   | 'ready_for_review'
   | 'approved'
   | 'delivered'
+  | 'skipped'
+  | 'no_show'
   | 'cancelled'
 
 export const LAB_STATUS_LABELS: Record<LabOrderStatus, string> = {
   requested: 'مطلوب',
   awaiting_sample: 'بانتظار العينة',
-  sample_collected: 'تم جمع العينة',
-  in_analysis: 'قيد التحليل',
+  sample_collected: 'داخل المعمل (سحب العينة)',
+  in_analysis: 'قيد التحليل بالمعمل',
   ready_for_review: 'النتيجة جاهزة للمراجعة',
   approved: 'تم اعتماد النتيجة',
   delivered: 'تم تسليم النتيجة',
+  skipped: 'تم التخطي',
+  no_show: 'لم يحضر',
   cancelled: 'ملغى',
 }
 
@@ -466,6 +470,8 @@ export const LAB_STATUS_LABELS_EN: Record<LabOrderStatus, string> = {
   ready_for_review: 'Ready for Review',
   approved: 'Result Approved',
   delivered: 'Result Delivered',
+  skipped: 'Skipped',
+  no_show: 'No-show',
   cancelled: 'Cancelled',
 }
 
@@ -481,6 +487,8 @@ export interface LabTestDefinition {
   clinicId: string
   name: string
   code: string
+  category?: 'lab' | 'radiology'
+  modality?: string
   sampleType: string
   price: number
   expectedDuration: string
@@ -538,10 +546,20 @@ export interface LabOrder {
     recordedBy?: string
   }>
   status: LabOrderStatus
+  orderType?: 'lab' | 'radiology' | 'mixed'
+  radiologyModality?: string
+  clinicalIndication?: string
   requestedBy: string
   requestedAt: string
   orderDate: string // YYYY-MM-DD
   labQueueNumber?: number
+  calledAt?: string
+  sampleCompletedAt?: string
+  skippedAt?: string
+  noShowAt?: string
+  requeuedAt?: string
+  isUrgent?: boolean
+  priorityNext?: boolean
   suppliesConsumed?: boolean
   suppliesConsumptionCost?: number
   resultId?: string
@@ -556,7 +574,16 @@ export interface LabResultRow {
   value: string
   unit: string
   referenceRange?: string
+  flag?: 'normal' | 'high' | 'low' | 'critical'
+  critical?: boolean
   notes?: string
+}
+
+export interface RadiologyAttachment {
+  url: string
+  name: string
+  type: string
+  uploadedAt: string
 }
 
 export interface LabResultRecord {
@@ -566,10 +593,16 @@ export interface LabResultRecord {
   orderNumber: string
   patientId: string
   patientCode?: string
+  resultType?: 'lab' | 'radiology'
   testNames: string[]
   sampleCollectedAt?: string
   issuedAt: string
   rows: LabResultRow[]
+  radiologyModality?: string
+  radiologyFindings?: string
+  radiologyImpression?: string
+  radiologyRecommendations?: string
+  radiologyAttachments?: RadiologyAttachment[]
   notes?: string
   pdfUrl?: string
   approvedBy: string
@@ -616,12 +649,83 @@ export function normalizePatientPrivacySettings(raw: unknown): PatientPrivacySet
   }
 }
 
+export interface LabPermissionsConfig {
+  modules: string[]
+  showPatientName: boolean
+  showPatientPhone: boolean
+  showPatientCode: boolean
+  allowApproveResults: boolean
+}
+
+export const DEFAULT_LAB_PERMISSIONS: LabPermissionsConfig = {
+  modules: ['orders', 'samples', 'tests', 'radiology', 'patients', 'settings', 'inventory', 'accounts', 'finance', 'tv', 'whatsapp'],
+  showPatientName: true,
+  showPatientPhone: true,
+  showPatientCode: true,
+  allowApproveResults: true,
+}
+
+export function normalizeLabPermissions(raw: unknown): LabPermissionsConfig {
+  if (!raw || typeof raw !== 'object') return { ...DEFAULT_LAB_PERMISSIONS }
+  const r = raw as Record<string, any>
+  return {
+    modules: Array.isArray(r.modules) ? r.modules.map(String) : [...DEFAULT_LAB_PERMISSIONS.modules],
+    showPatientName: r.showPatientName !== false,
+    showPatientPhone: r.showPatientPhone !== false,
+    showPatientCode: r.showPatientCode !== false,
+    allowApproveResults: r.allowApproveResults !== false,
+  }
+}
+
+export function getLabDisplayPatientName(
+  record: {
+    patientName?: string
+    name?: string
+    nameHidden?: boolean
+    labQueueNumber?: number
+    queueNumber?: number
+    patientCode?: string
+  } | null | undefined,
+  labPermissions?: unknown,
+): string {
+  if (!record) return 'مريض'
+  const perms = normalizeLabPermissions(labPermissions)
+  if (!perms.showPatientName || record.nameHidden) {
+    if (record.patientCode && perms.showPatientCode) return `مريض #${record.patientCode}`
+    if (record.labQueueNumber) return `مريض #${record.labQueueNumber}`
+    if (record.queueNumber) return `مريض #${record.queueNumber}`
+    return 'مريض'
+  }
+  return String(record.patientName || record.name || 'مريض')
+}
+
 export function redactPatientForStaff<T extends Record<string, any>>(
   record: T,
   role: string,
   privacy: PatientPrivacySettings,
+  labPrivacy?: Partial<PatientPrivacySettings>,
 ): T {
   if (role === 'doctor' || role === 'owner') return record
+  if (role === 'lab') {
+    if (!labPrivacy) return record
+    const copy: Record<string, any> = { ...record }
+    if (labPrivacy.showPatientName === false) {
+      const turnLabel = copy.labQueueNumber ? `مريض #${copy.labQueueNumber}` : copy.queueNumber ? `مريض #${copy.queueNumber}` : 'مريض'
+      copy.name = turnLabel
+      copy.patientName = turnLabel
+      copy.nameHidden = true
+    }
+    if (labPrivacy.showPatientPhone === false) {
+      copy.phone = '••• مخفي •••'
+      copy.patientPhone = '••• مخفي •••'
+      copy.phoneHidden = true
+    }
+    if (labPrivacy.showPatientCode === false) {
+      copy.patientCode = '••••'
+      copy.codeHidden = true
+    }
+    return copy as T
+  }
 
   const copy: Record<string, any> = { ...record }
   if (!privacy.showPatientName) {
@@ -664,31 +768,35 @@ export function buildVoiceAnnouncementText(
   config: TvAnnouncementContentConfig,
   params: {
     turnNumber?: number | string
+    turnPhrase?: string
     patientName?: string
     patientCode?: string
     destination: 'clinic' | 'lab'
   },
 ): string {
   const parts: string[] = []
-  const destLabel = params.destination === 'lab' ? 'المعمل' : 'العيادة'
+  const phrase = params.turnPhrase || 'الدور رقم'
+  const destAction = params.destination === 'lab'
+    ? 'برجاء التوجه إلى المعمل'
+    : 'برجاء التوجه إلى غرفة الكشف'
 
-  if (config.includePatientName && params.patientName) {
-    parts.push(`الأستاذ ${params.patientName}`)
-  }
   if (config.includeTurnNumber && params.turnNumber !== undefined && params.turnNumber !== null) {
-    parts.push(`الدور رقم ${params.turnNumber}`)
+    parts.push(`${phrase} ${params.turnNumber}`)
   }
   if (config.includePatientCode && params.patientCode) {
-    parts.push(`المريض صاحب الكود ${params.patientCode}`)
+    parts.push(`كود المريض ${params.patientCode}`)
+  }
+  if (config.includePatientName && params.patientName) {
+    parts.push(params.patientName)
   }
 
   // Fallback to turn number if nothing selected
-  if (parts.length === 0 && params.turnNumber !== undefined) {
-    parts.push(`الدور رقم ${params.turnNumber}`)
+  if (parts.length === 0 && params.turnNumber !== undefined && params.turnNumber !== null) {
+    parts.push(`${phrase} ${params.turnNumber}`)
   }
 
   if (config.includeDestination) {
-    parts.push(`برجاء التوجه إلى ${destLabel}`)
+    parts.push(destAction)
   }
 
   return parts.join('، ')

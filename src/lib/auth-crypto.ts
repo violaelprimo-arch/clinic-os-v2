@@ -144,7 +144,7 @@ export async function verifyPassword(providedPassword: string, storedHash: strin
  * Create a cryptographically signed HMAC-SHA256 session token.
  */
 export async function createSessionToken(payload: {
-  role: 'owner' | 'doctor' | 'assistant' | 'patient' | 'otp_challenge'
+  role: 'owner' | 'doctor' | 'assistant' | 'lab' | 'patient' | 'otp_challenge'
   email?: string
   username?: string
   phone?: string

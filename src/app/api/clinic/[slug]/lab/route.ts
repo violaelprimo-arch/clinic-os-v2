@@ -1,16 +1,21 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
+import { authenticateOwnerRequest } from '@/lib/server/owner-access'
 import { sameOriginMutation } from '@/lib/server/push-access'
 import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { matchesBranchFilter } from '@/lib/financial-reporting'
 import {
   createDocument,
+  deleteDocument,
   FirestoreQuotaError,
   queryAllDocumentsByField,
+  queryDocumentsByField,
+  queryDocumentsByFields,
   readDocument,
   writeDocument,
 } from '@/lib/server/firebase-rest'
 import {
+  normalizeLabPermissions,
   normalizePatientPrivacySettings,
   redactPatientForStaff,
   type LabOrder,
@@ -19,13 +24,49 @@ import {
 import {
   collectLabOrderPaymentServer,
   createLabOrderServer,
+  executeLabQueueActionServer,
   getCairoTimestampParts,
   transitionLabOrderServer,
+  type LabQueueAction,
 } from '@/lib/server/erp-store'
+import { enqueueTransactionalWhatsApp, getClinicWhatsAppConfig } from '@/lib/server/whatsapp-scheduler'
+import { scheduleBackgroundTask } from '@/lib/server/background-task'
+import { upsertLabOrderInRoom } from '@/lib/server/queue-room-client'
 
 export const dynamic = 'force-dynamic'
 
 const noStore = { 'Cache-Control': 'no-store' }
+
+function notifyApprovedLabResult(order: LabOrder, orderId: string, clinicId: string, slug: string, clinic: any) {
+  scheduleBackgroundTask(async () => {
+    const consent = order.appointmentId
+      ? await readDocument(`appointments/${order.appointmentId}`)
+      : await readDocument(`clinic_patients/${order.patientId}`)
+    if (!consent || ![consent.clinicId, consent.clinic_id].includes(clinicId)) return
+    await enqueueTransactionalWhatsApp({
+      clinicId, clinicSlug: slug, clinicName: String(clinic?.clinicName || clinic?.name || 'العيادة'),
+      eventId: orderId, jobType: 'lab_result_ready', appointmentId: order.appointmentId,
+      patientName: order.patientName, patientPhone: String(consent.phone || consent.patientPhone || ''),
+      consentRecord: consent, labOrderId: orderId, clinicDoc: clinic,
+    })
+  }, 'lab-result-whatsapp')
+}
+
+async function resolveLabActor(req: NextRequest, slug: string) {
+  const staff = await getCurrentClinicStaff(req, slug)
+  if (staff) return staff
+  const owner = await authenticateOwnerRequest(req).catch(() => null)
+  if (!owner) return null
+  const found = (await queryDocumentsByField('clinics', 'slug', slug, 1))[0]
+    || (/^[a-zA-Z0-9_-]{1,128}$/.test(slug) ? await readDocument(`clinics/${slug}`).catch(() => null) : null)
+  if (!found) return null
+  return {
+    user: { role: 'doctor', email: owner.email, username: 'owner', clinicId: String(found.id), slug },
+    clinic: found,
+    clinicId: String(found.id),
+    accountKey: 'owner',
+  }
+}
 
 export async function GET(
   req: NextRequest,
@@ -33,7 +74,7 @@ export async function GET(
 ) {
   try {
     const { slug } = await context.params
-    const staff = await getCurrentClinicStaff(req, slug)
+    const staff = await resolveLabActor(req, slug)
     if (!staff) return NextResponse.json({ error: 'غير مصرح' }, { status: 401, headers: noStore })
 
     const labEnabled = isClinicFeatureEnabled(staff.clinic, 'lab')
@@ -55,28 +96,40 @@ export async function GET(
 
     const requestedBranchId = searchParams.get('branchId') || ''
     const enforcedBranchId =
-      staff.user.role === 'assistant' && staff.user.branchId
+      (staff.user.role === 'assistant' || staff.user.role === 'lab') && staff.user.branchId
         ? String(staff.user.branchId)
         : requestedBranchId
 
     const privacy = normalizePatientPrivacySettings(staff.clinic?.patientPrivacy)
+    const labPerms = normalizeLabPermissions(staff.clinic?.labPermissions)
     const filteredOrders = (orders as unknown as LabOrder[]).filter((o) =>
       enforcedBranchId ? matchesBranchFilter(o.branchId, enforcedBranchId) : true,
     )
     const allowedOrderIds = new Set(filteredOrders.map((o) => o.id))
 
     const safeOrders = filteredOrders
-      .map((o) => redactPatientForStaff(o, staff.user.role, privacy))
+      .map((o) => redactPatientForStaff(o, staff.user.role, privacy, labPerms))
       .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
 
     const safeResults = results
       .filter((r: any) => !enforcedBranchId || allowedOrderIds.has(String(r.orderId || '')))
-      .map((r: any) => redactPatientForStaff(r, staff.user.role, privacy))
+      .map((r: any) => redactPatientForStaff(r, staff.user.role, privacy, labPerms))
 
     const today = getCairoTimestampParts().dateYmd
     const todayOrders = safeOrders.filter((o) => o.orderDate === today)
 
+    const pageParam = Number(searchParams.get('page') || 0)
+    const pageSizeParam = Math.min(100, Math.max(1, Number(searchParams.get('pageSize') || 20)))
+    const totalOrders = safeOrders.length
+    const totalPages = Math.max(1, Math.ceil(totalOrders / pageSizeParam))
+    const currentPage = pageParam > 0 ? Math.min(pageParam, totalPages) : 1
+    const pagedOrders =
+      pageParam > 0
+        ? safeOrders.slice((currentPage - 1) * pageSizeParam, currentPage * pageSizeParam)
+        : safeOrders
+
     const summary = {
+      todayDate: today,
       todayCount: todayOrders.length,
       waitingCount: todayOrders.filter((o) => o.status === 'requested' || o.status === 'awaiting_sample').length,
       inProgressCount: todayOrders.filter((o) => o.status === 'sample_collected' || o.status === 'in_analysis').length,
@@ -92,7 +145,14 @@ export async function GET(
         success: true,
         labEnabled,
         tests: tests as unknown as LabTestDefinition[],
-        orders: safeOrders,
+        orders: pagedOrders,
+        pagination: {
+          page: currentPage,
+          pageSize: pageSizeParam,
+          total: totalOrders,
+          totalPages,
+          hasMore: currentPage < totalPages,
+        },
         results: safeResults,
         summary,
       },
@@ -117,7 +177,7 @@ export async function POST(
   }
 
   const { slug } = await context.params
-  const staff = await getCurrentClinicStaff(req, slug)
+  const staff = await resolveLabActor(req, slug)
   if (!staff) return NextResponse.json({ error: 'غير مصرح' }, { status: 401, headers: noStore })
 
   if (!isClinicFeatureEnabled(staff.clinic, 'lab')) {
@@ -129,7 +189,9 @@ export async function POST(
   const actor = String(staff.user.email || staff.user.username || staff.user.role)
   const nowIso = new Date().toISOString()
   const assistantBranchId =
-    staff.user.role === 'assistant' && staff.user.branchId ? String(staff.user.branchId) : null
+    (staff.user.role === 'assistant' || staff.user.role === 'lab') && staff.user.branchId
+      ? String(staff.user.branchId)
+      : null
   const effectiveBranchId = assistantBranchId || String(body.branchId || 'main')
 
   try {
@@ -140,7 +202,9 @@ export async function POST(
         clinicId: staff.clinicId,
         name,
         code: String(body.code || `T-${Date.now().toString().slice(-4)}`).trim(),
-        sampleType: String(body.sampleType || 'دم').trim(),
+        category: body.category === 'radiology' ? 'radiology' : 'lab',
+        modality: String(body.modality || '').trim(),
+        sampleType: String(body.sampleType || (body.category === 'radiology' ? 'أشعة' : 'دم')).trim(),
         price: Number(body.price || 0),
         expectedDuration: String(body.expectedDuration || '24 ساعة').trim(),
         prepInstructions: String(body.prepInstructions || '').trim(),
@@ -161,6 +225,64 @@ export async function POST(
       return NextResponse.json({ success: true, id }, { headers: noStore })
     }
 
+    if (action === 'bulk_upsert_tests') {
+      const incoming = Array.isArray(body.tests) ? body.tests : []
+      if (!incoming.length) {
+        return NextResponse.json({ error: 'قائمة التحاليل المطلوب إضافتها فارغة' }, { status: 400, headers: noStore })
+      }
+      const existingTests = await queryAllDocumentsByField('clinic_lab_tests', 'clinicId', staff.clinicId)
+      const existingByCode = new Map<string, any>()
+      const existingByName = new Set<string>()
+      for (const t of existingTests) {
+        if (t.code) existingByCode.set(String(t.code).trim().toUpperCase(), t)
+        if (t.name) existingByName.add(String(t.name).trim().toLowerCase())
+      }
+
+      let addedCount = 0
+      let skippedCount = 0
+      for (const item of incoming.slice(0, 100)) {
+        const name = String(item?.name || '').trim()
+        if (!name) continue
+        const code = String(item?.code || `T-${Date.now().toString().slice(-4)}`).trim()
+        if (existingByCode.has(code.toUpperCase()) || existingByName.has(name.toLowerCase())) {
+          skippedCount += 1
+          continue
+        }
+        const payload = {
+          clinicId: staff.clinicId,
+          name,
+          code,
+          category: item?.category === 'radiology' ? 'radiology' : 'lab',
+          modality: String(item?.modality || '').trim(),
+          sampleType: String(item?.sampleType || (item?.category === 'radiology' ? 'أشعة' : 'دم')).trim(),
+          price: Math.max(0, Number(item?.price || 0)),
+          expectedDuration: String(item?.expectedDuration || '24 ساعة').trim(),
+          prepInstructions: String(item?.prepInstructions || '').trim(),
+          requiresFasting: Boolean(item?.requiresFasting),
+          supplies: Array.isArray(item?.supplies) ? item.supplies : [],
+          isActive: true,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        }
+        await createDocument('clinic_lab_tests', payload)
+        existingByCode.set(code.toUpperCase(), payload)
+        existingByName.add(name.toLowerCase())
+        addedCount += 1
+      }
+      return NextResponse.json({ success: true, addedCount, skippedCount }, { headers: noStore })
+    }
+
+    if (action === 'delete_test') {
+      const testId = String(body.testId || '').trim()
+      if (!testId) return NextResponse.json({ error: 'معرف التحليل مطلوب' }, { status: 400, headers: noStore })
+      const existingTest = await readDocument(`clinic_lab_tests/${testId}`)
+      if (!existingTest || existingTest.clinicId !== staff.clinicId) {
+        return NextResponse.json({ error: 'التحليل غير موجود' }, { status: 404, headers: noStore })
+      }
+      await deleteDocument(`clinic_lab_tests/${testId}`)
+      return NextResponse.json({ success: true }, { headers: noStore })
+    }
+
     if (action === 'create_order') {
       const order = await createLabOrderServer({
         clinicId: staff.clinicId,
@@ -179,9 +301,82 @@ export async function POST(
         requestedBy: actor,
         orderDate: body.orderDate,
         assignLabQueue: body.assignLabQueue !== false,
+        orderType: body.orderType === 'radiology' || body.orderType === 'mixed' ? body.orderType : 'lab',
+        radiologyModality: body.radiologyModality ? String(body.radiologyModality) : undefined,
+        clinicalIndication: body.clinicalIndication ? String(body.clinicalIndication) : undefined,
         idempotencyKey: body.idempotencyKey ? String(body.idempotencyKey) : undefined,
       })
+      await upsertLabOrderInRoom({
+        clinicId: staff.clinicId,
+        date: order.orderDate,
+        order: order as unknown as Record<string, any>,
+        clinic: staff.clinic,
+        notifyChanged: true,
+      }).catch(() => null)
       return NextResponse.json({ success: true, order }, { headers: noStore })
+    }
+
+    if (action === 'call_order' || action === 'queue_action') {
+      const orderId = String(body.orderId || '').trim()
+      const existing = (await readDocument(`clinic_lab_orders/${orderId}`)) as LabOrder | null
+      if (!existing || existing.clinicId !== staff.clinicId) {
+        return NextResponse.json({ error: 'طلب التحليل غير موجود' }, { status: 404, headers: noStore })
+      }
+      if (assistantBranchId && !matchesBranchFilter(existing.branchId, assistantBranchId)) {
+        return NextResponse.json({ error: 'غير مصرح بنداء طلب تحليل لفرع آخر' }, { status: 403, headers: noStore })
+      }
+      const requestedAction: LabQueueAction =
+        action === 'call_order'
+          ? existing.status === 'sample_collected'
+            ? 'recall'
+            : 'call'
+          : (String(body.queueAction || 'call') as LabQueueAction)
+      const allowConcurrent =
+        Boolean(staff.clinic?.tvSettings?.allowConcurrentLab) || body.allowConcurrent === true
+
+      const res = await executeLabQueueActionServer({
+        clinicId: staff.clinicId,
+        orderId,
+        action: requestedAction,
+        actor,
+        actorRole: String(staff.user.role),
+        allowConcurrent,
+        notes: body.notes,
+      })
+      if (res.blockedReason) {
+        return NextResponse.json({ error: res.blockedReason, blocked: true }, { status: 409, headers: noStore })
+      }
+      await upsertLabOrderInRoom({
+        clinicId: staff.clinicId,
+        date: res.order.orderDate,
+        order: res.order as unknown as Record<string, any>,
+        clinic: staff.clinic,
+        notifyChanged: true,
+      }).catch(() => null)
+      if (['call', 'skip', 'complete_sample', 'no_show', 'requeue'].includes(requestedAction)) {
+        scheduleBackgroundTask(async () => {
+          const config = await getClinicWhatsAppConfig(staff.clinicId)
+          if (!config || config.settings.sendQueueAlert === false) return
+          const orders = await queryDocumentsByFields('clinic_lab_orders', { clinicId: staff.clinicId, orderDate: res.order.orderDate }, 250)
+          const same = orders.filter(o => o.clinicId === staff.clinicId && String(o.branchId || 'main') === String(res.order.branchId || 'main'))
+          const active = same.filter(o => o.status === 'sample_collected').length
+          const waiting = same.filter(o => ['requested', 'awaiting_sample'].includes(String(o.status))).sort((a,b) => Number(a.labQueueNumber || 9999) - Number(b.labQueueNumber || 9999))
+          await Promise.allSettled(waiting.filter((_, i) => i + active <= (config.settings.queueAlertAhead ?? 2)).map(async o => {
+            const consent = o.appointmentId ? await readDocument(`appointments/${o.appointmentId}`) : await readDocument(`clinic_patients/${o.patientId}`)
+            if (!consent || ![consent.clinicId, consent.clinic_id].includes(staff.clinicId)) return
+            await enqueueTransactionalWhatsApp({
+              clinicId: staff.clinicId, clinicSlug: slug, clinicName: String(staff.clinic?.clinicName || staff.clinic?.name || 'المعمل'),
+              eventId: `lab_${o.id}`, jobType: 'queue_alert', labOrderId: String(o.id), appointmentId: o.appointmentId ? String(o.appointmentId) : undefined,
+              patientName: String(o.patientName || 'المريض'), patientPhone: String(consent.phone || consent.patientPhone || ''), consentRecord: consent,
+              queueNumber: `L-${o.labQueueNumber}`, documentUrl: `https://yalla-clinic.com/clinic/${encodeURIComponent(slug)}/patient/login`, clinicDoc: staff.clinic,
+            })
+          }))
+        }, 'lab-queue-whatsapp-approaching')
+      }
+      return NextResponse.json(
+        { success: true, order: res.order },
+        { headers: noStore },
+      )
     }
 
     if (action === 'transition_order') {
@@ -201,6 +396,18 @@ export async function POST(
       })
       if (res.blockedReason) {
         return NextResponse.json({ error: res.blockedReason, blocked: true }, { status: 409, headers: noStore })
+      }
+      await upsertLabOrderInRoom({
+        clinicId: staff.clinicId,
+        date: res.order.orderDate,
+        order: res.order as unknown as Record<string, any>,
+        clinic: staff.clinic,
+        notifyChanged: true,
+      }).catch(() => null)
+      if (body.toStatus === 'approved' && res.order.resultId &&
+          res.order.transitionHistory?.at(-1)?.fromStatus !== 'approved' &&
+          res.order.transitionHistory?.at(-1)?.fromStatus !== 'delivered') {
+        notifyApprovedLabResult(res.order, String(body.orderId), staff.clinicId, slug, staff.clinic)
       }
       return NextResponse.json({ success: true, order: res.order }, { headers: noStore })
     }
@@ -244,24 +451,43 @@ export async function POST(
         return NextResponse.json({ error: 'غير مصرح بحفظ نتيجة تحليل لفرع آخر' }, { status: 403, headers: noStore })
       }
       const approve = Boolean(body.approve)
-      if (approve && staff.user.role !== 'doctor') {
-        return NextResponse.json({ error: 'اعتماد النتائج متاح للطبيب فقط' }, { status: 403, headers: noStore })
+      if (approve && staff.user.role !== 'doctor' && staff.user.role !== 'lab') {
+        return NextResponse.json({ error: 'اعتماد النتائج متاح للطبيب أو مسؤول المعمل فقط' }, { status: 403, headers: noStore })
       }
-      const resultId = await createDocument('clinic_lab_results', {
+      const resultPayload = {
         clinicId: staff.clinicId,
         orderId,
         orderNumber: order.orderNumber,
         patientId: order.patientId,
         patientCode: order.patientCode || '',
-        testNames: (order.tests || []).map((t) => t.testName),
+        resultType: body.resultType === 'radiology' ? 'radiology' : 'lab',
+        testNames: Array.isArray(body.testNames) && body.testNames.length
+          ? body.testNames
+          : (order.tests || []).map((t) => t.testName),
         sampleCollectedAt: order.transitionHistory?.find((h) => h.toStatus === 'sample_collected')?.at || order.createdAt,
         issuedAt: nowIso,
         rows: Array.isArray(body.rows) ? body.rows : [],
+        radiologyModality: String(body.radiologyModality || order.radiologyModality || '').trim(),
+        radiologyFindings: String(body.radiologyFindings || '').trim(),
+        radiologyImpression: String(body.radiologyImpression || '').trim(),
+        radiologyRecommendations: String(body.radiologyRecommendations || '').trim(),
+        radiologyAttachments: Array.isArray(body.radiologyAttachments) ? body.radiologyAttachments : [],
         notes: String(body.notes || '').trim(),
         pdfUrl: String(body.pdfUrl || '').trim(),
         approvedBy: approve ? actor : '',
         approvedAt: approve ? nowIso : '',
-      })
+      }
+      let resultId = String(body.resultId || order.resultId || '').trim()
+      if (resultId) {
+        const existingResult = await readDocument(`clinic_lab_results/${resultId}`).catch(() => null)
+        if (existingResult && existingResult.clinicId === staff.clinicId) {
+          await writeDocument(`clinic_lab_results/${resultId}`, resultPayload, true)
+        } else {
+          resultId = await createDocument('clinic_lab_results', resultPayload)
+        }
+      } else {
+        resultId = await createDocument('clinic_lab_results', resultPayload)
+      }
       await writeDocument(
         `clinic_lab_orders/${orderId}`,
         {
@@ -272,6 +498,22 @@ export async function POST(
         },
         true,
       )
+      await upsertLabOrderInRoom({
+        clinicId: staff.clinicId,
+        date: order.orderDate,
+        order: {
+          ...order,
+          resultId,
+          resultPdfUrl: String(body.pdfUrl || '').trim(),
+          status: approve ? 'approved' : 'ready_for_review',
+          updatedAt: nowIso,
+        } as unknown as Record<string, any>,
+        clinic: staff.clinic,
+        notifyChanged: true,
+      }).catch(() => null)
+      if (approve && order.status !== 'approved' && order.status !== 'delivered') {
+        notifyApprovedLabResult(order, orderId, staff.clinicId, slug, staff.clinic)
+      }
       return NextResponse.json({ success: true, resultId }, { headers: noStore })
     }
 

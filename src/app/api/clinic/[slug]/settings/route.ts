@@ -139,7 +139,14 @@ export async function GET(
       }
     }
     if (!cDoc) {
+      const tombstone = await readDocument(`slug_directory/${slug.toLowerCase()}`).catch(() => null)
+      if (tombstone?.status === 'deleted') {
+        return NextResponse.json({ error: 'تم حذف هذه العيادة نهائياً' }, { status: 410 })
+      }
       return NextResponse.json({ error: 'العيادة غير موجودة' }, { status: 404 })
+    }
+    if (cDoc.isDeleted === true || cDoc.status === 'deleted') {
+      return NextResponse.json({ error: 'تم حذف هذه العيادة نهائياً' }, { status: 410 })
     }
 
     const clinicId = cDoc.id
@@ -168,12 +175,20 @@ export async function GET(
           })
         : []
 
+      const safeLabAccounts = Array.isArray(rawSafe.labAccounts)
+        ? rawSafe.labAccounts.map((l: any) => {
+            const { password, passwordHash, ...cleanL } = l
+            return cleanL
+          })
+        : []
+
       return NextResponse.json({
         success: true,
         clinic: {
           ...rawSafe,
           id: clinicId,
-          assistants: safeAssistants
+          assistants: safeAssistants,
+          labAccounts: safeLabAccounts
         }
       })
     }
@@ -181,10 +196,17 @@ export async function GET(
     // Unauthenticated public request: Return strictly minimized allowlist data
     const publicClinic = pickPublicClinicData(cDoc, clinicId)
 
-    return NextResponse.json({
-      success: true,
-      clinic: publicClinic
-    })
+    return NextResponse.json(
+      {
+        success: true,
+        clinic: publicClinic,
+      },
+      {
+        headers: {
+          'Cache-Control': 'public, max-age=10, s-maxage=30, stale-while-revalidate=60',
+        },
+      },
+    )
   } catch (err: any) {
     console.error('Error in settings GET:', err)
     const isQuota = isFirestoreQuotaError(err)
@@ -234,6 +256,21 @@ export async function POST(
       const normalized = await normalizeAssistantAccounts(cleanedPayload.assistants, account.clinic.assistants)
       cleanedPayload.assistants = normalized.accounts
       if (normalized.credentialsChanged) {
+        credentialsVersion = Date.now()
+        cleanedPayload.credentialsVersion = credentialsVersion
+        requiresSessionRefresh = true
+      }
+    }
+    if (Object.hasOwn(cleanedPayload, 'labAccounts')) {
+      const normalizedLab = await normalizeAssistantAccounts(cleanedPayload.labAccounts, account.clinic.labAccounts)
+      cleanedPayload.labAccounts = normalizedLab.accounts
+      if (normalizedLab.accounts.some((l: any) => l.isActive !== false)) {
+        cleanedPayload.featurePermissions = {
+          ...(account.clinic.featurePermissions || {}),
+          lab: true,
+        }
+      }
+      if (normalizedLab.credentialsChanged) {
         credentialsVersion = Date.now()
         cleanedPayload.credentialsVersion = credentialsVersion
         requiresSessionRefresh = true

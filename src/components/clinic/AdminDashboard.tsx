@@ -39,6 +39,7 @@ import {
   type QueueWatermark,
 } from '@/lib/queueSync'
 import { serverMessage } from '@/lib/utils'
+import { AnimatedNumber } from '@/components/common/AnimatedNumber'
 
 export function AdminDashboard({ clinic }: { clinic: any }) {
   const { t, tDynamic, language, dir, isRtl } = useLanguage()
@@ -1237,7 +1238,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
             key: 'revenue',
             dot: 'bg-foreground',
             label: t('total_revenue', 'إجمالي الإيرادات'),
-            value: totalRevenue.toLocaleString('en-US'),
+            value: totalRevenue,
             unit: t('currency_egp', 'ج.م'),
             valueClass: 'text-foreground',
             sub: kpiExtras.unpaid > 0
@@ -1251,7 +1252,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
               <p className="text-xs font-bold text-muted-foreground sm:text-sm">{card.label}</p>
             </div>
             <div className="mt-2 flex items-baseline gap-1.5">
-              <span className={`text-3xl font-black tracking-tight tabular-nums sm:text-[2.6rem] sm:leading-none ${card.valueClass}`}>{card.value}</span>
+              <span className={`text-3xl font-black tracking-tight tabular-nums sm:text-[2.6rem] sm:leading-none ${card.valueClass}`}><AnimatedNumber value={Number(card.value) || 0} /></span>
               {card.unit && <span className="text-sm font-bold text-muted-foreground">{card.unit}</span>}
             </div>
             <div className="mt-3 flex items-center justify-between gap-2">

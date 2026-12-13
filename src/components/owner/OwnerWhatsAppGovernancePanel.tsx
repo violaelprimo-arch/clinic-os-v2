@@ -505,13 +505,17 @@ export function OwnerWhatsAppGovernancePanel() {
                 <Badge className="bg-slate-800 text-slate-200 border-slate-700 text-[11px]">
                   {isRtl ? 'وضع WP Sender' : 'WP Sender mode'}: {selectedClinicRow.wpSender?.mode || 'off'}
                 </Badge>
-                {selectedClinicRow.sessionStatus === 'disconnected' ? (
-                  <Badge className="bg-amber-500/15 text-amber-300 border-amber-500/30 text-[11px]">
-                    <WifiOff className="w-3 h-3 me-1" /> {isRtl ? 'غير متصل' : 'Disconnected'}
+                {selectedClinicRow.sessionStatus === 'connected' ? (
+                  <Badge className="bg-emerald-500/15 text-emerald-300 border-emerald-500/30 text-[11px]">
+                    <Wifi className="w-3 h-3 me-1" /> {isRtl ? 'متصل بنجاح' : 'Connected'}
+                  </Badge>
+                ) : selectedClinicRow.sessionStatus === 'verification_failed' ? (
+                  <Badge className="bg-rose-500/15 text-rose-300 border-rose-500/30 text-[11px]">
+                    <WifiOff className="w-3 h-3 me-1" /> {isRtl ? 'تعذر التحقق من الاتصال' : 'Connection verification failed'}
                   </Badge>
                 ) : (
-                  <Badge className="bg-emerald-500/15 text-emerald-300 border-emerald-500/30 text-[11px]">
-                    <Wifi className="w-3 h-3 me-1" /> {selectedClinicRow.sessionStatus || (isRtl ? 'جاهز' : 'Ready')}
+                  <Badge className="bg-amber-500/15 text-amber-300 border-amber-500/30 text-[11px]">
+                    <WifiOff className="w-3 h-3 me-1" /> {isRtl ? 'غير متصل' : 'Disconnected'}
                   </Badge>
                 )}
                 <Button

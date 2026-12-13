@@ -8,7 +8,7 @@ import {
   LogOut, Receipt, Pill, Bell, Search, ExternalLink, Menu,
   X, CheckCircle, ChevronLeft, User, Building2, Sparkles, Clock, Crown, Tv, BarChart3, UserPlus,
   Package, FlaskConical, Stethoscope,
-  Plus,
+  Plus, PanelLeftClose, PanelLeftOpen,
 } from 'lucide-react'
 import { db, auth } from '@/lib/firebase'
 import { CommandPalette } from '@/components/clinic/CommandPalette'
@@ -31,6 +31,7 @@ import { ClinicAccessProvider } from '@/context/ClinicAccessContext'
 import { ClinicProfileProvider } from '@/context/ClinicProfileContext'
 import { useClinicWhatsAppPolicy } from '@/lib/useClinicWhatsAppPolicy'
 import { serverMessage, doctorDisplayName } from '@/lib/utils'
+import { invalidateClinicProfileCache, primeClinicProfileCache } from '@/lib/clinic-profile-client'
 
 export default function AdminLayout({
   children,
@@ -61,6 +62,7 @@ export default function AdminLayout({
   const { policy: waPolicy } = useClinicWhatsAppPolicy(slug, clinic)
   const [loading, setLoading] = useState(true)
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
+  const [desktopSidebarOpen, setDesktopSidebarOpen] = useState(true)
   const [selectedBranchId, setSelectedBranchId] = useState<string>('all')
   const [showUpgradeModal, setShowUpgradeModal] = useState(false)
   const [packages, setPackages] = useState<any[]>([])
@@ -74,6 +76,8 @@ export default function AdminLayout({
   useEffect(() => {
     const saved = localStorage.getItem('clinic_selected_branch') || 'all'
     setSelectedBranchId(saved)
+    const savedSidebar = localStorage.getItem('clinic_admin_sidebar_open')
+    if (savedSidebar === 'false') setDesktopSidebarOpen(false)
   }, [])
 
   // Delay the Firestore listeners until the session's Firebase identity is
@@ -95,9 +99,7 @@ export default function AdminLayout({
           const data = docSnap.data()
           if (typeof data.showPackagesInClinics === 'boolean') {
             setShowPackagesInClinics(data.showPackagesInClinics)
-            if (!data.showPackagesInClinics) {
-              setShowUpgradeModal(false)
-            }
+            if (!data.showPackagesInClinics) setShowUpgradeModal(false)
           }
         }
       },
@@ -175,6 +177,7 @@ export default function AdminLayout({
         const data = await res.json().catch(() => ({}))
         if (!active) return
         if (res.status === 401 || (data.user && data.user.slug !== slug)) {
+          invalidateClinicProfileCache(slug)
           localStorage.removeItem('clinic_session_token')
           window.location.href = `/clinic/${slug}/login`
           return
@@ -187,8 +190,10 @@ export default function AdminLayout({
         if (!data.clinic || !data.clinic.id) {
           throw new Error((isRtl ? 'تعذر تحميل بيانات العيادة من الجلسة' : 'Unable to load clinic data from your session'))
         }
-        await signInWithCustomToken(auth, data.firebaseCustomToken)
-        if (!active) return
+        if (data.user.role === 'lab') {
+          window.location.href = `/clinic/${slug}/lab`
+          return
+        }
         setRole(data.user.role)
         localStorage.setItem('clinic_role', data.user.role)
         setMustChangePassword(data.user.mustChangePassword === true)
@@ -199,7 +204,11 @@ export default function AdminLayout({
         } else {
           localStorage.removeItem('clinic_locked_branch')
         }
-        if (active) { setClinic(data.clinic); setIsAuthenticated(true) }
+        await signInWithCustomToken(auth, data.firebaseCustomToken)
+        if (!active) return
+        primeClinicProfileCache(slug, data.clinic)
+        setClinic(data.clinic)
+        setIsAuthenticated(true)
       } catch (error) {
         if (active) setAuthError(error instanceof Error ? error.message : (isRtl ? 'تعذر الاتصال بالخادم' : 'Unable to reach the server'))
       } finally {
@@ -308,8 +317,9 @@ export default function AdminLayout({
     {
       id: 'lab',
       name: t('nav_lab', 'المعمل'),
-      href: `/clinic/${slug}/admin/lab`,
-      icon: FlaskConical
+      href: `/clinic/${slug}/lab`,
+      icon: FlaskConical,
+      target: '_blank'
     },
     {
       id: 'inventory',
@@ -430,9 +440,9 @@ export default function AdminLayout({
 
     if (role === 'doctor') return true
     if (role === 'assistant') {
-      if (item.id === 'doctor-workspace' || item.id === 'packages' || item.id === 'branches') return false
-      if (item.id === 'in-clinic-booking') {
-        return assistantPermissions.includes('appointments') || assistantPermissions.includes('in-clinic-booking')
+      if (item.id === 'doctor-workspace' || item.id === 'packages' || item.id === 'branches' || item.id === 'settings' || item.id === 'ai-training' || item.id === 'whatsapp') return false
+      if (item.id === 'in-clinic-booking' || item.id === 'waiting-tv') {
+        return assistantPermissions.includes('appointments') || assistantPermissions.includes(item.id)
       }
       if (item.id === 'analytics') {
         return assistantPermissions.includes('analytics') || assistantPermissions.includes('appointments') || assistantPermissions.includes('finance')
@@ -489,7 +499,7 @@ export default function AdminLayout({
       {/* =========================================================================
           1. DESKTOP SIDEBAR (Theme-Aware: Clean White in Light / Deep Navy in Dark)
          ========================================================================= */}
-      <aside className="dark w-68 bg-gradient-to-b from-[#0B1E45] to-[#06132E] text-white hidden lg:flex flex-col border-e border-white/5 relative z-30 shrink-0 select-none shadow-xl print:hidden">
+      <aside className={`dark w-68 bg-gradient-to-b from-[#0B1E45] to-[#06132E] text-white hidden ${desktopSidebarOpen ? 'lg:flex' : 'lg:hidden'} flex-col border-e border-white/5 relative z-30 shrink-0 select-none shadow-xl print:hidden`}>
         {/* Brand Header */}
         <div className="p-4 pb-2">
           <Link href={`/clinic/${slug}/admin`} className="flex items-center gap-3 px-1 py-1">
@@ -565,7 +575,7 @@ export default function AdminLayout({
             return (
               <Link key={item.href} href={item.href} target={(item as any).target} prefetch={item.id === 'appointments' || item.id === 'doctor-workspace'} onMouseEnter={() => prefetchOnIntent(item.href)} onMouseLeave={cancelPrefetch} onFocus={() => router.prefetch(item.href)}>
                 <div
-                  className={`flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-all duration-200 cursor-pointer ${
+                  className={`relative flex items-center justify-between px-3.5 py-2.5 rounded-xl transition-colors duration-200 cursor-pointer ${
                     isActive
                       ? 'relative bg-white/[0.09] text-white font-black before:absolute before:inset-y-2 before:start-0 before:w-1 before:rounded-full before:bg-[#02CFF3]'
                       : 'text-white/60 hover:text-white hover:bg-white/[0.05] font-semibold'
@@ -576,7 +586,7 @@ export default function AdminLayout({
                     <span className="text-xs tracking-wide">{item.name}</span>
                   </div>
                   {item.badge && !isActive && (
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                    <span className="relative z-10 text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
                       {item.badge}
                     </span>
                   )}
@@ -762,9 +772,9 @@ export default function AdminLayout({
           3. MAIN WORKSPACE AREA & TOPBAR
          ========================================================================= */}
       <div className="flex-1 flex flex-col h-screen overflow-hidden print:h-auto print:overflow-visible print:block relative">
-        {/* Subtle Ambient Background Orbs for Clean SaaS Depth */}
-        <div className="fixed top-10 right-60 w-96 h-96 bg-primary/5 dark:bg-primary/10 rounded-full blur-[100px] pointer-events-none z-0 transform-gpu will-change-transform" />
-        <div className="fixed bottom-10 left-20 w-96 h-96 bg-sky-500/5 dark:bg-sky-500/10 rounded-full blur-[120px] pointer-events-none z-0 transform-gpu will-change-transform" />
+        {/* Subtle Ambient Background Orbs for Clean SaaS Depth (desktop only to prevent mobile blur repaint lag) */}
+        <div className="hidden md:block fixed top-10 right-60 w-96 h-96 bg-primary/5 dark:bg-primary/10 rounded-full blur-[100px] pointer-events-none z-0 transform-gpu will-change-transform" />
+        <div className="hidden md:block fixed bottom-10 left-20 w-96 h-96 bg-sky-500/5 dark:bg-sky-500/10 rounded-full blur-[120px] pointer-events-none z-0 transform-gpu will-change-transform" />
 
         {/* Sticky Topbar */}
         <header className="h-[72px] bg-background/85 backdrop-blur-md border-b border-border/60 px-4 md:px-6 2xl:px-8 flex items-center justify-between gap-3 z-20 shrink-0 print:hidden">
@@ -775,6 +785,23 @@ export default function AdminLayout({
               className="lg:hidden p-2 rounded-xl border border-border text-foreground hover:bg-secondary focus:outline-none"
             >
               <Menu className="w-5 h-5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                const next = !desktopSidebarOpen
+                setDesktopSidebarOpen(next)
+                try { localStorage.setItem('clinic_admin_sidebar_open', String(next)) } catch {}
+              }}
+              title={desktopSidebarOpen ? (language === 'ar' ? 'إخفاء القائمة' : 'Hide Sidebar') : (language === 'ar' ? 'إظهار القائمة' : 'Show Sidebar')}
+              aria-label={desktopSidebarOpen ? (language === 'ar' ? 'إخفاء القائمة' : 'Hide Sidebar') : (language === 'ar' ? 'إظهار القائمة' : 'Show Sidebar')}
+              className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-2 rounded-xl border border-border text-foreground hover:bg-secondary focus:outline-none transition-colors cursor-pointer shrink-0"
+            >
+              {desktopSidebarOpen ? (
+                <PanelLeftClose className={`w-4.5 h-4.5 text-primary ${isRtl ? 'rotate-180' : ''}`} />
+              ) : (
+                <PanelLeftOpen className={`w-4.5 h-4.5 text-primary ${isRtl ? 'rotate-180' : ''}`} />
+              )}
             </button>
 
             {/* Quick Search (opens the Ctrl/Cmd + K palette) */}
@@ -927,6 +954,34 @@ export default function AdminLayout({
                 {isRtl ? 'العودة إلى لوحة الاستقبال' : 'Back to reception dashboard'}
               </Link>
             </div>
+          ) : role === 'assistant' && (
+              pathname.includes('/admin/settings') ||
+              pathname.includes('/admin/branches') ||
+              pathname.includes('/admin/ai-training') ||
+              pathname.includes('/admin/whatsapp') ||
+              (pathname.includes('/admin/patients') && !assistantPermissions.includes('patients')) ||
+              (pathname.includes('/admin/prescriptions') && !assistantPermissions.includes('prescriptions')) ||
+              (pathname.includes('/admin/drugs') && !assistantPermissions.includes('drugs')) ||
+              (pathname.includes('/admin/lab') && !assistantPermissions.includes('lab')) ||
+              (pathname.includes('/admin/inventory') && !assistantPermissions.includes('inventory')) ||
+              (pathname.includes('/admin/accounts') && !assistantPermissions.includes('accounts')) ||
+              (pathname.includes('/admin/finance') && !assistantPermissions.includes('finance'))
+            ) ? (
+            <div className="max-w-lg mx-auto mt-12 p-8 rounded-3xl bg-card border border-rose-500/30 shadow-lg space-y-4 text-center" role="alert">
+              <div className="w-12 h-12 rounded-2xl bg-rose-500/10 text-rose-500 flex items-center justify-center mx-auto">
+                <Stethoscope className="w-6 h-6" />
+              </div>
+              <h2 className="text-xl font-black text-foreground">هذا القسم غير مصرح به لحساب المساعد</h2>
+              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                صلاحية الوصول إلى هذا القسم غير مفعلة من إعدادات الطبيب. يمكنك العودة للأقسام المصرح لك بها.
+              </p>
+              <Link
+                href={`/clinic/${slug}/admin`}
+                className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold text-sm shadow-sm hover:opacity-90 transition-opacity"
+              >
+                العودة إلى لوحة الاستقبال
+              </Link>
+            </div>
           ) : currentLockedFeature ? (
             <LockedFeatureScreen
               featureKey={currentLockedFeature}
@@ -972,7 +1027,7 @@ export default function AdminLayout({
             }
 
             return (
-              <Link key={item.id} href={item.href || '#'} className="flex-1">
+              <Link key={item.id} href={item.href || '#'} target={(item as any).target} className="flex-1">
                 <div
                   className={`flex flex-col items-center justify-center py-1 transition-all ${
                     isActive ? 'text-primary font-bold' : 'text-muted-foreground hover:text-foreground font-medium'

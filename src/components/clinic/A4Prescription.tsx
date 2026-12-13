@@ -88,6 +88,9 @@ export function A4Prescription({
   const pColor = primaryColor || clinic?.primaryColor || '#061A38'
   const sColor = secondaryColor || clinic?.secondaryColor || '#087CF4'
   const isA5 = pageSize === 'a5'
+  const isCustomTemplate = templateMode === 'custom' && !!clinic?.prescriptionTemplateUrl
+  const shouldPrintBg = isCustomTemplate && printBackground
+  const showStandardChrome = showHeaderFooter && !shouldPrintBg
 
   const details = prescriptionClinicDetails(clinic)
   const doctorName = isRtl
@@ -114,8 +117,6 @@ export function A4Prescription({
       <style
         dangerouslySetInnerHTML={{
           __html: `
-        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap');
-
         #patient-a4-print-sheet,
         #patient-a4-print-sheet * {
           font-family: 'Cairo', var(--font-cairo), -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif !important;
@@ -150,15 +151,15 @@ export function A4Prescription({
             max-height: ${isA5 ? '210mm' : '297mm'} !important;
             box-sizing: border-box !important;
             padding-top: ${
-              templateMode === 'custom'
+              shouldPrintBg
                 ? `${safeOffset}%`
-                : showHeaderFooter
+                : showStandardChrome
                 ? isA5 ? '10mm' : '14mm'
                 : '10mm'
             } !important;
             padding-left: ${isA5 ? '10mm' : '14mm'} !important;
             padding-right: ${isA5 ? '10mm' : '14mm'} !important;
-            padding-bottom: ${showHeaderFooter ? (isA5 ? '8mm' : '12mm') : '8mm'} !important;
+            padding-bottom: ${showStandardChrome ? (isA5 ? '8mm' : '12mm') : '8mm'} !important;
             max-width: none !important;
             border: none !important;
             box-shadow: none !important;
@@ -169,9 +170,9 @@ export function A4Prescription({
             break-inside: avoid !important;
             page-break-after: avoid !important;
             break-after: avoid !important;
-            ${templateMode === 'custom' && !printBackground ? 'background-image: none !important;' : ''}
+            ${!shouldPrintBg ? 'background-image: none !important;' : ''}
           }
-          ${!showHeaderFooter ? '.rx-header, .rx-footer { display: none !important; }' : ''}
+          ${!showStandardChrome ? '.rx-header, .rx-footer { display: none !important; }' : ''}
         }
       `
         }}
@@ -185,7 +186,7 @@ export function A4Prescription({
         } ${language === 'en' ? 'text-left' : 'text-right'} font-sans transition-all`}
         style={{
           minHeight: isA5 ? '792px' : '1123px',
-          ...(templateMode === 'custom' && clinic?.prescriptionTemplateUrl && printBackground
+          ...(shouldPrintBg
             ? {
                 backgroundImage: `url("${clinic.prescriptionTemplateUrl}")`,
                 backgroundSize: '100% 100%',
@@ -198,7 +199,7 @@ export function A4Prescription({
         dir={language === 'en' ? 'ltr' : 'rtl'}
       >
         {/* Luxury Vector Corner Brackets (Standard Mode) */}
-        {showHeaderFooter && templateMode === 'standard' && (
+        {showStandardChrome && (
           <>
             <svg className="absolute top-2.5 right-2.5 w-4 h-4 pointer-events-none opacity-40" viewBox="0 0 20 20" fill="none" style={{ color: sColor }}>
               <path d="M18 2h-8M18 2v8" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
@@ -221,7 +222,7 @@ export function A4Prescription({
           {/* =========================================================================
               1. HEADER (Clean Medical Luxury Letterhead)
              ========================================================================= */}
-          {showHeaderFooter && (templateMode === 'standard' || !clinic?.prescriptionTemplateUrl || !printBackground) && (
+          {showStandardChrome && (
             <div className="rx-header mb-3">
               <div className="flex items-start justify-between gap-4 pb-3">
                 {/* Doctor Arabic Details */}
@@ -246,7 +247,7 @@ export function A4Prescription({
                 </div>
 
                 {/* Clinic Logo & Brand Identity */}
-                <div className="text-left flex flex-col items-start shrink-0 max-w-[200px]" dir="ltr">
+                <div className="text-left flex flex-col items-start shrink-0 self-start" dir="ltr">
                   <img
                     src={safeImageUrl(clinic?.logoUrl) || '/brand/yalla-clinic/logo-light-bg.png'}
                     alt={details.clinicName || 'Yalla Clinic'}
@@ -256,7 +257,7 @@ export function A4Prescription({
                         img.src = '/brand/yalla-clinic/logo-light-bg.png'
                       }
                     }}
-                    className={`${isA5 ? 'h-10 sm:h-11' : 'h-12 sm:h-14'} w-auto max-w-[200px] object-contain mb-1`}
+                    className={`${isA5 ? 'h-12 sm:h-14' : 'h-[74px] sm:h-[82px]'} w-auto max-w-[220px] object-contain object-left mb-1`}
                   />
                   <span className={`${isA5 ? 'text-[10px]' : 'text-xs'} font-black text-slate-800 mt-0.5`} dir="rtl">
                     {details.clinicName || 'Yalla Clinic'}
@@ -503,28 +504,34 @@ export function A4Prescription({
                       </h3>
                     </div>
 
-                    {/* Dosage, Duration, and Notes Badges (Kept strictly with the drug!) */}
-                    {(drug.dosage || drug.duration || drug.notes) && (
-                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5" dir={isRtl ? 'rtl' : 'ltr'}>
-                        {drug.dosage && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-blue-100/70 text-blue-800 font-bold border border-blue-200 text-[10.5px]">
-                            <Clock className="w-3 h-3 text-blue-600 shrink-0" />
-                            <span>{drug.dosage}</span>
-                          </span>
-                        )}
-                        {drug.duration && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-100/70 text-emerald-800 font-bold border border-emerald-200 text-[10.5px]">
-                            <Calendar className="w-3 h-3 text-emerald-600 shrink-0" />
-                            <span>{drug.duration}</span>
-                          </span>
-                        )}
-                        {drug.notes && (
-                          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-100/70 text-amber-800 font-semibold border border-amber-200 text-[10.5px] italic">
-                            <span>({drug.notes})</span>
-                          </span>
-                        )}
-                      </div>
-                    )}
+                    {/* Dosage, Duration, and Notes Badges (Kept strictly with the drug, stripping any legacy drug price) */}
+                    {(() => {
+                      const cleanNote = String(drug.notes || '')
+                        .replace(/(?:السعر\s*:\s*[\d.,]+\s*ج\.م|Price\s*:\s*[\d.,]+\s*EGP)/gi, '')
+                        .trim()
+                      if (!drug.dosage && !drug.duration && !cleanNote) return null
+                      return (
+                        <div className="flex flex-wrap items-center gap-1.5 pt-0.5" dir={isRtl ? 'rtl' : 'ltr'}>
+                          {drug.dosage && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-blue-100/70 text-blue-800 font-bold border border-blue-200 text-[10.5px]">
+                              <Clock className="w-3 h-3 text-blue-600 shrink-0" />
+                              <span>{drug.dosage}</span>
+                            </span>
+                          )}
+                          {drug.duration && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-emerald-100/70 text-emerald-800 font-bold border border-emerald-200 text-[10.5px]">
+                              <Calendar className="w-3 h-3 text-emerald-600 shrink-0" />
+                              <span>{drug.duration}</span>
+                            </span>
+                          )}
+                          {cleanNote && (
+                            <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-md bg-amber-100/70 text-amber-800 font-semibold border border-amber-200 text-[10.5px] italic">
+                              <span>({cleanNote})</span>
+                            </span>
+                          )}
+                        </div>
+                      )
+                    })()}
                   </div>
                 </div>
               ))
@@ -546,12 +553,17 @@ export function A4Prescription({
             <div className={`mt-3 p-3 bg-indigo-50/75 rounded-xl border border-indigo-200/80 ${isA5 ? 'text-[10px]' : 'text-xs'} leading-relaxed`} data-avoid-break="true">
               <div className="flex items-center gap-1.5 font-black text-indigo-900 mb-1.5">
                 <Activity className="w-3.5 h-3.5 text-indigo-600" />
-                <span>{language === 'en' ? 'Requested Radiology & Scans:' : 'الفحوصات والأشعة المطلوبة:'}</span>
+                <span>{language === 'en' ? 'Requested Labs & Radiology:' : 'الأشعة والتحاليل المطلوبة:'}</span>
               </div>
               <div className="space-y-1">
                 {validRadiologyOrders.map((rad, rIdx) => (
                   <div key={rad.id || rIdx} className="flex flex-wrap items-center gap-1.5 text-indigo-950 font-semibold">
                     <span className="font-black">{rIdx + 1}. {rad.name}</span>
+                    {rad.type && (
+                      <span className="px-1.5 py-0.5 rounded bg-white/90 border border-indigo-200 text-[9.5px] font-bold text-indigo-700">
+                        {rad.type === 'lab' ? (language === 'en' ? 'Lab' : 'تحليل') : (language === 'en' ? 'Radiology' : 'أشعة')}
+                      </span>
+                    )}
                     {rad.region && (
                       <span className="px-1.5 py-0.5 rounded bg-white/80 border border-indigo-200 text-[10px] text-indigo-800">
                         {rad.region}
@@ -607,7 +619,7 @@ export function A4Prescription({
         {/* =========================================================================
             5. FOOTER & OFFICIAL DOCTOR STAMP (Vector Official Seal & Certification)
            ========================================================================= */}
-        {showHeaderFooter && (templateMode === 'standard' || !clinic?.prescriptionTemplateUrl || !printBackground) && (
+        {showStandardChrome && (
           <div className="rx-footer mt-4 pt-3 border-t-2 relative z-10" style={{ borderColor: sColor }}>
             <div className="flex items-end justify-between gap-4">
               

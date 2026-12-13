@@ -26,10 +26,14 @@ import BookingPageEditor from '@/components/clinic/BookingPageEditor'
 import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
 import { isOwnerSectionVisible } from '@/lib/clinicAccessPolicy'
 import {
+  DEFAULT_LAB_PERMISSIONS,
   DEFAULT_PATIENT_PRIVACY_SETTINGS,
+  normalizeLabPermissions,
   normalizePatientPrivacySettings,
+  type LabPermissionsConfig,
   type PatientPrivacySettings,
 } from '@/lib/clinic-erp'
+import { BarcodeSvg } from '@/components/clinic/lab/BarcodeSvg'
 import { db } from '@/lib/firebase'
 import { collection, query, where, getDocs, updateDoc, doc, addDoc } from 'firebase/firestore'
 import { Switch } from '@/components/ui/switch'
@@ -44,6 +48,9 @@ import { getClinicWebsiteUrl } from '@/lib/clinicUrls'
 import { MediaUploader } from '@/components/common/MediaUploader'
 import { LiveViewportPreview } from '@/components/shared/LiveViewportPreview'
 import { serverMessage } from '@/lib/utils'
+import { Tv } from 'lucide-react'
+import { DEFAULT_TV_CONFIG, mergeTvConfig, type TvConfig } from '@/lib/tv-config'
+import { TvSettingsSection } from '@/components/settings/TvSettingsSection'
 
 export const COLOR_PRESETS = [
   { label: 'أزرق ملكي طبي', labelEn: 'Royal Medical Blue', primary: '#087CF4', secondary: '#0284C7' },
@@ -61,7 +68,9 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
   const publicClinicUrl = getClinicWebsiteUrl(slug)
   const { t, tDynamic, dir, isRtl, language } = useLanguage()
 
-  const [activeTab, setActiveTab] = useState<'profile' | 'branding' | 'booking_design' | 'queue' | 'services' | 'payment' | 'staff' | 'print' | 'ai' | 'security'>('profile')
+  const [activeTab, setActiveTab] = useState<'profile' | 'branding' | 'booking_design' | 'queue' | 'tv' | 'services' | 'payment' | 'staff' | 'print' | 'ai' | 'security'>('profile')
+  const [tvSettingsState, setTvSettingsState] = useState<TvConfig>(DEFAULT_TV_CONFIG)
+  const [savingTvSettings, setSavingTvSettings] = useState(false)
   const [logoUrl, setLogoUrl] = useState('')
   const [thermalMonoLogoUrl, setThermalMonoLogoUrl] = useState('')
   const [slogan, setSlogan] = useState('')
@@ -167,6 +176,16 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
   const [assistantPermissions, setAssistantPermissions] = useState<string[]>(['appointments'])
   const [patientPrivacy, setPatientPrivacy] = useState<PatientPrivacySettings>(DEFAULT_PATIENT_PRIVACY_SETTINGS)
 
+  // Dedicated Lab & Radiology Portal Accounts (Doctor-created username & password)
+  const [labAccounts, setLabAccounts] = useState<any[]>([])
+  const [newLabName, setNewLabName] = useState('')
+  const [newLabIdentifier, setNewLabIdentifier] = useState('')
+  const [newLabPassword, setNewLabPassword] = useState('')
+  const [newLabBranchId, setNewLabBranchId] = useState('')
+  const [savingLabAccount, setSavingLabAccount] = useState(false)
+  const [labPermissions, setLabPermissions] = useState<LabPermissionsConfig>(DEFAULT_LAB_PERMISSIONS)
+  const [patientCodeType, setPatientCodeType] = useState<'qr' | 'barcode'>('qr')
+
   // AI Config & Toggle
   const [aiEnabled, setAiEnabled] = useState(true)
   const [aiInstructions, setAiInstructions] = useState(
@@ -267,6 +286,15 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           if (data.patientPrivacy) {
             setPatientPrivacy(normalizePatientPrivacySettings(data.patientPrivacy))
           }
+          if (data.labPermissions) {
+            setLabPermissions(normalizeLabPermissions(data.labPermissions))
+          }
+          if (data.patientCodeType === 'barcode' || data.patientCodeType === 'qr') {
+            setPatientCodeType(data.patientCodeType)
+          }
+          if (data.tvSettings) {
+            setTvSettingsState((prev) => mergeTvConfig(prev, data.tvSettings))
+          }
 
           const loadedServices = (data.services && data.services.length > 0) ? data.services : services
           if (Array.isArray(data.queuePattern) && data.queuePattern.length > 0) {
@@ -297,6 +325,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           }
           
           setAssistants(data.assistants || [])
+          setLabAccounts(data.labAccounts || [])
           if (data.services && data.services.length > 0) {
             setServices(data.services)
           }
@@ -309,6 +338,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
             setBranches(bList)
             if (bList.length > 0) {
               setNewAssistantBranchId(bList[0].id)
+              setNewLabBranchId(bList[0].id)
             }
           } catch (bErr) {
             console.warn('Error fetching branches in settings:', bErr)
@@ -398,7 +428,11 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
         })),
         
         assistants: assistants || [],
+        labAccounts: labAccounts || [],
+        labPermissions,
+        patientCodeType,
         patientPrivacy,
+        tvSettings: tvSettingsState,
         updatedAt: new Date().toISOString()
       }
 
@@ -494,6 +528,72 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
     setAssistants(assistants.filter(a => a.id !== id))
   }
 
+  const persistLabAccounts = async (nextAccounts: any[]) => {
+    setSavingLabAccount(true)
+    try {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/settings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ labAccounts: nextAccounts }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(data.error || 'تعذر حفظ حساب المعمل')
+        return false
+      }
+      setLabAccounts(nextAccounts.map(({ password, ...rest }) => rest))
+      return true
+    } catch {
+      toast.error('تعذر الاتصال بالخادم لحفظ حساب المعمل')
+      return false
+    } finally {
+      setSavingLabAccount(false)
+    }
+  }
+
+  const addLabAccount = async () => {
+    const identifier = newLabIdentifier.trim().toLowerCase()
+    const pwd = newLabPassword.trim()
+    if (!identifier || !pwd) {
+      return toast.error('يرجى إدخال اسم المستخدم (أو البريد) وكلمة المرور للمعمل')
+    }
+    if (pwd.length < 6) {
+      return toast.error('كلمة المرور يجب أن تكون 6 أحرف على الأقل')
+    }
+    const isEmail = identifier.includes('@')
+    if (isEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) {
+      return toast.error('صيغة البريد الإلكتروني غير صالحة')
+    }
+    if (!isEmail && !/^[a-z0-9._-]{3,32}$/.test(identifier)) {
+      return toast.error('اسم المستخدم يجب أن يكون 3-32 حرفاً إنجليزياً أو أرقاماً أو (. _ -)')
+    }
+    const targetBranch = branches.find(b => b.id === newLabBranchId) || branches[0]
+    const nextAcc = {
+      id: `lab_${Date.now()}`,
+      name: newLabName.trim() || 'مسؤول المعمل والأشعة',
+      email: isEmail ? identifier : '',
+      username: isEmail ? '' : identifier,
+      password: pwd,
+      branchId: targetBranch?.id || 'main',
+      branchName: targetBranch?.name || 'الفرع الرئيسي',
+      isActive: true,
+    }
+    const nextList = [...labAccounts, nextAcc]
+    const ok = await persistLabAccounts(nextList)
+    if (ok) {
+      setNewLabName('')
+      setNewLabIdentifier('')
+      setNewLabPassword('')
+      toast.success(`تم إنشاء وتفعيل حساب المعمل (${identifier}) بنجاح!`)
+    }
+  }
+
+  const removeLabAccount = async (id: string) => {
+    const nextList = labAccounts.filter(l => l.id !== id)
+    const ok = await persistLabAccounts(nextList)
+    if (ok) toast.info('تم حذف حساب المعمل')
+  }
+
   const togglePermission = (permId: string) => {
     if (assistantPermissions.includes(permId)) {
       setAssistantPermissions(assistantPermissions.filter(p => p !== permId))
@@ -510,6 +610,9 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
       { id: 'booking_design', label: t('tab_booking_design', 'تصميم صفحة الحجز'), icon: Palette }
     ] : []),
     { id: 'queue', label: t('tab_queue', 'المواعيد والدور'), icon: Clock },
+    ...((!clinic || isClinicFeatureEnabled(clinic, 'tvScreen')) ? [
+      { id: 'tv', label: t('tab_tv', 'إعدادات شاشة النداء'), icon: Tv }
+    ] : []),
     { id: 'services', label: t('tab_services', 'الخدمات والأسعار'), icon: ShieldCheck },
     { id: 'payment', label: t('tab_payment', 'طرق الدفع'), icon: Wallet },
     { id: 'staff', label: t('tab_staff', 'المساعدين والصلاحيات'), icon: Users }
@@ -2038,15 +2141,35 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
             <p className="text-xs text-muted-foreground">{t('staff_accounts_desc', 'إدارة حسابات الدخول لسكرتارية العيادة وتحديد الأقسام المتاحة لهم')}</p>
           </div>
 
-          {/* Permissions Toggle Matrix */}
+          {/* Permissions Toggle Matrix (Unified Assistant Access) */}
           <div className="p-4 rounded-xl bg-muted/40 border border-border space-y-3">
-            <h4 className="text-xs font-black text-foreground">{t('authorized_sections', 'الأقسام المصرح للمساعد بالوصول إليها:')}</h4>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="text-xs font-black text-foreground">{t('authorized_sections', 'الأقسام المصرح للمساعد بالوصول إليها (صلاحية موحدة):')}</h4>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setAssistantPermissions(['appointments', 'patients', 'accounts'])}
+                  className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 cursor-pointer"
+                >
+                  صلاحية استقبال قياسية
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAssistantPermissions(['appointments', 'patients', 'prescriptions', 'drugs', 'lab', 'inventory', 'accounts', 'finance'])}
+                  className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 cursor-pointer"
+                >
+                  تحديد الكل
+                </button>
+              </div>
+            </div>
             <div className="grid sm:grid-cols-3 gap-3">
               {[
-                { id: 'appointments', label: t('nav_queue', 'دور اليوم والمواعيد') },
+                { id: 'appointments', label: t('nav_queue', 'لوحة الاستقبال والحجز وشاشة النداء') },
                 { id: 'patients', label: t('nav_patients', 'سجل المرضى') },
                 { id: 'prescriptions', label: t('nav_prescriptions', 'الروشتات الطبية') },
                 { id: 'drugs', label: t('nav_drugs', 'دليل الأدوية') },
+                ...(isClinicFeatureEnabled(clinic, 'lab') ? [{ id: 'lab', label: t('nav_lab', 'المعمل والتحاليل') }] : []),
+                ...(isClinicFeatureEnabled(clinic, 'inventory') ? [{ id: 'inventory', label: t('nav_inventory', 'المخزون والمشتريات') }] : []),
                 { id: 'accounts', label: t('nav_accounts', 'الحسابات اليومية') },
                 { id: 'finance', label: t('nav_finance', 'التقارير المالية') },
               ].map(perm => (
@@ -2185,6 +2308,233 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
               </div>
             ))}
           </div>
+
+          {/* Dedicated Lab & Radiology Portal Accounts */}
+          <div className="pt-6 mt-6 border-t border-border space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <h4 className="font-black text-sm text-teal-700 dark:text-teal-400">
+                  حسابات بوابة المعمل والأشعة المستقلة
+                </h4>
+                <p className="text-xs text-muted-foreground">
+                  أنشئ اسم مستخدم وكلمة مرور خاصة بفريق المعمل والأشعة. عند الدخول من نفس صفحة تسجيل الدخول سيتم توجيههم تلقائياً إلى لوحة المعمل المستقلة.
+                </p>
+              </div>
+              <a
+                href={`/clinic/${slug}/lab`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-bold text-teal-600 hover:underline shrink-0"
+              >
+                فتح بوابة المعمل ↗
+              </a>
+            </div>
+
+            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-teal-500/5 p-4 rounded-xl border border-teal-500/20">
+              <div className="space-y-1">
+                <Label className="text-[11px] font-bold">اسم مسؤول المعمل</Label>
+                <Input
+                  placeholder="مثال: د. سارة (المعمل)"
+                  value={newLabName}
+                  onChange={(e) => setNewLabName(e.target.value)}
+                  className="bg-background h-10 text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] font-bold">اسم المستخدم أو البريد</Label>
+                <Input
+                  placeholder="lab_main أو lab@clinic.com"
+                  value={newLabIdentifier}
+                  onChange={(e) => setNewLabIdentifier(e.target.value)}
+                  className="bg-background h-10 text-xs font-mono"
+                  dir="ltr"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] font-bold">كلمة المرور</Label>
+                <Input
+                  type="password"
+                  placeholder="6 أحرف على الأقل"
+                  value={newLabPassword}
+                  onChange={(e) => setNewLabPassword(e.target.value)}
+                  className="bg-background h-10 text-xs font-mono"
+                  dir="ltr"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-[11px] font-bold">الفرع المخصص</Label>
+                <select
+                  value={newLabBranchId}
+                  onChange={(e) => setNewLabBranchId(e.target.value)}
+                  className="w-full h-10 rounded-lg border border-border bg-background px-3 text-xs font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-teal-500/20"
+                >
+                  {branches.length === 0 && <option value="main">الفرع الرئيسي</option>}
+                  {branches.map(b => (
+                    <option key={b.id} value={b.id}>
+                      {b.name} {b.isMain ? '(رئيسي)' : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="sm:col-span-2 lg:col-span-4 flex justify-end pt-1">
+                <Button
+                  type="button"
+                  disabled={savingLabAccount}
+                  onClick={addLabAccount}
+                  className="h-10 px-6 text-xs font-bold bg-teal-600 hover:bg-teal-700 text-white rounded-xl shadow-xs cursor-pointer"
+                >
+                  <Plus className={`w-4 h-4 ${isRtl ? 'ml-1' : 'mr-1'}`} />
+                  {savingLabAccount ? 'جاري الحفظ...' : 'إنشاء وتفعيل حساب المعمل'}
+                </Button>
+              </div>
+            </div>
+
+            <div className="divide-y divide-border">
+              {labAccounts.length === 0 ? (
+                <p className="text-xs text-muted-foreground py-2">لا توجد حسابات معمل مضافة بعد.</p>
+              ) : (
+                labAccounts.map((labAcc) => (
+                  <div key={labAcc.id} className="py-3 flex items-center justify-between">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <p className="font-bold text-xs text-foreground">
+                          {labAcc.name || 'مسؤول المعمل'} ({labAcc.username || labAcc.email})
+                        </p>
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/20">
+                          فرع: {labAcc.branchName || 'الفرع الرئيسي'}
+                        </span>
+                      </div>
+                      <span className="text-[10px] text-muted-foreground mt-0.5 block">
+                        صلاحية: بوابة المعمل والأشعة المستقلة (/clinic/{slug}/lab)
+                      </span>
+                    </div>
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      disabled={savingLabAccount}
+                      onClick={() => removeLabAccount(labAcc.id)}
+                      className="text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10 cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </Button>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Lab Staff Full Permissions (like Assistant) */}
+            <div className="pt-5 mt-5 border-t border-border space-y-4">
+              <div>
+                <h5 className="font-black text-xs text-foreground">صلاحيات فريق المعمل والأشعة (تحكم كامل مثل المساعد)</h5>
+                <p className="text-[11px] text-muted-foreground">
+                  حدد الأقسام والبيانات المسموح لحسابات المعمل بالوصول إليها (بما في ذلك إظهار أو إخفاء اسم المريض ورقم هاتفه).
+                </p>
+              </div>
+
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+                {[
+                  { key: 'showPatientName' as const, label: 'إظهار اسم المريض' },
+                  { key: 'showPatientPhone' as const, label: 'إظهار رقم الهاتف' },
+                  { key: 'showPatientCode' as const, label: 'إظهار كود المريض' },
+                  { key: 'allowApproveResults' as const, label: 'اعتماد النتائج والتقارير' },
+                ].map((item) => (
+                  <label
+                    key={item.key}
+                    className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-border bg-muted/30 cursor-pointer text-xs font-bold"
+                  >
+                    <span>{item.label}</span>
+                    <input
+                      type="checkbox"
+                      checked={labPermissions[item.key]}
+                      onChange={(e) =>
+                        setLabPermissions((prev) => ({ ...prev, [item.key]: e.target.checked }))
+                      }
+                    />
+                  </label>
+                ))}
+              </div>
+
+              <div className="grid sm:grid-cols-3 lg:grid-cols-4 gap-2">
+                {[
+                  { id: 'orders', label: 'طلبات التحاليل' },
+                  { id: 'samples', label: 'العينات ومراحل التنفيذ' },
+                  { id: 'tests', label: 'نتائج التحاليل' },
+                  { id: 'radiology', label: 'الأشعة والتصوير' },
+                  { id: 'settings', label: 'دليل التحاليل والأسعار' },
+                  { id: 'patients', label: 'سجل مرضى المعمل' },
+                  { id: 'inventory', label: 'المخزون والمستلزمات' },
+                  { id: 'accounts', label: 'الحسابات والفواتير' },
+                  { id: 'finance', label: 'التقارير المالية' },
+                  { id: 'tv', label: 'شاشة نداء المعمل' },
+                  { id: 'whatsapp', label: 'رسائل الواتساب' },
+                ].map((mod) => {
+                  const checked = labPermissions.modules.includes(mod.id)
+                  return (
+                    <label
+                      key={mod.id}
+                      className={`flex items-center gap-2 p-2 rounded-xl border text-[11px] font-bold cursor-pointer transition ${
+                        checked
+                          ? 'border-primary/40 bg-primary/10 text-primary'
+                          : 'border-border bg-background text-muted-foreground'
+                      }`}
+                    >
+                      <input
+                        type="checkbox"
+                        checked={checked}
+                        onChange={() =>
+                          setLabPermissions((prev) => ({
+                            ...prev,
+                            modules: checked
+                              ? prev.modules.filter((m) => m !== mod.id)
+                              : [...prev.modules, mod.id],
+                          }))
+                        }
+                      />
+                      <span>{mod.label}</span>
+                    </label>
+                  )
+                })}
+              </div>
+            </div>
+
+            {/* Patient Code Format Setting (QR vs Barcode + Live Preview) */}
+            <div className="pt-5 mt-5 border-t border-border grid sm:grid-cols-12 gap-4 items-center">
+              <div className="sm:col-span-7 space-y-2">
+                <h5 className="font-black text-xs text-foreground">نظام كود المرضى (العيادة والمعمل)</h5>
+                <p className="text-[11px] text-muted-foreground">
+                  كل مريض في العيادة أو المعمل يحصل على كود رقمي فريد. اختر طريقة عرض وطباعة الكود على الملفات والتقارير والملصقات.
+                </p>
+                <div className="flex gap-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setPatientCodeType('qr')}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer transition ${
+                      patientCodeType === 'qr'
+                        ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                        : 'bg-background text-muted-foreground border-border'
+                    }`}
+                  >
+                    QR Code (موصى به)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPatientCodeType('barcode')}
+                    className={`px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer transition ${
+                      patientCodeType === 'barcode'
+                        ? 'bg-primary text-primary-foreground border-primary shadow-xs'
+                        : 'bg-background text-muted-foreground border-border'
+                    }`}
+                  >
+                    باركود طولي (Barcode)
+                  </button>
+                </div>
+              </div>
+              <div className="sm:col-span-5 rounded-2xl border border-border bg-muted/30 p-3 flex flex-col items-center justify-center gap-1.5">
+                <span className="text-[10px] font-bold text-muted-foreground">معاينة مباشرة لكود المريض:</span>
+                <BarcodeSvg value="10005" mode={patientCodeType} height={42} />
+              </div>
+            </div>
+          </div>
         </div>
       )}
 
@@ -2204,6 +2554,41 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
       )}
 
       {/* TAB 7: AI Assistant */}
+      {activeTab === 'tv' && (
+        <TvSettingsSection
+          slug={slug}
+          clinic={clinic}
+          tvConfig={tvSettingsState}
+          branches={Array.isArray(clinic?.branches) ? clinic.branches : []}
+          onChange={setTvSettingsState}
+          isSaving={savingTvSettings}
+          onSave={async () => {
+            setSavingTvSettings(true)
+            const nextCfg: TvConfig = { ...tvSettingsState, updatedAt: Date.now() }
+            setTvSettingsState(nextCfg)
+            try {
+              if (typeof window !== 'undefined') {
+                localStorage.setItem(`clinic_${slug}_tv_settings`, JSON.stringify(nextCfg))
+              }
+              const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/settings`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ tvSettings: nextCfg }),
+              })
+              if (!res.ok) {
+                const err = await res.json().catch(() => ({}))
+                throw new Error(err.error || 'تعذر حفظ إعدادات شاشة النداء')
+              }
+              toast.success('تم حفظ إعدادات شاشة النداء بنجاح')
+            } catch (e: any) {
+              toast.error(e?.message || 'تعذر حفظ إعدادات شاشة النداء')
+            } finally {
+              setSavingTvSettings(false)
+            }
+          }}
+        />
+      )}
+
       {activeTab === 'ai' && isOwnerSectionVisible(clinic, 'settings.ai') && (
         <div className="yalla-card p-6 max-w-3xl space-y-6 text-center">
           <div className="pb-3 border-b border-border">
