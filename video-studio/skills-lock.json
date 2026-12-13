@@ -1,0 +1,145 @@
+{
+ "note": "External skills reviewed on 2026-12-13 (no hooks, no install scripts; paid providers are opt-in via API keys only). Licenses: remotion-dev/skills Apache-2.0, heygen-com/hyperframes Apache-2.0, video-shotcraft Apache-2.0, ffmpeg-skill MIT.",
+ "external": [
+  {
+   "repo": "remotion-dev/skills",
+   "commit": "95b307d6c8b2de01548b5c8f8a1e396c18c83bbd",
+   "skills": [
+    {
+     "path": "skills/remotion-best-practices",
+     "as": "remotion-best-practices"
+    },
+    {
+     "path": "skills/remotion-captions",
+     "as": "remotion-captions"
+    },
+    {
+     "path": "skills/remotion-create",
+     "as": "remotion-create"
+    },
+    {
+     "path": "skills/remotion-docs",
+     "as": "remotion-docs"
+    },
+    {
+     "path": "skills/remotion-elements",
+     "as": "remotion-elements"
+    },
+    {
+     "path": "skills/remotion-interactivity",
+     "as": "remotion-interactivity"
+    },
+    {
+     "path": "skills/remotion-license",
+     "as": "remotion-license"
+    },
+    {
+     "path": "skills/remotion-maps",
+     "as": "remotion-maps"
+    },
+    {
+     "path": "skills/remotion-markup",
+     "as": "remotion-markup"
+    },
+    {
+     "path": "skills/remotion-multimedia",
+     "as": "remotion-multimedia"
+    },
+    {
+     "path": "skills/remotion-render",
+     "as": "remotion-render"
+    },
+    {
+     "path": "skills/remotion-saas",
+     "as": "remotion-saas"
+    },
+    {
+     "path": "skills/remotion-studio",
+     "as": "remotion-studio"
+    },
+    {
+     "path": "skills/remotion-upgrade",
+     "as": "remotion-upgrade"
+    }
+   ]
+  },
+  {
+   "repo": "heygen-com/hyperframes",
+   "commit": "2d7ee509f605c30634f6eafbd4c8fce22134e7ea",
+   "skills": [
+    {
+     "path": "skills/figma",
+     "as": "figma"
+    },
+    {
+     "path": "skills/hyperframes",
+     "as": "hyperframes"
+    },
+    {
+     "path": "skills/hyperframes-cli",
+     "as": "hyperframes-cli"
+    },
+    {
+     "path": "skills/hyperframes-registry",
+     "as": "hyperframes-registry"
+    },
+    {
+     "path": "skills/media-use",
+     "as": "media-use"
+    },
+    {
+     "path": "skills/remotion-to-hyperframes",
+     "as": "remotion-to-hyperframes"
+    },
+    {
+     "path": "skills/reverse-any-video",
+     "as": "reverse-any-video"
+    },
+    {
+     "path": "skills/slideshow",
+     "as": "slideshow"
+    },
+    {
+     "path": "skills/style-sampling",
+     "as": "style-sampling"
+    }
+   ]
+  },
+  {
+   "repo": "Vincentwei1021/video-shotcraft",
+   "commit": "a05b9b1bd88404db8608b97ee55fb20e5b506db2",
+   "skills": [
+    {
+     "path": ".",
+     "as": "video-shotcraft"
+    }
+   ]
+  },
+  {
+   "repo": "n0an/ffmpeg-skill",
+   "commit": "452914a187c31964b42130ce4a0ba409ef64bd45",
+   "skills": [
+    {
+     "path": "ffmpeg",
+     "as": "ffmpeg"
+    }
+   ]
+  }
+ ],
+ "studio": [
+  "3d-motion-graphics",
+  "arabic-typography",
+  "beat-sync",
+  "cinematic-motion",
+  "color-grading",
+  "educational-motion",
+  "egyptian-voiceover",
+  "logo-animation",
+  "professional-video-editing",
+  "saas-product-video",
+  "social-media-video",
+  "sound-design",
+  "storyboard-director",
+  "video-quality-control"
+ ]
+}

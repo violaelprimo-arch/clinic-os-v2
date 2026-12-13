@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <script src="gsap.min.js"></script>
+    <style>
+      @font-face { font-family: "Cairo"; src: url("Cairo-900.ttf"); font-weight: 900; }
+      :root { --ground: #07162D; --ink: #ffffff; --accent: #02CFF3; }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 1920px; height: 1080px; overflow: hidden; background: radial-gradient(circle at 50% 40%, #0b3a7a, var(--ground) 70%); }
+      #root { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; font-family: "Cairo"; }
+      #title { color: var(--ink); font-size: 140px; font-weight: 900; display: flex; gap: 40px; }
+      #title span { display: inline-block; }
+      #title .hl { color: var(--accent); }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="main" data-start="0" data-duration="3" data-width="1920" data-height="1080">
+      <h1 id="title" class="clip" data-start="0" data-duration="3" data-track-index="0">
+        <span>استوديو</span><span class="hl">موشن</span><span>عربي</span>
+      </h1>
+    </div>
+    <script>
+      const tl = gsap.timeline({ paused: true });
+      // Arabic: animate whole words, never letters
+      tl.from("#title span", { y: 120, opacity: 0, filter: "blur(16px)", duration: 0.6, ease: "expo.out", stagger: 0.18 }, 0.1);
+      tl.to("#title .hl", { scale: 1.12, duration: 0.25, yoyo: true, repeat: 1, ease: "power2.out" }, 1.2);
+      window.__timelines["main"] = tl;
+      tl.seek(0);
+    </script>
+  </body>
+</html>

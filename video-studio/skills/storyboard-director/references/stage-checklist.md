@@ -1,0 +1,13 @@
+# Stage checklist (tick in projects/<slug>/brief.md)
+- [ ] 1 brief complete (audience, message, CTA, duration, formats)
+- [ ] 2 script.json written; on-screen text ≤ 7 words per beat
+- [ ] 3 storyboard.json: purpose/VO/visual/camera/transition/SFX per scene
+- [ ] 4 identity: palette hex, 2 fonts, motion feel, logo files
+- [ ] 5 VO synthesized; each line listened to; timing.json present
+- [ ] 6 frames snapped to VO ends + beats
+- [ ] 7 compositions built from src/lib; proxy stills reviewed
+- [ ] 8 spotting list + ducked music
+- [ ] 9 contact sheet reviewed once
+- [ ] 10 qc.py PASS (loudness, peak, black, freeze, silence)
+- [ ] 11 fixes re-rendered (changed comps only)
+- [ ] 12 export.py final per format; paths reported
