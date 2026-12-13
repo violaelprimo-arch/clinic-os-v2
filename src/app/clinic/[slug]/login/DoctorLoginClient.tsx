@@ -339,11 +339,14 @@ export function DoctorLoginClient({ slug, initialHeroImage = null }: { slug: str
                   className={`w-full h-full object-cover object-top transition-opacity duration-200 ${heroState === 'ready' ? 'opacity-100' : 'opacity-0'}`}
                 />
               )}
-              {heroState !== 'ready' && (
-                <div
-                  className={`absolute inset-0 bg-[#081B38] ${heroState === 'loading' ? 'animate-pulse' : ''}`}
-                  aria-hidden="true"
-                />
+              {heroState === 'loading' && (
+                <div className="absolute inset-0 bg-[#081B38] animate-pulse" aria-hidden="true" />
+              )}
+              {heroState === 'empty' && (
+                // No doctor photo yet: show the product mark instead of an empty frame.
+                <div className="absolute inset-0 grid place-items-center bg-gradient-to-b from-[#0E2A5C] to-[#081B38]" aria-hidden="true">
+                  <img src="/brand/yalla-clinic/app-icon.webp" alt="" className="size-28 rounded-[28px] shadow-2xl shadow-[#087CF4]/40" />
+                </div>
               )}
               <div className="absolute inset-0 bg-gradient-to-t from-[#061A38] via-transparent to-transparent opacity-80"></div>
             </div>

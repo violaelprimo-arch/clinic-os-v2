@@ -123,7 +123,7 @@ export function MustChangePasswordModal({
           form="must-change-password"
           data-primary=""
           disabled={loading}
-          className="motion-press flex h-11 min-w-[14rem] items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] px-5 text-xs font-black text-white shadow-md transition-opacity hover:opacity-95 disabled:opacity-50"
+          className="motion-press flex h-11 min-w-[14rem] items-center justify-center gap-2 rounded-xl bg-[#087CF4] hover:bg-[#0769D1] px-5 text-xs font-black text-white shadow-md transition-opacity hover:opacity-95 disabled:opacity-50"
         >
           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Lock className="h-4 w-4" />}
           {loading ? L('بيتحفظ...', 'Saving...') : L('احفظ كلمة المرور وكمّل', 'Save password and continue')}

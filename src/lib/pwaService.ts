@@ -101,7 +101,10 @@ export async function registerServiceWorker(): Promise<ServiceWorkerRegistration
     return null
   }
   try {
-    const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/' })
+    // updateViaCache 'none': always revalidate sw.js itself, so a new worker
+    // (and its cache cleanup) is picked up on the first visit after a deploy.
+    const reg = await navigator.serviceWorker.register('/sw.js', { scope: '/', updateViaCache: 'none' })
+    reg.update().catch(() => {})
     return reg
   } catch (error) {
     console.warn('Service worker registration failed:', error)

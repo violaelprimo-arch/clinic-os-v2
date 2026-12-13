@@ -8,7 +8,8 @@ import {
 import {
   OWNER_NAVIGATION_SECTIONS,
 } from '@/components/owner/OwnerNavigationConfig'
-import { Menu, X, UserRound } from 'lucide-react'
+import { Menu, X, UserRound, LogOut } from 'lucide-react'
+import { OwnerAccessGate, useOwnerSession } from '@/components/owner/OwnerAccessGate'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { auth, db } from '@/lib/firebase'
@@ -22,7 +23,17 @@ import { toast } from 'sonner'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 
 export default function OwnerLayout({ children }: { children: ReactNode }) {
+  return (
+    <OwnerAccessGate>
+      <OwnerShell>{children}</OwnerShell>
+    </OwnerAccessGate>
+  )
+}
+
+function OwnerShell({ children }: { children: ReactNode }) {
   const { dir, isRtl } = useLanguage()
+  const session = useOwnerSession()
+  const [ownerEmail, setOwnerEmail] = useState('')
   const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
   const [activeOwnerTab, setActiveOwnerTab] = useState<OwnerTab>('clinics')
   const [newRequestsCount, setNewRequestsCount] = useState<number>(0)
@@ -58,6 +69,7 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
   useEffect(() => {
     return onAuthStateChanged(auth, (user) => {
       setOwnerPhotoUrl(user?.photoURL || null)
+      setOwnerEmail(user?.email || '')
       if (user) {
         try {
           const q = query(collection(db, 'trial_requests'))
@@ -104,17 +116,17 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
         <div className="fixed bottom-10 -left-20 w-80 h-80 bg-cyan-500/10 rounded-full blur-[100px] pointer-events-none -z-10" />
 
         {/* Desktop Sidebar */}
-        <aside className="z-20 hidden h-full w-72 shrink-0 flex-col overflow-hidden border-e border-border/50 bg-card/75 shadow-xl backdrop-blur-xl md:flex">
+        <aside className="yc-sidebar dark z-20 hidden h-full w-72 shrink-0 flex-col overflow-hidden border-e border-white/5 bg-gradient-to-b from-[#0B1E45] to-[#06132E] text-white shadow-xl md:flex">
           
           {/* Brand Header */}
-          <div className="shrink-0 border-b border-border/50 bg-gradient-to-br from-primary/5 via-transparent to-cyan-500/5 p-5">
+          <div className="shrink-0 border-b border-white/10 p-5">
             <div className="flex min-w-0 flex-col items-start gap-2">
-              <ClinicLogo size="md" className="max-w-full" />
+              <ClinicLogo size="md" variant="dark" className="max-w-full" />
               <div className="min-w-0">
-                <span className="flex items-center gap-2 text-base font-black tracking-tight text-foreground">
-                  Clinic OS <span className="rounded-full border border-primary/20 bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">V2</span>
+                <span className="flex items-center gap-2 text-base font-black tracking-tight text-white">
+                  Clinic OS <span className="rounded-full border border-[#02CFF3]/25 bg-[#02CFF3]/10 px-2 py-0.5 text-[10px] font-bold text-[#77E7FF]">V2</span>
                 </span>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-1 text-xs text-white/55">
                   {isRtl ? 'لوحة تحكم المالِك' : 'Super Admin Portal'}
                 </p>
               </div>
@@ -125,7 +137,7 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-4 no-scrollbar">
             {OWNER_NAVIGATION_SECTIONS.map((section) => (
               <div key={section.id} className="space-y-1">
-                <div className="px-3 pt-2 pb-1 text-[10px] font-black uppercase tracking-wider text-muted-foreground/70 flex items-center justify-between">
+                <div className="px-3 pt-2 pb-1 text-[10px] font-black uppercase tracking-wider text-white/40 flex items-center justify-between">
                   <span>{isRtl ? section.titleAr : section.titleEn}</span>
                 </div>
 
@@ -140,11 +152,11 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
                           key={item.id}
                           type="button"
                           onClick={triggerExportBackup}
-                          className="group flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-start text-xs font-bold transition-all duration-200 text-muted-foreground hover:text-foreground hover:bg-muted/70 active:scale-[0.98] cursor-pointer"
+                          className="yc-sb-item motion-press w-full cursor-pointer"
                         >
-                          <Icon className="w-4 h-4 text-muted-foreground group-hover:text-primary transition-transform duration-200 group-hover:scale-110" />
-                          <span className="flex-1 truncate">{isRtl ? item.labelAr : item.labelEn}</span>
-                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-muted text-muted-foreground border border-border/50">
+                          <Icon />
+                          <span className="flex-1 truncate text-start">{isRtl ? item.labelAr : item.labelEn}</span>
+                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/10 text-white/70">
                             JSON
                           </span>
                         </button>
@@ -159,53 +171,34 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
                           key={item.id}
                           type="button"
                           onClick={triggerEditClinic}
-                          className={`group flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-start text-xs font-bold transition-all duration-200 hover:translate-x-0.5 cursor-pointer ${
-                            isActive
-                              ? 'bg-[#0066FF] text-white shadow-md shadow-blue-500/25'
-                              : 'text-muted-foreground hover:text-foreground hover:bg-muted/70'
-                          }`}
+                          data-active={isActive ? '' : undefined}
+                          aria-current={isActive ? 'page' : undefined}
+                          className="yc-sb-item motion-press w-full cursor-pointer"
                         >
-                          <Icon className={`w-4 h-4 transition-transform duration-200 group-hover:scale-110 ${
-                            isActive ? 'text-white' : 'text-muted-foreground group-hover:text-primary'
-                          }`} />
-                          <span className="flex-1 truncate">{isRtl ? item.labelAr : item.labelEn}</span>
-                          {isActive && (
-                            <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
-                          )}
+                          <Icon />
+                          <span className="flex-1 truncate text-start">{isRtl ? item.labelAr : item.labelEn}</span>
                         </button>
                       )
                     }
 
                     // 3. Standard Navigation Tab
                     const isActive = activeOwnerTab === item.id
-                    const activeBg = item.activeClass || 'bg-[#0066FF] text-white shadow-md shadow-blue-500/25'
 
                     return (
                       <button
                         key={item.id}
                         type="button"
                         onClick={() => handleSelectTab(item.id as OwnerTab)}
-                        className={`group flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-start text-xs font-bold transition-all duration-200 hover:translate-x-0.5 cursor-pointer ${
-                          isActive
-                            ? activeBg
-                            : 'text-muted-foreground hover:text-foreground hover:bg-muted/70'
-                        }`}
+                        data-active={isActive ? '' : undefined}
+                        aria-current={isActive ? 'page' : undefined}
+                        className="yc-sb-item motion-press w-full cursor-pointer"
                       >
-                        <Icon className={`w-4 h-4 transition-transform duration-200 group-hover:scale-110 ${
-                          isActive
-                            ? 'text-white'
-                            : item.id === 'whatsapp'
-                            ? 'text-emerald-500'
-                            : 'text-muted-foreground group-hover:text-primary'
-                        }`} />
-                        <span className="flex-1 truncate">{isRtl ? item.labelAr : item.labelEn}</span>
+                        <Icon />
+                        <span className="flex-1 truncate text-start">{isRtl ? item.labelAr : item.labelEn}</span>
                         {item.showBadge && newRequestsCount > 0 && (
-                          <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 text-[10px] font-black rounded-full bg-rose-500 text-white shadow-xs animate-pulse">
+                          <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 text-[10px] font-black rounded-full bg-rose-500 text-white">
                             {newRequestsCount}
                           </span>
-                        )}
-                        {isActive && !item.showBadge && (
-                          <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse" />
                         )}
                       </button>
                     )
@@ -216,9 +209,9 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
           </div>
 
           {/* Sidebar Footer */}
-          <div className="shrink-0 space-y-3 border-t border-border/50 bg-muted/30 p-4">
-            <div className="flex items-center justify-between px-2">
-              <span className="text-xs font-medium text-muted-foreground">{isRtl ? 'المظهر واللغة' : 'Appearance'}</span>
+          <div className="shrink-0 space-y-2.5 border-t border-white/10 p-3">
+            <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.05] px-2 py-1.5">
+              <span className="text-[10px] font-bold text-white/55">{isRtl ? 'المظهر واللغة' : 'Theme & language'}</span>
               <div className="flex items-center gap-1">
                 <ThemeToggle />
                 <LanguageToggle />
@@ -227,29 +220,41 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
 
             <TechnicalSupportButton
               variant="block"
-              className="h-10 min-w-0 justify-center px-2 text-[11px] sm:text-xs"
+              className="h-10 min-w-0 justify-center rounded-xl border-white/10 bg-white/[0.05] px-2 text-[11px] text-white/85 hover:bg-white/10 hover:text-white sm:text-xs"
             />
 
-            <div className="pt-2 border-t border-border/30 flex items-center gap-3 px-2">
-              <Avatar className="h-10 w-10 border-2 border-primary/25 bg-gradient-to-br from-primary/15 to-cyan-500/15 shadow-sm">
+            <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.05] p-2.5">
+              <Avatar className="h-10 w-10 border-2 border-[#02CFF3]/35 shadow-sm">
                 <AvatarImage
                   src={ownerPhotoUrl || undefined}
                   alt={isRtl ? 'صورة مالك المنصة' : 'Platform owner profile'}
                   referrerPolicy="no-referrer"
                   className="object-cover object-center"
                 />
-                <AvatarFallback className="bg-transparent text-primary">
+                <AvatarFallback className="bg-[#087CF4]/20 text-[#77E7FF]">
                   <UserRound className="h-5 w-5" />
                 </AvatarFallback>
               </Avatar>
               <div className="flex-1 overflow-hidden">
-                <p className="text-xs font-semibold text-foreground truncate">
-                  {isRtl ? 'المالك العام' : 'Super Admin'}
+                <p className="text-xs font-bold text-white truncate">
+                  {isRtl ? 'مالك المنصة' : 'Platform owner'}
                 </p>
-                <p className="text-[10px] text-muted-foreground truncate">
-                  yallacodex@gmail.com
+                <p className="text-[10px] text-white/55 truncate" dir="ltr">
+                  {ownerEmail}
                 </p>
               </div>
+              {session && (
+                <button
+                  type="button"
+                  onClick={() => void session.logout()}
+                  disabled={session.busy}
+                  aria-label={isRtl ? 'تسجيل الخروج' : 'Sign out'}
+                  title={isRtl ? 'تسجيل الخروج' : 'Sign out'}
+                  className="motion-press grid size-9 shrink-0 place-items-center rounded-xl text-rose-300 hover:bg-rose-500/15 hover:text-rose-200 disabled:opacity-50 cursor-pointer"
+                >
+                  <LogOut className="size-4" />
+                </button>
+              )}
             </div>
           </div>
         </aside>
@@ -281,16 +286,16 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
             <DialogPrimitive.Portal>
               <DialogPrimitive.Backdrop className="yc-navdrawer-backdrop md:hidden" />
               <DialogPrimitive.Popup
-                className="yc-navdrawer border-e border-border bg-background p-4 md:hidden"
+                className="yc-navdrawer dark border-e border-white/5 bg-gradient-to-b from-[#0B1E45] to-[#06132E] p-4 text-white md:hidden"
                 aria-label={isRtl ? 'قائمة لوحة المالك' : 'Owner navigation'}
               >
-              <div className="mb-4 flex shrink-0 items-center justify-between border-b border-border/50 pb-3">
-                <ClinicLogo size="sm" className="max-w-[140px]" />
+              <div className="mb-4 flex shrink-0 items-center justify-between border-b border-white/10 pb-3">
+                <ClinicLogo size="sm" variant="dark" className="max-w-[140px]" />
                 <button
                   type="button"
                   onClick={() => setMobileDrawerOpen(false)}
                   aria-label={isRtl ? 'إغلاق القائمة' : 'Close navigation'}
-                  className="rounded-xl border border-border p-2 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground cursor-pointer"
+                  className="rounded-xl border border-white/15 p-2 text-white/70 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
                 >
                   <X className="size-5" />
                 </button>
@@ -299,7 +304,7 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
               <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-2 no-scrollbar">
                 {OWNER_NAVIGATION_SECTIONS.map((section) => (
                   <div key={section.id} className="space-y-1">
-                    <div className="px-3 py-1 text-[11px] font-black uppercase tracking-wider text-muted-foreground/70">
+                    <div className="px-3 py-1 text-[11px] font-black uppercase tracking-wider text-white/40">
                       {isRtl ? section.titleAr : section.titleEn}
                     </div>
 
@@ -317,11 +322,11 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
                                 setMobileDrawerOpen(false)
                                 triggerExportBackup()
                               }}
-                              className="w-full flex items-center gap-3 px-3.5 py-3 rounded-xl font-bold text-sm text-start text-muted-foreground hover:bg-muted cursor-pointer"
+                              className="yc-sb-item motion-press w-full cursor-pointer"
                             >
-                              <Icon className="w-4 h-4 text-muted-foreground" />
-                              <span className="flex-1">{isRtl ? item.labelAr : item.labelEn}</span>
-                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-muted border border-border/50">
+                              <Icon />
+                              <span className="flex-1 text-start">{isRtl ? item.labelAr : item.labelEn}</span>
+                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-white/70">
                                 JSON
                               </span>
                             </button>
@@ -339,35 +344,29 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
                                 setMobileDrawerOpen(false)
                                 triggerEditClinic()
                               }}
-                              className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl font-bold text-sm text-start cursor-pointer ${
-                                isActive
-                                  ? 'bg-[#0066FF] text-white shadow-md'
-                                  : 'text-muted-foreground hover:bg-muted'
-                              }`}
+                              data-active={isActive ? '' : undefined}
+                              className="yc-sb-item motion-press w-full cursor-pointer"
                             >
-                              <Icon className="w-4 h-4" />
-                              <span className="flex-1">{isRtl ? item.labelAr : item.labelEn}</span>
+                              <Icon />
+                              <span className="flex-1 text-start">{isRtl ? item.labelAr : item.labelEn}</span>
                             </button>
                           )
                         }
 
                         // Standard Tab
                         const isActive = activeOwnerTab === item.id
-                        const activeBg = item.activeClass || 'bg-[#0066FF] text-white shadow-md'
 
                         return (
                           <button
                             key={item.id}
                             type="button"
                             onClick={() => handleSelectTab(item.id as OwnerTab)}
-                            className={`w-full flex items-center gap-3 px-3.5 py-3 rounded-xl font-bold text-sm text-start cursor-pointer ${
-                              isActive
-                                ? activeBg
-                                : 'text-muted-foreground hover:bg-muted'
-                            }`}
+                            data-active={isActive ? '' : undefined}
+                            aria-current={isActive ? 'page' : undefined}
+                            className="yc-sb-item motion-press w-full cursor-pointer"
                           >
-                            <Icon className="w-4 h-4" />
-                            <span className="flex-1">{isRtl ? item.labelAr : item.labelEn}</span>
+                            <Icon />
+                            <span className="flex-1 text-start">{isRtl ? item.labelAr : item.labelEn}</span>
                             {item.showBadge && newRequestsCount > 0 && (
                               <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 text-[10px] font-black rounded-full bg-rose-500 text-white">
                                 {newRequestsCount}
@@ -381,11 +380,19 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
                 ))}
               </div>
 
-              <div className="shrink-0 space-y-3 border-t border-border/40 pt-4">
-                <TechnicalSupportButton variant="block" />
-                <p className="text-center text-xs text-muted-foreground">
-                  Clinic OS v2 Owner Dashboard
-                </p>
+              <div className="shrink-0 space-y-2.5 border-t border-white/10 pt-4">
+                <TechnicalSupportButton variant="block" className="h-10 rounded-xl border-white/10 bg-white/[0.05] text-white/85 hover:bg-white/10 hover:text-white" />
+                {session && (
+                  <button
+                    type="button"
+                    onClick={() => void session.logout()}
+                    disabled={session.busy}
+                    className="yc-sb-item motion-press w-full justify-center text-rose-300 hover:text-rose-200 cursor-pointer"
+                  >
+                    <LogOut />
+                    <span>{isRtl ? 'تسجيل الخروج' : 'Sign out'}</span>
+                  </button>
+                )}
               </div>
             </DialogPrimitive.Popup>
             </DialogPrimitive.Portal>

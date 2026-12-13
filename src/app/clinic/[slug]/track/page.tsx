@@ -398,9 +398,9 @@ export default function TrackQueuePage({
       {/* Top Header */}
       <header className="sticky top-0 z-40 bg-card/85 backdrop-blur-xl border-b border-border shadow-xs">
         <div className="max-w-4xl mx-auto px-4 h-16 flex items-center justify-between">
-          <div className="flex items-center gap-3">
+          <div className="flex min-w-0 items-center gap-3">
             <ClinicLogo size="sm" variant="auto" />
-            <div>
+            <div className="hidden min-w-0 sm:block">
               <h1 className="text-sm font-black text-foreground line-clamp-1">
                 {clinic?.clinicName || (isRtl ? 'يلا كلينيك' : 'Yalla Clinic')}
               </h1>
@@ -410,12 +410,12 @@ export default function TrackQueuePage({
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <ThemeToggle />
             <LanguageToggle />
             <Link
               href={getClinicPatientPortalUrl(slug)}
-              className="text-xs font-bold text-primary hover:underline px-2.5 py-1.5 rounded-xl hover:bg-primary/10 transition-colors flex items-center gap-1"
+              className="whitespace-nowrap text-xs font-bold text-primary px-2.5 py-1.5 rounded-xl hover:bg-primary/10 transition-colors flex items-center gap-1"
             >
               <span>{isRtl ? 'بوابة المريض' : 'Patient Portal'}</span>
               <ExternalLink className="w-3 h-3" />

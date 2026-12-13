@@ -406,6 +406,22 @@ export function BookingModal({
     servicePrice?: number
   } | null>(null)
 
+  // The success ticket replaces a long form: start it from the top of the
+  // sheet so the doctor header and the queue number are what the patient sees.
+  useEffect(() => {
+    if (!bookingSuccess) return
+    const toTop = () => {
+      let el = document.querySelector('[data-booking-success]')?.parentElement || null
+      while (el && el !== document.body) {
+        if (el.scrollTop > 0) el.scrollTo({ top: 0 })
+        el = el.parentElement
+      }
+    }
+    const raf = requestAnimationFrame(toTop)
+    const t = window.setTimeout(toTop, 120)
+    return () => { cancelAnimationFrame(raf); window.clearTimeout(t) }
+  }, [bookingSuccess])
+
   const provisionalEntranceEstimate = useMemo(() => {
     if (!selectedDate) return null
     try {
@@ -807,7 +823,7 @@ export function BookingModal({
       className="max-w-[440px] overflow-y-auto overscroll-contain border-slate-200/70 bg-[#F6F8FC] dark:border-slate-800 dark:bg-[#081526] sm:rounded-[32px]"
     >
         {/* Header: doctor identity on a navy stage */}
-        <div className="relative overflow-hidden bg-gradient-to-b from-[#0B1E45] to-[#06132E] px-5 pb-6 pt-5 text-white">
+        <div className="relative shrink-0 overflow-hidden bg-gradient-to-b from-[#0B1E45] to-[#06132E] px-5 pb-6 pt-5 text-white">
           <div className="pointer-events-none absolute -top-16 start-[-40px] h-48 w-48 rounded-full bg-[#087CF4]/40 blur-3xl" />
           <div className="relative flex items-center justify-between">
             <img src="/brand/yalla-clinic/app-icon.webp" alt="" className="h-9 w-9 rounded-xl" />
@@ -835,7 +851,7 @@ export function BookingModal({
           </div>
         </div>
 
-        <div className="space-y-5 p-5 sm:p-6">
+        <div className="shrink-0 space-y-5 p-5 sm:p-6">
         {isPreview && (
           <div className="bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-400 rounded-2xl p-2.5 text-center text-xs font-bold">
             ⚡ {isRtl ? 'وضع المعاينة التفاعلية — تجربة الحجز محاكاة فقط ولا تنشئ سجلاً حقيقياً' : 'Interactive preview mode: bookings are simulated and no real record is created'}
@@ -1075,61 +1091,81 @@ export function BookingModal({
 
         {/* Step Content */}
         {bookingSuccess ? (
-          <div className="yc-reveal p-5 rounded-3xl bg-gradient-to-b from-emerald-50 to-[#F1F7FC] dark:from-emerald-950/40 dark:to-[#081526] border border-emerald-200 dark:border-emerald-800 text-center space-y-4">
-            <div className="flex justify-center">
-              <PatientSuccessCheckmark size={60} />
-            </div>
-            <div>
-              <h4 className="text-lg font-black text-slate-900 dark:text-white">{isRtl ? 'تم تأكيد حجزك بنجاح!' : 'Your booking is confirmed!'}</h4>
-              <p className="text-xs text-slate-600 dark:text-slate-300 mt-1">
-                {isRtl ? 'فرع:' : 'Branch:'} <strong>{tDynamic(bookingSuccess.branchName)}</strong> • {bookingSuccess.date}
-              </p>
+          <div className="yc-reveal space-y-4 text-start" data-booking-success>
+            {/* 1. Confirmation */}
+            <div className="flex flex-col items-center gap-2 text-center">
+              <PatientSuccessCheckmark size={56} />
+              <h4 className="text-xl font-black text-slate-900 dark:text-white">{isRtl ? 'تم تأكيد حجزك' : 'Your booking is confirmed'}</h4>
+              <div className="flex flex-wrap items-center justify-center gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-300">
+                <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-700">
+                  <MapPin className="size-3.5 text-[#087CF4]" />{tDynamic(bookingSuccess.branchName)}
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-white px-2.5 py-1 tabular-nums ring-1 ring-slate-200 dark:bg-slate-900 dark:ring-slate-700">
+                  <Calendar className="size-3.5 text-[#087CF4]" />{bookingSuccess.date}
+                </span>
+              </div>
             </div>
 
-            <div className="p-4 rounded-2xl bg-white dark:bg-slate-900/90 border border-dashed border-[#087BFF]/30 space-y-2.5 shadow-xs">
-              <div className="flex items-center justify-center gap-2 flex-wrap">
-                <span className="px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[11px] font-bold">
-                  {isRtl ? 'نوع الحجز:' : 'Booking type:'}{' '}
-                  {bookingSuccess.bookingType === 'lab'
-                    ? (isRtl ? 'معمل تحاليل' : 'Lab tests')
-                    : (isRtl ? 'كشف بالعيادة' : 'Clinic consultation')}
-                </span>
-                {bookingSuccess.patientCode && clinic?.showPatientCodeInBooking !== false && (
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[11px] font-black font-mono">
-                    {isRtl ? 'كود المريض:' : 'Patient code:'} {bookingSuccess.patientCode}
-                  </span>
+            {/* 2. Ticket: queue number + code, then the details */}
+            <div className="overflow-hidden rounded-3xl bg-white shadow-[0_10px_30px_-12px_rgba(6,26,56,0.25)] ring-1 ring-slate-200/80 dark:bg-slate-900 dark:ring-slate-800">
+              <div className="flex items-center justify-between gap-4 bg-gradient-to-b from-[#0B1E45] to-[#06132E] p-5 text-white">
+                <div className="min-w-0">
+                  <div className="text-xs font-bold text-white/60">{isRtl ? 'رقم دورك' : 'Your queue number'}</div>
+                  <div className="mt-1 font-mono text-5xl font-black leading-none tabular-nums" dir="ltr">#{bookingSuccess.queueNumber}</div>
+                  <div className="mt-2 text-xs font-bold text-[#77E7FF]">
+                    {bookingSuccess.aheadCount === 0
+                      ? (isRtl ? 'أنت الأول في الدور' : 'You are first in line')
+                      : (isRtl ? `قبلك ${bookingSuccess.aheadCount} في الدور` : `${bookingSuccess.aheadCount} ahead of you`)}
+                  </div>
+                </div>
+                {(bookingSuccess.patientCode || bookingSuccess.appointmentId) && (
+                  <div className="shrink-0 rounded-2xl bg-white p-2 [&_svg]:h-auto [&_svg]:max-w-[120px]">
+                    <BarcodeSvg
+                      value={String(bookingSuccess.patientCode || bookingSuccess.appointmentId)}
+                      mode={clinic?.patientCodeType === 'barcode' ? 'barcode' : 'qr'}
+                      height={44}
+                      showText={Boolean(bookingSuccess.patientCode)}
+                    />
+                  </div>
                 )}
               </div>
-              <div className="text-xs font-bold text-slate-500">{isRtl ? 'رقم دورك المعتمد' : 'Your confirmed queue number'}</div>
-              <div className="text-4xl font-black text-sky-600 dark:text-sky-400 font-mono">
-                #{bookingSuccess.queueNumber}
+              <div className="relative h-0 border-t-2 border-dashed border-slate-200 dark:border-slate-700">
+                <span className="absolute -top-3 -start-3 size-6 rounded-full bg-[#F6F8FC] dark:bg-[#081526]" />
+                <span className="absolute -top-3 -end-3 size-6 rounded-full bg-[#F6F8FC] dark:bg-[#081526]" />
               </div>
-              {(bookingSuccess.patientCode || bookingSuccess.appointmentId) && (
-                <div className="flex justify-center py-1">
-                  <BarcodeSvg
-                    value={String(bookingSuccess.patientCode || bookingSuccess.appointmentId)}
-                    mode={clinic?.patientCodeType === 'barcode' ? 'barcode' : 'qr'}
-                    height={34}
-                  />
+              <dl className="grid grid-cols-2 gap-x-4 gap-y-3 p-5 text-sm">
+                <div className="min-w-0">
+                  <dt className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{isRtl ? 'نوع الحجز' : 'Booking type'}</dt>
+                  <dd className="mt-0.5 font-black text-slate-900 dark:text-white">
+                    {bookingSuccess.bookingType === 'lab'
+                      ? (isRtl ? 'معمل تحاليل' : 'Lab tests')
+                      : (isRtl ? 'كشف بالعيادة' : 'Clinic visit')}
+                  </dd>
                 </div>
-              )}
-              <div className="text-[11px] text-slate-400">
-                {bookingSuccess.aheadCount === 0
-                  ? (isRtl ? 'أنت الأول في قائمة الانتظار لهذا اليوم' : 'You are first in the queue for this day')
-                  : (isRtl ? `يوجد ${bookingSuccess.aheadCount} في قائمة الانتظار أمامك` : `${bookingSuccess.aheadCount} ahead of you in the queue`)}
-              </div>
-              {bookingSuccess.estimatedEntranceTime12H && (
-                <div className="text-xs font-black text-[#0D9488] pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-center gap-1.5">
-                  <Clock className="w-3.5 h-3.5" />
-                  <span>{isRtl ? 'موعد الدخول المتوقع (تقديري):' : 'Estimated entry time:'} {bookingSuccess.estimatedEntranceTime12H}</span>
+                <div className="min-w-0">
+                  <dt className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{isRtl ? 'طريقة الدفع' : 'Payment'}</dt>
+                  <dd className="mt-0.5 font-black text-slate-900 dark:text-white">
+                    {bookingSuccess.paymentMethod === 'cash' ? paymentMethodLabel('cash') : bookingSuccess.paymentMethod}
+                  </dd>
                 </div>
-              )}
-              <div className="text-[11px] font-bold text-sky-600 dark:text-sky-400 pt-1 border-t border-slate-100 dark:border-slate-800">
-                {isRtl ? 'طريقة الدفع:' : 'Payment method:'} {bookingSuccess.paymentMethod === 'cash' ? paymentMethodLabel('cash') : bookingSuccess.paymentMethod}
-              </div>
+                {bookingSuccess.estimatedEntranceTime12H && (
+                  <div className="min-w-0">
+                    <dt className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{isRtl ? 'الدخول المتوقع' : 'Estimated entry'}</dt>
+                    <dd className="mt-0.5 inline-flex items-center gap-1 font-black text-[#0D9488] tabular-nums">
+                      <Clock className="size-3.5" />{bookingSuccess.estimatedEntranceTime12H}
+                    </dd>
+                  </div>
+                )}
+                {bookingSuccess.patientCode && clinic?.showPatientCodeInBooking !== false && (
+                  <div className="min-w-0">
+                    <dt className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{isRtl ? 'كود المريض' : 'Patient code'}</dt>
+                    <dd className="mt-0.5 font-mono font-black text-slate-900 dark:text-white" dir="ltr">{bookingSuccess.patientCode}</dd>
+                  </div>
+                )}
+              </dl>
             </div>
 
-            {/* Real Web Push Notification Activation */}
+            {/* 3. Lock-screen alerts */}
             <PatientPushNotificationManager
               clinicId={clinic?.id}
               clinicSlug={slug}
@@ -1138,33 +1174,20 @@ export function BookingModal({
               compact
             />
 
-            <div className="space-y-2 pt-2">
-              {/* Link 1: Track live queue */}
+            {/* 4. Next steps */}
+            <div className="space-y-2.5">
               <Link
                 href={`/clinic/${slug}/track/${bookingSuccess.appointmentId}`}
                 onClick={onClose}
-                className="w-full py-3 rounded-2xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-extrabold text-xs flex items-center justify-center gap-2 shadow-lg hover:shadow-xl transition-all"
+                className="motion-press flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#087CF4] text-sm font-black text-white shadow-lg shadow-[#087CF4]/25 transition-colors hover:bg-[#0769D1]"
               >
-                <span>{isRtl ? 'متابعة وتتبع الدور المباشر' : 'Track your live turn'}</span>
-                <ExternalLink className="w-4 h-4" />
+                <span>{isRtl ? 'تابع دورك مباشر' : 'Track your turn live'}</span>
+                <ExternalLink className="size-4" />
               </Link>
-
-              {/* Link 2: Clinic Public Homepage & Booking (Title: موقع العيادة والحجز) */}
-              <a
-                href={getClinicUrl(slug, '', clinic?.customDomain)}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={onClose}
-                className="w-full py-2.5 rounded-2xl bg-white dark:bg-slate-800 border border-sky-200 dark:border-slate-700 text-sky-700 dark:text-sky-300 font-bold text-xs hover:bg-sky-50 flex items-center justify-center gap-1.5 transition-colors"
-              >
-                <Globe className="w-4 h-4" />
-                <span>{isRtl ? 'موقع العيادة والحجز' : 'Clinic website & booking'}</span>
-              </a>
-
-              {/* WhatsApp Share Button */}
-              <button
-                type="button"
-                onClick={() => {
+              <div className="grid grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => {
                   const trackUrl = getClinicUrl(slug, `/track/${bookingSuccess.appointmentId}`, clinic?.customDomain)
                   const clinicHomepageUrl = getClinicUrl(slug, '', clinic?.customDomain)
                   const message = formatBookingWhatsAppMessage({
@@ -1182,16 +1205,26 @@ export function BookingModal({
                     message,
                   })
                 }}
-                className="w-full py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center justify-center gap-1.5 shadow-md shadow-emerald-600/20 transition-all cursor-pointer"
-              >
-                <MessageSquare className="w-4 h-4" />
-                <span>{isRtl ? 'إرسال تفاصيل الحجز للمريض عبر واتساب' : 'Send booking details via WhatsApp'}</span>
-              </button>
-
+                  className="motion-press flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-emerald-600 px-2 text-xs font-black text-white transition-colors hover:bg-emerald-500 cursor-pointer"
+                >
+                  <MessageSquare className="size-4 shrink-0" />
+                  <span className="truncate">{isRtl ? 'ابعت التفاصيل واتساب' : 'Send on WhatsApp'}</span>
+                </button>
+                <a
+                  href={getClinicUrl(slug, '', clinic?.customDomain)}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={onClose}
+                  className="motion-press flex h-11 items-center justify-center gap-1.5 rounded-2xl bg-white px-2 text-xs font-black text-slate-800 ring-1 ring-slate-200 transition-colors hover:bg-slate-50 dark:bg-slate-900 dark:text-slate-100 dark:ring-slate-700"
+                >
+                  <Globe className="size-4 shrink-0 text-[#087CF4]" />
+                  <span className="truncate">{isRtl ? 'موقع العيادة' : 'Clinic website'}</span>
+                </a>
+              </div>
               <button
                 type="button"
                 onClick={onClose}
-                className="w-full py-2 rounded-2xl bg-slate-100 dark:bg-slate-800/60 text-slate-500 font-bold text-xs hover:bg-slate-200 transition-colors cursor-pointer"
+                className="h-10 w-full rounded-2xl text-xs font-bold text-slate-500 transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 {isRtl ? 'إغلاق' : 'Close'}
               </button>

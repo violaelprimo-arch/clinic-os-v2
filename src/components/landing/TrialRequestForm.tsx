@@ -830,7 +830,7 @@ export function TrialRequestForm({
         <button
           type="submit"
           disabled={isSubmitting || form.doctorPhoto.uploading || form.branchPhoto.uploading}
-          className="flex-1 py-3 rounded-xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-black text-xs shadow-md hover:opacity-95 transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
+          className="flex-1 py-3 rounded-xl bg-[#087CF4] hover:bg-[#0769D1] text-white font-black text-xs shadow-md hover:opacity-95 transition-all cursor-pointer disabled:opacity-50 flex items-center justify-center gap-1.5"
         >
           {isSubmitting ? (
             <>

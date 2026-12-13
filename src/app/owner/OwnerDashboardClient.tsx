@@ -3,7 +3,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { LandingPageManager } from '@/components/owner/LandingPageManager'
 import { MediaUploader } from '@/components/common/MediaUploader'
-import { OwnerAccessGate } from '@/components/owner/OwnerAccessGate'
 import { useOwnerNavigation } from '@/components/owner/OwnerNavigationContext'
 import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/ui/password-input'
@@ -174,7 +173,8 @@ function getDoctorExpirationInfo(expirationDate?: string, isActive?: boolean, is
 }
 
 export default function OwnerDashboardClient() {
-  return <OwnerAccessGate><OwnerDashboard /></OwnerAccessGate>
+  // Access is checked once for the whole panel in app/owner/layout.tsx.
+  return <OwnerDashboard />
 }
 
 function OwnerDashboard() {

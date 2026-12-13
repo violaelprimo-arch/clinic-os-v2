@@ -243,7 +243,7 @@ export function LandingTestimonialsSection({
                     resetForm()
                     setModalOpen(true)
                   }}
-                  className="px-6 py-3 rounded-2xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-bold text-xs sm:text-sm shadow-md hover:shadow-lg transition-all cursor-pointer inline-flex items-center gap-2"
+                  className="px-6 py-3 rounded-2xl bg-[#087CF4] hover:bg-[#0769D1] text-white font-bold text-xs sm:text-sm shadow-md hover:shadow-lg transition-all cursor-pointer inline-flex items-center gap-2"
                 >
                   <MessageSquarePlus className="w-4 h-4" />
                   <span>{isRtl ? 'شارك تجربتك الآن كطبيب أو عيادة' : 'Submit Your Review Now'}</span>
@@ -402,7 +402,7 @@ export function LandingTestimonialsSection({
                 <button
                   type="submit"
                   disabled={isSubmitting}
-                  className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white text-xs font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shadow-md"
+                  className="px-6 py-2.5 rounded-xl bg-[#087CF4] hover:bg-[#0769D1] text-white text-xs font-bold cursor-pointer disabled:opacity-50 flex items-center gap-1.5 shadow-md"
                 >
                   {isSubmitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{isRtl ? 'إرسال التقييم' : 'Send review'}</span>

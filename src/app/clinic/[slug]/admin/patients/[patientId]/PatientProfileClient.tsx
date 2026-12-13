@@ -437,7 +437,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
       {/* Patient Sticky Summary Sidebar */}
       <div className="lg:col-span-4 lg:sticky lg:top-20 yalla-card p-6 border border-[#087BFF]/20 bg-gradient-to-b from-[#F1F7FC]/70 to-card dark:from-[#082544]/40 dark:to-card space-y-5">
         <div className="flex flex-col items-center text-center gap-3">
-          <div className="w-20 h-20 rounded-3xl bg-gradient-to-br from-[#087BFF] to-[#0D9488] text-white flex items-center justify-center shrink-0 shadow-lg shadow-[#087BFF]/20">
+          <div className="w-20 h-20 rounded-3xl bg-[#087CF4] text-white flex items-center justify-center shrink-0 shadow-lg shadow-[#087BFF]/20">
             <User className="w-9 h-9" />
           </div>
           <div>

@@ -767,7 +767,7 @@ export function LandingPageManager() {
             type="button"
             disabled={busy}
             onClick={handleSaveAndPublish}
-            className="px-6 py-2.5 rounded-2xl bg-gradient-to-r from-[#0066dc] to-[#00a8e8] text-white font-black text-xs shadow-md hover:opacity-95 transition-all cursor-pointer flex items-center gap-2"
+            className="px-6 py-2.5 rounded-2xl bg-[#087CF4] hover:bg-[#0769D1] text-white font-black text-xs shadow-md hover:opacity-95 transition-all cursor-pointer flex items-center gap-2"
           >
             {busy ? (
               <>

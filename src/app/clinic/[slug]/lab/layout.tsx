@@ -24,7 +24,6 @@ import {
   TestTube2,
   Activity,
 } from 'lucide-react'
-import { motion } from 'framer-motion'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
 import { ClinicLoading } from '@/components/clinic/ClinicLoading'
@@ -195,7 +194,7 @@ export default function LabPortalLayout({
   }
 
   const SidebarContent = () => (
-    <div className="flex flex-col h-full bg-gradient-to-b from-[#082544] via-[#0B2E52] to-[#082544] text-white border-e border-white/10">
+    <div className="yc-sidebar dark flex flex-col h-full bg-gradient-to-b from-[#0B1E45] to-[#06132E] text-white border-e border-white/5">
       {/* Yalla Lab Brand Header */}
       <div className="p-4 border-b border-white/10 space-y-3">
         <div className="flex items-center gap-3">
@@ -206,7 +205,7 @@ export default function LabPortalLayout({
               className="w-10 h-10 rounded-xl object-cover border border-[#06B6D4]/40 shadow-sm bg-white shrink-0"
             />
           ) : (
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-[#087BFF] to-[#0D9488] flex items-center justify-center shadow-md shadow-[#087BFF]/30 shrink-0">
+            <div className="w-10 h-10 rounded-xl bg-[#087CF4] flex items-center justify-center shadow-md shadow-[#087BFF]/30 shrink-0">
               <Activity className="w-5 h-5 text-white" />
             </div>
           )}
@@ -226,7 +225,7 @@ export default function LabPortalLayout({
             {user?.name || (clinic?.doctorName ? doctorDisplayName(clinic.doctorName, language !== 'en') : (language === 'en' ? 'Lab manager' : 'مسؤول المعمل'))}
           </span>
           <span className="text-[10px] font-bold text-[#06B6D4] shrink-0">
-            {user?.branchName || (user?.role === 'doctor' ? 'كل الفروع' : 'الفرع الرئيسي')}
+            {user?.branchName || (user?.role === 'doctor' ? (language === 'en' ? 'All branches' : 'كل الفروع') : (language === 'en' ? 'Main branch' : 'الفرع الرئيسي'))}
           </span>
         </div>
       </div>
@@ -240,29 +239,14 @@ export default function LabPortalLayout({
             <Link
               key={item.id}
               href={item.href}
-              className={`relative flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
-                active
-                  ? 'text-white shadow-md shadow-[#087BFF]/30'
-                  : 'text-slate-300 hover:bg-white/10 hover:text-white'
-              }`}
+              data-active={active ? '' : undefined}
+              aria-current={active ? 'page' : undefined}
+              className="yc-sb-item motion-press"
             >
-              {active && (
-                <motion.span
-                  layoutId="lab-sidebar-active"
-                  transition={{ type: 'spring', stiffness: 380, damping: 32 }}
-                  className="absolute inset-0 rounded-xl bg-gradient-to-l from-[#087BFF] to-[#0D9488] -z-0"
-                />
-              )}
-              <span className="relative z-10 flex items-center gap-2.5 min-w-0">
-                <Icon className="w-4 h-4 shrink-0" />
-                <span className="truncate">{item.name}</span>
-              </span>
+              <Icon />
+              <span className="flex-1 truncate">{item.name}</span>
               {item.badge && (
-                <span
-                  className={`relative z-10 text-[10px] font-black px-2 py-0.5 rounded-full ${
-                    active ? 'bg-white/20 text-white' : 'bg-[#06B6D4]/20 text-[#06B6D4]'
-                  }`}
-                >
+                <span className="shrink-0 rounded-full border border-[#02CFF3]/25 bg-[#02CFF3]/10 px-2 py-0.5 text-[10px] font-bold text-[#77E7FF]">
                   {item.badge}
                 </span>
               )}
@@ -278,8 +262,8 @@ export default function LabPortalLayout({
             href={`/clinic/${slug}/admin/doctor`}
             className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold bg-white/10 text-white hover:bg-white/20 transition"
           >
-            <Stethoscope className="w-4 h-4 text-[#06B6D4]" />
-            <span>العودة للوحة العيادة</span>
+            <Stethoscope className="w-4 h-4 text-[#02CFF3]" />
+            <span>{language === 'en' ? 'Back to clinic panel' : 'العودة للوحة العيادة'}</span>
           </Link>
         )}
         <button
@@ -319,7 +303,7 @@ export default function LabPortalLayout({
               type="button"
               onClick={() => setMobileOpen(false)}
               aria-label={isRtl ? 'إغلاق القائمة' : 'Close navigation'}
-              className="absolute top-3 end-3 z-10 p-1.5 rounded-lg bg-muted text-foreground"
+              className="absolute top-3 end-3 z-10 p-1.5 rounded-lg bg-white/10 text-white"
             >
               <X className="w-4 h-4" />
             </button>
@@ -345,7 +329,7 @@ export default function LabPortalLayout({
             <div className="flex items-center gap-2">
               <span className="w-2.5 h-2.5 rounded-full bg-primary animate-pulse" />
               <span className="text-xs sm:text-sm font-black text-foreground">
-                {clinic?.clinicName ? `${clinic.clinicName} — بوابة المعمل والأشعة` : 'نظام المعمل والأشعة الذكي'}
+                {clinic?.clinicName ? `${clinic.clinicName} — ${language === 'en' ? 'Lab & radiology portal' : 'بوابة المعمل والأشعة'}` : (language === 'en' ? 'Lab & radiology portal' : 'بوابة المعمل والأشعة')}
               </span>
             </div>
           </div>
@@ -358,7 +342,7 @@ export default function LabPortalLayout({
               className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 text-primary border border-primary/25 text-xs font-bold hover:bg-primary/20 transition"
             >
               <Tv className="w-3.5 h-3.5" />
-              <span>فتح شاشة النداء</span>
+              <span>{language === 'en' ? 'Open call screen' : 'فتح شاشة النداء'}</span>
               <ExternalLink className="w-3 h-3" />
             </a>
             <LanguageToggle />

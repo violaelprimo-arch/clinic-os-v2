@@ -227,7 +227,7 @@ export function ClinicLocationMap({
       dir={dir}
     >
       {/* Top Header Card */}
-      <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-br from-[#0066dc] via-[#007fe8] to-[#00b4d8] text-white p-5 sm:p-6 shadow-xl shadow-sky-600/15">
+      <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-b from-[#0B1E45] to-[#06132E] text-white p-5 sm:p-6 shadow-xl shadow-[#061A38]/20">
         <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-[11px] font-bold">

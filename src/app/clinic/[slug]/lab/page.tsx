@@ -359,7 +359,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
         className="rounded-3xl bg-white dark:bg-card border border-[#087BFF]/15 p-4 sm:p-5 shadow-xs flex flex-col lg:flex-row lg:items-center justify-between gap-4"
       >
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-[#087BFF] to-[#0D9488] text-white flex items-center justify-center shadow-md shadow-[#087BFF]/25 shrink-0">
+          <div className="w-12 h-12 rounded-2xl bg-[#087CF4] text-white flex items-center justify-center shadow-md shadow-[#087BFF]/25 shrink-0">
             <Microscope className="w-6 h-6" />
           </div>
           <div>
