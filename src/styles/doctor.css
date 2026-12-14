@@ -94,22 +94,52 @@
   .yc-dx-ready { animation: motionPop var(--motion-slow) var(--ease-out-soft) both; }
 
   /* ---------- Case summary ---------- */
+  /* Pace strip under the band (same navy, quieter) */
+  .yc-dx-pace {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 1rem;
+    padding: 0.55rem 1.25rem 0.65rem;
+    background: #06132e;
+    color: rgb(255 255 255 / 0.72);
+    font-size: 0.75rem;
+    font-weight: 700;
+    border-top: 1px solid rgb(255 255 255 / 0.07);
+  }
+  .yc-dx-pace:empty { display: none; }
+  .yc-dx-pace-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+  }
+  .yc-dx-pace-item svg { width: 0.9rem; height: 0.9rem; color: #77e7ff; }
+  .yc-dx-pace-item em { font-style: normal; color: rgb(255 255 255 / 0.45); font-weight: 600; }
+  .yc-dx-pace-item[data-tone='amber'] { color: #fcd34d; }
+  .yc-dx-pace-item[data-tone='amber'] svg { color: #fcd34d; }
+  .yc-dx-pace-item[data-tone='ok'] svg { color: #34d399; }
+
   .yc-dx-summary {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 1px;
     overflow: hidden;
     border-radius: 0 0 calc(1.75rem - 1px) calc(1.75rem - 1px);
     background: var(--border);
   }
   .yc-dx-summary .yc-dx-complaint { grid-column: 1 / -1; }
+  .yc-dx-summary .yc-dx-last { grid-column: 1 / -1; order: 5; }
   @media (max-width: 639px) {
     .yc-dx-summary .yc-dx-cell:not(.yc-dx-complaint) { padding: 0.65rem 0.75rem; }
     .yc-dx-summary .yc-dx-cell:not(.yc-dx-complaint) p { font-size: 0.75rem; }
   }
   @media (min-width: 1280px) {
-    .yc-dx-summary { grid-template-columns: minmax(0, 2.2fr) repeat(3, minmax(0, 1fr)); }
-    .yc-dx-summary .yc-dx-complaint { grid-column: auto; }
+    .yc-dx-summary { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); }
+    .yc-dx-summary .yc-dx-complaint,
+    .yc-dx-summary .yc-dx-last { grid-column: auto; order: 0; }
   }
   .yc-dx-cell {
     display: flex;
@@ -150,6 +180,19 @@
   .dark .yc-dx-cell[data-tone='rose'] p { color: #fda4af; }
 
   /* ---------- Tabs ---------- */
+  .yc-dx-tabbar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .yc-dx-tabbar > .yc-dx-tabs { flex: 1 1 auto; min-width: 0; }
+  .yc-dx-tabbar-end {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.35rem;
+  }
   .yc-dx-tabs {
     position: relative;
     display: flex;
@@ -337,4 +380,11 @@
 .motion-page:has(.yc-rx-preview-full) {
   animation: none !important;
   transform: none !important;
+}
+
+/* Focus mode: only the patient bar and the prescription stay on screen */
+html[data-yc-focus] .yc-sidebar,
+html[data-yc-focus] .yc-topbar,
+html[data-yc-focus] .yc-bottomnav {
+  display: none !important;
 }

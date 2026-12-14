@@ -32,6 +32,7 @@ import {
 } from '@/lib/queueSync'
 import type { QueueTransitionAction } from '@/lib/server/queue-transition'
 import type { DoctorStatsSummary } from '@/components/clinic/doctor/DoctorStatsGrid'
+import { EMPTY_CASE_HISTORY, type CaseHistory } from '@/lib/doctor-case-history'
 import { CurrentPatientDeck } from '@/components/clinic/doctor/CurrentPatientDeck'
 import { CollapsibleQueueSidebar } from '@/components/clinic/doctor/CollapsibleQueueSidebar'
 import {
@@ -68,6 +69,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
   // What the prescription currently says about allergies / chronic diseases, so the case
   // summary never says "none" while the editor below shows a recorded allergy.
   const [rxFlags, setRxFlags] = useState({ allergies: '', chronicDiseases: '' })
+  const [caseHistory, setCaseHistory] = useState<CaseHistory>(EMPTY_CASE_HISTORY)
   const [lastVisitDate, setLastVisitDate] = useState<string | null>(null)
   const [focusMode, setFocusMode] = useState(false)
   // The live queue is hidden by default to keep the workspace calm; the doctor
@@ -544,11 +546,34 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
   const handleToggleFocusMode = () => {
     setFocusMode((prev) => {
       const next = !prev
+      // Focus = the patient and the prescription only.
+      if (next) setActiveTab('prescription')
       // Focus mode hides the queue; leaving it restores the doctor's choice.
       setQueueCollapsed(next ? true : queuePrefRef.current, false)
       return next
     })
   }
+
+  // Focus mode hides the app chrome (sidebar, top bar, mobile nav) too; Esc leaves it.
+  useEffect(() => {
+    const root = document.documentElement
+    if (!focusMode) {
+      root.removeAttribute('data-yc-focus')
+      return
+    }
+    root.setAttribute('data-yc-focus', '')
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || e.defaultPrevented) return
+      if (document.querySelector('[role="dialog"], .yc-rx-preview-full')) return
+      setFocusMode(false)
+      setQueueCollapsed(queuePrefRef.current, false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      root.removeAttribute('data-yc-focus')
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [focusMode])
 
   // Safe Opt-In Keyboard Shortcuts (never triggers inside form inputs & never auto-saves Rx)
   useEffect(() => {
@@ -622,66 +647,16 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
         </div>
       ) : null}
 
-      {/* Slim toolbar: clinic status on one side, view controls on the other */}
-      {!focusMode && (
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-black ${
-              scheduleStatus.isPausedReception
-                ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
-                : scheduleStatus.isOpen
-                ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-                : 'bg-secondary text-muted-foreground'
-            }`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${scheduleStatus.isPausedReception ? 'bg-amber-500' : scheduleStatus.isOpen ? 'bg-emerald-500 motion-safe:animate-pulse' : 'bg-muted-foreground'}`} />
-              {scheduleStatus.isPausedReception
-                ? (isRtl ? 'الحجز متوقف مؤقتاً' : 'Booking paused')
-                : scheduleStatus.isOpen
-                ? (isRtl ? 'العيادة شغالة' : 'Clinic open')
-                : (isRtl ? 'خارج ساعات العمل' : 'Outside working hours')}
-            </span>
-            <span className="truncate text-xs font-bold text-muted-foreground">{scheduleStatus.branchLabel} • {scheduleStatus.dateLabel}</span>
-            <span className="hidden items-center gap-3 text-xs font-bold text-muted-foreground md:inline-flex">
-              <span><b className="font-mono text-foreground tabular-nums">{statsSummary.waitingCount}</b> {isRtl ? 'مستني' : 'waiting'}</span>
-              <span><b className="font-mono text-foreground tabular-nums">{statsSummary.completedCount}</b> {isRtl ? 'خلصوا' : 'done'}</span>
-            </span>
-            {queueError && (
-              <Badge variant="destructive" className="text-[11px] font-bold gap-1">
-                <AlertTriangle className="w-3 h-3" />
-                <span>{queueError}</span>
-              </Badge>
-            )}
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => setQueueCollapsed((c) => !c)}
-              aria-pressed={!queueCollapsed}
-              className="yc-dx-tool motion-press"
-            >
-              <Users className="text-[#087CF4]" />
-              <span>{isRtl ? 'الطابور' : 'Queue'}</span>
-              <span className="yc-dx-tab-count">{waitingPatients.length}</span>
-            </button>
-            <button type="button" onClick={handleToggleFocusMode} className="yc-dx-tool motion-press">
-              <Maximize2 className="text-[#087CF4]" />
-              <span className="hidden sm:inline">{isRtl ? 'وضع التركيز' : 'Focus mode'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setShowShortcutsModal(true)}
-              className="yc-dx-tool motion-press !px-2.5"
-              title={isRtl ? 'اختصارات لوحة المفاتيح' : 'Keyboard shortcuts'}
-              aria-label={isRtl ? 'اختصارات لوحة المفاتيح' : 'Keyboard shortcuts'}
-            >
-              <Keyboard className="text-muted-foreground" />
-            </button>
-          </div>
-        </div>
+      {/* Live-queue problems are the only thing shown above the patient */}
+      {!focusMode && queueError && (
+        <Badge variant="destructive" className="text-[11px] font-bold gap-1">
+          <AlertTriangle className="w-3 h-3" />
+          <span>{queueError}</span>
+        </Badge>
       )}
 
-      {/* Current Active / Next Patient Deck */}
-      <CurrentPatientDeck
+      {/* Current Active / Next Patient Deck (focus mode shows the slim bar instead) */}
+      {!focusMode && <CurrentPatientDeck
         slug={slug}
         patient={currentPatient}
         nextWaitingPatient={nextWaitingPatient}
@@ -697,7 +672,17 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
         onOpenClinicalTab={(tab) => setActiveTab(tab)}
         fallbackAllergies={rxFlags.allergies}
         fallbackChronic={rxFlags.chronicDiseases}
-      />
+        caseHistory={caseHistory}
+        averageExamMinutes={statsSummary.averageExamMinutes}
+        clinicNotice={
+          scheduleStatus.isPausedReception
+            ? (isRtl ? 'الحجز متوقف مؤقتاً' : 'Booking paused')
+            : !scheduleStatus.isOpen
+            ? (isRtl ? 'خارج ساعات العمل' : 'Outside working hours')
+            : null
+        }
+        waitingSince={waitingPatients.map((a) => a.arrivedAt || a.checkedInAt || a.createdAt || null)}
+      />}
 
       {/* Main Split Workspace: Clinical Tabs + Collapsible Real-Time Queue */}
       <div className={`grid gap-4 items-start ${queueCollapsed ? 'lg:grid-cols-1' : 'lg:grid-cols-12'}`}>
@@ -734,6 +719,41 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
             }}
             onHistoryLastVisitLoaded={setLastVisitDate}
             onRxFlagsChange={setRxFlags}
+            onCaseHistory={setCaseHistory}
+            tabsEnd={
+              <>
+                <button
+                  type="button"
+                  onClick={() => setQueueCollapsed((c) => !c)}
+                  aria-pressed={!queueCollapsed}
+                  className="yc-dx-tool motion-press"
+                  title={isRtl ? 'الطابور' : 'Queue'}
+                >
+                  <Users className="text-[#087CF4]" />
+                  <span className="hidden xl:inline">{isRtl ? 'الطابور' : 'Queue'}</span>
+                  <span className="yc-dx-tab-count">{waitingPatients.length}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleToggleFocusMode}
+                  className="yc-dx-tool motion-press"
+                  title={isRtl ? 'وضع التركيز (Alt+F)' : 'Focus mode (Alt+F)'}
+                  aria-label={isRtl ? 'وضع التركيز' : 'Focus mode'}
+                >
+                  <Maximize2 className="text-[#087CF4]" />
+                  <span className="hidden xl:inline">{isRtl ? 'تركيز' : 'Focus'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowShortcutsModal(true)}
+                  className="yc-dx-tool motion-press !px-2.5 hidden md:inline-flex"
+                  title={isRtl ? 'اختصارات لوحة المفاتيح' : 'Keyboard shortcuts'}
+                  aria-label={isRtl ? 'اختصارات لوحة المفاتيح' : 'Keyboard shortcuts'}
+                >
+                  <Keyboard className="text-muted-foreground" />
+                </button>
+              </>
+            }
           />
         </div>
 

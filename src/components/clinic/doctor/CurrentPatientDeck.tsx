@@ -15,6 +15,10 @@ import {
   Play,
   SkipForward,
   Stethoscope,
+  History,
+  FlaskConical,
+  Timer,
+  Users,
   UserCheck,
   UserX,
 } from 'lucide-react'
@@ -22,6 +26,8 @@ import { useLanguage } from '@/context/LanguageContext'
 import { ActionMenu, type ActionMenuItem } from '@/components/common/ActionMenu'
 import { computeActiveExamElapsedMs, formatExamElapsedClock } from '@/lib/examTimer'
 import type { QueueTransitionAction } from '@/lib/server/queue-transition'
+import { computeQueuePace, EMPTY_CASE_HISTORY, type CaseHistory } from '@/lib/doctor-case-history'
+import { VitalsSparkline } from '@/components/clinic/doctor/VitalsTrendChart'
 
 export interface CurrentPatientDeckProps {
   slug: string
@@ -34,10 +40,18 @@ export interface CurrentPatientDeckProps {
   onCallNext: () => Promise<void>
   onCompleteAndCallNext: () => Promise<void>
   /** Jump to a clinical tab, e.g. to edit allergies or vitals. */
-  onOpenClinicalTab?: (tab: 'exam' | 'vitals' | 'prescription') => void
+  onOpenClinicalTab?: (tab: 'exam' | 'vitals' | 'prescription' | 'history' | 'labs') => void
   /** Used when the appointment itself has no flags but the prescription does. */
   fallbackAllergies?: string
   fallbackChronic?: string
+  /** Last visit, last lab result and vitals trend (loaded with the patient history). */
+  caseHistory?: CaseHistory
+  /** Clinic average consultation length today, minutes (null = no data yet). */
+  averageExamMinutes?: number | null
+  /** When each waiting patient arrived/booked, for the pace line. */
+  waitingSince?: Array<string | number | null | undefined>
+  /** Exceptional clinic state for the pace strip, e.g. booking paused. */
+  clinicNotice?: string | null
 }
 
 function listText(value: unknown): string {
@@ -62,6 +76,10 @@ export function CurrentPatientDeck({
   onOpenClinicalTab,
   fallbackAllergies,
   fallbackChronic,
+  caseHistory = EMPTY_CASE_HISTORY,
+  averageExamMinutes = null,
+  waitingSince = [],
+  clinicNotice = null,
 }: CurrentPatientDeckProps) {
   const { isRtl, tDynamic } = useLanguage()
   const [tickNowMs, setTickNowMs] = useState(() => Date.now())
@@ -72,8 +90,8 @@ export function CurrentPatientDeck({
   const inRoom = isExamActive || isExamPaused
 
   useEffect(() => {
-    if (!isExamActive) return
-    const interval = window.setInterval(() => setTickNowMs(Date.now()), 1000)
+    // Every second while the timer runs; every 30s otherwise so waiting times stay fresh.
+    const interval = window.setInterval(() => setTickNowMs(Date.now()), isExamActive ? 1000 : 30000)
     return () => window.clearInterval(interval)
   }, [isExamActive, patient?.id])
 
@@ -153,8 +171,22 @@ export function CurrentPatientDeck({
     bpText ? `${isRtl ? 'ضغط' : 'BP'} ${bpText}` : '',
     vitals.pulse || vitals.heartRate ? `${isRtl ? 'نبض' : 'Pulse'} ${vitals.pulse || vitals.heartRate}` : '',
     vitals.temperature || vitals.temp ? `${isRtl ? 'حرارة' : 'Temp'} ${vitals.temperature || vitals.temp}°` : '',
-    vitals.weight ? `${isRtl ? 'وزن' : 'Wt'} ${vitals.weight}` : '',
+    vitals.weight || vitals.weightKg ? `${isRtl ? 'وزن' : 'Wt'} ${vitals.weight || vitals.weightKg}` : '',
   ].filter(Boolean)
+
+  // Pace: how far this consultation runs over the clinic average and what is still waiting.
+  const pace = computeQueuePace({
+    avgConsultMin: averageExamMinutes || 12,
+    currentElapsedMin: inRoom ? Math.round(elapsedMs / 60000) : null,
+    waitingCreatedAt: waitingSince,
+    nowMs: tickNowMs,
+  })
+  const hasAvg = Boolean(averageExamMinutes)
+  const lastVisit = caseHistory.lastVisit
+  const lastLab = caseHistory.lastLab
+  const sysSeries = caseHistory.vitals.map((p) => p.systolic).filter((v): v is number => v !== null)
+  const fmtMin = (m: number) =>
+    m >= 60 ? (isRtl ? `${Math.floor(m / 60)} س ${m % 60} د` : `${Math.floor(m / 60)}h ${m % 60}m`) : isRtl ? `${m} د` : `${m} min`
 
   const genderLabel =
     patient.gender === 'female' || patient.gender === 'أنثى'
@@ -166,7 +198,6 @@ export function CurrentPatientDeck({
     patient.age ? (isRtl ? `${patient.age} سنة` : `${patient.age} yrs`) : '',
     genderLabel,
     patient.serviceName ? tDynamic(patient.serviceName) : '',
-    lastVisitDate ? (isRtl ? `آخر زيارة ${lastVisitDate}` : `Last visit ${lastVisitDate}`) : '',
   ].filter(Boolean)
   const isPaid = patient.paymentStatus === 'paid'
   const statusLabel = isExamActive
@@ -326,7 +357,34 @@ export function CurrentPatientDeck({
         </div>
       </div>
 
-      {/* Case summary: complaint first, then safety flags and last vitals */}
+      {/* Pace strip: are we running late, and what is still waiting */}
+      <div className="yc-dx-pace" aria-live="polite">
+        {inRoom && (
+          <span className="yc-dx-pace-item" data-tone={pace.overByMin >= 5 ? 'amber' : 'ok'}>
+            <Timer />
+            {pace.overByMin > 0
+              ? isRtl ? `متأخر ${fmtMin(pace.overByMin)} عن المتوسط` : `${fmtMin(pace.overByMin)} over average`
+              : isRtl ? 'في الوقت' : 'On time'}
+            {hasAvg && <em>{isRtl ? `المتوسط ${averageExamMinutes} د` : `avg ${averageExamMinutes} min`}</em>}
+          </span>
+        )}
+        <span className="yc-dx-pace-item">
+          <Users />
+          {pace.waitingCount === 0
+            ? isRtl ? 'مفيش حد مستني' : 'Nobody waiting'
+            : isRtl ? `${pace.waitingCount} مستني · حوالي ${fmtMin(pace.remainingMin)} للباقي` : `${pace.waitingCount} waiting · ~${fmtMin(pace.remainingMin)} left`}
+        </span>
+        {clinicNotice && (
+          <span className="yc-dx-pace-item" data-tone="amber">{clinicNotice}</span>
+        )}
+        {pace.waitingCount > 0 && pace.longestWaitMin > 0 && (
+          <span className="yc-dx-pace-item" data-tone={pace.longestWaitMin >= 45 ? 'amber' : undefined}>
+            {isRtl ? `أقدم مستني بقاله ${fmtMin(pace.longestWaitMin)}` : `Longest wait ${fmtMin(pace.longestWaitMin)}`}
+          </span>
+        )}
+      </div>
+
+      {/* Case at a glance: complaint, alerts, last visit (with last lab), vitals */}
       <div className="yc-dx-summary" aria-label={isRtl ? 'ملخص الحالة' : 'Case summary'}>
         <div className="yc-dx-cell yc-dx-complaint" data-empty={complaint ? undefined : ''}>
           <div className="yc-dx-cell-head">
@@ -343,20 +401,56 @@ export function CurrentPatientDeck({
           )}
         </div>
 
-        <button type="button" onClick={() => onOpenClinicalTab?.('exam')} className="yc-dx-cell text-start" data-tone={allergiesText ? 'rose' : undefined}>
+        <button
+          type="button"
+          onClick={() => onOpenClinicalTab?.('exam')}
+          className="yc-dx-cell text-start"
+          data-tone={allergiesText ? 'rose' : chronicText ? 'amber' : undefined}
+        >
           <div className="yc-dx-cell-head">
             <AlertTriangle />
-            <span>{isRtl ? 'حساسية' : 'Allergies'}</span>
+            <span>{isRtl ? 'تنبيهات' : 'Alerts'}</span>
           </div>
-          <p className="line-clamp-2 text-sm font-bold">{allergiesText || (isRtl ? 'مفيش' : 'None recorded')}</p>
+          {allergiesText || chronicText ? (
+            <div className="space-y-1 text-sm font-bold">
+              {allergiesText && <p className="line-clamp-2 text-rose-700 dark:text-rose-300">{isRtl ? 'حساسية: ' : 'Allergy: '}{allergiesText}</p>}
+              {chronicText && <p className="line-clamp-2 text-amber-700 dark:text-amber-300">{isRtl ? 'مزمن: ' : 'Chronic: '}{chronicText}</p>}
+            </div>
+          ) : (
+            <p className="text-sm font-bold text-muted-foreground">{isRtl ? 'مفيش حساسية ولا أمراض مزمنة' : 'No allergies or chronic diseases'}</p>
+          )}
         </button>
 
-        <button type="button" onClick={() => onOpenClinicalTab?.('exam')} className="yc-dx-cell text-start" data-tone={chronicText ? 'amber' : undefined}>
+        <button type="button" onClick={() => onOpenClinicalTab?.('history')} className="yc-dx-cell yc-dx-last text-start">
           <div className="yc-dx-cell-head">
-            <Activity />
-            <span>{isRtl ? 'أمراض مزمنة' : 'Chronic'}</span>
+            <History />
+            <span>{isRtl ? 'آخر زيارة' : 'Last visit'}</span>
+            {lastVisit?.date && <em dir="ltr">{lastVisit.date}</em>}
           </div>
-          <p className="line-clamp-2 text-sm font-bold">{chronicText || (isRtl ? 'مفيش' : 'None recorded')}</p>
+          {lastVisit ? (
+            <div className="space-y-1">
+              <p className="line-clamp-1 text-sm font-black text-foreground">
+                {lastVisit.diagnosis || lastVisit.complaint || (isRtl ? 'من غير تشخيص مكتوب' : 'No diagnosis written')}
+              </p>
+              {lastVisit.drugs.length > 0 && (
+                <p className="line-clamp-1 text-xs font-semibold text-muted-foreground" dir="auto">
+                  {lastVisit.drugs.slice(0, 3).join(' · ')}
+                  {lastVisit.drugs.length > 3 ? ` +${lastVisit.drugs.length - 3}` : ''}
+                </p>
+              )}
+            </div>
+          ) : (
+            <p className="text-sm font-bold text-muted-foreground">{isRtl ? 'أول زيارة' : 'First visit'}</p>
+          )}
+          {lastLab && (
+            <p className="mt-1 flex min-w-0 items-center gap-1.5 text-xs font-bold" dir="auto">
+              <FlaskConical className={`h-3.5 w-3.5 shrink-0 ${lastLab.abnormalCount > 0 ? 'text-rose-500' : 'text-[#0D9488]'}`} />
+              <span className="truncate">
+                {(lastLab.testNames[0] || (isRtl ? 'تحليل' : 'Lab'))}
+                {lastLab.highlights.length > 0 ? `: ${lastLab.highlights.slice(0, 2).join('، ')}` : ''}
+              </span>
+            </p>
+          )}
         </button>
 
         <button type="button" onClick={() => onOpenClinicalTab?.('vitals')} className="yc-dx-cell text-start">
@@ -364,12 +458,14 @@ export function CurrentPatientDeck({
             <HeartPulse />
             <span>{isRtl ? 'القياسات' : 'Vitals'}</span>
           </div>
-          <p className="line-clamp-2 text-sm font-bold" dir={vitalsParts.length ? 'auto' : undefined}>
-            {vitalsParts.length ? vitalsParts.join(' · ') : isRtl ? 'لسه متقاستش' : 'Not measured yet'}
-          </p>
+          <div className="flex items-center justify-between gap-2">
+            <p className="line-clamp-2 text-sm font-bold" dir={vitalsParts.length ? 'auto' : undefined}>
+              {vitalsParts.length ? vitalsParts.join(' · ') : isRtl ? 'لسه متقاستش' : 'Not measured yet'}
+            </p>
+            <VitalsSparkline values={sysSeries} label={isRtl ? 'اتجاه الضغط الانقباضي في الزيارات' : 'Systolic trend across visits'} />
+          </div>
         </button>
       </div>
-
     </section>
   )
 }
