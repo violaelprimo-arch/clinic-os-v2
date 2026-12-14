@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useRouter, useParams } from 'next/navigation'
 import Link from 'next/link'
 import { db } from '@/lib/firebase'
@@ -42,6 +42,42 @@ export default function PatientLoginPage() {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [loading, setLoading] = useState(false)
+  // Default sign-in: username = patient code (from the booking), password = mobile number.
+  const [loginWith, setLoginWith] = useState<'code' | 'password'>('code')
+  const [patientCode, setPatientCode] = useState('')
+
+  useEffect(() => {
+    const fromLink = new URLSearchParams(window.location.search).get('code')
+    if (fromLink && /^\d{4,6}$/.test(fromLink)) setPatientCode(fromLink)
+  }, [])
+
+  const handleCodeLogin = async (cleanPhone: string) => {
+    if (!/^\d{4,6}$/.test(patientCode)) {
+      toast.error(isRtl ? 'اكتب كود المريض (٤ أرقام)' : 'Enter your 4-digit patient code')
+      return
+    }
+    const res = await fetch('/api/patient/code-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify({ slug, mode: 'password', patientCode, mobile: cleanPhone }),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok || !data.success) {
+      toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'كود المريض أو رقم الموبايل غير صحيح' : 'Incorrect patient code or mobile number'))
+      return
+    }
+    toast.success(isRtl ? `أهلاً ${data.patient.name || ''}` : `Welcome ${data.patient.name || ''}`)
+    localStorage.setItem('patient_auth', JSON.stringify({
+      phone: data.patient.phone,
+      name: data.patient.name,
+      age: data.patient.age,
+      patientCode: data.patient.patientCode,
+      clinic_id: data.patient.clinic_id,
+      clinicSlug: slug,
+    }))
+    router.push(`/clinic/${slug}/patient`)
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -71,6 +107,11 @@ export default function PatientLoginPage() {
       }
       setPhoneError(false)
       setPhoneErrorMsg('')
+
+      if (mode === 'login' && loginWith === 'code') {
+        await handleCodeLogin(cleanPhone)
+        return
+      }
 
       if (mode === 'forgot') {
         if (forgotStep === 'request') {
@@ -328,8 +369,33 @@ export default function PatientLoginPage() {
             </>
           )}
 
+          {mode === 'login' && loginWith === 'code' && (
+            <div>
+              <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-200">{isRtl ? 'اسم المستخدم (كود المريض) *' : 'Username (patient code) *'}</label>
+              <input
+                type="text"
+                inputMode="numeric"
+                autoComplete="username"
+                maxLength={6}
+                required
+                dir="ltr"
+                value={patientCode}
+                onChange={(e) => setPatientCode(e.target.value.replace(/[٠-٩]/g, (d) => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/\D/g, ''))}
+                placeholder="1234"
+                className="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center font-mono tracking-[0.35em] text-lg font-black text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
+              />
+              <p className="mt-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                {isRtl ? 'الكود اللي وصلك على واتساب أو ظهر لك بعد الحجز.' : 'The code you got on WhatsApp or after booking.'}
+              </p>
+            </div>
+          )}
+
           <div>
-            <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-200">{isRtl ? 'رقم التليفون المحمول (واتساب) *' : 'Mobile number (WhatsApp) *'}</label>
+            <label className="block text-xs font-bold mb-1 text-slate-700 dark:text-slate-200">
+              {mode === 'login' && loginWith === 'code'
+                ? (isRtl ? 'كلمة السر (رقم موبايلك اللي حجزت بيه) *' : 'Password (the mobile number you booked with) *')
+                : (isRtl ? 'رقم التليفون المحمول (واتساب) *' : 'Mobile number (WhatsApp) *')}
+            </label>
             <PhoneInputWithCountry
               value={phone}
               onChange={(fullNumber, country, localNum) => {
@@ -353,7 +419,19 @@ export default function PatientLoginPage() {
             />
           </div>
 
-          {mode !== 'forgot' && (
+          {mode === 'login' && (
+            <button
+              type="button"
+              onClick={() => setLoginWith(loginWith === 'code' ? 'password' : 'code')}
+              className="text-[11px] font-bold text-[#087BFF] hover:underline cursor-pointer"
+            >
+              {loginWith === 'code'
+                ? (isRtl ? 'عندك حساب بكلمة سر؟ ادخل برقمك وكلمة السر' : 'Have a password account? Sign in with phone and password')
+                : (isRtl ? 'ادخل بكود المريض ورقم الموبايل' : 'Sign in with patient code and mobile')}
+            </button>
+          )}
+
+          {mode !== 'forgot' && !(mode === 'login' && loginWith === 'code') && (
             <div>
               <div className="flex items-center justify-between mb-1">
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">{isRtl ? 'كلمة المرور *' : 'Password *'}</label>
