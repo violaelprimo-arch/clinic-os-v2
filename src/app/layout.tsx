@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next"
 import "./globals.css"
 import "@/styles/overlays.css"
 import "@/styles/shell.css"
+import "@/styles/doctor.css"
 import { Toaster } from 'sonner'
 import { ConfirmHost } from '@/components/ui/confirm-dialog'
 import { PwaRegistrar } from '@/components/pwa/PwaRegistrar'
@@ -96,7 +97,9 @@ export default function RootLayout({
                     localStorage.setItem('yc_sidebar', sb);
                   }
                   if (legacy !== null) localStorage.removeItem('clinic_admin_sidebar_open');
-                  if (sb === 'compact') document.documentElement.setAttribute('data-yc-sidebar', 'compact');
+                  // "hidden" (old full hide) now means the icon rail.
+                  if (sb === 'hidden') { sb = 'compact'; localStorage.setItem('yc_sidebar', sb); }
+                  if (sb === 'compact') document.documentElement.setAttribute('data-yc-sidebar', sb);
                 } catch (e) {}
               })();
             `,

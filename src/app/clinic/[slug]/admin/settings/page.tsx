@@ -33,6 +33,7 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { MessageCircle } from 'lucide-react'
 import { useLanguage } from '@/context/LanguageContext'
+import { useSearchParams } from 'next/navigation'
 import { extractCoordsFromLink, safeImageUrl } from '@/lib/mapsHelper'
 import { PhoneInputWithCountry } from '@/components/ui/PhoneInputWithCountry'
 import { cleanPhoneForWhatsApp } from '@/lib/countryPhoneHelper'
@@ -62,7 +63,12 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
   const publicClinicUrl = getClinicWebsiteUrl(slug)
   const { t, tDynamic, dir, isRtl, language } = useLanguage()
 
-  const [activeTab, setActiveTab] = useState<'profile' | 'branding' | 'booking_design' | 'queue' | 'tv' | 'services' | 'payment' | 'staff' | 'print' | 'ai' | 'security'>('profile')
+  // Deep link: /admin/settings?tab=tv opens that tab directly.
+  const searchParams = useSearchParams()
+  const [activeTab, setActiveTab] = useState<'profile' | 'branding' | 'booking_design' | 'queue' | 'tv' | 'services' | 'payment' | 'staff' | 'print' | 'ai' | 'security'>(() => {
+    const wanted = searchParams?.get('tab') || ''
+    return (['profile', 'branding', 'booking_design', 'queue', 'tv', 'services', 'payment', 'staff', 'print', 'ai', 'security'] as const).find((id) => id === wanted) || 'profile'
+  })
   const [tvSettingsState, setTvSettingsState] = useState<TvConfig>(DEFAULT_TV_CONFIG)
   const [savingTvSettings, setSavingTvSettings] = useState(false)
   const [logoUrl, setLogoUrl] = useState('')
@@ -98,6 +104,8 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
   const [doctorRating, setDoctorRating] = useState('4.9')
   const [bookingPageConfig, setBookingPageConfig] = useState<BookingPageConfig>(DEFAULT_BOOKING_PAGE_CONFIG)
   const [showLivePreview, setShowLivePreview] = useState(true)
+  // The screen tab has its own TV preview, so the booking-page preview steps aside there.
+  const bookingPreviewOn = showLivePreview && activeTab !== 'tv'
   const [isMobilePreviewOpen, setIsMobilePreviewOpen] = useState(false)
   const [previewDevice, setPreviewDevice] = useState<'desktop' | 'tablet' | 'mobile'>('desktop')
   const iframeRef = useRef<HTMLIFrameElement>(null)
@@ -805,7 +813,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
             type="button"
             variant="outline"
             onClick={() => setShowLivePreview((prev) => !prev)}
-            className="h-10 px-4 font-bold border-border rounded-xl text-xs hover:bg-muted transition-colors cursor-pointer hidden lg:flex items-center gap-1.5"
+            className={`h-10 px-4 font-bold border-border rounded-xl text-xs hover:bg-muted transition-colors cursor-pointer hidden items-center gap-1.5 ${activeTab === 'tv' ? '' : 'lg:flex'}`}
             title={(isRtl ? 'إظهار أو إخفاء لوحة المعاينة الحية لصفحة الحجز' : 'Show or hide the live booking page preview')}
           >
             {showLivePreview ? <EyeOff className="w-3.5 h-3.5 text-muted-foreground" /> : <Eye className="w-3.5 h-3.5 text-primary" />}
@@ -860,10 +868,10 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
       </div>
 
       {/* 3. Main Responsive Workspace: Right Editor Column + Left Sticky Live Preview */}
-      <div className={`transition-all duration-300 ${showLivePreview ? 'grid lg:grid-cols-12 gap-6 items-start' : 'max-w-4xl mx-auto'}`}>
+      <div className={`transition-all duration-300 ${bookingPreviewOn ? 'grid lg:grid-cols-12 gap-6 items-start' : activeTab === 'tv' ? 'w-full' : 'max-w-4xl mx-auto'}`}>
         
         {/* Editor Form Column */}
-        <div className={showLivePreview ? 'lg:col-span-7 space-y-6 min-w-0' : 'w-full space-y-6'}>
+        <div className={bookingPreviewOn ? 'lg:col-span-7 space-y-6 min-w-0' : 'w-full space-y-6'}>
 
       {/* TAB SECURITY */}
       {activeTab === 'security' && currentRole === 'doctor' && isOwnerSectionVisible(clinic, 'settings.security') && (
@@ -2616,7 +2624,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
         </div>
 
         {/* Sticky Live Preview Column (Desktop, Left side in RTL) */}
-        {showLivePreview && (
+        {bookingPreviewOn && (
           <div className="hidden lg:flex lg:col-span-5 sticky top-6 max-h-[calc(100vh-3rem)] flex-col space-y-3 z-20">
             <LiveViewportPreview
               title={t('patient_live_preview', (isRtl ? 'معاينة حية حقيقية' : 'Real live preview'))}

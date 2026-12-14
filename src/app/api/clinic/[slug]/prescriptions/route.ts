@@ -176,6 +176,10 @@ export async function POST(
       {
         diagnosis: rxPayload.diagnosis,
         chiefComplaint: rxPayload.chiefComplaint,
+        // The case summary says who wrote the complaint; a doctor edit takes over.
+        ...(String(rxPayload.chiefComplaint || '').trim() !== String(apptDoc.chiefComplaint || '').trim()
+          ? { chiefComplaintUpdatedBy: 'doctor' }
+          : {}),
         medicalHistory: rxPayload.medicalHistory,
         followUpDate: rxPayload.followUpDate,
         nextVisitDate: rxPayload.nextVisitDate,

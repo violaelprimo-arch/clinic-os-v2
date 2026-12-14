@@ -43,6 +43,7 @@ import {
   type CinematicCallPayload,
 } from '@/components/tv/SmartHospitalTvDisplay'
 import { Modal, ModalHeader } from '@/components/ui/modal'
+import { TvSettingsForm } from '@/components/settings/TvSettingsForm'
 
 // Capped/LRU In-memory cache for decoded audio buffers (max 25 entries)
 const MAX_AUDIO_CACHE_SIZE = 25
@@ -154,6 +155,8 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
 
   // TV Screen Config
   const [tvConfig, setTvConfig] = useState<TvConfig>(DEFAULT_TV_CONFIG)
+  // Snapshot taken when the settings popup opens, so Cancel really undoes the live preview.
+  const tvConfigBeforeEditRef = useRef<{ config: TvConfig; theme: 'dark' | 'light' } | null>(null)
   const [labQueue, setLabQueue] = useState<{
     currentLabOrder: any | null
     nextWaitingLabOrders: any[]
@@ -516,7 +519,8 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
         turnNumber: numberToArabicWords(turnNumber),
         turnPhrase: phraseType === 'patient_number' ? 'مريض رقم' : 'دور رقم',
         patientName: allowedName || undefined,
-        patientCode: options?.patientCode !== undefined ? String(options.patientCode) : undefined,
+        // A masked code ('••••') must never be read out loud.
+        patientCode: options?.patientCode !== undefined && /\d/.test(String(options.patientCode)) ? String(options.patientCode) : undefined,
         destination: options?.destination || 'clinic',
       },
     )
@@ -988,6 +992,21 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
     }
   }
 
+  // Cancel / close without saving: put back what the screen showed before the popup opened.
+  const cancelSettingsEdit = () => {
+    const before = tvConfigBeforeEditRef.current
+    if (before) {
+      setTvConfig(before.config)
+      setThemeMode(before.theme)
+      try {
+        localStorage.setItem(`clinic_${slug}_tv_settings`, JSON.stringify(before.config))
+        localStorage.setItem(`clinic_${slug}_tv_theme`, before.theme)
+      } catch {}
+    }
+    tvConfigBeforeEditRef.current = null
+    setIsSettingsOpen(false)
+  }
+
   // Save Settings (Local + Cloud Firestore)
   const handleSaveSettings = async () => {
     setIsSavingSettings(true)
@@ -996,6 +1015,9 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
     try {
       if (typeof window !== 'undefined') {
         localStorage.setItem(`clinic_${slug}_tv_settings`, JSON.stringify(nextConfig))
+        if (nextConfig.themeMode === 'dark' || nextConfig.themeMode === 'light') {
+          localStorage.setItem(`clinic_${slug}_tv_theme`, nextConfig.themeMode)
+        }
       }
 
       const response = await fetch(
@@ -1011,11 +1033,13 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
         invalidateClinicProfileCache(slug)
         toast.success(isRtl ? 'تم حفظ إعدادات الشاشة والنداء الصوتي بنجاح' : 'Screen and voice calling settings saved')
       } else {
-        toast.success((isRtl ? 'تم حفظ الإعدادات محلياً للشاشة بنجاح' : 'Settings saved locally for this screen'))
+        toast.warning(isRtl ? 'اتحفظت على الشاشة دي بس. عشان تتطبق على كل الشاشات (وخصوصية الأسماء) سجّل دخول العيادة أو احفظها من الإعدادات.' : 'Saved on this screen only. To apply on every screen (and name privacy), sign in to the clinic or save from Settings.')
       }
+      tvConfigBeforeEditRef.current = null
       setIsSettingsOpen(false)
     } catch {
-      toast.success(isRtl ? 'تم حفظ الإعدادات محلياً للشاشة بنجاح' : 'Settings saved locally for this screen')
+      toast.warning(isRtl ? 'اتحفظت على الشاشة دي بس — مفيش اتصال بالسيرفر.' : 'Saved on this screen only — could not reach the server.')
+      tvConfigBeforeEditRef.current = null
       setIsSettingsOpen(false)
     } finally {
       setIsSavingSettings(false)
@@ -1099,14 +1123,19 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
         activeAnnouncement={activeAnnouncement}
         onToggleAudio={() => toggleTvAudio(!isAudioEnabled)}
         onToggleTheme={toggleTheme}
-        onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenSettings={() => {
+          tvConfigBeforeEditRef.current = { config: tvConfig, theme: themeMode }
+          // The sun/moon button changes the theme outside the config; show the real one in the form.
+          setTvConfig((prev) => ({ ...prev, themeMode }))
+          setIsSettingsOpen(true)
+        }}
         onToggleFullscreen={toggleFullscreen}
       />
 
       {/* CUSTOMIZE TV SCREEN MODAL */}
       <Modal
         open={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
+        onClose={cancelSettingsEdit}
         size="md"
         mobile="sheet"
         dir={isRtl ? 'rtl' : 'ltr'}
@@ -1114,489 +1143,44 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
       >
             <ModalHeader
               icon={<Settings />}
-              title={isRtl ? 'إعدادات الشاشة والنداء الصوتي' : 'Screen & voice calling settings'}
-              description={isRtl ? 'خصّص شريط التنبيهات واتجاه الحركة وصوت النداء (رجالي / حريمي)' : 'Customize the ticker, scroll direction and calling voice (male / female)'}
+              title={isRtl ? 'إعدادات الشاشة' : 'Screen settings'}
+              description={isRtl ? 'المظهر والخصوصية والنداء الصوتي والشريط' : 'Theme, privacy, voice call and ticker'}
             />
 
-            {/* Modal Body */}
-            <div className="yc-body space-y-4 text-xs font-semibold">
-              
-              {/* Ticker Text Input */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold block">
-                  {isRtl ? 'شريط التنبيهات المتحرك في الأسفل:' : 'Scrolling ticker at the bottom:'}
-                </label>
-                <textarea
-                  rows={2}
-                  value={tvConfig.tickerText}
-                  onChange={(e) => setTvConfig({ ...tvConfig, tickerText: e.target.value })}
-                  placeholder={defaultTickerText}
-                  className={`w-full p-3 rounded-2xl border text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 leading-relaxed ${
-                    isDark ? 'bg-slate-800/80 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
-                  }`}
-                />
-                <p className="text-[11px] text-muted-foreground">
-                  {isRtl ? 'اتركه فارغاً لاستخدام النص الترحيبي الافتراضي باسم العيادة.' : 'Leave empty to use the default welcome text with the clinic name.'}
-                </p>
-              </div>
-
-              {/* Ticker Direction & Speed */}
-              <div className="grid sm:grid-cols-2 gap-3">
-                
-                {/* Ticker Direction (تحديد اتجاه حركة الشريط) */}
-                <div className={`p-3 rounded-2xl border space-y-1.5 ${
-                  isDark ? 'bg-slate-800/40 border-white/10' : 'bg-slate-50 border-slate-200'
-                }`}>
-                  <label className="text-xs font-bold block flex items-center gap-1.5">
-                    <ArrowLeftRight className="w-3.5 h-3.5 text-blue-500" />
-                    <span>{isRtl ? 'اتجاه حركة الشريط:' : 'Ticker direction:'}</span>
-                  </label>
-                  <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setTvConfig({ ...tvConfig, tickerDirection: 'rtl' })}
-                      className={`py-1.5 rounded-xl text-center text-[11px] font-bold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${
-                        tvConfig.tickerDirection === 'rtl'
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                          : isDark
-                            ? 'bg-white/5 border-white/10 text-slate-300'
-                            : 'bg-white border-slate-200 text-slate-700'
-                      }`}
-                    >
-                      <span>{isRtl ? 'يمين لـ يسار ⬅️' : 'Right to left ⬅️'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTvConfig({ ...tvConfig, tickerDirection: 'ltr' })}
-                      className={`py-1.5 rounded-xl text-center text-[11px] font-bold border transition-colors cursor-pointer flex items-center justify-center gap-1 ${
-                        tvConfig.tickerDirection === 'ltr'
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                          : isDark
-                            ? 'bg-white/5 border-white/10 text-slate-300'
-                            : 'bg-white border-slate-200 text-slate-700'
-                      }`}
-                    >
-                      <span>{isRtl ? 'يسار لـ يمين ➡️' : 'Left to right ➡️'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Ticker Speed */}
-                <div className={`p-3 rounded-2xl border space-y-1.5 ${
-                  isDark ? 'bg-slate-800/40 border-white/10' : 'bg-slate-50 border-slate-200'
-                }`}>
-                  <label className="text-xs font-bold block">{isRtl ? 'سرعة حركة الشريط:' : 'Ticker speed:'}</label>
-                  <div className="grid grid-cols-3 gap-1 pt-0.5">
-                    {(['slow', 'normal', 'fast'] as const).map(speed => (
-                      <button
-                        key={speed}
-                        type="button"
-                        onClick={() => setTvConfig({ ...tvConfig, tickerSpeed: speed })}
-                        className={`py-1.5 rounded-xl text-center text-[11px] font-bold border transition-colors cursor-pointer ${
-                          tvConfig.tickerSpeed === speed
-                            ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                            : isDark
-                              ? 'bg-white/5 border-white/10 text-slate-300'
-                              : 'bg-white border-slate-200 text-slate-700'
-                        }`}
-                      >
-                        {speed === 'slow' ? (isRtl ? 'هادئ 🐢' : 'Slow 🐢') : speed === 'fast' ? (isRtl ? 'سريع ⚡' : 'Fast ⚡') : (isRtl ? 'معتدل 🎯' : 'Medium 🎯')}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-              </div>
-
-              {/* Voice Gender Selection & Phrasing (تحديد صوت النطق ذكر أو أنثى) */}
-              <div className="grid sm:grid-cols-2 gap-3">
-                
-                {/* Voice Gender Selector */}
-                <div className={`p-3 rounded-2xl border space-y-1.5 ${
-                  isDark ? 'bg-slate-800/40 border-white/10' : 'bg-slate-50 border-slate-200'
-                }`}>
-                  <label className="text-xs font-bold block flex items-center gap-1.5">
-                    <Mic className="w-3.5 h-3.5 text-purple-500" />
-                    <span>{isRtl ? 'صوت النداء (ذكر / أنثى):' : 'Calling voice (male / female):'}</span>
-                  </label>
-                  <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setTvConfig({ ...tvConfig, voiceGender: 'female' })}
-                      className={`py-1.5 rounded-xl text-center text-[11px] font-bold border transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
-                        tvConfig.voiceGender === 'female'
-                          ? 'bg-purple-600 text-white border-purple-600 shadow-xs'
-                          : isDark
-                            ? 'bg-white/5 border-white/10 text-slate-300'
-                            : 'bg-white border-slate-200 text-slate-700'
-                      }`}
-                    >
-                      <span>{isRtl ? '👩 صوت أنثوي' : '👩 Female voice'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTvConfig({ ...tvConfig, voiceGender: 'male' })}
-                      className={`py-1.5 rounded-xl text-center text-[11px] font-bold border transition-colors cursor-pointer flex items-center justify-center gap-1.5 ${
-                        tvConfig.voiceGender === 'male'
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                          : isDark
-                            ? 'bg-white/5 border-white/10 text-slate-300'
-                            : 'bg-white border-slate-200 text-slate-700'
-                      }`}
-                    >
-                      <span>{isRtl ? '👨 صوت ذكوري' : '👨 Male voice'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Announcement Phrasing */}
-                <div className={`p-3 rounded-2xl border space-y-1.5 ${
-                  isDark ? 'bg-slate-800/40 border-white/10' : 'bg-slate-50 border-slate-200'
-                }`}>
-                  <label className="text-xs font-bold block">{isRtl ? 'صيغة النداء:' : 'Calling phrase:'}</label>
-                  <div className="grid grid-cols-2 gap-1.5 pt-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setTvConfig({ ...tvConfig, announcementPhrase: 'patient_number' })}
-                      className={`py-1.5 rounded-xl text-center text-[11px] font-bold border transition-colors cursor-pointer ${
-                        tvConfig.announcementPhrase === 'patient_number'
-                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                          : isDark
-                            ? 'bg-white/5 border-white/10 text-slate-300'
-                            : 'bg-white border-slate-200 text-slate-700'
-                      }`}
-                    >
-                      <span>{isRtl ? 'مريض رقم كذا 🩺' : '"Patient number …" 🩺'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTvConfig({ ...tvConfig, announcementPhrase: 'turn_number' })}
-                      className={`py-1.5 rounded-xl text-center text-[11px] font-bold border transition-colors cursor-pointer ${
-                        tvConfig.announcementPhrase === 'turn_number'
-                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-xs'
-                          : isDark
-                            ? 'bg-white/5 border-white/10 text-slate-300'
-                            : 'bg-white border-slate-200 text-slate-700'
-                      }`}
-                    >
-                      <span>{isRtl ? 'دور رقم كذا 🔢' : '"Turn number …" 🔢'}</span>
-                    </button>
-                  </div>
-                </div>
-
-              </div>
-
-              {/* Chime Sound Style & Voice Tone Controls */}
-              <div className="grid sm:grid-cols-2 gap-3">
-                
-                {/* Chime Style Selector */}
-                <div className={`p-3 rounded-2xl border space-y-1.5 ${
-                  isDark ? 'bg-slate-800/40 border-white/10' : 'bg-slate-50 border-slate-200'
-                }`}>
-                  <label className="text-xs font-bold block flex items-center justify-between">
-                    <span>{isRtl ? 'رنين التنبيه قبل النداء:' : 'Chime before calling:'}</span>
-                    <button
-                      type="button"
-                      onClick={() => playChimeSound(tvConfig.chimeSound || 'luxury')}
-                      className="text-[10px] text-blue-500 hover:underline font-bold cursor-pointer"
-                    >
-                      {isRtl ? 'تجربة الرنة 🔔' : 'Test chime 🔔'}
-                    </button>
-                  </label>
-                  <div className="grid grid-cols-3 gap-1 pt-0.5">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTvConfig({ ...tvConfig, chimeSound: 'luxury' })
-                        playChimeSound('luxury')
-                      }}
-                      className={`py-1.5 rounded-xl text-center text-[10px] font-bold border transition-colors cursor-pointer ${
-                        (tvConfig.chimeSound || 'luxury') === 'luxury'
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                          : isDark
-                            ? 'bg-white/5 border-white/10 text-slate-300'
-                            : 'bg-white border-slate-200 text-slate-700'
-                      }`}
-                    >
-                      <span>{isRtl ? 'فاخر 3 نغمات 🔔' : 'Premium 3-tone 🔔'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTvConfig({ ...tvConfig, chimeSound: 'classic' })
-                        playChimeSound('classic')
-                      }}
-                      className={`py-1.5 rounded-xl text-center text-[10px] font-bold border transition-colors cursor-pointer ${
-                        tvConfig.chimeSound === 'classic'
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                          : isDark
-                            ? 'bg-white/5 border-white/10 text-slate-300'
-                            : 'bg-white border-slate-200 text-slate-700'
-                      }`}
-                    >
-                      <span>{isRtl ? 'كلاسيكي 🛎️' : 'Classic 🛎️'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTvConfig({ ...tvConfig, chimeSound: 'none' })}
-                      className={`py-1.5 rounded-xl text-center text-[10px] font-bold border transition-colors cursor-pointer ${
-                        tvConfig.chimeSound === 'none'
-                          ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
-                          : isDark
-                            ? 'bg-white/5 border-white/10 text-slate-300'
-                            : 'bg-white border-slate-200 text-slate-700'
-                      }`}
-                    >
-                      <span>{isRtl ? 'بدون رنين 🔕' : 'No chime 🔕'}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Voice Tone & Cadence */}
-                <div className={`p-3 rounded-2xl border space-y-1.5 ${
-                  isDark ? 'bg-slate-800/40 border-white/10' : 'bg-slate-50 border-slate-200'
-                }`}>
-                  <label className="text-xs font-bold block">{isRtl ? 'نبرة وسرعة النطق:' : 'Speech tone & speed:'}</label>
-                  <div className="grid grid-cols-3 gap-1 pt-0.5">
-                    <button
-                      type="button"
-                      onClick={() => setTvConfig({ ...tvConfig, speechTone: 'calm' })}
-                      className={`py-1.5 rounded-xl text-center text-[10px] font-bold border transition-colors cursor-pointer ${
-                        (tvConfig.speechTone || 'calm') === 'calm'
-                          ? 'bg-purple-600 text-white border-purple-600 shadow-xs'
-                          : isDark
-                            ? 'bg-white/5 border-white/10 text-slate-300'
-                            : 'bg-white border-slate-200 text-slate-700'
-                      }`}
-                    >
-                      <span>{isRtl ? 'هادئ وناعم 🌸' : 'Calm & soft 🌸'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTvConfig({ ...tvConfig, speechTone: 'natural' })}
-                      className={`py-1.5 rounded-xl text-center text-[10px] font-bold border transition-colors cursor-pointer ${
-                        tvConfig.speechTone === 'natural'
-                          ? 'bg-purple-600 text-white border-purple-600 shadow-xs'
-                          : isDark
-                            ? 'bg-white/5 border-white/10 text-slate-300'
-                            : 'bg-white border-slate-200 text-slate-700'
-                      }`}
-                    >
-                      <span>{isRtl ? 'معتدل إذاعي 🎙️' : 'Natural broadcast 🎙️'}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setTvConfig({ ...tvConfig, speechTone: 'quick' })}
-                      className={`py-1.5 rounded-xl text-center text-[10px] font-bold border transition-colors cursor-pointer ${
-                        tvConfig.speechTone === 'quick'
-                          ? 'bg-purple-600 text-white border-purple-600 shadow-xs'
-                          : isDark
-                            ? 'bg-white/5 border-white/10 text-slate-300'
-                            : 'bg-white border-slate-200 text-slate-700'
-                      }`}
-                    >
-                      <span>{isRtl ? 'سريع ⚡' : 'Fast ⚡'}</span>
-                    </button>
-                  </div>
-                </div>
-
-              </div>
-
-              {/* Show Patient Name on Screen Toggle */}
-              <div className={`p-3 rounded-2xl border flex items-center justify-between ${
-                isDark ? 'bg-slate-800/40 border-white/10' : 'bg-slate-50 border-slate-200'
-              }`}>
-                <div>
-                  <span className="font-bold text-xs block">{isRtl ? 'إظهار اسم المريض على الشاشة' : 'Show patient\'s name on screen'}</span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {tvConfig.showPatientName ? (isRtl ? 'معروض حالياً على الشاشة' : 'Currently shown on screen') : (isRtl ? 'مخفي تماماً لحفظ خصوصية المرضى (معروض رقم الدور فقط)' : 'Hidden for patient privacy (queue number only)')}
-                  </span>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={tvConfig.showPatientName}
-                  onChange={(e) => setTvConfig({ ...tvConfig, showPatientName: e.target.checked })}
-                  className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
-                />
-              </div>
-
-              {/* Patient Name Voice Toggle */}
-              <div className={`p-3 rounded-2xl border flex items-center justify-between ${
-                isDark ? 'bg-slate-800/40 border-white/10' : 'bg-slate-50 border-slate-200'
-              }`}>
-                <div>
-                  <span className="font-bold text-xs block">{isRtl ? 'مناداة اسم المريض بالصوت' : 'Announce the patient\'s name'}</span>
-                  <span className="text-[11px] text-muted-foreground">
-                    {tvConfig.announceName ? (isRtl ? 'ينطق: مريض رقم 5، [الاسم]، تفضل بالدخول' : 'Says: "Patient number 5, [name], please come in" (in Arabic)') : (isRtl ? 'ينطق: مريض رقم 5، تفضل بالدخول (لحفظ الخصوصية وعدم كشف الاسم)' : 'Says: "Patient number 5, please come in" (in Arabic; keeps the name private)')}
-                  </span>
-                </div>
-                <input
-                  type="checkbox"
-                  checked={tvConfig.announceName || Boolean(tvConfig.announcementContent?.includePatientName)}
-                  onChange={(e) => {
-                    const checked = e.target.checked
-                    setTvConfig({
-                      ...tvConfig,
-                      announceName: checked,
-                      announcementContent: {
-                        ...DEFAULT_TV_ANNOUNCEMENT_CONTENT,
-                        ...(tvConfig.announcementContent || {}),
-                        includePatientName: checked,
-                      },
-                    })
-                  }}
-                  className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500 cursor-pointer"
-                />
-              </div>
-
-              {/* Voice Announcement Content Customization */}
-              <div className={`p-3 rounded-2xl border space-y-2 ${
-                isDark ? 'bg-slate-800/40 border-white/10' : 'bg-slate-50 border-slate-200'
-              }`}>
-                <span className="font-bold text-xs block">{isRtl ? 'ماذا تريد أن يذكر النداء؟' : 'What should the call include?'}</span>
-                <div className="grid grid-cols-2 gap-2 text-[11px] font-bold">
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={tvConfig.announcementContent?.includeTurnNumber !== false}
-                      onChange={(e) =>
-                        setTvConfig({
-                          ...tvConfig,
-                          announcementContent: {
-                            ...DEFAULT_TV_ANNOUNCEMENT_CONTENT,
-                            ...(tvConfig.announcementContent || {}),
-                            includeTurnNumber: e.target.checked,
-                          },
-                        })
-                      }
-                      className="w-3.5 h-3.5 rounded text-blue-600"
-                    />
-                    {isRtl ? 'رقم الدور' : 'Queue No.'}
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(tvConfig.announcementContent?.includePatientName) || tvConfig.announceName}
-                      onChange={(e) => {
-                        const checked = e.target.checked
-                        setTvConfig({
-                          ...tvConfig,
-                          announceName: checked,
-                          announcementContent: {
-                            ...DEFAULT_TV_ANNOUNCEMENT_CONTENT,
-                            ...(tvConfig.announcementContent || {}),
-                            includePatientName: checked,
-                          },
-                        })
-                      }}
-                      className="w-3.5 h-3.5 rounded text-blue-600"
-                    />
-                    {isRtl ? 'اسم المريض' : 'Patient name'}
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={Boolean(tvConfig.announcementContent?.includePatientCode)}
-                      onChange={(e) =>
-                        setTvConfig({
-                          ...tvConfig,
-                          announcementContent: {
-                            ...DEFAULT_TV_ANNOUNCEMENT_CONTENT,
-                            ...(tvConfig.announcementContent || {}),
-                            includePatientCode: e.target.checked,
-                          },
-                        })
-                      }
-                      className="w-3.5 h-3.5 rounded text-blue-600"
-                    />
-                    {isRtl ? 'كود المريض' : 'Patient code'}
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={tvConfig.announcementContent?.includeDestination !== false}
-                      onChange={(e) =>
-                        setTvConfig({
-                          ...tvConfig,
-                          announcementContent: {
-                            ...DEFAULT_TV_ANNOUNCEMENT_CONTENT,
-                            ...(tvConfig.announcementContent || {}),
-                            includeDestination: e.target.checked,
-                          },
-                        })
-                      }
-                      className="w-3.5 h-3.5 rounded text-blue-600"
-                    />
-                    {isRtl ? 'الوجهة (العيادة / المعمل)' : 'Destination (clinic / lab)'}
-                  </label>
-                </div>
-              </div>
-
-              {/* Instructions Text Input */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold block">
-                  {isRtl ? 'تعليمات صالة الانتظار (البطاقة الجانبية بالشاشة):' : 'Waiting room instructions (side card on screen):'}
-                </label>
-                <textarea
-                  rows={2}
-                  value={tvConfig.instructionsText}
-                  onChange={(e) => setTvConfig({ ...tvConfig, instructionsText: e.target.value })}
-                  placeholder={defaultInstructionsText}
-                  className={`w-full p-3 rounded-2xl border text-xs focus:outline-none focus:ring-2 focus:ring-blue-500 leading-relaxed ${
-                    isDark ? 'bg-slate-800/80 border-white/10 text-white' : 'bg-slate-50 border-slate-200 text-slate-900'
-                  }`}
-                />
-              </div>
-
-              {/* Live Audio Test Buttons for Both Genders */}
-              <div className="grid grid-cols-2 gap-2 pt-1">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAudioState(true)
-                    triggerPatientVoiceCall(
-                      getPatientQueueDisplay(currentPatient, 5),
-                      currentPatient?.patientName || 'أحمد علي',
-                      'female',
-                      undefined,
-                      { patientCode: currentPatient?.patientCode || '1042', destination: 'clinic' }
-                    )
-                  }}
-                  className="py-2.5 px-3 rounded-2xl bg-purple-600/15 hover:bg-purple-600/25 text-purple-700 dark:text-purple-300 border border-purple-500/30 flex items-center justify-center gap-1.5 font-black cursor-pointer transition-colors"
-                >
-                  <Megaphone className="w-4 h-4" />
-                  <span>{isRtl ? 'تجربة صوت أنثوي ناعم 👩' : 'Test soft female voice 👩'}</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAudioState(true)
-                    triggerPatientVoiceCall(
-                      getPatientQueueDisplay(currentPatient, 5),
-                      currentPatient?.patientName || 'أحمد علي',
-                      'male',
-                      undefined,
-                      { patientCode: currentPatient?.patientCode || '1042', destination: 'clinic' }
-                    )
-                  }}
-                  className="py-2.5 px-3 rounded-2xl bg-blue-600/15 hover:bg-blue-600/25 text-blue-700 dark:text-blue-300 border border-blue-500/30 flex items-center justify-center gap-1.5 font-black cursor-pointer transition-colors"
-                >
-                  <Megaphone className="w-4 h-4" />
-                  <span>{isRtl ? 'تجربة صوت ذكوري وقور 👨' : 'Test calm male voice 👨'}</span>
-                </button>
-              </div>
-
+            {/* Modal Body: same controls as Settings > Waiting-room screen */}
+            <div className="yc-body text-start">
+              <TvSettingsForm
+                config={tvConfig}
+                onChange={(patch) => {
+                  setTvConfig((prev) => ({ ...prev, ...patch }))
+                  if (patch.themeMode === 'dark' || patch.themeMode === 'light') setThemeMode(patch.themeMode)
+                }}
+                isRtl={isRtl}
+                variant="screen"
+                dark={isDark}
+                defaultTickerText={defaultTickerText}
+                defaultInstructionsText={defaultInstructionsText}
+                onTestChime={(sound) => playChimeSound(sound)}
+                onTestVoice={(gender) => {
+                  setAudioState(true)
+                  triggerPatientVoiceCall(
+                    getPatientQueueDisplay(currentPatient, 5),
+                    currentPatient?.patientName || 'أحمد علي',
+                    gender,
+                    undefined,
+                    { patientCode: currentPatient?.patientCode || '1042', destination: 'clinic' }
+                  )
+                }}
+              />
             </div>
 
             {/* Modal Footer */}
-            <div className={`pt-3 border-t flex items-center justify-between gap-3 ${
-              isDark ? 'border-white/10' : 'border-slate-200'
-            }`}>
+            <div className={`yc-footer !justify-between ${isDark ? '!border-white/10' : ''}`}>
               <button
                 type="button"
                 onClick={() => {
                   setTvConfig(DEFAULT_TV_CONFIG)
+                  setThemeMode(DEFAULT_TV_CONFIG.themeMode === 'light' ? 'light' : 'dark')
                   toast.info(isRtl ? 'تم استعادة النصوص والإعدادات الافتراضية' : 'Default texts and settings restored')
                 }}
                 className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer font-bold"
@@ -1608,7 +1192,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setIsSettingsOpen(false)}
+                  onClick={cancelSettingsEdit}
                   className={`px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
                     isDark ? 'border-white/10 text-slate-300 hover:bg-white/5' : 'border-slate-200 text-slate-700 hover:bg-slate-50'
                   }`}

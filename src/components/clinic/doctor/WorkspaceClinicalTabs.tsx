@@ -1,7 +1,16 @@
 'use client'
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  buildLastVisitSummary,
+  buildVitalsSeries,
+  EMPTY_CASE_HISTORY,
+  summarizeLabResult,
+  type CaseHistory,
+} from '@/lib/doctor-case-history'
+import { VitalsTrendChart } from '@/components/clinic/doctor/VitalsTrendChart'
 import dynamic from 'next/dynamic'
+import { motion, useReducedMotion } from 'framer-motion'
 import Link from 'next/link'
 import {
   Activity,
@@ -71,13 +80,13 @@ export const WORKSPACE_TABS: Array<{
   shortcut: string
   icon: any
 }> = [
-  { key: 'exam', label: 'الكشف الطبي', labelEn: 'Consultation', shortcut: 'Alt+1', icon: Stethoscope },
-  { key: 'prescription', label: 'الروشتة الطبية', labelEn: 'Prescription', shortcut: 'Alt+2', icon: FileSignature },
-  { key: 'history', label: 'سجل المريض', labelEn: 'Patient History', shortcut: 'Alt+3', icon: History },
-  { key: 'drugs', label: 'دليل الأدوية', labelEn: 'Drug Guide', shortcut: 'Alt+4', icon: Pill },
-  { key: 'labs', label: 'التحاليل والأشعة', labelEn: 'Labs & Imaging', shortcut: 'Alt+5', icon: FlaskConical },
-  { key: 'vitals', label: 'القياسات الحيوية', labelEn: 'Vital Signs', shortcut: 'Alt+6', icon: HeartPulse },
-  { key: 'followup', label: 'المتابعة القادمة', labelEn: 'Follow-up', shortcut: 'Alt+7', icon: CalendarClock },
+  { key: 'exam', label: 'الكشف', labelEn: 'Exam', shortcut: 'Alt+1', icon: Stethoscope },
+  { key: 'prescription', label: 'الروشتة', labelEn: 'Prescription', shortcut: 'Alt+2', icon: FileSignature },
+  { key: 'history', label: 'السجل', labelEn: 'History', shortcut: 'Alt+3', icon: History },
+  { key: 'drugs', label: 'الأدوية', labelEn: 'Drugs', shortcut: 'Alt+4', icon: Pill },
+  { key: 'labs', label: 'التحاليل', labelEn: 'Labs', shortcut: 'Alt+5', icon: FlaskConical },
+  { key: 'vitals', label: 'القياسات', labelEn: 'Vitals', shortcut: 'Alt+6', icon: HeartPulse },
+  { key: 'followup', label: 'المتابعة', labelEn: 'Follow-up', shortcut: 'Alt+7', icon: CalendarClock },
 ]
 
 export interface WorkspaceClinicalTabsProps {
@@ -93,7 +102,13 @@ export interface WorkspaceClinicalTabsProps {
   onSaveAndComplete: () => Promise<void>
   onSaveAndCallNext: () => Promise<void>
   onPatientClinicalPatch?: (appointmentId: string, patch: Record<string, any>) => void
+  /** Allergies / chronic diseases as currently written in the prescription (display-only mirror). */
+  onRxFlagsChange?: (flags: { allergies: string; chronicDiseases: string }) => void
   onHistoryLastVisitLoaded?: (lastDate: string | null) => void
+  /** Last visit, last lab result and vitals trend for the case summary. */
+  onCaseHistory?: (history: CaseHistory) => void
+  /** Small tools shown at the end of the tab bar (queue, focus, shortcuts). */
+  tabsEnd?: React.ReactNode
 }
 
 export function WorkspaceClinicalTabs({
@@ -109,9 +124,13 @@ export function WorkspaceClinicalTabs({
   onSaveAndComplete,
   onSaveAndCallNext,
   onPatientClinicalPatch,
+  onRxFlagsChange,
   onHistoryLastVisitLoaded,
+  onCaseHistory,
+  tabsEnd,
 }: WorkspaceClinicalTabsProps) {
   const { isRtl, tDynamic } = useLanguage()
+  const reduceMotion = useReducedMotion()
   const currency = isRtl ? 'ج.م' : 'EGP'
   const clinicId = String(clinic?.id || '')
   const patientPhone = String(selectedPatient?.phone || '').trim()
@@ -130,6 +149,8 @@ export function WorkspaceClinicalTabs({
     followUpDate: '',
     drugsCount: 0,
     radiologyCount: 0,
+    allergies: '',
+    chronicDiseases: '',
   })
 
   // Stable callback: the editor's summary effect depends on its identity.
@@ -142,6 +163,10 @@ export function WorkspaceClinicalTabs({
         : next
     })
   }, [])
+
+  useEffect(() => {
+    onRxFlagsChange?.({ allergies: liveSummary.allergies, chronicDiseases: liveSummary.chronicDiseases })
+  }, [liveSummary.allergies, liveSummary.chronicDiseases, onRxFlagsChange])
 
   // Patient Clinical Flags & Vitals state (synced cleanly per patient selection)
   const [allergiesDraft, setAllergiesDraft] = useState('')
@@ -160,6 +185,7 @@ export function WorkspaceClinicalTabs({
 
   // Patient History records
   const [patientVisits, setPatientVisits] = useState<any[]>([])
+  const vitalsSeries = useMemo(() => buildVitalsSeries(patientVisits), [patientVisits])
   const [loadingVisits, setLoadingVisits] = useState(false)
   const [selectedHistoryVisit, setSelectedHistoryVisit] = useState<any | null>(null)
 
@@ -217,6 +243,7 @@ export function WorkspaceClinicalTabs({
       Promise.resolve().then(() => {
         setPatientVisits([])
         onHistoryLastVisitLoaded?.(null)
+        onCaseHistory?.(EMPTY_CASE_HISTORY)
       })
       return
     }
@@ -248,6 +275,26 @@ export function WorkspaceClinicalTabs({
         setPatientVisits(matched)
         const priorCompleted = matched.find((m) => m.id !== apptId && m.status === 'completed')
         onHistoryLastVisitLoaded?.(priorCompleted?.date || null)
+        const base: CaseHistory = {
+          lastVisit: buildLastVisitSummary(matched, apptId),
+          lastLab: null,
+          vitals: buildVitalsSeries(matched),
+          visitsCount: matched.filter((m) => m.id !== apptId && m.status === 'completed').length,
+        }
+        onCaseHistory?.(base)
+        // Latest lab / imaging result for this patient (small, patient-filtered response).
+        try {
+          const params = new URLSearchParams({ historyOnly: '1' })
+          if (patientId) params.set('patientId', patientId)
+          if (patientPhone) params.set('patientPhone', patientPhone)
+          const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab?${params.toString()}`, { credentials: 'same-origin' })
+          if (cancelled || !res.ok) return
+          const data = await res.json().catch(() => null)
+          const latest = Array.isArray(data?.results) ? data.results[0] : null
+          if (!cancelled && latest) onCaseHistory?.({ ...base, lastLab: summarizeLabResult(latest) })
+        } catch {
+          // Lab history is optional for the summary.
+        }
       } catch {
         if (!cancelled) setPatientVisits([])
       } finally {
@@ -428,54 +475,50 @@ export function WorkspaceClinicalTabs({
 
   return (
     <div className="space-y-4">
-      {/* Seamless 7-Tab Navigation Strip */}
-      <div className="yalla-card p-2 border border-border overflow-x-auto">
-        <div className="flex items-center gap-1.5 min-w-max">
-          {WORKSPACE_TABS.map((tab) => {
-            const Icon = tab.icon
-            const active = activeTab === tab.key
-            const badgeCount =
-              tab.key === 'prescription' && liveSummary.drugsCount > 0
-                ? liveSummary.drugsCount
-                : tab.key === 'history' && patientVisits.length > 0
-                ? patientVisits.length
-                : tab.key === 'labs' && liveSummary.radiologyCount > 0
-                ? liveSummary.radiologyCount
-                : null
+      {/* Tabs: one pill marker slides to the active tab */}
+      {!focusMode && <div className="yc-dx-tabbar"><div className="yc-dx-tabs" role="tablist" aria-label={isRtl ? 'أقسام الكشف' : 'Consultation sections'}>
+        {WORKSPACE_TABS.map((tab) => {
+          const Icon = tab.icon
+          const active = activeTab === tab.key
+          const badgeCount =
+            tab.key === 'prescription' && liveSummary.drugsCount > 0
+              ? liveSummary.drugsCount
+              : tab.key === 'history' && patientVisits.length > 0
+              ? patientVisits.length
+              : tab.key === 'labs' && liveSummary.radiologyCount > 0
+              ? liveSummary.radiologyCount
+              : null
 
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => onTabChange(tab.key)}
-                title={tab.shortcut}
-                className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
-                  active
-                    ? 'bg-[#086BFA] text-white shadow-[0_6px_18px_-6px_rgba(8,107,250,0.55)]'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{isRtl ? tab.label : tab.labelEn}</span>
-                {badgeCount !== null && (
-                  <span
-                    className={`px-1.5 py-0.2 rounded-md text-[10px] font-mono ${
-                      active ? 'bg-white/20 text-white' : 'bg-primary/10 text-primary'
-                    }`}
-                  >
-                    {badgeCount}
-                  </span>
-                )}
-              </button>
-            )
-          })}
-        </div>
-      </div>
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              data-active={active ? '' : undefined}
+              onClick={() => onTabChange(tab.key)}
+              title={tab.shortcut}
+              className="yc-dx-tab motion-press"
+            >
+              {active && (
+                <motion.span
+                  layoutId="yc-dx-tab-marker"
+                  className="yc-dx-tab-marker"
+                  transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 40 }}
+                />
+              )}
+              <Icon />
+              <span>{isRtl ? tab.label : tab.labelEn}</span>
+              {badgeCount !== null && <span className="yc-dx-tab-count">{badgeCount}</span>}
+            </button>
+          )
+        })}
+      </div>{tabsEnd && <div className="yc-dx-tabbar-end">{tabsEnd}</div>}</div>}
 
       {/* TAB 1: الكشف الطبي (Clinical Exam Overview & Flags) */}
       {activeTab === 'exam' && (
-        <div className="grid lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-7 yalla-card p-5 border border-border space-y-4">
+        <div className="grid gap-4 lg:grid-cols-12">
+          <div className="lg:col-span-7 yc-sec motion-enter p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-sm font-black text-foreground flex items-center gap-2">
                 <ClipboardList className="w-4.5 h-4.5 text-[#086BFA]" />
@@ -567,7 +610,7 @@ export function WorkspaceClinicalTabs({
             </div>
           </div>
 
-          <div className="lg:col-span-5 yalla-card p-5 border border-border space-y-3">
+          <div className="lg:col-span-5 yc-sec motion-enter p-5 space-y-3">
             <h3 className="text-sm font-black text-foreground flex items-center gap-2 border-b border-border pb-3">
               <CheckCircle2 className="w-4.5 h-4.5 text-emerald-600" />
               <span>{isRtl ? 'مؤشرات الجلسة الحالية' : 'Current session indicators'}</span>
@@ -614,7 +657,7 @@ export function WorkspaceClinicalTabs({
             isTransitioningQueue={isBusyQueue}
           />
         ) : (
-          <div className="yalla-card p-8 border border-border text-center space-y-2">
+          <div className="yc-sec motion-enter p-8 text-center space-y-2">
             <Lock className="w-8 h-8 text-amber-500 mx-auto" />
             <h3 className="text-sm font-black text-foreground">{isRtl ? 'نظام الروشتات الطبية غير مفعل في باقة العيادة الحالية' : 'Prescriptions are not included in the clinic\'s current plan'}</h3>
           </div>
@@ -623,7 +666,7 @@ export function WorkspaceClinicalTabs({
 
       {/* TAB 3: سجل المريض (Visits, Previous Prescriptions & Full Medical Profile Link) */}
       {activeTab === 'history' && (
-        <div className="yalla-card p-5 border border-border space-y-4">
+        <div className="yc-sec motion-enter p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <h3 className="text-sm font-black text-foreground flex items-center gap-2">
               <History className="w-4.5 h-4.5 text-[#086BFA]" />
@@ -716,7 +759,7 @@ export function WorkspaceClinicalTabs({
 
       {/* TAB 4: دليل الأدوية السريع (Quick Add to Open Prescription) */}
       {activeTab === 'drugs' && (
-        <div className="yalla-card p-5 border border-border space-y-4">
+        <div className="yc-sec motion-enter p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <h3 className="text-sm font-black text-foreground flex items-center gap-2">
               <Pill className="w-4.5 h-4.5 text-[#086BFA]" />
@@ -844,12 +887,12 @@ export function WorkspaceClinicalTabs({
       {activeTab === 'labs' && (
         <div className="space-y-4">
           {!isLabEnabled ? (
-            <div className="yalla-card p-6 border border-border text-xs text-muted-foreground flex items-center gap-2">
+            <div className="yc-sec motion-enter p-6 text-xs text-muted-foreground flex items-center gap-2">
               <Lock className="w-4 h-4 text-amber-500" />
               <span>{isRtl ? 'نظام التحاليل المعملية غير مفعل في باقة العيادة الحالية. يمكنك طلب الأشعة من تبويب الروشتة.' : 'Lab tests are not included in the clinic\'s current plan. You can request imaging from the Prescription tab.'}</span>
             </div>
           ) : (
-            <div className="yalla-card p-5 border border-border space-y-3">
+            <div className="yc-sec motion-enter p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                 <h3 className="text-sm font-black text-foreground flex items-center gap-2">
                   <FlaskConical className="w-4.5 h-4.5 text-teal-600" />
@@ -923,7 +966,8 @@ export function WorkspaceClinicalTabs({
 
       {/* TAB 6: القياسات الحيوية */}
       {activeTab === 'vitals' && (
-        <div className="yalla-card p-5 border border-border space-y-4">
+        <div className="space-y-4">
+        <div className="yc-sec motion-enter p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <h3 className="text-sm font-black text-foreground flex items-center gap-2">
               <HeartPulse className="w-4.5 h-4.5 text-rose-500" />
@@ -1018,11 +1062,18 @@ export function WorkspaceClinicalTabs({
             </Button>
           </div>
         </div>
+          <section className="motion-enter space-y-2" aria-label={isRtl ? 'القياسات عبر الزيارات' : 'Vitals across visits'}>
+            <h3 className="flex items-center gap-2 px-1 text-sm font-black text-foreground">
+              <HeartPulse className="h-4 w-4 text-[#087CF4]" />
+              {isRtl ? 'القياسات عبر الزيارات' : 'Vitals across visits'}
+            </h3>
+            <VitalsTrendChart points={vitalsSeries} isRtl={isRtl} />
+          </section>
+        </div>
       )}
 
-      {/* TAB 7: المتابعة القادمة */}
       {activeTab === 'followup' && (
-        <div className="yalla-card p-5 border border-border space-y-4">
+        <div className="yc-sec motion-enter p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-border pb-3">
             <h3 className="text-sm font-black text-foreground flex items-center gap-2">
               <Calendar className="w-4.5 h-4.5 text-emerald-600" />

@@ -17,6 +17,18 @@
   html[data-yc-sidebar='compact'] .yc-sidebar {
     --yc-sb-w: 4.75rem;
   }
+  /* Icon rail: profile card shrinks to the avatar, items center their icon */
+  html[data-yc-sidebar='compact'] .yc-sidebar .yc-sb-card {
+    padding: 0.45rem;
+    border-color: transparent;
+    background: transparent;
+  }
+  html[data-yc-sidebar='compact'] .yc-sidebar .yc-sb-item {
+    padding-inline: 0.95rem;
+  }
+  html[data-yc-sidebar='compact'] .yc-sidebar .yc-sb-item[data-active] {
+    background: rgb(2 207 243 / 0.14);
+  }
 
   /* Labels clip instead of re-flowing, so icons never move */
   .yc-sb-label {
@@ -130,9 +142,6 @@
   /* Collapse toggle */
   .yc-sb-toggle svg {
     transition: transform 300ms var(--yc-ease-sheet, ease-out);
-  }
-  html[data-yc-sidebar='compact'] .yc-sb-toggle svg {
-    transform: scaleX(-1);
   }
 
   /* ---------- Mobile / tablet navigation drawer ---------- */

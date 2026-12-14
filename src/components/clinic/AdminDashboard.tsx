@@ -14,7 +14,7 @@ import {
   Sparkles, AlertCircle, ChevronDown, ChevronUp, RefreshCw, ArrowUpDown, X, RotateCcw,
   Printer, Download, Tag, Check, Eye, Building2, Percent, FileSpreadsheet,
   ExternalLink, Copy, Search, Tv, Ticket, UserPlus,
-  GripVertical, ArrowUp, ArrowDown,
+  GripVertical, ArrowUp, ArrowDown, ClipboardList,
 } from 'lucide-react'
 import Link from 'next/link'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -96,6 +96,11 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
   const [discountType, setDiscountType] = useState<'fixed' | 'percentage'>('fixed')
   const [discountValue, setDiscountValue] = useState<string>('')
   const [isSavingDiscount, setIsSavingDiscount] = useState(false)
+
+  // Chief complaint (patient options menu -> doctor's case summary)
+  const [complaintModalAppt, setComplaintModalAppt] = useState<any | null>(null)
+  const [complaintText, setComplaintText] = useState('')
+  const [isSavingComplaint, setIsSavingComplaint] = useState(false)
 
   // Thermal Receipt Modal State
   const [selectedReceiptAppt, setSelectedReceiptAppt] = useState<any | null>(null)
@@ -859,6 +864,44 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     }
   }
 
+  const handleOpenComplaintModal = (appt: any) => {
+    setComplaintModalAppt(appt)
+    setComplaintText(String(appt?.chiefComplaint || ''))
+  }
+
+  const handleSaveComplaint = async () => {
+    if (!complaintModalAppt || isSavingComplaint) return
+    setIsSavingComplaint(true)
+    try {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(clinic?.slug || '')}/appointments/manage`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'set_complaint',
+          appointmentId: complaintModalAppt.id,
+          chiefComplaint: complaintText,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.success || !data.appointment) {
+        throw new Error(data.error || 'COMPLAINT_FAILED')
+      }
+      patchLocalAppointment(complaintModalAppt.id, data.appointment, data.serverTime || new Date().toISOString())
+      toast.success(
+        complaintText.trim()
+          ? (isRtl ? 'تم حفظ الشكوى وهتظهر للدكتور في ملخص الحالة' : 'Complaint saved; the doctor will see it in the case summary')
+          : (isRtl ? 'تم مسح الشكوى' : 'Complaint cleared'),
+      )
+      setComplaintModalAppt(null)
+    } catch (err: any) {
+      toast.error(serverMessage(err?.message, isRtl) || (isRtl ? 'تعذر حفظ الشكوى' : 'Could not save the complaint'))
+    } finally {
+      setIsSavingComplaint(false)
+    }
+  }
+
   /** Queue transitions and phone notifications now share one trusted backend.
    * The browser can no longer mutate protected appointments or create alerts
    * directly with the Firebase client SDK. */
@@ -1481,6 +1524,17 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                             <div className="shrink-0">{getStatusBadge(b.status)}</div>
                           </div>
 
+                          {b.chiefComplaint && (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenComplaintModal(b)}
+                              className="flex w-full items-start gap-1.5 rounded-lg bg-primary/5 px-2.5 py-1.5 text-start text-[11px] font-bold text-foreground/80"
+                            >
+                              <ClipboardList className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
+                              <span className="line-clamp-2">{b.chiefComplaint}</span>
+                            </button>
+                          )}
+
                           {/* Card Info Row: Phone + Time + Payment Badge */}
                           <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t border-border flex-wrap gap-1">
                             <div className="flex items-center gap-2">
@@ -1608,6 +1662,15 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                             <div className="p-3 bg-secondary/60 rounded-xl border border-border space-y-2 animate-in fade-in slide-in-from-top-1 duration-150">
                               <p className="text-[10px] font-bold text-muted-foreground">{t('additional_actions', 'إجراءات إضافية:')}</p>
                               <div className="grid grid-cols-2 gap-2">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  className="col-span-2 h-8 text-xs font-bold text-foreground border-border hover:bg-card rounded-lg justify-start"
+                                  onClick={() => handleOpenComplaintModal(b)}
+                                >
+                                  <ClipboardList className={`w-3.5 h-3.5 ${isRtl ? 'ml-1.5' : 'mr-1.5'} text-primary`} />
+                                  {b.chiefComplaint ? (isRtl ? 'تعديل الشكوى المرضية' : 'Edit complaint') : (isRtl ? 'إضافة شكوى مرضية' : 'Add complaint')}
+                                </Button>
                                 <Button
                                   size="sm"
                                   variant="outline"
@@ -1759,6 +1822,17 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                 )}
                               </div>
                               <p className="truncate font-mono text-xs text-muted-foreground" dir="ltr">{b.phone}</p>
+                              {b.chiefComplaint && (
+                                <button
+                                  type="button"
+                                  onClick={() => handleOpenComplaintModal(b)}
+                                  className="mt-0.5 flex max-w-full items-center gap-1 truncate text-start text-[11px] font-bold text-primary/90 hover:underline"
+                                  title={b.chiefComplaint}
+                                >
+                                  <ClipboardList className="h-3 w-3 shrink-0" />
+                                  <span className="truncate">{b.chiefComplaint}</span>
+                                </button>
+                              )}
                             </div>
                           </div>
 
@@ -1844,6 +1918,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                               label={isRtl ? 'إجراءات أكتر' : 'More actions'}
                               items={[
                                 { key: 'record', label: isRtl ? 'ملف المريض' : 'Patient record', icon: <UserCheck />, href: patientRecordHref(clinic.slug, b) },
+                                { key: 'complaint', label: b.chiefComplaint ? (isRtl ? 'تعديل الشكوى المرضية' : 'Edit complaint') : (isRtl ? 'إضافة شكوى مرضية' : 'Add complaint'), icon: <ClipboardList />, tone: 'primary', hidden: b.status === 'completed' || b.status === 'cancelled', onSelect: () => handleOpenComplaintModal(b) },
                                 { key: 'recall', label: isRtl ? 'نداء تاني' : 'Recall', icon: <RotateCcw />, tone: 'primary', hidden: !isCurrent, disabled: isProcessing, onSelect: () => handleRecallPatient(b) },
                                 { key: 'skip', label: isRtl ? 'تخطي' : 'Skip', icon: <SkipForward />, tone: 'warning', hidden: !isCurrent, disabled: isProcessing, onSelect: () => handleSkipPatient(b) },
                                 { key: 'finish', label: isRtl ? 'إنهاء الكشف' : 'Finish consultation', icon: <CheckCircle2 />, tone: 'success', hidden: !isCurrent, disabled: isProcessing, onSelect: () => handleCompleteExam(b.id, b.patientName) },
@@ -1978,6 +2053,64 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
               </Button>
             </div>
           </div></>)}</LatchedModal>
+
+      {/* Chief Complaint Modal */}
+      <LatchedModal
+        value={complaintModalAppt}
+        onClose={() => setComplaintModalAppt(null)}
+        size="sm"
+        mobile="sheet"
+        dir={dir}
+        dirty={complaintText.trim() !== String(complaintModalAppt?.chiefComplaint || '').trim()}
+      >{(appt) => (<><ModalHeader
+              icon={<ClipboardList />}
+              title={appt.chiefComplaint ? (isRtl ? 'تعديل الشكوى المرضية' : 'Edit complaint') : (isRtl ? 'إضافة شكوى مرضية' : 'Add complaint')}
+              description={`#${appt.queue_number || '--'} · ${appt.patientName}`}
+            />
+            <div className="yc-body space-y-2">
+              <label htmlFor="reception-complaint" className="text-xs font-bold text-foreground">
+                {isRtl ? 'المريض بيشتكي من إيه؟' : 'What is the patient complaining of?'}
+              </label>
+              <textarea
+                id="reception-complaint"
+                autoFocus
+                rows={4}
+                maxLength={500}
+                value={complaintText}
+                onChange={(e) => setComplaintText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+                    e.preventDefault()
+                    void handleSaveComplaint()
+                  }
+                }}
+                placeholder={isRtl ? 'مثال: ألم في البطن من 3 أيام مع ترجيع' : 'e.g. Abdominal pain for 3 days with vomiting'}
+                className="w-full resize-none rounded-xl border border-input bg-background p-3 text-sm font-semibold leading-relaxed text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+              <div className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
+                <span>{isRtl ? 'هتظهر للدكتور في ملخص الحالة لما المريض يدخل.' : 'The doctor sees it in the case summary when the patient goes in.'}</span>
+                <span className="tabular-nums" dir="ltr">{complaintText.length}/500</span>
+              </div>
+            </div>
+            <div className="yc-footer">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setComplaintModalAppt(null)}
+                className="h-11 rounded-xl font-bold"
+              >
+                {t('cancel', 'إلغاء')}
+              </Button>
+              <Button
+                type="button"
+                data-primary
+                onClick={() => void handleSaveComplaint()}
+                disabled={isSavingComplaint}
+                className="h-11 rounded-xl bg-primary px-6 font-bold text-white hover:bg-primary-hover"
+              >
+                {isSavingComplaint ? t('saving', 'جاري الحفظ...') : (isRtl ? 'حفظ الشكوى' : 'Save complaint')}
+              </Button>
+            </div></>)}</LatchedModal>
 
       {/* Discount Modal */}
       <LatchedModal value={discountModalAppt} onClose={() => setDiscountModalAppt(null)} size="sm" mobile="sheet" dir={dir}>{(discountModalAppt) => (<><ModalHeader

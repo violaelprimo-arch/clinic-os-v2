@@ -1,0 +1,390 @@
+/* =========================================================================
+   DOCTOR WORKSPACE + PRESCRIPTION EDITOR
+   Navy patient band, case summary cells, pill tabs with a sliding marker and
+   calm section cards. Only opacity/transform animate; everything is turned
+   off under prefers-reduced-motion at the end of this file.
+   ========================================================================= */
+
+@layer components {
+  /* ---------- Patient hero ---------- */
+  .yc-dx-hero {
+    position: relative;
+    z-index: 5; /* keeps the "more actions" menu above the tabs below */
+    /* visible so the "more actions" menu can drop out of the band */
+    overflow: visible;
+    border-radius: 1.75rem;
+    border: 1px solid rgb(8 124 244 / 0.14);
+    background: var(--card);
+    box-shadow: 0 18px 40px -28px rgb(6 26 56 / 0.45);
+  }
+  .yc-dx-hero[data-state='paused'] {
+    border-color: rgb(245 158 11 / 0.45);
+  }
+  .yc-dx-band {
+    position: relative;
+    z-index: 2;
+    border-radius: calc(1.75rem - 1px) calc(1.75rem - 1px) 0 0;
+    color: #fff;
+    background:
+      radial-gradient(120% 140% at 100% 0%, rgb(2 207 243 / 0.16), transparent 55%),
+      linear-gradient(135deg, #0b1e45 0%, #06132e 100%);
+  }
+  [dir='ltr'] .yc-dx-band {
+    background:
+      radial-gradient(120% 140% at 0% 0%, rgb(2 207 243 / 0.16), transparent 55%),
+      linear-gradient(225deg, #0b1e45 0%, #06132e 100%);
+  }
+  .yc-dx-turn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.2rem;
+    width: 4.25rem;
+    height: 4.25rem;
+    flex-shrink: 0;
+    border-radius: 1.25rem;
+    color: #fff;
+    background: linear-gradient(180deg, #1a8bff, #0a6fe6);
+    box-shadow: 0 0 0 4px rgb(2 207 243 / 0.18), 0 14px 28px -12px rgb(8 124 244 / 0.8);
+  }
+  .yc-dx-hero[data-state='active'] .yc-dx-turn {
+    animation: ycDxRing 2.4s var(--ease-out-soft) 1 both;
+  }
+  @keyframes ycDxRing {
+    0% { box-shadow: 0 0 0 0 rgb(2 207 243 / 0.55), 0 14px 28px -12px rgb(8 124 244 / 0.8); }
+    60% { box-shadow: 0 0 0 10px rgb(2 207 243 / 0), 0 14px 28px -12px rgb(8 124 244 / 0.8); }
+    100% { box-shadow: 0 0 0 4px rgb(2 207 243 / 0.18), 0 14px 28px -12px rgb(8 124 244 / 0.8); }
+  }
+  .yc-dx-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    border-radius: 999px;
+    padding: 0.2rem 0.65rem;
+    font-size: 11px;
+    font-weight: 900;
+    color: rgb(255 255 255 / 0.75);
+    background: rgb(255 255 255 / 0.08);
+    border: 1px solid rgb(255 255 255 / 0.1);
+  }
+  .yc-dx-chip[data-tone='cyan'] { color: #77e7ff; background: rgb(2 207 243 / 0.12); border-color: rgb(2 207 243 / 0.3); }
+  .yc-dx-chip[data-tone='green'] { color: #6ee7b7; background: rgb(16 185 129 / 0.12); border-color: rgb(16 185 129 / 0.3); }
+  .yc-dx-chip[data-tone='amber'] { color: #fcd34d; background: rgb(245 158 11 / 0.12); border-color: rgb(245 158 11 / 0.3); }
+  .yc-dx-chip[data-tone='rose'] { color: #fda4af; background: rgb(244 63 94 / 0.14); border-color: rgb(244 63 94 / 0.3); }
+  .yc-dx-live {
+    width: 0.45rem;
+    height: 0.45rem;
+    border-radius: 999px;
+    background: #02cff3;
+    box-shadow: 0 0 0 0 rgb(2 207 243 / 0.7);
+    animation: ycDxLive 1.6s ease-out infinite;
+  }
+  @keyframes ycDxLive {
+    0% { box-shadow: 0 0 0 0 rgb(2 207 243 / 0.7); }
+    100% { box-shadow: 0 0 0 7px rgb(2 207 243 / 0); }
+  }
+  .yc-dx-cta {
+    color: #fff;
+    background: #087cf4;
+    box-shadow: 0 12px 26px -12px rgb(8 124 244 / 0.9);
+    transition: background-color 160ms ease-out, transform var(--motion-fast) var(--ease-out-soft);
+  }
+  .yc-dx-cta:hover:not(:disabled) { background: #0769d1; }
+  .yc-dx-ready { animation: motionPop var(--motion-slow) var(--ease-out-soft) both; }
+
+  /* ---------- Case summary ---------- */
+  /* Pace strip under the band (same navy, quieter) */
+  .yc-dx-pace {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 1rem;
+    padding: 0.55rem 1.25rem 0.65rem;
+    background: #06132e;
+    color: rgb(255 255 255 / 0.72);
+    font-size: 0.75rem;
+    font-weight: 700;
+    border-top: 1px solid rgb(255 255 255 / 0.07);
+  }
+  .yc-dx-pace:empty { display: none; }
+  .yc-dx-pace-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    white-space: nowrap;
+  }
+  .yc-dx-pace-item svg { width: 0.9rem; height: 0.9rem; color: #77e7ff; }
+  .yc-dx-pace-item em { font-style: normal; color: rgb(255 255 255 / 0.45); font-weight: 600; }
+  .yc-dx-pace-item[data-tone='amber'] { color: #fcd34d; }
+  .yc-dx-pace-item[data-tone='amber'] svg { color: #fcd34d; }
+  .yc-dx-pace-item[data-tone='ok'] svg { color: #34d399; }
+
+  .yc-dx-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 1px;
+    overflow: hidden;
+    border-radius: 0 0 calc(1.75rem - 1px) calc(1.75rem - 1px);
+    background: var(--border);
+  }
+  .yc-dx-summary .yc-dx-complaint { grid-column: 1 / -1; }
+  .yc-dx-summary .yc-dx-last { grid-column: 1 / -1; order: 5; }
+  @media (max-width: 639px) {
+    .yc-dx-summary .yc-dx-cell:not(.yc-dx-complaint) { padding: 0.65rem 0.75rem; }
+    .yc-dx-summary .yc-dx-cell:not(.yc-dx-complaint) p { font-size: 0.75rem; }
+  }
+  @media (min-width: 1280px) {
+    .yc-dx-summary { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); }
+    .yc-dx-summary .yc-dx-complaint,
+    .yc-dx-summary .yc-dx-last { grid-column: auto; order: 0; }
+  }
+  .yc-dx-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    min-width: 0;
+    padding: 0.85rem 1.1rem;
+    background: var(--card);
+    color: var(--foreground);
+    transition: background-color 160ms ease-out;
+  }
+  button.yc-dx-cell:hover { background: color-mix(in oklab, var(--secondary) 70%, var(--card)); }
+  .yc-dx-cell-head {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--muted-foreground);
+  }
+  .yc-dx-cell-head svg { width: 0.95rem; height: 0.95rem; color: #087cf4; }
+  .yc-dx-cell-head em {
+    margin-inline-start: auto;
+    font-style: normal;
+    font-weight: 700;
+    font-size: 10px;
+    padding: 0.1rem 0.5rem;
+    border-radius: 999px;
+    color: #087cf4;
+    background: rgb(8 124 244 / 0.08);
+  }
+  .yc-dx-complaint:not([data-empty]) {
+    background: linear-gradient(180deg, rgb(8 124 244 / 0.06), transparent 70%), var(--card);
+  }
+  .yc-dx-cell[data-tone='rose'] .yc-dx-cell-head svg,
+  .yc-dx-cell[data-tone='rose'] p { color: #e11d48; }
+  .yc-dx-cell[data-tone='amber'] .yc-dx-cell-head svg { color: #d97706; }
+  .dark .yc-dx-cell[data-tone='rose'] p { color: #fda4af; }
+
+  /* ---------- Tabs ---------- */
+  .yc-dx-tabbar {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-width: 0;
+  }
+  .yc-dx-tabbar > .yc-dx-tabs { flex: 1 1 auto; min-width: 0; }
+  .yc-dx-tabbar-end {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    gap: 0.35rem;
+  }
+  .yc-dx-tabs {
+    position: relative;
+    display: flex;
+    gap: 0.25rem;
+    padding: 0.3rem;
+    border-radius: 1.1rem;
+    background: var(--card);
+    border: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .yc-dx-tabs::-webkit-scrollbar { display: none; }
+  .yc-dx-tab {
+    position: relative;
+    z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    flex-shrink: 0;
+    height: 2.5rem;
+    padding-inline: 0.9rem;
+    border-radius: 0.85rem;
+    font-size: 0.78rem;
+    font-weight: 800;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+    transition: color 160ms ease-out;
+  }
+  .yc-dx-tab:hover { color: var(--foreground); }
+  .yc-dx-tab[data-active] { color: #fff; }
+  .yc-dx-tab svg { width: 1rem; height: 1rem; flex-shrink: 0; }
+  .yc-dx-tab-marker {
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: 0.85rem;
+    background: #087cf4;
+    box-shadow: 0 8px 20px -10px rgb(8 124 244 / 0.9);
+  }
+  .yc-dx-tab-count {
+    min-width: 1.25rem;
+    padding: 0 0.35rem;
+    border-radius: 0.45rem;
+    font-family: var(--font-mono, ui-monospace, monospace);
+    font-size: 10px;
+    line-height: 1.1rem;
+    text-align: center;
+    color: #087cf4;
+    background: rgb(8 124 244 / 0.1);
+  }
+  .yc-dx-tab[data-active] .yc-dx-tab-count { color: #fff; background: rgb(255 255 255 / 0.2); }
+
+  /* ---------- Toolbar ---------- */
+  .yc-dx-tool {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    height: 2.25rem;
+    padding-inline: 0.75rem;
+    border-radius: 0.8rem;
+    border: 1px solid var(--border);
+    background: var(--card);
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: color-mix(in oklab, var(--foreground) 80%, transparent);
+    transition: background-color 160ms ease-out, border-color 160ms ease-out;
+  }
+  .yc-dx-tool:hover { background: var(--secondary); }
+  .yc-dx-tool[aria-pressed='true'] { border-color: rgb(8 124 244 / 0.4); color: #087cf4; background: rgb(8 124 244 / 0.06); }
+  .yc-dx-tool svg { width: 0.95rem; height: 0.95rem; }
+
+  /* ---------- Generic calm section card (doctor tabs + Rx editor) ---------- */
+  .yc-sec {
+    border-radius: 1.4rem;
+    border: 1px solid var(--border);
+    background: var(--card);
+    box-shadow: 0 1px 2px rgb(6 26 56 / 0.04);
+  }
+  .yc-sec-head {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    padding: 0.95rem 1.15rem 0.6rem;
+  }
+  .yc-sec-head h3 { font-size: 0.9rem; font-weight: 900; color: var(--foreground); }
+  .yc-sec-icon {
+    display: grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: 0.7rem;
+    color: #087cf4;
+    background: rgb(8 124 244 / 0.08);
+    flex-shrink: 0;
+  }
+  .yc-sec-icon svg { width: 1rem; height: 1rem; }
+  .yc-sec-step {
+    display: grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 900;
+    color: #fff;
+    background: #087cf4;
+    flex-shrink: 0;
+  }
+
+  /* ---------- Prescription editor ---------- */
+  .yc-rx-bar {
+    position: sticky;
+    top: 0.5rem;
+    z-index: 20;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.6rem 0.7rem;
+    border-radius: 1.25rem;
+    border: 1px solid rgb(8 124 244 / 0.14);
+    background: color-mix(in oklab, var(--card) 92%, transparent);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 14px 32px -24px rgb(6 26 56 / 0.5);
+  }
+  .yc-rx-field label,
+  .yc-rx-label {
+    font-size: 0.75rem;
+    font-weight: 800;
+    color: var(--foreground);
+  }
+  .yc-rx-input {
+    width: 100%;
+    border-radius: 0.9rem;
+    border: 1px solid var(--border);
+    background: color-mix(in oklab, var(--secondary) 45%, var(--card));
+    padding: 0.7rem 0.9rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: var(--foreground);
+    transition: border-color 160ms ease-out, box-shadow 160ms ease-out, background-color 160ms ease-out;
+  }
+  .yc-rx-input:focus {
+    outline: none;
+    background: var(--card);
+    border-color: #087cf4;
+    box-shadow: 0 0 0 3px rgb(8 124 244 / 0.15);
+  }
+  /* Full-screen prescription preview (same DOM node, so PDF/print capture keeps working) */
+  .yc-rx-preview-full {
+    position: fixed;
+    inset: 0;
+    z-index: 90;
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+    padding: 1rem;
+    background: var(--background);
+  }
+  @media (min-width: 768px) {
+    .yc-rx-preview-full { padding: 1.25rem 2rem; }
+  }
+
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .yc-dx-hero[data-state='active'] .yc-dx-turn,
+  .yc-dx-live,
+  .yc-dx-ready {
+    animation: none !important;
+  }
+}
+
+@media print {
+  .yc-dx-hero,
+  .yc-dx-tabs,
+  .yc-rx-bar {
+    display: none !important;
+  }
+}
+
+/* The page-enter animation leaves a transform on .motion-page, which would trap
+   the full-screen preview inside the page box. Drop it while the preview is open. */
+.motion-page:has(.yc-rx-preview-full) {
+  animation: none !important;
+  transform: none !important;
+}
+
+/* Focus mode: only the patient bar and the prescription stay on screen */
+html[data-yc-focus] .yc-sidebar,
+html[data-yc-focus] .yc-topbar,
+html[data-yc-focus] .yc-bottomnav {
+  display: none !important;
+}
