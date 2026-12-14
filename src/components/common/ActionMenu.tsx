@@ -1,6 +1,7 @@
 'use client'
 
-import React, { useEffect, useId, useRef, useState } from 'react'
+import React, { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { ChevronDown, MoreHorizontal } from 'lucide-react'
 
@@ -27,6 +28,10 @@ const TONES: Record<NonNullable<ActionMenuItem['tone']>, string> = {
 /**
  * Compact "more actions" menu for table rows. Keyboard accessible
  * (Enter/Space opens, arrows move, Escape closes) and closes on outside click.
+ *
+ * The menu is rendered in a portal with fixed positioning: inside a table row it
+ * would be trapped in the row's stacking context (rows animate with transforms),
+ * so the rows below would paint over it.
  */
 export function ActionMenu({
   items,
@@ -50,36 +55,79 @@ export function ActionMenu({
 }) {
   const [open, setOpen] = useState(false)
   const rootRef = useRef<HTMLDivElement>(null)
+  const triggerRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<React.CSSProperties | null>(null)
   const menuId = useId()
   const visible = items.filter((i) => !i.hidden)
 
+  // Place the menu under the trigger, aligned to its inline end; flip above when there is no room.
+  const place = React.useCallback(() => {
+    const btn = triggerRef.current
+    if (!btn) return
+    const r = btn.getBoundingClientRect()
+    const rtl = getComputedStyle(btn).direction === 'rtl'
+    const menuH = menuRef.current?.offsetHeight || 0
+    const menuW = menuRef.current?.offsetWidth || 0
+    const gap = 6
+    const vw = window.innerWidth
+    const vh = window.innerHeight
+    const below = r.bottom + gap
+    const top = menuH && below + menuH > vh - 8 && r.top - gap - menuH > 8 ? r.top - gap - menuH : below
+    // Inline end of the trigger: its left edge in RTL, its right edge in LTR.
+    let left = rtl ? r.left : r.right - menuW
+    if (menuW) left = Math.min(Math.max(8, left), vw - menuW - 8)
+    setPos({ position: 'fixed', top: Math.round(top), left: Math.round(left), direction: rtl ? 'rtl' : 'ltr', visibility: menuW ? 'visible' : 'hidden' })
+  }, [])
+
+  useLayoutEffect(() => {
+    if (!open) return
+    place()
+    // Second pass once the menu has a size.
+    const raf = requestAnimationFrame(place)
+    return () => cancelAnimationFrame(raf)
+  }, [open, place])
+
   useEffect(() => {
     if (!open) return
+    const inside = (t: EventTarget | null) =>
+      Boolean(t && (rootRef.current?.contains(t as Node) || menuRef.current?.contains(t as Node)))
     const onDown = (e: MouseEvent | TouchEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false)
+      if (!inside(e.target)) setOpen(false)
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Escape') {
+        setOpen(false)
+        triggerRef.current?.focus()
+      }
+    }
+    const onScroll = (e: Event) => {
+      if (inside(e.target)) return
+      place()
     }
     document.addEventListener('mousedown', onDown)
     document.addEventListener('touchstart', onDown)
     document.addEventListener('keydown', onKey)
+    window.addEventListener('scroll', onScroll, true)
+    window.addEventListener('resize', place)
     // focus first item
-    const first = rootRef.current?.querySelector<HTMLElement>('[role="menuitem"]')
-    first?.focus()
+    const t = window.setTimeout(() => menuRef.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus({ preventScroll: true }), 0)
     return () => {
+      window.clearTimeout(t)
       document.removeEventListener('mousedown', onDown)
       document.removeEventListener('touchstart', onDown)
       document.removeEventListener('keydown', onKey)
+      window.removeEventListener('scroll', onScroll, true)
+      window.removeEventListener('resize', place)
     }
-  }, [open])
+  }, [open, place])
 
   if (visible.length === 0) return null
 
   const onMenuKey = (e: React.KeyboardEvent) => {
     if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
     e.preventDefault()
-    const nodes = Array.from(rootRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') || [])
+    const nodes = Array.from(menuRef.current?.querySelectorAll<HTMLElement>('[role="menuitem"]') || [])
     const idx = nodes.indexOf(document.activeElement as HTMLElement)
     const next = e.key === 'ArrowDown' ? (idx + 1) % nodes.length : (idx - 1 + nodes.length) % nodes.length
     nodes[next]?.focus()
@@ -91,6 +139,7 @@ export function ActionMenu({
   return (
     <div ref={rootRef} className={`relative ${className}`}>
       <button
+        ref={triggerRef}
         type="button"
         aria-label={label}
         title={label}
@@ -110,12 +159,14 @@ export function ActionMenu({
           triggerIcon ?? <MoreHorizontal className="h-4 w-4" />
         )}
       </button>
-      {open && (
+      {open && typeof document !== 'undefined' && createPortal(
         <div
+          ref={menuRef}
           id={menuId}
           role="menu"
           onKeyDown={onMenuKey}
-          className={`motion-pop absolute end-0 top-full z-40 mt-1.5 min-w-64 rounded-2xl border border-border bg-popover p-1.5 shadow-xl shadow-black/10 ${menuClassName}`}
+          style={pos ?? { position: 'fixed', top: 0, left: 0, visibility: 'hidden' }}
+          className={`yc-action-menu motion-pop z-[95] min-w-64 rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl shadow-black/15 ${menuClassName}`}
         >
           {visible.map((item) =>
             item.href ? (
@@ -149,7 +200,8 @@ export function ActionMenu({
               </button>
             ),
           )}
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   )
