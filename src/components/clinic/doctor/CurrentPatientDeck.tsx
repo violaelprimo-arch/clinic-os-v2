@@ -1,5 +1,6 @@
 'use client'
 
+import { formatPhoneForDisplay } from '@/lib/countryPhoneHelper'
 import React, { useEffect, useState } from 'react'
 import {
   AlertTriangle,
@@ -213,7 +214,7 @@ export function CurrentPatientDeck({
     { key: 'skip', label: isRtl ? 'تخطي المريض' : 'Skip patient', icon: <SkipForward className="h-4 w-4 rtl:rotate-180" />, onSelect: () => void onTransition(patient.id, 'skip'), tone: 'warning', hidden: !inRoom, disabled: isBusy },
     { key: 'noshow', label: isRtl ? 'لم يحضر' : 'No-show', icon: <UserX className="h-4 w-4" />, onSelect: () => void onTransition(patient.id, 'no_show'), tone: 'danger', hidden: !inRoom, disabled: isBusy },
     { key: 'file', label: isRtl ? 'فتح ملف المريض' : 'Open patient file', icon: <ExternalLink className="h-4 w-4" />, href: profileUrl, target: '_blank' },
-    { key: 'tel', label: patient.phone ? `${isRtl ? 'اتصال' : 'Call'} ${patient.phone}` : '', icon: <Phone className="h-4 w-4" />, href: patient.phone ? `tel:${patient.phone}` : undefined, hidden: !patient.phone },
+    { key: 'tel', label: patient.phone ? `${isRtl ? 'اتصال' : 'Call'} \u2066${formatPhoneForDisplay(patient.phone)}\u2069` : '', icon: <Phone className="h-4 w-4" />, href: patient.phone ? `tel:${patient.phone}` : undefined, hidden: !patient.phone },
   ]
   return (
     <section key={patient.id} className="yc-dx-hero motion-enter" data-state={isExamPaused ? 'paused' : isExamActive ? 'active' : 'idle'}>

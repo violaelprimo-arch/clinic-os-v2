@@ -1,5 +1,6 @@
 'use client'
 
+import { formatPhoneForDisplay } from '@/lib/countryPhoneHelper'
 import React, { useState } from 'react'
 import {
   ShieldCheck, AlertTriangle, Eye, ArrowUpRight,
@@ -207,7 +208,7 @@ export function DataCompletenessCard({
                   >
                     <div>
                       <span className="font-black text-foreground block">{p.name || (isRtl ? 'بدون اسم' : 'Unnamed')}</span>
-                      <span className="text-[11px] text-muted-foreground font-mono font-bold block">{p.phone}</span>
+                      <span className="text-[11px] text-muted-foreground font-mono font-bold block" dir="ltr">{formatPhoneForDisplay(p.phone)}</span>
                       <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                         {p.missingFields.map((f, i) => (
                           <span
