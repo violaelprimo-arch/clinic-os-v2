@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
 import { toast } from 'sonner'
 import { normalizeArabicMedicalSpeech } from '@/lib/arabicSpeechNormalizer'
+import { tidyClinicalDictation } from '@/lib/clinicalDictation'
 import {
   DictationLanguage,
   DictationStatus,
@@ -310,6 +311,10 @@ export function useVoiceDictation() {
         // Normalize Arabic medical terminology and deduplicate repeated buffers
         if (chosenLang.startsWith('ar') && spoken) {
           spoken = normalizeArabicMedicalSpeech(spoken)
+        }
+        // Fillers out, spoken punctuation and abbreviations written properly.
+        if (spoken) {
+          spoken = tidyClinicalDictation(spoken, chosenLang)
         }
 
         const updatedText = composeDictatedText(prefix, spoken, suffix)
