@@ -100,7 +100,7 @@ export interface DrugInteraction {
   kind: 'pair' | 'duplicate'
 }
 
-function normalize(text: string): string {
+export function normalizeDrugText(text: string): string {
   return String(text || '')
     .toLowerCase()
     .replace(/[أإآ]/g, 'ا')
@@ -108,11 +108,11 @@ function normalize(text: string): string {
     .replace(/ى/g, 'ي')
 }
 
-const NORMALIZED_GROUPS = DRUG_GROUPS.map((g) => ({ ...g, norm: g.keywords.map(normalize) }))
+const NORMALIZED_GROUPS = DRUG_GROUPS.map((g) => ({ ...g, norm: g.keywords.map(normalizeDrugText) }))
 
 /** Group ids a single drug line belongs to (a combination product can match several). */
 export function matchDrugGroups(drugName: string): string[] {
-  const n = normalize(drugName)
+  const n = normalizeDrugText(drugName)
   if (!n.trim()) return []
   return NORMALIZED_GROUPS.filter((g) =>
     g.norm.some((kw) => {
