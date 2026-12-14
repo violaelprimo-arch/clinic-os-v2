@@ -32,12 +32,20 @@ export function ActionMenu({
   items,
   label,
   triggerLabel,
+  triggerIcon,
+  triggerClassName,
+  menuClassName = '',
   className = '',
 }: {
   items: ActionMenuItem[]
   label: string
   /** Show text on the trigger instead of the "…" icon. */
   triggerLabel?: string
+  /** Replace the default "…" icon. */
+  triggerIcon?: React.ReactNode
+  /** Replace the trigger's default look (e.g. on a dark band). */
+  triggerClassName?: string
+  menuClassName?: string
   className?: string
 }) {
   const [open, setOpen] = useState(false)
@@ -90,15 +98,16 @@ export function ActionMenu({
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => setOpen((v) => !v)}
-        className={`motion-press inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground ${triggerLabel ? 'h-10 px-3.5 text-xs font-black text-foreground' : 'w-9'}`}
+        className={triggerClassName ?? `motion-press inline-flex h-9 items-center justify-center gap-1.5 rounded-xl border border-border bg-card text-muted-foreground hover:bg-secondary hover:text-foreground ${triggerLabel ? 'h-10 px-3.5 text-xs font-black text-foreground' : 'w-9'}`}
       >
         {triggerLabel ? (
           <>
+            {triggerIcon}
             <span>{triggerLabel}</span>
             <ChevronDown className={`h-3.5 w-3.5 transition-transform ${open ? 'rotate-180' : ''}`} />
           </>
         ) : (
-          <MoreHorizontal className="h-4 w-4" />
+          triggerIcon ?? <MoreHorizontal className="h-4 w-4" />
         )}
       </button>
       {open && (
@@ -106,7 +115,7 @@ export function ActionMenu({
           id={menuId}
           role="menu"
           onKeyDown={onMenuKey}
-          className="motion-pop absolute end-0 top-full z-40 mt-1.5 min-w-64 rounded-2xl border border-border bg-popover p-1.5 shadow-xl shadow-black/10"
+          className={`motion-pop absolute end-0 top-full z-40 mt-1.5 min-w-64 rounded-2xl border border-border bg-popover p-1.5 shadow-xl shadow-black/10 ${menuClassName}`}
         >
           {visible.map((item) =>
             item.href ? (

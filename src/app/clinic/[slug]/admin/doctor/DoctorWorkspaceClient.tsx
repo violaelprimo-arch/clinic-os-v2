@@ -65,6 +65,9 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
 
   const [activeTab, setActiveTab] = useState<WorkspaceTabKey>('prescription')
   const [selectedAppointmentId, setSelectedAppointmentId] = useState<string | null>(null)
+  // What the prescription currently says about allergies / chronic diseases, so the case
+  // summary never says "none" while the editor below shows a recorded allergy.
+  const [rxFlags, setRxFlags] = useState({ allergies: '', chronicDiseases: '' })
   const [lastVisitDate, setLastVisitDate] = useState<string | null>(null)
   const [focusMode, setFocusMode] = useState(false)
   // The live queue is hidden by default to keep the workspace calm; the doctor
@@ -692,6 +695,8 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
         onCallNext={handleCallNext}
         onCompleteAndCallNext={handleCompleteAndCallNext}
         onOpenClinicalTab={(tab) => setActiveTab(tab)}
+        fallbackAllergies={rxFlags.allergies}
+        fallbackChronic={rxFlags.chronicDiseases}
       />
 
       {/* Main Split Workspace: Clinical Tabs + Collapsible Real-Time Queue */}
@@ -728,6 +733,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
               )
             }}
             onHistoryLastVisitLoaded={setLastVisitDate}
+            onRxFlagsChange={setRxFlags}
           />
         </div>
 

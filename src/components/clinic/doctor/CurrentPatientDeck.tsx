@@ -19,6 +19,7 @@ import {
   UserX,
 } from 'lucide-react'
 import { useLanguage } from '@/context/LanguageContext'
+import { ActionMenu, type ActionMenuItem } from '@/components/common/ActionMenu'
 import { computeActiveExamElapsedMs, formatExamElapsedClock } from '@/lib/examTimer'
 import type { QueueTransitionAction } from '@/lib/server/queue-transition'
 
@@ -34,6 +35,9 @@ export interface CurrentPatientDeckProps {
   onCompleteAndCallNext: () => Promise<void>
   /** Jump to a clinical tab, e.g. to edit allergies or vitals. */
   onOpenClinicalTab?: (tab: 'exam' | 'vitals' | 'prescription') => void
+  /** Used when the appointment itself has no flags but the prescription does. */
+  fallbackAllergies?: string
+  fallbackChronic?: string
 }
 
 function listText(value: unknown): string {
@@ -56,6 +60,8 @@ export function CurrentPatientDeck({
   onCallNext,
   onCompleteAndCallNext,
   onOpenClinicalTab,
+  fallbackAllergies,
+  fallbackChronic,
 }: CurrentPatientDeckProps) {
   const { isRtl, tDynamic } = useLanguage()
   const [tickNowMs, setTickNowMs] = useState(() => Date.now())
@@ -88,7 +94,7 @@ export function CurrentPatientDeck({
     return (
       <section className="yc-dx-hero motion-enter">
         <div className="yc-dx-band flex flex-col items-center gap-4 px-6 py-8 text-center sm:flex-row sm:text-start">
-          <span className="yc-dx-ready grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-white/10 text-[#77E7FF]">
+          <span className="yc-dx-ready grid h-12 w-14 shrink-0 place-items-center rounded-2xl bg-white/10 text-[#77E7FF]">
             <Stethoscope className="h-7 w-7" />
           </span>
           <div className="min-w-0 flex-1">
@@ -135,8 +141,8 @@ export function CurrentPatientDeck({
       : complaintSource === 'doctor'
       ? isRtl ? 'من الدكتور' : 'From the doctor'
       : ''
-  const allergiesText = listText(patient.allergies)
-  const chronicText = listText(patient.chronicDiseases)
+  const allergiesText = listText(patient.allergies) || (fallbackAllergies || '').trim()
+  const chronicText = listText(patient.chronicDiseases) || (fallbackChronic || '').trim()
 
   const vitals = patient.vitalSigns || {}
   const bpText =
@@ -171,9 +177,13 @@ export function CurrentPatientDeck({
     ? isRtl ? 'خلص الكشف' : 'Finished'
     : isRtl ? 'مستني' : 'Waiting'
 
-  const ghostBtn =
-    'motion-press inline-flex h-9 items-center gap-1.5 rounded-xl px-3 text-xs font-bold text-muted-foreground hover:bg-secondary hover:text-foreground disabled:opacity-40'
-
+  const moreItems: ActionMenuItem[] = [
+    { key: 'recall', label: isRtl ? 'نداء تاني على الشاشة' : 'Call again on screen', icon: <BellRing className="h-4 w-4" />, onSelect: () => void onTransition(patient.id, 'recall'), hidden: !isExamActive, disabled: isBusy },
+    { key: 'skip', label: isRtl ? 'تخطي المريض' : 'Skip patient', icon: <SkipForward className="h-4 w-4 rtl:rotate-180" />, onSelect: () => void onTransition(patient.id, 'skip'), tone: 'warning', hidden: !inRoom, disabled: isBusy },
+    { key: 'noshow', label: isRtl ? 'لم يحضر' : 'No-show', icon: <UserX className="h-4 w-4" />, onSelect: () => void onTransition(patient.id, 'no_show'), tone: 'danger', hidden: !inRoom, disabled: isBusy },
+    { key: 'file', label: isRtl ? 'فتح ملف المريض' : 'Open patient file', icon: <ExternalLink className="h-4 w-4" />, href: profileUrl, target: '_blank' },
+    { key: 'tel', label: patient.phone ? `${isRtl ? 'اتصال' : 'Call'} ${patient.phone}` : '', icon: <Phone className="h-4 w-4" />, href: patient.phone ? `tel:${patient.phone}` : undefined, hidden: !patient.phone },
+  ]
   return (
     <section key={patient.id} className="yc-dx-hero motion-enter" data-state={isExamPaused ? 'paused' : isExamActive ? 'active' : 'idle'}>
       {/* Identity + timer + main actions */}
@@ -219,7 +229,7 @@ export function CurrentPatientDeck({
 
         <div className="flex flex-wrap items-center gap-2.5 xl:shrink-0">
           {inRoom && (
-            <div className="flex h-14 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.06] ps-4 pe-2">
+            <div className="flex h-12 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.06] ps-4 pe-2">
               <div>
                 <span className="block text-[10px] font-bold text-white/50">{isRtl ? 'مدة الكشف' : 'Consultation'}</span>
                 <span
@@ -265,7 +275,7 @@ export function CurrentPatientDeck({
                 type="button"
                 disabled={isBusy}
                 onClick={() => void onTransition(patient.id, 'complete')}
-                className="motion-press inline-flex h-14 items-center gap-2 rounded-2xl bg-emerald-500 px-5 text-sm font-black text-white shadow-lg shadow-emerald-500/25 hover:bg-emerald-600 disabled:opacity-50"
+                className="motion-press inline-flex h-12 items-center gap-2 rounded-2xl bg-emerald-500 px-5 text-sm font-black text-white shadow-lg shadow-emerald-500/25 hover:bg-emerald-600 disabled:opacity-50"
               >
                 <CheckCircle2 className="h-5 w-5" />
                 {isRtl ? 'إنهاء الكشف' : 'Finish'}
@@ -275,7 +285,7 @@ export function CurrentPatientDeck({
                   type="button"
                   disabled={isBusy}
                   onClick={() => void onCompleteAndCallNext()}
-                  className="yc-dx-cta motion-press inline-flex h-14 items-center gap-2 rounded-2xl px-5 text-sm font-black disabled:opacity-50"
+                  className="yc-dx-cta motion-press inline-flex h-12 items-center gap-2 rounded-2xl px-5 text-sm font-black disabled:opacity-50"
                 >
                   <ArrowRightCircle className="h-5 w-5 rtl:rotate-180" />
                   {isRtl ? `إنهاء ونداء #${nextWaitingPatient.queue_number}` : `Finish & call #${nextWaitingPatient.queue_number}`}
@@ -289,7 +299,7 @@ export function CurrentPatientDeck({
                   type="button"
                   disabled={isBusy}
                   onClick={() => void onTransition(patient.id, 'start')}
-                  className="yc-dx-cta motion-press inline-flex h-14 items-center gap-2 rounded-2xl px-6 text-sm font-black disabled:opacity-50"
+                  className="yc-dx-cta motion-press inline-flex h-12 items-center gap-2 rounded-2xl px-6 text-sm font-black disabled:opacity-50"
                 >
                   <UserCheck className="h-5 w-5" />
                   {isRtl ? 'ابدأ الكشف' : 'Start consultation'}
@@ -300,7 +310,7 @@ export function CurrentPatientDeck({
                   type="button"
                   disabled={isBusy}
                   onClick={() => void onCallNext()}
-                  className="motion-press inline-flex h-14 items-center gap-2 rounded-2xl border border-white/15 px-5 text-sm font-black text-white hover:bg-white/10 disabled:opacity-50"
+                  className="motion-press inline-flex h-12 items-center gap-2 rounded-2xl border border-white/15 px-5 text-sm font-black text-white hover:bg-white/10 disabled:opacity-50"
                 >
                   <ArrowRightCircle className="h-5 w-5 rtl:rotate-180" />
                   {isRtl ? `دخّل #${nextWaitingPatient.queue_number}` : `Call #${nextWaitingPatient.queue_number}`}
@@ -308,6 +318,11 @@ export function CurrentPatientDeck({
               )}
             </>
           )}
+          <ActionMenu
+            items={moreItems}
+            label={isRtl ? 'إجراءات تانية' : 'More actions'}
+            triggerClassName="motion-press grid h-12 w-12 place-items-center rounded-2xl border border-white/15 bg-white/[0.06] text-white hover:bg-white/15"
+          />
         </div>
       </div>
 
@@ -355,31 +370,6 @@ export function CurrentPatientDeck({
         </button>
       </div>
 
-      {/* Secondary queue actions */}
-      {inRoom && (
-        <div className="flex flex-wrap items-center gap-1 border-t border-border/60 px-3 py-2">
-          {isExamActive && (
-            <button type="button" disabled={isBusy} onClick={() => void onTransition(patient.id, 'recall')} className={ghostBtn}>
-              <BellRing className="h-4 w-4" />
-              {isRtl ? 'نداء تاني' : 'Recall'}
-            </button>
-          )}
-          <button type="button" disabled={isBusy} onClick={() => void onTransition(patient.id, 'skip')} className={ghostBtn}>
-            <SkipForward className="h-4 w-4 rtl:rotate-180" />
-            {isRtl ? 'تخطي' : 'Skip'}
-          </button>
-          <button type="button" disabled={isBusy} onClick={() => void onTransition(patient.id, 'no_show')} className={`${ghostBtn} hover:text-rose-600`}>
-            <UserX className="h-4 w-4" />
-            {isRtl ? 'لم يحضر' : 'No-show'}
-          </button>
-          {patient.phone && (
-            <a href={`tel:${patient.phone}`} className="ms-auto inline-flex items-center gap-1 px-2 font-mono text-xs text-muted-foreground hover:text-foreground" dir="ltr">
-              <Phone className="h-3.5 w-3.5" />
-              {patient.phone}
-            </a>
-          )}
-        </div>
-      )}
     </section>
   )
 }

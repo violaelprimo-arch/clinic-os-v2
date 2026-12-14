@@ -72,13 +72,13 @@ export const WORKSPACE_TABS: Array<{
   shortcut: string
   icon: any
 }> = [
-  { key: 'exam', label: 'الكشف الطبي', labelEn: 'Consultation', shortcut: 'Alt+1', icon: Stethoscope },
-  { key: 'prescription', label: 'الروشتة الطبية', labelEn: 'Prescription', shortcut: 'Alt+2', icon: FileSignature },
-  { key: 'history', label: 'سجل المريض', labelEn: 'Patient History', shortcut: 'Alt+3', icon: History },
-  { key: 'drugs', label: 'دليل الأدوية', labelEn: 'Drug Guide', shortcut: 'Alt+4', icon: Pill },
-  { key: 'labs', label: 'التحاليل والأشعة', labelEn: 'Labs & Imaging', shortcut: 'Alt+5', icon: FlaskConical },
-  { key: 'vitals', label: 'القياسات الحيوية', labelEn: 'Vital Signs', shortcut: 'Alt+6', icon: HeartPulse },
-  { key: 'followup', label: 'المتابعة القادمة', labelEn: 'Follow-up', shortcut: 'Alt+7', icon: CalendarClock },
+  { key: 'exam', label: 'الكشف', labelEn: 'Exam', shortcut: 'Alt+1', icon: Stethoscope },
+  { key: 'prescription', label: 'الروشتة', labelEn: 'Prescription', shortcut: 'Alt+2', icon: FileSignature },
+  { key: 'history', label: 'السجل', labelEn: 'History', shortcut: 'Alt+3', icon: History },
+  { key: 'drugs', label: 'الأدوية', labelEn: 'Drugs', shortcut: 'Alt+4', icon: Pill },
+  { key: 'labs', label: 'التحاليل', labelEn: 'Labs', shortcut: 'Alt+5', icon: FlaskConical },
+  { key: 'vitals', label: 'القياسات', labelEn: 'Vitals', shortcut: 'Alt+6', icon: HeartPulse },
+  { key: 'followup', label: 'المتابعة', labelEn: 'Follow-up', shortcut: 'Alt+7', icon: CalendarClock },
 ]
 
 export interface WorkspaceClinicalTabsProps {
@@ -94,6 +94,8 @@ export interface WorkspaceClinicalTabsProps {
   onSaveAndComplete: () => Promise<void>
   onSaveAndCallNext: () => Promise<void>
   onPatientClinicalPatch?: (appointmentId: string, patch: Record<string, any>) => void
+  /** Allergies / chronic diseases as currently written in the prescription (display-only mirror). */
+  onRxFlagsChange?: (flags: { allergies: string; chronicDiseases: string }) => void
   onHistoryLastVisitLoaded?: (lastDate: string | null) => void
 }
 
@@ -110,6 +112,7 @@ export function WorkspaceClinicalTabs({
   onSaveAndComplete,
   onSaveAndCallNext,
   onPatientClinicalPatch,
+  onRxFlagsChange,
   onHistoryLastVisitLoaded,
 }: WorkspaceClinicalTabsProps) {
   const { isRtl, tDynamic } = useLanguage()
@@ -132,6 +135,8 @@ export function WorkspaceClinicalTabs({
     followUpDate: '',
     drugsCount: 0,
     radiologyCount: 0,
+    allergies: '',
+    chronicDiseases: '',
   })
 
   // Stable callback: the editor's summary effect depends on its identity.
@@ -144,6 +149,10 @@ export function WorkspaceClinicalTabs({
         : next
     })
   }, [])
+
+  useEffect(() => {
+    onRxFlagsChange?.({ allergies: liveSummary.allergies, chronicDiseases: liveSummary.chronicDiseases })
+  }, [liveSummary.allergies, liveSummary.chronicDiseases, onRxFlagsChange])
 
   // Patient Clinical Flags & Vitals state (synced cleanly per patient selection)
   const [allergiesDraft, setAllergiesDraft] = useState('')

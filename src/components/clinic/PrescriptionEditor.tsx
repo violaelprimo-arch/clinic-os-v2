@@ -15,7 +15,7 @@ import {
   Phone, User as UserIcon, Star, Check, MessageCircle,
   FileText, ShieldCheck, ChevronDown, Sparkles, Download, Palette, Image as ImageIcon, Lock,
   Eye, ZoomIn, ZoomOut, ExternalLink, AlertTriangle, Zap, RotateCcw, BookmarkCheck,
-  HeartPulse, Activity, X, Layers, Pencil, Save, Calendar, Scan, CheckCircle2, CloudOff, WifiOff, ArrowLeftRight
+  HeartPulse, Activity, X, Layers, Pencil, Save, Calendar, Scan, CheckCircle2, CloudOff, WifiOff, ArrowLeftRight, Settings2, Maximize2, Minimize2
 } from 'lucide-react'
 import {
   buildLabOrderIdempotencyKey,
@@ -65,6 +65,8 @@ import { serverMessage } from '@/lib/utils'
 import { drugCompanyLabel } from '@/lib/drugCompanyNames'
 import { searchMasterCatalog } from '@/lib/lab-templates'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { Modal, ModalHeader } from '@/components/ui/modal'
+import { ActionMenu } from '@/components/common/ActionMenu'
 
 export interface PrescriptionEditorProps {
   slug: string
@@ -86,6 +88,8 @@ export interface PrescriptionEditorProps {
     followUpDate?: string
     drugsCount?: number
     radiologyCount?: number
+    allergies?: string
+    chronicDiseases?: string
   }) => void
   onDirtyChange?: (dirty: boolean) => void
   onSavedSuccess?: (res: { prescriptionId: string; appointmentId?: string }) => void
@@ -554,6 +558,21 @@ export function PrescriptionEditor({
   const sheetRef = useRef<HTMLDivElement>(null)
   const previewContainerRef = useRef<HTMLDivElement>(null)
   const [zoomMode, setZoomMode] = useState<'fit' | 'fit-page' | 'custom'>('fit')
+  const [previewExpanded, setPreviewExpanded] = useState(false)
+  const [printSettingsOpen, setPrintSettingsOpen] = useState(false)
+  // null = follow the data (open when any vital is filled); true/false = the doctor toggled it.
+  const [vitalsToggled, setVitalsOpen] = useState<boolean | null>(null)
+  const hasAnyVital = Boolean(vitalsBpSys || vitalsBpDia || vitalsPulse || vitalsTemp || vitalsGlucose || vitalsWeight)
+  const vitalsOpen = vitalsToggled ?? hasAnyVital
+  // Escape closes the full-screen preview; body scroll is locked while it is open.
+  useEffect(() => {
+    if (!previewExpanded) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPreviewExpanded(false) }
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    window.addEventListener('keydown', onKey)
+    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = prev }
+  }, [previewExpanded])
   const [manualScale, setManualScale] = useState(1)
   const [containerSize, setContainerSize] = useState({ width: 600, height: 780 })
   const [sheetHeight, setSheetHeight] = useState(1123)
@@ -1026,8 +1045,10 @@ export function PrescriptionEditor({
       followUpDate,
       drugsCount: drugs.filter((d) => d?.name && d.name.trim()).length,
       radiologyCount: radiologyOrders.filter((r) => r?.name && r.name.trim()).length,
+      allergies: patientAllergies,
+      chronicDiseases: patientChronicDiseases,
     })
-  }, [diagnosis, chiefComplaint, medicalHistory, followUpDate, drugs, radiologyOrders, onClinicalSummarySync])
+  }, [diagnosis, chiefComplaint, medicalHistory, followUpDate, drugs, radiologyOrders, patientAllergies, patientChronicDiseases, onClinicalSummarySync])
 
   // 3. Clear draft and start fresh
   const handleClearDraft = () => {
@@ -1861,27 +1882,16 @@ export function PrescriptionEditor({
             ) : null
           )}
 
-          <button
-            type="button"
-            onClick={handleDownloadPdf}
-            disabled={isDownloadingPdf}
-            className="yc-dx-tool motion-press !h-9"
-            title={t('download_pdf', 'تحميل PDF')}
-          >
-            {isDownloadingPdf ? <Loader2 className="animate-spin" /> : <Download />}
-            <span className="hidden md:inline">PDF</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleDownloadImage}
-            disabled={isDownloadingImage}
-            className="yc-dx-tool motion-press !h-9"
-            title={t('download_img', 'تحميل صورة')}
-            aria-label={t('download_img', 'تحميل صورة')}
-          >
-            {isDownloadingImage ? <Loader2 className="animate-spin" /> : <ImageIcon />}
-            <span className="hidden md:inline">{isRtl ? 'صورة' : 'Image'}</span>
-          </button>
+          <ActionMenu
+            label={isRtl ? 'تحميل' : 'Download'}
+            triggerLabel={isDownloadingPdf || isDownloadingImage ? (isRtl ? 'جاري التحميل...' : 'Downloading...') : (isRtl ? 'تحميل' : 'Download')}
+            triggerIcon={isDownloadingPdf || isDownloadingImage ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+            triggerClassName="yc-dx-tool motion-press !h-9"
+            items={[
+              { key: 'pdf', label: isRtl ? 'ملف PDF' : 'PDF file', icon: <FileText className="h-4 w-4" />, onSelect: handleDownloadPdf, disabled: isDownloadingPdf },
+              { key: 'img', label: isRtl ? 'صورة' : 'Image', icon: <ImageIcon className="h-4 w-4" />, onSelect: handleDownloadImage, disabled: isDownloadingImage },
+            ]}
+          />
           <button
             type="button"
             onClick={handlePrint}
@@ -1943,7 +1953,7 @@ export function PrescriptionEditor({
       <div className={`grid ${focusMode ? 'xl:grid-cols-12' : 'lg:grid-cols-12'} gap-6 items-start`}>
         
         {/* RIGHT COLUMN: Form Editor (7 cols) */}
-        <div className="lg:col-span-7 space-y-5">
+        <div className="lg:col-span-8 space-y-5">
 
           {/* Patient Details Card */}
           <div className="yc-sec motion-enter p-5 space-y-4">
@@ -2082,28 +2092,36 @@ export function PrescriptionEditor({
             </div>
             )}
 
-            {/* Medical Flags: Allergies & Chronic Diseases input drawer */}
-            <div className="pt-2 border-t border-border/70 space-y-2">
-              <div className="flex items-center justify-between">
-                <button
-                  type="button"
-                  onClick={() => setShowAllergiesInput(!showAllergiesInput)}
-                  className="text-xs font-bold text-primary hover:underline flex items-center gap-1.5 cursor-pointer"
-                >
-                  <HeartPulse className="w-3.5 h-3.5 text-rose-500" />
-                  <span>{patientAllergies || patientChronicDiseases
-                    ? (isRtl ? 'تعديل الحساسية والأمراض المزمنة للمريض' : "Edit patient's allergies & chronic diseases")
-                    : (isRtl ? '+ تسجيل حساسية الأدوية والأمراض المزمنة' : '+ Record drug allergies & chronic diseases')}</span>
-                </button>
-                {(patientAllergies || patientChronicDiseases) && (
-                  <Badge variant="outline" className="text-[10px] border-rose-500/30 text-rose-600 bg-rose-500/10">
-                    {isRtl ? 'تم تسجيل محاذير طبية' : 'Medical alerts recorded'}
-                  </Badge>
-                )}
-              </div>
-
-              {(showAllergiesInput || patientAllergies || patientChronicDiseases) && (
-                <div className="grid sm:grid-cols-2 gap-3 p-3 rounded-xl bg-secondary/40 border border-border">
+            {/* Medical flags: one line of chips, inputs only when editing */}
+            <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-3">
+              {patientAllergies && (
+                <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-rose-500/25 bg-rose-500/10 px-2.5 py-1 text-xs font-black text-rose-700 dark:text-rose-300">
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{isRtl ? 'حساسية:' : 'Allergy:'} {patientAllergies}</span>
+                </span>
+              )}
+              {patientChronicDiseases && (
+                <span className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-amber-500/25 bg-amber-500/10 px-2.5 py-1 text-xs font-black text-amber-700 dark:text-amber-300">
+                  <Activity className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">{isRtl ? 'مزمن:' : 'Chronic:'} {patientChronicDiseases}</span>
+                </span>
+              )}
+              <button
+                type="button"
+                onClick={() => setShowAllergiesInput(!showAllergiesInput)}
+                aria-expanded={showAllergiesInput}
+                className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-bold text-primary hover:bg-primary/10"
+              >
+                <HeartPulse className="h-3.5 w-3.5 text-rose-500" />
+                {showAllergiesInput
+                  ? (isRtl ? 'تم' : 'Done')
+                  : patientAllergies || patientChronicDiseases
+                  ? (isRtl ? 'تعديل' : 'Edit')
+                  : (isRtl ? '+ حساسية أو مرض مزمن' : '+ Allergy or chronic disease')}
+              </button>
+            </div>
+              {showAllergiesInput && (
+                <div className="motion-fade grid sm:grid-cols-2 gap-3 p-3 rounded-xl bg-secondary/40 border border-border">
                   <div className="space-y-1">
                     <Label className="text-[11px] font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1">
                       <AlertTriangle className="w-3 h-3" />
@@ -2131,7 +2149,6 @@ export function PrescriptionEditor({
                   </div>
                 </div>
               )}
-            </div>
 
             {/* Chief Complaint (الشكوى الرئيسية) */}
             <div className="space-y-1.5">
@@ -2284,44 +2301,18 @@ export function PrescriptionEditor({
             </div>
           </div>
 
-          {/* High-Alert Allergy Banner (Pulsing VisionOS card when patient has recorded allergies) */}
+          {/* Allergy reminder: one calm line right above the medicines */}
           {patientAllergies && (
-            <motion.div
-              initial={{ opacity: 0, scale: 0.98 }}
-              animate={{ opacity: 1, scale: 1 }}
-              className="p-4 rounded-2xl bg-rose-500/10 border-2 border-rose-500/40 text-rose-800 dark:text-rose-200 shadow-[0_0_25px_rgba(239,68,68,0.2)] flex items-start justify-between gap-3"
-            >
-              <div className="flex items-start gap-3">
-                <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <span className="font-black text-sm text-rose-700 dark:text-rose-300">
-                      {isRtl ? '⚠️ تحذير طبي مشدد: المريض لديه حساسية دوائية مسجلة' : '⚠️ High alert: the patient has a recorded drug allergy'}
-                    </span>
-                    <Badge variant="destructive" className="animate-pulse text-[10px] font-bold px-1.5 py-0">High Alert</Badge>
-                  </div>
-                  <p className="text-xs font-bold leading-relaxed">
-                    {isRtl ? 'حساسية مسجلة:' : 'Recorded allergy:'} <span className="bg-rose-500/20 px-2 py-0.5 rounded-md text-rose-900 dark:text-rose-100 font-black">{patientAllergies}</span>
-                    {patientChronicDiseases && (
-                      <span className="ms-2">
-                        • {isRtl ? 'أمراض مزمنة:' : 'Chronic diseases:'} <span className="bg-amber-500/20 px-2 py-0.5 rounded-md text-amber-900 dark:text-amber-200 font-bold">{patientChronicDiseases}</span>
-                      </span>
-                    )}
-                  </p>
-                  <p className="text-[11px] text-rose-600/90 dark:text-rose-400/90">
-                    {isRtl ? 'سيقوم النظام تلقائياً بفحص الأدوية وتنبيهك فوراً إذا كان أي دواء يحتوي على مشتقات تتعارض مع هذه الحساسية.' : 'The system automatically checks each drug and alerts you if it contains derivatives that conflict with this allergy.'}
-                  </p>
-                </div>
-              </div>
-              <Button
-                size="sm"
-                variant="ghost"
-                onClick={() => setShowAllergiesInput(true)}
-                className="text-xs font-bold text-rose-700 dark:text-rose-300 hover:bg-rose-500/20 rounded-lg h-7 px-2 cursor-pointer"
-              >
+            <div className="motion-fade flex items-center gap-2.5 rounded-2xl border border-rose-500/35 bg-rose-500/10 px-4 py-2.5 text-rose-800 dark:text-rose-200" role="alert">
+              <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+              <p className="min-w-0 flex-1 text-xs font-bold leading-relaxed">
+                {isRtl ? 'المريض عنده حساسية من:' : 'Patient is allergic to:'} <span className="font-black">{patientAllergies}</span>
+                <span className="ms-1.5 font-semibold opacity-80">{isRtl ? '— هننبهك لو دوا اتعارض معاها' : '— you will be warned if a drug conflicts'}</span>
+              </p>
+              <button type="button" onClick={() => setShowAllergiesInput(true)} className="shrink-0 rounded-lg px-2 py-1 text-xs font-black hover:bg-rose-500/15">
                 {isRtl ? 'تعديل' : 'Edit'}
-              </Button>
-            </motion.div>
+              </button>
+            </div>
           )}
 
           {/* Medicines Prescription Section */}
@@ -2379,7 +2370,7 @@ export function PrescriptionEditor({
             {/* Doctor's Starred Favorite Drugs from Drug Directory */}
             {isDrugsDbEnabled ? (
               <>
-                <div className="space-y-2">
+                {favoriteDrugs.length > 0 && (<div className="space-y-2">
                   <div className="flex items-center justify-between">
                     <span className="text-[11px] font-bold text-foreground flex items-center gap-1.5">
                       <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
@@ -2415,22 +2406,8 @@ export function PrescriptionEditor({
                         </button>
                       ))}
                     </div>
-                  ) : (
-                    <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground bg-muted/30 px-3 py-2 rounded-xl border border-dashed border-border">
-                      <div className="flex items-center gap-2">
-                        <Star className="w-3.5 h-3.5 text-amber-500/60" />
-                        <span>{language === 'en' ? 'No favorite drugs selected yet.' : 'لم تقم بتحديد أدوية مفضلة بعد.'}</span>
-                      </div>
-                      <Link
-                        href={`/clinic/${slug}/admin/drugs`}
-                        className="text-primary hover:underline font-bold text-[11px] flex items-center gap-1"
-                      >
-                        <span>{language === 'en' ? 'Add favorites with ⭐ in Drug Directory' : 'حدد أدويتك المفضلة بنجمة ⭐ من دليل الأدوية'}</span>
-                        <ExternalLink className="w-3 h-3" />
-                      </Link>
-                    </div>
-                  )}
-                </div>
+                  ) : null}
+                </div>)}
 
                 {/* Drug Search Input with Voice & Autocomplete */}
                 <div className="relative">
@@ -2743,16 +2720,11 @@ export function PrescriptionEditor({
             })}
             </div>
 
-            {/* Medical Review Disclaimer / Reminder Banner */}
-            <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2.5">
-              <ShieldCheck className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-              <div className="space-y-0.5">
-                <p className="font-bold">{isRtl ? 'تنبيه طبي لمراجعة الأدوية والجرعات:' : 'Medical notice — review drugs and doses:'}</p>
-                <p className="text-[11px] opacity-90 leading-relaxed">
-                  {isRtl ? 'يتم تحويل الصوت كما نُطق تماماً دون اختراع أو تعديل تلقائي للجرعات أو الأسماء. يُرجى دائمًا مراجعة وتدقيق أسماء الأدوية والجرعات والتأكد منها قبل اعتماد الروشتة وحفظها.' : 'Speech is transcribed exactly as spoken, with no automatic changes to doses or names. Always review drug names and doses before approving and saving the prescription.'}
-                </p>
-              </div>
-            </div>
+            {/* Review reminder: one quiet line */}
+            <p className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+              {isRtl ? 'راجع أسماء الأدوية والجرعات قبل الحفظ — الإملاء الصوتي بيكتب زي ما اتقال بالظبط.' : 'Review drug names and doses before saving — dictation writes exactly what was said.'}
+            </p>
           </div>
 
           {/* Unified Lab Tests & Radiology Orders Section (الأشعة والتحاليل المطلوبة) */}
@@ -2980,167 +2952,159 @@ export function PrescriptionEditor({
           </div>
 
         {/* LEFT COLUMN: Live A4 Prescription Preview (5 cols) */}
-        <div className="lg:col-span-5 space-y-4">
+        <div className="lg:col-span-4 space-y-4">
           
-          {/* Template & Paper Size Designer Controls */}
-          <details className="yc-sec group p-3.5">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-xl text-xs font-black text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
-              <span className="flex items-center gap-2">
-                <Palette className="h-4 w-4 text-primary" />
-                {isRtl ? 'شكل الطباعة' : 'Print layout'}
-              </span>
-              <span className="flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground">
-                <span>{templateMode === 'custom' ? (isRtl ? 'تصميم العيادة' : 'Clinic design') : (isRtl ? 'النموذج الفاخر' : 'Premium layout')} · {pageSize.toUpperCase()}</span>
-                <ChevronDown className="h-4 w-4 transition-transform duration-200 group-open:rotate-180" />
-              </span>
-            </summary>
-            <div className="mt-3 space-y-3 border-t border-border pt-3 motion-fade">
-            {/* Row 1: Option A vs Option B */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-border">
-              <span className="text-xs font-black text-foreground">{t('rx_template', 'قالب الروشتة:')}</span>
-              <div className="flex items-center gap-1.5 bg-secondary p-1 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => {
-                    templateUserOverrideRef.current = true
-                    setTemplateMode('standard')
-                  }}
-                  className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-                    templateMode === 'standard'
-                      ? 'bg-card text-primary shadow-xs ring-1 ring-primary/30'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  <span>{t('template_luxury_b', 'Option B (النموذج الفاخر)')}</span>
-                  {templateMode === 'standard' && <Check className="w-3.5 h-3.5 text-primary" />}
-                </button>
-                {isCustomTemplateEnabled ? (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (!clinic?.prescriptionTemplateUrl) {
-                        toast.info(language === 'en' ? 'No custom prescription design uploaded for this clinic yet from Owner Dashboard' : 'لم يتم رفع تصميم روشتة مخصص لهذه العيادة من لوحة المالك بعد')
-                      } else {
-                        templateUserOverrideRef.current = true
-                        setTemplateMode('custom')
-                      }
-                    }}
-                    className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
-                      templateMode === 'custom'
-                        ? 'bg-card text-primary shadow-xs ring-1 ring-primary/30'
-                        : 'text-muted-foreground hover:text-foreground'
-                    }`}
+          {/* Quick Protocols & Draft Bar */}
+          <div className="yc-sec p-3.5 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="flex items-center gap-2 text-xs font-black text-foreground">
+                <Zap className="h-4 w-4 fill-amber-400 text-amber-500" />
+                {isRtl ? 'روشتات جاهزة' : 'Quick templates'}
+              </h4>
+              <div className="flex items-center gap-1.5">
+                {lastRxCandidate && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={handleRepeatLastRx}
+                    className="h-8 text-xs font-black border-primary/30 text-primary bg-primary/5 hover:bg-primary/10 rounded-xl gap-1.5 cursor-pointer"
+                    title={isRtl ? 'نسخ أدوية آخر روشتة للمريض ده' : "Copy this patient's last prescription"}
                   >
-                    <span>{t('template_clinic_a', 'Option A (تصميم العيادة)')}</span>
-                    {templateMode === 'custom' ? (
-                      <Check className="w-3.5 h-3.5 text-primary" />
-                    ) : clinic?.prescriptionTemplateUrl ? (
-                      <span className="text-[10px] px-1.5 py-0.2 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-md font-normal">
-                        {language === 'en' ? 'Available' : 'متاح'}
-                      </span>
-                    ) : null}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      toast.error(language === 'en' ? 'Custom template (Option A) is locked in your plan. Please upgrade to unlock.' : 'ميزة قالب الروشتة المخصص (Option A) مقفولة في باقة اشتراكك الحالية. يرجى الترقية لتفعيلها.')
-                    }}
-                    className="px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-not-allowed opacity-60 flex items-center gap-1 text-muted-foreground bg-secondary/50"
-                    title={language === 'en' ? 'Feature locked on your plan' : 'ميزة مقفولة في باقتك الحالية'}
-                  >
-                    <Lock className="w-3 h-3 text-amber-600" />
-                    {language === 'en' ? 'Option A (Locked)' : 'Option A (مقفول)'}
-                  </button>
+                    <RotateCcw className="w-3.5 h-3.5" />
+                    <span>{isRtl ? `كرر آخر روشتة (${lastRxCandidate.date})` : `Repeat last Rx (${lastRxCandidate.date})`}</span>
+                  </Button>
                 )}
-              </div>
-            </div>
 
-            {/* Row 2: Paper Size A4 vs A5 */}
-            <div className="flex items-center justify-between text-xs pb-2.5 border-b border-border">
-              <span className="font-bold text-foreground">{t('paper_size', 'مقاس الورق:')}</span>
-              <div className="flex items-center gap-1.5 bg-secondary p-1 rounded-lg">
-                <button
-                  type="button"
-                  onClick={() => setPageSize('a4')}
-                  className={`px-3 py-1 text-xs font-bold rounded-md transition-all cursor-pointer ${
-                    pageSize === 'a4'
-                      ? 'bg-card text-primary shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {t('paper_a4', 'A4 (ورق كامل)')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPageSize('a5')}
-                  className={`px-3 py-1 text-xs font-bold rounded-md transition-all cursor-pointer ${
-                    pageSize === 'a5'
-                      ? 'bg-card text-primary shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {t('paper_a5', 'A5 (نصف ورقة)')}
-                </button>
-              </div>
-            </div>
-
-            {/* Row 3: Printing Toggles */}
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-0.5">
-              <label className="flex items-center gap-2 cursor-pointer font-bold text-muted-foreground select-none">
-                <input
-                  type="checkbox"
-                  checked={showHeaderFooter}
-                  onChange={(e) => setShowHeaderFooter(e.target.checked)}
-                  className="rounded text-primary focus:ring-primary"
+                <ActionMenu
+                  label={isRtl ? 'خيارات القوالب' : 'Template options'}
+                  items={[
+                    { key: 'add', label: isRtl ? 'إضافة قالب جديد' : 'Add template', icon: <Plus className="h-4 w-4" />, onSelect: handleOpenAddTemplate, tone: 'primary' },
+                    { key: 'save', label: isRtl ? 'حفظ الروشتة الحالية كقالب' : 'Save current as template', icon: <BookmarkCheck className="h-4 w-4" />, onSelect: handleOpenSaveDraftAsTemplate },
+                    { key: 'clear', label: isRtl ? 'مسح المسودة' : 'Clear draft', icon: <RotateCcw className="h-4 w-4" />, onSelect: handleClearDraft, tone: 'danger' },
+                  ]}
                 />
-                <span>{t('show_header_footer', 'إظهار الترويسة والفوتر (تعطيل للورق الجاهز)')}</span>
-              </label>
+              </div>
+            </div>
 
-              {templateMode === 'custom' && (
-                <label className="flex items-center gap-2 cursor-pointer font-bold text-muted-foreground select-none">
-                  <input
-                    type="checkbox"
-                    checked={printBackground}
-                    onChange={(e) => setPrintBackground(e.target.checked)}
-                    className="rounded text-primary focus:ring-primary"
-                  />
-                  <span>{t('print_bg_image', 'طباعة صورة الخلفية (تفعيل للـ PDF)')}</span>
-                </label>
+            {/* Protocols Chips */}
+            <div className="flex flex-wrap items-center gap-2 pt-1">
+              {visibleBuiltinProtocols.map((p) => (
+                <div
+                  key={p.id}
+                  className="inline-flex items-center rounded-xl bg-secondary/80 hover:bg-secondary border border-border hover:border-primary/40 transition-all shadow-2xs overflow-hidden group/tmpl max-w-full"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleApplyProtocol(p)}
+                    className="px-2.5 py-1.5 text-xs font-bold text-foreground hover:text-primary transition-colors cursor-pointer flex items-center gap-1.5 active:scale-95"
+                    title={isRtl ? `تطبيق بروتوكول: ${p.name}` : `Apply template: ${p.name}`}
+                  >
+                    <span>{p.icon}</span>
+                    <span className="truncate max-w-[120px] sm:max-w-[180px]">{p.name.split('(')[0].trim()}</span>
+                    <span className="text-[10px] text-muted-foreground font-normal shrink-0">({p.drugs.length})</span>
+                  </button>
+
+                  <div className="flex items-center pe-1 ps-0.5 border-s border-border/60 gap-0.5 shrink-0 bg-background/50 transition-opacity [@media(hover:hover)]:hidden [@media(hover:hover)]:group-hover/tmpl:flex [@media(hover:hover)]:group-focus-within/tmpl:flex">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        handleOpenEditTemplate(p)
+                      }}
+                      className="p-1 rounded-md text-muted-foreground hover:text-amber-600 hover:bg-amber-500/15 transition-colors cursor-pointer"
+                      title={isRtl ? `تعديل قالب ${p.name}` : `Edit template ${p.name}`}
+                      aria-label={isRtl ? `تعديل قالب ${p.name}` : `Edit template ${p.name}`}
+                    >
+                      <Pencil className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        handleDeleteTemplate(p)
+                      }}
+                      className="p-1 rounded-md text-muted-foreground hover:text-rose-500 hover:bg-rose-500/15 transition-colors cursor-pointer"
+                      title={isRtl ? `حذف قالب ${p.name}` : `Delete template ${p.name}`}
+                      aria-label={isRtl ? `حذف قالب ${p.name}` : `Delete template ${p.name}`}
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+
+              {customProtocols.map((cp) => (
+                <div
+                  key={cp.id}
+                  className="inline-flex items-center rounded-xl bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs font-bold shadow-2xs overflow-hidden group/tmpl max-w-full"
+                >
+                  <button
+                    type="button"
+                    onClick={() => handleApplyProtocol(cp)}
+                    className="px-2.5 py-1.5 hover:bg-amber-500/20 transition-colors cursor-pointer flex items-center gap-1.5 active:scale-95"
+                    title={isRtl ? `تطبيق بروتوكول: ${cp.name}` : `Apply template: ${cp.name}`}
+                  >
+                    <Star className="w-3 h-3 fill-amber-400 text-amber-500 shrink-0" />
+                    <span className="truncate max-w-[120px] sm:max-w-[180px]">{cp.name}</span>
+                    <span className="text-[10px] opacity-75 shrink-0">({cp.drugs?.length || 0})</span>
+                  </button>
+
+                  <div className="flex items-center pe-1 ps-0.5 border-s border-amber-500/20 gap-0.5 shrink-0 bg-background/50 transition-opacity [@media(hover:hover)]:hidden [@media(hover:hover)]:group-hover/tmpl:flex [@media(hover:hover)]:group-focus-within/tmpl:flex">
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        handleOpenEditTemplate(cp)
+                      }}
+                      className="p-1 rounded-md text-muted-foreground hover:text-amber-600 hover:bg-amber-500/20 transition-colors cursor-pointer"
+                      title={isRtl ? `تعديل قالب ${cp.name}` : `Edit template ${cp.name}`}
+                      aria-label={isRtl ? `تعديل قالب ${cp.name}` : `Edit template ${cp.name}`}
+                    >
+                      <Pencil className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.preventDefault()
+                        e.stopPropagation()
+                        handleDeleteTemplate(cp)
+                      }}
+                      className="p-1 rounded-md text-muted-foreground hover:text-rose-500 hover:bg-rose-500/20 transition-colors cursor-pointer"
+                      title={isRtl ? `حذف قالب ${cp.name}` : `Delete template ${cp.name}`}
+                      aria-label={isRtl ? `حذف قالب ${cp.name}` : `Delete template ${cp.name}`}
+                    >
+                      <Trash2 className="w-3 h-3" />
+                    </button>
+                  </div>
+                </div>
+              ))}
+
+              {visibleBuiltinProtocols.length === 0 && customProtocols.length === 0 && (
+                <div className="py-2 px-3 text-xs text-muted-foreground rounded-xl bg-muted/30 border border-dashed border-border w-full text-center">
+                  {isRtl ? 'مفيش قوالب لسه. من زرار «…» اختار «إضافة قالب جديد».' : 'No templates yet. Use "…" → "Add template".'}
+                </div>
               )}
             </div>
+          </div>
 
-            {/* Custom Template Top Offset Slider */}
-            {templateMode === 'custom' && clinic?.prescriptionTemplateUrl && (
-              <div className="pt-2 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
-                <span className="font-medium text-[11px]">{t('top_offset', 'إزاحة البداية من أعلى:')}</span>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="range"
-                    min="5"
-                    max="55"
-                    step="1"
-                    value={topOffset}
-                    onChange={e => setTopOffset(Number(e.target.value))}
-                    className="w-28 accent-primary"
-                  />
-                  <span className="font-mono text-[11px] text-primary font-bold">{topOffset}%</span>
-                </div>
-              </div>
-            )}
-            </div>
-          </details>
-
-          {/* Prescription Preview Zoom & Scale Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-border bg-card shadow-2xs text-xs">
-            <div className="flex items-center gap-2 font-bold text-foreground">
-              <Eye className="w-4 h-4 text-primary" />
-              <span>{t('preview_scaling', 'معاينة الروشتة:')}</span>
-              <Badge variant="outline" className="font-mono text-[10px] px-1.5 py-0">
-                {pageSize.toUpperCase()} ({naturalWidth}×{naturalHeight}px)
-              </Badge>
-            </div>
-
+          {/* Preview: small live sheet; expands to full screen, settings open in a popup */}
+          <div
+            className={previewExpanded ? 'yc-rx-preview-full motion-fade' : 'yc-sec p-3 space-y-2.5'}
+            role={previewExpanded ? 'dialog' : undefined}
+            aria-modal={previewExpanded ? true : undefined}
+            aria-label={previewExpanded ? (isRtl ? 'معاينة الروشتة' : 'Prescription preview') : undefined}
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-xs font-black text-foreground">
+                <Eye className="h-4 w-4 text-primary" />
+                {isRtl ? 'شكل الروشتة' : 'Preview'}
+                <span className="font-bold text-muted-foreground">· {templateMode === 'custom' ? (isRtl ? 'تصميم العيادة' : 'Clinic design') : (isRtl ? 'النموذج الفاخر' : 'Premium')} · {pageSize.toUpperCase()}</span>
+              </span>
+              <div className="flex items-center gap-1.5">
+                {previewExpanded && (
             <div className="flex flex-wrap items-center gap-1.5">
               <button
                 type="button"
@@ -3214,266 +3178,128 @@ export function PrescriptionEditor({
                 </button>
               </div>
             </div>
-          </div>
-
-          {/* Scaled Preview Viewport */}
-          <div
-            ref={previewContainerRef}
-            className="w-full max-h-[82vh] rounded-2xl border border-border bg-slate-100/70 dark:bg-slate-900/40 p-2 sm:p-3 overflow-auto flex justify-center items-start transition-all shadow-inner"
-          >
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPrintSettingsOpen(true)}
+                  className="yc-dx-tool motion-press !h-8"
+                  title={isRtl ? 'إعدادات الطباعة' : 'Print settings'}
+                >
+                  <Settings2 />
+                  <span>{isRtl ? 'الإعدادات' : 'Settings'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPreviewExpanded(v => !v)}
+                  className="yc-dx-tool motion-press !h-8"
+                  aria-label={previewExpanded ? (isRtl ? 'تصغير المعاينة' : 'Close preview') : (isRtl ? 'تكبير المعاينة' : 'Expand preview')}
+                  title={previewExpanded ? (isRtl ? 'تصغير المعاينة' : 'Close preview') : (isRtl ? 'تكبير المعاينة' : 'Expand preview')}
+                >
+                  {previewExpanded ? <Minimize2 /> : <Maximize2 />}
+                </button>
+              </div>
+            </div>
+            {/* Scaled Preview Viewport */}
             <div
-              dir="ltr"
-              style={{
-                width: `${Math.round(naturalWidth * currentScale)}px`,
-                height: `${Math.round(Math.max(naturalHeight, sheetHeight) * currentScale)}px`,
-                position: 'relative',
-                overflow: 'hidden',
-                flexShrink: 0,
-                transition: 'width 0.12s ease-out, height 0.12s ease-out',
-              }}
-              className="rounded-xl shadow-xl border border-border/80 bg-white"
+              ref={previewContainerRef}
+              className={previewExpanded ? 'flex-1 min-h-0 w-full overflow-auto flex justify-center items-start rounded-2xl bg-slate-100 dark:bg-slate-900 p-3' : 'w-full max-h-[60vh] rounded-2xl border border-border bg-slate-100/70 dark:bg-slate-900/40 p-2 overflow-auto flex justify-center items-start shadow-inner'}
             >
               <div
+                dir="ltr"
                 style={{
-                  width: `${naturalWidth}px`,
-                  minHeight: `${naturalHeight}px`,
-                  transform: `scale(${currentScale})`,
-                  transformOrigin: 'top left',
-                  position: 'absolute',
-                  top: 0,
-                  left: 0,
+                  width: `${Math.round(naturalWidth * currentScale)}px`,
+                  height: `${Math.round(Math.max(naturalHeight, sheetHeight) * currentScale)}px`,
+                  position: 'relative',
+                  overflow: 'hidden',
+                  flexShrink: 0,
+                  transition: 'width 0.12s ease-out, height 0.12s ease-out',
                 }}
+                className="rounded-xl shadow-xl border border-border/80 bg-white"
               >
-                <div ref={sheetRef} className="bg-white">
-                  {!templateResolved ? (
-                    <div
-                      data-testid="rx-template-skeleton"
-                      style={{ width: `${naturalWidth}px`, minHeight: `${naturalHeight}px` }}
-                      className="bg-white p-10 flex flex-col justify-between animate-pulse"
-                    >
-                      <div className="flex items-start justify-between pb-6 border-b border-slate-100">
-                        <div className="space-y-3 w-1/2">
-                          <div className="h-7 bg-slate-100 rounded-lg w-3/4" />
-                          <div className="h-4 bg-slate-100 rounded w-1/2" />
+                <div
+                  style={{
+                    width: `${naturalWidth}px`,
+                    minHeight: `${naturalHeight}px`,
+                    transform: `scale(${currentScale})`,
+                    transformOrigin: 'top left',
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
+                  }}
+                >
+                  <div ref={sheetRef} className="bg-white">
+                    {!templateResolved ? (
+                      <div
+                        data-testid="rx-template-skeleton"
+                        style={{ width: `${naturalWidth}px`, minHeight: `${naturalHeight}px` }}
+                        className="bg-white p-10 flex flex-col justify-between animate-pulse"
+                      >
+                        <div className="flex items-start justify-between pb-6 border-b border-slate-100">
+                          <div className="space-y-3 w-1/2">
+                            <div className="h-7 bg-slate-100 rounded-lg w-3/4" />
+                            <div className="h-4 bg-slate-100 rounded w-1/2" />
+                          </div>
+                          <div className="h-16 w-36 bg-slate-100 rounded-xl" />
                         </div>
-                        <div className="h-16 w-36 bg-slate-100 rounded-xl" />
+                        <div className="flex-1 py-10 space-y-5">
+                          <div className="h-12 bg-slate-50 rounded-xl w-full" />
+                          <div className="h-24 bg-slate-50 rounded-xl w-full" />
+                          <div className="h-24 bg-slate-50 rounded-xl w-full" />
+                        </div>
+                        <div className="h-14 bg-slate-50 rounded-xl w-full" />
                       </div>
-                      <div className="flex-1 py-10 space-y-5">
-                        <div className="h-12 bg-slate-50 rounded-xl w-full" />
-                        <div className="h-24 bg-slate-50 rounded-xl w-full" />
-                        <div className="h-24 bg-slate-50 rounded-xl w-full" />
-                      </div>
-                      <div className="h-14 bg-slate-50 rounded-xl w-full" />
-                    </div>
-                  ) : (
-                    <A4Prescription
-                      clinic={rxClinic}
-                      patientName={patientName || t('patient_name', 'اسم المريض')}
-                      age={age ? String(age) : ''}
-                      date={dateStr}
-                      diagnosis={diagnosis}
-                      chiefComplaint={chiefComplaint}
-                      followUpDate={followUpDate}
-                      radiologyOrders={normalizeRadiologyOrders(radiologyOrders)}
-                      drugs={drugs.filter(d => d.name && d.name.trim() !== '')}
-                      instructions={instructions}
-                      notes={notes}
-                      vitalSigns={(vitalsBpSys || vitalsBpDia || vitalsPulse || vitalsTemp || vitalsGlucose || vitalsWeight) ? {
-                        bloodPressureSystolic: vitalsBpSys,
-                        bloodPressureDiastolic: vitalsBpDia,
-                        heartRate: vitalsPulse,
-                        temperature: vitalsTemp,
-                        glucoseLevel: vitalsGlucose,
-                        weightKg: vitalsWeight
-                      } : null}
-                      templateMode={templateMode}
-                      topOffset={topOffset}
-                      primaryColor={primaryColor}
-                      secondaryColor={secondaryColor}
-                      branchName={rxClinic.branchName}
-                      pageSize={pageSize}
-                      showHeaderFooter={showHeaderFooter}
-                      printBackground={printBackground}
-                    />
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Quick Protocols & Draft Bar */}
-          <div className="yc-sec p-4 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
-                  <Zap className="w-4 h-4 fill-amber-400 text-amber-500" />
-                </div>
-                <div>
-                  <h4 className="font-black text-xs text-foreground flex items-center gap-1.5">
-                    <span>{isRtl ? 'قوالب الروشتات الجاهزة بنقرة واحدة (Rx Protocols)' : 'One-click prescription templates (Rx Protocols)'}</span>
-                    <Badge variant="secondary" className="text-[10px] bg-primary/10 text-primary border-primary/20">{isRtl ? 'سريع ⚡' : 'Quick ⚡'}</Badge>
-                  </h4>
-                  <p className="text-[11px] text-muted-foreground">
-                    {isRtl ? 'تعبئة أدوية وجرعات وإرشادات الحالات الطبية المتكررة بنقرة واحدة' : 'Fill drugs, doses, and instructions for common cases in one click'}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2 flex-wrap">
-                {lastRxCandidate && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    onClick={handleRepeatLastRx}
-                    className="h-8 text-xs font-black border-primary/30 text-primary bg-primary/5 hover:bg-primary/10 rounded-xl gap-1.5 cursor-pointer"
-                    title={isRtl ? 'نسخ أدوية آخر روشتة للمريض ده' : "Copy this patient's last prescription"}
-                  >
-                    <RotateCcw className="w-3.5 h-3.5" />
-                    <span>{isRtl ? `كرر آخر روشتة (${lastRxCandidate.date})` : `Repeat last Rx (${lastRxCandidate.date})`}</span>
-                  </Button>
-                )}
-
-                <Button
-                  size="sm"
-                  variant="default"
-                  onClick={handleOpenAddTemplate}
-                  className="h-8 text-xs font-bold yalla-gradient-btn text-white hover:opacity-95 rounded-xl gap-1.5 shadow-2xs cursor-pointer"
-                  title={(isRtl ? 'إضافة قالب روشتة جديد للعيادة' : 'Add a new clinic prescription template')}
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>{isRtl ? 'إضافة قالب' : 'Add template'}</span>
-                </Button>
-
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={handleOpenSaveDraftAsTemplate}
-                  className="h-8 text-xs font-bold border-amber-500/30 text-amber-600 dark:text-amber-400 hover:bg-amber-500/10 rounded-xl gap-1 cursor-pointer"
-                  title={(isRtl ? 'حفظ الأدوية والتشخيص الحالي كقالب جاهز للعيادة' : 'Save the current drugs and diagnosis as a clinic template')}
-                >
-                  <BookmarkCheck className="w-3.5 h-3.5" />
-                  <span>{isRtl ? 'حفظ كقالب' : 'Save as template'}</span>
-                </Button>
-
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  onClick={handleClearDraft}
-                  className="h-8 text-xs font-bold text-muted-foreground hover:text-rose-500 hover:bg-rose-500/10 rounded-xl gap-1 cursor-pointer"
-                  title={(isRtl ? 'مسح المسودة والبدء بروشتة فارغة' : 'Clear the draft and start a blank prescription')}
-                >
-                  <RotateCcw className="w-3.5 h-3.5" />
-                  <span>{isRtl ? 'مسح المسودة' : 'Clear draft'}</span>
-                </Button>
-              </div>
-            </div>
-
-            {/* Protocols Chips */}
-            <div className="flex flex-wrap items-center gap-2 pt-1">
-              {visibleBuiltinProtocols.map((p) => (
-                <div
-                  key={p.id}
-                  className="inline-flex items-center rounded-xl bg-secondary/80 hover:bg-secondary border border-border hover:border-primary/40 transition-all shadow-2xs overflow-hidden group/tmpl max-w-full"
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleApplyProtocol(p)}
-                    className="px-2.5 py-1.5 text-xs font-bold text-foreground hover:text-primary transition-colors cursor-pointer flex items-center gap-1.5 active:scale-95"
-                    title={isRtl ? `تطبيق بروتوكول: ${p.name}` : `Apply template: ${p.name}`}
-                  >
-                    <span>{p.icon}</span>
-                    <span className="truncate max-w-[120px] sm:max-w-[180px]">{p.name.split('(')[0].trim()}</span>
-                    <span className="text-[10px] text-muted-foreground font-normal shrink-0">({p.drugs.length})</span>
-                  </button>
-
-                  <div className="flex items-center pe-1 ps-0.5 border-s border-border/60 gap-0.5 shrink-0 bg-background/50">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault()
-                        e.stopPropagation()
-                        handleOpenEditTemplate(p)
-                      }}
-                      className="p-1 rounded-md text-muted-foreground hover:text-amber-600 hover:bg-amber-500/15 transition-colors cursor-pointer"
-                      title={isRtl ? `تعديل قالب ${p.name}` : `Edit template ${p.name}`}
-                      aria-label={isRtl ? `تعديل قالب ${p.name}` : `Edit template ${p.name}`}
-                    >
-                      <Pencil className="w-3 h-3" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault()
-                        e.stopPropagation()
-                        handleDeleteTemplate(p)
-                      }}
-                      className="p-1 rounded-md text-muted-foreground hover:text-rose-500 hover:bg-rose-500/15 transition-colors cursor-pointer"
-                      title={isRtl ? `حذف قالب ${p.name}` : `Delete template ${p.name}`}
-                      aria-label={isRtl ? `حذف قالب ${p.name}` : `Delete template ${p.name}`}
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
+                    ) : (
+                      <A4Prescription
+                        clinic={rxClinic}
+                        patientName={patientName || t('patient_name', 'اسم المريض')}
+                        age={age ? String(age) : ''}
+                        date={dateStr}
+                        diagnosis={diagnosis}
+                        chiefComplaint={chiefComplaint}
+                        followUpDate={followUpDate}
+                        radiologyOrders={normalizeRadiologyOrders(radiologyOrders)}
+                        drugs={drugs.filter(d => d.name && d.name.trim() !== '')}
+                        instructions={instructions}
+                        notes={notes}
+                        vitalSigns={(vitalsBpSys || vitalsBpDia || vitalsPulse || vitalsTemp || vitalsGlucose || vitalsWeight) ? {
+                          bloodPressureSystolic: vitalsBpSys,
+                          bloodPressureDiastolic: vitalsBpDia,
+                          heartRate: vitalsPulse,
+                          temperature: vitalsTemp,
+                          glucoseLevel: vitalsGlucose,
+                          weightKg: vitalsWeight
+                        } : null}
+                        templateMode={templateMode}
+                        topOffset={topOffset}
+                        primaryColor={primaryColor}
+                        secondaryColor={secondaryColor}
+                        branchName={rxClinic.branchName}
+                        pageSize={pageSize}
+                        showHeaderFooter={showHeaderFooter}
+                        printBackground={printBackground}
+                      />
+                    )}
                   </div>
                 </div>
-              ))}
-
-              {customProtocols.map((cp) => (
-                <div
-                  key={cp.id}
-                  className="inline-flex items-center rounded-xl bg-amber-500/10 hover:bg-amber-500/15 border border-amber-500/30 text-amber-900 dark:text-amber-200 text-xs font-bold shadow-2xs overflow-hidden group/tmpl max-w-full"
-                >
-                  <button
-                    type="button"
-                    onClick={() => handleApplyProtocol(cp)}
-                    className="px-2.5 py-1.5 hover:bg-amber-500/20 transition-colors cursor-pointer flex items-center gap-1.5 active:scale-95"
-                    title={isRtl ? `تطبيق بروتوكول: ${cp.name}` : `Apply template: ${cp.name}`}
-                  >
-                    <Star className="w-3 h-3 fill-amber-400 text-amber-500 shrink-0" />
-                    <span className="truncate max-w-[120px] sm:max-w-[180px]">{cp.name}</span>
-                    <span className="text-[10px] opacity-75 shrink-0">({cp.drugs?.length || 0})</span>
-                  </button>
-
-                  <div className="flex items-center pe-1 ps-0.5 border-s border-amber-500/20 gap-0.5 shrink-0 bg-background/50">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault()
-                        e.stopPropagation()
-                        handleOpenEditTemplate(cp)
-                      }}
-                      className="p-1 rounded-md text-muted-foreground hover:text-amber-600 hover:bg-amber-500/20 transition-colors cursor-pointer"
-                      title={isRtl ? `تعديل قالب ${cp.name}` : `Edit template ${cp.name}`}
-                      aria-label={isRtl ? `تعديل قالب ${cp.name}` : `Edit template ${cp.name}`}
-                    >
-                      <Pencil className="w-3 h-3" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.preventDefault()
-                        e.stopPropagation()
-                        handleDeleteTemplate(cp)
-                      }}
-                      className="p-1 rounded-md text-muted-foreground hover:text-rose-500 hover:bg-rose-500/20 transition-colors cursor-pointer"
-                      title={isRtl ? `حذف قالب ${cp.name}` : `Delete template ${cp.name}`}
-                      aria-label={isRtl ? `حذف قالب ${cp.name}` : `Delete template ${cp.name}`}
-                    >
-                      <Trash2 className="w-3 h-3" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-
-              {visibleBuiltinProtocols.length === 0 && customProtocols.length === 0 && (
-                <div className="py-2 px-3 text-xs text-muted-foreground rounded-xl bg-muted/30 border border-dashed border-border w-full text-center">
-                  {isRtl ? 'لا توجد قوالب روشتات حالياً. اضغط على «إضافة قالب» لإنشاء أول قالب خاص بالعيادة!' : 'No prescription templates yet. Click "Add template" to create your first one!'}
-                </div>
-              )}
+              </div>
             </div>
           </div>
 
           {/* Vital Signs Card (العلامات الحيوية) */}
-          <div className="yc-sec p-4 space-y-3">
+          <details
+            className="yc-sec group p-3.5"
+            open={vitalsOpen}
+            onToggle={(e) => setVitalsOpen((e.currentTarget as HTMLDetailsElement).open)}
+          >
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 text-xs font-black text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
+              <span className="flex items-center gap-2">
+                <Activity className="h-4 w-4 text-rose-500" />
+                {isRtl ? 'العلامات الحيوية' : 'Vital signs'}
+                <span className="font-bold text-muted-foreground">{isRtl ? '(اختياري)' : '(optional)'}</span>
+              </span>
+              <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform duration-200 group-open:rotate-180" />
+            </summary>
+            <div className="mt-3 space-y-3 border-t border-border pt-3">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-border">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center">
@@ -3633,9 +3459,157 @@ export function PrescriptionEditor({
               </div>
             )}
           </div>
+          </details>
         </div>
 
       </div>
+
+      {/* Print settings popup (template, paper, header/footer, offset) */}
+      <Modal open={printSettingsOpen} onClose={() => setPrintSettingsOpen(false)} size="sm" mobile="sheet" dir={dir}>
+        <ModalHeader icon={<Palette />} title={isRtl ? 'إعدادات الطباعة' : 'Print settings'} description={isRtl ? 'التغييرات بتظهر في المعاينة على طول' : 'Changes show in the preview right away'} />
+        <div className="yc-body">
+            <div className="space-y-3">
+            {/* Row 1: Option A vs Option B */}
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-border">
+              <span className="text-xs font-black text-foreground">{t('rx_template', 'قالب الروشتة:')}</span>
+              <div className="flex items-center gap-1.5 bg-secondary p-1 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => {
+                    templateUserOverrideRef.current = true
+                    setTemplateMode('standard')
+                  }}
+                  className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
+                    templateMode === 'standard'
+                      ? 'bg-card text-primary shadow-xs ring-1 ring-primary/30'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  <span>{t('template_luxury_b', 'Option B (النموذج الفاخر)')}</span>
+                  {templateMode === 'standard' && <Check className="w-3.5 h-3.5 text-primary" />}
+                </button>
+                {isCustomTemplateEnabled ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!clinic?.prescriptionTemplateUrl) {
+                        toast.info(language === 'en' ? 'No custom prescription design uploaded for this clinic yet from Owner Dashboard' : 'لم يتم رفع تصميم روشتة مخصص لهذه العيادة من لوحة المالك بعد')
+                      } else {
+                        templateUserOverrideRef.current = true
+                        setTemplateMode('custom')
+                      }
+                    }}
+                    className={`px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-pointer flex items-center gap-1.5 ${
+                      templateMode === 'custom'
+                        ? 'bg-card text-primary shadow-xs ring-1 ring-primary/30'
+                        : 'text-muted-foreground hover:text-foreground'
+                    }`}
+                  >
+                    <span>{t('template_clinic_a', 'Option A (تصميم العيادة)')}</span>
+                    {templateMode === 'custom' ? (
+                      <Check className="w-3.5 h-3.5 text-primary" />
+                    ) : clinic?.prescriptionTemplateUrl ? (
+                      <span className="text-[10px] px-1.5 py-0.2 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-md font-normal">
+                        {language === 'en' ? 'Available' : 'متاح'}
+                      </span>
+                    ) : null}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      toast.error(language === 'en' ? 'Custom template (Option A) is locked in your plan. Please upgrade to unlock.' : 'ميزة قالب الروشتة المخصص (Option A) مقفولة في باقة اشتراكك الحالية. يرجى الترقية لتفعيلها.')
+                    }}
+                    className="px-3 py-1.5 text-xs font-bold rounded-lg transition-all cursor-not-allowed opacity-60 flex items-center gap-1 text-muted-foreground bg-secondary/50"
+                    title={language === 'en' ? 'Feature locked on your plan' : 'ميزة مقفولة في باقتك الحالية'}
+                  >
+                    <Lock className="w-3 h-3 text-amber-600" />
+                    {language === 'en' ? 'Option A (Locked)' : 'Option A (مقفول)'}
+                  </button>
+                )}
+              </div>
+            </div>
+
+            {/* Row 2: Paper Size A4 vs A5 */}
+            <div className="flex items-center justify-between text-xs pb-2.5 border-b border-border">
+              <span className="font-bold text-foreground">{t('paper_size', 'مقاس الورق:')}</span>
+              <div className="flex items-center gap-1.5 bg-secondary p-1 rounded-lg">
+                <button
+                  type="button"
+                  onClick={() => setPageSize('a4')}
+                  className={`px-3 py-1 text-xs font-bold rounded-md transition-all cursor-pointer ${
+                    pageSize === 'a4'
+                      ? 'bg-card text-primary shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {t('paper_a4', 'A4 (ورق كامل)')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPageSize('a5')}
+                  className={`px-3 py-1 text-xs font-bold rounded-md transition-all cursor-pointer ${
+                    pageSize === 'a5'
+                      ? 'bg-card text-primary shadow-xs'
+                      : 'text-muted-foreground hover:text-foreground'
+                  }`}
+                >
+                  {t('paper_a5', 'A5 (نصف ورقة)')}
+                </button>
+              </div>
+            </div>
+
+            {/* Row 3: Printing Toggles */}
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-0.5">
+              <label className="flex items-center gap-2 cursor-pointer font-bold text-muted-foreground select-none">
+                <input
+                  type="checkbox"
+                  checked={showHeaderFooter}
+                  onChange={(e) => setShowHeaderFooter(e.target.checked)}
+                  className="rounded text-primary focus:ring-primary"
+                />
+                <span>{t('show_header_footer', 'إظهار الترويسة والفوتر (تعطيل للورق الجاهز)')}</span>
+              </label>
+
+              {templateMode === 'custom' && (
+                <label className="flex items-center gap-2 cursor-pointer font-bold text-muted-foreground select-none">
+                  <input
+                    type="checkbox"
+                    checked={printBackground}
+                    onChange={(e) => setPrintBackground(e.target.checked)}
+                    className="rounded text-primary focus:ring-primary"
+                  />
+                  <span>{t('print_bg_image', 'طباعة صورة الخلفية (تفعيل للـ PDF)')}</span>
+                </label>
+              )}
+            </div>
+
+            {/* Custom Template Top Offset Slider */}
+            {templateMode === 'custom' && clinic?.prescriptionTemplateUrl && (
+              <div className="pt-2 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
+                <span className="font-medium text-[11px]">{t('top_offset', 'إزاحة البداية من أعلى:')}</span>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="range"
+                    min="5"
+                    max="55"
+                    step="1"
+                    value={topOffset}
+                    onChange={e => setTopOffset(Number(e.target.value))}
+                    className="w-28 accent-primary"
+                  />
+                  <span className="font-mono text-[11px] text-primary font-bold">{topOffset}%</span>
+                </div>
+              </div>
+            )}
+            </div>
+        </div>
+        <div className="yc-footer">
+          <Button type="button" data-primary onClick={() => setPrintSettingsOpen(false)} className="h-10 rounded-xl bg-[#087CF4] px-5 font-black text-white hover:bg-[#0769D1]">
+            {isRtl ? 'تمام' : 'Done'}
+          </Button>
+        </div>
+      </Modal>
 
       {/* Add / Edit Prescription Template Modal */}
       <PrescriptionTemplateModal
