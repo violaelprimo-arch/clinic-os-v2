@@ -24,7 +24,8 @@ import {
   Copy,
   Globe,
   MessageSquare,
-  FlaskConical
+  FlaskConical,
+  FolderHeart
 } from 'lucide-react'
 import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
 import { motion } from 'framer-motion'
@@ -388,11 +389,14 @@ export function BookingModal({
   const [transferAccount, setTransferAccount] = useState<string>('')
   const [copiedKey, setCopiedKey] = useState<string | null>(null)
 
-  const [whatsappConsent, setWhatsappConsent] = useState(false)
+  // On by default so the patient gets the file sign-in details; they can untick it.
+  const [whatsappConsent, setWhatsappConsent] = useState(true)
   const [submitting, setSubmitting] = useState<boolean>(false)
   const [bookingSuccess, setBookingSuccess] = useState<{
     appointmentId: string
     patientCode?: string | number
+    /** In-app path of the patient's own file (signed QR link). */
+    patientFileUrl?: string
     bookingType?: 'clinic' | 'lab'
     queueNumber: number
     aheadCount: number
@@ -738,6 +742,7 @@ export function BookingModal({
       setBookingSuccess({
         appointmentId: newApptId,
         patientCode: bookData?.patientCode || '',
+        patientFileUrl: typeof bookData?.patientFileUrl === 'string' ? bookData.patientFileUrl : '',
         bookingType: 'clinic',
         queueNumber: myQueueNumber,
         aheadCount: Number(bookData?.aheadCount ?? 0),
@@ -1119,12 +1124,17 @@ export function BookingModal({
                   </div>
                 </div>
                 {(bookingSuccess.patientCode || bookingSuccess.appointmentId) && (
-                  <div className="shrink-0 rounded-2xl bg-white p-2 [&_svg]:h-auto [&_svg]:max-w-[120px]">
+                  <div className="shrink-0 rounded-2xl bg-white p-2 [&_svg]:h-auto [&_svg]:max-w-[132px]">
+                    {/* QR = signed link to the patient's own file; barcode mode keeps the plain code for desk scanners. */}
                     <BarcodeSvg
-                      value={String(bookingSuccess.patientCode || bookingSuccess.appointmentId)}
+                      value={
+                        clinic?.patientCodeType !== 'barcode' && bookingSuccess.patientFileUrl
+                          ? getClinicUrl(slug, `/patient/open?${bookingSuccess.patientFileUrl.split('?')[1] || ''}`, clinic?.customDomain)
+                          : String(bookingSuccess.patientCode || bookingSuccess.appointmentId)
+                      }
                       mode={clinic?.patientCodeType === 'barcode' ? 'barcode' : 'qr'}
                       height={44}
-                      showText={Boolean(bookingSuccess.patientCode)}
+                      showText={Boolean(bookingSuccess.patientCode) && clinic?.patientCodeType === 'barcode'}
                     />
                   </div>
                 )}
@@ -1165,6 +1175,29 @@ export function BookingModal({
               </dl>
             </div>
 
+            {/* 2b. Patient file sign-in: username = code, password = mobile */}
+            {bookingSuccess.patientCode && bookingSuccess.bookingType !== 'lab' && (
+              <div className="rounded-2xl bg-[#087CF4]/[0.06] p-4 ring-1 ring-[#087CF4]/15 dark:bg-[#087CF4]/10">
+                <div className="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-white">
+                  <FolderHeart className="size-4 text-[#087CF4]" />
+                  {isRtl ? 'اتعملك ملف طبي في العيادة' : 'Your medical file is ready'}
+                </div>
+                <dl className="mt-2 grid grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <dt className="font-bold text-slate-500 dark:text-slate-400">{isRtl ? 'اسم المستخدم' : 'Username'}</dt>
+                    <dd className="mt-0.5 font-mono text-base font-black tabular-nums text-slate-900 dark:text-white" dir="ltr">{bookingSuccess.patientCode}</dd>
+                  </div>
+                  <div>
+                    <dt className="font-bold text-slate-500 dark:text-slate-400">{isRtl ? 'كلمة السر' : 'Password'}</dt>
+                    <dd className="mt-0.5 font-black text-slate-900 dark:text-white">{isRtl ? 'رقم موبايلك' : 'Your mobile number'}</dd>
+                  </div>
+                </dl>
+                <p className="mt-2 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                  {isRtl ? 'امسح الـ QR أو دوس الزرار تحت عشان تفتح ملفك. متشاركش الكود مع حد.' : 'Scan the QR or tap the button below to open your file. Keep the code private.'}
+                </p>
+              </div>
+            )}
+
             {/* 3. Lock-screen alerts */}
             <PatientPushNotificationManager
               clinicId={clinic?.id}
@@ -1176,6 +1209,16 @@ export function BookingModal({
 
             {/* 4. Next steps */}
             <div className="space-y-2.5">
+              {bookingSuccess.patientCode && bookingSuccess.bookingType !== 'lab' && (
+                <Link
+                  href={bookingSuccess.patientFileUrl || `/clinic/${slug}/patient/login?code=${encodeURIComponent(String(bookingSuccess.patientCode))}`}
+                  onClick={onClose}
+                  className="motion-press flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#0B1E45] text-sm font-black text-white shadow-lg shadow-[#0B1E45]/20 transition-colors hover:bg-[#13285A] dark:bg-white dark:text-[#0B1E45] dark:hover:bg-slate-100"
+                >
+                  <FolderHeart className="size-4" />
+                  <span>{isRtl ? 'افتح ملفي الطبي' : 'Open my medical file'}</span>
+                </Link>
+              )}
               <Link
                 href={`/clinic/${slug}/track/${bookingSuccess.appointmentId}`}
                 onClick={onClose}
@@ -1831,7 +1874,7 @@ export function BookingModal({
             {step === 6 && (
               <label className="flex items-center gap-2 text-sm">
                 <input type="checkbox" checked={whatsappConsent} onChange={(event) => setWhatsappConsent(event.target.checked)} />
-                {isRtl ? 'أوافق على استلام تأكيد الحجز والتذكيرات عبر واتساب' : 'I agree to receive booking confirmation and reminders via WhatsApp'}
+                {isRtl ? 'ابعتلي على واتساب تأكيد الحجز وبيانات دخول ملفي والتذكيرات' : 'Send me the booking confirmation, my file sign-in details and reminders on WhatsApp'}
               </label>
             )}
             <div className="pt-4 flex items-center justify-between gap-3 ltr:flex-row-reverse">

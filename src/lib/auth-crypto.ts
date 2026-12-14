@@ -152,6 +152,7 @@ export async function createSessionToken(payload: {
   clinicId: string
   slug?: string
   patientId?: string
+  patientCode?: string
   branchId?: string
   branchName?: string
   mustChangePassword?: boolean
@@ -283,4 +284,30 @@ export async function verifyShareToken(
   } catch {
     return false
   }
+}
+
+function bytesToBase64Url(bytes: Uint8Array): string {
+  let binary = ''
+  for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i])
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+}
+
+/**
+ * Short HMAC-SHA256 signature (first 16 bytes, base64url, 22 chars) for
+ * compact capability links such as the patient-file QR code, where a full
+ * session token would make the QR too dense to scan. `purpose` separates
+ * signatures of different link types so one can never be replayed as another.
+ */
+export async function signCompactMessage(purpose: string, message: string): Promise<string> {
+  const key = await getHmacKey()
+  const sig = new Uint8Array(
+    await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(`${purpose}|${message}`)),
+  )
+  return bytesToBase64Url(sig.slice(0, 16))
+}
+
+export async function verifyCompactMessage(purpose: string, message: string, signature: string): Promise<boolean> {
+  if (typeof signature !== 'string' || !/^[A-Za-z0-9_-]{22}$/.test(signature)) return false
+  const expected = await signCompactMessage(purpose, message)
+  return constantTimeCompare(expected, signature)
 }
