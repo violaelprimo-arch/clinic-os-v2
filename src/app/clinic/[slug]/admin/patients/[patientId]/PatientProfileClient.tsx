@@ -6,6 +6,8 @@ import { loadClinicProfile } from '@/lib/clinic-profile-client'
 import { ResidentialAreaSelector, ResidentialAreaValue } from '@/components/common/ResidentialAreaSelector'
 
 import { use, useEffect, useState } from 'react'
+import { motion, useReducedMotion } from 'framer-motion'
+import { PageSkeleton } from '@/components/common/PageSkeleton'
 import { useSearchParams } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { db } from '@/lib/firebase'
@@ -63,9 +65,10 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
   const appointmentIdParam = (searchParams?.get('appointmentId') || '').trim()
   const phoneParam = (searchParams?.get('phone') || '').trim()
   const rawDecodedId = safeDecodePatientId(patientId)
-  const phone = rawDecodedId
+  const routeId = rawDecodedId
   const { t, dir, isRtl, tDynamic } = useLanguage()
   const isReadOnly = useClinicReadOnly()
+  const reduceMotion = useReducedMotion()
   // Diagnosis is clinical data: Firestore rules only let the doctor change it.
   const [canEditDiagnosis, setCanEditDiagnosis] = useState(false)
 
@@ -107,8 +110,21 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
   }
 
   const handleDownloadRxPdf = async (appt: any) => {
-    const rxElement = document.getElementById(`rx-sheet-${appt.id}`)
-    if (!rxElement) return
+    let rxElement = document.getElementById(`rx-sheet-${appt.id}`)
+    if (!rxElement) {
+      // Not open in a dialog: render the sheet off-screen and wait for it.
+      setOffscreenRxAppt(appt)
+      for (let i = 0; i < 40 && !rxElement; i++) {
+        await new Promise((r) => setTimeout(r, 50))
+        rxElement = document.getElementById(`rx-sheet-${appt.id}`)
+      }
+      if (!rxElement) {
+        setOffscreenRxAppt(null)
+        toast.error(isRtl ? 'تعذر تجهيز الروشتة للتحميل' : 'Could not prepare the prescription for download')
+        return
+      }
+      await new Promise((r) => setTimeout(r, 300))
+    }
     setDownloadingApptId(appt.id)
     try {
       const { downloadElementAsPdf } = await import('@/lib/pdfGenerator')
@@ -124,6 +140,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
       toast.error((isRtl ? 'حدث خطأ أثناء تحميل الروشتة' : 'An error occurred while downloading the prescription'))
     } finally {
       setDownloadingApptId(null)
+      setOffscreenRxAppt(null)
     }
   }
 
@@ -143,7 +160,12 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
   }
 
   const [appointments, setAppointments] = useState<any[]>([])
-  const [patientData, setPatientData] = useState<any>({ name: (isRtl ? 'جاري التحميل...' : 'Downloading...'), age: '', dob: '' })
+  const [patientData, setPatientData] = useState<any>({ name: (isRtl ? 'جاري التحميل...' : 'Loading...'), age: '', dob: '' })
+  // The route id can be an appointment id, clinic patient id or code, so the
+  // real phone comes from the loaded record (needed for labs, WhatsApp, Rx links).
+  const phone = String(patientData?.phone || phoneParam || routeId || '')
+  // Off-screen sheet used when a PDF is requested outside the visit dialog.
+  const [offscreenRxAppt, setOffscreenRxAppt] = useState<any | null>(null)
   const [loading, setLoading] = useState(true)
   const [privacyBlocked, setPrivacyBlocked] = useState(false)
   const [expandedVisitId, setExpandedVisitId] = useState<string | null>(null)
@@ -390,6 +412,16 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
     }
   }
 
+  const rxEditorHref = (appt: any) => {
+    const q = new URLSearchParams({
+      appointmentId: String(appt?.id || ''),
+      phone,
+      patientName: String(patientData?.name || appt?.patientName || ''),
+      age: String(patientData?.age || patientData?.dob || appt?.age || ''),
+    })
+    return `/clinic/${slug}/admin/prescriptions?${q.toString()}`
+  }
+
   const handleSaveDiagnosis = async (apptId: string) => {
     if (isReadOnly || !canEditDiagnosis) return
     try {
@@ -401,7 +433,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
     }
   }
 
-  if (loading) return <div className="p-8 text-center text-muted-foreground font-bold" dir={dir}>{isRtl ? 'جاري تحميل الملف الطبي...' : 'Loading medical record...'}</div>
+  if (loading) return <PageSkeleton variant="detail" />
 
   if (privacyBlocked) {
     return (
@@ -417,202 +449,232 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
     )
   }
 
+  const rxVisits = appointments.filter((a) => Array.isArray(a.drugs) && a.drugs.length > 0)
+  const totalPaid = appointments.reduce((sum, a) => sum + Number(resolveAppointmentFinancials(a).paidAmt || 0), 0)
+  const imagingCount = appointments.reduce((sum, a) => sum + (Array.isArray(a.radiologyOrders) ? a.radiologyOrders.length : 0), 0)
+  const splitList = (v: unknown): string[] =>
+    (Array.isArray(v) ? v : String(v || '').split(/[،,]\s*/)).map((x) => String(x).trim()).filter(Boolean)
+  // Allergies / chronic diseases live on visits (saved with each prescription): use the latest recorded.
+  const allergyList = splitList(appointments.find((a) => splitList(a.allergies).length > 0)?.allergies)
+  const chronicList = splitList(appointments.find((a) => splitList(a.chronicDiseases).length > 0)?.chronicDiseases)
+  const latestComplaint = appointments.find((a) => String(a.chiefComplaint || '').trim())
+  const latestVitalsAppt = appointments.find((a) => a.vitalSigns && Object.values(a.vitalSigns).some(Boolean))
+  const lv = latestVitalsAppt?.vitalSigns || {}
+  const latestVitals = [
+    lv.bloodPressureSystolic ? `${isRtl ? 'ضغط' : 'BP'} ${lv.bloodPressureSystolic}/${lv.bloodPressureDiastolic || '--'}` : lv.bp ? `${isRtl ? 'ضغط' : 'BP'} ${lv.bp}` : '',
+    lv.heartRate || lv.pulse ? `${isRtl ? 'نبض' : 'Pulse'} ${lv.heartRate || lv.pulse}` : '',
+    lv.temperature || lv.temp ? `${isRtl ? 'حرارة' : 'Temp'} ${lv.temperature || lv.temp}°` : '',
+    lv.weightKg || lv.weight ? `${isRtl ? 'وزن' : 'Wt'} ${lv.weightKg || lv.weight}` : '',
+  ].filter(Boolean)
+  const latestAppt = appointments[0]
+  const genderRaw = String(latestAppt?.gender || patientData?.gender || '')
+  const genderLabel = genderRaw === 'ذكر' || genderRaw === 'male' ? (isRtl ? 'ذكر' : 'Male') : genderRaw === 'أنثى' || genderRaw === 'female' ? (isRtl ? 'أنثى' : 'Female') : ''
+  const patientCode = latestAppt?.patientCode || ''
+  const residenceLabel = patientData.residence?.governorateNameAr
+    ? isRtl
+      ? `${patientData.residence.governorateNameAr} - ${patientData.residence.areaNameAr || patientData.residence.cityNameAr || ''}`
+      : `${patientData.residence.governorateNameEn || patientData.residence.governorateNameAr} - ${patientData.residence.areaNameEn || patientData.residence.cityNameEn || patientData.residence.areaNameAr || ''}`
+    : ''
+  const initial = String(patientData.name || '?').trim().charAt(0)
+  const money = (n: number) => `${n.toLocaleString('en-US')} ${t('currency_egp', isRtl ? 'ج.م' : 'EGP')}`
+
+  const PROFILE_TABS = [
+    { id: 'overview', label: isRtl ? 'نظرة عامة' : 'Overview', icon: LayoutGrid, count: null as number | null },
+    { id: 'visits', label: isRtl ? 'الزيارات' : 'Visits', icon: Clock, count: appointments.length },
+    { id: 'prescriptions', label: isRtl ? 'الروشتات' : 'Prescriptions', icon: Pill, count: rxVisits.length },
+    { id: 'labs', label: isRtl ? 'التحاليل والأشعة' : 'Labs & imaging', icon: FlaskConical, count: null },
+    { id: 'chronic', label: isRtl ? 'الحساسية والأمراض المزمنة' : 'Allergies & chronic', icon: ShieldAlert, count: allergyList.length + chronicList.length || null },
+    { id: 'invoices', label: isRtl ? 'الفواتير' : 'Invoices', icon: Receipt, count: null },
+  ] as const
+
   return (
-    <div className="max-w-5xl mx-auto space-y-6 print:hidden" dir={dir}>
-      {/* Header */}
-      <div className="flex items-center gap-4">
-        <Link href={`/clinic/${slug}/admin/patients`}>
-          <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl border-border text-foreground hover:bg-secondary">
-            <ArrowRight className="w-5 h-5 ltr:rotate-180" />
-          </Button>
-        </Link>
-        <div>
-          <h1 className="text-2xl font-black text-foreground">{isRtl ? 'الملف الطبي الشامل' : 'Complete Medical Record'}</h1>
-          <p className="text-sm text-muted-foreground font-medium">{isRtl ? 'سجل المريض وتاريخ الزيارات' : 'Patient record and visit history'}</p>
-        </div>
-      </div>
-
-      {/* 2-Column Split Medical File Workspace */}
-      <div className="grid lg:grid-cols-12 gap-6 items-start">
-      {/* Patient Sticky Summary Sidebar */}
-      <div className="lg:col-span-4 lg:sticky lg:top-20 yalla-card p-6 border border-[#087BFF]/20 bg-gradient-to-b from-[#F1F7FC]/70 to-card dark:from-[#082544]/40 dark:to-card space-y-5">
-        <div className="flex flex-col items-center text-center gap-3">
-          <div className="w-20 h-20 rounded-3xl bg-[#087CF4] text-white flex items-center justify-center shrink-0 shadow-lg shadow-[#087BFF]/20">
-            <User className="w-9 h-9" />
-          </div>
-          <div>
-            <h2 className="text-xl font-black text-foreground">{patientData.name}</h2>
-            <div className="flex flex-wrap items-center justify-center gap-3 mt-1.5">
-              <span className="flex items-center gap-1 text-xs font-bold text-muted-foreground">
-                <Phone className="w-3.5 h-3.5 text-[#087BFF]" />
-                <span dir="ltr" className="font-mono">{patientData.phone}</span>
-              </span>
-              {(patientData.age || patientData.dob) && (
-                <span className="flex items-center gap-1 text-xs font-bold text-muted-foreground">
-                  <Calendar className="w-3.5 h-3.5 text-[#0D9488]" />
-                  <span>{patientData.age ? `${patientData.age} سنة` : patientData.dob}</span>
-                </span>
-              )}
+    <div className="mx-auto max-w-6xl space-y-5 p-3 sm:p-5 lg:p-6 print:hidden" dir={dir}>
+      {/* Patient header */}
+      <section className="yc-dx-hero motion-enter">
+        <div className="yc-dx-band p-4 sm:p-6">
+          <div className="flex flex-col gap-5 lg:flex-row lg:items-center">
+            <div className="flex min-w-0 flex-1 items-center gap-4">
+              <Link
+                href={`/clinic/${slug}/admin/patients`}
+                className="motion-press grid h-10 w-10 shrink-0 place-items-center self-start rounded-xl border border-white/10 bg-white/5 text-white/80 hover:bg-white/10"
+                aria-label={isRtl ? 'رجوع لسجل المرضى' : 'Back to patient records'}
+              >
+                <ArrowRight className="h-5 w-5 ltr:rotate-180" />
+              </Link>
+              <div className="yc-dx-turn motion-pop !h-16 !w-16 text-2xl font-black">{initial}</div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold text-white/50">{isRtl ? 'الملف الطبي' : 'Medical file'}</p>
+                <h1 className="truncate text-xl font-black text-white sm:text-2xl">{patientData.name}</h1>
+                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-bold text-white/65">
+                  {patientData.phone && (
+                    <a href={`tel:${patientData.phone}`} className="inline-flex items-center gap-1 hover:text-white">
+                      <Phone className="h-3.5 w-3.5 text-[#77E7FF]" />
+                      <span dir="ltr" className="font-mono">{patientData.phone}</span>
+                    </a>
+                  )}
+                  {(patientData.age || patientData.dob) && (
+                    <span className="inline-flex items-center gap-1">
+                      <Calendar className="h-3.5 w-3.5 text-[#77E7FF]" />
+                      {patientData.age ? (isRtl ? `${patientData.age} سنة` : `${patientData.age} yrs`) : patientData.dob}
+                    </span>
+                  )}
+                  {genderLabel && <span>{genderLabel}</span>}
+                  {patientCode && <span className="yc-dx-chip font-mono" data-tone="cyan" dir="ltr">#{patientCode}</span>}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditResidenceValue(patientData.residence)
+                      if (!isReadOnly) setIsEditResidenceOpen(true)
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-white/10 bg-white/5 px-2.5 py-0.5 hover:bg-white/10"
+                  >
+                    <MapPin className="h-3.5 w-3.5 text-[#77E7FF]" />
+                    {residenceLabel || (isRtl ? 'أضف منطقة السكن' : 'Add residential area')}
+                  </button>
+                </div>
+              </div>
             </div>
-            <Badge className="mt-2 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-bold px-3 py-1 text-xs rounded-xl">
-              ملف طبي نشط
-            </Badge>
+
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:w-[30rem] lg:shrink-0 motion-stagger">
+              {[
+                { label: isRtl ? 'الزيارات' : 'Visits', value: String(appointments.length) },
+                { label: isRtl ? 'آخر زيارة' : 'Last visit', value: latestAppt?.date || '—', mono: true },
+                { label: isRtl ? 'الروشتات' : 'Prescriptions', value: String(rxVisits.length) },
+                { label: isRtl ? 'المدفوع' : 'Paid', value: money(totalPaid) },
+              ].map((kpi) => (
+                <div key={kpi.label} className="rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-2.5">
+                  <p className="text-[10px] font-bold text-white/50">{kpi.label}</p>
+                  <p className={`mt-0.5 truncate text-base font-black text-white tabular-nums ${kpi.mono ? 'font-mono text-sm' : ''}`}>{kpi.value}</p>
+                </div>
+              ))}
+            </div>
           </div>
         </div>
 
-        {/* Residential Area */}
-        <div className="pt-3 border-t border-border/70 flex flex-col items-center gap-1.5 text-center">
-          <span className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground bg-secondary/60 px-3 py-1.5 rounded-xl w-full justify-center">
-            <MapPin className="w-3.5 h-3.5 text-[#087BFF] shrink-0" />
-            <span className="truncate">
-              {patientData.residence?.governorateNameAr
-                ? `${patientData.residence.governorateNameAr} - ${patientData.residence.areaNameAr || patientData.residence.cityNameAr}`
-                : 'منطقة السكن: غير مسجلة'}
-            </span>
-          </span>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => {
-              setEditResidenceValue(patientData.residence)
-              if (!isReadOnly) setIsEditResidenceOpen(true)
-            }}
-            className="h-7 text-xs font-bold text-[#087BFF] hover:bg-[#087BFF]/10 rounded-lg px-2 cursor-pointer"
-          >
-            {patientData.residence?.governorateNameAr ? 'تعديل السكن' : 'استكمال منطقة السكن'}
-          </Button>
-        </div>
-
-        <div className="grid grid-cols-2 gap-2.5 pt-3 border-t border-border/70">
-          <div className="rounded-2xl bg-card border border-border p-3 text-center">
-            <p className="text-[11px] font-bold text-muted-foreground">إجمالي الزيارات</p>
-            <p className="text-xl font-black text-[#087BFF]">{appointments.length}</p>
+        {/* Safety strip: what a doctor must see before prescribing */}
+        <div className="yc-dx-summary">
+          <div className="yc-dx-cell yc-dx-complaint" data-empty={latestComplaint ? undefined : ''}>
+            <div className="yc-dx-cell-head">
+              <Stethoscope />
+              <span>{isRtl ? 'آخر شكوى' : 'Latest complaint'}</span>
+              {latestComplaint?.date && <em>{latestComplaint.date}</em>}
+            </div>
+            <p className="text-sm font-bold">{latestComplaint?.chiefComplaint || (isRtl ? 'مفيش شكوى متسجلة' : 'No complaint recorded')}</p>
           </div>
-          <div className="rounded-2xl bg-card border border-border p-3 text-center">
-            <p className="text-[11px] font-bold text-muted-foreground">آخر زيارة</p>
-            <p className="text-xs font-mono font-black text-[#0D9488] mt-1">{appointments[0]?.date || 'لا يوجد'}</p>
+          <button type="button" onClick={() => setProfileTab('chronic')} className="yc-dx-cell text-start" data-tone={allergyList.length ? 'rose' : undefined}>
+            <div className="yc-dx-cell-head"><ShieldAlert /><span>{isRtl ? 'حساسية' : 'Allergies'}</span></div>
+            <p className="line-clamp-2 text-sm font-bold">{allergyList.join('، ') || (isRtl ? 'مفيش' : 'None recorded')}</p>
+          </button>
+          <button type="button" onClick={() => setProfileTab('chronic')} className="yc-dx-cell text-start" data-tone={chronicList.length ? 'amber' : undefined}>
+            <div className="yc-dx-cell-head"><Activity /><span>{isRtl ? 'أمراض مزمنة' : 'Chronic'}</span></div>
+            <p className="line-clamp-2 text-sm font-bold">{chronicList.join('، ') || (isRtl ? 'مفيش' : 'None recorded')}</p>
+          </button>
+          <div className="yc-dx-cell">
+            <div className="yc-dx-cell-head"><Activity /><span>{isRtl ? 'آخر قياسات' : 'Latest vitals'}</span></div>
+            <p className="line-clamp-2 text-sm font-bold">{latestVitals.join(' · ') || (isRtl ? 'مفيش قياسات' : 'No vitals yet')}</p>
           </div>
         </div>
-      </div>
+      </section>
 
-      {/* Main Clinical Workspace (Tabs + Timeline + Sections) */}
-      <div className="lg:col-span-8 space-y-5">
-      {/* Medical File Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5 bg-card border border-border rounded-2xl p-1.5 shadow-2xs">
-        {[
-          { id: 'overview', label: 'النظرة العامة والخط الزمني', icon: LayoutGrid },
-          { id: 'visits', label: `الزيارات السابقة (${appointments.length})`, icon: Clock },
-          { id: 'prescriptions', label: `الروشتات (${appointments.filter((a) => Array.isArray(a.drugs) && a.drugs.length > 0).length})`, icon: Pill },
-          { id: 'labs', label: 'التحاليل والأشعة', icon: FlaskConical },
-          { id: 'chronic', label: 'الحساسية والأمراض المزمنة', icon: ShieldAlert },
-          { id: 'invoices', label: 'الفواتير والمدفوعات', icon: Receipt },
-        ].map((tabItem) => {
+      {/* Tabs */}
+      <div className="yc-dx-tabs" role="tablist" aria-label={isRtl ? 'أقسام الملف' : 'File sections'}>
+        {PROFILE_TABS.map((tabItem) => {
           const Icon = tabItem.icon
           const active = profileTab === tabItem.id
           return (
             <button
               key={tabItem.id}
               type="button"
-              onClick={() => setProfileTab(tabItem.id as any)}
-              className={`px-3 py-2 rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition cursor-pointer ${
-                active
-                  ? 'bg-[#087BFF] text-white shadow-xs'
-                  : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
-              }`}
+              role="tab"
+              aria-selected={active}
+              data-active={active ? '' : undefined}
+              onClick={() => setProfileTab(tabItem.id)}
+              className="yc-dx-tab motion-press"
             >
-              <Icon className="w-3.5 h-3.5" />
+              {active && (
+                <motion.span
+                  layoutId="yc-pf-tab-marker"
+                  className="yc-dx-tab-marker"
+                  transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 40 }}
+                />
+              )}
+              <Icon />
               <span>{tabItem.label}</span>
+              {tabItem.count ? <span className="yc-dx-tab-count">{tabItem.count}</span> : null}
             </button>
           )
         })}
       </div>
 
-      {/* Overview & Visual Medical Timeline */}
+      <div key={profileTab} className="space-y-5 motion-enter">
+      {/* Overview: timeline */}
       {profileTab === 'overview' && (
-        <div className="space-y-4">
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            <div className="yalla-card p-4 border border-[#087BFF]/20">
-              <span className="text-[11px] font-bold text-muted-foreground block">إجمالي الزيارات</span>
-              <strong className="text-xl font-black text-[#087BFF]">{appointments.length}</strong>
-            </div>
-            <div className="yalla-card p-4 border border-[#0D9488]/20">
-              <span className="text-[11px] font-bold text-muted-foreground block">الروشتات المصروفة</span>
-              <strong className="text-xl font-black text-[#0D9488]">{appointments.filter((a) => Array.isArray(a.drugs) && a.drugs.length > 0).length}</strong>
-            </div>
-            <div className="yalla-card p-4 border border-[#06B6D4]/20">
-              <span className="text-[11px] font-bold text-muted-foreground block">طلبات الأشعة</span>
-              <strong className="text-xl font-black text-[#06B6D4]">{appointments.reduce((s, a) => s + (Array.isArray(a.radiologyOrders) ? a.radiologyOrders.length : 0), 0)}</strong>
-            </div>
-            <div className="yalla-card p-4 border border-border">
-              <span className="text-[11px] font-bold text-muted-foreground block">إجمالي المدفوع</span>
-              <strong className="text-xl font-black text-emerald-600">
-                {appointments.reduce((s, a) => s + Number(resolveAppointmentFinancials(a).paidAmt || 0), 0)} ج.م
-              </strong>
-            </div>
-          </div>
-
-          <div className="yalla-card p-5 border border-border space-y-4">
-            <h3 className="font-black text-base text-foreground flex items-center gap-2">
-              <Activity className="w-4 h-4 text-[#087BFF]" />
-              <span>التسلسل الزمني الطبي (Medical Timeline)</span>
-            </h3>
-            {appointments.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-6 text-center">لا توجد زيارات مسجلة بعد.</p>
-            ) : (
-              <div>
-                {appointments.map((appt) => (
-                  <MedicalTimelineNode
-                    key={`tl-${appt.id}`}
-                    accent={appt.status === 'completed' ? 'teal' : 'blue'}
-                    dateLabel={appt.date || '—'}
-                    title={appt.serviceName || 'كشف طبي'}
-                    subtitle={appt.diagnosis ? `التشخيص: ${appt.diagnosis}` : appt.chiefComplaint || undefined}
-                    badge={
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        onClick={() => {
-                          setExpandedVisitId(appt.id)
-                          setProfileTab('visits')
-                        }}
-                        className="h-7 px-2.5 rounded-lg text-[11px] font-bold border-[#087BFF]/30 text-[#087BFF] cursor-pointer"
-                      >
-                        عرض التفاصيل
-                      </Button>
-                    }
-                  >
-                    <div className="flex flex-wrap gap-2 text-[11px]">
-                      {Array.isArray(appt.drugs) && appt.drugs.length > 0 && (
-                        <Badge className="bg-[#087BFF]/10 text-[#087BFF] border-0">روشتة ({appt.drugs.length} أدوية)</Badge>
-                      )}
-                      {Array.isArray(appt.radiologyOrders) && appt.radiologyOrders.length > 0 && (
-                        <Badge className="bg-[#0D9488]/10 text-[#0D9488] border-0">أشعة/تحاليل ({appt.radiologyOrders.length})</Badge>
-                      )}
-                      {appt.vitalSigns?.bloodPressureSystolic && (
-                        <Badge variant="outline" className="font-mono">
-                          BP {appt.vitalSigns.bloodPressureSystolic}/{appt.vitalSigns.bloodPressureDiastolic || '--'}
-                        </Badge>
-                      )}
-                    </div>
-                  </MedicalTimelineNode>
-                ))}
-              </div>
+        <div className="yc-sec p-5 space-y-4">
+          <div className="flex items-center gap-2.5">
+            <span className="yc-sec-icon"><Activity /></span>
+            <h3 className="text-[15px] font-black text-foreground">{isRtl ? 'الخط الزمني للزيارات' : 'Visit timeline'}</h3>
+            {imagingCount > 0 && (
+              <span className="ms-auto text-xs font-bold text-muted-foreground">{isRtl ? `${imagingCount} طلب أشعة/تحليل` : `${imagingCount} imaging/lab requests`}</span>
             )}
           </div>
+          {appointments.length === 0 ? (
+            <p className="py-8 text-center text-sm font-semibold text-muted-foreground">{isRtl ? 'مفيش زيارات متسجلة لسه.' : 'No visits recorded yet.'}</p>
+          ) : (
+            <div>
+              {appointments.map((appt) => (
+                <MedicalTimelineNode
+                  key={`tl-${appt.id}`}
+                  accent={appt.status === 'completed' ? 'teal' : 'blue'}
+                  dateLabel={appt.date || '—'}
+                  title={appt.serviceName ? tDynamic(appt.serviceName) : (isRtl ? 'كشف طبي' : 'Medical visit')}
+                  subtitle={
+                    appt.diagnosis
+                      ? `${isRtl ? 'التشخيص:' : 'Diagnosis:'} ${appt.diagnosis}`
+                      : appt.chiefComplaint
+                      ? `${isRtl ? 'الشكوى:' : 'Complaint:'} ${appt.chiefComplaint}`
+                      : undefined
+                  }
+                  badge={
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setExpandedVisitId(appt.id)
+                        setProfileTab('visits')
+                      }}
+                      className="h-7 cursor-pointer rounded-lg border-[#087CF4]/30 px-2.5 text-[11px] font-bold text-[#087CF4]"
+                    >
+                      {isRtl ? 'التفاصيل' : 'Details'}
+                    </Button>
+                  }
+                >
+                  <div className="flex flex-wrap gap-2 text-[11px]">
+                    {Array.isArray(appt.drugs) && appt.drugs.length > 0 && (
+                      <Badge className="border-0 bg-[#087CF4]/10 text-[#087CF4]">{isRtl ? `روشتة (${appt.drugs.length} أدوية)` : `Prescription (${appt.drugs.length} medicines)`}</Badge>
+                    )}
+                    {Array.isArray(appt.radiologyOrders) && appt.radiologyOrders.length > 0 && (
+                      <Badge className="border-0 bg-[#0D9488]/10 text-[#0D9488]">{isRtl ? `أشعة/تحاليل (${appt.radiologyOrders.length})` : `Imaging/labs (${appt.radiologyOrders.length})`}</Badge>
+                    )}
+                    {appt.vitalSigns?.bloodPressureSystolic && (
+                      <Badge variant="outline" className="font-mono">
+                        BP {appt.vitalSigns.bloodPressureSystolic}/{appt.vitalSigns.bloodPressureDiastolic || '--'}
+                      </Badge>
+                    )}
+                  </div>
+                </MedicalTimelineNode>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
       {/* Unified Visits Record */}
       {profileTab === 'visits' && (
       <div className="space-y-4">
-        <h3 className="font-black text-lg text-foreground flex items-center gap-2">
-          <Clock className="w-5 h-5 text-primary" />
-          {isRtl ? 'السجل التاريخي للزيارات' : 'Visit History'}
-        </h3>
         
         {appointments.length === 0 ? (
-          <div className="p-8 text-center border-2 border-dashed border-border rounded-3xl yalla-card">
+          <div className="yc-sec p-8 text-center">
             <p className="text-muted-foreground font-bold text-sm">{isRtl ? 'لا يوجد سجل تاريخي لهذا المريض.' : 'No visit history for this patient.'}</p>
           </div>
         ) : (
@@ -621,7 +683,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
               const isExpanded = expandedVisitId === appt.id;
               
               return (
-                <div key={appt.id} className={`yalla-card border transition-all duration-300 ${isExpanded ? 'border-primary shadow-md' : 'border-border hover:border-primary/40'}`}>
+                <div key={appt.id} className={`yc-sec transition-colors duration-200 ${isExpanded ? '!border-[#087CF4]/50 shadow-md' : 'hover:!border-[#087CF4]/30'}`}>
                   
                   {/* Visit Header (Clickable) */}
                   <div 
@@ -629,7 +691,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                     className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 cursor-pointer"
                   >
                     <div className="flex items-center gap-4">
-                      <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-black transition-colors ${isExpanded ? 'yalla-gradient-btn text-white' : 'bg-secondary text-foreground'}`}>
+                      <div className={`w-12 h-12 rounded-xl flex items-center justify-center font-black transition-colors ${isExpanded ? 'bg-[#087CF4] text-white' : 'bg-secondary text-foreground'}`}>
                         #{appointments.length - idx}
                       </div>
                       <div>
@@ -652,7 +714,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
 
                   {/* Visit Details (Expanded) */}
                   {isExpanded && (
-                    <div className="border-t border-border bg-secondary/20 p-5 space-y-6 rounded-b-2xl">
+                    <div className="motion-fade border-t border-border bg-secondary/20 p-5 space-y-6 rounded-b-[1.4rem]">
                       
                       {/* 0. Vital Signs Section (العلامات الحيوية) */}
                       <div className="space-y-3">
@@ -840,7 +902,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                             {isRtl ? 'الروشتة الدوائية' : 'Prescription'}
                           </h5>
                           <div className="flex items-center gap-2">
-                            <Link href={`/clinic/${slug}/admin/prescriptions?appointmentId=${appt.id}&phone=${phone}&patientName=${patientData?.name}&age=${patientData?.age || patientData?.dob}`}>
+                            <Link href={rxEditorHref(appt)}>
                               <Button variant="outline" size="sm" className="h-8 text-xs font-bold border-border text-primary hover:bg-primary/10">
                                 {appt.drugs ? (isRtl ? 'تعديل الروشتة' : 'Edit Prescription') : (isRtl ? 'كتابة روشتة جديدة' : 'Write New Prescription')}
                               </Button>
@@ -891,7 +953,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                                     />
                                   ) : null
                                 )}
-                                <Link href={`/clinic/${slug}/admin/prescriptions?appointmentId=${appt.id}&phone=${phone}&patientName=${patientData.name}&age=${patientData.age || patientData.dob}`}>
+                                <Link href={rxEditorHref(appt)}>
                                   <Button variant="outline" className="h-9 px-3.5 text-xs font-bold rounded-xl border-border">
                                     {isRtl ? 'تعديل الروشتة' : 'Edit Prescription'}
                                   </Button>
@@ -1036,24 +1098,27 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
       {profileTab === 'prescriptions' && (
         <div className="space-y-3">
           {appointments.filter((a) => Array.isArray(a.drugs) && a.drugs.length > 0).length === 0 ? (
-            <div className="yalla-card p-8 text-center text-xs text-muted-foreground">لا توجد روشتات مصروفة لهذا المريض بعد.</div>
+            <div className="yc-sec p-8 text-center text-sm font-semibold text-muted-foreground">{isRtl ? 'مفيش روشتات لسه.' : 'No prescriptions yet.'}</div>
           ) : (
             appointments
               .filter((a) => Array.isArray(a.drugs) && a.drugs.length > 0)
               .map((appt) => (
-                <div key={`rx-tab-${appt.id}`} className="yalla-card p-4 border border-border flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <p className="font-black text-sm text-foreground">{appt.diagnosis || appt.serviceName || 'روشتة طبية'}</p>
-                    <p className="text-xs text-muted-foreground font-mono mt-0.5">{appt.date} • {appt.drugs.length} أدوية</p>
+                <div key={`rx-tab-${appt.id}`} className="yc-sec motion-lift flex flex-wrap items-center justify-between gap-3 p-4">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <span className="yc-sec-icon"><Pill /></span>
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-black text-foreground">{appt.diagnosis || (appt.serviceName ? tDynamic(appt.serviceName) : (isRtl ? 'روشتة طبية' : 'Prescription'))}</p>
+                      <p className="mt-0.5 text-xs font-semibold text-muted-foreground"><span className="font-mono">{appt.date}</span> • {isRtl ? `${appt.drugs.length} أدوية` : `${appt.drugs.length} medicines`}</p>
+                    </div>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     <Button type="button" size="sm" onClick={() => handlePrintRx(appt)} className="h-8 rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white text-xs font-bold gap-1 cursor-pointer">
                       <Printer className="w-3.5 h-3.5" />
-                      <span>طباعة A4</span>
+                      <span>{isRtl ? 'طباعة A4' : 'Print A4'}</span>
                     </Button>
                     <Button type="button" size="sm" variant="outline" onClick={() => handleDownloadRxPdf(appt)} disabled={downloadingApptId === appt.id} className="h-8 rounded-xl text-xs font-bold gap-1 cursor-pointer">
                       <Download className="w-3.5 h-3.5" />
-                      <span>{downloadingApptId === appt.id ? 'جاري التحميل...' : 'PDF'}</span>
+                      <span>{downloadingApptId === appt.id ? (isRtl ? 'جاري التحميل...' : 'Downloading...') : 'PDF'}</span>
                     </Button>
                   </div>
                 </div>
@@ -1064,34 +1129,34 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
 
       {/* Chronic Conditions & Allergies Tab */}
       {profileTab === 'chronic' && (
-        <div className="yalla-card p-5 border border-border space-y-4">
-          <h3 className="font-black text-base text-foreground flex items-center gap-2">
-            <ShieldAlert className="w-4 h-4 text-rose-500" />
-            <span>الحساسية والأمراض المزمنة المسجلة</span>
+        <div className="yc-sec p-5 space-y-4">
+          <h3 className="flex items-center gap-2.5 text-[15px] font-black text-foreground">
+            <span className="yc-sec-icon"><ShieldAlert /></span>
+            <span>{isRtl ? 'الحساسية والأمراض المزمنة' : 'Allergies & chronic diseases'}</span>
           </h3>
           <div className="grid sm:grid-cols-2 gap-4">
             <div className="rounded-2xl bg-rose-500/5 border border-rose-500/20 p-4 space-y-2">
-              <h4 className="text-xs font-black text-rose-700 dark:text-rose-300">الحساسية الدوائية والغذائية</h4>
-              {Array.isArray(patientData.allergies) && patientData.allergies.length > 0 ? (
+              <h4 className="text-xs font-black text-rose-700 dark:text-rose-300">{isRtl ? 'الحساسية' : 'Allergies'}</h4>
+              {allergyList.length > 0 ? (
                 <div className="flex flex-wrap gap-1.5">
-                  {patientData.allergies.map((item: string, i: number) => (
+                  {allergyList.map((item: string, i: number) => (
                     <Badge key={i} className="bg-rose-500/15 text-rose-700 dark:text-rose-300 border-0 text-xs">{item}</Badge>
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground">لا توجد حساسيات مسجلة حتى الآن.</p>
+                <p className="text-xs text-muted-foreground">{isRtl ? 'مفيش حساسية متسجلة.' : 'No allergies recorded.'}</p>
               )}
             </div>
             <div className="rounded-2xl bg-amber-500/5 border border-amber-500/20 p-4 space-y-2">
-              <h4 className="text-xs font-black text-amber-700 dark:text-amber-300">الأمراض المزمنة</h4>
-              {Array.isArray(patientData.chronicConditions) && patientData.chronicConditions.length > 0 ? (
+              <h4 className="text-xs font-black text-amber-700 dark:text-amber-300">{isRtl ? 'الأمراض المزمنة' : 'Chronic diseases'}</h4>
+              {chronicList.length > 0 ? (
                 <div className="flex flex-wrap gap-1.5">
-                  {patientData.chronicConditions.map((item: string, i: number) => (
+                  {chronicList.map((item: string, i: number) => (
                     <Badge key={i} className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-0 text-xs">{item}</Badge>
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground">لا توجد أمراض مزمنة مسجلة حتى الآن.</p>
+                <p className="text-xs text-muted-foreground">{isRtl ? 'مفيش أمراض مزمنة متسجلة.' : 'No chronic diseases recorded.'}</p>
               )}
             </div>
           </div>
@@ -1102,23 +1167,23 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
       {profileTab === 'invoices' && (
         <div className="space-y-3">
           {appointments.length === 0 ? (
-            <div className="yalla-card p-8 text-center text-xs text-muted-foreground">لا توجد فواتير مسجلة.</div>
+            <div className="yc-sec p-8 text-center text-sm font-semibold text-muted-foreground">{isRtl ? 'مفيش فواتير.' : 'No invoices.'}</div>
           ) : (
             appointments.map((appt) => {
               const fin = resolveAppointmentFinancials(appt)
               return (
-                <div key={`inv-tab-${appt.id}`} className="yalla-card p-4 border border-border flex flex-wrap items-center justify-between gap-3">
+                <div key={`inv-tab-${appt.id}`} className="yc-sec flex flex-wrap items-center justify-between gap-3 p-4">
                   <div>
-                    <p className="font-black text-sm text-foreground">{appt.serviceName || 'كشف طبي'}</p>
+                    <p className="font-black text-sm text-foreground">{appt.serviceName ? tDynamic(appt.serviceName) : (isRtl ? 'كشف طبي' : 'Medical visit')}</p>
                     <p className="text-xs text-muted-foreground font-mono mt-0.5">{appt.date}</p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="font-mono font-black text-sm text-[#087BFF]">{fin.netPrice} ج.م</span>
-                    <Badge className={`border-0 text-xs ${fin.effectivePaymentStatus === 'paid' ? 'bg-emerald-500/15 text-emerald-700' : 'bg-amber-500/15 text-amber-700'}`}>
-                      {fin.effectivePaymentStatus === 'paid' ? 'مدفوع' : fin.effectivePaymentStatus === 'partial' ? `جزئي (${fin.paidAmt})` : 'مستحق'}
+                    <span className="font-mono font-black text-sm text-[#087CF4]">{money(Number(fin.netPrice || 0))}</span>
+                    <Badge className={`border-0 text-xs ${fin.effectivePaymentStatus === 'paid' ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}`}>
+                      {fin.effectivePaymentStatus === 'paid' ? (isRtl ? 'مدفوع' : 'Paid') : fin.effectivePaymentStatus === 'partial' ? (isRtl ? `جزئي (${fin.paidAmt})` : `Partial (${fin.paidAmt})`) : (isRtl ? 'مستحق' : 'Due')}
                     </Badge>
                     <Button type="button" size="sm" variant="outline" onClick={() => { setExpandedVisitId(appt.id); setProfileTab('visits') }} className="h-8 rounded-xl text-xs font-bold cursor-pointer">
-                      عرض الإيصال
+                      {isRtl ? 'عرض الإيصال' : 'View receipt'}
                     </Button>
                   </div>
                 </div>
@@ -1129,7 +1194,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
       )}
 
       {/* Lab Orders & Results Section */}
-      {(profileTab === 'overview' || profileTab === 'labs') && (
+      {(profileTab === 'overview' || profileTab === 'labs') && phone && (
       <PatientLabResultsSection
         slug={slug}
         patientPhone={phone}
@@ -1137,7 +1202,31 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
       />
       )}
       </div>
-      </div>
+
+      {/* Off-screen sheet for PDF downloads started outside the visit dialog */}
+      {offscreenRxAppt && (
+        <div aria-hidden className="pointer-events-none fixed top-0 -left-[10000px] w-[794px]">
+          <div id={`rx-sheet-${offscreenRxAppt.id}`} className="bg-white">
+            <A4Prescription
+              clinic={{ ...clinic, ...prescriptionClinicDetails(clinic, branches ?? clinic?.branches, offscreenRxAppt.branch_id || offscreenRxAppt.branchId, offscreenRxAppt.branchName) }}
+              branchName={offscreenRxAppt.branchName}
+              patientName={patientData?.name || offscreenRxAppt?.patientName || 'المريض'}
+              age={patientData?.age || offscreenRxAppt?.age || patientData?.dob || offscreenRxAppt?.dob || ''}
+              date={offscreenRxAppt.date}
+              diagnosis={offscreenRxAppt.diagnosis}
+              chiefComplaint={offscreenRxAppt.chiefComplaint}
+              followUpDate={offscreenRxAppt.followUpDate || offscreenRxAppt.nextVisitDate}
+              radiologyOrders={offscreenRxAppt.radiologyOrders || []}
+              drugs={offscreenRxAppt.drugs}
+              instructions={offscreenRxAppt.instructions}
+              notes={offscreenRxAppt.notes}
+              vitalSigns={offscreenRxAppt.vitalSigns}
+              templateMode={offscreenRxAppt.prescription_templateMode || offscreenRxAppt.templateMode || (clinic?.prescriptionTemplateUrl ? 'custom' : 'standard')}
+              topOffset={25}
+            />
+          </div>
+        </div>
+      )}
 
       {/* Quick Modal: Complete / Edit Patient Residence */}
       <Dialog open={!isReadOnly && isEditResidenceOpen} onOpenChange={setIsEditResidenceOpen}>
