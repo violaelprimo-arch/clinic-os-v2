@@ -651,3 +651,22 @@ export function normalizeTrackingPhone(phone: string): string {
   }
   return /^\d{7,15}$/.test(digits) ? digits : ''
 }
+
+/**
+ * Human-friendly phone for screens (never for storage or search).
+ * Egyptian mobiles in any stored form (+20…, 0020…, 20…, 01…) show as "0112 132 0507";
+ * other numbers keep a leading "+" and their digits.
+ */
+export function formatPhoneForDisplay(phone: string): string {
+  const raw = String(phone || '').trim()
+  if (!raw) return ''
+  if (/[*•]/.test(raw)) return raw // already masked for privacy
+  const digits = normalizePhoneDigits(raw).replace(/[^0-9]/g, '')
+  let local = ''
+  if (/^(?:00)?201[0125]\d{8}$/.test(digits)) local = '0' + digits.slice(-10)
+  else if (/^01[0125]\d{8}$/.test(digits)) local = digits
+  else if (/^1[0125]\d{8}$/.test(digits)) local = '0' + digits
+  if (local) return `${local.slice(0, 4)} ${local.slice(4, 7)} ${local.slice(7)}`
+  if (raw.startsWith('+') || digits.length > 11) return `+${digits.replace(/^00/, '')}`
+  return digits || raw
+}

@@ -9,7 +9,7 @@ import {
 } from '@/lib/clinic-erp'
 import { matchesBranchFilter } from '@/lib/financial-reporting'
 import { FirestoreQuotaError, queryAllDocumentsByField, writeDocument } from '@/lib/server/firebase-rest'
-import { allocateOrGetClinicPatientServer } from '@/lib/server/erp-store'
+import { allocateOrGetClinicPatientServer, allocatePatientCodeServer } from '@/lib/server/erp-store'
 
 export const dynamic = 'force-dynamic'
 
@@ -42,6 +42,11 @@ export async function GET(
     const { searchParams } = new URL(req.url)
     const phoneInput = searchParams.get('phone') || ''
     const generalQuery = searchParams.get('q') || ''
+    // Plain listing (no query) may ask for more rows so the records page can show
+    // every patient's code; searches stay at 25.
+    const isListing = !generalQuery.trim() && !phoneInput.trim()
+    const requestedLimit = Number(searchParams.get('limit') || 0)
+    const listLimit = isListing && Number.isFinite(requestedLimit) && requestedLimit > 25 ? Math.min(Math.floor(requestedLimit), 500) : 25
 
     const phoneVariants = phoneInput ? getPhoneSearchVariants(phoneInput) : []
     const normalizedDigits = phoneInput ? normalizePhoneDigits(phoneInput).replace(/[^0-9]/g, '') : ''
@@ -210,7 +215,7 @@ export async function GET(
         }
         return b.visitsCount - a.visitsCount
       })
-      .slice(0, 25)
+      .slice(0, listLimit)
 
     // Ensure every returned patient has a strictly unique, non-phone numeric patientCode (sequential, race-free)
     let maxNumericCode = 10000
@@ -224,11 +229,18 @@ export async function GET(
     const assignedCodesInResponse = new Set<string>()
     const ensuredPatients: any[] = []
 
-    for (const p of sortedPatients) {
+    for (const [index, p] of sortedPatients.entries()) {
       let code = String(p.patientCode || '').trim()
       const phoneDigits = normalizePhoneDigits(String(p.phone || '')).replace(/[^0-9]/g, '')
       const isPhoneLike = Boolean(phoneDigits && code === phoneDigits)
       const isValid = /^\d{4,10}$/.test(code) && !isPhoneLike
+
+      // Codes are only allocated for the first 25 rows so a long listing never turns into hundreds of writes.
+      if (index >= 25 && (!isValid || assignedCodesInResponse.has(code))) {
+        p.patientCode = isValid && !assignedCodesInResponse.has(code) ? code : undefined
+        ensuredPatients.push(redactPatientForStaff(p, staffRole, privacy, labPerms))
+        continue
+      }
 
       if (!isValid || assignedCodesInResponse.has(code)) {
         let docId = p.id
@@ -252,10 +264,13 @@ export async function GET(
 
         // If still invalid or already assigned to another patient (e.g. legacy duplicate in DB), assign a guaranteed unique code
         if (!/^\d{4,10}$/.test(code) || isPhoneLike || assignedCodesInResponse.has(code)) {
-          do {
-            maxNumericCode += 1
-          } while (assignedCodesInResponse.has(String(maxNumericCode)))
-          code = String(maxNumericCode)
+          // Same allocator as bookings: 4-digit codes first, never reused.
+          code = await allocatePatientCodeServer(clinicId).catch(() => {
+            do {
+              maxNumericCode += 1
+            } while (assignedCodesInResponse.has(String(maxNumericCode)))
+            return String(maxNumericCode)
+          })
           if (docId) {
             await writeDocument(
               `clinic_patients/${docId}`,

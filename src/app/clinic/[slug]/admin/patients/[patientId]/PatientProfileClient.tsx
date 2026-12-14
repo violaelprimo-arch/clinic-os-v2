@@ -11,7 +11,7 @@ import { PageSkeleton } from '@/components/common/PageSkeleton'
 import { useSearchParams } from 'next/navigation'
 import dynamic from 'next/dynamic'
 import { db } from '@/lib/firebase'
-import { collection, query, where, getDocs, getDoc, updateDoc, doc, onSnapshot } from 'firebase/firestore'
+import { collection, query, where, getDocs, getDoc, updateDoc, doc, onSnapshot, limit } from 'firebase/firestore'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -27,7 +27,7 @@ import { useClinicWhatsAppPolicy } from '@/lib/useClinicWhatsAppPolicy'
 import { InvoiceView, type InvoiceData } from '@/components/clinic/InvoiceView'
 import { useLanguage } from '@/context/LanguageContext'
 import { useClinicReadOnly } from '@/context/ClinicAccessContext'
-import { getPhoneSearchVariants } from '@/lib/countryPhoneHelper'
+import { getPhoneSearchVariants, formatPhoneForDisplay } from '@/lib/countryPhoneHelper'
 import { PatientLabResultsSection } from '@/components/clinic/PatientLabResultsSection'
 import { normalizePatientPrivacySettings } from '@/lib/clinic-erp'
 import { resolveAppointmentFinancials } from '@/lib/financial-reporting'
@@ -72,6 +72,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
   // Diagnosis is clinical data: Firestore rules only let the doctor change it.
   const [canEditDiagnosis, setCanEditDiagnosis] = useState(false)
 
+  const [notFound, setNotFound] = useState(false)
   const [sharingApptId, setSharingApptId] = useState<string | null>(null)
   const [downloadingApptId, setDownloadingApptId] = useState<string | null>(null)
   const [profileTab, setProfileTab] = useState<'overview' | 'visits' | 'prescriptions' | 'labs' | 'chronic' | 'invoices'>('overview')
@@ -163,7 +164,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
   const [patientData, setPatientData] = useState<any>({ name: (isRtl ? 'جاري التحميل...' : 'Loading...'), age: '', dob: '' })
   // The route id can be an appointment id, clinic patient id or code, so the
   // real phone comes from the loaded record (needed for labs, WhatsApp, Rx links).
-  const phone = String(patientData?.phone || phoneParam || routeId || '')
+  const phone = String(patientData?.phone || phoneParam || (/^\+?\d{8,15}$/.test(routeId) ? routeId : '') || '')
   // Off-screen sheet used when a PDF is requested outside the visit dialog.
   const [offscreenRxAppt, setOffscreenRxAppt] = useState<any | null>(null)
   const [loading, setLoading] = useState(true)
@@ -271,35 +272,49 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
           return
         }
 
-        let resolvedPhone = rawDecodedId
+        // The route id can be a phone, an appointment id, a patient-file id (clinic_patients)
+        // or a patient code. Only a phone-like id may be used as a phone directly.
+        const looksLikePhone = /^\+?\d{8,15}$/.test(rawDecodedId.replace(/[\s-]/g, ''))
+        let resolvedPhone = looksLikePhone ? rawDecodedId : ''
         let resolvedName = targetNameParam
         let specificAppointment: any = null
 
-        // Support opening by appointmentId, internal clinic_patients ID, or patientCode directly
-        const candidateApptId = appointmentIdParam || (rawDecodedId && !rawDecodedId.startsWith('+') && !/^\d{8,15}$/.test(rawDecodedId) ? rawDecodedId : null)
+        const candidateId = appointmentIdParam || (rawDecodedId && !looksLikePhone ? rawDecodedId : '')
 
-        if (candidateApptId) {
+        if (candidateId) {
           try {
-            const aSnap = await getDoc(doc(db, 'appointments', candidateApptId))
-            if (aSnap.exists()) {
+            // 1. An appointment id
+            const aSnap = await getDoc(doc(db, 'appointments', candidateId)).catch(() => null)
+            if (aSnap?.exists() && aSnap.data()?.clinic_id === cData.id) {
               specificAppointment = { id: aSnap.id, ...aSnap.data() }
+            }
+            // 2. A patient-file id: every booking stores it on the appointment as patientId
+            if (!specificAppointment && !appointmentIdParam) {
+              const byFile = await getDocs(
+                query(collection(db, 'appointments'), where('clinic_id', '==', cData.id), where('patientId', '==', candidateId), limit(1)),
+              ).catch(() => null)
+              const hit = byFile?.docs?.[0]
+              if (hit) specificAppointment = { id: hit.id, ...hit.data() }
+            }
+            if (specificAppointment) {
               if (specificAppointment.phone) resolvedPhone = specificAppointment.phone
               if (specificAppointment.patientName) resolvedName = specificAppointment.patientName
-            } else {
-              // Try resolving internal patient ID or patientCode via patients/search API
-              const searchRes = await fetch(`/api/clinic/${encodeURIComponent(slug)}/patients/search?q=${encodeURIComponent(candidateApptId)}`, {
+            } else if (!appointmentIdParam) {
+              // 3. Patient file without visits yet, or a patient code: exact match only
+              const searchRes = await fetch(`/api/clinic/${encodeURIComponent(slug)}/patients/search?q=${encodeURIComponent(candidateId)}`, {
                 cache: 'no-store',
                 credentials: 'same-origin',
               })
               const searchData = await searchRes.json().catch(() => ({}))
-              const match = Array.isArray(searchData?.patients) ? searchData.patients[0] : null
+              const list: any[] = Array.isArray(searchData?.patients) ? searchData.patients : []
+              const match = list.find((p) => String(p?.id || '') === candidateId || String(p?.patientCode || '') === candidateId.replace(/^#/, ''))
               if (match?.phone && !match.phoneHidden) {
                 resolvedPhone = match.phone
                 if (match.name && !match.nameHidden) resolvedName = match.name
               }
             }
           } catch (e) {
-            console.error('Error fetching specific appointment:', e)
+            console.error('Error resolving patient file:', e)
           }
         }
 
@@ -309,6 +324,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
 
         if (!resolvedPhone) {
           setAppointments([])
+          setNotFound(true)
           setLoading(false)
           return
         }
@@ -449,6 +465,20 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
     )
   }
 
+  if (notFound || !patientData) {
+    return (
+      <div className="max-w-xl mx-auto my-12 p-8 rounded-3xl border border-border bg-card text-center space-y-4" dir={dir}>
+        <h2 className="text-lg font-black text-foreground">{isRtl ? 'مش لاقيين ملف المريض ده' : 'We could not find this patient file'}</h2>
+        <p className="text-xs font-semibold text-muted-foreground">
+          {isRtl ? 'ممكن يكون الرابط قديم أو المريض اتمسح. دوّر عليه من سجل المرضى بالاسم أو الموبايل أو الكود.' : 'The link may be old or the patient was removed. Search the patient records by name, mobile or code.'}
+        </p>
+        <Link href={`/clinic/${slug}/admin/patients`}>
+          <Button variant="outline" className="rounded-xl font-bold">{isRtl ? 'سجل المرضى' : 'Patient records'}</Button>
+        </Link>
+      </div>
+    )
+  }
+
   const rxVisits = appointments.filter((a) => Array.isArray(a.drugs) && a.drugs.length > 0)
   const totalPaid = appointments.reduce((sum, a) => sum + Number(resolveAppointmentFinancials(a).paidAmt || 0), 0)
   const imagingCount = appointments.reduce((sum, a) => sum + (Array.isArray(a.radiologyOrders) ? a.radiologyOrders.length : 0), 0)
@@ -509,7 +539,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                   {patientData.phone && (
                     <a href={`tel:${patientData.phone}`} className="inline-flex items-center gap-1 hover:text-white">
                       <Phone className="h-3.5 w-3.5 text-[#77E7FF]" />
-                      <span dir="ltr" className="font-mono">{patientData.phone}</span>
+                      <span dir="ltr" className="font-mono">{formatPhoneForDisplay(patientData.phone)}</span>
                     </a>
                   )}
                   {(patientData.age || patientData.dob) && (
@@ -1241,7 +1271,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
           <div className="space-y-4 pt-2">
             <div className="p-3 rounded-2xl bg-secondary/40 border border-border/80 text-xs">
               <p className="font-bold text-foreground">{patientData.name}</p>
-              <p className="text-muted-foreground font-mono mt-0.5" dir="ltr">{phone}</p>
+              <p className="text-muted-foreground font-mono mt-0.5" dir="ltr">{formatPhoneForDisplay(phone)}</p>
             </div>
 
             <ResidentialAreaSelector
