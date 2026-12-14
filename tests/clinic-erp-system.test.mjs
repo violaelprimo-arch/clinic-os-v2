@@ -60,7 +60,7 @@ test('1. Feature permissions: Lab & Inventory default disabled until Owner enabl
   assert.equal(isClinicFeatureEnabled(enabledClinic, 'purchases'), true)
 })
 
-test('2. Permanent numeric patientCode: monotonic, reused for repeat bookings, never reused after archive', async () => {
+test('2. Permanent 4-digit patientCode: monotonic, reused for repeat bookings, never reused after archive', async () => {
   const store = createInMemoryErpStore()
   setErpStoreForTesting(store)
   try {
@@ -69,7 +69,7 @@ test('2. Permanent numeric patientCode: monotonic, reused for repeat bookings, n
       name: 'أحمد محمد علي',
       phone: '01012345678',
     })
-    assert.equal(p1.patientCode, '10001')
+    assert.equal(p1.patientCode, '1001')
 
     // Repeat booking by same phone+name reuses code
     const p1Again = await allocateOrGetClinicPatientServer({
@@ -77,17 +77,17 @@ test('2. Permanent numeric patientCode: monotonic, reused for repeat bookings, n
       name: 'احمد محمد علي',
       phone: '01012345678',
     })
-    assert.equal(p1Again.patientCode, '10001')
+    assert.equal(p1Again.patientCode, '1001')
 
-    // Second patient gets 10002
+    // Second patient gets 1002
     const p2 = await allocateOrGetClinicPatientServer({
       clinicId: 'clinic-a',
       name: 'سارة حسن',
       phone: '01099887766',
     })
-    assert.equal(p2.patientCode, '10002')
+    assert.equal(p2.patientCode, '1002')
 
-    // Archive p2 and create p3 -> p3 must get 10003, never 10002
+    // Archive p2 and create p3 -> p3 must get 1003, never 1002
     const p2Doc = store.docs.get(`clinic_patients/${p2.id}`)
     store.docs.set(`clinic_patients/${p2.id}`, { ...p2Doc, archived: true })
     const p3 = await allocateOrGetClinicPatientServer({
@@ -95,15 +95,15 @@ test('2. Permanent numeric patientCode: monotonic, reused for repeat bookings, n
       name: 'محمود خالد',
       phone: '01122334455',
     })
-    assert.equal(p3.patientCode, '10003')
+    assert.equal(p3.patientCode, '1003')
 
-    // Different clinic has its own independent counter starting at 10001
+    // Different clinic has its own independent 4-digit counter starting at 1001
     const otherClinicPatient = await allocateOrGetClinicPatientServer({
       clinicId: 'clinic-b',
       name: 'يوسف طارق',
       phone: '01012345678',
     })
-    assert.equal(otherClinicPatient.patientCode, '10001')
+    assert.equal(otherClinicPatient.patientCode, '1001')
   } finally {
     setErpStoreForTesting(null)
   }
