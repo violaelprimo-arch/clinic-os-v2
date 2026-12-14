@@ -22,7 +22,7 @@ import { printHtmlViaIframe, generatePatientsReportHtml } from '@/lib/printServi
 import { useLanguage } from '@/context/LanguageContext'
 import { useClinicReadOnly } from '@/context/ClinicAccessContext'
 import { PhoneInputWithCountry } from '@/components/ui/PhoneInputWithCountry'
-import { cleanPhoneForWhatsApp, validatePhoneNumber, DEFAULT_COUNTRY, CountryInfo, getPhoneSearchVariants } from '@/lib/countryPhoneHelper'
+import { cleanPhoneForWhatsApp, validatePhoneNumber, DEFAULT_COUNTRY, CountryInfo, getPhoneSearchVariants, formatPhoneForDisplay } from '@/lib/countryPhoneHelper'
 import { openManualWhatsAppChat } from '@/lib/whatsappShare'
 import { useClinicWhatsAppPolicy } from '@/lib/useClinicWhatsAppPolicy'
 import {
@@ -174,7 +174,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
 
         const apptQ = query(collection(db, 'appointments'), where('clinic_id', '==', cData.id), limit(500))
         unsubAppts = onSnapshot(apptQ, (apptSnap) => {
-          const list = apptSnap.docs.map(doc => doc.data())
+          const list = apptSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as any))
           setRawAppointments(list)
           setLoading(false)
         })
@@ -971,9 +971,9 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                     privacy
                   )
                   const displayName = redacted.name || (patient.patientCode ? `${isRtl ? 'مريض' : 'Patient'} #${patient.patientCode}` : (isRtl ? 'مريض' : 'Patient'))
-                  const displayPhone = redacted.phone || (isRtl ? 'مخفي' : 'Hidden')
+                  const displayPhone = redacted.phone ? formatPhoneForDisplay(redacted.phone) : (isRtl ? 'مخفي' : 'Hidden')
                   const canOpenMedicalFile = staffRole !== 'assistant' || privacy.allowOpenMedicalFile
-                  const patientProfileIdentifier = patient.patientRecordId || patient.patientCode || patient.latestApptId || patient.phone
+                  const patientProfileIdentifier = patient.patientRecordId || patient.latestApptId || patient.patientCode || patient.phone
                   return (
                     <tr key={patient.id} className="hover:bg-secondary/40 transition-colors group">
                       {/* Name & Avatar */}
@@ -996,7 +996,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                                   </span>
                                 )}
                               </div>
-                              <span className="text-[10px] text-muted-foreground font-mono sm:hidden">
+                              <span dir="ltr" className="text-[10px] text-muted-foreground font-mono sm:hidden">
                                 {displayPhone}
                               </span>
                               <div className="mt-1 flex items-center gap-1.5 flex-wrap">
@@ -1039,7 +1039,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
 
                       {/* Phone */}
                       <td className="py-3.5 px-4 font-mono text-xs text-muted-foreground">
-                        {staffRole === 'assistant' && !privacy.showPatientPhone ? (isRtl ? 'مخفي' : 'Hidden') : patient.phone}
+                        <span dir="ltr" className="whitespace-nowrap">{staffRole === 'assistant' && !privacy.showPatientPhone ? (isRtl ? 'مخفي' : 'Hidden') : formatPhoneForDisplay(patient.phone)}</span>
                       </td>
 
                       {/* Visits Count */}
@@ -1229,7 +1229,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
             <ModalHeader
               icon={<FileText />}
               title={staffRole === 'assistant' && !privacy.showPatientName ? (isRtl ? 'مريض (مخفي)' : 'Patient (hidden)') : quickPreviewPatient.patient.name}
-              description={<span dir="ltr" className="font-mono">{staffRole === 'assistant' && !privacy.showPatientPhone ? (isRtl ? 'مخفي' : 'Hidden') : quickPreviewPatient.patient.phone}</span>}
+              description={<span dir="ltr" className="font-mono">{staffRole === 'assistant' && !privacy.showPatientPhone ? (isRtl ? 'مخفي' : 'Hidden') : formatPhoneForDisplay(quickPreviewPatient.patient.phone)}</span>}
             />
             <ModalBody reveal className="grid grid-cols-2 content-start gap-2.5 text-xs">
               <div className="rounded-xl bg-[#F1F7FC] p-3 dark:bg-muted/40">

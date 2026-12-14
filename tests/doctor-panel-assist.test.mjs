@@ -9,6 +9,7 @@ import {
   tallyFrequentDrugs,
 } from '../src/lib/doctor-case-history.ts'
 import { tidyClinicalDictation } from '../src/lib/clinicalDictation.ts'
+import { formatPhoneForDisplay } from '../src/lib/countryPhoneHelper.ts'
 
 test('interactions: warfarin + NSAID brand is a major bleeding warning (Latin and Arabic names)', () => {
   const latin = findDrugInteractions(['Marevan 5mg', 'Cataflam 50mg'], true)
@@ -112,4 +113,14 @@ test('dictation tidy: fillers out, punctuation, abbreviations; drops stay drops'
     tidyClinicalDictation('um patient has uti comma for a period of 5 days new line repeat cbc', 'en-US'),
     'Patient has UTI, for a period of 5 days\nRepeat CBC',
   )
+})
+
+test('formatPhoneForDisplay shows Egyptian mobiles in local form and keeps masks', () => {
+  assert.equal(formatPhoneForDisplay('+201121320507'), '0112 132 0507')
+  assert.equal(formatPhoneForDisplay('201557540188'), '0155 754 0188')
+  assert.equal(formatPhoneForDisplay('00201011112222'), '0101 111 2222')
+  assert.equal(formatPhoneForDisplay('01011112222'), '0101 111 2222')
+  assert.equal(formatPhoneForDisplay('+966501234567'), '+966501234567')
+  assert.equal(formatPhoneForDisplay('010****2222'), '010****2222')
+  assert.equal(formatPhoneForDisplay(''), '')
 })
