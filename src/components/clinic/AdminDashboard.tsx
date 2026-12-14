@@ -1,5 +1,6 @@
 'use client'
 
+import { formatPhoneForDisplay } from '@/lib/countryPhoneHelper'
 import { useState, useEffect, useMemo, useRef } from 'react'
 import { ReceptionLivePanel, patientRecordHref, prescriptionHref } from '@/components/clinic/ReceptionLivePanel'
 import { ActionMenu } from '@/components/common/ActionMenu'
@@ -1538,7 +1539,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                           {/* Card Info Row: Phone + Time + Payment Badge */}
                           <div className="flex items-center justify-between text-xs text-muted-foreground pt-1 border-t border-border flex-wrap gap-1">
                             <div className="flex items-center gap-2">
-                              <span className="font-mono text-foreground/80">{b.phone}</span>
+                              <span className="font-mono text-foreground/80" dir="ltr">{formatPhoneForDisplay(b.phone)}</span>
                               {b.createdAt && (
                                 <span className="text-[10px] text-muted-foreground">
                                   {new Date(b.createdAt).toLocaleTimeString(language === 'ar' ? 'ar-EG' : 'en-US', { hour: '2-digit', minute: '2-digit' })}
@@ -1821,7 +1822,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                   </span>
                                 )}
                               </div>
-                              <p className="truncate font-mono text-xs text-muted-foreground" dir="ltr">{b.phone}</p>
+                              <p className="truncate font-mono text-xs text-muted-foreground" dir="ltr">{formatPhoneForDisplay(b.phone)}</p>
                               {b.chiefComplaint && (
                                 <button
                                   type="button"

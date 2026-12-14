@@ -24,8 +24,7 @@ import {
   DEFAULT_COUNTRY,
   parsePhoneAndCountry,
   validatePhoneNumber,
-  normalizePhoneDigits
-} from '@/lib/countryPhoneHelper'
+  normalizePhoneDigits, formatPhoneForDisplay } from '@/lib/countryPhoneHelper'
 import { ResidentialAreaSelector, ResidentialAreaValue } from '@/components/common/ResidentialAreaSelector'
 import { openManualWhatsAppChat, formatInClinicBookingWhatsAppMessage } from '@/lib/whatsappShare'
 import { Branch } from '@/types/clinic'
@@ -429,7 +428,7 @@ export function InClinicBookingView({
                 <h3 className="text-xl font-black text-foreground">
                   {bookingConfirmedResult.patientName}
                 </h3>
-                <p className="text-xs font-mono text-muted-foreground">{bookingConfirmedResult.phone}</p>
+                <p className="text-xs font-mono text-muted-foreground" dir="ltr">{formatPhoneForDisplay(bookingConfirmedResult.phone)}</p>
               </div>
             </div>
 

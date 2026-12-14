@@ -1190,7 +1190,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
             <div className="space-y-4 pt-2">
               <div className="p-3 rounded-2xl bg-secondary/40 border border-border/80 text-xs">
                 <p className="font-bold text-foreground">{editingPatientResidence.name}</p>
-                <p className="text-muted-foreground font-mono mt-0.5" dir="ltr">{editingPatientResidence.phone}</p>
+                <p className="text-muted-foreground font-mono mt-0.5" dir="ltr">{formatPhoneForDisplay(editingPatientResidence.phone)}</p>
               </div>
 
               <ResidentialAreaSelector
