@@ -4,7 +4,7 @@ import { prescriptionClinicDetails } from '@/lib/prescription-clinic'
 import { watchClinicProfile } from '@/lib/clinic-profile-client'
 import { useClinicProfile } from '@/context/ClinicProfileContext'
 
-import { use, useState, useEffect, useMemo, useRef } from 'react'
+import { use, useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -15,7 +15,7 @@ import {
   Phone, User as UserIcon, Star, Check, MessageCircle,
   FileText, ShieldCheck, ChevronDown, Sparkles, Download, Palette, Image as ImageIcon, Lock,
   Eye, ZoomIn, ZoomOut, ExternalLink, AlertTriangle, Zap, RotateCcw, BookmarkCheck,
-  HeartPulse, Activity, X, Layers, Pencil, Save, Calendar, Scan, CheckCircle2, CloudOff, WifiOff, ArrowLeftRight, Settings2, Maximize2, Minimize2
+  HeartPulse, Activity, X, Layers, Pencil, Save, Calendar, Scan, CheckCircle2, CloudOff, WifiOff, ArrowLeftRight, Settings2, Maximize2, Minimize2, ShieldAlert
 } from 'lucide-react'
 import {
   buildLabOrderIdempotencyKey,
@@ -38,6 +38,7 @@ import { db } from '@/lib/firebase'
 import { collection, addDoc, query, where, getDocs, getDoc, doc, updateDoc, onSnapshot, limit } from 'firebase/firestore'
 import { tallyFrequentDrugs, type FrequentDrug } from '@/lib/doctor-case-history'
 import { findDrugInteractions } from '@/lib/drug-interactions'
+import { checkDrugSafety } from '@/lib/drug-safety'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useEgyptianDrugs, type EgyptianDrug } from '@/hooks/useEgyptianDrugs'
@@ -314,51 +315,9 @@ export function PrescriptionEditor({
   // Real-time Drug Allergy Conflict Detection
   const getDrugAllergyConflict = (drugName: string, allergyString: string): string | null => {
     if (!drugName || !allergyString) return null
-    const drugLower = drugName.toLowerCase()
-    const allergyLower = allergyString.toLowerCase()
-
-    // 1. Penicillin check
-    const hasPenicillinAllergy =
-      allergyLower.includes('بنسلين') ||
-      allergyLower.includes('penicillin') ||
-      allergyLower.includes('اموكسي') ||
-      allergyLower.includes('amox')
-    if (hasPenicillinAllergy) {
-      const penicillinKeywords = [
-        'penicil', 'amox', 'augmentin', 'hibiotic', 'curam', 'amoclan', 'clamoxyl', 'ampicil',
-        'بنسلين', 'أوجمنتين', 'اوجمنتين', 'هاي بيوتك', 'هايبيوتك', 'كيورام', 'اموكسيسيلين', 'يوناسين', 'unasyn'
-      ]
-      if (penicillinKeywords.some(kw => drugLower.includes(kw))) {
-        return (isRtl ? '⚠️ تعارض حرج: هذا الدواء يحتوي على مشتقات البنسلين والمريض مسجل لديه حساسية بنسلين!' : '⚠️ Critical conflict: this drug contains penicillin derivatives and the patient has a recorded penicillin allergy!')
-      }
-    }
-
-    // 2. Sulfa check
-    const hasSulfaAllergy = allergyLower.includes('سلفا') || allergyLower.includes('sulfa')
-    if (hasSulfaAllergy) {
-      const sulfaKeywords = ['sulfa', 'bactrim', 'septrin', 'سلفا', 'باكتريم', 'سبترين']
-      if (sulfaKeywords.some(kw => drugLower.includes(kw))) {
-        return (isRtl ? '⚠️ تعارض حرج: هذا الدواء يحتوي على مشتقات السلفا والمريض مسجل لديه حساسية سلفا!' : '⚠️ Critical conflict: this drug contains sulfa derivatives and the patient has a recorded sulfa allergy!')
-      }
-    }
-
-    // 3. Aspirin & NSAIDs check
-    const hasNsaidAllergy =
-      allergyLower.includes('اسبرين') ||
-      allergyLower.includes('aspirin') ||
-      allergyLower.includes('مسكن') ||
-      allergyLower.includes('nsaid')
-    if (hasNsaidAllergy) {
-      const nsaidKeywords = [
-        'aspirin', 'aspocid', 'ketolac', 'cataflam', 'voltaren', 'brufen', 'ibuprofen', 'ketoprofen', 'felden',
-        'اسبرين', 'أسبوسيد', 'كيتولاك', 'كتافلام', 'فولتارين', 'بروفين', 'ايبوبروفين'
-      ]
-      if (nsaidKeywords.some(kw => drugLower.includes(kw))) {
-        return (isRtl ? '⚠️ تعارض حرج: هذا الدواء من مضادات الالتهاب غير الستيرويدية (NSAIDs) والمريض مسجل لديه حساسية تجاهه!' : '⚠️ Critical conflict: this drug is an NSAID and the patient has a recorded allergy to it!')
-      }
-    }
-
-    return null
+    const alert = checkDrugSafety({ name: drugName }, { allergies: allergyString, currentDrugs: [], isRtl }).allergy
+    if (!alert) return null
+    return `⚠️ ${alert.message}`
   }
 
   const { drugs: apiDrugs, loading: apiDrugsLoading, searchDrugs, syncDrugLive } = useEgyptianDrugs()
@@ -418,9 +377,24 @@ export function PrescriptionEditor({
   // Book the follow-up visit automatically when the prescription is saved.
   const [autoBookFollowUp, setAutoBookFollowUp] = useState(true)
   const bookedFollowUpsRef = useRef<Set<string>>(new Set())
+  // Active ingredient of drugs picked from the directory, so checks also work for brands we don't list.
+  const [drugIngredients, setDrugIngredients] = useState<Record<string, string>>({})
+  const drugCheckText = useCallback(
+    (name: string) => {
+      const n = String(name || '').trim()
+      const ing = drugIngredients[n.toLowerCase()]
+      return ing ? `${n} | ${ing}` : n
+    },
+    [drugIngredients],
+  )
   const drugInteractions = useMemo(
-    () => findDrugInteractions(drugs.map((d) => String(d?.name || '')), isRtl),
-    [drugs, isRtl],
+    () =>
+      findDrugInteractions(drugs.map((d) => drugCheckText(String(d?.name || ''))), isRtl).map((i) => ({
+        ...i,
+        drugA: i.drugA.split(' | ')[0],
+        drugB: i.drugB.split(' | ')[0],
+      })),
+    [drugs, isRtl, drugCheckText],
   )
   const [clinicId, setClinicId] = useState<string | null>(() => sharedClinicProfile?.clinic?.id || null)
   const [clinic, setClinic] = useState<any>(() => sharedClinicProfile?.clinic || null)
@@ -1848,6 +1822,43 @@ export function PrescriptionEditor({
     return searchDrugs(drugSearch, 10)
   }, [drugSearch, searchDrugs])
 
+  // Allergy + interaction check on every search result, before the doctor picks one.
+  const searchSafety = useMemo(() => {
+    const currentDrugs = drugs.map((d) => drugCheckText(String(d?.name || ''))).filter((x) => x.trim())
+    const byIndex = filteredSearchDrugs.map((d) => {
+      const candidate = {
+        name: d.commercial_name_en || d.name || '',
+        nameAr: d.commercial_name_ar || d.nameAr || '',
+        ingredient: d.activeIngredient || d.scientific_name || '',
+      }
+      const text = [candidate.name, candidate.nameAr, candidate.ingredient].filter(Boolean).join(' | ')
+      const r = checkDrugSafety(candidate, { allergies: patientAllergies, currentDrugs, isRtl })
+      return {
+        text,
+        allergy: r.allergy,
+        interactions: r.interactions.map((i) => ({ ...i, drugA: i.drugA.split(' | ')[0], drugB: i.drugB.split(' | ')[0] })),
+      }
+    })
+    const seen = new Set<string>()
+    const alternatives: Array<{ label: string; search: string }> = []
+    let flagged = 0
+    for (const r of byIndex) {
+      if (r.allergy?.severity !== 'major') continue
+      flagged += 1
+      for (const a of r.allergy.alternatives) {
+        if (seen.has(a.search)) continue
+        seen.add(a.search)
+        alternatives.push(a)
+      }
+    }
+    // Interactions compare against the candidate's own name, not the joined text.
+    return {
+      byIndex: byIndex.map((r) => ({ ...r, text: r.text.split(' | ')[0] })),
+      alternatives,
+      flagged,
+    }
+  }, [filteredSearchDrugs, drugs, drugCheckText, patientAllergies, isRtl])
+
   const handleSelectEgyptianDrug = (d: EgyptianDrug) => {
     const tradeEn = (d.commercial_name_en || d.name || '').trim()
     const tradeAr = (d.commercial_name_ar || d.nameAr || '').trim()
@@ -1878,6 +1889,8 @@ export function PrescriptionEditor({
       defaultDuration = language === 'en' ? 'for 3 days' : 'لمدة 3 أيام'
     }
 
+    const ingredient = String(d.activeIngredient || d.scientific_name || '').trim()
+    if (ingredient) setDrugIngredients((prev) => ({ ...prev, [displayName.trim().toLowerCase()]: ingredient }))
     addDrug(displayName, defaultDosage, defaultDuration, '')
     setDrugSearch('')
   }
@@ -2429,7 +2442,7 @@ export function PrescriptionEditor({
           )}
 
           {/* Medicines Prescription Section */}
-          <div className="yc-sec motion-enter p-5 space-y-4">
+          <div className={`yc-sec motion-enter p-5 space-y-4 ${drugSearch.trim() ? "relative z-30" : ""}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h3 className="flex items-center gap-2.5 text-[15px] font-black text-foreground">
                 <span className="yc-sec-step">2</span>
@@ -2510,17 +2523,24 @@ export function PrescriptionEditor({
                 <div className="flex flex-wrap gap-1.5">
                   {frequentDrugs.map((fd) => {
                     const already = drugs.some((d) => String(d?.name || '').trim().toLowerCase() === fd.name.toLowerCase())
+                    const chipAllergy = patientAllergies.trim()
+                      ? checkDrugSafety({ name: fd.name }, { allergies: patientAllergies, currentDrugs: [], isRtl }).allergy
+                      : null
                     return (
                       <button
                         key={fd.name}
                         type="button"
                         disabled={already}
                         onClick={() => addDrug(fd.name, fd.dosage, fd.duration)}
-                        className="motion-press inline-flex items-center gap-1 rounded-lg border border-[#087CF4]/20 bg-[#087CF4]/5 px-2.5 py-1 text-[11px] font-bold text-foreground hover:border-[#087CF4]/45 hover:bg-[#087CF4]/10 disabled:opacity-40"
-                        title={[fd.dosage, fd.duration].filter(Boolean).join(' · ') || fd.name}
+                        className={`motion-press inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold text-foreground disabled:opacity-40 ${
+                          chipAllergy?.severity === 'major'
+                            ? 'border-rose-400 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/30 dark:text-rose-300'
+                            : 'border-[#087CF4]/20 bg-[#087CF4]/5 hover:border-[#087CF4]/45 hover:bg-[#087CF4]/10'
+                        }`}
+                        title={chipAllergy?.message || [fd.dosage, fd.duration].filter(Boolean).join(' · ') || fd.name}
                         dir="auto"
                       >
-                        {already ? <Check className="h-3 w-3 text-emerald-600" /> : <Plus className="h-3 w-3 text-[#087CF4]" />}
+                        {already ? <Check className="h-3 w-3 text-emerald-600" /> : chipAllergy ? <AlertTriangle className="h-3 w-3 text-rose-600" /> : <Plus className="h-3 w-3 text-[#087CF4]" />}
                         <span className="max-w-[160px] truncate">{fd.name}</span>
                       </button>
                     )
@@ -2610,17 +2630,49 @@ export function PrescriptionEditor({
                               {filteredSearchDrugs.length} {language === 'en' ? 'results' : 'نتائج'}
                             </span>
                           </div>
+                          {searchSafety.alternatives.length > 0 && (
+                            <div className="flex flex-wrap items-center gap-1.5 bg-rose-50 px-2.5 py-2 text-[11px] dark:bg-rose-950/30" role="status">
+                              <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-rose-600" />
+                              <span className="font-black text-rose-700 dark:text-rose-300">
+                                {isRtl ? `${searchSafety.flagged} من النتايج فيها حساسية للمريض. بدائل ممكن تفكر فيها:` : `${searchSafety.flagged} results conflict with the patient's allergy. Options to consider:`}
+                              </span>
+                              {searchSafety.alternatives.map((a) => (
+                                <button
+                                  key={a.search}
+                                  type="button"
+                                  onClick={() => setDrugSearch(a.search)}
+                                  className="motion-press rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-bold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+                                  dir="auto"
+                                >
+                                  {a.label}
+                                </button>
+                              ))}
+                            </div>
+                          )}
                           <div className="max-h-64 overflow-y-auto divide-y divide-border">
                             {filteredSearchDrugs.map((d, idx) => {
                               const tradeAr = d.commercial_name_ar || d.nameAr || ''
                               const tradeEn = d.commercial_name_en || d.name || ''
                               const priceVal = d.price_egp || d.price || 0
+                              const safety = searchSafety.byIndex[idx]
+                              const allergyAlert = safety?.allergy
+                              const firstInteraction = safety?.interactions?.[0]
+                              const otherDrug = firstInteraction
+                                ? String(firstInteraction.drugA === safety.text ? firstInteraction.drugB : firstInteraction.drugA)
+                                : ''
                               return (
                                 <button
                                   key={d.id || idx}
                                   type="button"
                                   onClick={() => handleSelectEgyptianDrug(d)}
-                                  className="w-full text-start p-2.5 hover:bg-primary/5 transition-colors cursor-pointer flex items-center justify-between gap-3 group"
+                                  className={`w-full text-start p-2.5 transition-colors cursor-pointer flex items-center justify-between gap-3 group ${
+                                    allergyAlert?.severity === 'major'
+                                      ? 'bg-rose-50/70 hover:bg-rose-100/70 border-s-4 border-rose-500 dark:bg-rose-950/20'
+                                      : allergyAlert || firstInteraction
+                                        ? 'bg-amber-50/60 hover:bg-amber-100/60 border-s-4 border-amber-500 dark:bg-amber-950/20'
+                                        : 'hover:bg-primary/5'
+                                  }`}
+                                  title={allergyAlert?.message || firstInteraction?.message || undefined}
                                 >
                                   <div className="flex-1 min-w-0">
                                     <div className="flex items-center gap-1.5 flex-wrap">
@@ -2650,6 +2702,22 @@ export function PrescriptionEditor({
                                         </span>
                                       )}
                                     </div>
+                                    {(allergyAlert || firstInteraction) && (
+                                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-black">
+                                        {allergyAlert && (
+                                          <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 ${allergyAlert.severity === 'major' ? 'bg-rose-600 text-white' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}`}>
+                                            <AlertTriangle className="h-3 w-3" />
+                                            {allergyAlert.message}
+                                          </span>
+                                        )}
+                                        {firstInteraction && (
+                                          <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 ${firstInteraction.severity === 'major' ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}`} dir="auto">
+                                            <AlertTriangle className="h-3 w-3" />
+                                            {isRtl ? `تداخل مع ${otherDrug}: ` : `Interacts with ${otherDrug}: `}{firstInteraction.message}
+                                          </span>
+                                        )}
+                                      </div>
+                                    )}
                                   </div>
 
                                   <div className="shrink-0 flex flex-col items-end gap-1">
@@ -2793,7 +2861,7 @@ export function PrescriptionEditor({
             {/* Drugs List Rows */}
             <div className="space-y-3 pt-2">
               {drugs.map((drug, index) => {
-                const conflictWarning = getDrugAllergyConflict(drug.name, patientAllergies)
+                const conflictWarning = getDrugAllergyConflict(drugCheckText(drug.name), patientAllergies)
                 return (
                   <div
                     key={drug.id}
