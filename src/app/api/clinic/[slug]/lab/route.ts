@@ -115,6 +115,25 @@ export async function GET(
       .filter((r: any) => !enforcedBranchId || allowedOrderIds.has(String(r.orderId || '')))
       .map((r: any) => redactPatientForStaff(r, staff.user.role, privacy, labPerms))
 
+    // Doctor workspace: only one patient's orders/results (small payload for the case summary).
+    const patientIdParam = String(searchParams.get('patientId') || '').trim()
+    const patientPhoneDigits = String(searchParams.get('patientPhone') || '').replace(/\D/g, '').slice(-9)
+    if (patientIdParam || patientPhoneDigits.length >= 9) {
+      const patientOrders = safeOrders.filter((o: any) => {
+        if (patientIdParam && String(o.patientId || '') === patientIdParam) return true
+        const digits = String(o.patientPhone || '').replace(/\D/g, '').slice(-9)
+        return patientPhoneDigits.length >= 9 && digits === patientPhoneDigits
+      })
+      const ids = new Set(patientOrders.map((o: any) => String(o.id)))
+      const patientResults = safeResults
+        .filter((r: any) => ids.has(String(r.orderId || '')))
+        .sort((a: any, b: any) => String(b.approvedAt || b.issuedAt || '').localeCompare(String(a.approvedAt || a.issuedAt || '')))
+      return NextResponse.json(
+        { success: true, labEnabled, orders: patientOrders.slice(0, 10), results: patientResults.slice(0, 5) },
+        { headers: noStore },
+      )
+    }
+
     const today = getCairoTimestampParts().dateYmd
     const todayOrders = safeOrders.filter((o) => o.orderDate === today)
 
