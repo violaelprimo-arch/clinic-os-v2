@@ -17,7 +17,10 @@ const noStore = {
   'Cache-Control': 'private, no-store, no-cache, must-revalidate',
 }
 
-type ManageAction = 'edit_turn' | 'reject_payment' | 'discount' | 'reschedule' | 'save_clinical_vitals'
+type ManageAction = 'edit_turn' | 'reject_payment' | 'discount' | 'reschedule' | 'save_clinical_vitals' | 'set_complaint'
+
+/** Longest chief complaint kept on an appointment (booking form, reception, doctor). */
+const MAX_COMPLAINT_LENGTH = 500
 
 export async function POST(
   req: NextRequest,
@@ -39,7 +42,7 @@ export async function POST(
     const action = String(body?.action || '') as ManageAction
     if (
       !/^[A-Za-z0-9_-]{1,128}$/.test(appointmentId) ||
-      !['edit_turn', 'reject_payment', 'discount', 'reschedule', 'save_clinical_vitals'].includes(action)
+      !['edit_turn', 'reject_payment', 'discount', 'reschedule', 'save_clinical_vitals', 'set_complaint'].includes(action)
     ) {
       return NextResponse.json({ error: 'INVALID_APPOINTMENT_ACTION' }, { status: 400, headers: noStore })
     }
@@ -74,6 +77,17 @@ export async function POST(
         queue_number: Math.floor(nextQueue),
         serviceName: nextServiceName,
         isUrgent: Boolean(body?.isUrgent),
+        updatedAt: now,
+      }
+    } else if (action === 'set_complaint') {
+      // Reception and doctor can both record or correct the patient's complaint.
+      if (typeof body?.chiefComplaint !== 'string') {
+        return NextResponse.json({ error: 'INVALID_COMPLAINT' }, { status: 400, headers: noStore })
+      }
+      patch = {
+        chiefComplaint: body.chiefComplaint.trim().slice(0, MAX_COMPLAINT_LENGTH),
+        chiefComplaintUpdatedAt: now,
+        chiefComplaintUpdatedBy: staff.user.role === 'doctor' ? 'doctor' : 'reception',
         updatedAt: now,
       }
     } else if (action === 'reject_payment') {
@@ -144,7 +158,7 @@ export async function POST(
         nextPatch.chronicDiseases = body.chronicDiseases.trim()
       }
       if (typeof body?.chiefComplaint === 'string') {
-        nextPatch.chiefComplaint = body.chiefComplaint.trim()
+        nextPatch.chiefComplaint = body.chiefComplaint.trim().slice(0, MAX_COMPLAINT_LENGTH)
       }
       if (typeof body?.medicalHistory === 'string') {
         nextPatch.medicalHistory = body.medicalHistory.trim()

@@ -380,6 +380,8 @@ export function BookingModal({
   const [age, setAge] = useState<string>('')
   const [gender, setGender] = useState<'ذكر' | 'أنثى'>('أنثى')
   const [residence, setResidence] = useState<ResidentialAreaValue | null>(null)
+  // Optional complaint the patient types while booking (doctor sees it in the case summary).
+  const [complaint, setComplaint] = useState<string>('')
   const [phoneError, setPhoneError] = useState<boolean>(false)
   const [phoneErrorMsg, setPhoneErrorMsg] = useState<string>('')
 
@@ -685,7 +687,8 @@ export function BookingModal({
             paymentMethod,
             paymentStatus,
             paymentDetails: newAppt.paymentDetails,
-            residence: newAppt.patientResidenceSnapshot
+            residence: newAppt.patientResidenceSnapshot,
+            chiefComplaint: complaint.trim() || undefined
           })
         })
 
@@ -1550,6 +1553,23 @@ export function BookingModal({
                   </div>
                 </div>
 
+                <div>
+                  <label htmlFor="booking-complaint" className="flex items-center justify-between text-xs font-extrabold text-slate-700 dark:text-slate-200 mb-1">
+                    <span>{isRtl ? 'الشكوى أو سبب الزيارة' : 'Complaint or reason for visit'}</span>
+                    <span className="text-[10px] font-bold text-slate-400">{isRtl ? 'اختياري' : 'Optional'}</span>
+                  </label>
+                  <textarea
+                    id="booking-complaint"
+                    rows={2}
+                    maxLength={500}
+                    value={complaint}
+                    onChange={(e) => setComplaint(e.target.value)}
+                    placeholder={isRtl ? 'مثال: صداع ودوخة من يومين' : 'e.g. Headache and dizziness for two days'}
+                    className="w-full resize-none px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-800 outline-none text-sm font-semibold leading-relaxed text-slate-900 dark:text-white"
+                  />
+                  <p className="mt-1 text-[11px] font-semibold text-slate-400">{isRtl ? 'بتوصل للدكتور بس، عشان يكون عارف حالتك قبل ما تدخل.' : 'Only the doctor and reception see it, so the doctor knows your case before you go in.'}</p>
+                </div>
+
                 {/* Optional Residential Area */}
                 <div className="pt-3 border-t border-slate-200/80 dark:border-slate-800">
                   <ResidentialAreaSelector
@@ -1789,6 +1809,12 @@ export function BookingModal({
                     <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-700">
                       <span className="text-slate-400">{isRtl ? 'السن:' : 'Age:'}</span>
                       <strong>{age} {isRtl ? 'سنة' : 'years'}</strong>
+                    </div>
+                  )}
+                  {complaint.trim() && (
+                    <div className="flex justify-between gap-3 py-1 border-b border-slate-100 dark:border-slate-700">
+                      <span className="shrink-0 text-slate-400">{isRtl ? 'الشكوى:' : 'Complaint:'}</span>
+                      <strong className="min-w-0 text-end break-words">{complaint.trim()}</strong>
                     </div>
                   )}
                   <div className="flex justify-between py-1 border-b border-slate-100 dark:border-slate-700">

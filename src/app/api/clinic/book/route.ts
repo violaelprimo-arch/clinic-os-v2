@@ -322,6 +322,10 @@ export async function POST(req: NextRequest) {
       paymentStatus: paymentStatus === 'paid' ? 'paid' : 'unpaid',
       paymentDetails: paymentDetails || null,
       patientResidenceSnapshot: residence || null,
+      // Optional complaint typed by the patient while booking (shown to reception + doctor only).
+      ...(typeof body.chiefComplaint === 'string' && body.chiefComplaint.trim()
+        ? { chiefComplaint: body.chiefComplaint.trim().slice(0, 500), chiefComplaintUpdatedBy: 'patient' }
+        : {}),
       createdAt: new Date().toISOString()
     }
 
