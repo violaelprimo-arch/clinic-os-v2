@@ -35,7 +35,9 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
 import { toast } from 'sonner'
 import { db } from '@/lib/firebase'
-import { collection, addDoc, query, where, getDocs, getDoc, doc, updateDoc, onSnapshot } from 'firebase/firestore'
+import { collection, addDoc, query, where, getDocs, getDoc, doc, updateDoc, onSnapshot, limit } from 'firebase/firestore'
+import { tallyFrequentDrugs, type FrequentDrug } from '@/lib/doctor-case-history'
+import { findDrugInteractions } from '@/lib/drug-interactions'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { useEgyptianDrugs, type EgyptianDrug } from '@/hooks/useEgyptianDrugs'
@@ -412,6 +414,14 @@ export function PrescriptionEditor({
   // Most recent earlier visit of this patient that had a prescription (for one-click repeat)
   const [lastRxCandidate, setLastRxCandidate] = useState<{ date: string; drugs: any[]; diagnosis?: string; instructions?: string } | null>(null)
   const [favoriteDrugs, setFavoriteDrugs] = useState<string[]>([])
+  const [frequentDrugs, setFrequentDrugs] = useState<FrequentDrug[]>([])
+  // Book the follow-up visit automatically when the prescription is saved.
+  const [autoBookFollowUp, setAutoBookFollowUp] = useState(true)
+  const bookedFollowUpsRef = useRef<Set<string>>(new Set())
+  const drugInteractions = useMemo(
+    () => findDrugInteractions(drugs.map((d) => String(d?.name || '')), isRtl),
+    [drugs, isRtl],
+  )
   const [clinicId, setClinicId] = useState<string | null>(() => sharedClinicProfile?.clinic?.id || null)
   const [clinic, setClinic] = useState<any>(() => sharedClinicProfile?.clinic || null)
   const branches = usePrescriptionBranches(slug)
@@ -682,6 +692,33 @@ export function PrescriptionEditor({
     }).catch(console.error)
     return () => { cancelled = true }
   }, [clinicId, dateStr])
+
+  // The clinic's 10 most-written drugs (with their usual dose) for one-tap adding.
+  // Cached per clinic for the session; the latest 300 prescriptions are enough.
+  useEffect(() => {
+    if (!clinicId) return
+    let cancelled = false
+    const cacheKey = `yc_rx_frequent_${clinicId}`
+    try {
+      const cached = sessionStorage.getItem(cacheKey)
+      if (cached) {
+        const parsed = JSON.parse(cached)
+        if (Array.isArray(parsed)) {
+          Promise.resolve().then(() => { if (!cancelled) setFrequentDrugs(parsed) })
+          return () => { cancelled = true }
+        }
+      }
+    } catch {}
+    void getDocs(query(collection(db, 'prescriptions'), where('clinic_id', '==', clinicId), limit(300)))
+      .then((snap) => {
+        if (cancelled) return
+        const top = tallyFrequentDrugs(snap.docs.map((d) => d.data()), 10)
+        setFrequentDrugs(top)
+        try { sessionStorage.setItem(cacheKey, JSON.stringify(top)) } catch {}
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [clinicId])
 
   const [activeBranchId, setActiveBranchId] = useState<string>(() => {
     if (typeof window !== 'undefined') {
@@ -1406,6 +1443,61 @@ export function PrescriptionEditor({
   }
 
   // Save Prescription via trusted server endpoint (policy + version/hash dedup + auto-send if enabled)
+  const bookFollowUpVisit = async () => {
+    const date = String(followUpDate || '').trim()
+    const todayCairo = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date())
+    if (!autoBookFollowUp || !/^\d{4}-\d{2}-\d{2}$/.test(date) || date <= todayCairo) return
+    const name = String(patientName || '').trim()
+    const phone = String(patientPhone || '').trim()
+    if (!name || !phone) return
+    const key = `${phone}|${date}`
+    if (bookedFollowUpsRef.current.has(key)) return
+    bookedFollowUpsRef.current.add(key)
+    const services: any[] = Array.isArray(clinic?.services) ? clinic.services : []
+    const followService =
+      services.find((sv) => /متابع|follow/i.test(String(sv?.name || ''))) ||
+      services.find((sv) => /استشار|consult/i.test(String(sv?.name || ''))) ||
+      null
+    try {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/in-clinic-booking`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          patientName: name,
+          phone,
+          age: age || undefined,
+          gender: activeAppointment?.gender || undefined,
+          branchId: String(activeAppointment?.branch_id || activeAppointment?.branchId || selectedBranchId || '') || undefined,
+          serviceId: followService?.id,
+          date,
+          notes: isRtl ? 'متابعة (اتحجزت من الروشتة)' : 'Follow-up (booked from the prescription)',
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && data?.success) {
+        const n = data?.appointment?.queue_number
+        toast.success(
+          isRtl
+            ? `اتحجز ميعاد المتابعة يوم ${date}${n ? ` (دور #${n})` : ''}`
+            : `Follow-up booked for ${date}${n ? ` (turn #${n})` : ''}`,
+        )
+      } else if (/بالفعل|already/i.test(String(data?.error || ''))) {
+        toast.info(isRtl ? `المريض محجوز بالفعل يوم ${date}` : `Already booked on ${date}`)
+      } else {
+        bookedFollowUpsRef.current.delete(key)
+        toast.warning(
+          isRtl
+            ? `الروشتة اتحفظت، بس ميعاد المتابعة ماتحجزش: ${String(data?.error || 'حاول من الاستقبال')}`
+            : 'Prescription saved, but the follow-up could not be booked. Book it from reception.',
+        )
+      }
+    } catch {
+      bookedFollowUpsRef.current.delete(key)
+      toast.warning(isRtl ? 'الروشتة اتحفظت، بس ميعاد المتابعة ماتحجزش (مفيش اتصال).' : 'Prescription saved, but the follow-up could not be booked (offline).')
+    }
+  }
+
   const handleSave = async () => {
     stopGlobalVoiceDictation()
     if (!patientName.trim()) return toast.error((isRtl ? 'يرجى إدخال اسم المريض' : 'Please enter the patient name'))
@@ -1639,6 +1731,7 @@ export function PrescriptionEditor({
         }
       }
       onSavedSuccess?.({ prescriptionId: nextRxId, appointmentId: appointmentId || undefined })
+      void bookFollowUpVisit()
       return nextRxId
     } catch (error) {
       toast.error((isRtl ? 'حدث خطأ أثناء حفظ الروشتة' : 'Something went wrong while saving the prescription'))
@@ -2299,6 +2392,26 @@ export function PrescriptionEditor({
                 )}
               </div>
             </div>
+            {followUpDate && (
+              <label className="motion-fade flex cursor-pointer items-start gap-2.5 rounded-xl border border-emerald-500/25 bg-emerald-500/5 px-3 py-2.5 text-xs">
+                <input
+                  type="checkbox"
+                  checked={autoBookFollowUp}
+                  onChange={(e) => setAutoBookFollowUp(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 accent-emerald-600"
+                />
+                <span>
+                  <span className="block font-black text-foreground">
+                    {isRtl ? `احجز للمريض ميعاد متابعة يوم ${followUpDate} لما أحفظ` : `Book the follow-up on ${followUpDate} when I save`}
+                  </span>
+                  <span className="block font-semibold text-muted-foreground">
+                    {isRtl
+                      ? 'بيتحجز في طابور اليوم ده، ويوصله تذكير واتساب قبلها بيوم لو تذكير المتابعة مفعّل في إعدادات الواتساب.'
+                      : "It's added to that day's queue; a WhatsApp reminder goes out the day before if follow-up reminders are on."}
+                  </span>
+                </span>
+              </label>
+            )}
           </div>
 
           {/* Allergy reminder: one calm line right above the medicines */}
@@ -2366,6 +2479,55 @@ export function PrescriptionEditor({
                 </Button>
               </div>
             </div>
+
+            {/* One tap: repeat the last visit's prescription */}
+            {lastRxCandidate && !drugs.some((d) => String(d?.name || '').trim()) && (
+              <button
+                type="button"
+                onClick={handleRepeatLastRx}
+                className="motion-press flex w-full items-center justify-between gap-3 rounded-2xl border border-dashed border-[#087CF4]/40 bg-[#087CF4]/5 px-4 py-3 text-start hover:bg-[#087CF4]/10"
+              >
+                <span className="flex min-w-0 items-center gap-2.5">
+                  <RotateCcw className="h-4 w-4 shrink-0 text-[#087CF4]" />
+                  <span className="min-w-0">
+                    <span className="block text-sm font-black text-foreground">{isRtl ? 'كرر روشتة الزيارة اللي فاتت' : 'Repeat last visit\'s prescription'}</span>
+                    <span className="block truncate text-[11px] font-semibold text-muted-foreground" dir="auto">
+                      {lastRxCandidate.date} · {lastRxCandidate.drugs.map((d: any) => d?.name).filter(Boolean).slice(0, 3).join(' · ')}
+                    </span>
+                  </span>
+                </span>
+                <span className="shrink-0 rounded-lg bg-[#087CF4] px-3 py-1.5 text-xs font-black text-white">{isRtl ? 'كرر' : 'Repeat'}</span>
+              </button>
+            )}
+
+            {/* One tap: the clinic's most-written drugs with their usual dose */}
+            {frequentDrugs.length > 0 && (
+              <div className="space-y-1.5">
+                <span className="flex items-center gap-1.5 text-[11px] font-black text-muted-foreground">
+                  <Zap className="h-3.5 w-3.5 text-[#087CF4]" />
+                  {isRtl ? 'أكتر أدوية بتكتبها' : 'Your most-written drugs'}
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {frequentDrugs.map((fd) => {
+                    const already = drugs.some((d) => String(d?.name || '').trim().toLowerCase() === fd.name.toLowerCase())
+                    return (
+                      <button
+                        key={fd.name}
+                        type="button"
+                        disabled={already}
+                        onClick={() => addDrug(fd.name, fd.dosage, fd.duration)}
+                        className="motion-press inline-flex items-center gap-1 rounded-lg border border-[#087CF4]/20 bg-[#087CF4]/5 px-2.5 py-1 text-[11px] font-bold text-foreground hover:border-[#087CF4]/45 hover:bg-[#087CF4]/10 disabled:opacity-40"
+                        title={[fd.dosage, fd.duration].filter(Boolean).join(' · ') || fd.name}
+                        dir="auto"
+                      >
+                        {already ? <Check className="h-3 w-3 text-emerald-600" /> : <Plus className="h-3 w-3 text-[#087CF4]" />}
+                        <span className="max-w-[160px] truncate">{fd.name}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
 
             {/* Doctor's Starred Favorite Drugs from Drug Directory */}
             {isDrugsDbEnabled ? (
@@ -2595,6 +2757,36 @@ export function PrescriptionEditor({
               <div className="p-3 bg-amber-500/10 border border-amber-500/20 rounded-xl text-xs text-amber-800 dark:text-amber-400 flex items-center gap-2">
                 <Lock className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
                 <span>{language === 'en' ? 'Egyptian Drug Database is not activated on your current subscription plan. You can type medication names and dosages manually below.' : 'دليل وقاعدة الأدوية المصرية غير مفعلة في باقة اشتراكك الحالية. يمكنك كتابة أسماء الأدوية والجرعات يدوياً بالأسفل.'}</span>
+              </div>
+            )}
+
+            {/* Live interaction check between the drugs on this prescription */}
+            {drugInteractions.length > 0 && (
+              <div className="motion-fade space-y-1.5" role="alert" aria-live="polite">
+                {drugInteractions.map((it) => (
+                  <div
+                    key={it.key}
+                    className={`flex items-start gap-2.5 rounded-xl border px-3 py-2 text-xs ${
+                      it.severity === 'major'
+                        ? 'border-rose-500/35 bg-rose-500/10 text-rose-800 dark:text-rose-200'
+                        : 'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-200'
+                    }`}
+                  >
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <div className="min-w-0">
+                      <p className="font-black">
+                        <span className="me-1.5 rounded-md bg-current/10 px-1.5 py-0.5 text-[10px]">
+                          {it.severity === 'major' ? (isRtl ? 'تداخل خطير' : 'Major') : isRtl ? 'تداخل متوسط' : 'Moderate'}
+                        </span>
+                        <bdi>{it.drugA}</bdi> + <bdi>{it.drugB}</bdi>
+                      </p>
+                      <p className="mt-0.5 font-semibold">{it.message}</p>
+                    </div>
+                  </div>
+                ))}
+                <p className="text-[10px] font-semibold text-muted-foreground">
+                  {isRtl ? 'تنبيه مساعد لأشهر التداخلات بس — مش بديل عن مراجعتك.' : 'Assistant check for common interactions only — not a substitute for your review.'}
+                </p>
               </div>
             )}
 
