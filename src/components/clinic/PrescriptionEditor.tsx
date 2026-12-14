@@ -154,6 +154,9 @@ export function PrescriptionEditor({
     () => String(activeAppointment?.chronicDiseases || ''),
   )
   const [showAllergiesInput, setShowAllergiesInput] = useState(false)
+  // Inside the doctor panel the patient header already shows name/phone/age,
+  // so those inputs fold away until the doctor wants to correct them.
+  const [showPatientFields, setShowPatientFields] = useState(false)
   const [showProtocolPicker, setShowProtocolPicker] = useState(false)
   const [isTemplateModalOpen, setIsTemplateModalOpen] = useState(false)
   const [templateToEdit, setTemplateToEdit] = useState<PrescriptionTemplate | null>(null)
@@ -1793,6 +1796,8 @@ export function PrescriptionEditor({
     setRadiologyOrders((prev) => prev.filter((item) => item.id !== id))
   }
 
+  const patientFieldsOpen = !embeddedInWorkspace || !activeAppointment || showPatientFields
+
   return (
     <div
       className={
@@ -1805,52 +1810,38 @@ export function PrescriptionEditor({
       dir={dir}
     >
       
-      {/* 1. Header Toolbar */}
-      <div className="flex flex-col sm:flex-row sm:flex-wrap justify-between items-start sm:items-center gap-4 yalla-card p-4 sm:p-5 border border-border shadow-xs">
-        <div className="space-y-1 shrink-0">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className={`${embeddedInWorkspace ? 'text-lg sm:text-xl' : 'text-2xl'} font-black text-foreground flex items-center gap-2 whitespace-nowrap`}>
-              <FileSignature className="w-5 h-5 sm:w-6 sm:h-6 text-primary" />
-              {t('issue_rx_title', 'إصدار روشتة طبية (A4 Premium)')}
+      {/* 1. Sticky action bar: title + save state on one side, actions on the other */}
+      <div className="yc-rx-bar motion-enter">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5">
+          <span className="yc-sec-icon"><FileSignature /></span>
+          <div className="min-w-0">
+            <h1 className={`truncate font-black text-foreground ${embeddedInWorkspace ? 'text-base' : 'text-lg sm:text-xl'}`}>
+              {embeddedInWorkspace ? (isRtl ? 'الروشتة' : 'Prescription') : t('issue_rx_title', 'إصدار روشتة طبية (A4 Premium)')}
             </h1>
-            {draftSyncStatus === 'saving' && (
-              <Badge variant="outline" className="text-[10px] font-bold border-sky-400/50 bg-sky-500/10 text-sky-600 dark:text-sky-300 gap-1">
-                <Loader2 className="w-3 h-3 animate-spin" />
-                <span>{isRtl ? 'جاري الحفظ...' : 'Saving...'}</span>
-              </Badge>
-            )}
-            {draftSyncStatus === 'saved' && (
-              <Badge variant="outline" className="text-[10px] font-bold border-emerald-400/50 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 gap-1">
-                <CheckCircle2 className="w-3 h-3" />
-                <span>{isRtl ? 'تم الحفظ' : 'Saved'}</span>
-              </Badge>
-            )}
-            {draftSyncStatus === 'dirty' && (
-              <Badge variant="outline" className="text-[10px] font-bold border-amber-400/50 bg-amber-500/10 text-amber-700 dark:text-amber-300 gap-1">
-                <span>{isRtl ? 'توجد تعديلات غير محفوظة' : 'Unsaved changes'}</span>
-              </Badge>
-            )}
-            {draftSyncStatus === 'error' && (
-              <Badge variant="outline" className="text-[10px] font-bold border-rose-400/50 bg-rose-500/10 text-rose-700 dark:text-rose-300 gap-1">
-                <CloudOff className="w-3 h-3" />
-                <span>{isRtl ? 'تعذر الحفظ' : 'Save failed'}</span>
-              </Badge>
-            )}
-            {draftSyncStatus === 'offline' && (
-              <Badge variant="outline" className="text-[10px] font-bold border-amber-500/50 bg-amber-500/15 text-amber-800 dark:text-amber-200 gap-1">
-                <WifiOff className="w-3 h-3" />
-                <span>{isRtl ? 'غير متصل بالإنترنت' : 'Offline'}</span>
-              </Badge>
-            )}
+            <div className="flex items-center gap-1.5 text-[11px] font-bold" aria-live="polite">
+              {draftSyncStatus === 'saving' && (
+                <span className="inline-flex items-center gap-1 text-sky-600 dark:text-sky-300"><Loader2 className="h-3 w-3 animate-spin" />{isRtl ? 'جاري الحفظ...' : 'Saving...'}</span>
+              )}
+              {draftSyncStatus === 'saved' && (
+                <span key="saved" className="motion-fade inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400"><CheckCircle2 className="h-3 w-3" />{isRtl ? 'المسودة محفوظة' : 'Draft saved'}</span>
+              )}
+              {draftSyncStatus === 'dirty' && (
+                <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400"><span className="h-1.5 w-1.5 rounded-full bg-amber-500" />{isRtl ? 'تعديلات غير محفوظة' : 'Unsaved changes'}</span>
+              )}
+              {draftSyncStatus === 'error' && (
+                <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400"><CloudOff className="h-3 w-3" />{isRtl ? 'تعذر الحفظ' : 'Save failed'}</span>
+              )}
+              {draftSyncStatus === 'offline' && (
+                <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300"><WifiOff className="h-3 w-3" />{isRtl ? 'غير متصل بالإنترنت' : 'Offline'}</span>
+              )}
+              {draftSyncStatus === 'idle' && (
+                <span className="text-muted-foreground">{isRtl ? `${drugs.length} دواء · ${pageSize.toUpperCase()}` : `${drugs.length} medicines · ${pageSize.toUpperCase()}`}</span>
+              )}
+            </div>
           </div>
-          {!embeddedInWorkspace && (
-            <p className="text-xs text-muted-foreground mt-0.5">
-              {t('issue_rx_desc', 'تعبئة بيانات الكشف والأدوية مع معاينة فورية وتصدير PDF أصلي')}
-            </p>
-          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-1.5">
           {waPolicy.sectionVisible && rxWaPolicy.visible && rxWaPolicy.enabled && (
             rxWaPolicy.autoSend ? (
               <WhatsAppDeliveryBadge
@@ -1864,52 +1855,56 @@ export function PrescriptionEditor({
                 onSend={(target) => handleShareWhatsAppRx(target)}
                 phone={patientPhone}
                 loading={isSharingPdf}
-                label={t('send_whatsapp_btn', 'مشاركة عبر واتساب')}
+                label={isRtl ? 'واتساب' : 'WhatsApp'}
                 size="default"
               />
             ) : null
           )}
 
-          {/* Real PDF Download */}
-          <Button
+          <button
+            type="button"
             onClick={handleDownloadPdf}
             disabled={isDownloadingPdf}
-            variant="outline"
-            className="h-10 text-xs font-bold border-border text-foreground hover:bg-secondary rounded-xl"
-            title="Download PDF"
+            className="yc-dx-tool motion-press !h-9"
+            title={t('download_pdf', 'تحميل PDF')}
           >
-            <Download className="w-4 h-4 ml-1.5" />
-            {isDownloadingPdf ? t('loading', 'جاري التحميل...') : t('download_pdf', 'تحميل PDF')}
-          </Button>
-
-          {/* Real Image Download */}
-          <Button
+            {isDownloadingPdf ? <Loader2 className="animate-spin" /> : <Download />}
+            <span className="hidden md:inline">PDF</span>
+          </button>
+          <button
+            type="button"
             onClick={handleDownloadImage}
             disabled={isDownloadingImage}
-            variant="outline"
-            className="h-10 text-xs font-bold border-border text-foreground hover:bg-secondary rounded-xl"
-            title="Download PNG"
+            className="yc-dx-tool motion-press !h-9"
+            title={t('download_img', 'تحميل صورة')}
+            aria-label={t('download_img', 'تحميل صورة')}
           >
-            <ImageIcon className="w-4 h-4 ml-1.5" />
-            {isDownloadingImage ? t('loading', 'جاري التحميل...') : t('download_img', 'تحميل صورة')}
-          </Button>
-
-          {/* Clean Isolated Print */}
-          <Button
+            {isDownloadingImage ? <Loader2 className="animate-spin" /> : <ImageIcon />}
+            <span className="hidden md:inline">{isRtl ? 'صورة' : 'Image'}</span>
+          </button>
+          <button
+            type="button"
             onClick={handlePrint}
-            variant="outline"
-            className="h-10 text-xs font-bold border-primary text-primary hover:bg-primary/10 rounded-xl"
+            className="yc-dx-tool motion-press !h-9"
+            title={`${t('print_size', 'طباعة')} ${pageSize.toUpperCase()}`}
           >
-            <Printer className="w-4 h-4 ml-1.5" />
-            {t('print_size', 'طباعة')} {pageSize.toUpperCase()}
-          </Button>
+            <Printer />
+            <span>{t('print_size', 'طباعة')}</span>
+          </button>
+
+          <span className="mx-0.5 hidden h-6 w-px bg-border sm:block" aria-hidden />
 
           <Button
             onClick={() => void handleSave()}
             disabled={isSaving || isTransitioningQueue}
-            className="h-10 px-4 text-xs font-bold yalla-gradient-btn text-white rounded-xl shadow-md cursor-pointer"
+            className={`h-9 rounded-xl px-4 text-xs font-black shadow-sm motion-press ${
+              embeddedInWorkspace && hasActiveQueuePatient
+                ? 'border border-[#087CF4]/30 bg-[#087CF4]/10 text-[#087CF4] hover:bg-[#087CF4]/15'
+                : 'bg-[#087CF4] text-white hover:bg-[#0769D1]'
+            }`}
           >
-            {isSaving ? t('saving', (isRtl ? 'جاري الحفظ...' : 'Saving...')) : t('save_rx_to_file', 'اعتماد وحفظ بالملف')}
+            {isSaving ? <Loader2 className="me-1.5 h-4 w-4 animate-spin" /> : <Save className="me-1.5 h-4 w-4" />}
+            {isSaving ? t('saving', (isRtl ? 'جاري الحفظ...' : 'Saving...')) : (isRtl ? 'اعتماد وحفظ' : 'Approve & save')}
           </Button>
 
           {embeddedInWorkspace && hasActiveQueuePatient && onSaveAndComplete && (
@@ -1920,10 +1915,10 @@ export function PrescriptionEditor({
                 if (saved) await onSaveAndComplete()
               }}
               disabled={isSaving || isTransitioningQueue}
-              className="h-10 px-4 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-md cursor-pointer"
+              className="h-9 rounded-xl bg-emerald-600 px-4 text-xs font-black text-white shadow-sm hover:bg-emerald-700 motion-press"
             >
-              <CheckCircle2 className="w-4 h-4 me-1.5" />
-              <span>{isRtl ? 'حفظ وإنهاء الكشف' : 'Save & finish consultation'}</span>
+              <CheckCircle2 className="me-1.5 h-4 w-4" />
+              <span>{isRtl ? 'حفظ وإنهاء' : 'Save & finish'}</span>
             </Button>
           )}
 
@@ -1935,10 +1930,10 @@ export function PrescriptionEditor({
                 if (saved) await onSaveAndCallNext()
               }}
               disabled={isSaving || isTransitioningQueue}
-              className="h-10 px-4 text-xs font-bold bg-[#102B50] hover:bg-[#173A69] text-white rounded-xl shadow-md cursor-pointer"
+              className="h-9 rounded-xl bg-[#087CF4] px-4 text-xs font-black text-white shadow-sm hover:bg-[#0769D1] motion-press"
             >
-              <ArrowLeftRight className="w-4 h-4 me-1.5" />
-              <span>{isRtl ? 'حفظ ومناداة التالي' : 'Save & call next'}</span>
+              <ArrowLeftRight className="me-1.5 h-4 w-4" />
+              <span>{isRtl ? 'حفظ ونداء التالي' : 'Save & call next'}</span>
             </Button>
           )}
         </div>
@@ -1951,11 +1946,11 @@ export function PrescriptionEditor({
         <div className="lg:col-span-7 space-y-5">
 
           {/* Patient Details Card */}
-          <div className="yalla-card p-5 space-y-4 border border-border">
-            <div className="flex items-center justify-between pb-3 border-b border-border flex-wrap gap-2">
-              <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
-                <UserIcon className="w-4 h-4 text-primary" />
-                {t('patient_visit_info', 'بيانات المريض والزيارة')}
+          <div className="yc-sec motion-enter p-5 space-y-4">
+            <div className="flex items-center justify-between flex-wrap gap-2">
+              <h3 className="flex items-center gap-2.5 text-[15px] font-black text-foreground">
+                <span className="yc-sec-step">1</span>
+                {isRtl ? 'الكشف' : 'Consultation'}
               </h3>
 
               <div className="flex items-center gap-2 flex-wrap">
@@ -1984,7 +1979,7 @@ export function PrescriptionEditor({
                   </button>
                 )}
 
-                {filteredTodayPatients.length > 0 && (
+                {patientFieldsOpen && filteredTodayPatients.length > 0 && (
                 <select
                   className="text-xs font-bold border border-border rounded-xl px-2.5 py-1.5 bg-background text-foreground focus:outline-none focus:ring-2 focus:ring-primary/20"
                   onChange={(e) => {
@@ -2041,7 +2036,21 @@ export function PrescriptionEditor({
               </div>
             </div>
 
-            <div className="grid sm:grid-cols-3 gap-3">
+            {!patientFieldsOpen && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-secondary/50 px-3.5 py-2.5 text-xs font-bold text-foreground/80">
+                <span className="flex min-w-0 items-center gap-2 truncate">
+                  <bdi className="truncate font-black text-foreground">{patientName}</bdi>
+                  {age && <span className="shrink-0 text-muted-foreground">{isRtl ? `${age} سنة` : `${age} yrs`}</span>}
+                  {patientPhone && <span className="shrink-0 font-mono text-muted-foreground" dir="ltr">{patientPhone}</span>}
+                </span>
+                <button type="button" onClick={() => setShowPatientFields(true)} className="inline-flex items-center gap-1 text-primary hover:underline">
+                  <Pencil className="h-3.5 w-3.5" />
+                  {isRtl ? 'تعديل بيانات المريض' : 'Edit patient details'}
+                </button>
+              </div>
+            )}
+            {patientFieldsOpen && (
+            <div className="grid sm:grid-cols-3 gap-3 motion-fade">
               <div className="sm:col-span-1 space-y-1">
                 <Label className="text-xs font-bold text-muted-foreground">{t('patient_name', 'اسم المريض')}</Label>
                 <Input
@@ -2071,6 +2080,7 @@ export function PrescriptionEditor({
                 />
               </div>
             </div>
+            )}
 
             {/* Medical Flags: Allergies & Chronic Diseases input drawer */}
             <div className="pt-2 border-t border-border/70 space-y-2">
@@ -2282,7 +2292,7 @@ export function PrescriptionEditor({
               className="p-4 rounded-2xl bg-rose-500/10 border-2 border-rose-500/40 text-rose-800 dark:text-rose-200 shadow-[0_0_25px_rgba(239,68,68,0.2)] flex items-start justify-between gap-3"
             >
               <div className="flex items-start gap-3">
-                <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5 animate-bounce" />
+                <AlertTriangle className="w-5 h-5 text-rose-600 dark:text-rose-400 shrink-0 mt-0.5" />
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">
                     <span className="font-black text-sm text-rose-700 dark:text-rose-300">
@@ -2315,11 +2325,12 @@ export function PrescriptionEditor({
           )}
 
           {/* Medicines Prescription Section */}
-          <div className="yalla-card p-5 space-y-4 border border-border">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-border">
-              <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
-                <FileText className="w-4 h-4 text-primary" />
-                {t('rx_medications', 'الأدوية والعلاج المطلوب (Rx)')}
+          <div className="yc-sec motion-enter p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2.5 text-[15px] font-black text-foreground">
+                <span className="yc-sec-step">2</span>
+                {isRtl ? 'الأدوية' : 'Medicines'}
+                {drugs.length > 0 && <span className="yc-dx-tab-count">{drugs.length}</span>}
               </h3>
               <div className="flex items-center gap-2">
                 {/* Global Prescription Dictation Language Pill */}
@@ -2745,11 +2756,11 @@ export function PrescriptionEditor({
           </div>
 
           {/* Unified Lab Tests & Radiology Orders Section (الأشعة والتحاليل المطلوبة) */}
-          <div className="yalla-card p-5 space-y-3.5 border border-border">
-            <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-border">
-              <h3 className="font-bold text-sm text-foreground flex items-center gap-2">
-                <Scan className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
-                <span>{language === 'en' ? 'Requested Labs & Radiology' : 'الأشعة والتحاليل المطلوبة'}</span>
+          <div className="yc-sec motion-enter p-5 space-y-3.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2.5 text-[15px] font-black text-foreground">
+                <span className="yc-sec-step">3</span>
+                <span>{language === 'en' ? 'Labs & imaging' : 'التحاليل والأشعة'}</span>
               </h3>
               <div className="relative">
                 <Button
@@ -2760,7 +2771,7 @@ export function PrescriptionEditor({
                   className="h-8 text-xs font-bold border-indigo-500/40 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-500/10 rounded-lg gap-1.5 cursor-pointer"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>إضافة أشعة أو تحليل</span>
+                  <span>{isRtl ? 'إضافة أشعة أو تحليل' : 'Add imaging or lab test'}</span>
                 </Button>
                 {showAddTypeMenu && (
                   <div className="absolute left-0 top-9 z-30 w-44 rounded-xl border border-border bg-card shadow-xl p-1.5 space-y-1">
@@ -2972,7 +2983,18 @@ export function PrescriptionEditor({
         <div className="lg:col-span-5 space-y-4">
           
           {/* Template & Paper Size Designer Controls */}
-          <div className="p-3.5 yalla-card rounded-2xl border border-border space-y-3 shadow-2xs">
+          <details className="yc-sec group p-3.5">
+            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded-xl text-xs font-black text-foreground outline-none focus-visible:ring-2 focus-visible:ring-primary [&::-webkit-details-marker]:hidden">
+              <span className="flex items-center gap-2">
+                <Palette className="h-4 w-4 text-primary" />
+                {isRtl ? 'شكل الطباعة' : 'Print layout'}
+              </span>
+              <span className="flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground">
+                <span>{templateMode === 'custom' ? (isRtl ? 'تصميم العيادة' : 'Clinic design') : (isRtl ? 'النموذج الفاخر' : 'Premium layout')} · {pageSize.toUpperCase()}</span>
+                <ChevronDown className="h-4 w-4 transition-transform duration-200 group-open:rotate-180" />
+              </span>
+            </summary>
+            <div className="mt-3 space-y-3 border-t border-border pt-3 motion-fade">
             {/* Row 1: Option A vs Option B */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2.5 border-b border-border">
               <span className="text-xs font-black text-foreground">{t('rx_template', 'قالب الروشتة:')}</span>
@@ -3106,7 +3128,8 @@ export function PrescriptionEditor({
                 </div>
               </div>
             )}
-          </div>
+            </div>
+          </details>
 
           {/* Prescription Preview Zoom & Scale Bar */}
           <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border border-border bg-card shadow-2xs text-xs">
@@ -3279,7 +3302,7 @@ export function PrescriptionEditor({
           </div>
 
           {/* Quick Protocols & Draft Bar */}
-          <div className="p-4 yalla-card rounded-2xl border border-border shadow-xs space-y-3">
+          <div className="yc-sec p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-amber-500/10 text-amber-500 flex items-center justify-center">
@@ -3450,7 +3473,7 @@ export function PrescriptionEditor({
           </div>
 
           {/* Vital Signs Card (العلامات الحيوية) */}
-          <div className="p-4 yalla-card rounded-2xl border border-border shadow-xs space-y-3">
+          <div className="yc-sec p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-border">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-xl bg-rose-500/10 text-rose-500 flex items-center justify-center">

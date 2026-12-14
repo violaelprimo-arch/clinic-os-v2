@@ -580,10 +580,10 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
   }
 
   return (
-    <div className="p-3 sm:p-5 lg:p-6 space-y-4 max-w-[1600px] mx-auto" dir={dir}>
+    <div className="mx-auto max-w-[1600px] space-y-4 p-3 sm:p-5 lg:p-6" dir={dir}>
       {/* Compact Focus Mode Bar OR Full Medical Hero Banner */}
       {focusMode ? (
-        <div className="sticky top-0 z-20 yalla-card px-4 py-2.5 border border-[#086BFA]/30 bg-card/95 backdrop-blur-md flex flex-wrap items-center justify-between gap-2 shadow-sm">
+        <div className="yc-rx-bar motion-enter justify-between !top-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <Badge className="bg-[#086BFA] text-white font-black text-[11px]">{isRtl ? 'وضع التركيز' : 'Focus mode'}</Badge>
             <span className="text-xs sm:text-sm font-black text-foreground truncate">
@@ -619,10 +619,10 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
         </div>
       ) : null}
 
-      {/* Top Quick Utility Controls Row (Shortcuts + Focus + Queue Toggle) */}
+      {/* Slim toolbar: clinic status on one side, view controls on the other */}
       {!focusMode && (
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-black ${
               scheduleStatus.isPausedReception
                 ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300'
@@ -630,14 +630,18 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
                 ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
                 : 'bg-secondary text-muted-foreground'
             }`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${scheduleStatus.isPausedReception ? 'bg-amber-500' : scheduleStatus.isOpen ? 'bg-emerald-500' : 'bg-muted-foreground'}`} />
+              <span className={`h-1.5 w-1.5 rounded-full ${scheduleStatus.isPausedReception ? 'bg-amber-500' : scheduleStatus.isOpen ? 'bg-emerald-500 motion-safe:animate-pulse' : 'bg-muted-foreground'}`} />
               {scheduleStatus.isPausedReception
                 ? (isRtl ? 'الحجز متوقف مؤقتاً' : 'Booking paused')
                 : scheduleStatus.isOpen
-                ? (isRtl ? 'العيادة شغالة دلوقتي' : 'Clinic open now')
+                ? (isRtl ? 'العيادة شغالة' : 'Clinic open')
                 : (isRtl ? 'خارج ساعات العمل' : 'Outside working hours')}
             </span>
-            <span className="text-[11px] font-bold text-muted-foreground">{scheduleStatus.branchLabel} • {scheduleStatus.dateLabel}</span>
+            <span className="truncate text-xs font-bold text-muted-foreground">{scheduleStatus.branchLabel} • {scheduleStatus.dateLabel}</span>
+            <span className="hidden items-center gap-3 text-xs font-bold text-muted-foreground md:inline-flex">
+              <span><b className="font-mono text-foreground tabular-nums">{statsSummary.waitingCount}</b> {isRtl ? 'مستني' : 'waiting'}</span>
+              <span><b className="font-mono text-foreground tabular-nums">{statsSummary.completedCount}</b> {isRtl ? 'خلصوا' : 'done'}</span>
+            </span>
             {queueError && (
               <Badge variant="destructive" className="text-[11px] font-bold gap-1">
                 <AlertTriangle className="w-3 h-3" />
@@ -645,40 +649,30 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
               </Badge>
             )}
           </div>
-          <div className="flex items-center gap-2">
-            <Button
+          <div className="flex items-center gap-1.5">
+            <button
               type="button"
-              size="sm"
-              variant="outline"
-              onClick={() => setShowShortcutsModal(true)}
-              className="h-8 text-xs font-bold rounded-xl cursor-pointer gap-1.5"
-            >
-              <Keyboard className="w-3.5 h-3.5 text-muted-foreground" />
-              <span className="hidden sm:inline">{isRtl ? 'اختصارات لوحة المفاتيح' : 'Keyboard shortcuts'}</span>
-            </Button>
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
               onClick={() => setQueueCollapsed((c) => !c)}
-              aria-expanded={!queueCollapsed}
-              aria-controls="doctor-live-queue"
-              className={`h-8 text-xs font-bold rounded-xl cursor-pointer gap-1.5 ${queueCollapsed ? 'border-[#086BFA]/40 bg-[#086BFA]/8 text-[#086BFA] hover:bg-[#086BFA]/12' : ''}`}
+              aria-pressed={!queueCollapsed}
+              className="yc-dx-tool motion-press"
             >
-              <Users className="w-3.5 h-3.5 text-[#086BFA]" />
-              <span>{queueCollapsed ? (isRtl ? 'إظهار الطابور' : 'Show queue') : (isRtl ? 'إخفاء الطابور' : 'Hide queue')}</span>
-              <span className="min-w-5 rounded-full bg-[#086BFA] px-1.5 text-[10px] font-black leading-5 text-white tabular-nums">{waitingPatients.length}</span>
-            </Button>
-            <Button
+              <Users className="text-[#087CF4]" />
+              <span>{isRtl ? 'الطابور' : 'Queue'}</span>
+              <span className="yc-dx-tab-count">{waitingPatients.length}</span>
+            </button>
+            <button type="button" onClick={handleToggleFocusMode} className="yc-dx-tool motion-press">
+              <Maximize2 className="text-[#087CF4]" />
+              <span className="hidden sm:inline">{isRtl ? 'وضع التركيز' : 'Focus mode'}</span>
+            </button>
+            <button
               type="button"
-              size="sm"
-              variant="outline"
-              onClick={handleToggleFocusMode}
-              className="h-8 text-xs font-bold rounded-xl cursor-pointer gap-1.5"
+              onClick={() => setShowShortcutsModal(true)}
+              className="yc-dx-tool motion-press !px-2.5"
+              title={isRtl ? 'اختصارات لوحة المفاتيح' : 'Keyboard shortcuts'}
+              aria-label={isRtl ? 'اختصارات لوحة المفاتيح' : 'Keyboard shortcuts'}
             >
-              <Maximize2 className="w-3.5 h-3.5 text-[#086BFA]" />
-              <span>{isRtl ? 'وضع التركيز' : 'Focus mode'}</span>
-            </Button>
+              <Keyboard className="text-muted-foreground" />
+            </button>
           </div>
         </div>
       )}

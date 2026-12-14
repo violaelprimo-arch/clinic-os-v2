@@ -1,6 +1,7 @@
 'use client'
 
 import React from 'react'
+import { useOptionalLanguage } from '@/context/LanguageContext'
 import {
   Check,
   CheckCheck,
@@ -119,13 +120,16 @@ export function WhatsAppDeliveryBadge({
   deliveredAt,
   compact = false,
 }: WhatsAppDeliveryBadgeProps) {
+  const isRtl = useOptionalLanguage()?.isRtl ?? true
   const meta = formatWhatsAppStatusMeta(status)
   const Icon = meta.Icon
+  const label = isRtl ? meta.labelAr : meta.labelEn
+  const locale = isRtl ? 'ar-EG' : 'en-US'
   const tooltip = deliveredAt
-    ? `تم التسليم: ${new Date(deliveredAt).toLocaleString('ar-EG')}`
+    ? `${isRtl ? 'تم التسليم' : 'Delivered'}: ${new Date(deliveredAt).toLocaleString(locale)}`
     : sentAt
-    ? `أُرسل للمزود: ${new Date(sentAt).toLocaleString('ar-EG')}`
-    : lastError || meta.labelAr
+    ? `${isRtl ? 'أُرسل للمزود' : 'Sent to provider'}: ${new Date(sentAt).toLocaleString(locale)}`
+    : lastError || label
 
   return (
     <span
@@ -135,7 +139,7 @@ export function WhatsAppDeliveryBadge({
       } ${meta.classes}`}
     >
       <Icon className={`w-3.5 h-3.5 shrink-0 ${status === 'processing' ? 'animate-spin' : ''}`} />
-      <span>{meta.labelAr}</span>
+      <span>{label}</span>
     </span>
   )
 }

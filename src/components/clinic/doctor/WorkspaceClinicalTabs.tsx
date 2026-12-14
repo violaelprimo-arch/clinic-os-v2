@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from 'react'
 import dynamic from 'next/dynamic'
+import { motion, useReducedMotion } from 'framer-motion'
 import Link from 'next/link'
 import {
   Activity,
@@ -112,6 +113,7 @@ export function WorkspaceClinicalTabs({
   onHistoryLastVisitLoaded,
 }: WorkspaceClinicalTabsProps) {
   const { isRtl, tDynamic } = useLanguage()
+  const reduceMotion = useReducedMotion()
   const currency = isRtl ? 'ج.م' : 'EGP'
   const clinicId = String(clinic?.id || '')
   const patientPhone = String(selectedPatient?.phone || '').trim()
@@ -428,54 +430,50 @@ export function WorkspaceClinicalTabs({
 
   return (
     <div className="space-y-4">
-      {/* Seamless 7-Tab Navigation Strip */}
-      <div className="yalla-card p-2 border border-border overflow-x-auto">
-        <div className="flex items-center gap-1.5 min-w-max">
-          {WORKSPACE_TABS.map((tab) => {
-            const Icon = tab.icon
-            const active = activeTab === tab.key
-            const badgeCount =
-              tab.key === 'prescription' && liveSummary.drugsCount > 0
-                ? liveSummary.drugsCount
-                : tab.key === 'history' && patientVisits.length > 0
-                ? patientVisits.length
-                : tab.key === 'labs' && liveSummary.radiologyCount > 0
-                ? liveSummary.radiologyCount
-                : null
+      {/* Tabs: one pill marker slides to the active tab */}
+      <div className="yc-dx-tabs" role="tablist" aria-label={isRtl ? 'أقسام الكشف' : 'Consultation sections'}>
+        {WORKSPACE_TABS.map((tab) => {
+          const Icon = tab.icon
+          const active = activeTab === tab.key
+          const badgeCount =
+            tab.key === 'prescription' && liveSummary.drugsCount > 0
+              ? liveSummary.drugsCount
+              : tab.key === 'history' && patientVisits.length > 0
+              ? patientVisits.length
+              : tab.key === 'labs' && liveSummary.radiologyCount > 0
+              ? liveSummary.radiologyCount
+              : null
 
-            return (
-              <button
-                key={tab.key}
-                type="button"
-                onClick={() => onTabChange(tab.key)}
-                title={tab.shortcut}
-                className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer whitespace-nowrap ${
-                  active
-                    ? 'bg-[#086BFA] text-white shadow-[0_6px_18px_-6px_rgba(8,107,250,0.55)]'
-                    : 'text-muted-foreground hover:text-foreground hover:bg-secondary/70'
-                }`}
-              >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{isRtl ? tab.label : tab.labelEn}</span>
-                {badgeCount !== null && (
-                  <span
-                    className={`px-1.5 py-0.2 rounded-md text-[10px] font-mono ${
-                      active ? 'bg-white/20 text-white' : 'bg-primary/10 text-primary'
-                    }`}
-                  >
-                    {badgeCount}
-                  </span>
-                )}
-              </button>
-            )
-          })}
-        </div>
+          return (
+            <button
+              key={tab.key}
+              type="button"
+              role="tab"
+              aria-selected={active}
+              data-active={active ? '' : undefined}
+              onClick={() => onTabChange(tab.key)}
+              title={tab.shortcut}
+              className="yc-dx-tab motion-press"
+            >
+              {active && (
+                <motion.span
+                  layoutId="yc-dx-tab-marker"
+                  className="yc-dx-tab-marker"
+                  transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 520, damping: 40 }}
+                />
+              )}
+              <Icon />
+              <span>{isRtl ? tab.label : tab.labelEn}</span>
+              {badgeCount !== null && <span className="yc-dx-tab-count">{badgeCount}</span>}
+            </button>
+          )
+        })}
       </div>
 
       {/* TAB 1: الكشف الطبي (Clinical Exam Overview & Flags) */}
       {activeTab === 'exam' && (
-        <div className="grid lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-7 yalla-card p-5 border border-border space-y-4">
+        <div className="grid gap-4 lg:grid-cols-12">
+          <div className="lg:col-span-7 yc-sec motion-enter p-5 space-y-4">
             <div className="flex items-center justify-between border-b border-border pb-3">
               <h3 className="text-sm font-black text-foreground flex items-center gap-2">
                 <ClipboardList className="w-4.5 h-4.5 text-[#086BFA]" />
@@ -567,7 +565,7 @@ export function WorkspaceClinicalTabs({
             </div>
           </div>
 
-          <div className="lg:col-span-5 yalla-card p-5 border border-border space-y-3">
+          <div className="lg:col-span-5 yc-sec motion-enter p-5 space-y-3">
             <h3 className="text-sm font-black text-foreground flex items-center gap-2 border-b border-border pb-3">
               <CheckCircle2 className="w-4.5 h-4.5 text-emerald-600" />
               <span>{isRtl ? 'مؤشرات الجلسة الحالية' : 'Current session indicators'}</span>
@@ -614,7 +612,7 @@ export function WorkspaceClinicalTabs({
             isTransitioningQueue={isBusyQueue}
           />
         ) : (
-          <div className="yalla-card p-8 border border-border text-center space-y-2">
+          <div className="yc-sec motion-enter p-8 text-center space-y-2">
             <Lock className="w-8 h-8 text-amber-500 mx-auto" />
             <h3 className="text-sm font-black text-foreground">{isRtl ? 'نظام الروشتات الطبية غير مفعل في باقة العيادة الحالية' : 'Prescriptions are not included in the clinic\'s current plan'}</h3>
           </div>
@@ -623,7 +621,7 @@ export function WorkspaceClinicalTabs({
 
       {/* TAB 3: سجل المريض (Visits, Previous Prescriptions & Full Medical Profile Link) */}
       {activeTab === 'history' && (
-        <div className="yalla-card p-5 border border-border space-y-4">
+        <div className="yc-sec motion-enter p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <h3 className="text-sm font-black text-foreground flex items-center gap-2">
               <History className="w-4.5 h-4.5 text-[#086BFA]" />
@@ -716,7 +714,7 @@ export function WorkspaceClinicalTabs({
 
       {/* TAB 4: دليل الأدوية السريع (Quick Add to Open Prescription) */}
       {activeTab === 'drugs' && (
-        <div className="yalla-card p-5 border border-border space-y-4">
+        <div className="yc-sec motion-enter p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <h3 className="text-sm font-black text-foreground flex items-center gap-2">
               <Pill className="w-4.5 h-4.5 text-[#086BFA]" />
@@ -844,12 +842,12 @@ export function WorkspaceClinicalTabs({
       {activeTab === 'labs' && (
         <div className="space-y-4">
           {!isLabEnabled ? (
-            <div className="yalla-card p-6 border border-border text-xs text-muted-foreground flex items-center gap-2">
+            <div className="yc-sec motion-enter p-6 text-xs text-muted-foreground flex items-center gap-2">
               <Lock className="w-4 h-4 text-amber-500" />
               <span>{isRtl ? 'نظام التحاليل المعملية غير مفعل في باقة العيادة الحالية. يمكنك طلب الأشعة من تبويب الروشتة.' : 'Lab tests are not included in the clinic\'s current plan. You can request imaging from the Prescription tab.'}</span>
             </div>
           ) : (
-            <div className="yalla-card p-5 border border-border space-y-3">
+            <div className="yc-sec motion-enter p-5 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
                 <h3 className="text-sm font-black text-foreground flex items-center gap-2">
                   <FlaskConical className="w-4.5 h-4.5 text-teal-600" />
@@ -923,7 +921,7 @@ export function WorkspaceClinicalTabs({
 
       {/* TAB 6: القياسات الحيوية */}
       {activeTab === 'vitals' && (
-        <div className="yalla-card p-5 border border-border space-y-4">
+        <div className="yc-sec motion-enter p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
             <h3 className="text-sm font-black text-foreground flex items-center gap-2">
               <HeartPulse className="w-4.5 h-4.5 text-rose-500" />
@@ -1022,7 +1020,7 @@ export function WorkspaceClinicalTabs({
 
       {/* TAB 7: المتابعة القادمة */}
       {activeTab === 'followup' && (
-        <div className="yalla-card p-5 border border-border space-y-4">
+        <div className="yc-sec motion-enter p-5 space-y-4">
           <div className="flex items-center justify-between border-b border-border pb-3">
             <h3 className="text-sm font-black text-foreground flex items-center gap-2">
               <Calendar className="w-4.5 h-4.5 text-emerald-600" />

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next"
 import "./globals.css"
 import "@/styles/overlays.css"
 import "@/styles/shell.css"
+import "@/styles/doctor.css"
 import { Toaster } from 'sonner'
 import { ConfirmHost } from '@/components/ui/confirm-dialog'
 import { PwaRegistrar } from '@/components/pwa/PwaRegistrar'
