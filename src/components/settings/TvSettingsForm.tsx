@@ -459,6 +459,16 @@ export function TvSettingsForm({
               </button>
             ))}
           </div>
+          {Boolean(content.includePatientName || config.announceName) && privacy !== 'patient_name' && (
+            <p className={`mt-1.5 text-[11px] font-semibold ${dark ? 'text-amber-300' : 'text-amber-600'}`}>
+              {L('الاسم مش هيتقال غير لما تختار «اسم المريض» في الخصوصية فوق.', 'The name is only spoken when privacy is set to "Patient name" above.')}
+            </p>
+          )}
+          {Boolean(content.includePatientCode) && privacy === 'turn_only' && (
+            <p className={`mt-1.5 text-[11px] font-semibold ${dark ? 'text-amber-300' : 'text-amber-600'}`}>
+              {L('الكود مش هيتقال لما الخصوصية «رقم الدور بس».', 'The code is not spoken when privacy is "Turn only".')}
+            </p>
+          )}
         </Field>
       </Group>
 

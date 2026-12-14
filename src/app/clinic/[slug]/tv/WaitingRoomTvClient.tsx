@@ -155,6 +155,8 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
 
   // TV Screen Config
   const [tvConfig, setTvConfig] = useState<TvConfig>(DEFAULT_TV_CONFIG)
+  // Snapshot taken when the settings popup opens, so Cancel really undoes the live preview.
+  const tvConfigBeforeEditRef = useRef<{ config: TvConfig; theme: 'dark' | 'light' } | null>(null)
   const [labQueue, setLabQueue] = useState<{
     currentLabOrder: any | null
     nextWaitingLabOrders: any[]
@@ -517,7 +519,8 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
         turnNumber: numberToArabicWords(turnNumber),
         turnPhrase: phraseType === 'patient_number' ? 'مريض رقم' : 'دور رقم',
         patientName: allowedName || undefined,
-        patientCode: options?.patientCode !== undefined ? String(options.patientCode) : undefined,
+        // A masked code ('••••') must never be read out loud.
+        patientCode: options?.patientCode !== undefined && /\d/.test(String(options.patientCode)) ? String(options.patientCode) : undefined,
         destination: options?.destination || 'clinic',
       },
     )
@@ -989,6 +992,21 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
     }
   }
 
+  // Cancel / close without saving: put back what the screen showed before the popup opened.
+  const cancelSettingsEdit = () => {
+    const before = tvConfigBeforeEditRef.current
+    if (before) {
+      setTvConfig(before.config)
+      setThemeMode(before.theme)
+      try {
+        localStorage.setItem(`clinic_${slug}_tv_settings`, JSON.stringify(before.config))
+        localStorage.setItem(`clinic_${slug}_tv_theme`, before.theme)
+      } catch {}
+    }
+    tvConfigBeforeEditRef.current = null
+    setIsSettingsOpen(false)
+  }
+
   // Save Settings (Local + Cloud Firestore)
   const handleSaveSettings = async () => {
     setIsSavingSettings(true)
@@ -997,6 +1015,9 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
     try {
       if (typeof window !== 'undefined') {
         localStorage.setItem(`clinic_${slug}_tv_settings`, JSON.stringify(nextConfig))
+        if (nextConfig.themeMode === 'dark' || nextConfig.themeMode === 'light') {
+          localStorage.setItem(`clinic_${slug}_tv_theme`, nextConfig.themeMode)
+        }
       }
 
       const response = await fetch(
@@ -1012,11 +1033,13 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
         invalidateClinicProfileCache(slug)
         toast.success(isRtl ? 'تم حفظ إعدادات الشاشة والنداء الصوتي بنجاح' : 'Screen and voice calling settings saved')
       } else {
-        toast.success((isRtl ? 'تم حفظ الإعدادات محلياً للشاشة بنجاح' : 'Settings saved locally for this screen'))
+        toast.warning(isRtl ? 'اتحفظت على الشاشة دي بس. عشان تتطبق على كل الشاشات (وخصوصية الأسماء) سجّل دخول العيادة أو احفظها من الإعدادات.' : 'Saved on this screen only. To apply on every screen (and name privacy), sign in to the clinic or save from Settings.')
       }
+      tvConfigBeforeEditRef.current = null
       setIsSettingsOpen(false)
     } catch {
-      toast.success(isRtl ? 'تم حفظ الإعدادات محلياً للشاشة بنجاح' : 'Settings saved locally for this screen')
+      toast.warning(isRtl ? 'اتحفظت على الشاشة دي بس — مفيش اتصال بالسيرفر.' : 'Saved on this screen only — could not reach the server.')
+      tvConfigBeforeEditRef.current = null
       setIsSettingsOpen(false)
     } finally {
       setIsSavingSettings(false)
@@ -1100,14 +1123,19 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
         activeAnnouncement={activeAnnouncement}
         onToggleAudio={() => toggleTvAudio(!isAudioEnabled)}
         onToggleTheme={toggleTheme}
-        onOpenSettings={() => setIsSettingsOpen(true)}
+        onOpenSettings={() => {
+          tvConfigBeforeEditRef.current = { config: tvConfig, theme: themeMode }
+          // The sun/moon button changes the theme outside the config; show the real one in the form.
+          setTvConfig((prev) => ({ ...prev, themeMode }))
+          setIsSettingsOpen(true)
+        }}
         onToggleFullscreen={toggleFullscreen}
       />
 
       {/* CUSTOMIZE TV SCREEN MODAL */}
       <Modal
         open={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
+        onClose={cancelSettingsEdit}
         size="md"
         mobile="sheet"
         dir={isRtl ? 'rtl' : 'ltr'}
@@ -1123,7 +1151,10 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
             <div className="yc-body text-start">
               <TvSettingsForm
                 config={tvConfig}
-                onChange={(patch) => setTvConfig((prev) => ({ ...prev, ...patch }))}
+                onChange={(patch) => {
+                  setTvConfig((prev) => ({ ...prev, ...patch }))
+                  if (patch.themeMode === 'dark' || patch.themeMode === 'light') setThemeMode(patch.themeMode)
+                }}
                 isRtl={isRtl}
                 variant="screen"
                 dark={isDark}
@@ -1149,6 +1180,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                 type="button"
                 onClick={() => {
                   setTvConfig(DEFAULT_TV_CONFIG)
+                  setThemeMode(DEFAULT_TV_CONFIG.themeMode === 'light' ? 'light' : 'dark')
                   toast.info(isRtl ? 'تم استعادة النصوص والإعدادات الافتراضية' : 'Default texts and settings restored')
                 }}
                 className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1 cursor-pointer font-bold"
@@ -1160,7 +1192,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
               <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => setIsSettingsOpen(false)}
+                  onClick={cancelSettingsEdit}
                   className={`px-4 py-2 rounded-xl text-xs font-bold border cursor-pointer ${
                     isDark ? 'border-white/10 text-slate-300 hover:bg-white/5' : 'border-slate-200 text-slate-700 hover:bg-slate-50'
                   }`}
