@@ -146,6 +146,8 @@ export interface WhatsAppJob {
   paymentAmount?: string
   paymentMethod?: string
   queueNumber?: string
+  /** Patient portal username; booking confirmations carry the sign-in details. */
+  patientCode?: string
   labOrderId?: string
   documentId?: string
   documentRootKey?: string
@@ -813,7 +815,41 @@ function buildRenderContextFromJob(job: WhatsAppJob, extraCtx?: Partial<WhatsApp
   }
 }
 
+/**
+ * Patient portal sign-in details appended to the booking confirmation:
+ * username = patient code, password = the mobile number used to book.
+ * The number itself is never written in the message.
+ */
+export function buildPortalAccessBlock(job: Pick<WhatsAppJob, 'patientCode' | 'clinicSlug'>): string {
+  const code = String(job.patientCode || '').trim()
+  if (!/^\d{4,6}$/.test(code) || !job.clinicSlug) return ''
+  const loginUrl = `https://yalla-clinic.com/clinic/${encodeURIComponent(job.clinicSlug)}/patient/login?code=${code}`
+  return [
+    '',
+    '🔐 *ملفك الطبي في العيادة*',
+    `• اسم المستخدم (كود المريض): *${code}*`,
+    '• كلمة السر: رقم موبايلك اللي حجزت بيه',
+    `• ادخل من هنا: ${loginUrl}`,
+    'متشاركش الكود ده مع حد.',
+  ].join('\n')
+}
+
+function withPortalAccess(job: WhatsAppJob, text: string): string {
+  if (job.jobType !== 'booking_confirmation') return text
+  const block = buildPortalAccessBlock(job)
+  if (!block || text.includes(String(job.patientCode))) return text
+  return `${text}\n${block}`
+}
+
 export function buildWpSenderMessage(
+  job: WhatsAppJob,
+  templates?: Partial<Record<WhatsAppTemplateKey, string>>,
+  extraCtx?: Partial<WhatsAppMessageRenderContext>,
+): string {
+  return withPortalAccess(job, buildBaseWpSenderMessage(job, templates, extraCtx))
+}
+
+function buildBaseWpSenderMessage(
   job: WhatsAppJob,
   templates?: Partial<Record<WhatsAppTemplateKey, string>>,
   extraCtx?: Partial<WhatsAppMessageRenderContext>,
@@ -1325,6 +1361,7 @@ export interface ScheduleNotificationsParams {
   whatsappHasFixedTime?: boolean
   whatsappConsentPreferences?: { booking?: boolean; reminders?: boolean; documents?: boolean }
   hasFixedTime?: boolean
+  patientCode?: string
   clinicDoc?: any
   store?: WhatsAppQueueStore
   fetchImpl?: typeof fetch
@@ -1391,6 +1428,7 @@ export async function scheduleAppointmentNotifications(params: ScheduleNotificat
           appointmentDate,
           appointmentTime,
           hasFixedTime,
+          ...(params.patientCode ? { patientCode: String(params.patientCode) } : {}),
           scheduleVersion: 1,
           idempotencyKey: jobId,
           attempts: 0,
