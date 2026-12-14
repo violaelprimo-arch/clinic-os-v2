@@ -47,7 +47,6 @@ import { Label } from '@/components/ui/label'
 import { ClinicLoading } from '@/components/clinic/ClinicLoading'
 import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
 import { useEgyptianDrugs, type EgyptianDrug } from '@/hooks/useEgyptianDrugs'
-import { buildLabOrderIdempotencyKey } from '@/lib/prescription-draft'
 
 const PrescriptionEditor = dynamic(
   () => import('@/components/clinic/PrescriptionEditor').then((m) => m.PrescriptionEditor),
@@ -189,11 +188,6 @@ export function WorkspaceClinicalTabs({
   const [loadingVisits, setLoadingVisits] = useState(false)
   const [selectedHistoryVisit, setSelectedHistoryVisit] = useState<any | null>(null)
 
-  // Lab catalog for quick lab order in Labs tab
-  const [labTestsCatalog, setLabTestsCatalog] = useState<any[]>([])
-  const [quickLabTestIds, setQuickLabTestIds] = useState<string[]>([])
-  const [sendingQuickLab, setSendingQuickLab] = useState(false)
-
   // Drug directory tab state
   const { searchDrugs, syncDrugLive } = useEgyptianDrugs()
   const [tabDrugSearch, setTabDrugSearch] = useState('')
@@ -230,7 +224,6 @@ export function WorkspaceClinicalTabs({
           : String(selectedPatient?.chronicDiseases || ''),
       )
       setFollowUpDraft(String(selectedPatient?.followUpDate || selectedPatient?.nextVisitDate || ''))
-      setQuickLabTestIds([])
     })
     return () => {
       cancelled = true
@@ -307,26 +300,6 @@ export function WorkspaceClinicalTabs({
       cancelled = true
     }
   }, [clinicId, patientPhone, patientId, apptId])
-
-  // Load clinic Lab Tests catalog when Lab feature enabled
-  useEffect(() => {
-    if (!slug || !isLabEnabled) return
-    let cancelled = false
-    fetch(`/api/clinic/${encodeURIComponent(slug)}/lab?historyOnly=0`, {
-      cache: 'no-store',
-      credentials: 'same-origin',
-    })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!cancelled && Array.isArray(data?.tests)) {
-          setLabTestsCatalog(data.tests.filter((t: any) => t && t.isActive !== false))
-        }
-      })
-      .catch(() => {})
-    return () => {
-      cancelled = true
-    }
-  }, [slug, isLabEnabled])
 
   const previousVitalsRecord = useMemo(() => {
     return patientVisits.find((v) => v.id !== apptId && v.vitalSigns) || null
@@ -412,60 +385,6 @@ export function WorkspaceClinicalTabs({
       }),
     )
     toast.success(isRtl ? `تمت إضافة «${displayName}» للروشتة الحالية` : `"${displayName}" added to the current prescription`)
-  }
-
-  const handleCreateQuickLabOrder = async () => {
-    if (!selectedPatient) {
-      toast.error((isRtl ? 'اختر مريضاً أولاً لإرسال طلب التحليل' : 'Select a patient first to send a lab request'))
-      return
-    }
-    if (quickLabTestIds.length === 0) {
-      toast.error((isRtl ? 'اختر تحليلاً واحداً على الأقل' : 'Select at least one test'))
-      return
-    }
-    setSendingQuickLab(true)
-    try {
-      const chosenTests = labTestsCatalog
-        .filter((lt) => quickLabTestIds.includes(lt.id))
-        .map((lt) => ({
-          testId: lt.id,
-          testName: lt.name,
-          testCode: lt.code,
-          price: lt.price,
-          sampleType: lt.sampleType,
-          prepInstructions: lt.prepInstructions,
-        }))
-      const idempotencyKey = buildLabOrderIdempotencyKey({
-        clinicId,
-        appointmentId: apptId,
-        prescriptionId: selectedPatient.prescription_id || '',
-        testIds: chosenTests.map((t) => String(t.testId)),
-      })
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({
-          action: 'create_order',
-          patientId,
-          patientName: selectedPatient.patientName,
-          patientPhone: selectedPatient.phone || '',
-          appointmentId: apptId,
-          prescriptionId: selectedPatient.prescription_id || '',
-          idempotencyKey,
-          tests: chosenTests,
-          paymentStatus: 'unpaid',
-          assignLabQueue: false,
-        }),
-      })
-      if (!res.ok) throw new Error('LAB_ORDER_FAILED')
-      toast.success((isRtl ? 'تم إرسال طلب التحليل للمعمل وربطه بالزيارة' : 'Lab request sent and linked to the visit'))
-      setQuickLabTestIds([])
-    } catch {
-      toast.error((isRtl ? 'تعذر إنشاء طلب التحليل — أعد المحاولة' : 'Unable to create the lab request — please try again'))
-    } finally {
-      setSendingQuickLab(false)
-    }
   }
 
   const drugMatches = useMemo(() => {
@@ -892,65 +811,28 @@ export function WorkspaceClinicalTabs({
               <span>{isRtl ? 'نظام التحاليل المعملية غير مفعل في باقة العيادة الحالية. يمكنك طلب الأشعة من تبويب الروشتة.' : 'Lab tests are not included in the clinic\'s current plan. You can request imaging from the Prescription tab.'}</span>
             </div>
           ) : (
-            <div className="yc-sec motion-enter p-5 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
-                <h3 className="text-sm font-black text-foreground flex items-center gap-2">
-                  <FlaskConical className="w-4.5 h-4.5 text-teal-600" />
-                  <span>{isRtl ? 'طلب تحاليل معملية سريعة للمريض' : 'Quick lab request for the patient'}</span>
-                </h3>
-                <Badge variant="outline" className="font-mono text-[11px]">
-                  {quickLabTestIds.length} {isRtl ? 'محدد' : 'selected'}
-                </Badge>
+            <div className="yc-sec motion-enter flex flex-wrap items-center justify-between gap-3 p-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-teal-600/10 text-teal-600">
+                  <FlaskConical className="h-4.5 w-4.5" />
+                </span>
+                <div className="min-w-0">
+                  <h3 className="text-sm font-black text-foreground">{isRtl ? 'طلب تحاليل أو أشعة' : 'Order labs or imaging'}</h3>
+                  <p className="text-xs font-semibold text-muted-foreground">
+                    {isRtl
+                      ? 'اكتبهم في خانة «التحاليل والأشعة» في الروشتة، وهيتبعتوا للمعمل لوحدهم لما تحفظ.'
+                      : 'Add them under “Labs & imaging” in the prescription; they go to the lab automatically when you save.'}
+                  </p>
+                </div>
               </div>
-              {labTestsCatalog.length === 0 ? (
-                <p className="text-xs text-muted-foreground">{isRtl ? 'لا توجد تحاليل مسجلة في كتالوج المعمل بعد.' : 'No tests in the lab catalog yet.'}</p>
-              ) : (
-                <>
-                  <div className="flex flex-wrap gap-1.5">
-                    {labTestsCatalog.map((lt) => {
-                      const checked = quickLabTestIds.includes(lt.id)
-                      return (
-                        <button
-                          key={lt.id}
-                          type="button"
-                          onClick={() =>
-                            setQuickLabTestIds((prev) =>
-                              checked ? prev.filter((x) => x !== lt.id) : [...prev, lt.id],
-                            )
-                          }
-                          className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors cursor-pointer ${
-                            checked
-                              ? 'bg-teal-600 text-white border-teal-600'
-                              : 'bg-background text-foreground border-border hover:border-teal-400'
-                          }`}
-                        >
-                          {checked ? '✓ ' : '+ '}
-                          {lt.name} {lt.price ? `(${lt.price} ${currency})` : ''}
-                        </button>
-                      )
-                    })}
-                  </div>
-                  <div className="flex items-center gap-2 pt-2">
-                    <Button
-                      type="button"
-                      disabled={sendingQuickLab || quickLabTestIds.length === 0 || !selectedPatient}
-                      onClick={() => void handleCreateQuickLabOrder()}
-                      className="h-9 px-4 text-xs font-black bg-teal-600 hover:bg-teal-700 text-white rounded-xl cursor-pointer"
-                    >
-                      {sendingQuickLab ? (isRtl ? 'جاري الإرسال...' : 'Sending...') : (isRtl ? 'إرسال طلب التحليل للمعمل' : 'Send lab request')}
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => onTabChange('prescription')}
-                      className="h-9 text-xs font-bold rounded-xl cursor-pointer gap-1.5"
-                    >
-                      <Scan className="w-3.5 h-3.5 text-indigo-600" />
-                      <span>{isRtl ? 'إضافة أشعة داخل الروشتة' : 'Add imaging to the prescription'}</span>
-                    </Button>
-                  </div>
-                </>
-              )}
+              <Button
+                type="button"
+                onClick={() => onTabChange('prescription')}
+                className="h-9 shrink-0 gap-1.5 rounded-xl bg-teal-600 px-4 text-xs font-black text-white hover:bg-teal-700"
+              >
+                <Scan className="h-3.5 w-3.5" />
+                <span>{isRtl ? 'افتح الروشتة' : 'Open prescription'}</span>
+              </Button>
             </div>
           )}
 
