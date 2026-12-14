@@ -5,8 +5,6 @@ import { prescriptionClinicDetails } from '@/lib/prescription-clinic'
 import React, { useState, useEffect, useRef, useMemo } from 'react'
 import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
-import { db } from '@/lib/firebase'
-import { collection, query, where, getDocs, onSnapshot } from 'firebase/firestore'
 import { PatientLiveTurn } from '@/components/clinic/PatientLiveTurn'
 import { BookingModal } from '@/components/clinic/BookingModal'
 import { useLanguage } from '@/context/LanguageContext'
@@ -20,7 +18,6 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { ClinicLocationMap } from '@/components/clinic/ClinicLocationMap'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
 import { NotificationCenter } from '@/components/clinic/NotificationCenter'
-import { getPhoneSearchVariants } from '@/lib/countryPhoneHelper'
 import { resolveAppointmentFinancials } from '@/lib/financial-reporting'
 import { CalendarCheck, FileText, Receipt, ClipboardList, Phone, Hourglass, MessageCircle, LogOut, Pill, CheckCircle2, AlertCircle, X, Download, Calendar, Building2, Stethoscope, Plus, Loader2, Eye, ShieldCheck, ExternalLink, MapPin, Navigation, Compass, ChevronLeft, Trash2, Clock, Activity, CreditCard, LayoutDashboard, Search, Filter, User, ArrowRight, TrendingUp, Sparkles, Heart } from 'lucide-react'
 import { doctorDisplayName } from '@/lib/utils'
@@ -43,6 +40,7 @@ export default function PatientDashboardPage() {
     name: string
     clinic_id: string
     age?: string
+    patientCode?: string
   } | null>(null)
 
   const [clinic, setClinic] = useState<any>(null)
@@ -104,71 +102,51 @@ export default function PatientDashboardPage() {
     return () => { cancelled = true }
   }, [slug, router])
 
-  // 2. Load Patient Data (Appointments, Prescriptions, Account)
+  // 2. Load the patient's own file through the server. Patient browsers have
+  // no Firestore access (rules allow clinic staff only); the HttpOnly
+  // patient_session cookie scopes this to one clinic and one patient.
   useEffect(() => {
     if (!patient?.phone) return
-
-    const cleanPhone = patient.phone.trim().replace(/\s+/g, '')
-    const phoneVariants = getPhoneSearchVariants(cleanPhone)
-    const searchPhones = phoneVariants.length > 0 ? phoneVariants.slice(0, 10) : [cleanPhone]
-    const clinicId = patient.clinic_id || clinic?.id || slug
+    let cancelled = false
 
     const loadRecords = async () => {
       try {
-        // Appointments query
-        const apptQ = query(
-          collection(db, 'appointments'),
-          where('clinic_id', '==', clinicId),
-          where('phone', 'in', searchPhones)
-        )
-        const apptSnap = await getDocs(apptQ)
-        const appts = apptSnap.docs
-          .map((d) => ({ id: d.id, ...d.data() } as any))
-          .sort((a, b) => new Date(b.date || b.createdAt).getTime() - new Date(a.date || a.createdAt).getTime())
-        setAppointments(appts)
-
-        // Prescriptions query
-        const rxQ = query(
-          collection(db, 'prescriptions'),
-          where('clinic_id', '==', clinicId),
-          where('patientPhone', 'in', searchPhones)
-        )
-        const rxSnap = await getDocs(rxQ)
-        const rxs = rxSnap.docs
-          .map((d) => ({ id: d.id, ...d.data() } as any))
-          .filter((rx) => rx.status === 'approved' || rx.status === 'finalized' || !rx.status)
-          .sort((a, b) => new Date(b.date || b.createdAt).getTime() - new Date(a.date || a.createdAt).getTime())
-        setPrescriptions(rxs)
-
+        const res = await fetch(`/api/patient/file?slug=${encodeURIComponent(slug)}`, {
+          cache: 'no-store',
+          credentials: 'same-origin',
+        })
+        if (res.status === 401) {
+          try { localStorage.removeItem('patient_auth') } catch {}
+          if (!cancelled) router.push(`/clinic/${slug}/patient/login`)
+          return
+        }
+        const data = await res.json().catch(() => ({}))
+        if (cancelled || !res.ok || !data.success) return
+        setAppointments(Array.isArray(data.appointments) ? data.appointments : [])
+        setPrescriptions(Array.isArray(data.prescriptions) ? data.prescriptions : [])
       } catch (err) {
         console.error('Error loading patient records:', err)
       } finally {
-        setLoading(false)
+        if (!cancelled) setLoading(false)
       }
     }
 
-    loadRecords()
+    void loadRecords()
+    // Keep queue status fresh while the page is open.
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void loadRecords()
+    }, 20_000)
 
-    // Real-time listener on appointments
-    const apptRealtimeQ = query(
-      collection(db, 'appointments'),
-      where('clinic_id', '==', clinicId),
-      where('phone', 'in', searchPhones)
-    )
-    const unsubAppts = onSnapshot(apptRealtimeQ, (snap) => {
-      const liveList = snap.docs
-        .map((d) => ({ id: d.id, ...d.data() } as any))
-        .sort((a, b) => new Date(b.date || b.createdAt).getTime() - new Date(a.date || a.createdAt).getTime())
-      setAppointments(liveList)
-      setLoading(false)
-    })
-
-    return () => unsubAppts()
-  }, [patient, clinic, slug])
+    return () => {
+      cancelled = true
+      window.clearInterval(timer)
+    }
+  }, [patient?.phone, slug, router])
 
   // Logout Handler
   const handleLogout = () => {
     localStorage.removeItem('patient_auth')
+    void fetch('/api/patient/code-login', { method: 'DELETE', credentials: 'same-origin' }).catch(() => {})
     toast.success((isRtl ? 'تم تسجيل الخروج بنجاح' : 'Signed out successfully'))
     router.push(`/clinic/${slug}/patient/login`)
   }
@@ -410,6 +388,12 @@ export default function PatientDashboardPage() {
                     <Phone className="w-3 h-3 text-sky-500 shrink-0" />
                     <span>{patientPhone}</span>
                   </p>
+                  {patient?.patientCode && (
+                    <span className="inline-flex items-center gap-1 mt-1 me-1 text-[11px] font-black text-[#087CF4] bg-[#087CF4]/10 px-2 py-0.5 rounded-md">
+                      <span>{isRtl ? 'كود المريض' : 'Patient code'}</span>
+                      <span className="font-mono tabular-nums" dir="ltr">{patient.patientCode}</span>
+                    </span>
+                  )}
                   {patientAge && (
                     <span className="inline-block mt-1 text-[11px] text-slate-600 dark:text-slate-300 font-bold bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
                       {patientAge} {isRtl ? 'سنة' : 'years'}

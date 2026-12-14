@@ -25,6 +25,7 @@ import {
 import { isClinicSuspended } from '@/lib/clinicAccessPolicy'
 import { scheduleBackgroundTask } from '@/lib/server/background-task'
 import { scheduleAppointmentNotifications } from '@/lib/server/whatsapp-scheduler'
+import { allocateOrGetClinicPatientServer } from '@/lib/server/erp-store'
 
 export async function POST(
   req: NextRequest,
@@ -228,11 +229,27 @@ export async function POST(
       }
     }
 
+    // Every booking opens (or reuses) the patient's file with a 4-digit code.
+    const clinicPatient = await allocateOrGetClinicPatientServer({
+      clinicId,
+      name: cleanName,
+      phone: cleanPhone,
+      age: calculatedAge || null,
+      birthDate: birthDate || null,
+      gender: gender || 'أنثى',
+      residence: residence || null,
+    }).catch((error) => {
+      console.error('[in-clinic-booking] Patient file failed:', error instanceof Error ? error.message : error)
+      return null
+    })
+
     // 8. Prepare appointment data with source: 'in_clinic'
     const newAppointmentData = {
       clinic_id: clinicId,
       branch_id: effectiveBranchId || null,
       branchName,
+      patientId: clinicPatient?.id || '',
+      patientCode: clinicPatient?.patientCode || '',
       patientName: cleanName,
       phone: cleanPhone,
       age: calculatedAge || null,
@@ -371,6 +388,7 @@ export async function POST(
           whatsappConsentPreferences: newAppointmentData.whatsappConsentPreferences || undefined,
           whatsappReminderTime: newAppointmentData.whatsappReminderTime,
           whatsappHasFixedTime: newAppointmentData.whatsappHasFixedTime,
+          patientCode: newAppointmentData.patientCode || undefined,
           clinicDoc: clinic,
         }),
       'whatsapp-in-clinic-booking',

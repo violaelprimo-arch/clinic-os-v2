@@ -258,6 +258,40 @@ async function nextMonotonicCounter(counterKey: string, initialFloor = 10000): P
   }
 }
 
+/** Patient codes are 4 digits (1001-9999) and unique inside one clinic. */
+export const PATIENT_CODE_4D_FLOOR = 1000
+export const PATIENT_CODE_4D_MAX = 9999
+const LEGACY_PATIENT_CODE_FLOOR = 10000
+
+async function isPatientCodeTaken(clinicId: string, patientCode: string): Promise<boolean> {
+  const rows = await activeStore
+    .queryByFields('clinic_patients', { clinicId, patientCode }, 1)
+    .catch(() => [])
+  return rows.length > 0
+}
+
+/**
+ * Allocate a new permanent patient code for one clinic.
+ * New patients get 4 digits from a per-clinic counter. The counter lease can
+ * be lost under heavy load, so every code is checked against the clinic's
+ * patients before use and skipped if another request already took it. When a
+ * clinic passes 9999 patients the legacy 5-digit counter (10001+) continues,
+ * so codes never repeat and never collide with older 5-digit codes.
+ */
+export async function allocatePatientCodeServer(clinicId: string): Promise<string> {
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const n = await nextMonotonicCounter(`${clinicId}_patient_code_4d`, PATIENT_CODE_4D_FLOOR)
+    if (n > PATIENT_CODE_4D_MAX) break
+    const code = String(n)
+    if (!(await isPatientCodeTaken(clinicId, code))) return code
+  }
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const code = String(await nextMonotonicCounter(`${clinicId}_patient_code`, LEGACY_PATIENT_CODE_FLOOR))
+    if (!(await isPatientCodeTaken(clinicId, code))) return code
+  }
+  throw new Error('PATIENT_CODE_ALLOCATION_FAILED')
+}
+
 export async function allocateOrGetClinicPatientServer(params: {
   clinicId: string
   name: string
@@ -288,8 +322,7 @@ export async function allocateOrGetClinicPatientServer(params: {
     // Ensure patient has a permanent code (safe migration for legacy records)
     let patientCode = String(matched.patientCode || '').trim()
     if (!/^\d+$/.test(patientCode)) {
-      const nextNum = await nextMonotonicCounter(`${clinicId}_patient_code`, 10000)
-      patientCode = String(nextNum)
+      patientCode = await allocatePatientCodeServer(clinicId)
     }
     const updated: ClinicPatientRecord = {
       ...matched,
@@ -310,9 +343,8 @@ export async function allocateOrGetClinicPatientServer(params: {
     return updated
   }
 
-  // 2. Allocate brand new numeric code atomically (never reused)
-  const nextNum = await nextMonotonicCounter(`${clinicId}_patient_code`, 10000)
-  const patientCode = String(nextNum)
+  // 2. Allocate a brand new 4-digit code (unique in this clinic, never reused)
+  const patientCode = await allocatePatientCodeServer(clinicId)
 
   const newRecord: Omit<ClinicPatientRecord, 'id'> = {
     clinicId,

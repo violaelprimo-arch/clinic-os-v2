@@ -71,6 +71,10 @@ export function LinearBarcodeSvg({
   )
 }
 
+function isQrLink(raw: string): boolean {
+  return /^https?:\/\/[^\s]{1,240}$/.test(raw)
+}
+
 export function PatientQrCode({
   value,
   size = 84,
@@ -82,11 +86,13 @@ export function PatientQrCode({
   showText?: boolean
   className?: string
 }) {
-  const clean =
-    String(value || '0000')
-      .trim()
-      .replace(/[^0-9A-Za-z._-]/g, '')
-      .slice(0, 32) || '0000'
+  const raw = String(value || '').trim()
+  // Full links (e.g. the signed patient-file link) are encoded as-is;
+  // plain codes keep the old strict cleaning.
+  const isLink = isQrLink(raw)
+  const clean = isLink
+    ? raw
+    : raw.replace(/[^0-9A-Za-z._-]/g, '').slice(0, 32) || '0000'
 
   const [svgDataUrl, setSvgDataUrl] = useState<string>('')
 
@@ -111,7 +117,7 @@ export function PatientQrCode({
       {svgDataUrl ? (
         <img
           src={svgDataUrl}
-          alt={`QR Code ${clean}`}
+          alt={isLink ? 'QR Code' : `QR Code ${clean}`}
           width={size}
           height={size}
           className="block rounded-md"
@@ -126,7 +132,7 @@ export function PatientQrCode({
           QR
         </div>
       )}
-      {showText && (
+      {showText && !isLink && (
         <span className="text-[11px] font-mono font-black tracking-wider text-slate-800 mt-1" dir="ltr">
           #{clean}
         </span>
@@ -152,7 +158,8 @@ export function BarcodeSvg({
   if (mode === 'barcode') {
     return <LinearBarcodeSvg value={value} height={height} showText={showText} className={className} />
   }
-  const size = Math.max(64, Math.min(120, Math.round(height * 1.8)))
+  // Links carry more data, so they need a bigger QR to stay easy to scan.
+  const size = isQrLink(String(value || '').trim()) ? 132 : Math.max(64, Math.min(120, Math.round(height * 1.8)))
   return <PatientQrCode value={value} size={size} showText={showText} className={className} />
 }
 

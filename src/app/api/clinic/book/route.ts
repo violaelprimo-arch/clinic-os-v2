@@ -24,6 +24,7 @@ import { issueBookingPushClaim } from '@/lib/server/push-access'
 import { dispatchPatientPushNotification } from '@/lib/pushDispatcher'
 import { createAtomicAppointmentServer } from '@/lib/server/firebase-rest'
 import { allocateOrGetClinicPatientServer } from '@/lib/server/erp-store'
+import { buildPatientFilePath, createPatientFileToken } from '@/lib/server/patient-portal-access'
 import { scheduleAppointmentNotifications } from '@/lib/server/whatsapp-scheduler'
 import { isClinicSuspended } from '@/lib/clinicAccessPolicy'
 import { calculatePatientLivePosition } from '@/lib/queueCalculations'
@@ -246,9 +247,14 @@ export async function POST(req: NextRequest) {
     })
 
     if (existingDuplicate) {
+      const dupCode = String(existingDuplicate.patientCode || '')
       return NextResponse.json({
         success: true,
         isExisting: true,
+        patientCode: dupCode,
+        patientFileUrl: dupCode
+          ? buildPatientFilePath(String(cData.slug || slug), dupCode, await createPatientFileToken({ clinicId, patientCode: dupCode }))
+          : '',
         appointmentId: existingDuplicate.id,
         queueNumber: existingDuplicate.queue_number,
         aheadCount: 0,
@@ -287,7 +293,14 @@ export async function POST(req: NextRequest) {
       birthDate: birthDate || null,
       gender: gender || 'أنثى',
       residence: residence || null,
-    }).catch(() => null)
+    }).catch((error) => {
+      // Booking must still succeed, but a missing patient file has to be visible in logs.
+      logStructuredEvent('error', 'booking.patient_file_failed', {
+        clinicId,
+        message: error instanceof Error ? error.message : String(error),
+      })
+      return null
+    })
 
     const newAppt = {
       clinic_id: clinicId,
@@ -457,6 +470,7 @@ export async function POST(req: NextRequest) {
           whatsappConsentPreferences: newAppt.whatsappConsentPreferences || undefined,
           whatsappReminderTime: newAppt.whatsappReminderTime,
           whatsappHasFixedTime: newAppt.whatsappHasFixedTime,
+          patientCode: newAppt.patientCode || undefined,
           clinicDoc: cData,
         }),
       'whatsapp-booking-notifications',
@@ -500,12 +514,26 @@ export async function POST(req: NextRequest) {
       bookingDateStr: bookingDate
     })
 
+    let patientFileUrl = ''
+    if (clinicPatient?.patientCode) {
+      try {
+        patientFileUrl = buildPatientFilePath(
+          String(cData.slug || slug),
+          clinicPatient.patientCode,
+          await createPatientFileToken({ clinicId, patientCode: clinicPatient.patientCode }),
+        )
+      } catch (error) {
+        console.warn('[booking] Patient file link unavailable:', error instanceof Error ? error.message : 'UNKNOWN')
+      }
+    }
+
     return NextResponse.json({
       success: true,
       appointmentId: docRef.id,
       id: docRef.id,
       bookingType: 'clinic',
       patientCode: clinicPatient?.patientCode || '',
+      patientFileUrl,
       patientId: clinicPatient?.id || '',
       pushRegistrationToken,
       queueNumber,
