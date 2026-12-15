@@ -34,6 +34,8 @@ import { useLanguage } from '@/context/LanguageContext'
 import { serverMessage } from '@/lib/utils'
 import { AnimatedNumber } from '@/components/common/AnimatedNumber'
 import { Modal, ModalHeader, LatchedModal } from '@/components/ui/modal'
+import { fetchLabSnapshot, labMutation, useLabOfflineReload } from '@/lib/offline/lab-offline'
+import { isQueuedResponse } from '@/lib/offline/offline-fetch'
 
 const LAB_FLOW_ORDER: LabOrderStatus[] = [
   'requested',
@@ -97,7 +99,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
     setLoading(true)
     try {
       const [labRes, invRes] = await Promise.all([
-        fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store', credentials: 'same-origin' }),
+        fetchLabSnapshot(slug, `/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store', credentials: 'same-origin' }),
         fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory`, { cache: 'no-store', credentials: 'same-origin' }).catch(() => null),
       ])
       if (labRes.status === 403) {
@@ -122,11 +124,12 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
       setLoading(false)
     }
   }
+  useLabOfflineReload(() => loadLab())
 
   useEffect(() => {
     let cancelled = false
     Promise.all([
-      fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store', credentials: 'same-origin' }),
+      fetchLabSnapshot(slug, `/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store', credentials: 'same-origin' }),
       fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory`, { cache: 'no-store', credentials: 'same-origin' }).catch(() => null),
     ])
       .then(async ([labRes, invRes]) => {
@@ -180,16 +183,11 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
     if (savingTest) return
     setSavingTest(true)
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({
+      const res = await labMutation(slug, {
           action: 'upsert_test',
           ...testForm,
           price: Number(testForm.price || 0),
-        }),
-      })
+        })
       if (!res.ok) {
         const d = await res.json().catch(() => ({}))
         toast.error(serverMessage(d.error, isRtl) || (isRtl ? 'تعذر حفظ التحليل' : 'Could not save the test'))
@@ -225,11 +223,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
           prepInstructions: t.prepInstructions,
         }))
 
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({
+      const res = await labMutation(slug, {
           action: 'create_order',
           patientId: selectedPatient?.id,
           patientName: pName,
@@ -237,8 +231,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
           tests: chosenTests,
           paymentStatus: orderPaymentStatus,
           assignLabQueue: true,
-        }),
-      })
+        })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر إنشاء طلب التحليل' : 'Could not create the lab order'))
@@ -269,12 +262,8 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
     successPrefix?: string,
   ) => {
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'queue_action', orderId, queueAction }),
-      })
+      const res = await labMutation(slug, { action: 'queue_action', orderId, queueAction })
+      if (isQueuedResponse(res)) { void loadLab(); return }
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر تنفيذ إجراء طابور المعمل' : 'Could not update the lab queue'))
@@ -305,12 +294,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
 
   const handleTransition = async (orderId: string, toStatus: LabOrderStatus) => {
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ action: 'transition_order', orderId, toStatus }),
-      })
+      const res = await labMutation(slug, { action: 'transition_order', orderId, toStatus })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر تحديث حالة التحليل' : 'Could not update the test status'))
@@ -338,12 +322,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
       return
     }
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ action: 'collect_payment', orderId, amount, refund }),
-      })
+      const res = await labMutation(slug, { action: 'collect_payment', orderId, amount, refund })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر تنفيذ العملية المالية للمعمل' : 'Could not complete the lab payment operation'))
@@ -364,19 +343,14 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
     if (!resultOrder || savingResult) return
     setSavingResult(true)
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({
+      const res = await labMutation(slug, {
           action: 'save_result',
           orderId: resultOrder.id,
           rows: resultRows.filter((r) => r.parameter.trim() || r.value.trim()),
           notes: resultNotes,
           pdfUrl: resultPdfUrl,
           approve,
-        }),
-      })
+        })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) {
         toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر حفظ النتيجة' : 'Could not save the result'))

@@ -130,3 +130,34 @@ test('outbox helpers: slug from URL and network-error detection', () => {
   assert.equal(isNetworkError(abort), false)
   assert.equal(isNetworkError(new Error('HTTP 500')), false)
 })
+
+test('lab: waiting offline changes are laid over the last lab data in order', async () => {
+  const { overlayLabSnapshot } = await import('../src/lib/offline/lab-offline.ts')
+  const entry = (n, body) => ({ id: `k${n}`, createdAt: n, slug: 'demo', kind: `lab:${body.action}`, status: 'pending', body: JSON.stringify(body), url: '/api/clinic/demo/lab', method: 'POST', headers: {}, labelAr: '', labelEn: '', attempts: 0 })
+  const data = {
+    orders: [
+      { id: 'o1', status: 'awaiting_sample', labQueueNumber: 1, tests: [{ testName: 'CBC', price: 150 }], dueAmount: 150, paidAmount: 0 },
+      { id: 'o2', status: 'awaiting_sample', labQueueNumber: 2, tests: [], dueAmount: 0, paidAmount: 0 },
+    ],
+    results: [],
+  }
+  const out = overlayLabSnapshot(data, [
+    entry(1, { action: 'queue_action', orderId: 'o1', queueAction: 'call' }),
+    entry(2, { action: 'queue_action', orderId: 'o1', queueAction: 'complete_sample' }),
+    entry(3, { action: 'save_result', orderId: 'o1', resultType: 'lab', rows: [{ parameter: 'Hb', value: '13' }], approve: true }),
+    entry(4, { action: 'collect_payment', orderId: 'o1', amount: 150 }),
+    entry(5, { action: 'create_order', patientName: 'جديد', orderType: 'radiology', tests: [{ testName: 'X-Ray', price: 200 }], paymentStatus: 'unpaid' }),
+    { ...entry(6, { action: 'queue_action', orderId: 'o2', queueAction: 'call' }), slug: 'other-clinic' },
+  ], 'demo')
+  const o1 = out.orders.find((o) => o.id === 'o1')
+  assert.equal(o1.status, 'approved')
+  assert.equal(o1.paymentStatus, 'paid')
+  assert.equal(o1.pendingSync, true)
+  assert.equal(out.results[0].orderId, 'o1')
+  assert.deepEqual(out.results[0].rows, [{ parameter: 'Hb', value: '13' }])
+  assert.equal(out.orders.find((o) => o.id === 'o2').status, 'awaiting_sample', 'another clinic\'s change is ignored')
+  const created = out.orders[0]
+  assert.match(created.id, /^offline_/)
+  assert.equal(created.totalAmount, 200)
+  assert.equal(data.orders[0].status, 'awaiting_sample', 'input is not mutated')
+})

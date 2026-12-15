@@ -5,18 +5,17 @@
  * Runs at most every 6 hours, and again after each new deploy.
  */
 
+// Offline scope agreed with the clinic owner (2026-12-15):
+// clinic = walk-in booking, consultation, queue, prescriptions;
+// lab = check-in / check-out, lab tests, radiology, results and reports.
 const ADMIN_PAGES = [
-  '', '/booking', '/doctor', '/patients', '/patients/offline-template', '/prescriptions',
-  '/drugs', '/lab', '/inventory', '/expenses', '/finance', '/analytics', '/accounts',
-  '/branches', '/settings', '/whatsapp', '/ai-training',
+  '', '/booking', '/doctor', '/prescriptions', '/patients', '/patients/offline-template', '/lab',
 ]
 const LAB_PAGES = [
-  '', '/orders', '/samples', '/patients', '/tests', '/radiology', '/inventory', '/finance',
-  '/accounts', '/settings', '/whatsapp', '/tv',
+  '', '/orders', '/samples', '/tests', '/radiology', '/patients',
 ]
 const DATA_PATHS = [
   '/staff-profile', '/branches', '/settings', '/lab', '/lab?historyOnly=1', '/inventory',
-  '/patients/search?limit=300',
 ]
 const EVERY_MS = 6 * 60 * 60 * 1000
 const VERSION = process.env.NEXT_PUBLIC_APP_VERSION || 'dev'

@@ -43,6 +43,8 @@ import {
   LabWorkflowStepper,
 } from '@/components/clinic/lab/YallaLabMotion'
 import { motion, AnimatePresence } from 'framer-motion'
+import { fetchLabSnapshot, labMutation, useLabOfflineReload } from '@/lib/offline/lab-offline'
+import { isQueuedResponse } from '@/lib/offline/offline-fetch'
 
 export default function LabReceptionPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
@@ -75,7 +77,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
   const loadData = async () => {
     try {
       const [res, invRes, prof] = await Promise.all([
-        fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store' }),
+        fetchLabSnapshot(slug, `/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store' }),
         fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory`, { cache: 'no-store' }).catch(() => null),
         loadClinicProfile(slug).catch(() => null),
       ])
@@ -98,6 +100,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
       setLoading(false)
     }
   }
+  useLabOfflineReload(() => loadData())
 
   useEffect(() => {
     void loadData()
@@ -217,11 +220,8 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
     queueAction: 'call' | 'recall' | 'skip' | 'no_show' | 'requeue' | 'complete_sample',
   ) => {
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'queue_action', orderId, queueAction }),
-      })
+      const res = await labMutation(slug, { action: 'queue_action', orderId, queueAction })
+      if (isQueuedResponse(res)) { await loadData(); return }
       const data = await res.json()
       if (!res.ok) return toast.error(data.error || 'تعذر تنفيذ إجراء الدور')
       publishClinicQueueSignal(slug)
@@ -291,10 +291,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
       let lastQueueNum: any = ''
       for (const grp of groups) {
         const total = grp.items.reduce((s, t) => s + (Number(t.price) || 0), 0)
-        const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
+        const res = await labMutation(slug, {
             action: 'create_order',
             patientId: selectedPatient?.id,
             patientName,
@@ -306,8 +303,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
             paidAmount: paymentStatus === 'paid' ? total : 0,
             assignLabQueue: assignQueue,
             idempotencyKey: `lab_portal_${slug}_${grp.type}_${Date.now()}`,
-          }),
-        })
+          })
         const data = await res.json()
         if (!res.ok) return toast.error(data.error || 'تعذر تسجيل الطلب')
         if (data.order?.labQueueNumber) lastQueueNum = data.order.labQueueNumber
@@ -335,11 +331,8 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
 
   const handleCollectPayment = async (order: LabOrder) => {
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'collect_payment', orderId: order.id, amount: order.dueAmount, paymentMethod: 'cash' }),
-      })
+      const res = await labMutation(slug, { action: 'collect_payment', orderId: order.id, amount: order.dueAmount, paymentMethod: 'cash' })
+      if (isQueuedResponse(res)) { await loadData(); return }
       const data = await res.json()
       if (!res.ok) return toast.error(data.error || 'تعذر تحصيل المبلغ')
       toast.success('تم التحصيل بنجاح')

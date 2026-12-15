@@ -26,6 +26,7 @@ import { BarcodeSvg } from '@/components/clinic/lab/BarcodeSvg'
 import { A4LabReport, ReportDesignControls, type LabReportDesignStyle } from '@/components/clinic/lab/A4LabReport'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
 import { getLabDisplayPatientName, type LabOrder, type LabResultRecord, type LabResultRow, type LabTestDefinition } from '@/lib/clinic-erp'
+import { fetchLabSnapshot, labMutation, useLabOfflineReload } from '@/lib/offline/lab-offline'
 
 export default function LabTestsWorkspacePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
@@ -86,7 +87,7 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
   const loadData = async () => {
     try {
       const [res, clinicProfile] = await Promise.all([
-        fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store' }),
+        fetchLabSnapshot(slug, `/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store' }),
         loadClinicProfile(slug).catch(() => null),
       ])
       if (clinicProfile) {
@@ -115,6 +116,7 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
       toast.error('تعذر تحميل بيانات التحاليل')
     }
   }
+  useLabOfflineReload(() => loadData())
 
   useEffect(() => {
     void loadData()
@@ -253,10 +255,7 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
     if (!selectedOrder) return toast.error('اختر طلباً أولاً')
     setSaving(true)
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const res = await labMutation(slug, {
           action: 'save_result',
           orderId: selectedOrder.id,
           resultId: existingResult?.id,
@@ -264,8 +263,7 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
           rows,
           notes,
           approve,
-        }),
-      })
+        })
       const data = await res.json()
       if (!res.ok) return toast.error(data.error || 'تعذر حفظ النتيجة')
       toast.success(approve ? 'تم حفظ واعتماد نتيجة التحليل بنجاح!' : 'تم حفظ مسودة التحليل بنجاح')
