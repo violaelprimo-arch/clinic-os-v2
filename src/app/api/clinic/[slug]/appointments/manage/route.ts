@@ -10,6 +10,7 @@ import {
   scheduleFollowUpReminder,
 } from '@/lib/server/whatsapp-scheduler'
 import { scheduleBackgroundTask } from '@/lib/server/background-task'
+import { withIdempotency } from '@/lib/server/idempotency'
 
 export const dynamic = 'force-dynamic'
 
@@ -22,7 +23,7 @@ type ManageAction = 'edit_turn' | 'reject_payment' | 'discount' | 'reschedule' |
 /** Longest chief complaint kept on an appointment (booking form, reception, doctor). */
 const MAX_COMPLAINT_LENGTH = 500
 
-export async function POST(
+async function handlePOST(
   req: NextRequest,
   { params }: { params: Promise<{ slug: string }> },
 ) {
@@ -292,3 +293,5 @@ export async function POST(
     )
   }
 }
+
+export const POST = withIdempotency('appointments/manage:POST', handlePOST)

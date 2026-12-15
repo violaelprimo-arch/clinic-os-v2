@@ -10,6 +10,7 @@ import {
   listExpensesServer,
   updateExpenseServer,
 } from '@/lib/server/erp-store'
+import { withIdempotency } from '@/lib/server/idempotency'
 
 export const dynamic = 'force-dynamic'
 
@@ -63,7 +64,7 @@ export async function GET(
   }
 }
 
-export async function POST(
+async function handlePOST(
   req: NextRequest,
   context: { params: Promise<{ slug: string }> },
 ) {
@@ -112,7 +113,7 @@ export async function POST(
   }
 }
 
-export async function PATCH(
+async function handlePATCH(
   req: NextRequest,
   context: { params: Promise<{ slug: string }> },
 ) {
@@ -161,3 +162,7 @@ export async function PATCH(
     return NextResponse.json({ error: err?.message || 'تعذر تحديث المصروف' }, { status, headers: noStore })
   }
 }
+
+export const POST = withIdempotency('expenses:POST', handlePOST)
+
+export const PATCH = withIdempotency('expenses:PATCH', handlePATCH)

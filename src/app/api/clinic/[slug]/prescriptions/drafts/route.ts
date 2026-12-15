@@ -3,6 +3,7 @@ import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { sameOriginMutation } from '@/lib/server/push-access'
 import { buildPrescriptionDraftScope } from '@/lib/prescription-draft'
 import { deleteDocument, readDocument, writeDocument } from '@/lib/server/firebase-rest'
+import { withIdempotency } from '@/lib/server/idempotency'
 
 export const dynamic = 'force-dynamic'
 
@@ -63,7 +64,7 @@ export async function GET(
   )
 }
 
-export async function PUT(
+async function handlePUT(
   req: NextRequest,
   { params }: { params: Promise<{ slug: string }> },
 ) {
@@ -118,7 +119,7 @@ export async function PUT(
   )
 }
 
-export async function DELETE(
+async function handleDELETE(
   req: NextRequest,
   { params }: { params: Promise<{ slug: string }> },
 ) {
@@ -143,3 +144,7 @@ export async function DELETE(
 
   return NextResponse.json({ success: true, scopeKey: scope.scopeKey }, { headers: noStore })
 }
+
+export const PUT = withIdempotency('prescriptions/drafts:PUT', handlePUT)
+
+export const DELETE = withIdempotency('prescriptions/drafts:DELETE', handleDELETE)
