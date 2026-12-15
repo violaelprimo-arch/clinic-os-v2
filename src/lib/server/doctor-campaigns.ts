@@ -27,7 +27,9 @@ import {
   normalizeCampaignPhone,
   renderCampaignMessage,
   sanitizeAudienceFilters,
+  sanitizeImportedContacts,
   type CampaignAudienceFilters,
+  type CampaignImportedContact,
   type CampaignAudienceMember,
   type CampaignCounts,
   type CampaignRecipient,
@@ -125,12 +127,23 @@ export function campaignMessageFor(campaign: Pick<DoctorCampaign, 'message' | 'i
 /* Audience                                                            */
 /* ------------------------------------------------------------------ */
 
-export async function loadCampaignAudience(filters: CampaignAudienceFilters) {
+export async function loadCampaignAudience(filters: CampaignAudienceFilters, imported: CampaignImportedContact[] = []) {
+  // Uploaded numbers that already belong to a registered doctor or trial
+  // request keep that record, so both collections are read when importing.
+  const needClinics = filters.source !== 'trial_requests' || imported.length > 0
+  const needRequests = filters.source === 'trial_requests' || filters.source === 'both' || imported.length > 0
   const [clinics, requests] = await Promise.all([
-    filters.source === 'trial_requests' ? Promise.resolve([]) : listCollectionDocuments('clinics', 3000),
-    filters.source === 'clinics' ? Promise.resolve([]) : listCollectionDocuments('trial_requests', 3000),
+    needClinics ? listCollectionDocuments('clinics', 3000) : Promise.resolve([]),
+    needRequests ? listCollectionDocuments('trial_requests', 3000) : Promise.resolve([]),
   ])
-  return buildCampaignAudience(clinics, requests, filters)
+  if (filters.source === 'imported') {
+    // Only the sheet: enrich an uploaded number with the matching record, never add others.
+    const known = buildCampaignAudience(clinics, requests, { ...filters, source: 'both', clinicStatus: 'all', packageName: '', specialty: '', includeConvertedRequests: true }, new Date())
+    const byPhone = new Map(known.map((m) => [m.phone, m]))
+    const fromSheet = buildCampaignAudience([], [], filters, new Date(), imported)
+    return fromSheet.map((m) => byPhone.get(m.phone) || m)
+  }
+  return buildCampaignAudience(clinics, requests, filters, new Date(), imported)
 }
 
 /** phone -> contact doc for every phone (reads in batches of 100). */
@@ -150,8 +163,8 @@ export interface AudienceMemberWithFlags extends CampaignAudienceMember {
   lastCampaignAt: string
 }
 
-export async function previewCampaignAudience(filters: CampaignAudienceFilters): Promise<AudienceMemberWithFlags[]> {
-  const audience = await loadCampaignAudience(filters)
+export async function previewCampaignAudience(filters: CampaignAudienceFilters, imported: CampaignImportedContact[] = []): Promise<AudienceMemberWithFlags[]> {
+  const audience = await loadCampaignAudience(filters, imported)
   const contacts = await readCampaignContacts(audience.map((m) => m.phone))
   return audience.map((m) => {
     const c = contacts.get(m.phone)
@@ -168,6 +181,8 @@ export interface CreateCampaignInput {
   message: string
   senderClinicId: string
   filters: CampaignAudienceFilters
+  /** Numbers uploaded from an Excel / CSV sheet. */
+  imported: CampaignImportedContact[]
   /** Audience keys chosen in the preview. Empty = whole filtered audience. */
   selectedKeys: string[]
   excludeRecentDays: number
@@ -192,7 +207,7 @@ export function parseCreateCampaignInput(body: any, now = new Date()): CreateCam
   if (message.length > CAMPAIGN_MAX_MESSAGE_LENGTH) throw new CampaignInputError('MESSAGE_TOO_LONG', 'نص الرسالة أطول من المسموح.')
   if (!/^[A-Za-z0-9_-]{1,128}$/.test(senderClinicId)) throw new CampaignInputError('SENDER_REQUIRED', 'اختار رقم الواتساب اللي هيبعت الحملة.')
   const selectedKeys = Array.isArray(body?.selectedKeys)
-    ? body.selectedKeys.filter((k: unknown) => typeof k === 'string' && /^(clinic|request):[A-Za-z0-9_-]{1,128}$/.test(k)).slice(0, CAMPAIGN_MAX_RECIPIENTS)
+    ? body.selectedKeys.filter((k: unknown) => typeof k === 'string' && /^((clinic|request):[A-Za-z0-9_-]{1,128}|import:\d{10,15})$/.test(k)).slice(0, CAMPAIGN_MAX_RECIPIENTS * 2)
     : []
   const recent = Math.round(Number(body?.excludeRecentDays ?? 3))
   let scheduledAt = ''
@@ -209,6 +224,7 @@ export function parseCreateCampaignInput(body: any, now = new Date()): CreateCam
     message,
     senderClinicId,
     filters: sanitizeAudienceFilters(body?.filters),
+    imported: sanitizeImportedContacts(body?.imported),
     selectedKeys,
     excludeRecentDays: Number.isFinite(recent) && recent >= 0 && recent <= 90 ? recent : 3,
     includeOptOutLine: body?.includeOptOutLine !== false,
@@ -246,7 +262,10 @@ export async function createDoctorCampaign(input: CreateCampaignInput, ownerEmai
   const sender = await readDocument(`clinics/${input.senderClinicId}`)
   if (!sender) throw new CampaignInputError('SENDER_NOT_FOUND', 'عيادة الإرسال غير موجودة.')
   // The sender number never messages its own clinic.
-  const audience = (await loadCampaignAudience(input.filters))
+  if (input.filters.source === 'imported' && !input.imported.length) {
+    throw new CampaignInputError('NO_RECIPIENTS', 'ارفع شيت فيه أرقام الأول.')
+  }
+  const audience = (await loadCampaignAudience(input.filters, input.imported))
     .filter((m) => !(m.source === 'clinic' && m.refId === input.senderClinicId))
   const contacts = await readCampaignContacts(audience.map((m) => m.phone))
   const now = new Date()

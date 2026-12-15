@@ -50,7 +50,7 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const owner = await requireOwner(request)
-    const body = await readJson(request, 64 * 1024)
+    const body = await readJson(request, 256 * 1024)
     const input = parseCreateCampaignInput(body)
     const { campaign, excluded } = await createDoctorCampaign(input, owner.email || 'owner')
     return NextResponse.json({ success: true, campaign: campaignSummary(campaign), excluded }, { status: 201, headers: noStore })

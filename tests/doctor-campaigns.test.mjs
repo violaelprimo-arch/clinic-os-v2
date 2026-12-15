@@ -210,3 +210,47 @@ test('campaigns tab sits in the marketing section of the owner sidebar', () => {
   assert.ok(item)
   assert.equal(item.labelAr, 'حملات واتساب للأطباء')
 })
+
+test('Excel/CSV import: header detection, Excel numbers without leading zero, invalid and duplicate rows', async () => {
+  const { parseContactRows, parseCsvText, sanitizeImportedContacts } = await import('../src/lib/doctor-campaigns.ts')
+  const withHeader = parseContactRows([
+    ['قائمة دكاترة'],
+    ['الاسم', 'رقم الموبايل', 'العيادة', 'التخصص'],
+    ['د. تجربة', '1000000021', 'عيادة س', 'باطنة'], // Excel number cell lost the 0
+    ['د. تجربة ٢', '010-0000-0022', 'عيادة ص', ''],
+    ['د. مكرر', '01000000021', '', ''],
+    ['بدون رقم', 'لا يوجد', '', ''],
+  ])
+  assert.equal(withHeader.hasHeader, true)
+  assert.deepEqual(withHeader.contacts.map((c) => c.phone), ['201000000021', '201000000022'])
+  assert.equal(withHeader.contacts[0].clinicName, 'عيادة س')
+  assert.equal(withHeader.contacts[0].specialty, 'باطنة')
+  assert.equal(withHeader.duplicateRows, 1)
+  assert.equal(withHeader.invalidRows, 1)
+
+  const noHeader = parseContactRows([['د. أ', '01000000031'], ['د. ب', '+201000000032']])
+  assert.equal(noHeader.hasHeader, false)
+  assert.deepEqual(noHeader.contacts.map((c) => [c.doctorName, c.phone]), [['د. أ', '201000000031'], ['د. ب', '201000000032']])
+
+  const english = parseContactRows(parseCsvText('﻿Name;Mobile;Clinic\r\n"Dr. Test, Jr";01000000041;Clinic A\r\n'))
+  assert.deepEqual(english.contacts, [{ phone: '201000000041', doctorName: 'Dr. Test, Jr', clinicName: 'Clinic A', specialty: '' }])
+
+  assert.equal(parseContactRows([['الاسم', 'العنوان'], ['x', 'y']]).phoneColumnFound, false)
+  assert.deepEqual(sanitizeImportedContacts([{ phone: '01000000051' }, { phone: 'bad' }, { phone: '01000000051' }, 'x']).map((c) => c.phone), ['201000000051'])
+})
+
+test('uploaded numbers join the audience; a registered doctor keeps its record; "sheet only" source', () => {
+  const imported = [
+    { phone: '01000000061', doctorName: 'د. من الشيت', clinicName: '', specialty: '' },
+    { phone: '01000000001', doctorName: 'اسم في الشيت', clinicName: '', specialty: '' },
+  ]
+  const both = buildCampaignAudience(clinics, [], DEFAULT_AUDIENCE_FILTERS, NOW, imported)
+  assert.ok(both.find((m) => m.key === 'import:201000000061'))
+  assert.equal(both.find((m) => m.phone === '201000000001').source, 'clinic')
+  const only = buildCampaignAudience(clinics, requests, { ...DEFAULT_AUDIENCE_FILTERS, source: 'imported' }, NOW, imported)
+  assert.deepEqual(only.map((m) => m.key).sort(), ['import:201000000001', 'import:201000000061'])
+  const input = parseCreateCampaignInput({ name: 'a', message: 'x', senderClinicId: 'c1', filters: { source: 'imported' }, imported, selectedKeys: ['import:201000000061'] }, NOW)
+  assert.equal(input.imported.length, 2)
+  assert.deepEqual(input.selectedKeys, ['import:201000000061'])
+  assert.equal(input.filters.source, 'imported')
+})

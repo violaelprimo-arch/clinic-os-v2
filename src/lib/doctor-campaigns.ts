@@ -8,7 +8,8 @@
 
 export type CampaignStatus = 'scheduled' | 'sending' | 'paused' | 'completed' | 'cancelled'
 export type CampaignRecipientStatus = 'pending' | 'sending' | 'sent' | 'failed' | 'skipped' | 'uncertain'
-export type CampaignAudienceSource = 'clinics' | 'trial_requests' | 'both'
+/** 'imported' = only the numbers uploaded from an Excel / CSV sheet. */
+export type CampaignAudienceSource = 'clinics' | 'trial_requests' | 'both' | 'imported'
 export type CampaignClinicStatusFilter = 'all' | 'active' | 'inactive' | 'expiring' | 'expired'
 
 export interface CampaignAudienceFilters {
@@ -35,9 +36,9 @@ export const DEFAULT_AUDIENCE_FILTERS: CampaignAudienceFilters = {
 
 /** One doctor that can receive a campaign message. Phone is normalised (20xxxxxxxxxx). */
 export interface CampaignAudienceMember {
-  /** `clinic:<id>` or `request:<id>` */
+  /** `clinic:<id>`, `request:<id>` or `import:<phone>` */
   key: string
-  source: 'clinic' | 'trial_request'
+  source: 'clinic' | 'trial_request' | 'import'
   refId: string
   phone: string
   doctorName: string
@@ -122,6 +123,8 @@ export function normalizeCampaignPhone(phone: unknown): string {
   if (digits.startsWith('00')) return digits.slice(2)
   if (digits.startsWith('01') && digits.length === 11) return `20${digits.slice(1)}`
   if (digits.startsWith('0') && digits.length >= 10) return `20${digits.slice(1)}`
+  // Excel drops the leading zero of 01xxxxxxxxx when the cell is a number.
+  if (/^1[0125]\d{8}$/.test(digits)) return `20${digits}`
   return digits
 }
 
@@ -266,7 +269,7 @@ function requestMatches(r: Record<string, any>, f: CampaignAudienceFilters): boo
 
 export function sanitizeAudienceFilters(raw: unknown): CampaignAudienceFilters {
   const r = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
-  const source = ['clinics', 'trial_requests', 'both'].includes(String(r.source)) ? (r.source as CampaignAudienceSource) : 'clinics'
+  const source = ['clinics', 'trial_requests', 'both', 'imported'].includes(String(r.source)) ? (r.source as CampaignAudienceSource) : 'clinics'
   const clinicStatus = ['all', 'active', 'inactive', 'expiring', 'expired'].includes(String(r.clinicStatus))
     ? (r.clinicStatus as CampaignClinicStatusFilter)
     : 'all'
@@ -290,9 +293,11 @@ export function buildCampaignAudience(
   requests: Array<Record<string, any>>,
   filters: CampaignAudienceFilters,
   now = new Date(),
+  imported: CampaignImportedContact[] = [],
 ): CampaignAudienceMember[] {
   const byPhone = new Map<string, CampaignAudienceMember>()
-  if (filters.source !== 'trial_requests') {
+  const onlyImported = filters.source === 'imported'
+  if (!onlyImported && filters.source !== 'trial_requests') {
     for (const c of clinics) {
       if (!c || c.isDeleted === true || c.deletedAt) continue
       if (!clinicMatches(c, filters, now)) continue
@@ -300,12 +305,18 @@ export function buildCampaignAudience(
       if (m && !byPhone.has(m.phone)) byPhone.set(m.phone, m)
     }
   }
-  if (filters.source !== 'clinics') {
+  if (!onlyImported && filters.source !== 'clinics') {
     for (const r of requests) {
       if (!r || !requestMatches(r, filters)) continue
       const m = trialRequestToAudienceMember(r)
       if (m && !byPhone.has(m.phone)) byPhone.set(m.phone, m)
     }
+  }
+  // Uploaded numbers come on top of the filters. A number that is already a
+  // registered doctor or trial request keeps that (richer) record.
+  for (const c of imported) {
+    const m = importedToAudienceMember(c)
+    if (m && !byPhone.has(m.phone)) byPhone.set(m.phone, m)
   }
   return [...byPhone.values()].sort((a, b) => a.doctorName.localeCompare(b.doctorName, 'ar'))
 }
@@ -326,4 +337,167 @@ export function countCampaignRecipients(recipients: Array<Pick<CampaignRecipient
     if (r.status in counts) counts[r.status as keyof Omit<CampaignCounts, 'total'>] += 1
   }
   return counts
+}
+
+/* ------------------------------------------------------------------ */
+/* Excel / CSV import                                                  */
+/* ------------------------------------------------------------------ */
+
+export interface CampaignImportedContact {
+  phone: string
+  doctorName: string
+  clinicName: string
+  specialty: string
+}
+
+export const CAMPAIGN_IMPORT_TEMPLATE_HEADERS = ['الاسم', 'الموبايل', 'العيادة', 'التخصص']
+
+export function importedToAudienceMember(c: CampaignImportedContact): CampaignAudienceMember | null {
+  const phone = normalizeCampaignPhone(c.phone)
+  if (!isValidCampaignPhone(phone)) return null
+  return {
+    key: `import:${phone}`,
+    source: 'import',
+    refId: phone,
+    phone,
+    doctorName: String(c.doctorName || '').trim().slice(0, 120),
+    clinicName: String(c.clinicName || '').trim().slice(0, 120),
+    specialty: String(c.specialty || '').trim().slice(0, 80),
+    slug: '',
+    packageName: '',
+    expirationDate: '',
+    isActive: false,
+  }
+}
+
+/** Server-side check of uploaded contacts sent by the browser. */
+export function sanitizeImportedContacts(raw: unknown): CampaignImportedContact[] {
+  if (!Array.isArray(raw)) return []
+  const seen = new Set<string>()
+  const out: CampaignImportedContact[] = []
+  for (const item of raw.slice(0, CAMPAIGN_MAX_RECIPIENTS * 2)) {
+    if (!item || typeof item !== 'object') continue
+    const r = item as Record<string, unknown>
+    const phone = normalizeCampaignPhone(typeof r.phone === 'string' || typeof r.phone === 'number' ? r.phone : '')
+    if (!isValidCampaignPhone(phone) || seen.has(phone)) continue
+    seen.add(phone)
+    out.push({
+      phone,
+      doctorName: String(r.doctorName ?? '').trim().slice(0, 120),
+      clinicName: String(r.clinicName ?? '').trim().slice(0, 120),
+      specialty: String(r.specialty ?? '').trim().slice(0, 80),
+    })
+    if (out.length >= CAMPAIGN_MAX_RECIPIENTS) break
+  }
+  return out
+}
+
+const HEADER_HINTS: Record<keyof CampaignImportedContact, RegExp> = {
+  phone: /(موبايل|موبيل|محمول|تليفون|تلفون|هاتف|رقم|واتس|phone|mobile|whats|number|tel)/i,
+  doctorName: /(اسم|الدكتور|دكتور|الطبيب|طبيب|name|doctor)/i,
+  clinicName: /(عياد|مركز|مستشفى|clinic|center|hospital)/i,
+  specialty: /(تخصص|specialty|speciality)/i,
+}
+
+function looksLikePhone(v: string): boolean {
+  return isValidCampaignPhone(normalizeCampaignPhone(v))
+}
+
+export interface ParsedContactSheet {
+  contacts: CampaignImportedContact[]
+  invalidRows: number
+  duplicateRows: number
+  /** Header found in the sheet (false = columns were guessed from the data). */
+  hasHeader: boolean
+  phoneColumnFound: boolean
+}
+
+/**
+ * Turn sheet rows (already read as text) into contacts. Finds the header row
+ * by Arabic / English column names; without a header, the phone column is
+ * the one whose cells look like phone numbers and the first text column is
+ * the name.
+ */
+export function parseContactRows(rows: string[][]): ParsedContactSheet {
+  const clean = rows
+    .map((r) => (Array.isArray(r) ? r.map((c) => String(c ?? '').trim()) : []))
+    .filter((r) => r.some(Boolean))
+  const cols: Partial<Record<keyof CampaignImportedContact, number>> = {}
+  let start = 0
+  let hasHeader = false
+  for (let i = 0; i < Math.min(5, clean.length); i++) {
+    const row = clean[i]
+    if (row.some(looksLikePhone)) continue
+    const found: Partial<Record<keyof CampaignImportedContact, number>> = {}
+    row.forEach((cell, idx) => {
+      for (const key of ['phone', 'specialty', 'clinicName', 'doctorName'] as const) {
+        if (found[key] === undefined && !Object.values(found).includes(idx) && HEADER_HINTS[key].test(cell)) found[key] = idx
+      }
+    })
+    if (found.phone !== undefined) {
+      Object.assign(cols, found)
+      start = i + 1
+      hasHeader = true
+      break
+    }
+  }
+  if (cols.phone === undefined) {
+    const sample = clean.slice(0, 50)
+    const width = Math.max(0, ...sample.map((r) => r.length))
+    let best = -1
+    let bestScore = 0
+    for (let c = 0; c < width; c++) {
+      const score = sample.filter((r) => looksLikePhone(r[c] || '')).length
+      if (score > bestScore) { best = c; bestScore = score }
+    }
+    if (best >= 0) {
+      cols.phone = best
+      for (let c = 0; c < width; c++) {
+        if (c !== best && sample.some((r) => /[\p{L}]/u.test(r[c] || ''))) { cols.doctorName = c; break }
+      }
+      start = clean[0] && !looksLikePhone(clean[0][best] || '') ? 1 : 0
+    }
+  }
+  const result: ParsedContactSheet = { contacts: [], invalidRows: 0, duplicateRows: 0, hasHeader, phoneColumnFound: cols.phone !== undefined }
+  if (cols.phone === undefined) return result
+  const seen = new Set<string>()
+  for (const row of clean.slice(start)) {
+    const phone = normalizeCampaignPhone(row[cols.phone] || '')
+    if (!isValidCampaignPhone(phone)) { result.invalidRows++; continue }
+    if (seen.has(phone)) { result.duplicateRows++; continue }
+    seen.add(phone)
+    result.contacts.push({
+      phone,
+      doctorName: cols.doctorName !== undefined ? (row[cols.doctorName] || '').slice(0, 120) : '',
+      clinicName: cols.clinicName !== undefined ? (row[cols.clinicName] || '').slice(0, 120) : '',
+      specialty: cols.specialty !== undefined ? (row[cols.specialty] || '').slice(0, 80) : '',
+    })
+  }
+  return result
+}
+
+/** Minimal CSV reader (quotes, commas or semicolons, CRLF). */
+export function parseCsvText(text: string): string[][] {
+  const src = String(text || '').replace(/^\uFEFF/, '')
+  const firstLine = src.split(/\r?\n/, 1)[0] || ''
+  const sep = (firstLine.match(/;/g) || []).length > (firstLine.match(/,/g) || []).length ? ';' : ','
+  const rows: string[][] = []
+  let row: string[] = []
+  let cell = ''
+  let quoted = false
+  for (let i = 0; i < src.length; i++) {
+    const ch = src[i]
+    if (quoted) {
+      if (ch === '"' && src[i + 1] === '"') { cell += '"'; i++ }
+      else if (ch === '"') quoted = false
+      else cell += ch
+    } else if (ch === '"') quoted = true
+    else if (ch === sep) { row.push(cell); cell = '' }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && src[i + 1] === '\n') i++
+      row.push(cell); rows.push(row); row = []; cell = ''
+    } else cell += ch
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row) }
+  return rows
 }

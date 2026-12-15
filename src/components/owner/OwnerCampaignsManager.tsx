@@ -7,7 +7,9 @@ import {
   CalendarClock,
   CheckCircle2,
   Clock,
+  Download,
   Eye,
+  FileSpreadsheet,
   Loader2,
   Megaphone,
   Moon,
@@ -19,6 +21,7 @@ import {
   Search,
   Send,
   Smartphone,
+  Upload,
   Users,
   Wifi,
   WifiOff,
@@ -36,6 +39,7 @@ import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { serverMessage, doctorDisplayName } from '@/lib/utils'
 import { parseWhatsAppPreviewLine } from '@/lib/clinic-message-templates'
 import {
+  CAMPAIGN_IMPORT_TEMPLATE_HEADERS,
   CAMPAIGN_MAX_MESSAGE_LENGTH,
   CAMPAIGN_MAX_RECIPIENTS,
   CAMPAIGN_OPT_OUT_LINE_AR,
@@ -46,11 +50,14 @@ import {
   CAMPAIGN_VARIABLES,
   DEFAULT_AUDIENCE_FILTERS,
   displayCampaignPhone,
+  parseContactRows,
+  parseCsvText,
   renderCampaignMessage,
   unknownCampaignTokens,
   type CampaignAudienceFilters,
   type CampaignAudienceMember,
   type CampaignCounts,
+  type CampaignImportedContact,
   type CampaignRecipient,
   type CampaignStatus,
 } from '@/lib/doctor-campaigns'
@@ -215,6 +222,10 @@ export function OwnerCampaignsManager() {
   const [audienceSearch, setAudienceSearch] = useState('')
   const [excludeRecentDays, setExcludeRecentDays] = useState(3)
   const [audienceLoadedAt, setAudienceLoadedAt] = useState(0)
+  const [imported, setImported] = useState<CampaignImportedContact[]>([])
+  const [importInfo, setImportInfo] = useState<{ fileName: string; added: number; invalid: number; duplicates: number; capped: number } | null>(null)
+  const [importing, setImporting] = useState(false)
+  const fileRef = useRef<HTMLInputElement | null>(null)
 
   // Message
   const [name, setName] = useState('')
@@ -307,16 +318,18 @@ export function OwnerCampaignsManager() {
     setSelected(new Set())
     setAudience([])
     setFilters(DEFAULT_AUDIENCE_FILTERS)
+    setImported([])
+    setImportInfo(null)
     setSenderClinicId(defaultSender || senders[0]?.clinicId || '')
     setScheduleMode('now')
     setScheduledLocal('')
   }
 
-  const loadAudience = useCallback(async (f: CampaignAudienceFilters) => {
+  const loadAudience = useCallback(async (f: CampaignAudienceFilters, sheet: CampaignImportedContact[]) => {
     setAudienceLoading(true)
     setAudienceError('')
     try {
-      const data = await api<{ audience: AudienceRow[] }>('/api/owner/campaigns/audience', { method: 'POST', body: JSON.stringify({ filters: f }) })
+      const data = await api<{ audience: AudienceRow[] }>('/api/owner/campaigns/audience', { method: 'POST', body: JSON.stringify({ filters: f, imported: sheet }) })
       const rows = data.audience || []
       setAudience(rows)
       setAudienceLoadedAt(Date.now())
@@ -331,9 +344,83 @@ export function OwnerCampaignsManager() {
 
   useEffect(() => {
     if (!composerOpen) return
-    const t = window.setTimeout(() => { void loadAudience(filters) }, 250)
+    const t = window.setTimeout(() => { void loadAudience(filters, imported) }, 250)
     return () => window.clearTimeout(t)
-  }, [composerOpen, filters, loadAudience])
+  }, [composerOpen, filters, imported, loadAudience])
+
+  /** Read an .xlsx or .csv sheet in the browser; only the numbers go to the server. */
+  const importSheet = async (file: File) => {
+    const lower = file.name.toLowerCase()
+    if (!/\.(xlsx|csv|txt)$/.test(lower)) {
+      toast.error(isRtl ? 'الملف لازم يكون Excel (.xlsx) أو CSV. لو الشيت .xls قديم احفظه كـ .xlsx.' : 'Use an Excel (.xlsx) or CSV file. Save old .xls sheets as .xlsx first.')
+      return
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      toast.error(isRtl ? 'الملف أكبر من 5 ميجا.' : 'The file is larger than 5 MB.')
+      return
+    }
+    setImporting(true)
+    try {
+      let rows: string[][] = []
+      if (lower.endsWith('.xlsx')) {
+        const { default: ExcelJS } = await import('exceljs')
+        const wb = new ExcelJS.Workbook()
+        await wb.xlsx.load(await file.arrayBuffer())
+        const ws = wb.worksheets.find((w) => w.rowCount > 0)
+        ws?.eachRow({ includeEmpty: false }, (row) => {
+          const cells: string[] = []
+          row.eachCell({ includeEmpty: true }, (cell, col) => {
+            const v = cell.value as unknown
+            // Numbers keep all digits (cell.text can show 1.01E+10 or drop the leading zero).
+            cells[col - 1] = typeof v === 'number' ? String(Math.round(v)) : String(cell.text ?? '')
+          })
+          rows.push(Array.from(cells, (c) => c ?? ''))
+        })
+      } else {
+        rows = parseCsvText(await file.text())
+      }
+      const parsed = parseContactRows(rows)
+      if (!parsed.phoneColumnFound || parsed.contacts.length === 0) {
+        toast.error(isRtl ? 'ملقيتش عمود فيه أرقام موبايل في الشيت. خلي أول صف فيه اسم العمود "الموبايل".' : 'No mobile-number column was found. Name the column "Mobile" in the first row.')
+        return
+      }
+      const merged = new Map(imported.map((c) => [c.phone, c]))
+      let duplicates = parsed.duplicateRows
+      for (const c of parsed.contacts) {
+        if (merged.has(c.phone)) duplicates++
+        else merged.set(c.phone, c)
+      }
+      const all = [...merged.values()]
+      const capped = Math.max(0, all.length - CAMPAIGN_MAX_RECIPIENTS)
+      const next = all.slice(0, CAMPAIGN_MAX_RECIPIENTS)
+      setImported(next)
+      setImportInfo({ fileName: file.name, added: next.length - imported.length, invalid: parsed.invalidRows, duplicates, capped })
+      // Uploading a sheet usually means "send to these numbers": show only them first.
+      setFilters((f) => ({ ...f, source: 'imported' }))
+    } catch {
+      toast.error(isRtl ? 'مقدرتش أقرا الملف. اتأكد إنه شيت Excel أو CSV سليم.' : 'Could not read the file. Make sure it is a valid Excel or CSV sheet.')
+    } finally {
+      setImporting(false)
+      if (fileRef.current) fileRef.current.value = ''
+    }
+  }
+
+  const downloadTemplate = () => {
+    const sample = ['د. اسم تجريبي', '01000000000', 'عيادة تجريبية', 'باطنة']
+    const csv = '\uFEFF' + [CAMPAIGN_IMPORT_TEMPLATE_HEADERS, sample].map((r) => r.join(',')).join('\r\n')
+    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'yalla-doctors-template.csv'
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const clearImported = () => {
+    setImported([])
+    setImportInfo(null)
+    setFilters((f) => (f.source === 'imported' ? { ...f, source: 'clinics' } : f))
+  }
 
   const recentCutoff = audienceLoadedAt - excludeRecentDays * 86_400_000
   const isRecent = (r: AudienceRow) => excludeRecentDays > 0 && r.lastCampaignAt && Date.parse(r.lastCampaignAt) >= recentCutoff
@@ -440,6 +527,7 @@ export function OwnerCampaignsManager() {
         body: JSON.stringify({
           name, message, senderClinicId, filters,
           selectedKeys: audience.filter((r) => selected.has(r.key)).map((r) => r.key),
+          imported,
           excludeRecentDays, includeOptOutLine: includeOptOut, optOutLanguage, respectQuietHours, scheduledAt,
         }),
       })
@@ -721,9 +809,10 @@ export function OwnerCampaignsManager() {
                         <option value="clinics">{isRtl ? 'الدكاترة المسجلين' : 'Registered doctors'}</option>
                         <option value="trial_requests">{isRtl ? 'طلبات التجربة' : 'Trial requests'}</option>
                         <option value="both">{isRtl ? 'الاتنين' : 'Both'}</option>
+                        <option value="imported" disabled={!imported.length}>{isRtl ? 'أرقام الشيت بس' : 'Uploaded sheet only'}</option>
                       </select>
                     </div>
-                    {filters.source !== 'trial_requests' && (
+                    {!['trial_requests', 'imported'].includes(filters.source) && (
                       <div className="space-y-1.5">
                         <Label className="text-xs font-bold">{isRtl ? 'حالة الاشتراك' : 'Subscription'}</Label>
                         <select
@@ -739,7 +828,7 @@ export function OwnerCampaignsManager() {
                         </select>
                       </div>
                     )}
-                    {filters.source !== 'trial_requests' && filters.clinicStatus === 'expiring' && (
+                    {!['trial_requests', 'imported'].includes(filters.source) && filters.clinicStatus === 'expiring' && (
                       <div className="space-y-1.5">
                         <Label className="text-xs font-bold">{isRtl ? 'خلال كام يوم' : 'Within days'}</Label>
                         <Input
@@ -750,7 +839,7 @@ export function OwnerCampaignsManager() {
                         />
                       </div>
                     )}
-                    {filters.source !== 'trial_requests' && (
+                    {!['trial_requests', 'imported'].includes(filters.source) && (
                       <div className="space-y-1.5">
                         <Label className="text-xs font-bold">{isRtl ? 'الباقة' : 'Package'}</Label>
                         <select
@@ -771,6 +860,54 @@ export function OwnerCampaignsManager() {
                         placeholder={isRtl ? 'مثلاً: أطفال' : 'e.g. Pediatrics'}
                         className="h-10 rounded-xl text-xs"
                       />
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col gap-2 rounded-2xl border border-dashed border-violet-300 bg-violet-50/50 p-3 sm:flex-row sm:items-center sm:justify-between dark:border-violet-500/30 dark:bg-violet-500/5">
+                    <div className="flex min-w-0 items-start gap-2.5">
+                      <FileSpreadsheet className="mt-0.5 h-5 w-5 shrink-0 text-violet-600" />
+                      <div className="min-w-0 text-xs">
+                        {importInfo ? (
+                          <>
+                            <span className="block truncate font-black text-foreground">{importInfo.fileName}</span>
+                            <span className="text-muted-foreground">
+                              {isRtl
+                                ? `${n(imported.length)} رقم جاهز${importInfo.invalid ? ` • ${n(importInfo.invalid)} صف من غير رقم صحيح` : ''}${importInfo.duplicates ? ` • ${n(importInfo.duplicates)} مكرر اتشال` : ''}${importInfo.capped ? ` • ${n(importInfo.capped)} زيادة عن الحد` : ''}`
+                                : `${n(imported.length)} numbers ready${importInfo.invalid ? ` • ${n(importInfo.invalid)} rows without a valid number` : ''}${importInfo.duplicates ? ` • ${n(importInfo.duplicates)} duplicates removed` : ''}${importInfo.capped ? ` • ${n(importInfo.capped)} over the limit` : ''}`}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className="block font-black text-foreground">{isRtl ? 'عندك أرقام دكاترة في شيت؟' : 'Have doctors in a spreadsheet?'}</span>
+                            <span className="text-muted-foreground">
+                              {isRtl ? 'ارفع Excel أو CSV فيه عمود "الموبايل"، واختياري الاسم والعيادة والتخصص.' : 'Upload Excel or CSV with a "Mobile" column; name, clinic and specialty are optional.'}
+                            </span>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <input
+                        ref={fileRef}
+                        type="file"
+                        accept=".xlsx,.csv,.txt,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                        className="hidden"
+                        onChange={(e) => { const f = e.target.files?.[0]; if (f) void importSheet(f) }}
+                        aria-label={isRtl ? 'رفع شيت الأرقام' : 'Upload numbers sheet'}
+                      />
+                      <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={importing} className="h-9 rounded-xl border-violet-300 text-[11px] font-black text-violet-700">
+                        {importing ? <Loader2 className="me-1 h-3.5 w-3.5 animate-spin" /> : <Upload className="me-1 h-3.5 w-3.5" />}
+                        {importInfo ? (isRtl ? 'ضيف شيت تاني' : 'Add another sheet') : (isRtl ? 'رفع شيت' : 'Upload sheet')}
+                      </Button>
+                      {importInfo ? (
+                        <Button variant="ghost" size="sm" onClick={clearImported} className="h-9 rounded-xl text-[11px] font-bold text-rose-600" aria-label={isRtl ? 'شيل أرقام الشيت' : 'Remove sheet numbers'}>
+                          <X className="h-3.5 w-3.5" />
+                        </Button>
+                      ) : (
+                        <Button variant="ghost" size="sm" onClick={downloadTemplate} className="h-9 rounded-xl text-[11px] font-bold text-muted-foreground">
+                          <Download className="me-1 h-3.5 w-3.5" /> {isRtl ? 'نموذج' : 'Template'}
+                        </Button>
+                      )}
                     </div>
                   </div>
 
@@ -799,7 +936,7 @@ export function OwnerCampaignsManager() {
                     ) : audienceError ? (
                       <div className="flex flex-col items-center gap-2 p-6 text-center text-xs text-rose-700">
                         <p>{audienceError}</p>
-                        <Button variant="outline" size="sm" onClick={() => loadAudience(filters)} className="h-8 rounded-lg text-[11px]">{isRtl ? 'حاول تاني' : 'Try again'}</Button>
+                        <Button variant="outline" size="sm" onClick={() => loadAudience(filters, imported)} className="h-8 rounded-lg text-[11px]">{isRtl ? 'حاول تاني' : 'Try again'}</Button>
                       </div>
                     ) : visibleAudience.length === 0 ? (
                       <div className="flex flex-col items-center gap-2 p-8 text-center">
@@ -829,6 +966,7 @@ export function OwnerCampaignsManager() {
                                 <div className="min-w-0 flex-1">
                                   <div className="flex flex-wrap items-center gap-1.5">
                                     <span className="truncate text-xs font-black text-foreground">{doctorDisplayName(r.doctorName, isRtl) || (isRtl ? 'طبيب' : 'Doctor')}</span>
+                                    {r.source === 'import' && <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-[9px] font-black text-violet-700">{isRtl ? 'من الشيت' : 'From sheet'}</span>}
                                     {r.source === 'trial_request' && <span className="rounded-full bg-sky-100 px-1.5 py-0.5 text-[9px] font-black text-sky-700">{isRtl ? 'طلب تجربة' : 'Trial request'}</span>}
                                     {r.optedOut && <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[9px] font-black text-slate-700">{isRtl ? 'طلب ميوصلوش رسايل' : 'Opted out'}</span>}
                                     {isSenderRow(r) && <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-black text-emerald-800">{isRtl ? 'رقم الإرسال' : 'Sender number'}</span>}
