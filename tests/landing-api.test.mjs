@@ -256,11 +256,30 @@ test('anonymous and cross-site requests cannot change landing config', async () 
 test('owner can publish config and read back persistent Firestore content', async () => {
   const config = structuredClone(DEFAULT_LANDING_CONFIG)
   config.heroTitle = 'عنوان منشور'
+  config.supportHours = { first: 1, last: 4, start: '14:30', end: '01:00', allDay: false }
   assert.equal(
     (await saveConfig(req('/api/owner/landing', config, true))).status,
     200,
   )
-  assert.equal((await publicLandingConfig()).heroTitle, 'عنوان منشور')
+  const published = await publicLandingConfig()
+  assert.equal(published.heroTitle, 'عنوان منشور')
+  assert.deepEqual(published.supportHours, config.supportHours)
+})
+
+test('landing support hours preserve legacy defaults and validate times and weekdays', () => {
+  const legacy = structuredClone(DEFAULT_LANDING_CONFIG)
+  delete legacy.supportHours
+  const hours = landingConfigSchema.parse(legacy).supportHours
+  assert.deepEqual(hours, { first: 0, last: 5, start: '09:00', end: '22:00', allDay: false })
+  const valid = patch => landingConfigSchema.safeParse({
+    ...legacy, supportHours: { ...hours, ...patch },
+  }).success
+  assert.equal(valid({ first: -1 }), false)
+  assert.equal(valid({ last: 7 }), false)
+  assert.equal(valid({ end: '24:00' }), false)
+  assert.equal(valid({ start: '10:60' }), false)
+  assert.equal(valid({ end: hours.start }), false)
+  assert.equal(valid({ end: hours.start, allDay: true }), true)
 })
 test('public feedback is pending and never rewrites configuration', async () => {
   const before = JSON.stringify(records.get('site_settings/landing_page'))

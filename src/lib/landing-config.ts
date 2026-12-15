@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { defaultSupportHours } from './support-hours'
 
 const text = z.string().trim().max(4000)
 const short = z.string().trim().max(250)
@@ -285,6 +286,16 @@ export const DEFAULT_LAYOUT_SETTINGS = {
 }
 
 // Main Landing Page Configuration Schema
+const supportDay = z.number().int().min(0).max(6)
+const supportTime = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+const supportSchedule = z.object({
+  first: supportDay,
+  last: supportDay,
+  start: supportTime,
+  end: supportTime,
+  allDay: z.boolean(),
+}).refine(hours => hours.allDay || hours.start !== hours.end)
+
 export const landingConfigSchema = z.object({
   heroBadge: text,
   heroTitle: text,
@@ -339,6 +350,7 @@ export const landingConfigSchema = z.object({
   feedbacks: z.array(feedback).default([]),
   pricingPlans: z.array(pricingPlan).default([]),
   faqItems: z.array(faqItem).default([]),
+  supportHours: supportSchedule.default(defaultSupportHours),
   contacts: z.array(contact).default([]),
 })
 
@@ -987,6 +999,7 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
   feedbacks: [],
   pricingPlans: DEFAULT_PRICING_PLANS,
   faqItems: DEFAULT_FAQ_ITEMS,
+  supportHours: defaultSupportHours,
   contacts: [
     {
       id: 'sales',

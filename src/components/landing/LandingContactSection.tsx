@@ -17,15 +17,18 @@ import {
 } from 'lucide-react'
 import { submitLandingInquiry } from '@/lib/landing-service'
 import { whatsappNumber, type ContactItem } from '@/lib/landing-config'
+import { formatSupportHours, type SupportHours } from '@/lib/support-hours'
 import { toast } from 'sonner'
 import { useLanguage } from '@/context/LanguageContext'
 
 interface LandingContactSectionProps {
+  supportHours?: SupportHours
   contacts: ContactItem[]
   primaryWhatsapp?: string
 }
 
 export function LandingContactSection({
+  supportHours,
   contacts = [],
   primaryWhatsapp = '201551007018',
 }: LandingContactSectionProps) {
@@ -204,7 +207,7 @@ export function LandingContactSection({
 
             <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 text-[11px] text-slate-400">
               <Clock className="w-3.5 h-3.5 text-sky-500 shrink-0" />
-              <span>{isRtl ? 'أوقات العمل والدعم: السبت إلى الخميس (09:00 ص - 10:00 م)' : 'Support hours: Saturday to Thursday (09:00 AM - 10:00 PM)'}</span>
+              <span>{isRtl ? 'أوقات العمل والدعم: ' : 'Support hours: '}{formatSupportHours(supportHours, isRtl)}</span>
             </div>
           </div>
         </div>

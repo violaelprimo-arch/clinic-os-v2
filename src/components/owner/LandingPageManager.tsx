@@ -57,6 +57,7 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { defaultSupportHours, formatSupportHours, supportDays, type SupportHours } from '@/lib/support-hours'
 import { MediaUploader } from '@/components/common/MediaUploader'
 import { useLanguage } from '@/context/LanguageContext'
 import {
@@ -509,7 +510,16 @@ export function LandingPageManager() {
     load()
   }, [])
 
+  const hours = config.supportHours ?? defaultSupportHours
+  const changeHours = (patch: Partial<SupportHours>) => {
+    setConfig(prev => ({ ...prev, supportHours: { ...(prev.supportHours ?? defaultSupportHours), ...patch } }))
+  }
+
   const handleSaveAndPublish = async () => {
+    if (!hours.allDay && (!hours.start || !hours.end || hours.start === hours.end)) {
+      toast.error(isRtl ? 'حدد وقتين مختلفين للدعم الفني أو اختر 24 ساعة' : 'Choose different support times or select 24 hours')
+      return
+    }
     setBusy(true)
     try {
       await saveLandingPageConfig(config)
@@ -4411,6 +4421,39 @@ export function LandingPageManager() {
                 })
               )}
             </div>
+
+            <section className="space-y-4 border-t border-slate-100 pt-6 dark:border-slate-800">
+              <h4 className="text-sm font-bold">{isRtl ? 'مواعيد الدعم الفني' : 'Support hours'}</h4>
+              <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                {(['first', 'last'] as const).map(key => (
+                  <label key={key} className="text-xs font-bold">
+                    {key === 'first' ? (isRtl ? 'من يوم' : 'First day') : (isRtl ? 'إلى يوم' : 'Last day')}
+                    <select className="mt-2 block w-full rounded-xl border bg-slate-50 p-2 dark:bg-slate-800"
+                      value={hours[key]} onChange={e => changeHours({ [key]: Number(e.target.value) })}>
+                      {(isRtl ? supportDays.ar : supportDays.en).map((day, i) => <option key={i} value={i}>{day}</option>)}
+                    </select>
+                  </label>
+                ))}
+                {(['start', 'end'] as const).map(key => (
+                  <label key={key} className="text-xs font-bold">
+                    {key === 'start' ? (isRtl ? 'بداية الدعم' : 'Start time') : (isRtl ? 'نهاية الدعم' : 'End time')}
+                    <input type="time" dir="ltr" disabled={hours.allDay}
+                      className="mt-2 block w-full min-w-0 rounded-xl border bg-slate-50 p-2 disabled:opacity-50 dark:bg-slate-800"
+                      value={hours[key]} onChange={e => changeHours({ [key]: e.target.value })} />
+                  </label>
+                ))}
+              </div>
+              <label className="flex items-center gap-2 text-xs">
+                <input type="checkbox" checked={hours.allDay} onChange={e => changeHours({
+                  allDay: e.target.checked, start: hours.start || defaultSupportHours.start, end: hours.end || defaultSupportHours.end,
+                })} />
+                {isRtl ? 'دعم على مدار 24 ساعة في الأيام المحددة' : '24-hour support on selected days'}
+              </label>
+              <div className="space-y-1 rounded-xl bg-sky-50 p-3 text-xs dark:bg-sky-950">
+                <p dir="rtl">أوقات العمل والدعم: {formatSupportHours(hours, true)}</p>
+                <p dir="ltr">Support hours: {formatSupportHours(hours, false)}</p>
+              </div>
+            </section>
 
             {/* Footer Text Settings */}
             <div className="pt-6 border-t border-slate-100 dark:border-slate-800 space-y-4">
