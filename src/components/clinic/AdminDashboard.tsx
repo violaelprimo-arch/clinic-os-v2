@@ -39,10 +39,20 @@ import {
   subscribeClinicQueueSignal,
   type QueueWatermark,
 } from '@/lib/queueSync'
+import { isQueuedResponse, offlineMutation } from '@/lib/offline/offline-fetch'
 import { serverMessage } from '@/lib/utils'
 import { AnimatedNumber } from '@/components/common/AnimatedNumber'
 import { LatchedModal, ModalHeader } from '@/components/ui/modal'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
+
+const QUEUE_ACTION_LABELS: Record<'start' | 'complete' | 'recall' | 'skip' | 'requeue' | 'no_show', { ar: string; en: string }> = {
+  start: { ar: 'دخول', en: 'Call in' },
+  complete: { ar: 'إنهاء كشف', en: 'Finish visit for' },
+  recall: { ar: 'إعادة نداء', en: 'Recall' },
+  skip: { ar: 'تخطي', en: 'Skip' },
+  requeue: { ar: 'إرجاع للدور', en: 'Back to queue:' },
+  no_show: { ar: 'لم يحضر', en: 'No-show:' },
+}
 
 export function AdminDashboard({ clinic }: { clinic: any }) {
   const { t, tDynamic, language, dir, isRtl } = useLanguage()
@@ -554,14 +564,18 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     orderedIds.forEach((id, i) => patchLocalAppointment(id, { queueRank: i, queueRankedAt: nowIso }, nowIso))
     setIsReordering(true)
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(clinic.slug)}/appointments/reorder`, {
+      const res = await offlineMutation(`/api/clinic/${encodeURIComponent(clinic.slug)}/appointments/reorder`, {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ orderedIds }),
-      })
+      }, { kind: 'queue-reorder', labelAr: 'تغيير ترتيب الدور', labelEn: 'Queue order change' })
       const data = await res.json().catch(() => ({}))
+      if (isQueuedResponse(res)) {
+        toast.info(isRtl ? 'اتغيّر الترتيب على الجهاز وهيترفع أول ما النت يرجع' : 'Order changed on this device; it will upload when the internet is back')
+        return
+      }
       if (!res.ok || !data.success) throw new Error(data.error || 'REORDER_FAILED')
       toast.success(isRtl ? 'اتغيّر ترتيب الدور' : 'Queue order updated')
     } catch {
@@ -686,7 +700,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
       const timeChanged = Boolean(editTime && editTime !== String(editingPatient.whatsappReminderTime || ''))
 
       if (dateChanged || timeChanged) {
-        const resRsch = await fetch(`/api/clinic/${encodeURIComponent(effectiveSlug)}/appointments/manage`, {
+        const resRsch = await offlineMutation(`/api/clinic/${encodeURIComponent(effectiveSlug)}/appointments/manage`, {
           method: 'POST',
           credentials: 'same-origin',
           cache: 'no-store',
@@ -697,6 +711,10 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
             newDate: editDate || editingPatient.date,
             newTime: editTime || undefined,
           }),
+        }, {
+          kind: 'reschedule',
+          labelAr: `تغيير ميعاد ${editingPatient.patientName || ''}`.trim(),
+          labelEn: `Reschedule ${editingPatient.patientName || ''}`.trim(),
         })
         const rschData = await resRsch.json().catch(() => ({}))
         if (!resRsch.ok || !rschData.success) throw new Error(rschData.error || 'RESCHEDULE_FAILED')
@@ -706,7 +724,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
       const isUrgent = editServiceName.includes('مستعجل') || editServiceName.includes('طوارئ')
       const queueNum = Number(editQueueNumber) || editingPatient.queue_number
       const nextServiceName = editServiceName || editingPatient.serviceName
-      const res = await fetch(`/api/clinic/${encodeURIComponent(effectiveSlug)}/appointments/manage`, {
+      const res = await offlineMutation(`/api/clinic/${encodeURIComponent(effectiveSlug)}/appointments/manage`, {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
@@ -718,6 +736,10 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
           serviceName: nextServiceName,
           isUrgent,
         }),
+      }, {
+        kind: 'edit-turn',
+        labelAr: `تعديل دور ${editingPatient.patientName || ''}`.trim(),
+        labelEn: `Edit turn for ${editingPatient.patientName || ''}`.trim(),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.success) throw new Error(data.error || 'EDIT_TURN_FAILED')
@@ -747,14 +769,23 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     setIsProcessing(true)
     const effectiveSlug = clinic?.slug || 'demo'
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(effectiveSlug)}/payments/confirm`, {
+      const res = await offlineMutation(`/api/clinic/${encodeURIComponent(effectiveSlug)}/payments/confirm`, {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ appointmentId: patient.id })
+      }, {
+        kind: 'payment',
+        labelAr: `تأكيد دفع ${patient.patientName || ''}`.trim(),
+        labelEn: `Payment for ${patient.patientName || ''}`.trim(),
       })
       const data = await res.json().catch(() => ({}))
+      if (isQueuedResponse(res)) {
+        patchLocalAppointment(patient.id, { paymentStatus: 'paid' })
+        toast.success(isRtl ? `اتسجل دفع ${patient.patientName} على الجهاز وهيترفع أول ما النت يرجع` : `Payment for ${patient.patientName} saved on this device; it will upload when the internet is back`)
+        return
+      }
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'PAYMENT_CONFIRM_FAILED')
       }
@@ -792,7 +823,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     setIsProcessing(true)
     const effectiveSlug = clinic?.slug || 'demo'
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(effectiveSlug)}/appointments/manage`, {
+      const res = await offlineMutation(`/api/clinic/${encodeURIComponent(effectiveSlug)}/appointments/manage`, {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
@@ -801,6 +832,10 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
           action: 'reject_payment',
           appointmentId: patient.id,
         }),
+      }, {
+        kind: 'payment-reject',
+        labelAr: `رفض دفع ${patient.patientName || ''}`.trim(),
+        labelEn: `Payment rejection for ${patient.patientName || ''}`.trim(),
       })
       const data = await res.json().catch(() => ({}))
       if (!res.ok || !data.success) throw new Error(data.error || 'REJECT_PAYMENT_FAILED')
@@ -837,7 +872,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     const effectiveSlug = clinic?.slug || 'demo'
     try {
       const val = Number(discountValue) || 0
-      const res = await fetch(`/api/clinic/${encodeURIComponent(effectiveSlug)}/appointments/manage`, {
+      const res = await offlineMutation(`/api/clinic/${encodeURIComponent(effectiveSlug)}/appointments/manage`, {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
@@ -848,8 +883,18 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
           discountType,
           discountValue: val,
         }),
+      }, {
+        kind: 'discount',
+        labelAr: `خصم ${discountModalAppt.patientName || ''}`.trim(),
+        labelEn: `Discount for ${discountModalAppt.patientName || ''}`.trim(),
       })
       const data = await res.json().catch(() => ({}))
+      if (isQueuedResponse(res)) {
+        patchLocalAppointment(discountModalAppt.id, { discount: { type: discountType, value: val } })
+        toast.success(isRtl ? 'الخصم اتحفظ على الجهاز، والسعر الجديد هيتحسب أول ما النت يرجع' : 'Discount saved on this device; the new price is calculated when the internet is back')
+        setDiscountModalAppt(null)
+        return
+      }
       if (!res.ok || !data.success || !data.appointment) {
         throw new Error(data.error || 'DISCOUNT_FAILED')
       }
@@ -874,7 +919,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     if (!complaintModalAppt || isSavingComplaint) return
     setIsSavingComplaint(true)
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(clinic?.slug || '')}/appointments/manage`, {
+      const res = await offlineMutation(`/api/clinic/${encodeURIComponent(clinic?.slug || '')}/appointments/manage`, {
         method: 'POST',
         credentials: 'same-origin',
         cache: 'no-store',
@@ -884,8 +929,18 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
           appointmentId: complaintModalAppt.id,
           chiefComplaint: complaintText,
         }),
+      }, {
+        kind: 'complaint',
+        labelAr: `شكوى ${complaintModalAppt.patientName || ''}`.trim(),
+        labelEn: `Complaint for ${complaintModalAppt.patientName || ''}`.trim(),
       })
       const data = await res.json().catch(() => ({}))
+      if (isQueuedResponse(res)) {
+        patchLocalAppointment(complaintModalAppt.id, { chiefComplaint: complaintText })
+        toast.success(isRtl ? 'الشكوى اتحفظت على الجهاز وهتترفع أول ما النت يرجع' : 'Complaint saved on this device; it will upload when the internet is back')
+        setComplaintModalAppt(null)
+        return
+      }
       if (!res.ok || !data.success || !data.appointment) {
         throw new Error(data.error || 'COMPLAINT_FAILED')
       }
@@ -943,7 +998,8 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
       })
     }
     try {
-      const response = await fetch(
+      const patientName = String(rawAppointments.find((a: any) => a.id === appointmentId)?.patientName || '')
+      const response = await offlineMutation(
         `/api/clinic/${encodeURIComponent(slug)}/appointments/transition`,
         {
           method: 'POST',
@@ -952,8 +1008,23 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ appointmentId, action }),
         },
+        {
+          kind: `queue-${action}`,
+          labelAr: `${QUEUE_ACTION_LABELS[action].ar} ${patientName}`.trim(),
+          labelEn: `${QUEUE_ACTION_LABELS[action].en} ${patientName}`.trim(),
+        },
       )
       const data = await response.json().catch(() => ({}))
+      if (isQueuedResponse(response)) {
+        // Keep the new status on screen until the server confirms it.
+        const nowIso = new Date().toISOString()
+        if (nextStatus) {
+          patchLocalAppointment(appointmentId, { status: nextStatus }, nowIso)
+          for (const id of alsoCompleted) patchLocalAppointment(id, { status: 'completed' }, nowIso)
+        }
+        toast.info(isRtl ? 'مفيش إنترنت: الحركة اتسجلت على الجهاز، وشاشة الانتظار هتتحدث أول ما النت يرجع' : 'Offline: saved on this device; the waiting-room screen updates when the internet is back', { id: 'yc-offline-queue' })
+        return data
+      }
       if (!response.ok || !data.success) {
         throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر تحديث حالة الدور' : 'Unable to update the queue status'))
       }

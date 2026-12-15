@@ -70,6 +70,9 @@ import { searchMasterCatalog } from '@/lib/lab-templates'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { Modal, ModalHeader } from '@/components/ui/modal'
 import { ActionMenu } from '@/components/common/ActionMenu'
+import { isQueuedResponse, offlineMutation } from '@/lib/offline/offline-fetch'
+import { newClientPrescriptionId } from '@/lib/offline/client-ids'
+import { settleLocalWrite } from '@/lib/offline/firestore-write'
 
 export interface PrescriptionEditorProps {
   slug: string
@@ -350,10 +353,14 @@ export function PrescriptionEditor({
       }
 
       if (appointmentId) {
-        await updateDoc(doc(db, 'appointments', appointmentId), {
+        const vitalsWrite = await settleLocalWrite(updateDoc(doc(db, 'appointments', appointmentId), {
           vitalSigns: vPayload
-        })
+        }))
+        if (vitalsWrite === 'pending') {
+          toast.success(isRtl ? 'العلامات الحيوية اتحفظت على الجهاز وهتترفع أول ما النت يرجع' : 'Vital signs saved on this device; they will upload when the internet is back')
+        } else {
         toast.success((isRtl ? 'تم حفظ وتحديث العلامات الحيوية للكشف بنجاح ✅' : 'Vital signs saved for this consultation ✅'))
+        }
       } else {
         toast.success((isRtl ? 'تم تسجيل العلامات الحيوية في مسودة الروشتة الحالية ✅' : 'Vital signs added to the current prescription draft ✅'))
       }
@@ -981,13 +988,11 @@ export function PrescriptionEditor({
     if (!hasMeaningfulPrescriptionDraftContent(payload)) return
 
     const saveDraftToBackend = async () => {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        setDraftSyncStatus('offline')
-        return
-      }
       setDraftSyncStatus('saving')
       try {
-        const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/prescriptions/drafts`, {
+        // Offline, the latest draft of this visit is kept on the device (one
+        // entry per draft, replaced on every auto-save) and uploaded later.
+        const res = await offlineMutation(`/api/clinic/${encodeURIComponent(slug)}/prescriptions/drafts`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'same-origin',
@@ -998,7 +1003,16 @@ export function PrescriptionEditor({
             appointmentId,
             payload,
           }),
+        }, {
+          kind: 'prescription-draft',
+          labelAr: `مسودة روشتة ${String(patientName || '').trim()}`,
+          labelEn: `Prescription draft for ${String(patientName || '').trim()}`,
+          outboxId: `rx-draft-${draftScope.docId}`,
         })
+        if (isQueuedResponse(res)) {
+          setDraftSyncStatus('offline')
+          return
+        }
         if (!res.ok) throw new Error('DRAFT_SAVE_FAILED')
         const result = await res.json().catch(() => ({}))
         setDraftSyncStatus('saved')
@@ -1433,7 +1447,7 @@ export function PrescriptionEditor({
       services.find((sv) => /استشار|consult/i.test(String(sv?.name || ''))) ||
       null
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/in-clinic-booking`, {
+      const res = await offlineMutation(`/api/clinic/${encodeURIComponent(slug)}/in-clinic-booking`, {
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
@@ -1447,9 +1461,15 @@ export function PrescriptionEditor({
           date,
           notes: isRtl ? 'متابعة (اتحجزت من الروشتة)' : 'Follow-up (booked from the prescription)',
         }),
+      }, {
+        kind: 'follow-up-booking',
+        labelAr: `حجز متابعة ${name} يوم ${date}`,
+        labelEn: `Follow-up for ${name} on ${date}`,
       })
       const data = await res.json().catch(() => ({}))
-      if (res.ok && data?.success) {
+      if (isQueuedResponse(res)) {
+        toast.info(isRtl ? `ميعاد المتابعة يوم ${date} اتحفظ على الجهاز وهيتحجز أول ما النت يرجع` : `Follow-up on ${date} saved on this device; it will be booked when the internet is back`)
+      } else if (res.ok && data?.success) {
         const n = data?.appointment?.queue_number
         toast.success(
           isRtl
@@ -1498,12 +1518,15 @@ export function PrescriptionEditor({
         recordedAt: new Date().toISOString()
       } : null
 
-      const saveRes = await fetch(`/api/clinic/${encodeURIComponent(slug)}/prescriptions`, {
+      // A new prescription gets its id here, so a save made offline and the
+      // saves after it all land on the same prescription once uploaded.
+      const rxIdForSave = savedRxId || newClientPrescriptionId()
+      const saveRes = await offlineMutation(`/api/clinic/${encodeURIComponent(slug)}/prescriptions`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
         body: JSON.stringify({
-          prescriptionId: savedRxId || undefined,
+          prescriptionId: rxIdForSave,
           appointmentId: appointmentId || undefined,
           branchId: selectedBranchId || clinic?.branchId || '',
           branchName: rxClinic.branchName || '',
@@ -1530,9 +1553,16 @@ export function PrescriptionEditor({
           secondaryColor,
           drugs: drugs.filter(d => d.name && d.name.trim() !== ''),
         }),
+      }, {
+        kind: 'prescription',
+        labelAr: `روشتة ${patientName.trim()}`,
+        labelEn: `Prescription for ${patientName.trim()}`,
       })
-      const saveData = await saveRes.json().catch(() => ({}))
-      if (!saveRes.ok || !saveData.prescriptionId) {
+      const savedOffline = isQueuedResponse(saveRes)
+      const saveData = savedOffline
+        ? { prescriptionId: rxIdForSave }
+        : await saveRes.json().catch(() => ({}))
+      if (!savedOffline && (!saveRes.ok || !saveData.prescriptionId)) {
         toast.error(serverMessage(saveData.error, isRtl) || (isRtl ? 'حدث خطأ أثناء حفظ الروشتة' : 'Something went wrong while saving the prescription'))
         return
       }
@@ -1543,7 +1573,7 @@ export function PrescriptionEditor({
       }
 
       // Record Audit Log
-      try {
+      if (!savedOffline) try {
         const { recordAuditLog } = await import('@/lib/audit-logger')
         recordAuditLog({
           action: 'PRESCRIPTION_CREATED',
@@ -1593,16 +1623,20 @@ export function PrescriptionEditor({
       if (patientId) deleteDraftParams.set('patientId', patientId)
       if (patientPhone) deleteDraftParams.set('patientPhone', patientPhone)
       if (appointmentId) deleteDraftParams.set('appointmentId', appointmentId)
-      fetch(`/api/clinic/${encodeURIComponent(slug)}/prescriptions/drafts?${deleteDraftParams.toString()}`, {
+      offlineMutation(`/api/clinic/${encodeURIComponent(slug)}/prescriptions/drafts?${deleteDraftParams.toString()}`, {
         method: 'DELETE',
         credentials: 'same-origin',
+      }, {
+        kind: 'prescription-draft-clear',
+        labelAr: `مسح مسودة روشتة ${patientName.trim()}`,
+        labelEn: `Clear prescription draft for ${patientName.trim()}`,
       }).catch(() => null)
       setIsDraftRestored(false)
       setDraftSyncStatus('saved')
       setDraftSavedAt(new Date().toISOString())
       updateDirtyFlag(false)
 
-      if (patientPhone) {
+      if (patientPhone && !savedOffline) {
         try {
           const { createClinicNotification } = await import('@/lib/notificationService')
           await createClinicNotification({
@@ -1631,7 +1665,9 @@ export function PrescriptionEditor({
         } catch (e) {}
       }
 
-      if (saveData.whatsappDispatch?.status === 'sent') {
+      if (savedOffline) {
+        toast.success(isRtl ? 'مفيش إنترنت: الروشتة اتحفظت على الجهاز وهتترفع للملف الطبي تلقائي أول ما النت يرجع' : 'Offline: prescription saved on this device and will upload to the record automatically')
+      } else if (saveData.whatsappDispatch?.status === 'sent') {
         toast.success((isRtl ? 'تم حفظ الروشتة وإرسالها عبر واتساب بنجاح!' : 'Prescription saved and sent via WhatsApp!'))
       } else if (saveData.whatsappDispatch?.status === 'waiting_for_connection') {
         toast.info((isRtl ? 'تم حفظ الروشتة وجدولتها للإرسال التلقائي فور اتصال الواتساب.' : 'Prescription saved and queued to send automatically once WhatsApp is connected.'))
@@ -1672,7 +1708,7 @@ export function PrescriptionEditor({
           })
           if (chosenTests.length > 0 && !submittedLabSignaturesRef.current.has(labIdempotencyKey)) {
             submittedLabSignaturesRef.current.add(labIdempotencyKey)
-            fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
+            offlineMutation(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               credentials: 'same-origin',
@@ -1688,9 +1724,15 @@ export function PrescriptionEditor({
                 paymentStatus: 'unpaid',
                 assignLabQueue: false,
               }),
+            }, {
+              kind: 'lab-order',
+              labelAr: `${group.orderType === 'radiology' ? 'طلب أشعة' : 'طلب تحليل'} ${patientName.trim()}`,
+              labelEn: `${group.orderType === 'radiology' ? 'Radiology request' : 'Lab request'} for ${patientName.trim()}`,
             })
               .then((r) =>
-                r.ok
+                isQueuedResponse(r)
+                  ? null
+                  : r.ok
                   ? toast.success(
                       group.orderType === 'radiology'
                         ? (isRtl ? 'تم إرسال طلب الأشعة للمعمل وربطه بسجل المريض' : 'Radiology request sent to the lab and linked to the patient record')
@@ -1959,7 +2001,7 @@ export function PrescriptionEditor({
                 <span className="inline-flex items-center gap-1 text-rose-600 dark:text-rose-400"><CloudOff className="h-3 w-3" />{isRtl ? 'تعذر الحفظ' : 'Save failed'}</span>
               )}
               {draftSyncStatus === 'offline' && (
-                <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300"><WifiOff className="h-3 w-3" />{isRtl ? 'غير متصل بالإنترنت' : 'Offline'}</span>
+                <span className="inline-flex items-center gap-1 text-amber-700 dark:text-amber-300"><WifiOff className="h-3 w-3" />{isRtl ? 'مفيش نت · المسودة محفوظة على الجهاز' : 'Offline · draft saved on this device'}</span>
               )}
               {draftSyncStatus === 'idle' && (
                 <span className="text-muted-foreground">{isRtl ? `${drugs.length} دواء · ${pageSize.toUpperCase()}` : `${drugs.length} medicines · ${pageSize.toUpperCase()}`}</span>

@@ -31,6 +31,7 @@ import {
   type QueueWatermark,
 } from '@/lib/queueSync'
 import type { QueueTransitionAction } from '@/lib/server/queue-transition'
+import { isQueuedResponse, offlineMutation } from '@/lib/offline/offline-fetch'
 import type { DoctorStatsSummary } from '@/components/clinic/doctor/DoctorStatsGrid'
 import { EMPTY_CASE_HISTORY, type CaseHistory } from '@/lib/doctor-case-history'
 import { CurrentPatientDeck } from '@/components/clinic/doctor/CurrentPatientDeck'
@@ -41,6 +42,16 @@ import {
   type WorkspaceTabKey,
 } from '@/components/clinic/doctor/WorkspaceClinicalTabs'
 import { serverMessage } from '@/lib/utils'
+
+const OFFLINE_TRANSITION_STATUS: Partial<Record<QueueTransitionAction, string>> = {
+  start: 'in_progress',
+  resume: 'in_progress',
+  pause: 'paused',
+  complete: 'completed',
+  skip: 'skipped',
+  requeue: 'waiting',
+  no_show: 'no_show',
+}
 
 export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
   const { isRtl, dir, tDynamic } = useLanguage()
@@ -432,7 +443,8 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
       if (!targetSlug) return false
       setIsBusyQueue(true)
       try {
-        const res = await fetch(`/api/clinic/${encodeURIComponent(targetSlug)}/appointments/transition`, {
+        const patientName = String(rawAppointments.find((a: any) => a.id === appointmentId)?.patientName || '')
+        const res = await offlineMutation(`/api/clinic/${encodeURIComponent(targetSlug)}/appointments/transition`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           credentials: 'same-origin',
@@ -441,8 +453,28 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
             action,
             allowOverrideActive,
           }),
+        }, {
+          kind: `queue-${action}`,
+          labelAr: `${action === 'start' || action === 'resume' ? 'دخول' : action === 'complete' ? 'إنهاء كشف' : 'تحديث دور'} ${patientName}`.trim(),
+          labelEn: `${action === 'start' || action === 'resume' ? 'Call in' : action === 'complete' ? 'Finish visit for' : 'Queue update for'} ${patientName}`.trim(),
         })
         const data = await res.json().catch(() => ({}))
+        if (isQueuedResponse(res)) {
+          // Offline: show the new state now; the server applies it on upload.
+          const nextStatus = OFFLINE_TRANSITION_STATUS[action]
+          if (nextStatus) {
+            const nowIso = new Date().toISOString()
+            setRawAppointments((prev) => prev.map((item) => {
+              if (item.id === appointmentId) return { ...item, status: nextStatus, updatedAt: nowIso }
+              if (action === 'start' && item.status === 'in_progress') return { ...item, status: 'completed', updatedAt: nowIso }
+              return item
+            }))
+          }
+          if (action === 'start' || action === 'resume') setSelectedAppointmentId(appointmentId)
+          else if (action === 'complete') setHasUnsavedDraftChanges(false)
+          toast.info(isRtl ? 'مفيش إنترنت: الحركة اتسجلت على الجهاز، وشاشة الانتظار هتتحدث أول ما النت يرجع' : 'Offline: saved on this device; the waiting-room screen updates when the internet is back', { id: 'yc-offline-queue' })
+          return true
+        }
         if (!res.ok) {
           if (data.error === 'ANOTHER_EXAM_IN_PROGRESS') {
             toast.warning((isRtl ? 'يوجد كشف آخر نشط حالياً — أنهِ الكشف الحالي أو أوقفه مؤقتاً أولاً' : 'Another consultation is active — finish or pause it first'))
