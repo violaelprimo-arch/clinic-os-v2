@@ -68,6 +68,9 @@ service cloud.firestore {
         'allowCustomTemplate', 'allowOnlineBooking', 'allowTvScreen',
         'allowDoctorEditBranding', 'allowAnalytics', 'aiLockedByOwner',
         'doctorEmail', 'doctorUsername', 'doctorPassword', 'doctorPasswordHash',
+        // Password-reset codes go to this number: only the server (doctor settings API) may change it.
+        'doctorPhone', 'doctorWhatsapp',
+        'resetPasswordOtp', 'resetPasswordOtpHashed', 'resetPasswordExpiresAt', 'resetPasswordAttempts', 'resetPasswordRequestedAt',
         'assistantEmail', 'assistantUsername', 'assistantPassword', 'assistantPasswordHash',
         'platformOwner', 'ownerUid', 'slug', 'credentialsVersion', 'passwordLastChangedAt', 'assistantBranchId'
       ]);

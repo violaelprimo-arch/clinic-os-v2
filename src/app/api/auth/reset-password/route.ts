@@ -3,8 +3,9 @@ import { hashPassword, verifyPassword } from '@/lib/auth-crypto'
 import { queryDocumentsByField, readDocument, writeDocument, acquireFirestoreLease, releaseFirestoreLease } from '@/lib/server/firebase-rest'
 import { assertSameOrigin } from '@/lib/server/owner-access'
 import { sendPasswordResetOtp } from '@/lib/server/reset-email'
+import { sendDoctorResetOtpWhatsApp } from '@/lib/server/doctor-reset-whatsapp'
 
-const genericMessage = 'إذا كان الحساب له بريد مسجل، فسيصلك رمز التحقق خلال لحظات.'
+const genericMessage = 'لو البيانات صحيحة، هيوصلك رمز التحقق على واتساب رقم الطبيب المسجل (أو على البريد لو الواتساب مش متاح) خلال لحظات.'
 export async function POST(req: NextRequest) {
   let lockedClinic = '', runId = ''
   try {
@@ -30,9 +31,11 @@ export async function POST(req: NextRequest) {
     if (!lease.acquired) return NextResponse.json({ error: 'يوجد طلب قيد التنفيذ. انتظر قليلًا.' }, { status: 429 })
     lockedClinic = clinicId
     const clinic = (await readDocument(`clinics/${clinicId}`)) as Record<string, any>
-    const email = typeof clinic.doctorEmail === 'string' ? clinic.doctorEmail.trim().toLowerCase() : ''
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return NextResponse.json({ error: 'هذا الحساب ليس له بريد استرجاع. تواصل مع مالك المنصة.' }, { status: 400 })
+    const rawEmail = typeof clinic.doctorEmail === 'string' ? clinic.doctorEmail.trim().toLowerCase() : ''
+    const email = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(rawEmail) ? rawEmail : ''
+    const doctorPhone = String(clinic.doctorPhone || clinic.doctorWhatsapp || '').trim()
+    if (!email && doctorPhone.replace(/\D/g, '').length < 10) {
+      return NextResponse.json({ error: 'الحساب ده مالوش رقم واتساب ولا بريد للاسترجاع. تواصل مع مالك المنصة.' }, { status: 400 })
     }
     if (action === 'request') {
       if (Date.now() - Date.parse(clinic.resetPasswordRequestedAt || '') < 60000) {
@@ -45,7 +48,14 @@ export async function POST(req: NextRequest) {
         resetPasswordExpiresAt: Date.now() + 10 * 60000, resetPasswordAttempts: 0,
         resetPasswordRequestedAt: new Date().toISOString(),
       }, true)
-      await sendPasswordResetOtp(email, generated)
+      // WhatsApp first (owner number, then the clinic's own number), email as the fallback.
+      const viaWhatsApp = doctorPhone
+        ? await sendDoctorResetOtpWhatsApp({ clinicId, phone: doctorPhone, otp: generated }).catch(() => false)
+        : false
+      if (!viaWhatsApp) {
+        if (!email) throw new Error('RESET_DELIVERY_UNAVAILABLE')
+        await sendPasswordResetOtp(email, generated)
+      }
       return NextResponse.json({ success: true, message: genericMessage })
     }
     if (typeof otp !== 'string' || !/^\d{6}$/.test(otp) || typeof newPassword !== 'string' ||

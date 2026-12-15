@@ -136,6 +136,12 @@ test('tenant cannot grant themselves owner features or change subscription', asy
   await assertFails(updateDoc(doc(db, 'clinics/clinicA'), { hiddenSections: [] }))
   await assertFails(updateDoc(doc(db, 'clinics/clinicA'), { allowFinance: true }))
   await assertFails(updateDoc(doc(db, 'clinics/clinicA'), { doctorPasswordHash: 'fake' }))
+
+  // Reset codes are sent to doctorPhone: an assistant must not be able to redirect them.
+  const assistant = authDb('clinicA', 'assistant-1', 'assistant')
+  await assertFails(updateDoc(doc(assistant, 'clinics/clinicA'), { doctorPhone: '01000000001' }))
+  await assertFails(updateDoc(doc(db, 'clinics/clinicA'), { doctorPhone: '01000000001' }))
+  await assertFails(updateDoc(doc(db, 'clinics/clinicA'), { resetPasswordOtpHashed: 'x' }))
 })
 
 test('clinic scope cannot be switched by claiming another clinic ID in the payload', async () => {

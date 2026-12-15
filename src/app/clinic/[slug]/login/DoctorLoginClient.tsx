@@ -159,7 +159,7 @@ export function DoctorLoginClient({ slug, initialHeroImage = null }: { slug: str
 
   const handleForgotPassword = async () => {
     if (!email.trim()) {
-      return setError(isRtl ? 'يرجى إدخال البريد الإلكتروني أولاً' : 'Please enter your email first');
+      return setError(isRtl ? 'اكتب اسم المستخدم أو البريد الإلكتروني الأول' : 'Enter your username or email first');
     }
     setIsLoading(true);
     setError(null);
@@ -179,7 +179,7 @@ export function DoctorLoginClient({ slug, initialHeroImage = null }: { slug: str
         return;
       }
       setResetOtpSent(true);
-      toast.success(serverMessage(data.message, isRtl) || (isRtl ? 'تم إرسال رمز التحقق (OTP) إلى بريدك الإلكتروني بنجاح.' : 'OTP verification code sent to your email successfully.'));
+      toast.success(serverMessage(data.message, isRtl) || (isRtl ? 'تم إرسال رمز التحقق على واتساب رقم الطبيب المسجل.' : 'Verification code sent to the registered doctor WhatsApp number.'));
     } catch (err: any) {
       setError(err.message || (isRtl ? 'حدث خطأ أثناء طلب استعادة كلمة المرور.' : 'An error occurred while requesting password reset.'));
     } finally {
@@ -396,10 +396,10 @@ export function DoctorLoginClient({ slug, initialHeroImage = null }: { slug: str
             <div className="space-y-4">
               <div className="space-y-1.5">
                 <Label className="text-xs font-bold text-muted-foreground">
-                  {isRtl ? 'البريد الإلكتروني (للتأكيد)' : 'Email (Verification)'}
+                  {isRtl ? 'اسم المستخدم أو البريد الإلكتروني' : 'Username or email'}
                 </Label>
                 <Input
-                  type="email"
+                  type="text"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   className="h-12 text-sm bg-background border-border"
@@ -410,13 +410,13 @@ export function DoctorLoginClient({ slug, initialHeroImage = null }: { slug: str
               
               {!resetOtpSent ? (
                 <Button onClick={handleForgotPassword} disabled={isLoading} className="w-full h-12 yalla-gradient-btn text-white font-bold rounded-xl shadow-xs">
-                  {isLoading ? (isRtl ? 'جاري الإرسال...' : 'Sending...') : (isRtl ? 'طلب رمز التحقق عبر البريد الإلكتروني (Gmail)' : 'Request OTP Verification Code via Email')}
+                  {isLoading ? (isRtl ? 'جاري الإرسال...' : 'Sending...') : (isRtl ? 'إرسال رمز التحقق على الواتساب' : 'Send verification code on WhatsApp')}
                 </Button>
               ) : (
                 <>
                   <div className="space-y-1.5">
                     <Label className="text-xs font-bold text-muted-foreground">
-                      {isRtl ? 'رمز التحقق (OTP) من البريد الإلكتروني' : 'OTP Code from Email'}
+                      {isRtl ? 'رمز التحقق (OTP) اللي وصلك على الواتساب' : 'Verification code from WhatsApp'}
                     </Label>
                     <Input
                       type="text"

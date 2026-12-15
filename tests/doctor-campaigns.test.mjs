@@ -8,6 +8,8 @@ import {
   normalizeCampaignPhone,
   isInsideCampaignSendWindow,
   DEFAULT_AUDIENCE_FILTERS,
+  spinCampaignText,
+  countCampaignVariants,
 } from '../src/lib/doctor-campaigns.ts'
 import {
   parseCreateCampaignInput,
@@ -16,6 +18,7 @@ import {
   applyCampaignAction,
   normalizeCampaignDoc,
 } from '../src/lib/server/doctor-campaigns.ts'
+import { sendDoctorResetOtpWhatsApp, doctorResetOtpMessage } from '../src/lib/server/doctor-reset-whatsapp.ts'
 import { OWNER_NAVIGATION_SECTIONS } from '../src/components/owner/OwnerNavigationConfig.ts'
 
 // Fake doctors only (no real people or numbers).
@@ -253,4 +256,69 @@ test('uploaded numbers join the audience; a registered doctor keeps its record; 
   assert.equal(input.imported.length, 2)
   assert.deepEqual(input.selectedKeys, ['import:201000000061'])
   assert.equal(input.filters.source, 'imported')
+})
+
+test('spintax: seeded, stable per doctor, varies across doctors, leaves variables alone', () => {
+  const t = '{أهلاً|مرحباً|السلام عليكم} د. {doctor_name}، {عندنا عرض|في عرض جديد} {ليك|لحضرتك}'
+  assert.equal(countCampaignVariants(t), 12)
+  assert.equal(countCampaignVariants('بدون تنويع {doctor_name}'), 1)
+  const a = spinCampaignText(t, 'cmp_1_201000000001')
+  assert.equal(a, spinCampaignText(t, 'cmp_1_201000000001'), 'same seed, same text (safe retries)')
+  assert.ok(a.includes('{doctor_name}'))
+  assert.ok(!/\{[^{}]*\|/.test(a))
+  const outs = new Set(Array.from({ length: 40 }, (_, i) => spinCampaignText(t, `cmp_1_2010000000${i}`)))
+  assert.ok(outs.size >= 4, `expected several variants, got ${outs.size}`)
+  assert.equal(spinCampaignText('{a|{b|c}}', 's').length, 1, 'nested groups resolve')
+  assert.deepEqual(unknownCampaignTokens(t), [])
+  const rendered = renderCampaignMessage(t, { doctorName: 'د. تجربة', clinicName: 'x', phone: '201000000001' }, { seed: 'k' })
+  assert.ok(rendered.includes('تجربة') && !rendered.includes('{') && !rendered.includes('|'))
+})
+
+test('campaign messages use different wording per doctor and the owner number config', async () => {
+  const msg = '{أهلاً|مرحباً|السلام عليكم|إزيك} {يا دكتور|د.} {doctor_name}'
+  const { sends, deps } = memoryDeps({
+    'doctor_campaigns/cmp_spin': campaignDoc({ message: msg, senderClinicId: 'platform-owner' }),
+    'platform_whatsapp/owner': { sessionId: 'sess-owner', senderNumber: '201555555555', sessionStatus: 'connected' },
+  }, () => ({ ok: true, mode: 'live', messageId: 'm' }))
+  await processDoctorCampaign('cmp_spin', { maxMessages: 4, budgetMs: 60_000 }, deps)
+  assert.equal(sends.length, 4)
+  assert.ok(sends.every((s) => s.clinicId === 'platform-owner' && s.persistedConfig?.sessionId === 'sess-owner'))
+  assert.ok(new Set(sends.map((s) => s.message.split('\n')[0])).size > 1, 'not every doctor gets the same text')
+})
+
+test('doctor reset code goes on WhatsApp from the owner number, then the clinic number', async () => {
+  const calls = []
+  const ok = await sendDoctorResetOtpWhatsApp({ clinicId: 'c1', phone: '01000000001', otp: '123456', deps: {
+    sendPlatform: async (p) => { calls.push(['platform', p]); return { ok: true, mode: 'live' } },
+    sendClinic: async (p) => { calls.push(['clinic', p]); return { ok: true, mode: 'live' } },
+    read: async () => null,
+  } })
+  assert.equal(ok, true)
+  assert.deepEqual(calls.map((c) => c[0]), ['platform'])
+  assert.ok(calls[0][1].message.includes('123456'))
+
+  calls.length = 0
+  const viaClinic = await sendDoctorResetOtpWhatsApp({ clinicId: 'c1', phone: '01000000001', otp: '123456', deps: {
+    sendPlatform: async (p) => { calls.push(['platform', p]); return { ok: false, mode: 'live', errorClass: 'disconnected' } },
+    sendClinic: async (p) => { calls.push(['clinic', p]); return { ok: true, mode: 'live' } },
+    read: async (path) => (path === 'clinic_whatsapp_configs/c1' ? { sessionId: 'sess-c1' } : null),
+  } })
+  assert.equal(viaClinic, true)
+  assert.deepEqual(calls.map((c) => c[0]), ['platform', 'clinic'])
+  assert.equal(calls[1][1].persistedConfig.sessionId, 'sess-c1')
+
+  const none = await sendDoctorResetOtpWhatsApp({ clinicId: 'c1', phone: '01000000001', otp: '123456', deps: {
+    sendPlatform: async () => ({ ok: false }), sendClinic: async () => ({ ok: true }), read: async () => null,
+  } })
+  assert.equal(none, false, 'no linked number: caller falls back to email')
+  assert.equal(await sendDoctorResetOtpWhatsApp({ clinicId: 'c1', phone: '0100', otp: 'abc' }), false)
+  assert.ok(doctorResetOtpMessage('654321').includes('654321'))
+})
+
+test('patient forgot-password code is sent from the clinic own WhatsApp number', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const src = await readFile(new URL('../src/app/api/patient/forgot-password/send-otp/route.ts', import.meta.url), 'utf8')
+  assert.match(src, /clinic_whatsapp_configs\/\$\{clinicId\}/)
+  assert.match(src, /sendWpSenderMessage\(\{\s*clinicId/)
+  assert.doesNotMatch(src, /sendFromPlatformNumber|platform-owner/)
 })
