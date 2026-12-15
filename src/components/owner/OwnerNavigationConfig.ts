@@ -9,6 +9,7 @@ import {
   MessageSquare,
   Bot,
   Download,
+  Megaphone,
 } from 'lucide-react'
 import type { OwnerTab } from './OwnerNavigationContext'
 
@@ -93,6 +94,13 @@ export const OWNER_NAVIGATION_SECTIONS: OwnerNavSectionConfig[] = [
         labelAr: 'إدارة واتساب العيادات',
         labelEn: 'Clinic WhatsApp',
         icon: MessageSquare,
+        activeClass: 'bg-emerald-600 text-white shadow-md shadow-emerald-500/30',
+      },
+      {
+        id: 'campaigns',
+        labelAr: 'حملات واتساب للأطباء',
+        labelEn: 'Doctor WhatsApp Campaigns',
+        icon: Megaphone,
         activeClass: 'bg-emerald-600 text-white shadow-md shadow-emerald-500/30',
       },
     ],

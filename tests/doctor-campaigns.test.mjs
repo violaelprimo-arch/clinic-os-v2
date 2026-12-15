@@ -1,0 +1,212 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import {
+  buildCampaignAudience,
+  renderCampaignMessage,
+  unknownCampaignTokens,
+  sanitizeAudienceFilters,
+  normalizeCampaignPhone,
+  isInsideCampaignSendWindow,
+  DEFAULT_AUDIENCE_FILTERS,
+} from '../src/lib/doctor-campaigns.ts'
+import {
+  parseCreateCampaignInput,
+  selectCampaignRecipients,
+  processDoctorCampaign,
+  applyCampaignAction,
+  normalizeCampaignDoc,
+} from '../src/lib/server/doctor-campaigns.ts'
+import { OWNER_NAVIGATION_SECTIONS } from '../src/components/owner/OwnerNavigationConfig.ts'
+
+// Fake doctors only (no real people or numbers).
+const NOW = new Date('2026-06-10T10:00:00Z') // 13:00 Cairo
+const day = (n) => new Date(NOW.getTime() + n * 86_400_000).toISOString()
+const clinics = [
+  { id: 'c1', doctorName: 'د. تجربة أول', clinicName: 'عيادة ألف', doctorPhone: '01000000001', specialty: 'باطنة', packageName: 'Pro', expirationDate: day(5), slug: 'alef' },
+  { id: 'c2', doctorName: 'د. تجربة ثاني', clinicName: 'عيادة باء', clinicPhone: '01000000002', specialty: 'أطفال', packageName: 'Basic', expirationDate: day(60) },
+  { id: 'c3', doctorName: 'د. موقوف', clinicName: 'عيادة جيم', doctorPhone: '01000000003', isActive: false },
+  { id: 'c4', doctorName: 'د. منتهي', clinicName: 'عيادة دال', doctorPhone: '01000000004', expirationDate: day(-3) },
+  { id: 'c5', doctorName: 'بدون رقم', clinicName: 'عيادة هاء' },
+  { id: 'c6', doctorName: 'د. مكرر', clinicName: 'عيادة واو', doctorPhone: '+20 100 000 0001' },
+]
+const requests = [
+  { id: 'r1', doctorName: 'د. طلب جديد', clinicName: 'عيادة طلب', phone: '01000000010', status: 'new', specialty: 'جلدية' },
+  { id: 'r2', doctorName: 'د. اتحول', clinicName: 'عيادة ألف', phone: '01000000001', status: 'clinic_created', createdClinicId: 'c1' },
+  { id: 'r3', doctorName: 'د. مرفوض', clinicName: 'x', phone: '01000000011', status: 'rejected' },
+]
+
+test('phone normalisation matches WP Sender format', () => {
+  assert.equal(normalizeCampaignPhone('01000000001'), '201000000001')
+  assert.equal(normalizeCampaignPhone('+20 100 000 0001'), '201000000001')
+  assert.equal(normalizeCampaignPhone('00201000000001'), '201000000001')
+})
+
+test('audience filters: status, expiring, package, dedupe by phone, trial requests', () => {
+  const f = (o) => ({ ...DEFAULT_AUDIENCE_FILTERS, ...o })
+  const all = buildCampaignAudience(clinics, requests, f({}), NOW)
+  assert.deepEqual(all.map((m) => m.refId).sort(), ['c1', 'c2', 'c3', 'c4'], 'no phone dropped, duplicate phone kept once')
+  assert.deepEqual(buildCampaignAudience(clinics, requests, f({ clinicStatus: 'active' }), NOW).map((m) => m.refId).sort(), ['c1', 'c2'])
+  assert.deepEqual(buildCampaignAudience(clinics, requests, f({ clinicStatus: 'inactive' }), NOW).map((m) => m.refId), ['c3'])
+  assert.deepEqual(buildCampaignAudience(clinics, requests, f({ clinicStatus: 'expiring', expiringWithinDays: 7 }), NOW).map((m) => m.refId), ['c1'])
+  assert.deepEqual(buildCampaignAudience(clinics, requests, f({ clinicStatus: 'expired' }), NOW).map((m) => m.refId), ['c4'])
+  assert.deepEqual(buildCampaignAudience(clinics, requests, f({ packageName: 'Basic' }), NOW).map((m) => m.refId), ['c2'])
+  assert.deepEqual(buildCampaignAudience(clinics, requests, f({ source: 'trial_requests' }), NOW).map((m) => m.refId), ['r1'])
+  const both = buildCampaignAudience(clinics, requests, f({ source: 'both', includeConvertedRequests: true }), NOW)
+  assert.equal(both.filter((m) => m.phone === '201000000001').length, 1, 'clinic and its own request are one recipient')
+  assert.equal(both.find((m) => m.phone === '201000000001').source, 'clinic')
+})
+
+test('message variables render; unknown tokens are reported; opt-out line appended', () => {
+  const [m] = buildCampaignAudience([clinics[0]], [], DEFAULT_AUDIENCE_FILTERS, NOW)
+  const text = renderCampaignMessage('أهلاً د. {doctor_name} - {clinic_name} ({specialty}) {package}\n{clinic_link}', m, { optOutLine: 'رد بإلغاء' })
+  assert.equal(text, 'أهلاً د. تجربة أول - عيادة ألف (باطنة) Pro\nhttps://yalla-clinic.com/clinic/alef\n\nرد بإلغاء')
+  assert.deepEqual(unknownCampaignTokens('hi {doctor_name} {name}'), ['{name}'])
+})
+
+test('sanitizeAudienceFilters rejects bad values', () => {
+  const f = sanitizeAudienceFilters({ source: 'everyone', clinicStatus: 'x', expiringWithinDays: 9999, specialty: 5 })
+  assert.equal(f.source, 'clinics')
+  assert.equal(f.clinicStatus, 'all')
+  assert.equal(f.expiringWithinDays, 14)
+})
+
+test('create input validation', () => {
+  assert.throws(() => parseCreateCampaignInput({ name: '', message: 'x', senderClinicId: 'c1' }), /اسم/)
+  assert.throws(() => parseCreateCampaignInput({ name: 'a', message: '', senderClinicId: 'c1' }), /نص/)
+  assert.throws(() => parseCreateCampaignInput({ name: 'a', message: 'x', senderClinicId: '../x' }))
+  const ok = parseCreateCampaignInput({ name: 'a', message: 'x', senderClinicId: 'c1', selectedKeys: ['clinic:c1', 'bad key', 'request:r1'] }, NOW)
+  assert.deepEqual(ok.selectedKeys, ['clinic:c1', 'request:r1'])
+  assert.equal(ok.scheduledAt, '')
+  assert.equal(parseCreateCampaignInput({ name: 'a', message: 'x', senderClinicId: 'c1', scheduledAt: day(1) }, NOW).scheduledAt, day(1))
+})
+
+test('recipient selection skips opted-out and recently messaged doctors, honours manual selection', () => {
+  const audience = buildCampaignAudience(clinics, [], DEFAULT_AUDIENCE_FILTERS, NOW)
+  const contacts = new Map([
+    ['201000000002', { optedOut: true }],
+    ['201000000003', { lastCampaignAt: day(-1) }],
+    ['201000000004', { lastCampaignAt: day(-10) }],
+  ])
+  const r = selectCampaignRecipients(audience, contacts, { selectedKeys: [], excludeRecentDays: 3 }, NOW)
+  assert.deepEqual(r.recipients.map((x) => x.refId).sort(), ['c1', 'c4'])
+  assert.deepEqual(r.excluded, { optedOut: 1, recent: 1, overLimit: 0 })
+  const manual = selectCampaignRecipients(audience, contacts, { selectedKeys: ['clinic:c4'], excludeRecentDays: 0 }, NOW)
+  assert.deepEqual(manual.recipients.map((x) => x.refId), ['c4'])
+})
+
+function memoryDeps(initial, sendImpl, startAt = NOW) {
+  const docs = new Map(Object.entries(initial).map(([k, v]) => [k, { data: structuredClone(v), v: 1 }]))
+  let clock = startAt.getTime()
+  const sends = []
+  return {
+    docs, sends,
+    deps: {
+      readVersioned: async (p) => (docs.has(p) ? { data: structuredClone(docs.get(p).data), updateTime: String(docs.get(p).v) } : null),
+      patchAtVersion: async (p, ver, data) => {
+        const cur = docs.get(p)
+        if (!cur || String(cur.v) !== ver) return false
+        docs.set(p, { data: { ...cur.data, ...structuredClone(data) }, v: cur.v + 1 })
+        return true
+      },
+      read: async (p) => (docs.has(p) ? structuredClone(docs.get(p).data) : null),
+      write: async (p, data) => { const cur = docs.get(p); docs.set(p, { data: { ...(cur?.data || {}), ...data }, v: (cur?.v || 0) + 1 }) },
+      acquireLease: async (p) => { if (docs.has(p)) return { acquired: false }; docs.set(p, { data: {}, v: 1 }); return { acquired: true } },
+      releaseLease: async (p) => docs.delete(p),
+      send: async (params) => { sends.push(params); return sendImpl(params, sends.length) },
+      sleep: async (ms) => { clock += ms },
+      now: () => new Date(clock),
+      random: () => 0,
+    },
+  }
+}
+
+function campaignDoc(extra = {}) {
+  const audience = buildCampaignAudience(clinics.slice(0, 4), [], DEFAULT_AUDIENCE_FILTERS, NOW)
+  return {
+    name: 'test', message: 'أهلاً د. {doctor_name}', includeOptOutLine: true, optOutLanguage: 'ar',
+    senderClinicId: 'sender', status: 'sending', respectQuietHours: true, scheduledAt: NOW.toISOString(),
+    filters: DEFAULT_AUDIENCE_FILTERS,
+    recipients: audience.map((m) => ({ ...m, status: 'pending', attempts: 0 })),
+    createdAt: NOW.toISOString(), createdBy: 'owner', updatedAt: NOW.toISOString(),
+    ...extra,
+  }
+}
+
+test('processing sends each doctor once, paces messages, records contacts and completes', async () => {
+  const { docs, sends, deps } = memoryDeps({ 'doctor_campaigns/cmp_test1': campaignDoc() }, () => ({ ok: true, mode: 'mock', messageId: 'm' }))
+  let res = await processDoctorCampaign('cmp_test1', { maxMessages: 2, budgetMs: 60_000 }, deps)
+  assert.equal(res.sent, 2)
+  res = await processDoctorCampaign('cmp_test1', { maxMessages: 5, budgetMs: 60_000 }, deps)
+  assert.equal(res.status, 'completed')
+  assert.equal(sends.length, 4)
+  assert.equal(new Set(sends.map((s) => s.phone)).size, 4, 'never the same doctor twice')
+  assert.ok(sends.every((s) => s.idempotencyKey.startsWith('doctor_campaign_cmp_test1_')))
+  assert.ok(sends[0].message.includes('إلغاء'), 'opt-out line included')
+  assert.ok(!sends[0].message.includes('{doctor_name}'))
+  assert.ok(docs.get('doctor_campaign_contacts/201000000001').data.lastCampaignAt)
+  const c = normalizeCampaignDoc({ ...docs.get('doctor_campaigns/cmp_test1').data, id: 'cmp_test1' })
+  assert.equal(c.counts.sent, 4)
+  // Running again sends nothing.
+  await processDoctorCampaign('cmp_test1', { maxMessages: 5 }, deps)
+  assert.equal(sends.length, 4)
+})
+
+test('a disconnected sender pauses the campaign without burning recipients', async () => {
+  const { docs, sends, deps } = memoryDeps({ 'doctor_campaigns/cmp_test2': campaignDoc() }, () => ({ ok: false, mode: 'live', errorClass: 'disconnected', error: 'SESSION_DISCONNECTED' }))
+  const res = await processDoctorCampaign('cmp_test2', { maxMessages: 4 }, deps)
+  assert.equal(res.status, 'paused')
+  assert.equal(sends.length, 1)
+  const c = normalizeCampaignDoc({ ...docs.get('doctor_campaigns/cmp_test2').data, id: 'cmp_test2' })
+  assert.equal(c.counts.pending, 4)
+  assert.equal(c.pauseReason, 'SENDER_DISCONNECTED')
+})
+
+test('quiet hours, schedule, opt-out at send time, uncertain results are not resent', async () => {
+  const night = new Date('2026-06-10T21:30:00Z') // 00:30 Cairo
+  let m = memoryDeps({ 'doctor_campaigns/cmp_test3': campaignDoc() }, () => ({ ok: true, mode: 'mock', messageId: 'm' }), night)
+  let res = await processDoctorCampaign('cmp_test3', {}, m.deps)
+  assert.equal(res.waiting, 'quiet_hours')
+  assert.equal(m.sends.length, 0)
+  assert.equal(isInsideCampaignSendWindow(NOW), true)
+
+  m = memoryDeps({ 'doctor_campaigns/cmp_test4': campaignDoc({ status: 'scheduled', scheduledAt: day(1) }) }, () => ({ ok: true, mode: 'mock', messageId: 'm' }))
+  res = await processDoctorCampaign('cmp_test4', {}, m.deps)
+  assert.equal(res.waiting, 'scheduled')
+  assert.equal(m.sends.length, 0)
+
+  m = memoryDeps({
+    'doctor_campaigns/cmp_test5': campaignDoc(),
+    'doctor_campaign_contacts/201000000001': { optedOut: true },
+  }, () => ({ ok: false, mode: 'live', errorClass: 'uncertain', error: 'PROVIDER_RESPONSE_TIMEOUT_UNCERTAIN' }))
+  res = await processDoctorCampaign('cmp_test5', { maxMessages: 10, budgetMs: 120_000 }, m.deps)
+  const c = normalizeCampaignDoc({ ...m.docs.get('doctor_campaigns/cmp_test5').data, id: 'cmp_test5' })
+  assert.equal(c.recipients.find((r) => r.phone === '201000000001').status, 'skipped')
+  assert.equal(c.counts.uncertain, 3)
+  assert.equal(m.sends.length, 3)
+  assert.equal(c.status, 'completed')
+  await processDoctorCampaign('cmp_test5', { maxMessages: 10 }, m.deps)
+  assert.equal(m.sends.length, 3, 'uncertain messages are never resent automatically')
+})
+
+test('owner actions: pause, resume, retry failed, cancel, opt-out', async () => {
+  const doc = campaignDoc()
+  doc.recipients[0].status = 'failed'
+  const { docs, deps } = memoryDeps({ 'doctor_campaigns/cmp_test6': doc }, () => ({ ok: true }))
+  assert.equal((await applyCampaignAction('cmp_test6', 'pause', {}, deps)).status, 'paused')
+  assert.equal((await applyCampaignAction('cmp_test6', 'resume', {}, deps)).status, 'sending')
+  const retried = await applyCampaignAction('cmp_test6', 'retry_failed', {}, deps)
+  assert.equal(retried.counts.pending, 4)
+  const opted = await applyCampaignAction('cmp_test6', 'opt_out', { phone: '01000000002' }, deps)
+  assert.equal(opted.counts.skipped, 1)
+  assert.equal(docs.get('doctor_campaign_contacts/201000000002').data.optedOut, true)
+  const cancelled = await applyCampaignAction('cmp_test6', 'cancel', {}, deps)
+  assert.equal(cancelled.status, 'cancelled')
+  assert.equal(cancelled.counts.pending, 0)
+})
+
+test('campaigns tab sits in the marketing section of the owner sidebar', () => {
+  const marketing = OWNER_NAVIGATION_SECTIONS.find((s) => s.id === 'marketing')
+  const item = marketing.items.find((i) => i.id === 'campaigns')
+  assert.ok(item)
+  assert.equal(item.labelAr, 'حملات واتساب للأطباء')
+})

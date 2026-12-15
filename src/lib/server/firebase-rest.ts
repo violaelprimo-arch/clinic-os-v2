@@ -1005,3 +1005,27 @@ export async function readDocumentBatch(paths: string[]) {
   for (const row of rows) if (row.found) docs.set(String(row.found.name.split('/').pop()), unpack(row.found))
   return docs
 }
+
+/**
+ * List a whole (small) root collection page by page, without the 200-document
+ * cap of queryDocuments. Needs no index. Stops at maxDocuments.
+ */
+export async function listCollectionDocuments(collection: string, maxDocuments = 2000) {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(collection)) throw new Error('INVALID_FIRESTORE_COLLECTION')
+  const docs: Array<Fields & { id: string }> = []
+  let pageToken = ''
+  for (let page = 0; page < 50 && docs.length < maxDocuments; page++) {
+    const url = documentUrl(collection) + '?pageSize=300' + (pageToken ? '&pageToken=' + encodeURIComponent(pageToken) : '')
+    const response = await requestWithRetry(url)
+    if (response.status === 429) throw new FirestoreQuotaError()
+    if (response.status === 404) break
+    if (!response.ok) throw new Error('FIRESTORE_LIST_FAILED')
+    const data = (await response.json()) as { documents?: FirestoreDocument[]; nextPageToken?: string }
+    const batch = (data.documents || []).map(unpack)
+    recordFirestoreRead('listDocuments', Math.max(1, batch.length), collection)
+    docs.push(...batch)
+    if (!data.nextPageToken) break
+    pageToken = data.nextPageToken
+  }
+  return docs.slice(0, maxDocuments)
+}
