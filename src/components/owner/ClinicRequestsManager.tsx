@@ -2,43 +2,32 @@
 
 import React, { useState, useEffect, useMemo } from 'react'
 import {
-  Inbox,
-  Search,
-  Filter,
-  CheckCircle2,
-  Clock,
-  XCircle,
-  Building,
-  User,
-  Phone,
-  Mail,
-  MapPin,
-  Calendar,
-  Eye,
-  PlusCircle,
-  MessageSquare,
-  FileText,
   AlertCircle,
-  ArrowRight,
-  ExternalLink,
+  Building,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  Check,
+  Clock,
+  Eye,
+  Inbox,
+  MapPin,
+  MessageCircle,
+  Phone,
+  PlusCircle,
   RefreshCw,
-  Sparkles
+  Save,
+  Search,
+  Trash2,
+  XCircle,
 } from 'lucide-react'
-import { collection, onSnapshot, query, orderBy, doc, updateDoc } from 'firebase/firestore'
+import { collection, onSnapshot, query, orderBy, doc, updateDoc, deleteDoc } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from '@/components/ui/dialog'
+import { Modal, ModalHeader } from '@/components/ui/modal'
+import { ActionMenu } from '@/components/common/ActionMenu'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { cleanPhoneForWhatsApp } from '@/lib/countryPhoneHelper'
 import { toast } from 'sonner'
 import { useLanguage } from '@/context/LanguageContext'
 
@@ -79,7 +68,9 @@ interface ClinicRequestsManagerProps {
 export function ClinicRequestsManager({
   onCreateClinicFromRequest,
 }: ClinicRequestsManagerProps) {
-  const { isRtl } = useLanguage()
+  const { isRtl, tDynamic } = useLanguage()
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [isDeleting, setIsDeleting] = useState(false)
   const [requests, setRequests] = useState<ClinicRegistrationRequest[]>([])
   const [loading, setLoading] = useState(true)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
@@ -255,6 +246,33 @@ export function ClinicRequestsManager({
     setIsDetailsOpen(true)
   }
 
+  // Save fields on a request: server API first, then the owner's Firestore client as fallback.
+  // Throws when both fail so the caller never shows a fake success.
+  const persistRequest = async (reqId: string, fields: Record<string, string>) => {
+    let serverError = ''
+    try {
+      const res = await fetch('/api/owner/landing/trials', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: reqId, ...fields }),
+      })
+      if (res.ok) return
+      serverError = `HTTP ${res.status}`
+    } catch (err: any) {
+      serverError = err?.message || 'network'
+    }
+    try {
+      await updateDoc(doc(db, 'trial_requests', reqId), { ...fields, updatedAt: new Date().toISOString() })
+    } catch (err: any) {
+      throw new Error(err?.message || serverError)
+    }
+  }
+
+  const patchLocal = (reqId: string, patch: Partial<ClinicRegistrationRequest>) => {
+    setRequests((prev) => prev.map((r) => (r.id === reqId ? { ...r, ...patch } : r)))
+    setSelectedRequest((prev) => (prev && prev.id === reqId ? { ...prev, ...patch } : prev))
+  }
+
   // Update status directly
   const handleUpdateStatus = async (
     reqId: string,
@@ -262,40 +280,12 @@ export function ClinicRequestsManager({
     rejectionReason?: string
   ) => {
     try {
-      // 1. Try server PATCH API
-      await fetch('/api/owner/landing/trials', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: reqId,
-          status: newStatus,
-          ...(rejectionReason !== undefined ? { rejectionReason } : {}),
-        }),
-      }).catch(() => {})
-
-      // 2. Update Firestore client doc
-      await updateDoc(doc(db, 'trial_requests', reqId), {
+      await persistRequest(reqId, {
         status: newStatus,
         ...(rejectionReason !== undefined ? { rejectionReason } : {}),
-        updatedAt: new Date().toISOString(),
-      }).catch(() => {})
-
-      // 3. Update local state
-      setRequests((prev) =>
-        prev.map((r) =>
-          r.id === reqId
-            ? { ...r, status: newStatus, rejectionReason: rejectionReason ?? r.rejectionReason }
-            : r
-        )
-      )
-
-      if (selectedRequest && selectedRequest.id === reqId) {
-        setSelectedRequest((prev) =>
-          prev ? { ...prev, status: newStatus, rejectionReason: rejectionReason ?? prev.rejectionReason } : null
-        )
-      }
-
-      toast.success((isRtl ? 'تم تحديث حالة الطلب بنجاح!' : 'Request status updated!'))
+      })
+      patchLocal(reqId, { status: newStatus, ...(rejectionReason !== undefined ? { rejectionReason } : {}) })
+      toast.success(isRtl ? 'تم تحديث حالة الطلب' : 'Request status updated')
     } catch (err: any) {
       console.error('Update status error:', err)
       toast.error((isRtl ? 'تعذر تحديث حالة الطلب: ' : 'Could not update request status: ') + (err?.message || (isRtl ? 'خطأ غير معروف' : 'Unknown error')))
@@ -307,52 +297,71 @@ export function ClinicRequestsManager({
     if (!selectedRequest) return
     setIsSavingNotes(true)
     try {
-      // 1. Try server PATCH API
-      await fetch('/api/owner/landing/trials', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          id: selectedRequest.id,
-          internalNotes: internalNotesInput.trim(),
-          rejectionReason: rejectionReasonInput.trim(),
-        }),
-      }).catch(() => {})
-
-      // 2. Update Firestore client doc
-      await updateDoc(doc(db, 'trial_requests', selectedRequest.id), {
-        internalNotes: internalNotesInput.trim(),
-        rejectionReason: rejectionReasonInput.trim(),
-        updatedAt: new Date().toISOString(),
-      }).catch(() => {})
-
-      setSelectedRequest((prev) =>
-        prev
-          ? {
-              ...prev,
-              internalNotes: internalNotesInput.trim(),
-              rejectionReason: rejectionReasonInput.trim(),
-            }
-          : null
-      )
-
-      setRequests((prev) =>
-        prev.map((r) =>
-          r.id === selectedRequest.id
-            ? {
-                ...r,
-                internalNotes: internalNotesInput.trim(),
-                rejectionReason: rejectionReasonInput.trim(),
-              }
-            : r
-        )
-      )
-
-      toast.success((isRtl ? 'تم حفظ ملاحظات المالك بنجاح!' : 'Owner notes saved!'))
+      const fields = { internalNotes: internalNotesInput.trim(), rejectionReason: rejectionReasonInput.trim() }
+      await persistRequest(selectedRequest.id, fields)
+      patchLocal(selectedRequest.id, fields)
+      toast.success(isRtl ? 'تم حفظ الملاحظات' : 'Notes saved')
     } catch (err: any) {
       console.error('Save notes error:', err)
       toast.error((isRtl ? 'تعذر حفظ الملاحظات: ' : 'Could not save notes: ') + (err?.message || (isRtl ? 'خطأ غير معروف' : 'Unknown error')))
     } finally {
       setIsSavingNotes(false)
+    }
+  }
+
+  // Delete one or more requests (after confirmation). A clinic already created from a request is not touched.
+  const handleDeleteRequests = async (ids: string[]) => {
+    const targets = requests.filter((r) => ids.includes(r.id))
+    if (targets.length === 0 || isDeleting) return
+    const single = targets.length === 1 ? targets[0] : null
+    const ok = await confirmDialog({
+      title: single
+        ? (isRtl ? `حذف طلب ${single.doctorName}؟` : `Delete ${single.doctorName}'s request?`)
+        : (isRtl ? `حذف ${targets.length} طلبات؟` : `Delete ${targets.length} requests?`),
+      description: isRtl
+        ? 'الطلب هيتشال نهائياً ومش هتقدر ترجعه. لو اتعمل منه عيادة، العيادة نفسها مش هتتأثر.'
+        : "This can't be undone. Any clinic already created from a request stays as it is.",
+      confirmLabel: isRtl ? 'حذف' : 'Delete',
+      tone: 'danger',
+    })
+    if (!ok) return
+    setIsDeleting(true)
+    const targetIds = targets.map((r) => r.id)
+    let deleted: string[] = []
+    try {
+      const res = await fetch('/api/owner/landing/trials', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ids: targetIds }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (res.ok && Array.isArray(data?.deleted)) deleted = data.deleted
+    } catch {
+      // fall back to the client SDK below
+    }
+    const remaining = targetIds.filter((id) => !deleted.includes(id))
+    for (const id of remaining) {
+      try {
+        await deleteDoc(doc(db, 'trial_requests', id))
+        deleted.push(id)
+      } catch (err) {
+        console.error('Delete request error:', err)
+      }
+    }
+    setIsDeleting(false)
+    if (deleted.length > 0) {
+      setRequests((prev) => prev.filter((r) => !deleted.includes(r.id)))
+      setSelectedIds((prev) => prev.filter((id) => !deleted.includes(id)))
+      if (selectedRequest && deleted.includes(selectedRequest.id)) {
+        setIsDetailsOpen(false)
+        setSelectedRequest(null)
+      }
+    }
+    const failed = targetIds.length - deleted.length
+    if (failed === 0) {
+      toast.success(deleted.length === 1 ? (isRtl ? 'تم حذف الطلب' : 'Request deleted') : (isRtl ? `تم حذف ${deleted.length} طلبات` : `${deleted.length} requests deleted`))
+    } else {
+      toast.error(isRtl ? `تعذر حذف ${failed} من ${targetIds.length} طلب` : `Could not delete ${failed} of ${targetIds.length} requests`)
     }
   }
 
@@ -410,246 +419,297 @@ export function ClinicRequestsManager({
     }
   }, [requests])
 
+  const locale = isRtl ? 'ar-EG' : 'en-US'
+  const relativeDate = (iso?: string) => {
+    if (!iso) return '—'
+    const t = new Date(iso).getTime()
+    if (!Number.isFinite(t)) return '—'
+    const days = Math.floor((Date.now() - t) / 86_400_000)
+    if (days <= 0) return isRtl ? 'النهارده' : 'Today'
+    if (days === 1) return isRtl ? 'امبارح' : 'Yesterday'
+    if (days < 7) return isRtl ? `من ${days} أيام` : `${days} days ago`
+    return new Date(t).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })
+  }
+  const initial = (name: string) => (name || '').replace(/^د\.?\s*|^dr\.?\s*/i, '').trim().charAt(0) || '؟'
+  const waLink = (phone: string) => `https://wa.me/${cleanPhoneForWhatsApp(phone)}`
+
+  const pageIds = paginatedRequests.map((r) => r.id)
+  const allOnPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedIds.includes(id))
+  const toggleSelect = (id: string) =>
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]))
+  const toggleSelectPage = () =>
+    setSelectedIds((prev) => (allOnPageSelected ? prev.filter((id) => !pageIds.includes(id)) : Array.from(new Set([...prev, ...pageIds]))))
+
+  const statusTabs = [
+    { id: 'all', label: isRtl ? 'الكل' : 'All', count: counts.all },
+    { id: 'new', label: isRtl ? 'جديد' : 'New', count: counts.new },
+    { id: 'reviewing', label: isRtl ? 'قيد المراجعة' : 'Reviewing', count: counts.reviewing },
+    { id: 'approved', label: isRtl ? 'مقبول' : 'Accepted', count: counts.approved },
+    { id: 'clinic_created', label: isRtl ? 'اتعملها عيادة' : 'Clinic created', count: counts.clinic_created },
+    { id: 'rejected', label: isRtl ? 'مرفوض' : 'Rejected', count: counts.rejected },
+  ] as const
+
+  const sel = selectedRequest
+  const alreadyCreated = Boolean(sel && (sel.status === 'clinic_created' || sel.createdClinicId))
+
   return (
     <div className="space-y-4" data-owner-page="requests">
-      {/* Filter and Search Bar */}
-      <div className="p-4 rounded-2xl bg-white dark:bg-[#081526] border border-slate-200 dark:border-slate-800 space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {/* Search Input */}
-          <div className="md:col-span-2 relative">
-            <Search className="w-4 h-4 absolute start-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input
-              type="text"
+      {/* Toolbar: search, date, status */}
+      <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-card">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center">
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
+            <Input
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value)
                 setCurrentPage(1)
               }}
-              placeholder={(isRtl ? 'بحث باسم الدكتور، العيادة، الهاتف، الإيميل، أو رقم الطلب...' : 'Search by doctor, clinic, phone, email or request number...')}
-              className="w-full pe-4 ps-10 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+              placeholder={isRtl ? 'ابحث باسم الطبيب أو العيادة أو الهاتف أو رقم الطلب' : 'Search by doctor, clinic, phone or request number'}
+              aria-label={isRtl ? 'بحث في الطلبات' : 'Search requests'}
+              className="h-10 rounded-xl border-slate-200 bg-slate-50/60 ps-10 text-sm dark:border-white/10 dark:bg-white/5"
             />
-            {searchQuery && (
-              <button
-                type="button"
-                onClick={() => setSearchQuery('')}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 hover:text-slate-600 font-bold"
-              >
-                {isRtl ? 'مسح' : 'Clear'}
-              </button>
-            )}
           </div>
-
-          {/* Date Range Filter */}
-          <div>
-            <select
-              value={dateFilter}
-              onChange={(e: any) => {
-                setDateFilter(e.target.value)
+          <select
+            value={dateFilter}
+            onChange={(e) => {
+              setDateFilter(e.target.value as typeof dateFilter)
+              setCurrentPage(1)
+            }}
+            aria-label={isRtl ? 'تاريخ الطلب' : 'Request date'}
+            className="h-10 cursor-pointer rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold text-slate-700 dark:border-white/10 dark:bg-card dark:text-slate-200 md:w-44"
+          >
+            <option value="all">{isRtl ? 'كل التواريخ' : 'Any date'}</option>
+            <option value="today">{isRtl ? 'آخر 24 ساعة' : 'Last 24 hours'}</option>
+            <option value="week">{isRtl ? 'آخر 7 أيام' : 'Last 7 days'}</option>
+            <option value="month">{isRtl ? 'آخر 30 يوم' : 'Last 30 days'}</option>
+          </select>
+        </div>
+        <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-white/5" role="tablist" aria-label={isRtl ? 'حالة الطلب' : 'Request status'}>
+          {statusTabs.map((f) => (
+            <button
+              key={f.id}
+              type="button"
+              role="tab"
+              aria-selected={statusFilter === f.id}
+              onClick={() => {
+                setStatusFilter(f.id)
                 setCurrentPage(1)
               }}
-              className="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white font-bold focus:outline-none"
+              className={`motion-press inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                statusFilter === f.id
+                  ? 'bg-white text-[#061A38] shadow-sm dark:bg-white/15 dark:text-white'
+                  : 'text-slate-500 hover:text-[#061A38] dark:text-slate-400 dark:hover:text-white'
+              }`}
             >
-              <option value="all">{isRtl ? 'جميع التواريخ' : 'All dates'}</option>
-              <option value="today">{isRtl ? 'طلبات اليوم' : 'Today\'s requests'}</option>
-              <option value="week">{isRtl ? 'آخر 7 أيام' : 'Last 7 days'}</option>
-              <option value="month">{isRtl ? 'آخر 30 يوماً' : 'Last 30 days'}</option>
-            </select>
-          </div>
-        </div>
-
-        {/* Status Filter Tabs */}
-        <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100 dark:border-slate-800/80">
-          {[
-            { id: 'all', label: (isRtl ? 'الكل' : 'All'), count: counts.all },
-            { id: 'new', label: (isRtl ? 'جديد' : 'New'), count: counts.new, alert: counts.new > 0 },
-            { id: 'reviewing', label: (isRtl ? 'قيد المراجعة' : 'Under review'), count: counts.reviewing },
-            { id: 'approved', label: (isRtl ? 'تم القبول' : 'Accepted'), count: counts.approved },
-            { id: 'clinic_created', label: (isRtl ? 'تم إنشاء عيادة' : 'Clinic created'), count: counts.clinic_created },
-            { id: 'rejected', label: (isRtl ? 'مرفوض' : 'Rejected'), count: counts.rejected },
-          ].map((tab) => {
-            const isActive = statusFilter === tab.id
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => {
-                  setStatusFilter(tab.id as any)
-                  setCurrentPage(1)
-                }}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
-                  isActive
-                    ? 'bg-sky-600 text-white shadow-xs'
-                    : 'bg-slate-100 dark:bg-slate-800/60 text-slate-600 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-slate-700'
-                }`}
-              >
-                <span>{tab.label}</span>
-                <span
-                  className={`text-[10px] font-black px-1.5 py-0.2 rounded-full ${
-                    isActive
-                      ? 'bg-white/25 text-white'
-                      : tab.alert
-                      ? 'bg-rose-500 text-white'
-                      : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
-                  }`}
-                >
-                  {tab.count}
-                </span>
-              </button>
-            )
-          })}
+              {f.label}
+              <span className={`tabular-nums text-[10px] ${f.id === 'new' && f.count > 0 ? 'rounded-full bg-rose-500 px-1.5 text-white' : 'opacity-60'}`}>{f.count}</span>
+            </button>
+          ))}
         </div>
       </div>
 
-      {/* Requests Table */}
-      <div className="rounded-3xl bg-white dark:bg-[#081526] border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-        {loading && requests.length === 0 ? (
-          <div className="p-12 text-center space-y-3">
-            <RefreshCw className="w-6 h-6 animate-spin mx-auto text-sky-600" />
-            <p className="text-xs text-slate-500 font-bold">{isRtl ? 'جاري تحميل طلبات العيادات...' : 'Loading clinic requests...'}</p>
-          </div>
-        ) : errorMessage && requests.length === 0 ? (
-          <div className="p-12 text-center space-y-3">
-            <AlertCircle className="w-10 h-10 text-rose-500 mx-auto" />
-            <p className="text-sm font-bold text-rose-600 dark:text-rose-400">
-              {isRtl ? 'تعذر تحميل طلبات تسجيل العيادات' : 'Could not load clinic registration requests'}
-            </p>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto">
-              {errorMessage}
-            </p>
-            <Button
-              size="sm"
-              onClick={() => fetchFallback()}
-              className="mt-2 text-xs font-bold bg-sky-600 hover:bg-sky-700 text-white"
-            >
-              <RefreshCw className="w-3.5 h-3.5 ml-1.5" />
-              {isRtl ? 'إعادة المحاولة' : 'Retry'}
+      {/* Bulk selection bar */}
+      {selectedIds.length > 0 && (
+        <div className="motion-enter flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 dark:border-rose-500/30 dark:bg-rose-500/10" data-requests-bulk>
+          <span className="text-sm font-bold text-rose-800 dark:text-rose-200">
+            {isRtl ? `تم اختيار ${selectedIds.length} طلب` : `${selectedIds.length} selected`}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={() => setSelectedIds([])} className="h-9 cursor-pointer rounded-xl text-xs font-bold">
+              {isRtl ? 'إلغاء الاختيار' : 'Clear selection'}
+            </Button>
+            <Button type="button" size="sm" onClick={() => void handleDeleteRequests(selectedIds)} disabled={isDeleting} className="h-9 cursor-pointer rounded-xl bg-rose-600 text-xs font-black text-white hover:bg-rose-700">
+              <Trash2 className="size-4" />
+              {isRtl ? 'حذف المحدد' : 'Delete selected'}
             </Button>
           </div>
-        ) : paginatedRequests.length === 0 ? (
-          <div className="p-12 text-center space-y-3">
-            <Inbox className="w-10 h-10 text-slate-300 dark:text-slate-700 mx-auto" />
-            <p className="text-sm font-bold text-slate-700 dark:text-slate-300">
-              {isRtl ? 'لا توجد طلبات مطابقة للمعايير المحددة' : 'No requests match the selected filters'}
+        </div>
+      )}
+
+      {/* List */}
+      <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-card">
+        {loading ? (
+          <div className="space-y-3 p-4" aria-busy="true">
+            {[0, 1, 2, 3].map((i) => (
+              <div key={i} className="h-14 animate-pulse rounded-xl bg-slate-100 dark:bg-white/5" />
+            ))}
+          </div>
+        ) : errorMessage ? (
+          <div className="flex flex-col items-center gap-3 px-6 py-12 text-center">
+            <AlertCircle className="size-8 text-rose-500" />
+            <p className="text-sm font-bold text-[#061A38] dark:text-white">{errorMessage}</p>
+            <Button type="button" variant="outline" onClick={() => void fetchFallback()} className="cursor-pointer rounded-xl">
+              <RefreshCw className="size-4" /> {isRtl ? 'إعادة المحاولة' : 'Try again'}
+            </Button>
+          </div>
+        ) : filteredRequests.length === 0 ? (
+          <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
+            <span className="grid size-12 place-items-center rounded-2xl bg-[#087CF4]/10 text-[#087CF4]">
+              <Inbox className="size-6" />
+            </span>
+            <p className="text-sm font-black text-[#061A38] dark:text-white">
+              {requests.length === 0 ? (isRtl ? 'لسه مفيش طلبات انضمام' : 'No join requests yet') : (isRtl ? 'مفيش طلبات بالشروط دي' : 'No requests match these filters')}
             </p>
-            <p className="text-xs text-slate-400 max-w-sm mx-auto">
-              {isRtl ? 'عندما يسجل أي طبيب عبر نموذج الموقع، ستظهر بيانات الطلب هنا لحظياً مع إشعار للمالك.' : 'When a doctor registers through the website form, the request appears here instantly with a notification to the owner.'}
+            <p className="max-w-sm text-xs text-slate-500">
+              {requests.length === 0
+                ? (isRtl ? 'الطلبات بتوصل هنا لما دكتور يملأ فورم التجربة المجانية على الموقع.' : 'Requests arrive here when a doctor fills in the free-trial form on the website.')
+                : (isRtl ? 'جرّب حالة أو تاريخ تاني أو امسح البحث.' : 'Try another status or date, or clear the search.')}
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-right text-xs">
-              <thead>
-                <tr className="border-b border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-900/40 text-slate-500 dark:text-slate-400 font-bold">
-                  <th className="py-3 px-4">{isRtl ? 'رقم الطلب' : 'Request #'}</th>
-                  <th className="py-3 px-4">{isRtl ? 'الطبيب والعيادة' : 'Doctor & clinic'}</th>
-                  <th className="py-3 px-4">{isRtl ? 'التخصص والموقع' : 'Specialty & location'}</th>
-                  <th className="py-3 px-4">{isRtl ? 'بيانات التواصل' : 'Contact'}</th>
-                  <th className="py-3 px-4 text-center">{isRtl ? 'الحالة' : 'Status'}</th>
-                  <th className="py-3 px-4">{isRtl ? 'التاريخ' : 'Date'}</th>
-                  <th className="py-3 px-4 text-center">{isRtl ? 'الإجراءات' : 'Actions'}</th>
+          <>
+          {/* Phones: one card per request */}
+          <ul className="divide-y divide-slate-100 md:hidden dark:divide-white/10">
+            {paginatedRequests.map((req) => {
+              const created = req.status === 'clinic_created' || Boolean(req.createdClinicId)
+              const checked = selectedIds.includes(req.id)
+              return (
+                <li key={req.id} data-request-card={req.id} className={`flex items-start gap-3 p-3 ${checked ? 'bg-[#087CF4]/5' : ''}`}>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => toggleSelect(req.id)}
+                    aria-label={(isRtl ? 'اختيار طلب ' : 'Select request ') + req.doctorName}
+                    className="mt-3 size-4 shrink-0 cursor-pointer accent-[#087CF4]"
+                  />
+                  <button type="button" onClick={() => handleOpenDetails(req)} className="min-w-0 flex-1 cursor-pointer text-start">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="flex min-w-0 items-center gap-1.5 truncate text-sm font-black text-[#061A38] dark:text-white" dir="auto">
+                        {req.status === 'new' && <span className="size-2 shrink-0 rounded-full bg-[#087CF4]" />}
+                        {req.doctorName}
+                      </span>
+                      <span className="shrink-0 text-[11px] text-slate-500">{relativeDate(req.createdAt)}</span>
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs text-slate-500" dir="auto">
+                      {req.clinicName}
+                      {req.specialty ? ` · ${tDynamic(req.specialty)}` : ''}
+                    </span>
+                    <span className="mt-2 flex flex-wrap items-center gap-2">
+                      {getStatusBadge(req.status)}
+                      <span className="font-mono text-[11px] text-slate-500" dir="ltr">{req.phone}</span>
+                    </span>
+                  </button>
+                  <div className="flex shrink-0 flex-col items-center gap-1.5">
+                    {!created && (
+                      <button
+                        type="button"
+                        onClick={() => onCreateClinicFromRequest(req)}
+                        aria-label={isRtl ? 'إنشاء عيادة' : 'Create clinic'}
+                        title={isRtl ? 'إنشاء عيادة' : 'Create clinic'}
+                        className="grid size-9 cursor-pointer place-items-center rounded-xl bg-[#087CF4] text-white"
+                      >
+                        <PlusCircle className="size-4" />
+                      </button>
+                    )}
+                    <ActionMenu
+                      label={isRtl ? 'إجراءات الطلب' : 'Request actions'}
+                      items={[
+                        { key: 'view', label: isRtl ? 'عرض التفاصيل' : 'View details', icon: <Eye className="size-4" />, onSelect: () => handleOpenDetails(req) },
+                        { key: 'wa', label: isRtl ? 'مراسلة على واتساب' : 'Message on WhatsApp', icon: <MessageCircle className="size-4" />, href: req.phone ? waLink(req.phone) : undefined, target: '_blank', hidden: !req.phone },
+                        { key: 'delete', label: isRtl ? 'حذف الطلب' : 'Delete request', icon: <Trash2 className="size-4" />, tone: 'danger', onSelect: () => void handleDeleteRequests([req.id]) },
+                      ]}
+                    />
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+          <div className="hidden overflow-x-auto md:block">
+            <table className="w-full min-w-[860px] text-start text-xs">
+              <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
+                <tr>
+                  <th className="w-10 px-4 py-3">
+                    <input
+                      type="checkbox"
+                      checked={allOnPageSelected}
+                      onChange={toggleSelectPage}
+                      aria-label={isRtl ? 'اختيار كل طلبات الصفحة' : 'Select all on this page'}
+                      className="size-4 cursor-pointer accent-[#087CF4]"
+                    />
+                  </th>
+                  <th className="px-3 py-3 text-start">{isRtl ? 'الطبيب والعيادة' : 'Doctor & clinic'}</th>
+                  <th className="px-3 py-3 text-start">{isRtl ? 'التخصص والمكان' : 'Specialty & area'}</th>
+                  <th className="px-3 py-3 text-start">{isRtl ? 'التواصل' : 'Contact'}</th>
+                  <th className="px-3 py-3 text-start">{isRtl ? 'الحالة' : 'Status'}</th>
+                  <th className="px-3 py-3 text-start">{isRtl ? 'وصل' : 'Received'}</th>
+                  <th className="px-4 py-3 text-end">{isRtl ? 'إجراءات' : 'Actions'}</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+              <tbody className="divide-y divide-slate-100 dark:divide-white/10">
                 {paginatedRequests.map((req) => {
-                  const cleanPhone = req.phone.replace(/\D/g, '')
-                  const waHref = cleanPhone ? `https://wa.me/${cleanPhone.startsWith('2') ? cleanPhone : '2' + cleanPhone}` : '#'
-
+                  const created = req.status === 'clinic_created' || Boolean(req.createdClinicId)
+                  const checked = selectedIds.includes(req.id)
                   return (
                     <tr
                       key={req.id}
-                      className="hover:bg-sky-50/40 dark:hover:bg-slate-800/30 transition-colors"
+                      data-request-row={req.id}
+                      className={`cursor-pointer transition-colors ${checked ? 'bg-[#087CF4]/5' : req.status === 'new' ? 'bg-blue-50/40 hover:bg-slate-50 dark:bg-blue-500/5' : 'hover:bg-slate-50/70 dark:hover:bg-white/[0.03]'}`}
+                      onClick={() => handleOpenDetails(req)}
                     >
-                      {/* Request Number */}
-                      <td className="py-3.5 px-4 font-mono font-bold text-sky-600 dark:text-sky-400">
-                        {req.requestNumber}
+                      <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                        <input
+                          type="checkbox"
+                          checked={checked}
+                          onChange={() => toggleSelect(req.id)}
+                          aria-label={(isRtl ? 'اختيار طلب ' : 'Select request ') + req.doctorName}
+                          className="size-4 cursor-pointer accent-[#087CF4]"
+                        />
                       </td>
-
-                      {/* Doctor and Clinic */}
-                      <td className="py-3.5 px-4">
-                        <div className="font-black text-slate-900 dark:text-white text-xs">
-                          {req.doctorName}
-                        </div>
-                        <div className="text-[11px] text-slate-500 font-medium flex items-center gap-1 mt-0.5">
-                          <Building className="w-3 h-3 text-slate-400 shrink-0" />
-                          <span>{req.clinicName}</span>
-                        </div>
-                      </td>
-
-                      {/* Specialty and Location */}
-                      <td className="py-3.5 px-4">
-                        <div className="font-bold text-slate-800 dark:text-slate-200">
-                          {req.specialty || (isRtl ? 'تخصص عام' : 'General specialty')}
-                        </div>
-                        <div className="text-[11px] text-slate-400 flex items-center gap-1 mt-0.5">
-                          <MapPin className="w-3 h-3 text-slate-400 shrink-0" />
-                          <span>
-                            {req.governorate ? `${req.governorate} ${req.city ? '- ' + req.city : ''}` : (isRtl ? 'مصر' : 'Egypt')}
-                          </span>
-                        </div>
-                      </td>
-
-                      {/* Contact Info */}
-                      <td className="py-3.5 px-4 space-y-1">
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-slate-800 dark:text-slate-200" dir="ltr">
-                            {req.phone}
-                          </span>
-                          <a
-                            href={waHref}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition-colors inline-flex items-center gap-0.5"
-                            title={(isRtl ? 'مراسلة عبر واتساب' : 'Message on WhatsApp')}
-                          >
-                            <span>{isRtl ? 'واتساب' : 'WhatsApp'}</span>
-                          </a>
-                        </div>
-                        <div className="text-[11px] text-slate-400 font-mono" dir="ltr">
-                          {req.email}
-                        </div>
-                      </td>
-
-                      {/* Status */}
-                      <td className="py-3.5 px-4 text-center">
-                        {getStatusBadge(req.status)}
-                      </td>
-
-                      {/* Created At */}
-                      <td className="py-3.5 px-4 text-slate-500 text-[11px]">
-                        {req.createdAt ? new Date(req.createdAt).toLocaleDateString(isRtl ? 'ar-EG' : 'en-US', {
-                          day: 'numeric',
-                          month: 'short',
-                          year: 'numeric'
-                        }) : '—'}
-                      </td>
-
-                      {/* Actions */}
-                      <td className="py-3.5 px-4 text-center">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenDetails(req)}
-                            className="p-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 font-bold transition-colors cursor-pointer"
-                            title={(isRtl ? 'عرض تفاصيل الطلب والملاحظات' : 'View request details and notes')}
-                          >
-                            <Eye className="w-3.5 h-3.5" />
-                          </button>
-
-                          {req.status !== 'clinic_created' ? (
-                            <button
-                              type="button"
-                              onClick={() => onCreateClinicFromRequest(req)}
-                              className="px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-700 text-white font-bold text-[11px] transition-all cursor-pointer shadow-xs flex items-center gap-1"
-                              title={(isRtl ? 'تحويل لعيادة وتعبئة النموذج آلياً' : 'Convert to a clinic and prefill the form')}
-                            >
-                              <PlusCircle className="w-3.5 h-3.5" />
-                              <span>{isRtl ? 'إنشاء عيادة' : 'Create clinic'}</span>
-                            </button>
+                      <td className="px-3 py-3">
+                        <div className="flex items-center gap-3">
+                          {req.doctorPhotoUrl ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={req.doctorPhotoUrl} alt="" loading="lazy" className="size-10 shrink-0 rounded-xl border border-slate-200 object-cover dark:border-white/10" />
                           ) : (
-                            <span className="text-[11px] font-bold text-purple-600 dark:text-purple-400">
-                              {isRtl ? 'تم الإنشاء' : 'Created'}
-                            </span>
+                            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-[#087CF4]/10 text-sm font-black text-[#087CF4]">{initial(req.doctorName)}</span>
                           )}
+                          <div className="min-w-0">
+                            <p className="flex items-center gap-1.5 truncate text-sm font-black text-[#061A38] dark:text-white">
+                              {req.status === 'new' && <span className="size-2 shrink-0 rounded-full bg-[#087CF4]" aria-label={isRtl ? 'جديد' : 'New'} />}
+                              <span dir="auto">{req.doctorName}</span>
+                            </p>
+                            <p className="truncate text-[11px] text-slate-500" dir="auto">{req.clinicName}</p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-3 py-3">
+                        <p className="font-bold text-[#061A38] dark:text-slate-200">{req.specialty ? tDynamic(req.specialty) : '—'}</p>
+                        <p className="truncate text-[11px] text-slate-500">{[req.governorate, req.city].filter(Boolean).map((x) => tDynamic(String(x))).join(' · ') || '—'}</p>
+                      </td>
+                      <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-slate-700 dark:text-slate-200" dir="ltr">{req.phone || '—'}</span>
+                          {req.phone && (
+                            <a href={waLink(req.phone)} target="_blank" rel="noreferrer" title={isRtl ? 'مراسلة على واتساب' : 'Message on WhatsApp'} aria-label={isRtl ? 'مراسلة على واتساب' : 'Message on WhatsApp'} className="grid size-7 place-items-center rounded-lg bg-emerald-500/10 text-emerald-600 hover:bg-emerald-500/20">
+                              <MessageCircle className="size-3.5" />
+                            </a>
+                          )}
+                        </div>
+                      </td>
+                      <td className="px-3 py-3">{getStatusBadge(req.status)}</td>
+                      <td className="px-3 py-3 text-[11px] font-medium text-slate-500" title={req.createdAt ? new Date(req.createdAt).toLocaleString(locale) : ''}>{relativeDate(req.createdAt)}</td>
+                      <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
+                        <div className="flex items-center justify-end gap-1.5">
+                          {created ? (
+                            <Button type="button" size="sm" variant="outline" onClick={() => handleOpenDetails(req)} className="h-8 cursor-pointer rounded-lg px-3 text-xs font-bold">
+                              <Eye className="size-3.5" /> {isRtl ? 'عرض' : 'View'}
+                            </Button>
+                          ) : (
+                            <Button type="button" size="sm" onClick={() => onCreateClinicFromRequest(req)} className="h-8 cursor-pointer rounded-lg bg-[#087CF4] px-3 text-xs font-bold text-white hover:bg-[#0769D1]">
+                              <PlusCircle className="size-3.5" /> {isRtl ? 'إنشاء عيادة' : 'Create clinic'}
+                            </Button>
+                          )}
+                          <ActionMenu
+                            label={isRtl ? 'إجراءات الطلب' : 'Request actions'}
+                            items={[
+                              { key: 'view', label: isRtl ? 'عرض التفاصيل' : 'View details', icon: <Eye className="size-4" />, onSelect: () => handleOpenDetails(req) },
+                              { key: 'review', label: isRtl ? 'قيد المراجعة' : 'Mark as reviewing', icon: <Clock className="size-4" />, onSelect: () => void handleUpdateStatus(req.id, 'reviewing'), hidden: created || req.status === 'reviewing' },
+                              { key: 'approve', label: isRtl ? 'قبول' : 'Accept', icon: <CheckCircle2 className="size-4" />, tone: 'success', onSelect: () => void handleUpdateStatus(req.id, 'approved'), hidden: created || req.status === 'approved' },
+                              { key: 'reject', label: isRtl ? 'رفض' : 'Reject', icon: <XCircle className="size-4" />, tone: 'warning', onSelect: () => void handleUpdateStatus(req.id, 'rejected'), hidden: created || req.status === 'rejected' },
+                              { key: 'delete', label: isRtl ? 'حذف الطلب' : 'Delete request', icon: <Trash2 className="size-4" />, tone: 'danger', onSelect: () => void handleDeleteRequests([req.id]) },
+                            ]}
+                          />
                         </div>
                       </td>
                     </tr>
@@ -658,257 +718,232 @@ export function ClinicRequestsManager({
               </tbody>
             </table>
           </div>
+          </>
         )}
 
-        {/* Pagination footer */}
-        {totalPages > 1 && (
-          <div className="p-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500">
-            <div>
-              {isRtl ? `صفحة ${currentPage} من ${totalPages} (إجمالي ${filteredRequests.length} طلب)` : `Page ${currentPage} of ${totalPages} (${filteredRequests.length} requests total)`}
-            </div>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                disabled={currentPage <= 1}
-                onClick={() => setCurrentPage((p) => p - 1)}
-                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-30 cursor-pointer"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                disabled={currentPage >= totalPages}
-                onClick={() => setCurrentPage((p) => p + 1)}
-                className="p-1.5 rounded-lg border border-slate-200 dark:border-slate-700 disabled:opacity-30 cursor-pointer"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
+        {/* Pagination */}
+        {!loading && totalPages > 1 && (
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 px-4 py-3 text-xs dark:border-white/10">
+            <span className="text-slate-500">
+              {isRtl ? `صفحة ${currentPage} من ${totalPages} · ${filteredRequests.length} طلب` : `Page ${currentPage} of ${totalPages} · ${filteredRequests.length} requests`}
+            </span>
+            <div className="flex items-center gap-1.5">
+              <Button type="button" variant="outline" size="sm" disabled={currentPage <= 1} onClick={() => setCurrentPage((p) => Math.max(1, p - 1))} className="h-8 cursor-pointer rounded-lg">
+                <ChevronRight className="size-4 ltr:rotate-180" /> {isRtl ? 'السابق' : 'Previous'}
+              </Button>
+              <Button type="button" variant="outline" size="sm" disabled={currentPage >= totalPages} onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))} className="h-8 cursor-pointer rounded-lg">
+                {isRtl ? 'التالي' : 'Next'} <ChevronLeft className="size-4 ltr:rotate-180" />
+              </Button>
             </div>
           </div>
         )}
       </div>
 
-      {/* Details & Action Modal */}
-      <Dialog open={isDetailsOpen} onOpenChange={setIsDetailsOpen}>
-        <DialogContent className="max-w-2xl bg-white dark:bg-[#081526] text-start" dir={isRtl ? 'rtl' : 'ltr'}>
-          {selectedRequest && (
-            <div className="space-y-5">
-              <DialogHeader className="text-right">
-                <div className="flex items-center justify-between gap-2">
-                  <DialogTitle className="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2">
-                    <span>{isRtl ? 'تفاصيل طلب العيادة:' : 'Clinic request details:'}</span>
-                    <span className="text-sky-600 font-mono">{selectedRequest.requestNumber}</span>
-                  </DialogTitle>
-                  <div>{getStatusBadge(selectedRequest.status)}</div>
-                </div>
-                <DialogDescription className="text-xs text-slate-500">
-                  {isRtl ? 'تاريخ التسجيل:' : 'Registered:'}{' '}
-                  {selectedRequest.createdAt ? new Date(selectedRequest.createdAt).toLocaleString(isRtl ? 'ar-EG' : 'en-US') : '—'}
-                </DialogDescription>
-              </DialogHeader>
-
-              {/* Data Grid */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-4 rounded-2xl bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-800 text-xs">
-                <div>
-                  <span className="text-slate-400 block text-[11px] font-bold">{isRtl ? 'اسم الطبيب' : 'Doctor name'}</span>
-                  <span className="font-black text-slate-900 dark:text-white text-sm">{selectedRequest.doctorName}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block text-[11px] font-bold">{isRtl ? 'اسم العيادة' : 'Clinic name'}</span>
-                  <span className="font-black text-slate-900 dark:text-white text-sm">{selectedRequest.clinicName}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block text-[11px] font-bold">{isRtl ? 'التخصص الطبي' : 'Specialty'}</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">{selectedRequest.specialty || (isRtl ? 'تخصص عام' : 'General specialty')}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block text-[11px] font-bold">{isRtl ? 'عدد الكشوفات المتوقعة يومياً' : 'Expected daily visits'}</span>
-                  <span className="font-bold text-slate-800 dark:text-slate-200">{selectedRequest.expectedPatientsPerDay || (isRtl ? 'غير محدد' : 'Not specified')}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block text-[11px] font-bold">{isRtl ? 'رقم الهاتف' : 'Phone number'}</span>
-                  <span className="font-mono font-bold text-slate-900 dark:text-white" dir="ltr">{selectedRequest.phone}</span>
-                </div>
-                <div>
-                  <span className="text-slate-400 block text-[11px] font-bold">{isRtl ? 'البريد الإلكتروني' : 'Email'}</span>
-                  <span className="font-mono font-bold text-slate-900 dark:text-white" dir="ltr">{selectedRequest.email}</span>
-                </div>
-                <div className="sm:col-span-2">
-                  <span className="text-slate-400 block text-[11px] font-bold">{isRtl ? 'العنوان والمحافظة' : 'Address & governorate'}</span>
-                  <span className="font-medium text-slate-800 dark:text-slate-200">
-                    {[selectedRequest.governorate, selectedRequest.city, selectedRequest.address].filter(Boolean).join(' - ') || (isRtl ? 'لم يُحدد' : 'Not specified')}
-                  </span>
-                </div>
-                {selectedRequest.mapsLink && (
-                  <div className="sm:col-span-2">
-                    <span className="text-slate-400 block text-[11px] font-bold">{isRtl ? 'لوكيشن العيادة' : 'Clinic location'}</span>
-                    <a
-                      href={selectedRequest.mapsLink}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="font-bold text-sky-600 hover:underline break-all"
-                      dir="ltr"
-                    >
-                      {isRtl ? 'فتح على Google Maps' : 'Open in Google Maps'}
-                    </a>
-                  </div>
+      {/* Request details */}
+      <Modal open={isDetailsOpen && Boolean(sel)} onClose={() => setIsDetailsOpen(false)} size="lg" mobile="sheet" dir={isRtl ? 'rtl' : 'ltr'}>
+        {sel && (
+          <>
+            <ModalHeader
+              icon={<Inbox />}
+              title={
+                <span className="flex flex-wrap items-center gap-2">
+                  {isRtl ? 'طلب انضمام' : 'Join request'}
+                  <span className="font-mono text-sm text-[#087CF4]">{sel.requestNumber}</span>
+                  {getStatusBadge(sel.status)}
+                </span>
+              }
+              description={(isRtl ? 'وصل ' : 'Received ') + (sel.createdAt ? new Date(sel.createdAt).toLocaleString(locale) : '—')}
+            />
+            <div className="yc-body space-y-5" data-request-details>
+              {/* Who */}
+              <div className="flex items-center gap-4">
+                {sel.doctorPhotoUrl ? (
+                  <a href={sel.doctorPhotoUrl} target="_blank" rel="noreferrer" className="shrink-0">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={sel.doctorPhotoUrl} alt={isRtl ? 'صورة الطبيب' : 'Doctor photo'} className="size-16 rounded-2xl border border-slate-200 object-cover dark:border-white/10" />
+                  </a>
+                ) : (
+                  <span className="grid size-16 shrink-0 place-items-center rounded-2xl bg-[#087CF4]/10 text-2xl font-black text-[#087CF4]">{initial(sel.doctorName)}</span>
                 )}
-                {(selectedRequest.doctorPhotoUrl || selectedRequest.branchPhotoUrl) && (
-                  <div className="sm:col-span-2 grid grid-cols-2 gap-3">
-                    {selectedRequest.doctorPhotoUrl && (
-                      <a href={selectedRequest.doctorPhotoUrl} target="_blank" rel="noreferrer" className="block">
-                        <span className="text-slate-400 block text-[11px] font-bold mb-1">{isRtl ? 'صورة الطبيب' : 'Doctor photo'}</span>
-                        <img src={selectedRequest.doctorPhotoUrl} alt={isRtl ? 'صورة الطبيب' : 'Doctor photo'} loading="lazy" className="w-full h-32 object-cover rounded-xl border border-slate-200 dark:border-slate-700" />
-                      </a>
-                    )}
-                    {selectedRequest.branchPhotoUrl && (
-                      <a href={selectedRequest.branchPhotoUrl} target="_blank" rel="noreferrer" className="block">
-                        <span className="text-slate-400 block text-[11px] font-bold mb-1">{isRtl ? 'صورة الفرع' : 'Branch photo'}</span>
-                        <img src={selectedRequest.branchPhotoUrl} alt={isRtl ? 'صورة الفرع' : 'Branch photo'} loading="lazy" className="w-full h-32 object-cover rounded-xl border border-slate-200 dark:border-slate-700" />
-                      </a>
-                    )}
-                  </div>
-                )}
-                {selectedRequest.supportAlert?.status && (
-                  <div className="sm:col-span-2">
-                    <span className="text-slate-400 block text-[11px] font-bold">{isRtl ? 'تنبيه واتساب للدعم' : 'WhatsApp support alert'}</span>
-                    <span className={`font-bold ${selectedRequest.supportAlert.status === 'sent' ? 'text-emerald-600' : 'text-amber-600'}`}>
-                      {selectedRequest.supportAlert.status === 'sent'
-                        ? (isRtl ? 'اتبعت بنجاح' : 'Sent')
-                        : selectedRequest.supportAlert.status === 'not_configured'
-                          ? (isRtl ? 'لم يُرسل: اختار رقم المرسِل من إعدادات المنصة' : 'Not sent: choose the sender in platform settings')
-                          : selectedRequest.supportAlert.status === 'partial'
-                            ? (isRtl ? 'اتبعت لبعض الأرقام فقط' : 'Sent to some numbers only')
-                            : (isRtl ? 'تعذر الإرسال، راجع ربط واتساب عيادة الإرسال' : 'Failed; check the sender clinic WhatsApp link')}
-                    </span>
-                  </div>
-                )}
-                {selectedRequest.notes && (
-                  <div className="sm:col-span-2 pt-2 border-t border-slate-200 dark:border-slate-800">
-                    <span className="text-slate-400 block text-[11px] font-bold">{isRtl ? 'ملاحظات الطبيب عند الطلب' : 'Doctor\'s notes on the request'}</span>
-                    <p className="text-slate-700 dark:text-slate-300 font-medium leading-relaxed mt-0.5">
-                      {selectedRequest.notes}
-                    </p>
-                  </div>
-                )}
-              </div>
-
-              {/* Status Update Quick Bar */}
-              <div className="space-y-2">
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                  {isRtl ? 'تغيير حالة الطلب:' : 'Change request status:'}
-                </label>
-                <div className="flex flex-wrap items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => handleUpdateStatus(selectedRequest.id, 'reviewing')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                      selectedRequest.status === 'reviewing'
-                        ? 'bg-amber-600 text-white shadow-xs'
-                        : 'bg-amber-50 text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 hover:bg-amber-100'
-                    }`}
-                  >
-                    {isRtl ? 'قيد المراجعة والتواصل' : 'Under review & contact'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleUpdateStatus(selectedRequest.id, 'approved')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                      selectedRequest.status === 'approved'
-                        ? 'bg-emerald-600 text-white shadow-xs'
-                        : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 hover:bg-emerald-100'
-                    }`}
-                  >
-                    {isRtl ? 'قبول الطلب' : 'Accept request'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleUpdateStatus(selectedRequest.id, 'rejected')}
-                    className={`px-3 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-                      selectedRequest.status === 'rejected'
-                        ? 'bg-rose-600 text-white shadow-xs'
-                        : 'bg-rose-50 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 hover:bg-rose-100'
-                    }`}
-                  >
-                    {isRtl ? 'رفض الطلب' : 'Reject request'}
-                  </button>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-lg font-black text-[#061A38] dark:text-white" dir="auto">{sel.doctorName}</p>
+                  <p className="truncate text-sm text-slate-500" dir="auto">
+                    {sel.clinicName}
+                    {sel.specialty ? ` · ${tDynamic(sel.specialty)}` : ''}
+                  </p>
                 </div>
               </div>
 
-              {/* Rejection Reason (if rejected) */}
-              {selectedRequest.status === 'rejected' && (
-                <div className="space-y-1.5">
-                  <label className="block text-xs font-bold text-rose-600 dark:text-rose-400">
-                    {isRtl ? 'سبب الرفض (داخلي أو للمتابعة):' : 'Rejection reason (internal / follow-up):'}
-                  </label>
-                  <input
-                    type="text"
-                    value={rejectionReasonInput}
-                    onChange={(e) => setRejectionReasonInput(e.target.value)}
-                    placeholder={(isRtl ? 'بيانات غير مكتملة / رقم غير صحيح...' : 'Incomplete details / wrong number...')}
-                    className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-900 border border-rose-200 dark:border-rose-900 text-xs text-slate-900 dark:text-white"
-                  />
+              {/* Contact shortcuts */}
+              <div className="grid grid-cols-3 gap-2">
+                <a href={sel.phone ? waLink(sel.phone) : undefined} target="_blank" rel="noreferrer" aria-disabled={!sel.phone} className={`flex flex-col items-center gap-1 rounded-xl border border-slate-200 py-2.5 text-xs font-bold dark:border-white/10 ${sel.phone ? 'text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-500/10' : 'pointer-events-none opacity-40'}`}>
+                  <MessageCircle className="size-4" /> {isRtl ? 'واتساب' : 'WhatsApp'}
+                </a>
+                <a href={sel.phone ? `tel:${sel.phone}` : undefined} aria-disabled={!sel.phone} className={`flex flex-col items-center gap-1 rounded-xl border border-slate-200 py-2.5 text-xs font-bold dark:border-white/10 ${sel.phone ? 'text-[#087CF4] hover:bg-[#087CF4]/5' : 'pointer-events-none opacity-40'}`}>
+                  <Phone className="size-4" /> {isRtl ? 'اتصال' : 'Call'}
+                </a>
+                <a href={sel.mapsLink || undefined} target="_blank" rel="noreferrer" aria-disabled={!sel.mapsLink} className={`flex flex-col items-center gap-1 rounded-xl border border-slate-200 py-2.5 text-xs font-bold dark:border-white/10 ${sel.mapsLink ? 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-white/5' : 'pointer-events-none opacity-40'}`}>
+                  <MapPin className="size-4" /> {isRtl ? 'الموقع' : 'Location'}
+                </a>
+              </div>
+
+              {/* Facts */}
+              <dl className="grid grid-cols-1 gap-x-6 gap-y-3 rounded-2xl bg-slate-50 p-4 text-sm dark:bg-white/5 sm:grid-cols-2">
+                {[
+                  { k: isRtl ? 'الموبايل' : 'Mobile', v: sel.phone, ltr: true },
+                  { k: isRtl ? 'الإيميل' : 'Email', v: sel.email, ltr: true },
+                  { k: isRtl ? 'العنوان' : 'Address', v: [sel.governorate, sel.city, sel.address].filter(Boolean).map((x) => tDynamic(String(x))).join(' - ') },
+                  { k: isRtl ? 'عدد الكشوفات المتوقع يومياً' : 'Expected patients per day', v: sel.expectedPatientsPerDay },
+                ].map((f) => (
+                  <div key={f.k} className="min-w-0">
+                    <dt className="text-[11px] font-bold text-slate-500">{f.k}</dt>
+                    <dd className={`truncate font-bold text-[#061A38] dark:text-white ${f.ltr ? 'font-mono' : ''}`} dir={f.ltr ? 'ltr' : undefined} style={f.ltr ? { textAlign: isRtl ? 'right' : 'left' } : undefined}>
+                      {f.v || (isRtl ? 'غير محدد' : 'Not given')}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+
+              {(sel.doctorPhotoUrl || sel.branchPhotoUrl) && (
+                <div className="grid grid-cols-2 gap-3">
+                  {[{ url: sel.doctorPhotoUrl, label: isRtl ? 'صورة الطبيب' : 'Doctor photo' }, { url: sel.branchPhotoUrl, label: isRtl ? 'صورة الفرع' : 'Branch photo' }]
+                    .filter((p) => p.url)
+                    .map((p) => (
+                      <a key={p.label} href={p.url} target="_blank" rel="noreferrer" className="block">
+                        <span className="mb-1 block text-[11px] font-bold text-slate-500">{p.label}</span>
+                        {/* eslint-disable-next-line @next/next/no-img-element */}
+                        <img src={p.url} alt={p.label} loading="lazy" className="h-32 w-full rounded-xl border border-slate-200 object-cover dark:border-white/10" />
+                      </a>
+                    ))}
                 </div>
               )}
 
-              {/* Internal Owner Notes */}
-              <div className="space-y-1.5">
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                  {isRtl ? 'ملاحظات المالك الداخلية (لا تظهر للطبيب):' : 'Internal owner notes (not shown to the doctor):'}
+              {sel.notes && (
+                <div>
+                  <p className="mb-1 text-[11px] font-bold text-slate-500">{isRtl ? 'رسالة الطبيب' : "Doctor's message"}</p>
+                  <p dir="auto" className="whitespace-pre-wrap rounded-xl border border-slate-200 p-3 text-sm leading-6 text-slate-700 dark:border-white/10 dark:text-slate-200">{sel.notes}</p>
+                </div>
+              )}
+
+              {sel.supportAlert?.status && (
+                <p className="text-[11px] text-slate-500">
+                  {isRtl ? 'تنبيه واتساب للدعم: ' : 'WhatsApp support alert: '}
+                  <span className="font-bold">
+                    {sel.supportAlert.status === 'sent'
+                      ? (isRtl ? `اتبعت (${sel.supportAlert.delivered ?? 0}/${sel.supportAlert.recipients ?? 0})` : `sent (${sel.supportAlert.delivered ?? 0}/${sel.supportAlert.recipients ?? 0})`)
+                      : sel.supportAlert.status === 'not_configured'
+                        ? (isRtl ? 'مش متظبط (اختار رقم مرسل من الإعدادات)' : 'not set up (pick a sender in settings)')
+                        : (isRtl ? 'فشل' : 'failed')}
+                  </span>
+                </p>
+              )}
+
+              {/* Status */}
+              {!alreadyCreated && (
+                <div className="space-y-2">
+                  <p className="text-[11px] font-bold text-slate-500">{isRtl ? 'حالة الطلب' : 'Request status'}</p>
+                  <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-white/5 sm:grid-cols-4" role="radiogroup" aria-label={isRtl ? 'حالة الطلب' : 'Request status'}>
+                    {([
+                      { id: 'new', label: isRtl ? 'جديد' : 'New' },
+                      { id: 'reviewing', label: isRtl ? 'قيد المراجعة' : 'Reviewing' },
+                      { id: 'approved', label: isRtl ? 'مقبول' : 'Accepted' },
+                      { id: 'rejected', label: isRtl ? 'مرفوض' : 'Rejected' },
+                    ] as const).map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        role="radio"
+                        aria-checked={sel.status === s.id}
+                        onClick={() => sel.status !== s.id && void handleUpdateStatus(sel.id, s.id)}
+                        className={`motion-press cursor-pointer rounded-lg px-3 py-2 text-xs font-bold transition-colors ${
+                          sel.status === s.id
+                            ? s.id === 'rejected' ? 'bg-rose-600 text-white' : 'bg-white text-[#061A38] shadow-sm dark:bg-white/15 dark:text-white'
+                            : 'text-slate-500 hover:text-[#061A38] dark:hover:text-white'
+                        }`}
+                      >
+                        {s.label}
+                      </button>
+                    ))}
+                  </div>
+                  {sel.status === 'rejected' && (
+                    <Input
+                      value={rejectionReasonInput}
+                      onChange={(e) => setRejectionReasonInput(e.target.value)}
+                      placeholder={isRtl ? 'سبب الرفض (اختياري، للمتابعة)' : 'Rejection reason (optional, for follow-up)'}
+                      className="h-10 rounded-xl text-sm"
+                    />
+                  )}
+                </div>
+              )}
+
+              {alreadyCreated && (
+                <p className="flex items-center gap-2 rounded-xl bg-purple-50 px-3 py-2.5 text-sm font-bold text-purple-800 dark:bg-purple-500/10 dark:text-purple-200">
+                  <Building className="size-4" />
+                  {isRtl ? 'اتعمل عيادة من الطلب ده: ' : 'A clinic was created from this request: '}
+                  <span className="font-mono" dir="ltr">{sel.createdClinicSlug || sel.createdClinicId}</span>
+                </p>
+              )}
+
+              {/* Internal notes */}
+              <div className="space-y-2">
+                <label htmlFor="req-internal-notes" className="text-[11px] font-bold text-slate-500">
+                  {isRtl ? 'ملاحظاتك (مش بتظهر للطبيب)' : 'Your notes (not shown to the doctor)'}
                 </label>
                 <textarea
-                  rows={3}
+                  id="req-internal-notes"
                   value={internalNotesInput}
                   onChange={(e) => setInternalNotesInput(e.target.value)}
-                  placeholder={(isRtl ? 'تم التواصل مع الطبيب وتم الاتفاق على باقة العيادة الفردية...' : 'Contacted the doctor and agreed on the single-clinic package...')}
-                  className="w-full p-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white resize-none"
+                  rows={3}
+                  placeholder={isRtl ? 'مثلاً: كلمته الساعة 5 وهيرد بكرة' : 'e.g. Called at 5 PM, will reply tomorrow'}
+                  className="w-full rounded-xl border border-slate-200 bg-white p-3 text-sm outline-none focus:border-[#087CF4] dark:border-white/10 dark:bg-white/5"
                 />
                 <div className="flex justify-end">
                   <Button
-                    size="sm"
+                    type="button"
                     variant="outline"
-                    onClick={handleSaveInternalNotes}
-                    disabled={isSavingNotes}
-                    className="text-xs h-8"
+                    size="sm"
+                    onClick={() => void handleSaveInternalNotes()}
+                    disabled={isSavingNotes || (internalNotesInput.trim() === (sel.internalNotes || '') && rejectionReasonInput.trim() === (sel.rejectionReason || ''))}
+                    className="h-9 cursor-pointer rounded-xl text-xs font-bold"
                   >
+                    <Save className="size-3.5" />
                     {isSavingNotes ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : (isRtl ? 'حفظ الملاحظات' : 'Save notes')}
                   </Button>
                 </div>
               </div>
-
-              {/* Bottom Action: Create Clinic from Request */}
-              <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-3">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => setIsDetailsOpen(false)}
-                  className="text-xs"
-                >
+            </div>
+            <div className="yc-footer flex flex-wrap items-center gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => void handleDeleteRequests([sel.id])}
+                disabled={isDeleting}
+                className="cursor-pointer rounded-xl text-rose-600 hover:bg-rose-50 hover:text-rose-700 dark:hover:bg-rose-500/10"
+              >
+                <Trash2 className="size-4" /> {isRtl ? 'حذف الطلب' : 'Delete request'}
+              </Button>
+              <div className="ms-auto flex items-center gap-2">
+                <Button type="button" variant="outline" onClick={() => setIsDetailsOpen(false)} className="cursor-pointer rounded-xl">
                   {isRtl ? 'إغلاق' : 'Close'}
                 </Button>
-
-                {selectedRequest.status !== 'clinic_created' ? (
+                {!alreadyCreated && (
                   <Button
-                    size="sm"
+                    type="button"
+                    data-primary=""
                     onClick={() => {
                       setIsDetailsOpen(false)
-                      onCreateClinicFromRequest(selectedRequest)
+                      onCreateClinicFromRequest(sel)
                     }}
-                    className="bg-sky-600 hover:bg-sky-700 text-white font-bold text-xs flex items-center gap-1.5"
+                    className="cursor-pointer rounded-xl bg-[#087CF4] font-black text-white hover:bg-[#0769D1]"
                   >
-                    <PlusCircle className="w-4 h-4" />
-                    <span>{isRtl ? 'إنشاء عيادة من بيانات هذا الطلب' : 'Create a clinic from this request'}</span>
+                    <PlusCircle className="size-4" /> {isRtl ? 'إنشاء عيادة من الطلب' : 'Create clinic from request'}
                   </Button>
-                ) : (
-                  <div className="text-xs font-bold text-purple-600 dark:text-purple-400">
-                    {isRtl ? 'تم إنشاء العيادة لهذا الطلب مسبقاً' : 'A clinic was already created for this request'} ({selectedRequest.createdClinicSlug || selectedRequest.createdClinicId})
-                  </div>
                 )}
               </div>
             </div>
-          )}
-        </DialogContent>
-      </Dialog>
+          </>
+        )}
+      </Modal>
     </div>
   )
 }
