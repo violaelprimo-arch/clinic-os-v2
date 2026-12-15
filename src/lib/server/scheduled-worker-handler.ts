@@ -10,6 +10,7 @@ import {
 import { readDocument } from './firebase-rest'
 import { processPendingPushOutbox } from './push-outbox'
 import { drainPendingWhatsAppJobs } from './whatsapp-scheduler'
+import { drainDoctorCampaigns } from './doctor-campaigns'
 
 export interface ScheduledEventResult {
   success?: boolean
@@ -69,6 +70,18 @@ export async function handleScheduledEvent(
     } catch (error) {
       console.warn('[Worker Scheduled] WhatsApp job draining unavailable:',
         error instanceof Error ? error.message : 'UNKNOWN')
+    }
+
+    // Owner marketing campaigns to doctors keep sending after the owner closes the page.
+    if (cronExpr === '*/5 * * * *') {
+      try {
+        const campaigns = await drainDoctorCampaigns()
+        const sent = campaigns.reduce((n, r) => n + r.sent, 0)
+        if (sent > 0) console.log('[Worker Scheduled] Doctor campaigns:', { campaigns: campaigns.length, sent })
+      } catch (error) {
+        console.warn('[Worker Scheduled] Doctor campaigns unavailable:',
+          error instanceof Error ? error.message : 'UNKNOWN')
+      }
     }
   }
 

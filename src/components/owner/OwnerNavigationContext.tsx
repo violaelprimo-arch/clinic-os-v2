@@ -16,6 +16,7 @@ export type OwnerTab =
   | 'landing'
   | 'clinic-requests'
   | 'whatsapp'
+  | 'campaigns'
 
 export interface OwnerNavigationContextType {
   activeTab: OwnerTab
