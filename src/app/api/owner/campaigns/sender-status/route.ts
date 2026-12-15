@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { readJson, requireOwner } from '@/lib/server/owner-access'
-import { readDocument } from '@/lib/server/firebase-rest'
+import { readSenderConfig } from '@/lib/server/platform-whatsapp'
 import { checkWpSenderSessionHealth } from '@/lib/server/wp-sender'
 import { campaignFailure, noStore } from '@/lib/server/doctor-campaigns-http'
 
@@ -15,7 +15,7 @@ export async function POST(request: NextRequest) {
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(clinicId)) {
       return NextResponse.json({ error: 'عيادة الإرسال غير صالحة.' }, { status: 400, headers: noStore })
     }
-    const cfg = await readDocument(`clinic_whatsapp_configs/${clinicId}`).catch(() => null)
+    const cfg = await readSenderConfig(clinicId)
     const health = await checkWpSenderSessionHealth(clinicId, {
       persistedStatus: typeof cfg?.sessionStatus === 'string' ? cfg.sessionStatus : undefined,
       persistedConfig: {

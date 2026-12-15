@@ -19,6 +19,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  Shuffle,
   Send,
   Smartphone,
   Upload,
@@ -38,6 +39,7 @@ import { LatchedModal, ModalBody, ModalFooter, ModalHeader } from '@/components/
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { serverMessage, doctorDisplayName } from '@/lib/utils'
 import { parseWhatsAppPreviewLine } from '@/lib/clinic-message-templates'
+import { PlatformWhatsAppPanel } from '@/components/owner/PlatformWhatsAppPanel'
 import {
   CAMPAIGN_IMPORT_TEMPLATE_HEADERS,
   CAMPAIGN_MAX_MESSAGE_LENGTH,
@@ -45,6 +47,7 @@ import {
   CAMPAIGN_OPT_OUT_LINE_AR,
   CAMPAIGN_OPT_OUT_LINE_EN,
   CAMPAIGN_PRESETS,
+  CAMPAIGN_SPIN_SNIPPETS,
   CAMPAIGN_SEND_END_HOUR,
   CAMPAIGN_SEND_START_HOUR,
   CAMPAIGN_VARIABLES,
@@ -53,6 +56,7 @@ import {
   parseContactRows,
   parseCsvText,
   renderCampaignMessage,
+  countCampaignVariants,
   unknownCampaignTokens,
   type CampaignAudienceFilters,
   type CampaignAudienceMember,
@@ -231,6 +235,7 @@ export function OwnerCampaignsManager() {
   const [name, setName] = useState('')
   const [message, setMessage] = useState('')
   const [includeOptOut, setIncludeOptOut] = useState(true)
+  const [previewSeed, setPreviewSeed] = useState(1)
   const [optOutLanguage, setOptOutLanguage] = useState<'ar' | 'en'>('ar')
   const messageRef = useRef<HTMLTextAreaElement | null>(null)
 
@@ -437,7 +442,9 @@ export function OwnerCampaignsManager() {
   const sendableCount = audience.filter((r) => selected.has(r.key) && !r.optedOut && !isRecent(r) && !isSenderRow(r)).length
   const firstSelected = audience.find((r) => selected.has(r.key) && !r.optedOut) || SAMPLE_MEMBER
   const optOutLine = includeOptOut ? (optOutLanguage === 'en' ? CAMPAIGN_OPT_OUT_LINE_EN : CAMPAIGN_OPT_OUT_LINE_AR) : undefined
-  const previewText = renderCampaignMessage(message || (isRtl ? 'اكتب رسالتك…' : 'Write your message…'), firstSelected, { optOutLine })
+  // Same seeded spin the server uses, so "Another look" shows real variants.
+  const previewText = renderCampaignMessage(message || (isRtl ? 'اكتب رسالتك…' : 'Write your message…'), firstSelected, { optOutLine, seed: `preview_${previewSeed}_${firstSelected.phone}` })
+  const variantCount = countCampaignVariants(message)
   const badTokens = unknownCampaignTokens(message)
 
   const toggleAll = (on: boolean) => {
@@ -629,6 +636,8 @@ export function OwnerCampaignsManager() {
         </div>
       </div>
 
+      <PlatformWhatsAppPanel onChange={() => loadCampaigns('quiet')} />
+
       {/* KPI tiles */}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         {[
@@ -652,8 +661,8 @@ export function OwnerCampaignsManager() {
           <WifiOff className="mt-0.5 h-4 w-4 shrink-0" />
           <p>
             {isRtl
-              ? 'مفيش أي عيادة رقمها مربوط بـ WP Sender. الحملات بتتبعت من رقم عيادة مربوط (زي رقم الدعم بتاعك). اربط الرقم من "إدارة واتساب العيادات" الأول.'
-              : 'No clinic has a WhatsApp number linked to WP Sender. Campaigns are sent from a linked clinic number (for example your support clinic). Link one from "Clinic WhatsApp" first.'}
+              ? 'مفيش رقم مربوط للإرسال. اربط رقمك من الكارت اللي فوق (ربط رقمي) أو استخدم رقم عيادة مربوط من "إدارة واتساب العيادات".'
+              : 'No sending number is linked. Link your own number above (Link my number) or use a clinic number linked in "Clinic WhatsApp".'}
           </p>
         </div>
       )}
@@ -1046,6 +1055,32 @@ export function OwnerCampaignsManager() {
                           </button>
                         ))}
                       </div>
+                      <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-2.5 dark:border-sky-500/30 dark:bg-sky-500/5">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="flex items-center gap-1 text-[11px] font-black text-sky-800 dark:text-sky-300">
+                            <Shuffle className="h-3.5 w-3.5" /> {isRtl ? 'تنويع الرسالة:' : 'Vary the wording:'}
+                          </span>
+                          {CAMPAIGN_SPIN_SNIPPETS.map((snip) => (
+                            <button
+                              key={snip.labelEn} type="button" onClick={() => insertToken(snip.text)}
+                              className="rounded-lg bg-white px-2 py-1 text-[11px] font-bold text-sky-800 hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-200"
+                            >
+                              + {isRtl ? snip.labelAr : snip.labelEn}
+                            </button>
+                          ))}
+                          <button
+                            type="button" onClick={() => insertToken(isRtl ? '{اختيار 1|اختيار 2}' : '{option 1|option 2}')}
+                            className="rounded-lg bg-white px-2 py-1 text-[11px] font-bold text-sky-800 hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-200"
+                          >
+                            + {isRtl ? 'اختيارات خاصة بيك' : 'Your own options'}
+                          </button>
+                        </div>
+                        <p className={`mt-1.5 text-[11px] leading-relaxed ${message.trim() && variantCount < 2 ? 'font-bold text-amber-700' : 'text-sky-900/80 dark:text-sky-200/80'}`}>
+                          {message.trim() && variantCount < 2
+                            ? (isRtl ? 'كل الرسايل هتطلع بنفس النص بالظبط، وده بيزود احتمال إن واتساب يحظر الرقم. حط كلمات بالشكل {أهلاً|مرحباً} وكل دكتور هيوصله شكل مختلف.' : 'Every message will be identical, which raises the risk of a WhatsApp ban. Write {Hi|Hello} and each doctor gets a different version.')
+                            : (isRtl ? `كل دكتور هيوصله شكل مختلف من الرسالة (${n(variantCount)}${variantCount >= 100000 ? '+' : ''} شكل). اكتب الاختيارات بين {} ومفصولة بـ |` : `Each doctor gets a different version (${n(variantCount)}${variantCount >= 100000 ? '+' : ''} variants). Put options inside {} separated by |`)}
+                        </p>
+                      </div>
                       {badTokens.length > 0 && (
                         <p className="text-[11px] font-bold text-amber-700">
                           {isRtl ? 'المتغيرات دي مش معروفة وهتتبعت زي ما هي: ' : 'Unknown placeholders will be sent as typed: '}
@@ -1072,6 +1107,11 @@ export function OwnerCampaignsManager() {
                       {isRtl ? `هتوصل كده لـ ${doctorDisplayName(firstSelected.doctorName, true)}` : `How ${doctorDisplayName(firstSelected.doctorName, false)} will see it`}
                     </span>
                     <WhatsAppBubble text={previewText} isRtl={isRtl} />
+                    {variantCount > 1 && (
+                      <Button variant="outline" onClick={() => setPreviewSeed((v) => v + 1)} className="h-9 w-full rounded-xl text-[11px] font-bold">
+                        <Shuffle className="me-1.5 h-3.5 w-3.5" /> {isRtl ? 'شوف شكل تاني' : 'Show another version'}
+                      </Button>
+                    )}
                   </div>
                 </div>
               )}
@@ -1079,7 +1119,7 @@ export function OwnerCampaignsManager() {
               {step === 3 && (
                 <div className="space-y-4">
                   <div className="space-y-1.5">
-                    <Label className="text-xs font-bold">{isRtl ? 'هتتبعت من رقم واتساب عيادة' : 'Send from the WhatsApp number of'}</Label>
+                    <Label className="text-xs font-bold">{isRtl ? 'هتتبعت من رقم واتساب' : 'Send from WhatsApp number'}</Label>
                     <select
                       value={senderClinicId}
                       onChange={(e) => { setSenderClinicId(e.target.value); void checkSender(e.target.value) }}

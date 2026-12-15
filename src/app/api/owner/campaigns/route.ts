@@ -8,6 +8,7 @@ import {
   parseCreateCampaignInput,
 } from '@/lib/server/doctor-campaigns'
 import { campaignFailure, noStore } from '@/lib/server/doctor-campaigns-http'
+import { PLATFORM_SENDER_ID, readPlatformWhatsAppDoc } from '@/lib/server/platform-whatsapp'
 
 export const dynamic = 'force-dynamic'
 
@@ -15,11 +16,12 @@ export const dynamic = 'force-dynamic'
 export async function GET(request: NextRequest) {
   try {
     await requireOwner(request)
-    const [campaigns, clinics, waConfigs, settings] = await Promise.all([
+    const [campaigns, clinics, waConfigs, settings, platformDoc] = await Promise.all([
       listDoctorCampaigns(50),
       listCollectionDocuments('clinics', 3000),
       listCollectionDocuments('clinic_whatsapp_configs', 3000),
       readDocument('platformSettings/main').catch(() => null),
+      readPlatformWhatsAppDoc(),
     ])
     const clinicById = new Map(clinics.map((c) => [String(c.id), c]))
     const senders = waConfigs
@@ -33,13 +35,25 @@ export async function GET(request: NextRequest) {
           sessionStatus: String(w.sessionStatus || 'unknown'),
         }
       })
+    // The owner's own number comes first and is the default sender once linked.
+    const platformLinked = typeof platformDoc?.sessionId === 'string' && Boolean(platformDoc.sessionId)
+    if (platformLinked) {
+      senders.unshift({
+        clinicId: PLATFORM_SENDER_ID,
+        clinicName: 'رقم المالك (Yalla Clinic)',
+        slug: '',
+        sessionStatus: String(platformDoc?.sessionStatus || 'unknown'),
+      })
+    }
     const packages = [...new Set(clinics.map((c) => String(c.packageName || '')).filter(Boolean))].sort()
     return NextResponse.json({
       success: true,
       campaigns: campaigns.map(campaignSummary),
       senders,
       packages,
-      defaultSenderClinicId: typeof settings?.trialAlertSenderClinicId === 'string' ? settings.trialAlertSenderClinicId : '',
+      defaultSenderClinicId: platformLinked
+        ? PLATFORM_SENDER_ID
+        : typeof settings?.trialAlertSenderClinicId === 'string' ? settings.trialAlertSenderClinicId : '',
     }, { headers: noStore })
   } catch (error) {
     return campaignFailure(error)

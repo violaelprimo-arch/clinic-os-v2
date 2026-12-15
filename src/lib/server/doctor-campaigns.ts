@@ -12,6 +12,7 @@ import {
   writeDocument,
 } from '@/lib/server/firebase-rest'
 import { sendWpSenderMessage, type SendWpSenderParams, type WpSenderResult } from '@/lib/server/wp-sender'
+import { PLATFORM_SENDER_ID, senderConfigPath } from '@/lib/server/platform-whatsapp'
 import {
   CAMPAIGN_MAX_ATTEMPTS,
   CAMPAIGN_MAX_GAP_MS,
@@ -115,8 +116,10 @@ export function isValidCampaignId(id: unknown): id is string {
   return typeof id === 'string' && /^[A-Za-z0-9_-]{6,64}$/.test(id)
 }
 
-export function campaignMessageFor(campaign: Pick<DoctorCampaign, 'message' | 'includeOptOutLine' | 'optOutLanguage'>, r: CampaignAudienceMember): string {
+/** seed: same seed = same wording (retries); empty = a random wording (tests, previews). */
+export function campaignMessageFor(campaign: Pick<DoctorCampaign, 'message' | 'includeOptOutLine' | 'optOutLanguage'>, r: CampaignAudienceMember, seed = ''): string {
   return renderCampaignMessage(campaign.message, r, {
+    seed,
     optOutLine: campaign.includeOptOutLine
       ? campaign.optOutLanguage === 'en' ? CAMPAIGN_OPT_OUT_LINE_EN : CAMPAIGN_OPT_OUT_LINE_AR
       : undefined,
@@ -259,8 +262,10 @@ export function selectCampaignRecipients(
 }
 
 export async function createDoctorCampaign(input: CreateCampaignInput, ownerEmail: string) {
-  const sender = await readDocument(`clinics/${input.senderClinicId}`)
-  if (!sender) throw new CampaignInputError('SENDER_NOT_FOUND', 'عيادة الإرسال غير موجودة.')
+  const sender = input.senderClinicId === PLATFORM_SENDER_ID
+    ? await readDocument(senderConfigPath(PLATFORM_SENDER_ID))
+    : await readDocument(`clinics/${input.senderClinicId}`)
+  if (!sender) throw new CampaignInputError('SENDER_NOT_FOUND', 'رقم الإرسال مش موجود أو مش مربوط.')
   // The sender number never messages its own clinic.
   if (input.filters.source === 'imported' && !input.imported.length) {
     throw new CampaignInputError('NO_RECIPIENTS', 'ارفع شيت فيه أرقام الأول.')
@@ -513,12 +518,12 @@ export async function processDoctorCampaign(
         outcome = { status: 'skipped', error: 'OPTED_OUT' }
       } else {
         if (senderConfig === undefined) {
-          senderConfig = await deps.read(`clinic_whatsapp_configs/${c.senderClinicId}`).catch(() => null)
+          senderConfig = await deps.read(senderConfigPath(c.senderClinicId)).catch(() => null)
         }
         const result = await deps.send({
           clinicId: c.senderClinicId,
           phone: target.phone,
-          message: campaignMessageFor(c, target),
+          message: campaignMessageFor(c, target, `${campaignId}_${target.phone}`),
           idempotencyKey: `doctor_campaign_${campaignId}_${target.phone}`,
           persistedSessionStatus: typeof senderConfig?.sessionStatus === 'string' ? senderConfig.sessionStatus : undefined,
           persistedConfig: {
