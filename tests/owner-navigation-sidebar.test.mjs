@@ -27,7 +27,7 @@ test('TASK 1: Owner Sidebar Sections contain all 4 required architecture groups'
   assert.equal(settings.titleEn, 'Platform Settings')
 })
 
-test('TASK 2: All 9 required tabs and actions exist in Owner Navigation', () => {
+test('TASK 2: All 10 required tabs and actions exist in Owner Navigation', () => {
   const expectedItems = [
     'clinics',
     'clinic-requests',
@@ -36,13 +36,14 @@ test('TASK 2: All 9 required tabs and actions exist in Owner Navigation', () => 
     'packages',
     'landing',
     'whatsapp',
+    'campaigns',
     'settings',
     'backup',
   ]
 
   const actualItemIds = ALL_OWNER_NAV_ITEMS.map((item) => item.id)
   assert.deepEqual(actualItemIds, expectedItems)
-  assert.equal(actualItemIds.length, 9, 'Must have exactly 9 navigation items')
+  assert.equal(actualItemIds.length, 10, 'Must have exactly 10 navigation items')
 })
 
 test('TASK 3: Overview section contains clinics and clinic-requests with badge', () => {
@@ -66,10 +67,10 @@ test('TASK 4: Platform management section contains doctors, add (edit clinic), a
   assert.equal(editItem.labelEn, 'Edit Clinic Details')
 })
 
-test('TASK 5: Marketing section contains landing and whatsapp', () => {
+test('TASK 5: Marketing section contains landing, whatsapp and doctor campaigns', () => {
   const marketing = OWNER_NAVIGATION_SECTIONS.find((s) => s.id === 'marketing')
   const itemIds = marketing.items.map((i) => i.id)
-  assert.deepEqual(itemIds, ['landing', 'whatsapp'])
+  assert.deepEqual(itemIds, ['landing', 'whatsapp', 'campaigns'])
 
   const whatsappItem = marketing.items.find((i) => i.id === 'whatsapp')
   assert.equal(whatsappItem.labelAr, 'إدارة واتساب العيادات')
@@ -93,6 +94,7 @@ test('TASK 7: Complete 1-to-1 parity with horizontal bar elements', () => {
     'landing',
     'clinics',
     'whatsapp',
+    'campaigns',
     'doctors',
     'packages',
     'add',

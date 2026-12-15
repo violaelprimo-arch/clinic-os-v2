@@ -18,10 +18,12 @@ import {
   Copy, CheckCircle, RefreshCw, ChevronLeft, Calendar, Download,
   FileSpreadsheet, Tv, Layers, Key, EyeOff, Package, Crown,
   Gem, Rocket, Stethoscope, Building2, Star, Award, Zap, X, Tag,
-  Inbox, Palette, Pill, Receipt, Bell, CreditCard, BarChart3, DollarSign, Settings, FileText
+  Inbox, Palette, Pill, Receipt, Bell, CreditCard, BarChart3, DollarSign, Settings, FileText,
+  Megaphone,
 } from 'lucide-react'
 import { ClinicRequestsManager, type ClinicRegistrationRequest } from '@/components/owner/ClinicRequestsManager'
 import { OwnerWhatsAppManager } from '@/components/owner/OwnerWhatsAppManager'
+import { OwnerCampaignsManager } from '@/components/owner/OwnerCampaignsManager'
 import { MedicineSyncMonitorWidget } from '@/components/owner/MedicineSyncMonitorWidget'
 import { OwnerNotificationsDropdown } from '@/components/owner/OwnerNotificationsDropdown'
 import { db } from '@/lib/firebase'
@@ -2205,6 +2207,19 @@ function OwnerDashboard() {
         </button>
 
         <button
+          type="button"
+          onClick={() => setActiveTab('campaigns')}
+          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer whitespace-nowrap ${
+            activeTab === 'campaigns'
+              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/30'
+              : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
+          }`}
+        >
+          <Megaphone className="w-4 h-4 text-emerald-400" />
+          <span>{isRtl ? 'حملات واتساب للأطباء' : 'Doctor Campaigns'}</span>
+        </button>
+
+        <button
           onClick={() => setActiveTab('doctors')}
           className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer whitespace-nowrap ${
             activeTab === 'doctors'
@@ -2277,6 +2292,8 @@ function OwnerDashboard() {
       )}
 
       {activeTab === 'whatsapp' && <OwnerWhatsAppManager />}
+
+      {activeTab === 'campaigns' && <OwnerCampaignsManager />}
 
       {activeTab === 'clinics' && (
         <motion.div
