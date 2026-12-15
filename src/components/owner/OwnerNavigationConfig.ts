@@ -99,7 +99,7 @@ export const OWNER_NAVIGATION_SECTIONS: OwnerNavSectionConfig[] = [
       {
         id: 'campaigns',
         labelAr: 'حملات واتساب للأطباء',
-        labelEn: 'Doctor WhatsApp Campaigns',
+        labelEn: 'Doctor Campaigns',
         icon: Megaphone,
         activeClass: 'bg-emerald-600 text-white shadow-md shadow-emerald-500/30',
       },

@@ -345,7 +345,9 @@ export function OwnerCampaignsManager() {
       [r.doctorName, r.clinicName, r.specialty, r.phone, displayCampaignPhone(r.phone)].some((v) => String(v || '').toLowerCase().includes(q)))
   }, [audience, audienceSearch])
 
-  const sendableCount = audience.filter((r) => selected.has(r.key) && !r.optedOut && !isRecent(r)).length
+  // The sender clinic never messages itself (the server drops it too).
+  const isSenderRow = (r: AudienceRow) => r.source === 'clinic' && r.refId === senderClinicId
+  const sendableCount = audience.filter((r) => selected.has(r.key) && !r.optedOut && !isRecent(r) && !isSenderRow(r)).length
   const firstSelected = audience.find((r) => selected.has(r.key) && !r.optedOut) || SAMPLE_MEMBER
   const optOutLine = includeOptOut ? (optOutLanguage === 'en' ? CAMPAIGN_OPT_OUT_LINE_EN : CAMPAIGN_OPT_OUT_LINE_AR) : undefined
   const previewText = renderCampaignMessage(message || (isRtl ? 'اكتب رسالتك…' : 'Write your message…'), firstSelected, { optOutLine })
@@ -811,7 +813,7 @@ export function OwnerCampaignsManager() {
                           const checked = selected.has(r.key) && !r.optedOut
                           return (
                             <li key={r.key}>
-                              <label className={`flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-muted/50 ${r.optedOut ? 'cursor-not-allowed opacity-60' : ''}`}>
+                              <label className={`flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-muted/50 ${r.optedOut ? 'cursor-not-allowed opacity-60' : recent || isSenderRow(r) ? 'opacity-70' : ''}`}>
                                 <input
                                   type="checkbox"
                                   className="h-4 w-4 accent-emerald-600"
@@ -829,6 +831,7 @@ export function OwnerCampaignsManager() {
                                     <span className="truncate text-xs font-black text-foreground">{doctorDisplayName(r.doctorName, isRtl) || (isRtl ? 'طبيب' : 'Doctor')}</span>
                                     {r.source === 'trial_request' && <span className="rounded-full bg-sky-100 px-1.5 py-0.5 text-[9px] font-black text-sky-700">{isRtl ? 'طلب تجربة' : 'Trial request'}</span>}
                                     {r.optedOut && <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[9px] font-black text-slate-700">{isRtl ? 'طلب ميوصلوش رسايل' : 'Opted out'}</span>}
+                                    {isSenderRow(r) && <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-black text-emerald-800">{isRtl ? 'رقم الإرسال' : 'Sender number'}</span>}
                                     {recent && !r.optedOut && <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-black text-amber-800">{isRtl ? `وصله حملة من قريب` : 'Messaged recently'}</span>}
                                   </div>
                                   <span className="block truncate text-[11px] text-muted-foreground">

@@ -2216,7 +2216,7 @@ function OwnerDashboard() {
           }`}
         >
           <Megaphone className="w-4 h-4 text-emerald-400" />
-          <span>{isRtl ? 'حملات واتساب للأطباء' : 'Doctor WhatsApp Campaigns'}</span>
+          <span>{isRtl ? 'حملات واتساب للأطباء' : 'Doctor Campaigns'}</span>
         </button>
 
         <button

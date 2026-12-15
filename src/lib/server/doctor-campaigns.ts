@@ -245,7 +245,9 @@ export function selectCampaignRecipients(
 export async function createDoctorCampaign(input: CreateCampaignInput, ownerEmail: string) {
   const sender = await readDocument(`clinics/${input.senderClinicId}`)
   if (!sender) throw new CampaignInputError('SENDER_NOT_FOUND', 'عيادة الإرسال غير موجودة.')
-  const audience = await loadCampaignAudience(input.filters)
+  // The sender number never messages its own clinic.
+  const audience = (await loadCampaignAudience(input.filters))
+    .filter((m) => !(m.source === 'clinic' && m.refId === input.senderClinicId))
   const contacts = await readCampaignContacts(audience.map((m) => m.phone))
   const now = new Date()
   const { recipients, excluded } = selectCampaignRecipients(audience, contacts, input, now)
