@@ -70,7 +70,7 @@ export default function UniversalClinicLogin() {
 
   const handleForgotPassword = async () => {
     if (!email.trim()) {
-      return setError(isRtl ? 'يرجى إدخال البريد الإلكتروني أولاً' : 'Please enter your email first')
+      return setError(isRtl ? 'اكتب اسم المستخدم أو البريد الإلكتروني الأول' : 'Enter your username or email first')
     }
     setIsLoading(true)
     setError(null)
@@ -89,7 +89,7 @@ export default function UniversalClinicLogin() {
         return
       }
       setResetOtpSent(true)
-      toast.success(serverMessage(data.message, isRtl) || (isRtl ? 'تم إرسال رمز التحقق إلى بريدك الإلكتروني بنجاح.' : 'OTP verification code sent to your email.'))
+      toast.success(serverMessage(data.message, isRtl) || (isRtl ? 'تم إرسال رمز التحقق على واتساب رقم الطبيب المسجل.' : 'Verification code sent to the registered doctor WhatsApp number.'))
     } catch (err: any) {
       setError(err.message || (isRtl ? 'فشل الاتصال بالخادم.' : 'Connection to server failed.'))
     } finally {
@@ -290,10 +290,10 @@ export default function UniversalClinicLogin() {
               <div className="space-y-4">
                 <div className="space-y-1.5">
                   <Label className="text-xs font-bold text-muted-foreground">
-                    {isRtl ? 'البريد الإلكتروني لحساب العيادة' : 'Clinic Account Email'}
+                    {isRtl ? 'اسم المستخدم أو البريد الإلكتروني' : 'Username or email'}
                   </Label>
                   <Input
-                    type="email"
+                    type="text"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     className="h-11 text-xs bg-background border-border"
@@ -310,13 +310,13 @@ export default function UniversalClinicLogin() {
                     disabled={isLoading}
                     className="w-full h-11 yalla-gradient-btn text-white font-bold rounded-xl shadow-xs text-xs"
                   >
-                    {isLoading ? (isRtl ? 'جاري الإرسال...' : 'Sending...') : (isRtl ? 'طلب رمز التحقق عبر البريد الإلكتروني' : 'Request OTP Verification Code')}
+                    {isLoading ? (isRtl ? 'جاري الإرسال...' : 'Sending...') : (isRtl ? 'إرسال رمز التحقق على الواتساب' : 'Send verification code on WhatsApp')}
                   </Button>
                 ) : (
                   <>
                     <div className="space-y-1.5">
                       <Label className="text-xs font-bold text-muted-foreground">
-                        {isRtl ? 'رمز التحقق (OTP) المستلم' : 'OTP Code from Email'}
+                        {isRtl ? 'رمز التحقق (OTP) اللي وصلك على الواتساب' : 'Verification code from WhatsApp'}
                       </Label>
                       <Input
                         type="text"

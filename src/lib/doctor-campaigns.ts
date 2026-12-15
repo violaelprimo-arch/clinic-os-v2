@@ -94,25 +94,25 @@ export const CAMPAIGN_PRESETS: CampaignPreset[] = [
     id: 'new_feature_ar',
     titleAr: 'إعلان ميزة جديدة',
     titleEn: 'New feature (Arabic)',
-    body: 'أهلاً د. {doctor_name} 👋\n\nنزّلنا ميزة جديدة في Yalla Clinic لعيادة {clinic_name}: \n\n✅ \n\nجربها دلوقتي من لوحة العيادة، ولو محتاج مساعدة إحنا معاك.',
+    body: '{أهلاً|مرحباً|إزيك يا} د. {doctor_name} 👋\n\n{نزّلنا|ضفنا} ميزة جديدة في Yalla Clinic لعيادة {clinic_name}: \n\n✅ \n\nجربها دلوقتي من لوحة العيادة، ولو محتاج مساعدة إحنا معاك.',
   },
   {
     id: 'renewal_ar',
     titleAr: 'تذكير بتجديد الاشتراك',
     titleEn: 'Renewal reminder (Arabic)',
-    body: 'أهلاً د. {doctor_name}،\n\nاشتراك {clinic_name} في باقة {package} بينتهي يوم {expiry_date}.\nجدّد دلوقتي عشان الحجز والروشتات والواتساب يفضلوا شغالين من غير توقف.',
+    body: '{أهلاً|مرحباً|السلام عليكم} د. {doctor_name}،\n\nاشتراك {clinic_name} في باقة {package} بينتهي يوم {expiry_date}.\n{جدّد دلوقتي|تقدر تجدد دلوقتي} عشان الحجز والروشتات والواتساب يفضلوا شغالين من غير توقف.',
   },
   {
     id: 'trial_followup_ar',
     titleAr: 'متابعة طلب التجربة',
     titleEn: 'Trial follow-up (Arabic)',
-    body: 'أهلاً د. {doctor_name}،\n\nشكراً لاهتمامك بـ Yalla Clinic. حابين نساعدك تبدأ عيادة {clinic_name} على المنصة في دقايق.\nتحب نحدد معاك ميعاد مكالمة قصيرة؟',
+    body: '{أهلاً|مرحباً} د. {doctor_name}،\n\n{شكراً لاهتمامك|متشكرين على اهتمامك} بـ Yalla Clinic. حابين نساعدك تبدأ عيادة {clinic_name} على المنصة في دقايق.\nتحب نحدد معاك ميعاد مكالمة قصيرة؟',
   },
   {
     id: 'new_feature_en',
     titleAr: 'إعلان ميزة (إنجليزي)',
     titleEn: 'New feature (English)',
-    body: 'Hello Dr. {doctor_name} 👋\n\nWe just released something new in Yalla Clinic for {clinic_name}:\n\n✅ \n\nTry it from your clinic dashboard. We are here if you need help.',
+    body: '{Hello|Hi|Good day} Dr. {doctor_name} 👋\n\nWe just released something new in Yalla Clinic for {clinic_name}:\n\n✅ \n\nTry it from your clinic dashboard. We are here if you need help.',
   },
 ]
 
@@ -162,7 +162,7 @@ export function formatCampaignDate(iso: string, isRtl = true): string {
 export function renderCampaignMessage(
   template: string,
   member: Pick<CampaignAudienceMember, 'doctorName' | 'clinicName' | 'specialty' | 'packageName' | 'expirationDate' | 'slug'>,
-  options: { origin?: string; optOutLine?: string } = {},
+  options: { origin?: string; optOutLine?: string; seed?: string } = {},
 ): string {
   const values: Record<string, string> = {
     '{doctor_name}': stripDoctorTitle(member.doctorName || ''),
@@ -172,12 +172,70 @@ export function renderCampaignMessage(
     '{expiry_date}': formatCampaignDate(member.expirationDate),
     '{clinic_link}': campaignClinicLink(member.slug, options.origin),
   }
-  let text = String(template || '')
+  // Message variation first ({a|b|c} picks one per doctor), then the variables.
+  let text = spinCampaignText(String(template || ''), options.seed ?? '')
   for (const [token, value] of Object.entries(values)) text = text.split(token).join(value)
   text = text.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim()
   if (options.optOutLine) text = `${text}\n\n${options.optOutLine}`
   return text
 }
+
+/* ------------------------------------------------------------------ */
+/* Message variation (spintax)                                         */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Same text sent to hundreds of numbers is what gets WhatsApp numbers flagged.
+ * `{أهلاً|مرحباً|إزيك}` picks one option per doctor, so the messages differ.
+ * Groups can be nested. Variables such as {doctor_name} have no "|" and are
+ * left alone. The choice is seeded (campaign + phone) so a retry sends the
+ * same wording, and the preview can show any seed.
+ */
+const SPIN_GROUP = /\{([^{}]*\|[^{}]*)\}/
+
+function seededRandom(seed: string): () => number {
+  let h = 2166136261
+  for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619) }
+  return () => {
+    h += 0x6D2B79F5
+    let t = h
+    t = Math.imul(t ^ (t >>> 15), t | 1)
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61)
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296
+  }
+}
+
+export function spinCampaignText(text: string, seed: string): string {
+  const rand = seededRandom(seed || String(Math.random()))
+  let out = String(text || '')
+  for (let guard = 0; guard < 200; guard++) {
+    const m = SPIN_GROUP.exec(out)
+    if (!m) break
+    const options = m[1].split('|')
+    const pick = options[Math.floor(rand() * options.length)] ?? ''
+    out = out.slice(0, m.index) + pick + out.slice(m.index + m[0].length)
+  }
+  return out
+}
+
+/** How many different wordings a template can produce (capped for display). */
+export function countCampaignVariants(text: string, cap = 100000): number {
+  let total = 1
+  let rest = String(text || '')
+  for (let guard = 0; guard < 200; guard++) {
+    const m = SPIN_GROUP.exec(rest)
+    if (!m) break
+    total = Math.min(cap, total * m[1].split('|').length)
+    rest = rest.slice(0, m.index) + 'x' + rest.slice(m.index + m[0].length)
+  }
+  return total
+}
+
+export const CAMPAIGN_SPIN_SNIPPETS = [
+  { labelAr: 'تحية', labelEn: 'Greeting', text: '{أهلاً|مرحباً|السلام عليكم|إزيك}' },
+  { labelAr: 'شكر', labelEn: 'Thanks', text: '{شكراً لوقتك|متشكرين جداً|نشكرك}' },
+  { labelAr: 'ختام', labelEn: 'Sign-off', text: '{فريق Yalla Clinic|مع تحيات فريق Yalla Clinic|Yalla Clinic}' },
+]
 
 export function unknownCampaignTokens(template: string): string[] {
   const known = new Set<string>(CAMPAIGN_VARIABLES.map((v) => v.token))

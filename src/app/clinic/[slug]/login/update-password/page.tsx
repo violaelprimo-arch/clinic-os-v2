@@ -47,7 +47,7 @@ export default function UpdatePassword({ params }: { params: Promise<{ slug: str
   const handleRequestOtp = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!email.trim()) {
-      setError(isRtl ? 'يرجى إدخال البريد الإلكتروني للطبيب المسجل في العيادة.' : 'Please enter registered doctor email.')
+      setError(isRtl ? 'اكتب اسم المستخدم أو البريد الإلكتروني للطبيب.' : 'Enter the doctor username or email.')
       return
     }
 
@@ -71,7 +71,7 @@ export default function UpdatePassword({ params }: { params: Promise<{ slug: str
       }
 
       setStep('verify')
-      toast.success(serverMessage(data.message, isRtl) || (isRtl ? 'تم إرسال رمز التحقق إلى بريدك الإلكتروني' : 'OTP code sent'))
+      toast.success(serverMessage(data.message, isRtl) || (isRtl ? 'تم إرسال رمز التحقق على واتساب رقم الطبيب المسجل' : 'Code sent on WhatsApp'))
     } catch (err: any) {
       setError((isRtl ? 'حدث خطأ في الاتصال: ' : 'Connection error: ') + (err.message || ''))
     } finally {
@@ -85,7 +85,7 @@ export default function UpdatePassword({ params }: { params: Promise<{ slug: str
     setError(null)
 
     if (!otp.trim()) {
-      setError(isRtl ? 'يرجى إدخال رمز التحقق OTP المرسل إلى بريدك الإلكتروني.' : 'Please enter OTP verification code.')
+      setError(isRtl ? 'اكتب رمز التحقق اللي وصلك على الواتساب.' : 'Please enter the verification code.')
       return
     }
     if (password.length < 6) {
@@ -157,8 +157,8 @@ export default function UpdatePassword({ params }: { params: Promise<{ slug: str
             </h1>
             <p className="text-xs text-muted-foreground mt-1">
               {step === 'request'
-                ? (isRtl ? 'أدخل بريدك الإلكتروني المسجل لاستلام رمز التحقق (OTP) على بريدك الإلكتروني' : 'Enter your registered email to receive an OTP verification code')
-                : (isRtl ? 'أدخل رمز التحقق (OTP) المرسل إلى بريدك الإلكتروني مع كلمة المرور الجديدة' : 'Enter the OTP code sent to your email along with your new password')}
+                ? (isRtl ? 'اكتب اسم المستخدم أو البريد وهيوصلك رمز التحقق على واتساب رقم الطبيب المسجل' : 'Enter your username or email and we will send a code to the registered doctor WhatsApp number')
+                : (isRtl ? 'اكتب رمز التحقق اللي وصلك على الواتساب مع كلمة المرور الجديدة' : 'Enter the code you received on WhatsApp along with your new password')}
             </p>
           </div>
         </div>
@@ -176,10 +176,10 @@ export default function UpdatePassword({ params }: { params: Promise<{ slug: str
           <form onSubmit={handleRequestOtp} className="space-y-4">
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-muted-foreground">
-                {isRtl ? 'البريد الإلكتروني للطبيب المسجل' : 'Registered Physician Email'}
+                {isRtl ? 'اسم المستخدم أو البريد الإلكتروني' : 'Username or email'}
               </Label>
               <Input
-                type="email"
+                type="text"
                 placeholder="doctor@clinic.com"
                 value={email}
                 onChange={e => setEmail(e.target.value)}
@@ -195,7 +195,7 @@ export default function UpdatePassword({ params }: { params: Promise<{ slug: str
               className="w-full h-12 text-sm font-black yalla-gradient-btn text-white rounded-xl shadow-xs transition-all cursor-pointer"
             >
               <KeyRound className={`w-4 h-4 ${isRtl ? 'ml-2' : 'mr-2'}`} />
-              {isLoading ? (isRtl ? 'جاري إرسال الرمز...' : 'Sending Code...') : (isRtl ? 'إرسال رمز التحقق (OTP) إلى بريدي الإلكتروني' : 'Send OTP Verification Code')}
+              {isLoading ? (isRtl ? 'جاري إرسال الرمز...' : 'Sending Code...') : (isRtl ? 'إرسال رمز التحقق على الواتساب' : 'Send verification code on WhatsApp')}
             </Button>
           </form>
         )}
@@ -207,14 +207,14 @@ export default function UpdatePassword({ params }: { params: Promise<{ slug: str
               <ShieldCheck className="w-5 h-5 text-primary shrink-0 mt-0.5" />
               <p className="text-xs text-foreground font-medium leading-relaxed">
                 {isRtl
-                  ? 'تم إرسال كود التحقق OTP إلى بريدك الإلكتروني. يرجى تفقد صندوق الوارد أو مجلد الرسائل غير المرغوب فيها (Spam) وكتابة الرمز بالأسفل.'
-                  : 'OTP verification code has been sent to your email. Please check your inbox or spam folder and enter the code below.'}
+                  ? 'تم إرسال رمز التحقق على واتساب رقم الطبيب المسجل. لو الواتساب مش متاح هيوصل على البريد (افتح الـ Spam كمان). اكتب الرمز تحت.'
+                  : 'The code was sent to the registered doctor WhatsApp number (or to email if WhatsApp is unavailable). Enter it below.'}
               </p>
             </div>
 
             <div className="space-y-1.5">
               <Label className="text-xs font-bold text-muted-foreground">
-                {isRtl ? 'رمز التحقق (OTP) من البريد الإلكتروني' : 'OTP Code from Email'}
+                {isRtl ? 'رمز التحقق (OTP) اللي وصلك' : 'Verification code'}
               </Label>
               <Input
                 type="text"
@@ -270,7 +270,7 @@ export default function UpdatePassword({ params }: { params: Promise<{ slug: str
               onClick={() => setStep('request')}
               className="w-full text-center text-xs font-bold text-muted-foreground hover:text-foreground pt-1"
             >
-              {isRtl ? 'إعادة إرسال رمز OTP إلى البريد الإلكتروني' : 'Resend OTP to Email'}
+              {isRtl ? 'إعادة إرسال الرمز' : 'Resend code'}
             </button>
           </form>
         )}

@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { readJson, requireOwner } from '@/lib/server/owner-access'
-import { readDocument } from '@/lib/server/firebase-rest'
+import { readSenderConfig } from '@/lib/server/platform-whatsapp'
 import { sendWpSenderMessage } from '@/lib/server/wp-sender'
 import { campaignMessageFor } from '@/lib/server/doctor-campaigns'
 import {
@@ -43,7 +43,7 @@ export async function POST(request: NextRequest) {
         isActive: true,
       },
     )
-    const cfg = await readDocument(`clinic_whatsapp_configs/${clinicId}`).catch(() => null)
+    const cfg = await readSenderConfig(clinicId)
     const result = await sendWpSenderMessage({
       clinicId,
       phone,
