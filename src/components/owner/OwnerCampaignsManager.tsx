@@ -873,7 +873,7 @@ export function OwnerCampaignsManager() {
                             <span className="text-muted-foreground">
                               {isRtl
                                 ? `${n(imported.length)} رقم جاهز${importInfo.invalid ? ` • ${n(importInfo.invalid)} صف من غير رقم صحيح` : ''}${importInfo.duplicates ? ` • ${n(importInfo.duplicates)} مكرر اتشال` : ''}${importInfo.capped ? ` • ${n(importInfo.capped)} زيادة عن الحد` : ''}`
-                                : `${n(imported.length)} numbers ready${importInfo.invalid ? ` • ${n(importInfo.invalid)} rows without a valid number` : ''}${importInfo.duplicates ? ` • ${n(importInfo.duplicates)} duplicates removed` : ''}${importInfo.capped ? ` • ${n(importInfo.capped)} over the limit` : ''}`}
+                                : `${n(imported.length)} numbers ready${importInfo.invalid ? ` • ${n(importInfo.invalid)} ${importInfo.invalid === 1 ? 'row' : 'rows'} without a valid number` : ''}${importInfo.duplicates ? ` • ${n(importInfo.duplicates)} ${importInfo.duplicates === 1 ? 'duplicate' : 'duplicates'} removed` : ''}${importInfo.capped ? ` • ${n(importInfo.capped)} over the limit` : ''}`}
                             </span>
                           </>
                         ) : (
