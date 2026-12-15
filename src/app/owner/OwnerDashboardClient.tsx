@@ -2393,10 +2393,8 @@ function OwnerDashboard() {
                             <p className="truncate text-sm font-black text-[#061A38] dark:text-white">
                               {c.doctorName ? doctorDisplayName(c.doctorName, isRtl) : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')}
                             </p>
-                            <p className="truncate text-[11px] text-slate-500">
-                              {c.clinicName}
-                              {primaryPhone ? <span className="ms-1.5 font-mono" dir="ltr">{primaryPhone}</span> : null}
-                            </p>
+                            <p className="truncate text-[11px] text-slate-500">{c.clinicName}</p>
+                            {primaryPhone ? <p className="font-mono text-[10px] text-slate-400" dir="ltr" style={{ textAlign: isRtl ? 'right' : 'left' }}>{primaryPhone}</p> : null}
                           </td>
                           <td className="px-4 py-3">
                             <p className="font-bold text-[#061A38] dark:text-white">{tDynamic(c.packageName || 'الباقة الأساسية')}</p>
