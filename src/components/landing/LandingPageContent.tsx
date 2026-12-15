@@ -227,6 +227,7 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
         return (
           <LandingContactSection
             key="contact"
+            supportHours={config.supportHours}
             contacts={config.contacts}
             primaryWhatsapp={config.primaryWhatsapp}
           />
