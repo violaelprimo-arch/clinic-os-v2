@@ -731,22 +731,15 @@ export function LandingPageManager() {
   }
 
   return (
-    <div dir={isRtl ? 'rtl' : 'ltr'} className="space-y-6 w-full min-w-0 max-w-full overflow-hidden">
+    <div dir={isRtl ? 'rtl' : 'ltr'} className="space-y-6 w-full min-w-0 max-w-full overflow-x-clip">
       {/* Top Header & Save/Publish Toolbar */}
-      <div className="p-5 rounded-3xl bg-white dark:bg-[#081526] border border-sky-100 dark:border-slate-800 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-lg sm:text-xl font-black text-slate-900 dark:text-white flex items-center gap-2">
-            <span>{isRtl ? 'إدارة الواجهة الرئيسية لمنصة Yalla Clinic' : 'Yalla Clinic Home Page Management'}</span>
-            {isDirty && (
-              <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950 text-amber-700 dark:text-amber-300 text-[10px] font-bold">
-                {isRtl ? 'تعديلات غير منشورة' : 'Unpublished changes'}
-              </span>
-            )}
-          </h2>
-          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-            {isRtl ? 'تحكم كامل في نصوص وأقسام وصور وباقات الموقع مع رفع فوري للملفات دون الحاجة لروابط' : 'Full control over site text, sections, images and plans, with direct file uploads instead of links'}
-          </p>
-        </div>
+      <div className="sticky top-0 z-10 flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur dark:border-white/10 dark:bg-[#081526]/95 sm:flex-row sm:items-center sm:justify-between">
+        <p className="flex items-center gap-2 text-xs font-bold text-slate-600 dark:text-slate-300">
+          <span className={`size-2 rounded-full ${isDirty ? 'bg-amber-500' : 'bg-emerald-500'}`} />
+          {isDirty
+            ? (isRtl ? 'في تعديلات لسه متنشرتش على الموقع' : 'You have changes that are not published yet')
+            : (isRtl ? 'كل التعديلات منشورة على الموقع' : 'Everything is published on the website')}
+        </p>
 
         <div className="flex items-center gap-2">
           {isDirty && (

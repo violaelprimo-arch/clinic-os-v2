@@ -217,3 +217,10 @@
     }
   }
 }
+
+/* Switch thumb in Arabic (RTL): the thumb starts at the right edge, so "on"
+   must slide it left. The shared Switch only had the LTR translate, which
+   pushed the thumb outside the track. Unlayered so it beats the utility. */
+[dir='rtl'] [data-slot='switch-thumb'][data-checked] {
+  --tw-translate-x: calc((100% - 2px) * -1);
+}

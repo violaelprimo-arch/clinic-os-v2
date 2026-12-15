@@ -692,16 +692,10 @@ export function OwnerWhatsAppManager() {
       ) : null}
 
       {/* Main Title & Nav Tabs */}
-      <div className="flex flex-col gap-4 border-b pb-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
-            <MessageSquare className="h-7 w-7 text-emerald-600" />
-            {isRtl ? 'إدارة واتساب المركزية — منصة Yalla Clinic' : 'Central WhatsApp Management — Yalla Clinic Platform'}
-          </h1>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            {isRtl ? 'تحكم كامل في ربط الأرقام، السياسات، القوالب، التذكيرات، وسجل الرسائل لجميع العيادات عبر WP Sender.' : 'Full control over number linking, policies, templates, reminders and the message log for all clinics via WP Sender.'}
-          </p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-xs font-medium text-slate-500 dark:text-slate-400">
+          {isRtl ? 'الإرسال لكل العيادات يتم عبر WP Sender.' : 'Every clinic sends through WP Sender.'}
+        </p>
 
         {/* Global Emergency Stop Toggle Button */}
         {!platformDefaults.emergencyStop && (
@@ -710,7 +704,7 @@ export function OwnerWhatsAppManager() {
             onClick={() => setEmergencyConfirmOpen(true)}
             className="font-semibold shadow-sm"
           >
-            <ShieldAlert className="ml-2 h-4 w-4" />
+            <ShieldAlert className="h-4 w-4" />
             {isRtl ? 'إيقاف طوارئ عام (Kill Switch)' : 'Global Emergency Stop (Kill Switch)'}
           </Button>
         )}

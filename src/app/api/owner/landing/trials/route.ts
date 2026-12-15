@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { queryDocuments, writeDocument } from '@/lib/server/firebase-rest'
+import { deleteDocument, queryDocuments, writeDocument } from '@/lib/server/firebase-rest'
 import {
   ApiError,
   apiFailure,
@@ -75,6 +75,41 @@ export async function PATCH(request: NextRequest) {
     )
 
     return NextResponse.json({ success: true, updates })
+  } catch (error) {
+    return apiFailure(error)
+  }
+}
+
+/**
+ * Delete join requests (owner only). Body: { ids: string[] } (max 100).
+ * Removes the trial_requests documents only; a clinic created from a request is not affected.
+ */
+export async function DELETE(request: NextRequest) {
+  try {
+    await requireOwner(request)
+    const data = await readJson(request)
+    const ids: unknown[] = Array.isArray(data.ids) ? data.ids : typeof data.id === 'string' ? [data.id] : []
+    if (
+      ids.length === 0 ||
+      ids.length > 100 ||
+      !ids.every((id) => typeof id === 'string' && /^[\w-]{1,100}$/.test(id))
+    ) {
+      throw new ApiError(400, 'INVALID_TRIAL', 'معرف الطلب غير صالح.')
+    }
+
+    const deleted: string[] = []
+    const failed: string[] = []
+    for (const id of new Set(ids as string[])) {
+      try {
+        await deleteDocument(`trial_requests/${id}`)
+        deleted.push(id)
+      } catch (error) {
+        console.error('[owner/trials] delete failed', id, error)
+        failed.push(id)
+      }
+    }
+
+    return NextResponse.json({ ok: failed.length === 0, deleted, failed })
   } catch (error) {
     return apiFailure(error)
   }

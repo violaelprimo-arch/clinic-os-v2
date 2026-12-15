@@ -1,26 +1,28 @@
 'use client'
 
-import { ReactNode, useEffect, useState, useRef, useCallback } from 'react'
-import {
-  OwnerNavigationContext,
-  type OwnerTab,
-} from '@/components/owner/OwnerNavigationContext'
-import {
-  OWNER_NAVIGATION_SECTIONS,
-} from '@/components/owner/OwnerNavigationConfig'
-import { Menu, X, UserRound, LogOut } from 'lucide-react'
-import { OwnerAccessGate, useOwnerSession } from '@/components/owner/OwnerAccessGate'
-import { ClinicLogo } from '@/components/clinic/ClinicLogo'
-import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { auth, db } from '@/lib/firebase'
+import { ReactNode, useCallback, useEffect, useRef, useState } from 'react'
+import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
+import { Tooltip } from '@base-ui/react/tooltip'
 import { onAuthStateChanged } from 'firebase/auth'
-import { collection, query, onSnapshot } from 'firebase/firestore'
+import { collection, onSnapshot, query, where } from 'firebase/firestore'
+import { ChevronLeft, LogOut, Menu, UserRound, X } from 'lucide-react'
+import { OwnerNavigationContext, type OwnerTab } from '@/components/owner/OwnerNavigationContext'
+import {
+  ALL_OWNER_NAV_ITEMS,
+  OWNER_EDITOR_PAGE,
+  OWNER_NAVIGATION_SECTIONS,
+  parseOwnerTab,
+  type OwnerNavItemConfig,
+} from '@/components/owner/OwnerNavigationConfig'
+import { OwnerAccessGate, useOwnerSession } from '@/components/owner/OwnerAccessGate'
+import { OwnerNotificationsDropdown } from '@/components/owner/OwnerNotificationsDropdown'
+import { ClinicLogo } from '@/components/clinic/ClinicLogo'
+import { SidebarModeToggle, useSidebarMode } from '@/components/clinic/ClinicSidebar'
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { LanguageToggle } from '@/components/common/LanguageToggle'
-import { TechnicalSupportButton } from '@/components/clinic/TechnicalSupportButton'
+import { auth, db } from '@/lib/firebase'
 import { useLanguage } from '@/context/LanguageContext'
-import { toast } from 'sonner'
-import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 
 export default function OwnerLayout({ children }: { children: ReactNode }) {
   return (
@@ -30,382 +32,351 @@ export default function OwnerLayout({ children }: { children: ReactNode }) {
   )
 }
 
+/** Keeps the open page in ?tab= so refresh, Back/Forward and shared links work. */
+function useOwnerTabRoute() {
+  const [activeTab, setTab] = useState<OwnerTab>(() =>
+    typeof window === 'undefined'
+      ? 'home'
+      : parseOwnerTab(new URLSearchParams(window.location.search).get('tab'), true),
+  )
+
+  useEffect(() => {
+    // A first-load redirect (e.g. ?tab=add -> clinics) is written back once.
+    const url = new URL(window.location.href)
+    const current = url.searchParams.get('tab')
+    const wanted = activeTab === 'home' ? null : activeTab
+    if (current !== wanted) {
+      if (wanted) url.searchParams.set('tab', wanted)
+      else url.searchParams.delete('tab')
+      window.history.replaceState(window.history.state, '', url)
+    }
+    const onPop = () => setTab(parseOwnerTab(new URLSearchParams(window.location.search).get('tab')))
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Push outside the state updater: React may run updaters twice, which
+  // recorded the same page twice and made Back look broken.
+  const currentRef = useRef(activeTab)
+  currentRef.current = activeTab
+  const setActiveTab = useCallback((tab: OwnerTab) => {
+    if (currentRef.current === tab) return
+    currentRef.current = tab
+    const url = new URL(window.location.href)
+    if (tab === 'home') url.searchParams.delete('tab')
+    else url.searchParams.set('tab', tab)
+    window.history.pushState(window.history.state, '', url)
+    setTab(tab)
+  }, [])
+
+  return { activeTab, setActiveTab }
+}
+
 function OwnerShell({ children }: { children: ReactNode }) {
   const { dir, isRtl } = useLanguage()
   const session = useOwnerSession()
+  const { mode } = useSidebarMode()
+  const compact = mode === 'compact'
+  const { activeTab, setActiveTab } = useOwnerTabRoute()
   const [ownerEmail, setOwnerEmail] = useState('')
-  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
-  const [activeOwnerTab, setActiveOwnerTab] = useState<OwnerTab>('clinics')
-  const [newRequestsCount, setNewRequestsCount] = useState<number>(0)
   const [ownerPhotoUrl, setOwnerPhotoUrl] = useState<string | null>(null)
-
-  const exportBackupRef = useRef<(() => void | Promise<void>) | null>(null)
-  const editClinicRef = useRef<(() => void) | null>(null)
-
-  const registerExportBackup = useCallback((fn: (() => void | Promise<void>) | null) => {
-    exportBackupRef.current = fn
-  }, [])
-
-  const triggerExportBackup = useCallback(() => {
-    if (exportBackupRef.current) {
-      exportBackupRef.current()
-    } else {
-      toast.info(isRtl ? 'جاري تحضير النسخة الاحتياطية المشفرة...' : 'Preparing encrypted backup...')
-    }
-  }, [isRtl])
-
-  const registerEditClinic = useCallback((fn: (() => void) | null) => {
-    editClinicRef.current = fn
-  }, [])
-
-  const triggerEditClinic = useCallback(() => {
-    if (editClinicRef.current) {
-      editClinicRef.current()
-    } else {
-      setActiveOwnerTab('add')
-    }
-  }, [])
+  const [mobileDrawerOpen, setMobileDrawerOpen] = useState(false)
+  const [newRequestsCount, setNewRequestsCount] = useState(0)
+  const mainRef = useRef<HTMLElement>(null)
 
   useEffect(() => {
-    return onAuthStateChanged(auth, (user) => {
+    let unsubRequests: (() => void) | null = null
+    const unsubAuth = onAuthStateChanged(auth, (user) => {
       setOwnerPhotoUrl(user?.photoURL || null)
       setOwnerEmail(user?.email || '')
-      if (user) {
-        try {
-          const q = query(collection(db, 'trial_requests'))
-          const unsub = onSnapshot(
-            q,
-            (snap) => {
-              const count = snap.docs.filter((d) => d.data()?.status === 'new').length
-              setNewRequestsCount(count)
-            },
-            () => {
-              // Ignore snapshot error
-            }
-          )
-          return () => unsub()
-        } catch {
-          // ignore error
-        }
-      }
+      unsubRequests?.()
+      unsubRequests = null
+      if (!user) return
+      unsubRequests = onSnapshot(
+        query(collection(db, 'trial_requests'), where('status', '==', 'new')),
+        (snap) => setNewRequestsCount(snap.size),
+        () => {
+          // The requests page keeps its own count from the server API.
+        },
+      )
     })
+    return () => {
+      unsubRequests?.()
+      unsubAuth()
+    }
   }, [])
 
-  const handleSelectTab = (tab: OwnerTab) => {
-    setActiveOwnerTab(tab)
+  // Every page starts at the top (the main column is the scroll container, not the window).
+  useEffect(() => {
+    mainRef.current?.scrollTo({ top: 0 })
+  }, [activeTab])
+
+  // Ctrl/Cmd + B hides the menu to the icon rail or shows it again.
+  const { toggle } = useSidebarMode()
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'b') {
+        const t = e.target as HTMLElement | null
+        if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName))) return
+        e.preventDefault()
+        toggle()
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [toggle])
+
+  const selectTab = (tab: OwnerTab) => {
+    setActiveTab(tab)
     setMobileDrawerOpen(false)
   }
 
-  const contextValue = {
-    activeTab: activeOwnerTab,
-    setActiveTab: setActiveOwnerTab,
-    newRequestsCount,
-    setNewRequestsCount,
-    triggerExportBackup,
-    registerExportBackup,
-    triggerEditClinic,
-    registerEditClinic,
+  const page = activeTab === 'add' ? null : ALL_OWNER_NAV_ITEMS.find((i) => i.id === activeTab)
+  const parentPage = ALL_OWNER_NAV_ITEMS.find((i) => i.id === OWNER_EDITOR_PAGE.parent)
+  const title = page ? (isRtl ? page.labelAr : page.labelEn) : isRtl ? OWNER_EDITOR_PAGE.labelAr : OWNER_EDITOR_PAGE.labelEn
+  const hint = page ? (isRtl ? page.hintAr : page.hintEn) : isRtl ? OWNER_EDITOR_PAGE.hintAr : OWNER_EDITOR_PAGE.hintEn
+  const navActiveId: OwnerTab = activeTab === 'add' ? OWNER_EDITOR_PAGE.parent : activeTab
+  const tipSide: 'left' | 'right' = isRtl ? 'left' : 'right'
+
+  const profile = (
+    <div className="yc-sb-card flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/[0.05] p-2">
+      <Avatar className="h-9 w-9 shrink-0 border-2 border-[#02CFF3]/35">
+        <AvatarImage
+          src={ownerPhotoUrl || undefined}
+          alt={isRtl ? 'صورة مالك المنصة' : 'Platform owner profile'}
+          referrerPolicy="no-referrer"
+          className="object-cover object-center"
+        />
+        <AvatarFallback className="bg-[#087CF4]/20 text-[#77E7FF]">
+          <UserRound className="h-4 w-4" />
+        </AvatarFallback>
+      </Avatar>
+      <div className="yc-sb-label min-w-0 flex-1">
+        <p className="truncate text-xs font-bold text-white">{isRtl ? 'مالك المنصة' : 'Platform owner'}</p>
+        <p className="truncate text-[10px] text-white/55" dir="ltr">{ownerEmail}</p>
+      </div>
+    </div>
+  )
+
+  const navItem = (item: OwnerNavItemConfig, inDrawer: boolean) => {
+    const Icon = item.icon
+    const active = navActiveId === item.id
+    const label = isRtl ? item.labelAr : item.labelEn
+    const badge = item.showBadge && newRequestsCount > 0 ? newRequestsCount : 0
+    const button = (
+      <button
+        key={item.id}
+        type="button"
+        onClick={() => selectTab(item.id)}
+        data-active={active ? '' : undefined}
+        aria-current={active ? 'page' : undefined}
+        aria-label={badge ? `${label} (${badge})` : label}
+        data-owner-nav={item.id}
+        className="yc-sb-item motion-press w-full cursor-pointer"
+      >
+        <Icon />
+        <span className={`${inDrawer ? '' : 'yc-sb-label'} flex-1 text-start`}>{label}</span>
+        {badge > 0 && (
+          <span
+            className={`${inDrawer ? '' : 'yc-sb-x'} inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-black text-white tabular-nums`}
+          >
+            {badge}
+          </span>
+        )}
+        {badge > 0 && !inDrawer && (
+          <span className="yc-sb-c absolute top-1.5 end-2 size-2 rounded-full bg-rose-500 ring-2 ring-[#0B1E45]" aria-hidden />
+        )}
+      </button>
+    )
+    if (inDrawer) return button
+    return (
+      <Tooltip.Root key={item.id} disabled={!compact}>
+        <Tooltip.Trigger render={button} delay={80} />
+        <Tooltip.Portal>
+          <Tooltip.Positioner side={tipSide} sideOffset={14}>
+            <Tooltip.Popup className="yc-sb-tip">{label}</Tooltip.Popup>
+          </Tooltip.Positioner>
+        </Tooltip.Portal>
+      </Tooltip.Root>
+    )
   }
 
+  const navSections = (inDrawer: boolean) =>
+    OWNER_NAVIGATION_SECTIONS.map((section) => (
+      <div key={section.id} className="space-y-1">
+        <div
+          className={`${inDrawer ? '' : 'yc-sb-label'} px-3 pb-1 pt-2 text-[10px] font-black uppercase tracking-wider text-white/40`}
+        >
+          {isRtl ? section.titleAr : section.titleEn}
+        </div>
+        {section.items.map((item) => navItem(item, inDrawer))}
+      </div>
+    ))
+
+  const logoutLabel = isRtl ? 'تسجيل الخروج' : 'Sign out'
+
   return (
-    <OwnerNavigationContext.Provider value={contextValue}>
-      <div className="flex h-dvh min-h-0 overflow-hidden bg-background font-sans text-foreground transition-colors duration-200" dir={dir}>
-
-        {/* Ambient background glows for authentic glassmorphism */}
-        <div className="fixed top-20 -right-20 w-96 h-96 bg-primary/10 rounded-full blur-[120px] pointer-events-none -z-10" />
-        <div className="fixed bottom-10 -left-20 w-80 h-80 bg-cyan-500/10 rounded-full blur-[100px] pointer-events-none -z-10" />
-
-        {/* Desktop Sidebar */}
-        <aside className="yc-sidebar dark z-20 hidden h-full w-72 shrink-0 flex-col overflow-hidden border-e border-white/5 bg-gradient-to-b from-[#0B1E45] to-[#06132E] text-white shadow-xl md:flex">
-          
-          {/* Brand Header */}
-          <div className="shrink-0 border-b border-white/10 p-5">
-            <div className="flex min-w-0 flex-col items-start gap-2">
-              <ClinicLogo size="md" variant="dark" className="max-w-full" />
-              <div className="min-w-0">
-                <span className="flex items-center gap-2 text-base font-black tracking-tight text-white">
-                  Clinic OS <span className="rounded-full border border-[#02CFF3]/25 bg-[#02CFF3]/10 px-2 py-0.5 text-[10px] font-bold text-[#77E7FF]">V2</span>
-                </span>
-                <p className="mt-1 text-xs text-white/55">
-                  {isRtl ? 'لوحة تحكم المالِك' : 'Super Admin Portal'}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Grouped Navigation Items (4 Sections) */}
-          <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 py-4 no-scrollbar">
-            {OWNER_NAVIGATION_SECTIONS.map((section) => (
-              <div key={section.id} className="space-y-1">
-                <div className="px-3 pt-2 pb-1 text-[10px] font-black uppercase tracking-wider text-white/40 flex items-center justify-between">
-                  <span>{isRtl ? section.titleAr : section.titleEn}</span>
-                </div>
-
-                <div className="space-y-1">
-                  {section.items.map((item) => {
-                    const Icon = item.icon
-
-                    // 1. JSON Backup Action Item
-                    if (item.isAction) {
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={triggerExportBackup}
-                          className="yc-sb-item motion-press w-full cursor-pointer"
-                        >
-                          <Icon />
-                          <span className="flex-1 truncate text-start">{isRtl ? item.labelAr : item.labelEn}</span>
-                          <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-white/10 text-white/70">
-                            JSON
-                          </span>
-                        </button>
-                      )
-                    }
-
-                    // 2. Edit Clinic Details Tab / Action
-                    if (item.id === 'add') {
-                      const isActive = activeOwnerTab === 'add'
-                      return (
-                        <button
-                          key={item.id}
-                          type="button"
-                          onClick={triggerEditClinic}
-                          data-active={isActive ? '' : undefined}
-                          aria-current={isActive ? 'page' : undefined}
-                          className="yc-sb-item motion-press w-full cursor-pointer"
-                        >
-                          <Icon />
-                          <span className="flex-1 truncate text-start">{isRtl ? item.labelAr : item.labelEn}</span>
-                        </button>
-                      )
-                    }
-
-                    // 3. Standard Navigation Tab
-                    const isActive = activeOwnerTab === item.id
-
-                    return (
-                      <button
-                        key={item.id}
-                        type="button"
-                        onClick={() => handleSelectTab(item.id as OwnerTab)}
-                        data-active={isActive ? '' : undefined}
-                        aria-current={isActive ? 'page' : undefined}
-                        className="yc-sb-item motion-press w-full cursor-pointer"
-                      >
-                        <Icon />
-                        <span className="flex-1 truncate text-start">{isRtl ? item.labelAr : item.labelEn}</span>
-                        {item.showBadge && newRequestsCount > 0 && (
-                          <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 text-[10px] font-black rounded-full bg-rose-500 text-white">
-                            {newRequestsCount}
-                          </span>
-                        )}
-                      </button>
-                    )
-                  })}
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Sidebar Footer */}
-          <div className="shrink-0 space-y-2.5 border-t border-white/10 p-3">
-            <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.05] px-2 py-1.5">
-              <span className="text-[10px] font-bold text-white/55">{isRtl ? 'المظهر واللغة' : 'Theme & language'}</span>
-              <div className="flex items-center gap-1">
-                <ThemeToggle />
-                <LanguageToggle />
-              </div>
+    <OwnerNavigationContext.Provider
+      value={{ activeTab, setActiveTab, newRequestsCount, setNewRequestsCount }}
+    >
+      <div
+        className="flex h-dvh min-h-0 overflow-hidden bg-[#F4FAFF] font-sans text-foreground transition-colors duration-200 dark:bg-background"
+        dir={dir}
+      >
+        {/* Desktop sidebar: full menu or icon rail (Ctrl/Cmd + B) */}
+        <Tooltip.Provider delay={80} closeDelay={40}>
+          <aside
+            className="yc-sidebar dark relative z-30 hidden h-full shrink-0 select-none flex-col border-e border-white/5 bg-gradient-to-b from-[#0B1E45] to-[#06132E] text-white shadow-xl lg:flex"
+            aria-label={isRtl ? 'قائمة لوحة المالك' : 'Owner navigation'}
+          >
+            <div className="flex h-[72px] shrink-0 items-center gap-2 px-3.5">
+              <button
+                type="button"
+                onClick={() => selectTab('home')}
+                className="flex min-w-0 items-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[#02CFF3]"
+                aria-label={isRtl ? 'الرئيسية' : 'Home'}
+              >
+                <span className="yc-sb-xhide"><ClinicLogo size="md" variant="dark" /></span>
+                <span className="yc-sb-c ms-1"><ClinicLogo iconOnly size="md" /></span>
+              </button>
+              <span className="yc-sb-x ms-auto rounded-full border border-[#02CFF3]/25 bg-[#02CFF3]/10 px-2 py-0.5 text-[10px] font-bold text-[#77E7FF]">
+                {isRtl ? 'المالك' : 'Owner'}
+              </span>
             </div>
 
-            <TechnicalSupportButton
-              variant="block"
-              className="h-10 min-w-0 justify-center rounded-xl border-white/10 bg-white/[0.05] px-2 text-[11px] text-white/85 hover:bg-white/10 hover:text-white sm:text-xs"
-            />
+            <nav className="min-h-0 flex-1 space-y-3 overflow-y-auto overflow-x-hidden px-3 py-2 no-scrollbar">
+              {navSections(false)}
+            </nav>
 
-            <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.05] p-2.5">
-              <Avatar className="h-10 w-10 border-2 border-[#02CFF3]/35 shadow-sm">
-                <AvatarImage
-                  src={ownerPhotoUrl || undefined}
-                  alt={isRtl ? 'صورة مالك المنصة' : 'Platform owner profile'}
-                  referrerPolicy="no-referrer"
-                  className="object-cover object-center"
-                />
-                <AvatarFallback className="bg-[#087CF4]/20 text-[#77E7FF]">
-                  <UserRound className="h-5 w-5" />
-                </AvatarFallback>
-              </Avatar>
-              <div className="flex-1 overflow-hidden">
-                <p className="text-xs font-bold text-white truncate">
-                  {isRtl ? 'مالك المنصة' : 'Platform owner'}
-                </p>
-                <p className="text-[10px] text-white/55 truncate" dir="ltr">
-                  {ownerEmail}
-                </p>
+            <div className="shrink-0 space-y-2 border-t border-white/10 px-3 py-3">
+              <div className="yc-sb-xhide flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.05] px-2 py-1.5">
+                <span className="text-[10px] font-bold text-white/55">{isRtl ? 'المظهر واللغة' : 'Theme & language'}</span>
+                <div className="flex items-center gap-1">
+                  <LanguageToggle variant="icon" />
+                  <ThemeToggle />
+                </div>
               </div>
+              {profile}
               {session && (
-                <button
-                  type="button"
-                  onClick={() => void session.logout()}
-                  disabled={session.busy}
-                  aria-label={isRtl ? 'تسجيل الخروج' : 'Sign out'}
-                  title={isRtl ? 'تسجيل الخروج' : 'Sign out'}
-                  className="motion-press grid size-9 shrink-0 place-items-center rounded-xl text-rose-300 hover:bg-rose-500/15 hover:text-rose-200 disabled:opacity-50 cursor-pointer"
-                >
-                  <LogOut className="size-4" />
-                </button>
+                <Tooltip.Root disabled={!compact}>
+                  <Tooltip.Trigger
+                    delay={80}
+                    render={
+                      <button
+                        type="button"
+                        onClick={() => void session.logout()}
+                        disabled={session.busy}
+                        aria-label={logoutLabel}
+                        className="yc-sb-item w-full cursor-pointer !text-[#ff8a8e] hover:!bg-[#E5484D]/12 disabled:opacity-50"
+                      >
+                        <LogOut className="!text-[#ff8a8e]" />
+                        <span className="yc-sb-label flex-1 text-start font-bold">{logoutLabel}</span>
+                      </button>
+                    }
+                  />
+                  <Tooltip.Portal>
+                    <Tooltip.Positioner side={tipSide} sideOffset={14}>
+                      <Tooltip.Popup className="yc-sb-tip">{logoutLabel}</Tooltip.Popup>
+                    </Tooltip.Positioner>
+                  </Tooltip.Portal>
+                </Tooltip.Root>
               )}
             </div>
-          </div>
-        </aside>
+          </aside>
+        </Tooltip.Provider>
 
-        {/* Main Content Container */}
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
-          
-          {/* Mobile Header */}
-          <header className="z-30 flex shrink-0 items-center justify-between border-b border-border/50 bg-card/85 p-3 backdrop-blur-md md:hidden">
-            <div className="flex items-center gap-2">
-              <ClinicLogo size="sm" className="max-w-[120px]" />
-              <span className="hidden font-bold text-sm text-foreground sm:inline">Clinic OS</span>
+          {/* Top bar: page title + notifications (all sizes) */}
+          <header className="yc-topbar z-20 flex h-16 shrink-0 items-center gap-3 border-b border-border/60 bg-background/85 px-3 backdrop-blur-md sm:px-4 lg:h-[72px] lg:px-6">
+            <button
+              type="button"
+              onClick={() => setMobileDrawerOpen(true)}
+              className="motion-press inline-flex size-10 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-border text-foreground/80 hover:bg-secondary lg:hidden"
+              aria-label={isRtl ? 'فتح القائمة' : 'Open menu'}
+            >
+              <Menu className="size-5" />
+            </button>
+            <SidebarModeToggle isRtl={isRtl} language={isRtl ? 'ar' : 'en'} />
+
+            <div className="min-w-0 flex-1">
+              {activeTab === 'add' && parentPage ? (
+                <nav className="flex items-center gap-1 text-[11px] font-bold text-muted-foreground" aria-label={isRtl ? 'مسار الصفحة' : 'Breadcrumb'}>
+                  <button type="button" onClick={() => selectTab(parentPage.id)} className="cursor-pointer hover:text-primary hover:underline">
+                    {isRtl ? parentPage.labelAr : parentPage.labelEn}
+                  </button>
+                  <ChevronLeft className="size-3.5 ltr:rotate-180" />
+                  <span className="text-foreground/80">{title}</span>
+                </nav>
+              ) : null}
+              <h1 className="truncate text-base font-black text-[#061A38] dark:text-white sm:text-lg" key={activeTab}>
+                {title}
+              </h1>
+              <p className="hidden truncate text-[11px] text-muted-foreground sm:block">{hint}</p>
             </div>
-            <div className="flex items-center gap-2">
-              <ThemeToggle />
-              <LanguageToggle />
-              <button
-                onClick={() => setMobileDrawerOpen(!mobileDrawerOpen)}
-                className="p-2 rounded-lg bg-muted/60 text-foreground cursor-pointer"
-                aria-label={isRtl ? 'فتح القائمة' : 'Open menu'}
-              >
-                {mobileDrawerOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
-              </button>
+
+            <div className="flex shrink-0 items-center gap-2">
+              <div className="flex items-center gap-1 lg:hidden">
+                <LanguageToggle variant="icon" />
+              </div>
+              <OwnerNotificationsDropdown onSelectRequest={() => selectTab('clinic-requests')} />
             </div>
           </header>
 
-          {/* Mobile Nav Drawer */}
+          {/* Mobile / tablet navigation drawer */}
           <DialogPrimitive.Root open={mobileDrawerOpen} onOpenChange={setMobileDrawerOpen}>
             <DialogPrimitive.Portal>
-              <DialogPrimitive.Backdrop className="yc-navdrawer-backdrop md:hidden" />
+              <DialogPrimitive.Backdrop className="yc-navdrawer-backdrop lg:hidden" />
               <DialogPrimitive.Popup
-                className="yc-navdrawer dark border-e border-white/5 bg-gradient-to-b from-[#0B1E45] to-[#06132E] p-4 text-white md:hidden"
+                className="yc-navdrawer dark border-e border-white/5 bg-gradient-to-b from-[#0B1E45] to-[#06132E] p-4 text-white lg:hidden"
                 aria-label={isRtl ? 'قائمة لوحة المالك' : 'Owner navigation'}
               >
-              <div className="mb-4 flex shrink-0 items-center justify-between border-b border-white/10 pb-3">
-                <ClinicLogo size="sm" variant="dark" className="max-w-[140px]" />
-                <button
-                  type="button"
-                  onClick={() => setMobileDrawerOpen(false)}
-                  aria-label={isRtl ? 'إغلاق القائمة' : 'Close navigation'}
-                  className="rounded-xl border border-white/15 p-2 text-white/70 transition-colors hover:bg-white/10 hover:text-white cursor-pointer"
-                >
-                  <X className="size-5" />
-                </button>
-              </div>
-
-              <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-1 py-2 no-scrollbar">
-                {OWNER_NAVIGATION_SECTIONS.map((section) => (
-                  <div key={section.id} className="space-y-1">
-                    <div className="px-3 py-1 text-[11px] font-black uppercase tracking-wider text-white/40">
-                      {isRtl ? section.titleAr : section.titleEn}
-                    </div>
-
-                    <div className="space-y-1">
-                      {section.items.map((item) => {
-                        const Icon = item.icon
-
-                        // Action: JSON Backup
-                        if (item.isAction) {
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => {
-                                setMobileDrawerOpen(false)
-                                triggerExportBackup()
-                              }}
-                              className="yc-sb-item motion-press w-full cursor-pointer"
-                            >
-                              <Icon />
-                              <span className="flex-1 text-start">{isRtl ? item.labelAr : item.labelEn}</span>
-                              <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-white/10 text-white/70">
-                                JSON
-                              </span>
-                            </button>
-                          )
-                        }
-
-                        // Action: Edit Clinic Details
-                        if (item.id === 'add') {
-                          const isActive = activeOwnerTab === 'add'
-                          return (
-                            <button
-                              key={item.id}
-                              type="button"
-                              onClick={() => {
-                                setMobileDrawerOpen(false)
-                                triggerEditClinic()
-                              }}
-                              data-active={isActive ? '' : undefined}
-                              className="yc-sb-item motion-press w-full cursor-pointer"
-                            >
-                              <Icon />
-                              <span className="flex-1 text-start">{isRtl ? item.labelAr : item.labelEn}</span>
-                            </button>
-                          )
-                        }
-
-                        // Standard Tab
-                        const isActive = activeOwnerTab === item.id
-
-                        return (
-                          <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => handleSelectTab(item.id as OwnerTab)}
-                            data-active={isActive ? '' : undefined}
-                            aria-current={isActive ? 'page' : undefined}
-                            className="yc-sb-item motion-press w-full cursor-pointer"
-                          >
-                            <Icon />
-                            <span className="flex-1 text-start">{isRtl ? item.labelAr : item.labelEn}</span>
-                            {item.showBadge && newRequestsCount > 0 && (
-                              <span className="inline-flex items-center justify-center min-w-5 h-5 px-1.5 text-[10px] font-black rounded-full bg-rose-500 text-white">
-                                {newRequestsCount}
-                              </span>
-                            )}
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="shrink-0 space-y-2.5 border-t border-white/10 pt-4">
-                <TechnicalSupportButton variant="block" className="h-10 rounded-xl border-white/10 bg-white/[0.05] text-white/85 hover:bg-white/10 hover:text-white" />
-                {session && (
+                <div className="mb-3 flex shrink-0 items-center justify-between border-b border-white/10 pb-3">
+                  <ClinicLogo size="sm" variant="dark" className="max-w-[140px]" />
                   <button
                     type="button"
-                    onClick={() => void session.logout()}
-                    disabled={session.busy}
-                    className="yc-sb-item motion-press w-full justify-center text-rose-300 hover:text-rose-200 cursor-pointer"
+                    onClick={() => setMobileDrawerOpen(false)}
+                    aria-label={isRtl ? 'إغلاق القائمة' : 'Close navigation'}
+                    className="cursor-pointer rounded-xl border border-white/15 p-2 text-white/70 transition-colors hover:bg-white/10 hover:text-white"
                   >
-                    <LogOut />
-                    <span>{isRtl ? 'تسجيل الخروج' : 'Sign out'}</span>
+                    <X className="size-5" />
                   </button>
-                )}
-              </div>
-            </DialogPrimitive.Popup>
+                </div>
+                <div className="yc-nd-cascade min-h-0 flex-1 space-y-3 overflow-y-auto px-1 no-scrollbar">
+                  {navSections(true)}
+                </div>
+                <div className="shrink-0 space-y-2 border-t border-white/10 pt-3">
+                  <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.05] px-2 py-1.5">
+                    <span className="text-[10px] font-bold text-white/55">{isRtl ? 'المظهر واللغة' : 'Theme & language'}</span>
+                    <div className="flex items-center gap-1">
+                      <LanguageToggle variant="icon" />
+                      <ThemeToggle />
+                    </div>
+                  </div>
+                  {profile}
+                  {session && (
+                    <button
+                      type="button"
+                      onClick={() => void session.logout()}
+                      disabled={session.busy}
+                      className="yc-sb-item motion-press w-full cursor-pointer justify-center !text-[#ff8a8e]"
+                    >
+                      <LogOut className="!text-[#ff8a8e]" />
+                      <span>{logoutLabel}</span>
+                    </button>
+                  )}
+                </div>
+              </DialogPrimitive.Popup>
             </DialogPrimitive.Portal>
           </DialogPrimitive.Root>
 
-          {/* Dynamic Page Content */}
-          <main className="min-h-0 min-w-0 flex-1 overflow-y-auto bg-gradient-to-b from-background via-background/95 to-muted/20 p-3 sm:p-4 md:p-6 xl:p-8">
-            <div className="mx-auto w-full max-w-[1440px] space-y-6">
-              {children}
-            </div>
+          <main
+            ref={mainRef}
+            className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3 sm:p-4 lg:p-6 xl:p-8"
+          >
+            <div className="mx-auto w-full max-w-[1440px]">{children}</div>
           </main>
         </div>
-
       </div>
     </OwnerNavigationContext.Provider>
   )
