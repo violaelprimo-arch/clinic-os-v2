@@ -1,13 +1,9 @@
 'use client'
 
-import {
-  createContext,
-  useContext,
-  type Dispatch,
-  type SetStateAction,
-} from 'react'
+import { createContext, useContext, type Dispatch, type SetStateAction } from 'react'
 
 export type OwnerTab =
+  | 'home'
   | 'clinics'
   | 'doctors'
   | 'packages'
@@ -20,13 +16,10 @@ export type OwnerTab =
 
 export interface OwnerNavigationContextType {
   activeTab: OwnerTab
-  setActiveTab: Dispatch<SetStateAction<OwnerTab>>
+  /** Changes the page and records it in the address bar (?tab=), so Back works. */
+  setActiveTab: (tab: OwnerTab) => void
   newRequestsCount: number
   setNewRequestsCount: Dispatch<SetStateAction<number>>
-  triggerExportBackup: () => void
-  registerExportBackup: (fn: (() => void | Promise<void>) | null) => void
-  triggerEditClinic: () => void
-  registerEditClinic: (fn: (() => void) | null) => void
 }
 
 export const OwnerNavigationContext = createContext<OwnerNavigationContextType | null>(null)

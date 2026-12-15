@@ -613,25 +613,17 @@ export function OwnerCampaignsManager() {
   return (
     <div className="motion-enter space-y-5" dir={dir}>
       {/* Header */}
-      <div className="ios-glass-card flex flex-col gap-4 rounded-2xl border border-border/80 p-5 shadow-sm md:flex-row md:items-center md:justify-between">
-        <div className="flex items-start gap-3">
-          <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/25">
-            <Megaphone className="h-6 w-6" />
-          </div>
-          <div>
-            <h2 className="text-lg font-black text-foreground">{isRtl ? 'حملات واتساب للأطباء' : 'Doctor WhatsApp campaigns'}</h2>
-            <p className="mt-0.5 max-w-xl text-xs leading-relaxed text-muted-foreground">
-              {isRtl
-                ? 'ابعت عروض وتحديثات وتذكيرات تجديد للدكاترة المسجلين أو اللي طلبوا تجربة، من رقم واتساب مربوط بـ WP Sender، وتابع كل رسالة اتبعتت ولا لأ.'
-                : 'Send offers, product news and renewal reminders to registered doctors or trial leads from a WhatsApp number linked to WP Sender, and track every message.'}
-            </p>
-          </div>
-        </div>
+      <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-card md:flex-row md:items-center md:justify-between">
+        <p className="max-w-2xl px-1 text-xs leading-relaxed text-muted-foreground">
+          {isRtl
+            ? 'ابعت عروض وتحديثات وتذكيرات تجديد للدكاترة المسجلين أو اللي طلبوا تجربة، وتابع كل رسالة اتبعتت ولا لأ.'
+            : 'Send offers, product news and renewal reminders to registered doctors or trial leads, and track every message.'}
+        </p>
         <div className="flex shrink-0 gap-2">
           <Button variant="outline" onClick={() => loadCampaigns()} className="h-10 rounded-xl text-xs font-bold" aria-label={isRtl ? 'تحديث' : 'Refresh'}>
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
           </Button>
-          <Button onClick={openComposer} className="motion-press h-10 rounded-xl bg-emerald-600 px-4 text-xs font-black text-white hover:bg-emerald-700">
+          <Button onClick={openComposer} data-primary="" className="motion-press h-10 rounded-xl bg-[#087CF4] px-4 text-sm font-black text-white hover:bg-[#0769D1]">
             <Plus className="me-1.5 h-4 w-4" /> {isRtl ? 'حملة جديدة' : 'New campaign'}
           </Button>
         </div>

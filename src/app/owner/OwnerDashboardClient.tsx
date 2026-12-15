@@ -25,7 +25,7 @@ import { ClinicRequestsManager, type ClinicRegistrationRequest } from '@/compone
 import { OwnerWhatsAppManager } from '@/components/owner/OwnerWhatsAppManager'
 import { OwnerCampaignsManager } from '@/components/owner/OwnerCampaignsManager'
 import { MedicineSyncMonitorWidget } from '@/components/owner/MedicineSyncMonitorWidget'
-import { OwnerNotificationsDropdown } from '@/components/owner/OwnerNotificationsDropdown'
+import { OwnerHome } from '@/components/owner/OwnerHome'
 import { db } from '@/lib/firebase'
 import { collection, addDoc, getDocs, deleteDoc, updateDoc, doc, setDoc, onSnapshot, query, where } from 'firebase/firestore'
 import { Switch } from '@/components/ui/switch'
@@ -58,7 +58,8 @@ import { serverMessage, doctorDisplayName } from '@/lib/utils'
 import { optimizeImageForUpload } from '@/lib/imageCompression'
 import { findAreaById } from '@/data/egyptGeographicData'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
-import { LatchedModal, ModalHeader } from '@/components/ui/modal'
+import { LatchedModal, Modal, ModalHeader } from '@/components/ui/modal'
+import { ActionMenu } from '@/components/common/ActionMenu'
 
 function formatTime12(timeStr?: string, isRtl: boolean = true): string {
   if (!timeStr) return ''
@@ -189,8 +190,6 @@ function OwnerDashboard() {
     activeTab,
     setActiveTab,
     setNewRequestsCount,
-    registerExportBackup,
-    registerEditClinic,
   } = useOwnerNavigation()
   const [searchQuery, setSearchQuery] = useState('')
   const [selectedRequestIdForCreation, setSelectedRequestIdForCreation] = useState<string | null>(null)
@@ -255,6 +254,7 @@ function OwnerDashboard() {
     }
 
     setEditingId(null)
+    populateClinicForm({})
     setSelectedRequestIdForCreation(req.id)
     setClinicName(req.clinicName || '')
     setDoctorName(req.doctorName || '')
@@ -285,7 +285,6 @@ function OwnerDashboard() {
     setDoctorPassword(autoPwd)
 
     setActiveTab('add')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
     toast.success(isRtl ? `تم استيراد بيانات طلب ${req.doctorName} بنجاح!` : `Request data for ${req.doctorName} imported!`)
   }
 
@@ -749,7 +748,7 @@ function OwnerDashboard() {
       await exportDoctorsExcel(clinics, packages)
       toast.success((isRtl ? 'تم تصدير كشف الحسابات والتحصيل بنجاح!' : 'Accounts and collections statement exported!'))
     } catch (err: any) {
-      toast.error(isRtl ? 'حدث خطأ أثناء تصدير الإكسيل: ' : 'Excel export failed: ' + err.message)
+      toast.error((isRtl ? 'حدث خطأ أثناء تصدير الإكسيل: ' : 'Excel export failed: ') + (err?.message || ''))
     }
   }
 
@@ -759,7 +758,7 @@ function OwnerDashboard() {
       await exportExpiringSubscriptionsExcel(clinics, packages)
       toast.success((isRtl ? 'تم تصدير شيت الاشتراكات التي قربت تخلص بنجاح!' : 'Expiring subscriptions sheet exported!'))
     } catch (err: any) {
-      toast.error(isRtl ? 'حدث خطأ أثناء تصدير الإكسيل: ' : 'Excel export failed: ' + err.message)
+      toast.error((isRtl ? 'حدث خطأ أثناء تصدير الإكسيل: ' : 'Excel export failed: ') + (err?.message || ''))
     }
   }
 
@@ -821,7 +820,7 @@ function OwnerDashboard() {
       toast.success(isRtl ? `تم تسديد وتحديث حساب عيادة (${paymentModalClinic.clinicName || 'العيادة'}) بنجاح! ✅` : `Payment recorded for (${paymentModalClinic.clinicName || 'clinic'})! ✅`)
       setPaymentModalClinic(null)
     } catch (err: any) {
-      toast.error(isRtl ? 'حدث خطأ أثناء حفظ السداد: ' : 'Error saving the payment: ' + err.message)
+      toast.error((isRtl ? 'حدث خطأ أثناء حفظ السداد: ' : 'Error saving the payment: ') + (err?.message || ''))
     } finally {
       setIsSubmittingPayment(false)
     }
@@ -845,7 +844,7 @@ function OwnerDashboard() {
       toast.info(isRtl ? `تم إلغاء السداد وتعيين عيادة ${paymentModalClinic.clinicName} كغير مسددة ⚠️` : `Payment cancelled; ${paymentModalClinic.clinicName} marked as unpaid ⚠️`)
       setPaymentModalClinic(null)
     } catch (err: any) {
-      toast.error(isRtl ? 'حدث خطأ أثناء إلغاء السداد: ' : 'Error cancelling the payment: ' + err.message)
+      toast.error((isRtl ? 'حدث خطأ أثناء إلغاء السداد: ' : 'Error cancelling the payment: ') + (err?.message || ''))
     } finally {
       setIsSubmittingPayment(false)
     }
@@ -862,7 +861,7 @@ function OwnerDashboard() {
       })
       toast.success(newPaid ? (isRtl ? 'تم تسجيل الاشتراك كمسدد بالكامل ✅' : 'Subscription marked as fully paid ✅') : (isRtl ? 'تم تغيير حالة الاشتراك إلى غير مسدد ⚠️' : 'Subscription status changed to unpaid ⚠️'))
     } catch (err: any) {
-      toast.error(isRtl ? 'حدث خطأ أثناء تحديث حالة السداد: ' : 'Error updating the payment status: ' + err.message)
+      toast.error((isRtl ? 'حدث خطأ أثناء تحديث حالة السداد: ' : 'Error updating the payment status: ') + (err?.message || ''))
     }
   }
 
@@ -873,7 +872,7 @@ function OwnerDashboard() {
       setAiResponsesCount(0)
       toast.success((isRtl ? 'تم تصفير عداد ردود الذكاء الاصطناعي بنجاح!' : 'AI reply counter reset!'))
     } catch (err: any) {
-      toast.error(isRtl ? 'حدث خطأ أثناء تصفير العداد: ' : 'Error resetting the counter: ' + err.message)
+      toast.error((isRtl ? 'حدث خطأ أثناء تصفير العداد: ' : 'Error resetting the counter: ') + (err?.message || ''))
     }
   }
 
@@ -996,7 +995,7 @@ function OwnerDashboard() {
         toast.warning((isRtl ? 'تم إخفاء الباقات والترقيات من جميع العيادات بنجاح! لن تظهر للأطباء.' : 'Packages and upgrades hidden from all clinics. Doctors will not see them.'))
       }
     } catch (err: any) {
-      toast.error(isRtl ? 'حدث خطأ أثناء حفظ حالة عرض الباقات: ' : 'Error saving the package display setting: ' + err.message)
+      toast.error((isRtl ? 'حدث خطأ أثناء حفظ حالة عرض الباقات: ' : 'Error saving the package display setting: ') + (err?.message || ''))
     } finally {
       setIsTogglingPackagesVisibility(false)
     }
@@ -1235,7 +1234,7 @@ function OwnerDashboard() {
       setIsPackageModalOpen(false)
       setEditingPackageId(null)
     } catch (err: any) {
-      toast.error(isRtl ? 'حدث خطأ أثناء حفظ الباقة: ' : 'Error saving the package: ' + err.message)
+      toast.error((isRtl ? 'حدث خطأ أثناء حفظ الباقة: ' : 'Error saving the package: ') + (err?.message || ''))
     }
   }
 
@@ -1245,7 +1244,7 @@ function OwnerDashboard() {
       await deleteDoc(doc(db, 'packages', pkgId))
       toast.success((isRtl ? 'تم حذف الباقة بنجاح' : 'Package deleted'))
     } catch (err: any) {
-      toast.error(isRtl ? 'فشل حذف الباقة: ' : 'Failed to delete the package: ' + err.message)
+      toast.error((isRtl ? 'فشل حذف الباقة: ' : 'Failed to delete the package: ') + (err?.message || ''))
     }
   }
 
@@ -1322,7 +1321,7 @@ function OwnerDashboard() {
 
       toast.success((isRtl ? 'تم تصدير النسخة الاحتياطية وتأمينها بنجاح!' : 'Backup exported and secured!'))
     } catch (err: any) {
-      toast.error(isRtl ? 'فشل تصدير النسخة الاحتياطية: ' : 'Backup export failed: ' + err.message)
+      toast.error((isRtl ? 'فشل تصدير النسخة الاحتياطية: ' : 'Backup export failed: ') + (err?.message || ''))
     }
   }
 
@@ -1699,14 +1698,19 @@ function OwnerDashboard() {
       loadClinics()
       setActiveTab('clinics')
     } catch (err: any) {
-      toast.error(isRtl ? 'حدث خطأ أثناء حفظ البيانات: ' : 'Error saving the data: ' + err.message)
+      toast.error((isRtl ? 'حدث خطأ أثناء حفظ البيانات: ' : 'Error saving the data: ') + (err?.message || ''))
     } finally {
       setIsLoading(false)
     }
   }
 
-  const handleEdit = (c: any) => {
-    setEditingId(c.id)
+  /**
+   * Fills every clinic-editor field from a clinic document. Passing {} gives
+   * the defaults of a brand-new clinic, so "Add clinic" can never inherit the
+   * fields of the clinic that was edited before (that used to save a copy
+   * of it with the same slug).
+   */
+  const populateClinicForm = (c: any) => {
     setClinicName(c.clinicName || '')
     setDoctorName(c.doctorName || '')
     setDoctorPhone(c.doctorPhone || '')
@@ -1770,72 +1774,50 @@ function OwnerDashboard() {
     setIsActive(c.isActive !== false)
     setIsPaid(c.paidAmount !== undefined && c.paidAmount !== null ? Number(c.paidAmount) >= (Number(c.packagePrice) || 450) : c.isPaid !== false)
 
+    setClinicEditorStep('basic')
+  }
+
+  const handleEdit = (c: any) => {
+    setEditingId(c.id)
+    setSelectedRequestIdForCreation(null)
+    populateClinicForm(c)
     setActiveTab('add')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
-    toast.info(isRtl ? 'جاري تعديل بيانات عيادة: ' : 'Editing clinic: ' + (c.clinicName || ''))
+    toast.info((isRtl ? 'جاري تعديل بيانات عيادة: ' : 'Editing clinic: ') + (c.clinicName || ''))
   }
 
-  const cancelEdit = () => {
+  /** Opens an empty editor for a new clinic. */
+  const startNewClinic = () => {
     setEditingId(null)
-    setClinicName('')
-    setDoctorName('')
-    setDoctorEmail('')
-    setDoctorUsername('')
-    setDoctorPassword('')
-    setAssistantEmail('')
-    setAssistantUsername('')
-    setAssistantPassword('')
-    setSlug('')
-    setPrescriptionTemplateUrl('')
-    setAiEnabled(true)
-    setBranchesEnabled(true)
-    setMaxBranches(3)
-    setBranchCreationAllowed(true)
-    setAllowDoctorEditBranding(true)
-    setLogoUrl('')
-    setThermalMonoLogoUrl('')
-    setPrimaryColor('#087CF4')
-    setSecondaryColor('#02CFF3')
-    setSpecialty('')
-    setCertificationTitle('')
-    setClinicAddress('')
-    setBookingAvailability('all_days')
-    setPackageName('الباقة الأساسية')
-    setAiResponsesLimit(100)
-    setAiResponsesCount(0)
-    setIsPaid(true)
-    setClinicHiddenTabs([])
-    setClinicHiddenSections([])
-    setOwnerBookingPageConfig(DEFAULT_BOOKING_PAGE_CONFIG)
-    setActiveTab('clinics')
-    toast.info((isRtl ? 'تم إلغاء التعديل' : 'Editing cancelled'))
+    setSelectedRequestIdForCreation(null)
+    populateClinicForm({})
+    setActiveTab('add')
   }
 
-  // Register backup export and edit clinic actions for unified sidebar navigation
-  useEffect(() => {
-    registerExportBackup(handleExportBackup)
-    return () => registerExportBackup(null)
-  }, [handleExportBackup, registerExportBackup])
+  /** Leaves the editor without saving and clears the form. */
+  const cancelEdit = () => {
+    const wasEditing = Boolean(editingId)
+    setEditingId(null)
+    setSelectedRequestIdForCreation(null)
+    populateClinicForm({})
+    setActiveTab('clinics')
+    if (wasEditing) toast.info((isRtl ? 'تم إلغاء التعديل' : 'Editing cancelled'))
+  }
 
-  useEffect(() => {
-    const triggerEdit = () => {
-      if (editingId) {
-        setActiveTab('add')
-      } else if (clinics.length > 0) {
-        handleEdit(clinics[0])
-      } else {
-        setActiveTab('add')
-      }
+  const toggleStatus = async (id: string, currentStatus: boolean, clinicLabel = '') => {
+    if (currentStatus) {
+      const ok = await confirmDialog({
+        title: isRtl ? `إيقاف ${clinicLabel || 'العيادة'}؟` : `Pause ${clinicLabel || 'this clinic'}?`,
+        description: isRtl
+          ? 'سيتوقف الحجز ودخول فريق العيادة حتى تعيد تفعيلها. لا يتم حذف أي بيانات.'
+          : 'Booking and staff sign-in stop until you activate it again. No data is deleted.',
+        confirmLabel: isRtl ? 'إيقاف العيادة' : 'Pause clinic',
+        tone: 'warning',
+      })
+      if (!ok) return
     }
-    registerEditClinic(triggerEdit)
-    return () => registerEditClinic(null)
-  }, [editingId, clinics, handleEdit, setActiveTab, registerEditClinic])
-
-  const toggleStatus = async (id: string, currentStatus: boolean) => {
     try {
       await updateDoc(doc(db, 'clinics', id), { isActive: !currentStatus })
       toast.success(currentStatus ? (isRtl ? 'تم إيقاف العيادة مؤقتاً' : 'Clinic paused') : (isRtl ? 'تم تفعيل العيادة للعمل' : 'Clinic activated'))
-      loadClinics()
     } catch (err) {
       toast.error((isRtl ? 'حدث خطأ أثناء التحديث' : 'An error occurred while updating'))
     }
@@ -2036,251 +2018,46 @@ function OwnerDashboard() {
     return list
   }, [clinics, doctorsSearchQuery, paymentFilter, packages])
 
-  // KPI Metrics
-  const totalClinics = clinics.length
-  const activeClinicsCount = clinics.filter(c => c.isActive !== false).length
-  const aiEnabledCount = clinics.filter(c => c.aiEnabled !== false).length
-  const customTemplateCount = clinics.filter(c => !!c.prescriptionTemplateUrl).length
+  /** Opens the billing page with the payment form for one clinic (or the first unpaid one). */
+  const openPaymentFor = (c: any | null) => {
+    const target = c || clinics.find((x) => {
+      const price = resolveDoctorNumericPrice(x, packages)
+      return Number(x.paidAmount ?? (x.isPaid ? price : 0)) < price
+    }) || clinics[0] || null
+    if (!target) {
+      toast.error(isRtl ? 'لا توجد عيادات مسجلة بعد.' : 'No clinics registered yet.')
+      return
+    }
+    setActiveTab('doctors')
+    handleOpenPaymentModal(target)
+  }
 
   return (
-    <div className="space-y-7 pb-16 font-sans text-[#182230] transition-colors dark:text-slate-100 w-full min-w-0 max-w-full overflow-hidden" dir={dir}>
+    <div className="motion-page space-y-5 pb-16 font-sans text-[#182230] transition-colors dark:text-slate-100 w-full min-w-0 max-w-full overflow-x-clip" dir={dir} key={activeTab}>
       
-      {/* 1. Header Overview & Title */}
-      <motion.div
-        initial={reducedMotion ? false : { opacity: 0, y: 14 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: 'easeOut' }}
-        className="relative flex flex-col justify-between gap-5 overflow-hidden rounded-[2rem] border border-primary/15 bg-gradient-to-br from-card via-card to-primary/5 p-5 shadow-sm sm:p-7 md:flex-row md:items-center"
-      >
-        <div className="pointer-events-none absolute -end-16 -top-24 size-64 rounded-full bg-primary/10 blur-3xl" />
-        <div>
-          <p className="mb-2 text-xs font-black tracking-[0.16em] text-primary">
-            YALLA CLINIC · PLATFORM OWNER
-          </p>
-          <h1 className="flex items-center gap-2.5 text-2xl font-black text-[#092145] dark:text-[#F3FAFF] sm:text-3xl">
-            <ShieldCheck className="size-7 shrink-0 text-[#087CF4] sm:size-8" />
-            {t('owner_dashboard_title')}
-          </h1>
-          <p className="mt-2 max-w-2xl text-xs leading-6 text-slate-500 dark:text-slate-400 sm:text-sm">
-            {t('owner_dashboard_subtitle')}
-          </p>
-        </div>
-
-        <div className="relative z-10 flex shrink-0 items-center gap-2">
-          <OwnerNotificationsDropdown
-            onSelectRequest={() => {
-              setActiveTab('clinic-requests')
-            }}
-          />
-
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={loadClinics}
-            disabled={isRefreshing}
-            className="h-11 rounded-xl border-[#DCE9F5] text-xs font-bold text-slate-700 transition-all hover:-translate-y-0.5 hover:bg-[#F4FAFF] dark:border-[#254565] dark:text-slate-200 dark:hover:bg-[#0E2342]"
-          >
-            <RefreshCw className={`w-3.5 h-3.5 ml-1.5 ${isRefreshing ? 'animate-spin text-[#087CF4]' : ''}`} />
-            {isRtl ? 'تحديث البيانات' : 'Refresh data'}
-          </Button>
-
-          <Button
-            size="sm"
-            onClick={() => {
-              setEditingId(null)
-              setActiveTab('add')
-            }}
-            className="yalla-gradient-btn h-11 cursor-pointer rounded-xl px-4 text-xs font-black text-white shadow-md transition-all hover:-translate-y-0.5 hover:shadow-lg"
-          >
-            <Plus className="w-4 h-4 ml-1.5" />
-            {t('add_new_clinic')}
-          </Button>
-        </div>
-        </motion.div>
-
-      {/* 2. KPI Metrics Cards (Apple Vision / iOS Glassmorphism) */}
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        
-        {/* Card 1: Total Clinics */}
-        <motion.div initial={reducedMotion ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: reducedMotion ? 0 : 0.04 }} className="ios-glass-card group relative flex items-center gap-4 overflow-hidden rounded-3xl border border-border/80 p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-primary/50 hover:shadow-xl">
-          <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-primary/25 to-primary/10 text-primary border border-primary/30 flex items-center justify-center shrink-0 shadow-md shadow-primary/20 group-hover:scale-105 transition-transform">
-            <Building className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-xs font-bold text-muted-foreground block">{isRtl ? 'إجمالي العيادات' : 'Total Clinics'}</span>
-            <span className="text-2xl sm:text-3xl font-black text-foreground font-mono">{totalClinics}</span>
-          </div>
-        </motion.div>
-
-        {/* Card 2: Active Clinics */}
-        <motion.div initial={reducedMotion ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: reducedMotion ? 0 : 0.1 }} className="ios-glass-card group relative flex items-center gap-4 overflow-hidden rounded-3xl border border-border/80 p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-emerald-500/50 hover:shadow-xl">
-          <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-emerald-500/25 to-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center justify-center shrink-0 shadow-md shadow-emerald-500/20 group-hover:scale-105 transition-transform">
-            <CheckCircle2 className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-xs font-bold text-muted-foreground block">{isRtl ? 'العيادات النشطة' : 'Active Clinics'}</span>
-            <span className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 font-mono">{activeClinicsCount}</span>
-          </div>
-        </motion.div>
-
-        {/* Card 3: AI Chatbot Enabled */}
-        <motion.div initial={reducedMotion ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: reducedMotion ? 0 : 0.16 }} className="ios-glass-card group relative flex items-center gap-4 overflow-hidden rounded-3xl border border-border/80 p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-purple-500/50 hover:shadow-xl">
-          <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-purple-500/25 to-purple-500/10 text-purple-600 dark:text-purple-400 border border-purple-500/30 flex items-center justify-center shrink-0 shadow-md shadow-purple-500/20 group-hover:scale-105 transition-transform">
-            <Bot className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-xs font-bold text-muted-foreground block">{isRtl ? 'مفعل بها AI Chatbot' : 'AI Chatbot On'}</span>
-            <div className="flex items-baseline gap-1">
-              <span className="text-2xl sm:text-3xl font-black text-purple-600 dark:text-purple-400 font-mono">{aiEnabledCount}</span>
-              <span className="text-[11px] text-muted-foreground font-bold">{isRtl ? `من ${totalClinics}` : `of ${totalClinics}`}</span>
-            </div>
-          </div>
-        </motion.div>
-
-        {/* Card 4: Custom Prescription Template */}
-        <motion.div initial={reducedMotion ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: reducedMotion ? 0 : 0.22 }} className="ios-glass-card group relative flex items-center gap-4 overflow-hidden rounded-3xl border border-border/80 p-5 shadow-sm transition-all duration-300 hover:-translate-y-1 hover:border-cyan-500/50 hover:shadow-xl">
-          <div className="w-13 h-13 rounded-2xl bg-gradient-to-br from-cyan-500/25 to-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/30 flex items-center justify-center shrink-0 shadow-md shadow-cyan-500/20 group-hover:scale-105 transition-transform">
-            <FileSignature className="w-6 h-6" />
-          </div>
-          <div>
-            <span className="text-xs font-bold text-muted-foreground block">{isRtl ? 'روشتات مخصصة' : 'Custom Templates'}</span>
-            <span className="text-2xl sm:text-3xl font-black text-cyan-600 dark:text-cyan-400 font-mono">{customTemplateCount}</span>
-          </div>
-        </motion.div>
-
-      </div>
-
-      {/* 3. Navigation Tabs (iOS Segmented Pill Bar) */}
-      <div className="ios-glass-card flex items-center gap-1.5 overflow-x-auto rounded-2xl border border-border/80 p-2 shadow-sm no-scrollbar">
-        <button
-          type="button"
-          onClick={() => setActiveTab('clinic-requests')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'clinic-requests'
-              ? 'bg-[#0066FF] text-white shadow-md shadow-blue-500/30'
-              : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
-          }`}
-        >
-          <Inbox className="w-4 h-4" />
-          <span>{isRtl ? 'طلبات العيادات' : 'Clinic Requests'}</span>
-          {newRequestsCount > 0 && (
-            <span className="inline-flex items-center justify-center px-2 py-0.5 text-[10px] font-black rounded-full bg-rose-500 text-white shadow-xs">
-              {newRequestsCount}
-            </span>
-          )}
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab('landing')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'landing'
-              ? 'bg-[#0066FF] text-white shadow-md shadow-blue-500/30'
-              : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
-          }`}
-        >
-          <Sparkles className="w-4 h-4" />
-          <span>{isRtl ? 'الواجهة الرئيسية واستطلاع الرأي' : 'Landing & Reviews'}</span>
-        </button>
-        <button
-          onClick={() => setActiveTab('clinics')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'clinics'
-              ? 'bg-[#0066FF] text-white shadow-md shadow-blue-500/30'
-              : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
-          }`}
-        >
-          <Building className="w-4 h-4" />
-          <span>{isRtl ? 'إدارة العيادات والنظام' : 'Clinics Management'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('whatsapp')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'whatsapp'
-              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/30'
-              : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
-          }`}
-        >
-          <MessageSquare className="w-4 h-4 text-emerald-400" />
-          <span>{isRtl ? 'إدارة واتساب العيادات' : 'Clinic WhatsApp'}</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => setActiveTab('campaigns')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'campaigns'
-              ? 'bg-emerald-600 text-white shadow-md shadow-emerald-500/30'
-              : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
-          }`}
-        >
-          <Megaphone className="w-4 h-4 text-emerald-400" />
-          <span>{isRtl ? 'حملات واتساب للأطباء' : 'Doctor Campaigns'}</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('doctors')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'doctors'
-              ? 'bg-[#0066FF] text-white shadow-md shadow-blue-500/30'
-              : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
-          }`}
-        >
-          <Users className="w-4 h-4" />
-          <span>{isRtl ? 'حسابات الأطباء والمواعيد' : 'Doctors & Bookings'}</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('packages')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'packages'
-              ? 'bg-[#0066FF] text-white shadow-md shadow-blue-500/30'
-              : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
-          }`}
-        >
-          <Package className="w-4 h-4" />
-          <span>{isRtl ? 'التحكم في الباقات والاشتراكات' : 'Packages & Plans'}</span>
-        </button>
-
-        <button
-          onClick={() => {
-            if (clinics.length > 0) {
-              handleEdit(clinics[0])
-            } else {
-              setActiveTab('add')
-            }
+      {activeTab === 'home' && (
+        <OwnerHome
+          clinics={clinics}
+          requests={allTrialRequests}
+          priceOf={(c) => resolveDoctorNumericPrice(c, packages)}
+          totalRemaining={financialSummary.totalRemaining}
+          onNavigate={setActiveTab}
+          onOpenBilling={(f) => {
+            setPaymentFilter(f)
+            setActiveTab('doctors')
           }}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'add'
-              ? 'bg-[#0066FF] text-white shadow-md shadow-blue-500/30'
-              : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
-          }`}
-        >
-          <Edit className="w-4 h-4" />
-          <span>{isRtl ? 'تعديل بيانات العيادة' : 'Edit Clinic Details'}</span>
-        </button>
-
-        <button
-          onClick={() => setActiveTab('settings')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer whitespace-nowrap ${
-            activeTab === 'settings'
-              ? 'bg-[#0066FF] text-white shadow-md shadow-blue-500/30'
-              : 'text-muted-foreground hover:text-foreground hover:bg-secondary/60'
-          }`}
-        >
-          <Bot className="w-4 h-4" />
-          <span>{isRtl ? 'مفتاح AI المركزي' : 'AI Global Key'}</span>
-        </button>
-
-        <button
-          onClick={handleExportBackup}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs transition-all cursor-pointer bg-secondary/80 hover:bg-secondary text-foreground border border-border shadow-2xs mr-auto whitespace-nowrap"
-        >
-          <Download className="w-4 h-4" />
-          <span>{isRtl ? 'نسخة احتياطية (JSON)' : 'Backup (JSON)'}</span>
-        </button>
-      </div>
+          onOpenClinics={(f) => {
+            setFilterMode(f)
+            setSearchQuery('')
+            setActiveTab('clinics')
+          }}
+          onAddClinic={startNewClinic}
+          onEditClinic={handleEdit}
+          onRecordPayment={openPaymentFor}
+          onCreateFromRequest={handleCreateClinicFromRequest}
+          onExportBackup={handleExportBackup}
+        />
+      )}
 
       {/* 4. TAB 1: Clinics List with Instant AI Toggle */}
       {activeTab === 'landing' && <LandingPageManager />}
@@ -2296,825 +2073,387 @@ function OwnerDashboard() {
       {activeTab === 'campaigns' && <OwnerCampaignsManager />}
 
       {activeTab === 'clinics' && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          className="space-y-5"
-        >
-          {/* Search and Filters Strip */}
-          <div className="ios-glass-card flex flex-col items-stretch justify-between gap-4 rounded-2xl border border-border/80 p-4 shadow-sm sm:p-5 md:flex-row md:items-center">
-            <div className="relative w-full md:w-96">
-              <Search className={`w-4 h-4 absolute ${isRtl ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-muted-foreground`} />
+        <div className="space-y-4" data-owner-page="clinics">
+          {/* Toolbar: search, status filter, add */}
+          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-card md:flex-row md:items-center">
+            <div className="relative min-w-0 flex-1 md:max-w-md">
+              <Search className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={searchQuery}
-                onChange={e => setSearchQuery(e.target.value)}
-                placeholder={isRtl ? "ابحث بالاسم، الطبيب، الهاتف، أو الرابط slug..." : "Search by name, doctor, phone, or slug..."}
-                className={`${isRtl ? 'pr-10' : 'pl-10'} h-10 text-xs bg-background/80 rounded-xl border-border/80 text-foreground`}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={isRtl ? 'ابحث باسم العيادة أو الطبيب أو الهاتف أو الرابط' : 'Search by clinic, doctor, phone or link'}
+                aria-label={isRtl ? 'بحث في العيادات' : 'Search clinics'}
+                className="h-10 rounded-xl border-slate-200 bg-slate-50/60 ps-10 text-sm dark:border-white/10 dark:bg-white/5"
               />
             </div>
-
-            <div className="flex w-full flex-wrap items-center gap-2 md:w-auto">
-              {[
-                { id: 'all', label: isRtl ? 'الكل' : 'All' },
-                { id: 'active', label: isRtl ? 'النشطة' : 'Active' },
-                { id: 'inactive', label: isRtl ? 'الموقوفة' : 'Inactive' },
-                { id: 'ai-on', label: isRtl ? 'AI يعمل' : 'AI On' },
-                { id: 'ai-off', label: isRtl ? 'AI مغلق' : 'AI Off' },
-              ].map(f => (
+            <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-white/5" role="tablist" aria-label={isRtl ? 'تصفية العيادات' : 'Filter clinics'}>
+              {([
+                { id: 'all', label: isRtl ? 'الكل' : 'All', count: clinics.length },
+                { id: 'active', label: isRtl ? 'نشطة' : 'Active', count: clinics.filter((c) => c.isActive !== false).length },
+                { id: 'inactive', label: isRtl ? 'موقوفة' : 'Paused', count: clinics.filter((c) => c.isActive === false).length },
+                { id: 'ai-off', label: isRtl ? 'AI مقفول' : 'AI off', count: clinics.filter((c) => c.aiEnabled === false).length },
+              ] as const).map((f) => (
                 <button
                   key={f.id}
-                  onClick={() => setFilterMode(f.id as any)}
-                  className={`cursor-pointer rounded-xl border px-3.5 py-2 text-xs font-bold transition-all duration-200 hover:-translate-y-0.5 ${
+                  type="button"
+                  role="tab"
+                  aria-selected={filterMode === f.id}
+                  onClick={() => setFilterMode(f.id)}
+                  className={`motion-press inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
                     filterMode === f.id
-                      ? 'bg-[#0066FF] text-white shadow-xs'
-                      : 'bg-secondary/70 text-foreground hover:bg-secondary'
+                      ? 'bg-white text-[#061A38] shadow-sm dark:bg-white/15 dark:text-white'
+                      : 'text-slate-500 hover:text-[#061A38] dark:text-slate-400 dark:hover:text-white'
                   }`}
                 >
                   {f.label}
+                  <span className="tabular-nums text-[10px] opacity-60">{f.count}</span>
                 </button>
               ))}
             </div>
+            <Button
+              type="button"
+              onClick={startNewClinic}
+              data-primary=""
+              className="h-10 shrink-0 cursor-pointer rounded-xl bg-[#087CF4] px-4 text-sm font-black text-white hover:bg-[#0769D1] md:ms-auto"
+            >
+              <Plus className="size-4" />
+              {isRtl ? 'إضافة عيادة' : 'Add clinic'}
+            </Button>
           </div>
 
-          {/* Clinics Data Table (Glassmorphism Translucent Container) */}
-          <div className="ios-glass-card overflow-hidden rounded-3xl border border-border/80 shadow-md shadow-slate-900/5">
-            <div className="overflow-x-auto">
-              <table className={`w-full min-w-[1050px] ${isRtl ? 'text-right' : 'text-left'} text-xs`}>
-                <thead className="bg-secondary/40 text-muted-foreground font-bold border-b border-border/80 select-none">
-                  <tr>
-                    <th className="py-4 px-4">{isRtl ? 'العيادة والطبيب' : 'Clinic & Doctor'}</th>
-                    <th className="py-4 px-4">{isRtl ? 'روابط المنصة' : 'Platform Links'}</th>
-                    <th className="py-4 px-4 text-center">
-                      <span className="flex items-center justify-center gap-1.5 text-purple-600 dark:text-purple-400">
-                        <Bot className="w-4 h-4" />
-                        <span>{isRtl ? 'تشغيل / قفل AI Chatbot' : 'Enable / Lock AI Chatbot'}</span>
-                      </span>
-                    </th>
-                    <th className="py-4 px-4 text-center">{isRtl ? 'تصميم الروشتة' : 'Prescription Design'}</th>
-                    <th className="py-4 px-4 text-center">
-                      <span className="flex items-center justify-center gap-1.5 text-blue-600 dark:text-blue-400">
-                        <Building2 className="w-4 h-4" />
-                        <span>{isRtl ? 'الفروع الحقيقية للعيادة' : 'Clinic Branches'}</span>
-                      </span>
-                    </th>
-                    <th className="py-4 px-4 text-center">{isRtl ? 'حالة الاشتراك' : 'Subscription Status'}</th>
-                    <th className="py-4 px-4 text-center">{isRtl ? 'الإجراءات' : 'Actions'}</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {filteredClinics.length === 0 ? (
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-card">
+            {filteredClinics.length === 0 ? (
+              <div className="flex flex-col items-center gap-3 px-6 py-14 text-center">
+                <span className="grid size-12 place-items-center rounded-2xl bg-[#087CF4]/10 text-[#087CF4]">
+                  <Building className="size-6" />
+                </span>
+                <p className="text-sm font-black text-[#061A38] dark:text-white">
+                  {clinics.length === 0 ? (isRtl ? 'لا توجد عيادات مسجلة بعد' : 'No clinics yet') : (isRtl ? 'لا توجد نتائج' : 'No results')}
+                </p>
+                <p className="max-w-sm text-xs text-slate-500">
+                  {clinics.length === 0
+                    ? (isRtl ? 'أضف أول عيادة أو حوّل طلب انضمام إلى عيادة.' : 'Add the first clinic or turn a join request into a clinic.')
+                    : (isRtl ? 'جرّب كلمة بحث أخرى أو اعرض كل العيادات.' : 'Try another search or show every clinic.')}
+                </p>
+                {clinics.length === 0 ? (
+                  <Button type="button" onClick={startNewClinic} className="cursor-pointer rounded-xl bg-[#087CF4] text-white hover:bg-[#0769D1]">
+                    <Plus className="size-4" /> {isRtl ? 'إضافة عيادة' : 'Add clinic'}
+                  </Button>
+                ) : (
+                  <Button type="button" variant="outline" onClick={() => { setSearchQuery(''); setFilterMode('all') }} className="cursor-pointer rounded-xl">
+                    {isRtl ? 'عرض كل العيادات' : 'Show all clinics'}
+                  </Button>
+                )}
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[820px] text-start text-xs">
+                  <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
                     <tr>
-                      <td colSpan={7} className="py-12 text-center text-muted-foreground">
-                        {clinics.length === 0 ? (isRtl ? 'لا توجد عيادات مسجلة حتى الآن.' : 'No clinics registered yet.') : (isRtl ? 'لا توجد نتائج تطابق بحثك.' : 'No results match your search.')}
-                      </td>
+                      <th className="px-4 py-3 text-start">{isRtl ? 'العيادة' : 'Clinic'}</th>
+                      <th className="px-4 py-3 text-start">{isRtl ? 'الحالة والاشتراك' : 'Status & subscription'}</th>
+                      <th className="px-4 py-3 text-start">{isRtl ? 'الفروع' : 'Branches'}</th>
+                      <th className="px-4 py-3 text-center">{isRtl ? 'المساعد الذكي' : 'AI assistant'}</th>
+                      <th className="px-4 py-3 text-end">{isRtl ? 'إجراءات' : 'Actions'}</th>
                     </tr>
-                  ) : (
-                    filteredClinics.map((c) => {
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-white/10">
+                    {filteredClinics.map((c) => {
                       const hasAi = c.aiEnabled !== false
-                      const hasCustomTemplate = !!c.prescriptionTemplateUrl
+                      const isOn = c.isActive !== false
+                      const exp = getDoctorExpirationInfo(c.expirationDate, isOn, isRtl)
+                      const realBranches = getClinicRealBranches(c)
+                      const site = `https://${c.slug}.yalla-clinic.com`
                       return (
-                        <tr key={c.id} className="hover:bg-muted/40 transition-colors">
-                          
-                          {/* Clinic Name & Doctor */}
-                          <td className="py-4 px-4">
-                            <div className="space-y-0.5">
-                              <h4 className="font-black text-sm text-foreground">{c.clinicName}</h4>
-                              <p className="text-muted-foreground font-semibold text-[11px]">
+                        <tr key={c.id} className="transition-colors hover:bg-slate-50/70 dark:hover:bg-white/[0.03]" data-clinic-row={c.slug}>
+                          <td className="px-4 py-3">
+                            <button type="button" onClick={() => handleEdit(c)} className="group block max-w-[22rem] cursor-pointer text-start">
+                              <span className="block truncate text-sm font-black text-[#061A38] group-hover:text-[#087CF4] dark:text-white">{c.clinicName || c.slug}</span>
+                              <span className="block truncate text-[11px] font-medium text-slate-500">
                                 {c.doctorName ? doctorDisplayName(c.doctorName, isRtl) : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')}
-                              </p>
-                              <div className="flex items-center gap-2 pt-1 font-mono text-[10px] text-muted-foreground/80">
-                                <span>{isRtl ? 'واتساب:' : 'WhatsApp:'} {c.clinicPhone || '—'}</span>
-                                {c.doctorPhone && <span>• {isRtl ? 'شخصي:' : 'Personal:'} {c.doctorPhone}</span>}
-                              </div>
-                            </div>
+                                {c.specialty ? ` · ${tDynamic(c.specialty)}` : ''}
+                              </span>
+                              <span className="mt-0.5 block truncate font-mono text-[10px] text-slate-400" dir="ltr">{c.slug}.yalla-clinic.com</span>
+                            </button>
                           </td>
-
-                          {/* Quick Platform Links */}
-                          <td className="py-4 px-4 space-y-2">
-                            {/* Official Subdomain Badge with Copy */}
-                            <div className="flex items-center justify-between gap-1 bg-teal-500/10 border border-teal-500/20 rounded-xl px-2.5 py-1 text-[11px] font-mono font-bold text-teal-700 dark:text-teal-300" dir="ltr">
-                              <span className="truncate max-w-[170px]">{c.slug}.yalla-clinic.com</span>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  navigator.clipboard.writeText(`https://${c.slug}.yalla-clinic.com`)
-                                  toast.success((isRtl ? 'تم نسخ رابط العيادة المباشر!' : 'Clinic direct link copied!'))
-                                }}
-                                className="p-0.5 hover:text-teal-900 dark:hover:text-teal-100 text-teal-600 dark:text-teal-400 rounded transition-colors cursor-pointer shrink-0"
-                                title={(isRtl ? 'نسخ الرابط المباشر' : 'Copy direct link')}
-                              >
-                                <Copy className="w-3 h-3" />
-                              </button>
-                            </div>
-
-                            <div className="flex items-center gap-2 flex-wrap text-[11px]">
-                              <a
-                                href={`https://${c.slug}.yalla-clinic.com`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 text-primary font-bold hover:underline"
-                                title={(isRtl ? 'فتح صفحة الحجز المباشرة' : 'Open the live booking page')}
-                              >
-                                <span>{isRtl ? 'الحجز' : 'Booking'}</span>
-                                <ExternalLink className="w-2.5 h-2.5" />
-                              </a>
-                              <span className="text-muted-foreground/30">•</span>
-                              <a
-                                href={`https://${c.slug}.yalla-clinic.com/patient`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 text-cyan-600 dark:text-cyan-400 font-bold hover:underline"
-                                title={(isRtl ? 'فتح بوابة المرضى' : 'Open the patient portal')}
-                              >
-                                <span>{isRtl ? 'المرضى' : 'Patients'}</span>
-                                <ExternalLink className="w-2.5 h-2.5" />
-                              </a>
-                              <span className="text-muted-foreground/30">•</span>
-                              <a
-                                href={`https://${c.slug}.yalla-clinic.com/admin`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="inline-flex items-center gap-1 text-foreground hover:text-primary font-bold hover:underline"
-                                title={(isRtl ? 'فتح لوحة تحكم الطبيب' : 'Open the doctor dashboard')}
-                              >
-                                <span>{isRtl ? 'اللوحة' : 'Dashboard'}</span>
-                                <ExternalLink className="w-2.5 h-2.5" />
-                              </a>
-                            </div>
-                          </td>
-
-                          {/* DEDICATED AI CHATBOT INSTANT TOGGLE (Apple iOS 18 Switch) */}
-                          <td className="py-4 px-4 text-center">
-                            <div className="flex flex-col items-center justify-center gap-1.5">
-                              <button
-                                type="button"
-                                onClick={() => toggleClinicAi(c.id, hasAi)}
-                                className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors duration-200 ease-in-out cursor-pointer ${
-                                  hasAi
-                                    ? 'bg-gradient-to-r from-blue-600 to-cyan-500 shadow-md shadow-blue-500/30'
-                                    : 'bg-slate-300 dark:bg-slate-700'
-                                }`}
-                                title={isRtl ? "اضغط لتبديل حالة الذكاء الاصطناعي لهذه العيادة فوراً" : "Toggle AI Chatbot"}
-                              >
-                                <span
-                                  className={`inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-200 ease-in-out ${
-                                    hasAi
-                                      ? (isRtl ? '-translate-x-5' : 'translate-x-5')
-                                      : (isRtl ? '-translate-x-0.5' : 'translate-x-0.5')
-                                  }`}
-                                />
-                              </button>
-                              
-                              <span className={`text-[10px] font-bold ${hasAi ? 'text-cyan-600 dark:text-cyan-400' : 'text-muted-foreground'}`}>
-                                {hasAi ? (isRtl ? 'مفعل بالعيادة ✓' : 'Active ✓') : (isRtl ? 'معطل ✗' : 'Disabled ✗')}
+                          <td className="px-4 py-3">
+                            <div className="flex flex-col items-start gap-1">
+                              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-black ${isOn ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>
+                                <span className={`size-1.5 rounded-full ${isOn ? 'bg-emerald-500' : 'bg-slate-400'}`} />
+                                {isOn ? (isRtl ? 'نشطة' : 'Active') : (isRtl ? 'موقوفة' : 'Paused')}
+                              </span>
+                              <span className={`text-[11px] font-semibold ${exp.isExpired ? 'text-rose-600' : exp.daysLeft !== null && exp.daysLeft <= 7 ? 'text-amber-600' : 'text-slate-500'}`}>
+                                {exp.text}
                               </span>
                             </div>
                           </td>
-
-                          {/* Prescription Template */}
-                          <td className="py-4 px-4 text-center">
-                            {hasCustomTemplate ? (
-                              <div className="flex flex-col items-center gap-1">
-                                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20 text-[10px] font-bold">
-                                  <FileSignature className="w-3 h-3" />
-                                  <span>{isRtl ? 'تصميم مخصص' : 'Custom'}</span>
-                                </span>
-                                <button
-                                  type="button"
-                                  onClick={() => setPreviewTemplateModal(c.prescriptionTemplateUrl)}
-                                  className="text-[10px] font-bold text-primary hover:underline flex items-center gap-0.5 cursor-pointer"
-                                >
-                                  <Eye className="w-3 h-3" />
-                                  <span>{isRtl ? 'معاينة القالب' : 'Preview'}</span>
-                                </button>
-                              </div>
-                            ) : (
-                              <span className="text-[11px] text-muted-foreground font-medium">{isRtl ? 'قالب قياسي A4' : 'Standard A4'}</span>
-                            )}
+                          <td className="px-4 py-3">
+                            <button
+                              type="button"
+                              onClick={() => setSelectedBranchesModal({ clinic: c, branches: realBranches })}
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-bold text-slate-600 hover:bg-slate-100 hover:text-[#087CF4] dark:text-slate-300 dark:hover:bg-white/10"
+                            >
+                              <Building2 className="size-3.5" />
+                              <span className="tabular-nums">{realBranches.length}</span>
+                              <span className="text-slate-400">/ {c.maxBranches || 1}</span>
+                            </button>
                           </td>
-
-                          {/* Real Clinic Branches */}
-                          <td className="py-4 px-4 text-center">
-                            {(() => {
-                              const realBranches = getClinicRealBranches(c)
-                              return (
-                                <div className="flex flex-col items-center gap-1.5 min-w-[170px] max-w-[240px] mx-auto">
-                                  {/* Count & Status Badges */}
-                                  <div className="flex items-center gap-1.5 flex-wrap justify-center">
-                                    <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-black border shadow-xs ${
-                                      realBranches.length > 1
-                                        ? 'bg-blue-500/10 text-blue-600 dark:text-blue-400 border-blue-500/30'
-                                        : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                                    }`}>
-                                      <Building2 className="w-3.5 h-3.5" />
-                                      <span>
-                                        {realBranches.length}{' '}
-                                        {realBranches.length === 1
-                                          ? (isRtl ? 'فرع مسجل' : 'Branch')
-                                          : (isRtl ? 'فروع مسجلة' : 'Branches')}
-                                      </span>
-                                    </span>
-
-                                    {c.branchesEnabled === false && (
-                                      <span className="text-[9px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground border font-bold">
-                                        {isRtl ? 'فرع فردي' : 'Single'}
-                                      </span>
-                                    )}
-                                  </div>
-
-                                  {/* Real Branch Names Pills */}
-                                  <div className="flex flex-wrap items-center justify-center gap-1 max-w-[220px]">
-                                    {realBranches.slice(0, 2).map((br: any) => (
-                                      <button
-                                        key={br.id}
-                                        type="button"
-                                        onClick={() => setSelectedBranchesModal({ clinic: c, branches: realBranches })}
-                                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-secondary/80 hover:bg-secondary text-[10px] font-medium text-foreground border border-border/70 max-w-[140px] truncate cursor-pointer transition-colors"
-                                        title={`${br.name} - ${br.city || br.governorate || br.address || ''}`}
-                                      >
-                                        <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${br.isOpen !== false ? 'bg-emerald-500' : 'bg-slate-400'}`} />
-                                        <span className="truncate">{br.name}</span>
-                                        {br.city && <span className="text-muted-foreground text-[9px] shrink-0">({br.city})</span>}
-                                      </button>
-                                    ))}
-                                    {realBranches.length > 2 && (
-                                      <button
-                                        type="button"
-                                        onClick={() => setSelectedBranchesModal({ clinic: c, branches: realBranches })}
-                                        className="text-[10px] text-primary font-bold px-1.5 py-0.5 rounded bg-primary/10 border border-primary/20 hover:bg-primary/20 cursor-pointer transition-colors"
-                                        title={isRtl ? 'عرض باقي الفروع' : 'View more'}
-                                      >
-                                        +{realBranches.length - 2}
-                                      </button>
-                                    )}
-                                  </div>
-
-                                  {/* Details Link & Package Limit Subtext */}
-                                  <div className="flex flex-col items-center gap-0.5 mt-0.5">
-                                    <button
-                                      type="button"
-                                      onClick={() => setSelectedBranchesModal({ clinic: c, branches: realBranches })}
-                                      className="inline-flex items-center gap-1 text-[10px] font-bold text-primary hover:underline cursor-pointer"
-                                    >
-                                      <Eye className="w-3 h-3" />
-                                      <span>{isRtl ? 'عرض تفاصيل الفروع' : 'View Details'}</span>
-                                    </button>
-                                    <span className="text-[9px] text-muted-foreground font-medium">
-                                      {isRtl
-                                        ? `${isRtl ? 'الحد المسموح بالباقة:' : 'Package limit:'} ${c.maxBranches || 1} ${c.maxBranches === 1 ? (isRtl ? 'فرع' : 'branch') : (isRtl ? 'فروع' : 'branches')}`
-                                        : `Package limit: ${c.maxBranches || 1}`}
-                                    </span>
-                                  </div>
-                                </div>
-                              )
-                            })()}
+                          <td className="px-4 py-3 text-center">
+                            <Switch
+                              checked={hasAi}
+                              onCheckedChange={() => toggleClinicAi(c.id, hasAi)}
+                              aria-label={(isRtl ? 'المساعد الذكي لعيادة ' : 'AI assistant for ') + (c.clinicName || c.slug)}
+                            />
                           </td>
-
-                          {/* Subscription & Active Status (Wireframe Glowing Status Pill) */}
-                          <td className="py-4 px-4 text-center">
-                            <div className="flex flex-col items-center gap-1">
-                              <button
-                                type="button"
-                                onClick={() => toggleStatus(c.id, c.isActive !== false)}
-                                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-black cursor-pointer transition-all ${
-                                  c.isActive !== false
-                                    ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 shadow-[0_0_12px_rgba(16,185,129,0.25)] hover:bg-emerald-500/25'
-                                    : 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30 shadow-[0_0_12px_rgba(244,63,94,0.25)] hover:bg-rose-500/25'
-                                }`}
-                                title={isRtl ? "اضغط لتبديل حالة العيادة" : "Click to toggle clinic status"}
-                              >
-                                <span className={`w-1.5 h-1.5 rounded-full ${c.isActive !== false ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`} />
-                                <span>{c.isActive !== false ? (isRtl ? 'نشط' : 'Active') : (isRtl ? 'منتهي' : 'Expired')}</span>
-                              </button>
-                              {c.expirationDate && (
-                                <span className="text-[10px] text-muted-foreground font-mono">
-                                  {isRtl ? 'ينتهي:' : 'Exp:'} {new Date(c.expirationDate).toLocaleDateString(isRtl ? 'ar-EG' : 'en-GB', { timeZone: 'Africa/Cairo' })}
-                                </span>
-                              )}
-                            </div>
-                          </td>
-
-                          {/* Action Buttons */}
-                          <td className="py-4 px-4 text-center">
-                            <div className="flex items-center justify-center gap-1.5">
+                          <td className="px-4 py-3">
+                            <div className="flex items-center justify-end gap-1.5">
                               <Button
+                                type="button"
                                 size="sm"
                                 variant="outline"
                                 onClick={() => handleEdit(c)}
-                                className="h-8 px-2.5 text-xs font-bold text-primary border-primary/25 hover:bg-primary/10 rounded-xl"
+                                className="h-8 cursor-pointer rounded-lg px-3 text-xs font-bold"
                               >
-                                <Edit className="w-3.5 h-3.5 ml-1" />
+                                <Edit className="size-3.5" />
                                 {isRtl ? 'تعديل' : 'Edit'}
                               </Button>
-                              <Button
-                                size="icon"
-                                variant="ghost"
-                                onClick={() => deleteClinic(c.id)}
-                                className="h-8 w-8 text-rose-500 hover:bg-rose-500/10 hover:text-rose-600 rounded-xl"
-                                title={(isRtl ? 'حذف العيادة' : 'Delete clinic')}
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </Button>
+                              <ActionMenu
+                                label={isRtl ? 'إجراءات أخرى' : 'More actions'}
+                                items={[
+                                  { key: 'booking', label: isRtl ? 'فتح صفحة الحجز' : 'Open booking page', icon: <ExternalLink className="size-4" />, href: site, target: '_blank' },
+                                  { key: 'patient', label: isRtl ? 'فتح بوابة المرضى' : 'Open patient portal', icon: <Users className="size-4" />, href: `${site}/patient`, target: '_blank' },
+                                  { key: 'admin', label: isRtl ? 'فتح لوحة الطبيب' : 'Open doctor dashboard', icon: <Stethoscope className="size-4" />, href: `${site}/admin`, target: '_blank' },
+                                  {
+                                    key: 'copy',
+                                    label: isRtl ? 'نسخ رابط العيادة' : 'Copy clinic link',
+                                    icon: <Copy className="size-4" />,
+                                    onSelect: () => {
+                                      navigator.clipboard.writeText(site).then(
+                                        () => toast.success(isRtl ? 'تم نسخ رابط العيادة' : 'Clinic link copied'),
+                                        () => toast.error(isRtl ? 'تعذر النسخ' : 'Could not copy'),
+                                      )
+                                    },
+                                  },
+                                  { key: 'pay', label: isRtl ? 'تسجيل سداد' : 'Record payment', icon: <CreditCard className="size-4" />, onSelect: () => openPaymentFor(c) },
+                                  { key: 'branches', label: isRtl ? 'الفروع' : 'Branches', icon: <Building2 className="size-4" />, onSelect: () => setSelectedBranchesModal({ clinic: c, branches: realBranches }) },
+                                  { key: 'rx', label: isRtl ? 'معاينة قالب الروشتة' : 'Preview prescription template', icon: <FileSignature className="size-4" />, onSelect: () => setPreviewTemplateModal(c.prescriptionTemplateUrl), hidden: !c.prescriptionTemplateUrl },
+                                  {
+                                    key: 'status',
+                                    label: isOn ? (isRtl ? 'إيقاف العيادة' : 'Pause clinic') : (isRtl ? 'تفعيل العيادة' : 'Activate clinic'),
+                                    icon: <Power className="size-4" />,
+                                    tone: isOn ? 'warning' : 'success',
+                                    onSelect: () => toggleStatus(c.id, isOn, c.clinicName || c.slug),
+                                  },
+                                  { key: 'delete', label: isRtl ? 'حذف العيادة' : 'Delete clinic', icon: <Trash2 className="size-4" />, tone: 'danger', onSelect: () => deleteClinic(c.id) },
+                                ]}
+                              />
                             </div>
                           </td>
-
                         </tr>
                       )
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
-        </motion.div>
+        </div>
       )}
 
       {/* TAB: Doctors Accounts & Schedules */}
       {activeTab === 'doctors' && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          className="space-y-5"
-        >
-          {/* 1. Grand Financial KPI Summary Cards */}
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-            {/* Total Due */}
-            <div className="yalla-card p-5 bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-3xl border border-slate-700 shadow-md">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-slate-300">{isRtl ? 'المبلغ المستحق إجمالي (المطلوب)' : 'Total Amount Due'}</span>
-                <div className="w-9 h-9 rounded-2xl bg-white/10 flex items-center justify-center text-amber-400">
-                  <Receipt className="w-5 h-5" />
-                </div>
-              </div>
-              <div className="mt-3 flex items-baseline gap-2">
-                <span className="text-2xl font-black font-mono tracking-tight text-amber-400">
-                  {financialSummary.totalDue.toLocaleString(numLocale)}
+        <div className="space-y-4" data-owner-page="billing">
+          {/* Money summary: each card filters the table */}
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+            {([
+              { key: 'all', label: isRtl ? 'إجمالي المستحق' : 'Total due', value: financialSummary.totalDue, sub: isRtl ? `اشتراكات ${clinics.length} عيادة` : `${clinics.length} clinic subscriptions`, tone: 'text-[#061A38] dark:text-white', ring: 'bg-[#087CF4]/10 text-[#087CF4]', icon: <DollarSign className="size-4" /> },
+              { key: 'all', label: isRtl ? 'تم تحصيله' : 'Collected', value: financialSummary.totalCollected, sub: isRtl ? 'مبالغ استلمتها بالفعل' : 'Already received', tone: 'text-emerald-600 dark:text-emerald-400', ring: 'bg-emerald-500/10 text-emerald-600', icon: <CheckCircle2 className="size-4" /> },
+              { key: 'unpaid', label: isRtl ? 'متبقي لم يُحصّل' : 'Outstanding', value: financialSummary.totalRemaining, sub: financialSummary.unpaidCount > 0 ? (isRtl ? `${financialSummary.unpaidCount} عيادة لم تسدد بالكامل` : `${financialSummary.unpaidCount} clinics not fully paid`) : (isRtl ? 'كل الاشتراكات مسددة' : 'Everything is paid'), tone: 'text-rose-600 dark:text-rose-400', ring: 'bg-rose-500/10 text-rose-600', icon: <AlertCircle className="size-4" /> },
+            ] as const).map((card, i) => (
+              <button
+                key={i}
+                type="button"
+                onClick={() => setPaymentFilter(card.key)}
+                aria-pressed={i === 2 ? paymentFilter === 'unpaid' : undefined}
+                className={`motion-lift flex cursor-pointer flex-col gap-2 rounded-2xl border bg-white p-4 text-start shadow-sm transition-colors dark:bg-card ${i === 2 && paymentFilter === 'unpaid' ? 'border-rose-300 ring-2 ring-rose-500/15' : 'border-slate-200 hover:border-[#087CF4]/40 dark:border-white/10'}`}
+              >
+                <span className="flex items-center justify-between text-xs font-bold text-slate-500 dark:text-slate-400">
+                  {card.label}
+                  <span className={`grid size-8 place-items-center rounded-lg ${card.ring}`}>{card.icon}</span>
                 </span>
-                <span className="text-xs text-slate-400 font-bold">{currency}</span>
-              </div>
-              <p className="text-[11px] text-slate-400 mt-1">
-                {isRtl ? `إجمالي رسوم اشتراكات كافة العيادات والأطباء المسجلين (${clinics.length} عيادة)` : `Total subscription fees for all registered clinics and doctors (${clinics.length} clinics)`}
-              </p>
-            </div>
-
-            {/* Total Collected */}
-            <div className="yalla-card p-5 bg-gradient-to-br from-emerald-900/90 to-teal-900 text-white rounded-3xl border border-emerald-700/50 shadow-md">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-bold text-emerald-200">{isRtl ? 'المبلغ المحصل (اللي استلمته)' : 'Amount Collected'}</span>
-                <div className="w-9 h-9 rounded-2xl bg-emerald-500/20 flex items-center justify-center text-emerald-300">
-                  <CheckCircle2 className="w-5 h-5" />
-                </div>
-              </div>
-              <div className="mt-3 flex items-baseline gap-2">
-                <span className="text-2xl font-black font-mono tracking-tight text-emerald-300">
-                  {financialSummary.totalCollected.toLocaleString(numLocale)}
+                <span className={`text-2xl font-black tabular-nums ${card.tone}`}>
+                  {card.value.toLocaleString(numLocale)} <span className="text-xs font-bold text-slate-500">{currency}</span>
                 </span>
-                <span className="text-xs text-emerald-200 font-bold">{currency}</span>
-              </div>
-              <p className="text-[11px] text-emerald-200/80 mt-1">
-                {isRtl ? 'المبالغ التي تم تحصيلها واستلامها بالفعل من الأطباء' : 'Amounts already collected from doctors'}
-              </p>
-            </div>
-
-            {/* Total Remaining - CLICKABLE to filter unpaid! */}
-            <div
-              onClick={() => {
-                setPaymentFilter(paymentFilter === 'unpaid' ? 'all' : 'unpaid')
-              }}
-              className={`yalla-card p-5 rounded-3xl border shadow-md cursor-pointer transition-all transform hover:-translate-y-0.5 select-none relative overflow-hidden ${
-                paymentFilter === 'unpaid'
-                  ? 'bg-rose-950 text-white border-rose-500 ring-2 ring-rose-500 shadow-rose-900/40'
-                  : 'bg-gradient-to-br from-rose-900/90 to-red-950 text-white border-rose-700/60 hover:border-rose-400'
-              }`}
-              title={(isRtl ? 'انقر لتصفية وعرض من لم يسدد الاشتراك' : 'Click to filter and show unpaid subscriptions')}
-            >
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-bold text-rose-200">{isRtl ? 'المبلغ المتبقي (غير المحصل)' : 'Outstanding Amount'}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
-                    paymentFilter === 'unpaid' ? 'bg-white text-rose-900' : 'bg-rose-500 text-white animate-pulse'
-                  }`}>
-                    {paymentFilter === 'unpaid' ? (isRtl ? 'نشط الآن ✓' : 'Active now ✓') : (isRtl ? 'اضغط للعرض 👆' : 'Click to view 👆')}
-                  </span>
-                </div>
-                <div className="w-9 h-9 rounded-2xl bg-rose-500/20 flex items-center justify-center text-rose-300">
-                  <AlertCircle className="w-5 h-5" />
-                </div>
-              </div>
-              <div className="mt-3 flex items-baseline gap-2">
-                <span className="text-2xl font-black font-mono tracking-tight text-rose-300">
-                  {financialSummary.totalRemaining.toLocaleString(numLocale)}
-                </span>
-                <span className="text-xs text-rose-200 font-bold">{currency}</span>
-              </div>
-              <div className="flex items-center justify-between mt-1 text-[11px] text-rose-200">
-                <span>
-                  {financialSummary.unpaidCount > 0
-                    ? (isRtl ? `${financialSummary.unpaidCount} عيادات لم تسدد بعد` : `${financialSummary.unpaidCount} clinics have not paid yet`)
-                    : (isRtl ? 'جميع الاشتراكات مسددة بالكامل' : 'All subscriptions are fully paid')}
-                </span>
-                <span className="text-[10px] underline font-bold">
-                  {paymentFilter === 'unpaid' ? (isRtl ? '✕ إلغاء التصفية' : '✕ Clear filter') : (isRtl ? 'اضغط لمعرفة مين مدفعش ←' : 'Click to see who hasn\'t paid →')}
-                </span>
-              </div>
-            </div>
+                <span className="text-[11px] text-slate-500">{card.sub}</span>
+              </button>
+            ))}
           </div>
 
-          {/* 2. Filter Pills Switcher */}
-          <div className="flex flex-wrap items-center justify-between gap-3 p-2 bg-slate-100/80 rounded-2xl border border-slate-200">
-            <div className="flex items-center gap-1.5 flex-wrap">
-              <button
-                type="button"
-                onClick={() => setPaymentFilter('all')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                  paymentFilter === 'all'
-                    ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
-                    : 'text-slate-600 hover:text-slate-900 hover:bg-white/50'
-                }`}
-              >
-                {isRtl ? 'جميع الأطباء' : 'All doctors'} ({clinics.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setPaymentFilter('unpaid')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
-                  paymentFilter === 'unpaid'
-                    ? 'bg-rose-600 text-white shadow-xs'
-                    : 'text-rose-700 hover:bg-rose-50'
-                }`}
-              >
-                <span>{isRtl ? 'غير المسددين (مين مدفعش)' : 'Unpaid'}</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
-                  paymentFilter === 'unpaid' ? 'bg-rose-800 text-white' : 'bg-rose-100 text-rose-700'
-                }`}>
-                  {financialSummary.unpaidCount}
-                </span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setPaymentFilter('expiring_soon')}
-                className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1.5 ${
-                  paymentFilter === 'expiring_soon'
-                    ? 'bg-amber-600 text-white shadow-xs'
-                    : 'text-amber-800 hover:bg-amber-50'
-                }`}
-              >
-                <span>{isRtl ? 'اشتراكات قربت تخلص ⚠️' : 'Expiring soon ⚠️'}</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-mono font-bold ${
-                  paymentFilter === 'expiring_soon' ? 'bg-amber-800 text-white' : 'bg-amber-100 text-amber-800'
-                }`}>
-                  {financialSummary.expiringSoonCount}
-                </span>
-              </button>
-            </div>
-
-            {paymentFilter !== 'all' && (
-              <button
-                type="button"
-                onClick={() => setPaymentFilter('all')}
-                className="text-xs font-bold text-slate-500 hover:text-slate-800 underline cursor-pointer px-2"
-              >
-                {isRtl ? 'إلغاء التصفية وعرض الكل' : 'Clear filter and show all'}
-              </button>
-            )}
-          </div>
-
-          {/* 3. Search and Dual Excel Export Bar */}
-          <div className="yalla-card p-4 border border-border rounded-2xl flex flex-col lg:flex-row items-center justify-between gap-3 shadow-2xs">
-            <div className="relative w-full lg:w-96">
-              <Search className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          {/* One toolbar: search, filter, payment and exports */}
+          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-3 shadow-sm dark:border-white/10 dark:bg-card lg:flex-row lg:items-center">
+            <div className="relative min-w-0 flex-1 lg:max-w-sm">
+              <Search className="pointer-events-none absolute start-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={doctorsSearchQuery}
-                onChange={e => setDoctorsSearchQuery(e.target.value)}
-                placeholder={(isRtl ? 'ابحث باسم الطبيب، العيادة، التخصص، أو الهاتف...' : 'Search by doctor, clinic, specialty or phone...')}
-                className="pr-10 h-10 text-xs bg-background rounded-xl border-border text-foreground"
+                onChange={(e) => setDoctorsSearchQuery(e.target.value)}
+                placeholder={isRtl ? 'ابحث باسم الطبيب أو العيادة أو الهاتف' : 'Search by doctor, clinic or phone'}
+                aria-label={isRtl ? 'بحث في الاشتراكات' : 'Search subscriptions'}
+                className="h-10 rounded-xl border-slate-200 bg-slate-50/60 ps-10 text-sm dark:border-white/10 dark:bg-white/5"
               />
             </div>
-
-            <div className="flex flex-wrap items-center gap-2.5 w-full lg:w-auto justify-between lg:justify-end">
+            <div className="flex flex-wrap items-center gap-1 rounded-xl bg-slate-100 p-1 dark:bg-white/5" role="tablist" aria-label={isRtl ? 'تصفية الاشتراكات' : 'Filter subscriptions'}>
+              {([
+                { id: 'all', label: isRtl ? 'الكل' : 'All', count: clinics.length },
+                { id: 'unpaid', label: isRtl ? 'لم يسدد' : 'Unpaid', count: financialSummary.unpaidCount },
+                { id: 'expiring_soon', label: isRtl ? 'قربت تخلص' : 'Expiring soon', count: financialSummary.expiringSoonCount },
+              ] as const).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={paymentFilter === f.id}
+                  onClick={() => setPaymentFilter(f.id)}
+                  className={`motion-press inline-flex cursor-pointer items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-colors ${
+                    paymentFilter === f.id
+                      ? 'bg-white text-[#061A38] shadow-sm dark:bg-white/15 dark:text-white'
+                      : 'text-slate-500 hover:text-[#061A38] dark:text-slate-400 dark:hover:text-white'
+                  }`}
+                >
+                  {f.label}
+                  <span className="tabular-nums text-[10px] opacity-60">{f.count}</span>
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2 lg:ms-auto">
+              <ActionMenu
+                label={isRtl ? 'تصدير Excel' : 'Export to Excel'}
+                triggerLabel={isRtl ? 'تصدير Excel' : 'Export Excel'}
+                triggerIcon={<FileSpreadsheet className="size-4" />}
+                items={[
+                  { key: 'all', label: isRtl ? 'كشف الحسابات والتحصيل الكامل' : 'Full accounts & collections statement', icon: <FileSpreadsheet className="size-4" />, onSelect: handleExportDoctors },
+                  { key: 'exp', label: isRtl ? 'الاشتراكات اللي قربت تخلص' : 'Expiring subscriptions', icon: <Clock className="size-4" />, onSelect: handleExportExpiring },
+                ]}
+              />
               <Button
-                onClick={() => {
-                  const firstUnpaid = clinics.find(c => {
-                    const price = resolveDoctorNumericPrice(c, packages)
-                    const paid = Number(c.paidAmount ?? (c.isPaid ? price : 0))
-                    return paid < price
-                  })
-                  handleOpenPaymentModal(firstUnpaid || clinics[0] || null)
-                }}
-                className="h-10 px-4 text-xs font-black bg-teal-600 hover:bg-teal-700 text-white rounded-xl shadow-md cursor-pointer flex items-center gap-2"
-                title={(isRtl ? 'تسجيل عملية تسديد حساب أو تحصيل اشتراك من عيادة أو طبيب' : 'Record a payment or collect a subscription from a clinic or doctor')}
+                type="button"
+                onClick={() => openPaymentFor(null)}
+                data-primary=""
+                className="h-10 cursor-pointer rounded-xl bg-[#087CF4] px-4 text-sm font-black text-white hover:bg-[#0769D1]"
               >
-                <CreditCard className="w-4 h-4" />
-                <span>{isRtl ? 'تسديد حساب عيادة / دكتور 💳' : 'Record Clinic / Doctor Payment 💳'}</span>
-              </Button>
-
-              <Button
-                onClick={handleExportExpiring}
-                variant="outline"
-                className="h-10 px-3.5 text-xs font-black border-amber-300 text-amber-800 hover:bg-amber-50 rounded-xl cursor-pointer flex items-center gap-1.5 shadow-2xs"
-                title={(isRtl ? 'تصدير شيت إكسيل احترافي خاص بالاشتراكات التي أوشكت على الانتهاء لمتابعة التجديد' : 'Export a professional Excel sheet of subscriptions about to expire, for renewal follow-up')}
-              >
-                <Clock className="w-4 h-4 text-amber-600" />
-                <span>{isRtl ? 'شيت الاشتراكات التي قربت تخلص' : 'Expiring Subscriptions Sheet'}</span>
-              </Button>
-
-              <Button
-                onClick={handleExportDoctors}
-                className="h-10 px-4 text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-md cursor-pointer flex items-center gap-2"
-                title={(isRtl ? 'تصدير شيت إكسيل مالي شامل يتضمن خانة المبالغ المستحقة والمحصلة والمتبقية لكل طبيب' : 'Export a full financial Excel sheet with amounts due, collected and outstanding per doctor')}
-              >
-                <FileSpreadsheet className="w-4 h-4" />
-                <span>{isRtl ? 'تصدير كشف الحسابات والتحصيل الشامل' : 'Export Full Accounts & Collections Statement'}</span>
+                <CreditCard className="size-4" />
+                {isRtl ? 'تسجيل سداد' : 'Record payment'}
               </Button>
             </div>
           </div>
 
-          {/* Active Filter Notification Banner */}
-          {paymentFilter === 'unpaid' && (
-            <div className="p-3 bg-rose-50 border border-rose-200 rounded-2xl flex items-center justify-between text-xs text-rose-800 font-bold">
-              <div className="flex items-center gap-2">
-                <AlertCircle className="w-4 h-4 text-rose-600 shrink-0" />
-                <span>{isRtl ? `جاري عرض الأطباء والعيادات غير المسددين للاشتراك فقط (${filteredDoctors.length} عيادة)` : `Showing only unpaid doctors and clinics (${filteredDoctors.length} clinics)`}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPaymentFilter('all')}
-                className="underline hover:text-rose-950 cursor-pointer"
-              >
-                {isRtl ? 'عرض كافة الأطباء' : 'Show all doctors'}
-              </button>
-            </div>
-          )}
-
-          {paymentFilter === 'expiring_soon' && (
-            <div className="p-3 bg-amber-50 border border-amber-200 rounded-2xl flex items-center justify-between text-xs text-amber-900 font-bold">
-              <div className="flex items-center gap-2">
-                <Clock className="w-4 h-4 text-amber-600 shrink-0" />
-                <span>{isRtl ? `جاري عرض الاشتراكات التي أوشكت على الانتهاء أو المنتهية (${filteredDoctors.length} عيادة)` : `Showing expiring or expired subscriptions (${filteredDoctors.length} clinics)`}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setPaymentFilter('all')}
-                className="underline hover:text-amber-950 cursor-pointer"
-              >
-                {isRtl ? 'عرض كافة الأطباء' : 'Show all doctors'}
-              </button>
-            </div>
-          )}
-
-          {/* 4. Doctors & Accounts Table */}
-          <div className="yalla-card border border-border rounded-2xl overflow-hidden shadow-xs">
+          {/* Subscriptions table */}
+          <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-card">
             <div className="overflow-x-auto">
-              <table className="w-full text-start text-xs">
-                <thead className="bg-secondary/60 text-muted-foreground font-bold border-b border-border">
+              <table className="w-full min-w-[820px] text-start text-xs">
+                <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
                   <tr>
-                    <th className="py-3.5 px-3 text-center">#</th>
-                    <th className="py-3.5 px-4">{isRtl ? 'اسم الدكتور' : 'Doctor Name'}</th>
-                    <th className="py-3.5 px-4">{isRtl ? 'العيادة' : 'Clinic'}</th>
-                    <th className="py-3.5 px-4 text-center">{isRtl ? 'تاريخ البدء' : 'Start Date'}</th>
-                    <th className="py-3.5 px-4 text-center">{isRtl ? 'متبقي على الانتهاء' : 'Time Remaining'}</th>
-                    <th className="py-3.5 px-4 text-center">{isRtl ? 'الباقة' : 'Package'}</th>
-                    <th className="py-3.5 px-4 text-center">{isRtl ? 'سعر الباقة' : 'Package Price'}</th>
-                    <th className="py-3.5 px-4 text-center">{isRtl ? 'تسديد الحساب وحالة السداد' : 'Payment & Status'}</th>
-                    <th className="py-3.5 px-4">{isRtl ? 'مواعيد العمل' : 'Working Hours'}</th>
-                    <th className="py-3.5 px-4 text-center">{isRtl ? 'إجراءات' : 'Actions'}</th>
+                    <th className="px-4 py-3 text-start">{isRtl ? 'الطبيب والعيادة' : 'Doctor & clinic'}</th>
+                    <th className="px-4 py-3 text-start">{isRtl ? 'الباقة' : 'Plan'}</th>
+                    <th className="px-4 py-3 text-start">{isRtl ? 'الاشتراك' : 'Subscription'}</th>
+                    <th className="px-4 py-3 text-start">{isRtl ? 'السداد' : 'Payment'}</th>
+                    <th className="px-4 py-3 text-end">{isRtl ? 'إجراءات' : 'Actions'}</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-[#E5EAF0]">
+                <tbody className="divide-y divide-slate-100 dark:divide-white/10">
                   {filteredDoctors.length === 0 ? (
                     <tr>
-                      <td colSpan={10} className="py-12 text-center text-slate-400">
+                      <td colSpan={5} className="py-12 text-center text-slate-500">
                         {paymentFilter === 'unpaid'
-                          ? (isRtl ? 'رائع! لا يوجد أطباء متأخرين عن السداد حالياً.' : 'Great! No doctors are behind on payment right now.')
+                          ? (isRtl ? 'لا يوجد أطباء متأخرين عن السداد حالياً.' : 'No doctors are behind on payment right now.')
                           : paymentFilter === 'expiring_soon'
                           ? (isRtl ? 'لا توجد اشتراكات تنتهي قريباً.' : 'No subscriptions expiring soon.')
                           : clinics.length === 0
                           ? (isRtl ? 'لا يوجد أطباء مسجلين حتى الآن.' : 'No doctors registered yet.')
                           : (isRtl ? 'لا توجد نتائج تطابق بحثك.' : 'No results match your search.')}
+                        {paymentFilter !== 'all' && (
+                          <button type="button" onClick={() => setPaymentFilter('all')} className="ms-2 cursor-pointer font-bold text-[#087CF4] hover:underline">
+                            {isRtl ? 'عرض الكل' : 'Show all'}
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ) : (
-                    filteredDoctors.map((c, idx) => {
+                    filteredDoctors.map((c) => {
                       const schedInfo = getDoctorScheduleSummary(c.weeklySchedule, isRtl)
                       const expInfo = getDoctorExpirationInfo(c.expirationDate, c.isActive, isRtl)
-                      const resolvedPrice = resolveDoctorPackagePrice(c, packages, isRtl)
                       const numericPrice = resolveDoctorNumericPrice(c, packages)
                       const paid = Number(c.paidAmount ?? (c.isPaid ? numericPrice : 0))
                       const isFullyPaid = paid >= numericPrice
+                      const remaining = Math.max(0, numericPrice - paid)
                       const primaryPhone = c.doctorPhone || c.clinicPhone || ''
 
                       return (
-                        <tr key={c.id} className="hover:bg-slate-50/80 transition-colors">
-                          {/* # */}
-                          <td className="py-3.5 px-3 text-center font-mono text-slate-400 font-bold">
-                            {idx + 1}
+                        <tr key={c.id} className="transition-colors hover:bg-slate-50/70 dark:hover:bg-white/[0.03]">
+                          <td className="px-4 py-3">
+                            <p className="truncate text-sm font-black text-[#061A38] dark:text-white">
+                              {c.doctorName ? doctorDisplayName(c.doctorName, isRtl) : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')}
+                            </p>
+                            <p className="truncate text-[11px] text-slate-500">
+                              {c.clinicName}
+                              {primaryPhone ? <span className="ms-1.5 font-mono" dir="ltr">{primaryPhone}</span> : null}
+                            </p>
                           </td>
-
-                          {/* 1. Doctor Name */}
-                          <td className="py-3.5 px-4 min-w-[190px]">
-                            <div className="flex items-center gap-2.5">
-                              <div className="w-9 h-9 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center font-black text-teal-700 text-sm shrink-0 shadow-2xs">
-                                {c.doctorName ? c.doctorName.charAt(0) : (isRtl ? 'ط' : 'D')}
-                              </div>
-                              <div className="min-w-0">
-                                <h4 className="font-black text-sm text-[#182230] truncate">
-                                  {c.doctorName ? doctorDisplayName(c.doctorName, isRtl) : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')}
-                                </h4>
-                                <p className="text-[11px] text-slate-500 font-medium truncate">
-                                  {c.specialty || (isRtl ? 'طبيب عام' : 'General practitioner')} {c.certificationTitle ? `• ${c.certificationTitle}` : ''}
-                                </p>
-                              </div>
-                            </div>
+                          <td className="px-4 py-3">
+                            <p className="font-bold text-[#061A38] dark:text-white">{tDynamic(c.packageName || 'الباقة الأساسية')}</p>
+                            <p className="text-[11px] tabular-nums text-slate-500">{resolveDoctorPackagePrice(c, packages, isRtl)}</p>
                           </td>
-
-                          {/* 2. Clinic Name & Phone */}
-                          <td className="py-3.5 px-4 min-w-[190px]">
-                            <div className="space-y-1">
-                              <h4 className="font-bold text-xs text-[#182230] flex items-center gap-1.5">
-                                <Building2 className="w-3.5 h-3.5 text-teal-600 shrink-0" />
-                                <span className="truncate">{c.clinicName}</span>
-                              </h4>
-                              {primaryPhone && (
-                                <div className="flex items-center gap-2 text-[10px]">
-                                  <span className="font-mono font-bold text-slate-700" dir="ltr">
-                                    {primaryPhone}
-                                  </span>
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      navigator.clipboard.writeText(primaryPhone)
-                                      toast.success((isRtl ? 'تم نسخ رقم الهاتف!' : 'Phone number copied!'))
-                                    }}
-                                    className="p-0.5 hover:text-teal-700 text-slate-400 cursor-pointer"
-                                    title={(isRtl ? 'نسخ الرقم' : 'Copy number')}
-                                  >
-                                    <Copy className="w-2.5 h-2.5" />
-                                  </button>
-                                  <a
-                                    href={`https://wa.me/${cleanPhoneForWhatsApp(primaryPhone)}`}
-                                    target="_blank"
-                                    rel="noreferrer"
-                                    className="inline-flex items-center gap-0.5 text-emerald-600 hover:text-emerald-700 font-bold hover:underline"
-                                  >
-                                    <MessageSquare className="w-2.5 h-2.5" />
-                                    <span>{isRtl ? 'واتساب' : 'WhatsApp'}</span>
-                                  </a>
-                                </div>
-                              )}
-                              {(c.clinicAddress || c.address) && (
-                                <p className="text-[10px] text-slate-400 flex items-center gap-1 truncate max-w-[190px]">
-                                  <MapPin className="w-2.5 h-2.5 text-slate-400 shrink-0" />
-                                  <span className="truncate">{c.clinicAddress || c.address}</span>
-                                </p>
-                              )}
-                              {c.bookingAvailability === 'today_only' && (
-                                <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded text-[9px] font-bold bg-amber-50 text-amber-700 border border-amber-200">
-                                  {isRtl ? 'حجز اليوم فقط' : 'Same-day booking only'}
-                                </span>
-                              )}
-                            </div>
+                          <td className="px-4 py-3">
+                            <span className={`inline-block rounded-lg border px-2 py-0.5 text-[11px] font-bold ${expInfo.badgeClass.replace('animate-pulse', '')}`}>{expInfo.text}</span>
+                            <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">
+                              {c.expirationDate
+                                ? `${isRtl ? 'ينتهي' : 'Ends'} ${new Date(c.expirationDate).toLocaleDateString(numLocale, { timeZone: 'Africa/Cairo' })}`
+                                : (isRtl ? 'بدون تاريخ انتهاء' : 'No end date')}
+                            </p>
                           </td>
-
-                          {/* 3. Activation / Start Date */}
-                          <td className="py-3.5 px-4 text-center min-w-[120px]">
-                            <div className="space-y-0.5">
-                              <span className="font-mono text-xs font-bold text-slate-700" dir="ltr">
-                                {c.activationDate || '—'}
-                              </span>
-                              <p className="text-[10px] text-slate-400">{isRtl ? 'تاريخ البدء' : 'Start Date'}</p>
-                            </div>
-                          </td>
-
-                          {/* 4. Remaining Until Expiration */}
-                          <td className="py-3.5 px-4 text-center min-w-[150px]">
-                            <div className="flex flex-col items-center gap-1">
-                              <span className={`px-2.5 py-1 rounded-xl text-[10px] border font-black shadow-2xs ${expInfo.badgeClass}`}>
-                                {expInfo.text}
-                              </span>
-                              <span className="font-mono text-[10px] text-slate-400" dir="ltr">
-                                {c.expirationDate ? `${isRtl ? 'ينتهي:' : 'Expires:'} ${new Date(c.expirationDate).toLocaleDateString(numLocale, { timeZone: 'Africa/Cairo' })}` : (isRtl ? 'اشتراك مفتوح' : 'Open-ended subscription')}
-                              </span>
-                            </div>
-                          </td>
-
-                          {/* 5. Package Name */}
-                          <td className="py-3.5 px-4 text-center min-w-[130px]">
-                            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl text-[11px] font-black bg-amber-50 text-amber-900 border border-amber-200 shadow-2xs">
-                              <Crown className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                              <span>{tDynamic(c.packageName || 'الباقة الأساسية')}</span>
-                            </div>
-                          </td>
-
-                          {/* 6. Package Price */}
-                          <td className="py-3.5 px-4 text-center min-w-[110px]">
-                            <span className="font-mono font-black text-xs text-slate-900 bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200 inline-block shadow-2xs">
-                              {resolvedPrice}
-                            </span>
-                          </td>
-
-                          {/* 7. Settle Account & Payment Status (خانة تسديد الحساب) */}
-                          <td className="py-3.5 px-4 text-center min-w-[150px]">
+                          <td className="px-4 py-3">
                             {isFullyPaid ? (
-                              <div className="inline-flex flex-col items-center gap-1">
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenPaymentModal(c)}
-                                  className="px-2.5 py-1 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 font-black text-[11px] inline-flex items-center gap-1.5 transition-all cursor-pointer shadow-2xs"
-                                  title={(isRtl ? 'اضغط لعرض أو تعديل تفاصيل السداد' : 'Click to view or edit payment details')}
-                                >
-                                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                                  <span>{isRtl ? 'تم السداد بالكامل ✅' : 'Paid in full ✅'}</span>
-                                </button>
-                                <span className="font-mono text-[10px] text-slate-500 font-bold">
-                                  {paid} {currency} • {isRtl ? 'اضغط للتعديل' : 'click to edit'}
-                                </span>
-                              </div>
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-black text-emerald-700 dark:text-emerald-300">
+                                <CheckCircle2 className="size-3.5" />
+                                {isRtl ? 'مسدد بالكامل' : 'Paid in full'}
+                              </span>
                             ) : (
-                              <div className="inline-flex flex-col items-center gap-1">
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  onClick={() => handleOpenPaymentModal(c)}
-                                  className="h-8 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-black text-xs shadow-md shadow-emerald-600/20 cursor-pointer flex items-center gap-1.5 transition-all hover:scale-105"
-                                  title={(isRtl ? 'تسديد حساب واشتراك هذه العيادة' : 'Record a payment for this clinic\'s subscription')}
-                                >
-                                  <CreditCard className="w-3.5 h-3.5" />
-                                  <span>{isRtl ? 'تسديد الحساب 💳' : 'Record Payment 💳'}</span>
-                                </Button>
-                                <span className="px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold">
-                                  {isRtl ? 'متبقي:' : 'Remaining:'} {Math.max(0, numericPrice - paid)} {currency} 🛑
-                                </span>
-                              </div>
+                              <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-black tabular-nums text-rose-700 dark:text-rose-300">
+                                {isRtl ? `متبقي ${remaining.toLocaleString(numLocale)} ${currency}` : `${remaining.toLocaleString(numLocale)} ${currency} due`}
+                              </span>
                             )}
+                            <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">
+                              {isRtl ? `مدفوع ${paid.toLocaleString(numLocale)} من ${numericPrice.toLocaleString(numLocale)}` : `${paid.toLocaleString(numLocale)} of ${numericPrice.toLocaleString(numLocale)} paid`}
+                            </p>
                           </td>
-
-                          {/* 8. Working Schedule */}
-                          <td className="py-3.5 px-4 min-w-[160px]">
-                            <div className="space-y-1">
-                              <p className="text-[11px] font-bold text-slate-700">
-                                {schedInfo.summaryText}
-                              </p>
-                              {schedInfo.count > 0 && (
-                                <button
-                                  type="button"
-                                  onClick={() => setScheduleModalClinic(c)}
-                                  className="inline-flex items-center gap-1 text-[10px] text-teal-700 hover:text-teal-900 font-bold hover:underline cursor-pointer"
-                                >
-                                  <Clock className="w-3.5 h-3.5" />
-                                  <span>{isRtl ? 'عرض تفاصيل الأيام' : 'Show day details'} ({schedInfo.count})</span>
-                                </button>
-                              )}
-                            </div>
-                          </td>
-
-                          {/* 9. Actions */}
-                          <td className="py-3.5 px-4 text-center min-w-[170px]">
-                            <div className="flex items-center justify-center gap-1.5">
+                          <td className="px-4 py-3">
+                            <div className="flex items-center justify-end gap-1.5">
                               <Button
+                                type="button"
                                 size="sm"
-                                variant="outline"
+                                variant={isFullyPaid ? 'outline' : 'default'}
                                 onClick={() => handleOpenPaymentModal(c)}
-                                className="h-8 px-2.5 text-xs font-bold text-emerald-700 border-emerald-300 hover:bg-emerald-50 rounded-xl cursor-pointer"
-                                title={(isRtl ? 'تسجيل تسديد الحساب' : 'Record payment')}
+                                className={`h-8 cursor-pointer rounded-lg px-3 text-xs font-bold ${isFullyPaid ? '' : 'bg-[#087CF4] text-white hover:bg-[#0769D1]'}`}
                               >
-                                <CreditCard className="w-3.5 h-3.5 ml-1 text-emerald-600" />
-                                {isRtl ? 'تسديد' : 'Pay'}
+                                <CreditCard className="size-3.5" />
+                                {isFullyPaid ? (isRtl ? 'تفاصيل السداد' : 'Payment details') : (isRtl ? 'تسجيل سداد' : 'Record payment')}
                               </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleEdit(c)}
-                                className="h-8 px-2.5 text-xs font-bold text-blue-600 border-blue-200 hover:bg-blue-50 rounded-xl cursor-pointer"
-                                title={(isRtl ? 'تعديل العيادة' : 'Edit clinic')}
-                              >
-                                <Edit className="w-3.5 h-3.5 ml-1" />
-                                {isRtl ? 'تعديل' : 'Edit'}
-                              </Button>
-                              <a
-                                href={`/clinic/${c.slug}/admin/branches`}
-                                target="_blank"
-                                rel="noreferrer"
-                                onClick={() => {
-                                  localStorage.setItem('clinic_role', 'owner')
-                                }}
-                                className="h-8 px-2.5 inline-flex items-center gap-1 rounded-xl border border-sky-300 bg-sky-50/60 hover:bg-sky-100 text-sky-700 text-xs font-bold cursor-pointer transition-colors"
-                                title={(isRtl ? 'إدارة وإضافة فروع هذه العيادة بصلاحيات المالك' : 'Manage and add branches for this clinic with owner permissions')}
-                              >
-                                <Building2 className="w-3.5 h-3.5 text-sky-600" />
-                                <span>{isRtl ? 'الفروع' : 'Branches'}</span>
-                              </a>
-                              <a
-                                href={`https://${c.slug}.yalla-clinic.com/admin`}
-                                target="_blank"
-                                rel="noreferrer"
-                                className="h-8 px-2.5 inline-flex items-center gap-1 rounded-xl border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
-                                title={(isRtl ? 'فتح لوحة تحكم الطبيب' : 'Open the doctor dashboard')}
-                              >
-                                <ExternalLink className="w-3 h-3" />
-                                <span>{isRtl ? 'لوحة الطبيب' : 'Doctor dashboard'}</span>
-                              </a>
+                              <ActionMenu
+                                label={isRtl ? 'إجراءات أخرى' : 'More actions'}
+                                items={[
+                                  { key: 'wa', label: isRtl ? 'مراسلة على واتساب' : 'Message on WhatsApp', icon: <MessageSquare className="size-4" />, href: `https://wa.me/${cleanPhoneForWhatsApp(primaryPhone)}`, target: '_blank', hidden: !primaryPhone },
+                                  {
+                                    key: 'copy', label: isRtl ? 'نسخ رقم الهاتف' : 'Copy phone number', icon: <Copy className="size-4" />, hidden: !primaryPhone,
+                                    onSelect: () => { navigator.clipboard.writeText(primaryPhone).then(() => toast.success(isRtl ? 'تم نسخ الرقم' : 'Number copied'), () => toast.error(isRtl ? 'تعذر النسخ' : 'Could not copy')) },
+                                  },
+                                  { key: 'hours', label: (isRtl ? 'مواعيد العمل' : 'Working hours') + ` (${schedInfo.count})`, icon: <Clock className="size-4" />, onSelect: () => setScheduleModalClinic(c) },
+                                  { key: 'edit', label: isRtl ? 'تعديل العيادة والاشتراك' : 'Edit clinic & subscription', icon: <Edit className="size-4" />, onSelect: () => handleEdit(c) },
+                                  {
+                                    key: 'branches', label: isRtl ? 'إدارة الفروع' : 'Manage branches', icon: <Building2 className="size-4" />,
+                                    onSelect: () => { localStorage.setItem('clinic_role', 'owner'); window.open(`/clinic/${c.slug}/admin/branches`, '_blank', 'noopener') },
+                                  },
+                                  { key: 'admin', label: isRtl ? 'فتح لوحة الطبيب' : 'Open doctor dashboard', icon: <ExternalLink className="size-4" />, href: `https://${c.slug}.yalla-clinic.com/admin`, target: '_blank' },
+                                ]}
+                              />
                             </div>
                           </td>
                         </tr>
@@ -3177,7 +2516,7 @@ function OwnerDashboard() {
                   <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
                     <CreditCard className="w-4 h-4" />
                   </div>
-                  <span>{isRtl ? 'تسديد حساب الطبيب واشتراك العيادة 💳' : 'Doctor Account & Clinic Subscription Payment 💳'}</span>
+                  <span>{isRtl ? 'تسديد حساب الطبيب واشتراك العيادة' : 'Doctor Account & Clinic Subscription Payment'}</span>
                 </DialogTitle>
                 <DialogDescription className="text-xs text-slate-500">
                   {isRtl ? 'تسجيل وتأكيد عملية سداد اشتراك المنصة لحساب العيادة وتحديث السجلات المالية' : 'Record and confirm a platform subscription payment for the clinic and update financial records'}
@@ -3209,7 +2548,7 @@ function OwnerDashboard() {
                           const paidDone = pd >= p
                           return (
                             <option key={c.id} value={c.id}>
-                              {c.clinicName} — {c.doctorName ? doctorDisplayName(c.doctorName, isRtl) : (isRtl ? 'طبيب' : 'Doctor')} ({paidDone ? (isRtl ? 'مسدد بالكامل ✅' : 'Paid in full ✅') : `${isRtl ? 'متبقي' : 'Remaining'} ${p - pd} ${currency} 🛑`})
+                              {c.clinicName} — {c.doctorName ? doctorDisplayName(c.doctorName, isRtl) : (isRtl ? 'طبيب' : 'Doctor')} ({paidDone ? (isRtl ? 'مسدد بالكامل' : 'Paid in full') : `${isRtl ? 'متبقي' : 'Remaining'} ${p - pd} ${currency}`})
                             </option>
                           )
                         })}
@@ -3325,7 +2664,7 @@ function OwnerDashboard() {
                           className="h-11 px-6 text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-md cursor-pointer flex items-center gap-1.5"
                         >
                           <CheckCircle2 className="w-4 h-4" />
-                          <span>{isSubmittingPayment ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : (isRtl ? 'تأكيد وحفظ السداد ✅' : 'Confirm & Save Payment ✅')}</span>
+                          <span>{isSubmittingPayment ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : (isRtl ? 'تأكيد وحفظ السداد' : 'Confirm & Save Payment')}</span>
                         </Button>
 
                         <Button
@@ -3345,7 +2684,7 @@ function OwnerDashboard() {
                           disabled={isSubmittingPayment}
                           className="text-[11px] font-bold text-rose-600 hover:text-rose-800 underline cursor-pointer"
                         >
-                          {isRtl ? 'إلغاء السداد وتعيين كغير مسدد ⚠️' : 'Cancel payment and mark as unpaid ⚠️'}
+                          {isRtl ? 'إلغاء السداد وتعيين كغير مسدد' : 'Cancel payment and mark as unpaid'}
                         </button>
                       )}
                     </div>
@@ -3354,7 +2693,7 @@ function OwnerDashboard() {
               })()}
             </DialogContent>
           </Dialog>
-        </motion.div>
+        </div>
       )}
 
       {/* TAB: Packages Management */}
@@ -3363,99 +2702,39 @@ function OwnerDashboard() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3 }}
-          className="space-y-6 relative overflow-hidden"
+          className="space-y-5"
+          data-owner-page="packages"
         >
-          {/* Animated Floating Ambient Background Mesh (خلفية متحركة متدفقة) */}
-          <div className="absolute inset-0 overflow-hidden pointer-events-none -z-10">
-            <motion.div
-              animate={{
-                x: [0, 90, -50, 0],
-                y: [0, -70, 50, 0],
-                scale: [1, 1.25, 0.9, 1],
-                opacity: [0.15, 0.35, 0.2, 0.15]
-              }}
-              transition={{ duration: 15, repeat: Infinity, ease: 'easeInOut' }}
-              className="absolute -top-32 -right-32 w-96 h-96 rounded-full bg-gradient-to-br from-cyan-400/30 to-blue-600/30 blur-3xl"
-            />
-            <motion.div
-              animate={{
-                x: [0, -80, 60, 0],
-                y: [0, 60, -50, 0],
-                scale: [1, 1.2, 0.85, 1],
-                opacity: [0.12, 0.3, 0.18, 0.12]
-              }}
-              transition={{ duration: 18, repeat: Infinity, ease: 'easeInOut', delay: 1 }}
-              className="absolute top-1/2 -left-32 w-96 h-96 rounded-full bg-gradient-to-tr from-purple-600/30 to-pink-500/25 blur-3xl"
-            />
-            <motion.div
-              animate={{
-                x: [0, 70, -60, 0],
-                y: [0, -50, 70, 0],
-                scale: [0.9, 1.15, 1, 0.9],
-                opacity: [0.1, 0.25, 0.15, 0.1]
-              }}
-              transition={{ duration: 20, repeat: Infinity, ease: 'easeInOut', delay: 2 }}
-              className="absolute -bottom-32 right-1/3 w-96 h-96 rounded-full bg-gradient-to-r from-emerald-500/25 to-teal-500/20 blur-3xl"
-            />
-            <div className="absolute inset-0 bg-[radial-gradient(#3b82f6_1px,transparent_1px)] [background-size:24px_24px] opacity-[0.06] dark:opacity-[0.12]" />
-          </div>
-          {/* Header & Add Button */}
-          <div className="yalla-card p-6 border border-border rounded-3xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
-            <div>
-              <h2 className="text-xl font-black text-foreground flex items-center gap-2">
-                <Package className="w-6 h-6 text-amber-500" />
-                {isRtl ? 'التحكم في باقات واشتراكات المنصة' : 'Platform Packages & Subscriptions'}
-              </h2>
-              <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
-                {isRtl ? 'أنشئ وعدل باقات الاشتراك مع تحديد الأسعار والعروض (بدل كذا)، وتصنيفها (شهرية / سنوية)، وتحديد عدد الفروع وحدود ردود المساعد الذكي AI. تظهر هذه الباقات تلقائياً للأطباء في لوحة العيادة تحت خانة «ترقية حسابك / الباقات».' : 'Create and edit subscription packages with prices and offers (was/now), categorize them (monthly / annual), and set branch counts and AI assistant reply limits. These packages appear automatically to doctors in the clinic dashboard under “Upgrade your account / Packages”.'}
-              </p>
-            </div>
-
-            <Button
-              onClick={handleOpenNewPackage}
-              className="h-11 px-5 text-xs font-black bg-amber-600 hover:bg-amber-700 text-white rounded-xl shadow-md cursor-pointer flex items-center gap-2 shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              <span>{isRtl ? 'إضافة باقة جديدة' : 'Add New Package'}</span>
-            </Button>
-          </div>
-
-          {/* Master Switch: Toggle Package Visibility in Clinics */}
-          <div className="p-4 sm:p-5 rounded-3xl bg-gradient-to-r from-slate-900 via-indigo-950 to-[#0A1128] text-white border border-indigo-500/30 shadow-xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 backdrop-blur-xl">
-            <div className="flex items-center gap-3.5">
-              <div className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 border transition-all ${
-                showPackagesInClinics
-                  ? 'bg-emerald-500/20 border-emerald-500/40 text-emerald-400 shadow-lg shadow-emerald-500/10'
-                  : 'bg-rose-500/20 border-rose-500/40 text-rose-400 shadow-lg shadow-rose-500/10'
-              }`}>
-                {showPackagesInClinics ? <Crown className="w-6 h-6 animate-pulse" /> : <EyeOff className="w-6 h-6" />}
-              </div>
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-sm font-black text-white">{isRtl ? 'عرض باقات الاشتراك والترقية في لوحات العيادات' : 'Show subscription and upgrade packages in clinic dashboards'}</h3>
-                  <Badge className={showPackagesInClinics ? 'bg-emerald-500 text-white font-black text-[10px] px-2.5 py-0.5' : 'bg-rose-500 text-white font-black text-[10px] px-2.5 py-0.5'}>
-                    {showPackagesInClinics ? (isRtl ? 'ظاهرة للأطباء ومفعلة ✓' : 'Visible to doctors and enabled ✓') : (isRtl ? 'مخفية تماماً عن العيادات ✕' : 'Completely hidden from clinics ✕')}
-                  </Badge>
-                </div>
-                <p className="text-xs text-slate-300 mt-1 leading-relaxed">
-                  {showPackagesInClinics
-                    ? (isRtl ? 'الباقات معروضة حالياً للأطباء في الشريط الجانبي وتحت اسم الدكتور داخل لوحة العيادة للترقية الفورية.' : 'Packages are currently shown to doctors in the sidebar and under the doctor\'s name in the clinic dashboard for instant upgrade.')
-                    : (isRtl ? 'تم إخفاء خانة الباقات وزر الترقية تماماً من جميع العيادات (لن تظهر أي باقة أو إمكانية ترقية للطبيب).' : 'The packages section and upgrade button are fully hidden from all clinics (no package or upgrade option will appear to doctors).')}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 shrink-0 self-end sm:self-center bg-white/5 border border-white/10 px-4 py-2.5 rounded-2xl">
-              <span className="text-xs font-bold text-slate-200">
-                {showPackagesInClinics ? (isRtl ? 'إخفاء من العيادات' : 'Hide from clinics') : (isRtl ? 'إظهار للعيادات' : 'Show to clinics')}
-              </span>
+          {/* One toolbar: visibility for doctors + add plan */}
+          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-card sm:flex-row sm:items-center">
+            <div className="flex min-w-0 flex-1 items-center gap-3">
               <Switch
                 checked={showPackagesInClinics}
                 onCheckedChange={handleToggleShowPackagesInClinics}
                 disabled={isTogglingPackagesVisibility}
-                className="data-[state=checked]:bg-emerald-500"
+                aria-label={isRtl ? 'عرض الباقات للأطباء' : 'Show plans to doctors'}
               />
+              <div className="min-w-0">
+                <p className="text-sm font-black text-[#061A38] dark:text-white">
+                  {isRtl ? 'عرض الباقات وزر الترقية للأطباء' : 'Show plans and the upgrade button to doctors'}
+                  <span className={`ms-2 rounded-full px-2 py-0.5 text-[10px] font-black ${showPackagesInClinics ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>
+                    {showPackagesInClinics ? (isRtl ? 'ظاهرة' : 'Visible') : (isRtl ? 'مخفية' : 'Hidden')}
+                  </span>
+                </p>
+                <p className="text-[11px] text-slate-500">
+                  {isRtl ? 'تظهر في القائمة الجانبية وتحت اسم الطبيب داخل لوحة العيادة.' : 'Shown in the sidebar and under the doctor name in the clinic dashboard.'}
+                </p>
+              </div>
             </div>
+            <Button
+              type="button"
+              onClick={handleOpenNewPackage}
+              data-primary=""
+              className="h-10 shrink-0 cursor-pointer rounded-xl bg-[#087CF4] px-4 text-sm font-black text-white hover:bg-[#0769D1]"
+            >
+              <Plus className="size-4" />
+              {isRtl ? 'إضافة باقة' : 'Add plan'}
+            </Button>
           </div>
 
           {/* Billing Cycle Switcher (شهرياً / 6 شهور / سنوياً) */}
@@ -4394,27 +3673,33 @@ function OwnerDashboard() {
         >
           <div className="yalla-card border border-border rounded-3xl p-5 sm:p-7 shadow-md">
             
-            <div className="flex items-center justify-between pb-5 border-b border-border mb-6">
-              <div>
-                <h2 className="text-xl font-black text-foreground flex items-center gap-2">
-                  {editingId ? <Edit className="w-5 h-5 text-primary" /> : <Building className="w-5 h-5 text-primary" />}
-                  {editingId ? (isRtl ? 'تعديل بيانات العيادة وإعداداتها' : 'Edit Clinic Details & Settings') : (isRtl ? 'إضافة وتكوين عيادة طبية جديدة' : 'Add & Configure a New Clinic')}
-                </h2>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  {isRtl ? 'محرر العيادة: الهوية، الصلاحيات، المحتوى، الباقات، والفروع — مع معاينة مباشرة للتعديلات قبل الحفظ' : 'Clinic editor: identity, permissions, content, packages and branches, with a live preview before saving'}
-                </p>
-              </div>
-
-              {editingId && (
-                <Button
-                  variant="outline"
-                  size="sm"
+            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-5">
+              <div className="flex min-w-0 items-center gap-3">
+                <button
+                  type="button"
                   onClick={cancelEdit}
-                  className="rounded-xl text-xs font-bold"
+                  aria-label={isRtl ? 'رجوع لقائمة العيادات' : 'Back to clinics'}
+                  title={isRtl ? 'رجوع لقائمة العيادات' : 'Back to clinics'}
+                  className="motion-press grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-border text-foreground/80 hover:bg-secondary"
                 >
-                  {isRtl ? 'إلغاء التعديل' : 'Cancel editing'}
-                </Button>
-              )}
+                  <ChevronLeft className="size-5 rotate-180 ltr:rotate-0" />
+                </button>
+                <div className="min-w-0">
+                  <h2 className="truncate text-lg font-black text-foreground sm:text-xl">
+                    {editingId
+                      ? (isRtl ? `تعديل: ${clinicName || slug}` : `Edit: ${clinicName || slug}`)
+                      : selectedRequestIdForCreation
+                        ? (isRtl ? 'عيادة جديدة من طلب انضمام' : 'New clinic from a join request')
+                        : (isRtl ? 'عيادة جديدة' : 'New clinic')}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-muted-foreground">
+                    {isRtl ? 'املأ الخطوات بالترتيب ثم احفظ من خطوة المراجعة. المعاينة تتحدث مباشرة.' : 'Fill in the steps in order, then save from the review step. The preview updates live.'}
+                  </p>
+                </div>
+              </div>
+              <Button variant="outline" size="sm" type="button" onClick={cancelEdit} className="cursor-pointer rounded-xl text-xs font-bold">
+                {isRtl ? 'إلغاء والرجوع' : 'Cancel and go back'}
+              </Button>
             </div>
 
             <div className="mb-6">
@@ -5587,15 +4872,8 @@ function OwnerDashboard() {
 
       {/* 6. TAB 3: Global System Settings */}
       {activeTab === 'settings' && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          className="space-y-6 max-w-3xl"
-        >
-          {/* Medicine Directory & Daily Price Sync Monitoring Widget */}
-          <MedicineSyncMonitorWidget />
-          <div className="yalla-card border border-border rounded-3xl p-6 sm:p-8 space-y-6 shadow-md">
+        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_26rem]" data-owner-page="settings">
+          <div className="yalla-card border border-border rounded-2xl p-5 sm:p-7 space-y-6 shadow-sm">
             <div className="pb-4 border-b border-border">
               <h2 className="text-xl font-black text-foreground flex items-center gap-2">
                 <Bot className="w-6 h-6 text-purple-600 dark:text-purple-400" />
@@ -5711,13 +4989,33 @@ function OwnerDashboard() {
               <Button
                 onClick={saveGlobalKey}
                 disabled={isSavingGlobal}
-                className="h-11 px-8 font-black text-xs bg-purple-600 hover:bg-purple-700 text-white rounded-xl shadow-md cursor-pointer"
+                data-primary="" className="h-11 px-8 font-black text-sm bg-[#087CF4] hover:bg-[#0769D1] text-white rounded-xl shadow-sm cursor-pointer"
               >
                 {isSavingGlobal ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : (isRtl ? 'حفظ إعدادات المنصة' : 'Save Platform Settings')}
               </Button>
             </div>
           </div>
-        </motion.div>
+          <div className="space-y-5">
+            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-card" data-owner-backup>
+              <h2 className="flex items-center gap-2 text-base font-black text-[#061A38] dark:text-white">
+                <Download className="size-5 text-[#087CF4]" />
+                {isRtl ? 'النسخ الاحتياطي' : 'Backup'}
+              </h2>
+              <p className="mt-1 text-xs leading-6 text-muted-foreground">
+                {isRtl
+                  ? 'ينزّل ملف JSON بالعيادات والمواعيد والروشتات والمصروفات وسجل العمليات. كلمات المرور ومفاتيح الـ AI لا تُضمَّن. احفظ الملف في مكان آمن لأنه يحتوي بيانات مرضى.'
+                  : 'Downloads a JSON file with clinics, appointments, prescriptions, expenses and the audit log. Passwords and AI keys are left out. Keep the file somewhere safe: it contains patient data.'}
+              </p>
+              <Button type="button" onClick={handleExportBackup} variant="outline" className="mt-4 h-10 w-full cursor-pointer rounded-xl text-sm font-bold">
+                <Download className="size-4" />
+                {isRtl ? 'تنزيل نسخة احتياطية' : 'Download backup'}
+              </Button>
+            </section>
+          </div>
+          <div className="xl:col-span-2">
+            <MedicineSyncMonitorWidget />
+          </div>
+        </div>
       )}
 
       {/* 7. Modal for Previewing Uploaded Prescription Template */}
@@ -5781,13 +5079,20 @@ function OwnerDashboard() {
           </div></>)}</LatchedModal>
 
       {/* Central Interactive Branch Manager for Platform Owner */}
-      {selectedBranchesModal && (
-        <OwnerBranchManager
-          clinics={clinics}
-          initialClinicId={selectedBranchesModal.clinic?.id}
-          onClose={() => setSelectedBranchesModal(null)}
-        />
-      )}
+      {/* Branches open in a popup over the page (it used to render at the very
+          bottom of the page, so "Branches" looked like it did nothing). */}
+      <Modal open={Boolean(selectedBranchesModal)} onClose={() => setSelectedBranchesModal(null)} size="full" mobile="fullscreen" dir={dir}>
+        <ModalHeader icon={<Building2 />} title={(isRtl ? 'فروع ' : 'Branches: ') + (selectedBranchesModal?.clinic?.clinicName || '')} />
+        <div className="yc-body">
+          {selectedBranchesModal && (
+            <OwnerBranchManager
+              clinics={clinics}
+              initialClinicId={selectedBranchesModal.clinic?.id}
+              onClose={() => setSelectedBranchesModal(null)}
+            />
+          )}
+        </div>
+      </Modal>
 
       {/* Audited Clinic Deletion Modal */}
       <LatchedModal value={deletionModal} onClose={() => setDeletionModal(null)} size="md" mobile="sheet" dir={dir} className="p-6 space-y-4 overflow-y-auto" tone="danger" showClose={false} dismissible={!deletionModal?.executing}>{(deletionModal) => (<>

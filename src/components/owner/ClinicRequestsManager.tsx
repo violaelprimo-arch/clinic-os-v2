@@ -411,43 +411,13 @@ export function ClinicRequestsManager({
   }, [requests])
 
   return (
-    <div className="space-y-6">
-      {/* Top Header & Overview */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-3xl bg-white dark:bg-[#081526] border border-sky-100 dark:border-slate-800 shadow-sm">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2">
-            <div className="w-10 h-10 rounded-2xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center font-bold">
-              <Inbox className="w-5 h-5" />
-            </div>
-            <div>
-              <h2 className="text-lg font-black text-slate-900 dark:text-white">
-                {isRtl ? 'طلبات تسجيل العيادات الجديدة' : 'New clinic registration requests'}
-              </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                {isRtl ? 'متابعة وإدارة طلبات الأطباء المسجلة عبر الصفحة الرئيسية وتحويلها لعيادات نشطة' : 'Track and manage doctor requests submitted from the home page and turn them into active clinics'}
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="text-xs font-bold px-3 py-1 bg-sky-50/50 dark:bg-slate-800">
-            {isRtl ? 'إجمالي الطلبات:' : 'Total requests:'} <strong className="mx-1 text-sky-600">{requests.length}</strong>
-          </Badge>
-          {counts.new > 0 && (
-            <Badge className="text-xs font-black px-3 py-1 bg-rose-500 text-white animate-pulse">
-              {counts.new} {isRtl ? 'طلب جديد بحاجة للمراجعة' : 'new requests need review'}
-            </Badge>
-          )}
-        </div>
-      </div>
-
+    <div className="space-y-4" data-owner-page="requests">
       {/* Filter and Search Bar */}
       <div className="p-4 rounded-2xl bg-white dark:bg-[#081526] border border-slate-200 dark:border-slate-800 space-y-4">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           {/* Search Input */}
           <div className="md:col-span-2 relative">
-            <Search className="w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
+            <Search className="w-4 h-4 absolute start-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
             <input
               type="text"
               value={searchQuery}
@@ -456,7 +426,7 @@ export function ClinicRequestsManager({
                 setCurrentPage(1)
               }}
               placeholder={(isRtl ? 'بحث باسم الدكتور، العيادة، الهاتف، الإيميل، أو رقم الطلب...' : 'Search by doctor, clinic, phone, email or request number...')}
-              className="w-full pl-4 pr-10 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
+              className="w-full pe-4 ps-10 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-sky-500"
             />
             {searchQuery && (
               <button
