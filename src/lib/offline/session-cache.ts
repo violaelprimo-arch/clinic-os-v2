@@ -72,6 +72,12 @@ export const OFFLINE_PAGES_CACHE = 'yalla-offline-pages-v1'
 export async function clearOfflineDataCache() {
   if (typeof window === 'undefined' || typeof caches === 'undefined') return
   try {
+    for (let i = localStorage.length - 1; i >= 0; i -= 1) {
+      const k = localStorage.key(i)
+      if (k && k.startsWith('yalla_offline_warm_')) localStorage.removeItem(k)
+    }
+  } catch { /* ignore */ }
+  try {
     await Promise.all([caches.delete(OFFLINE_DATA_CACHE), caches.delete(OFFLINE_PAGES_CACHE)])
   } catch { /* ignore */ }
 }

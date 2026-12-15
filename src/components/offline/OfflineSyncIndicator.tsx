@@ -15,6 +15,7 @@ import {
   type OutboxSyncedDetail,
 } from '@/lib/offline/outbox'
 import { useOfflineSync } from '@/lib/offline/useOfflineSync'
+import { warmOfflineCache } from '@/lib/offline/precache'
 
 function timeLabel(ms: number, isRtl: boolean) {
   try {
@@ -29,7 +30,7 @@ function timeLabel(ms: number, isRtl: boolean) {
  * waiting. Offline it tells staff their work is being kept on this device;
  * when the connection is back it shows the upload, then a short "all sent".
  */
-export function OfflineSyncIndicator({ slug, loginHref }: { slug: string; loginHref?: string }) {
+export function OfflineSyncIndicator({ slug, loginHref, area = 'admin' }: { slug: string; loginHref?: string; area?: 'admin' | 'lab' }) {
   const lang = useOptionalLanguage()
   const isRtl = lang ? lang.isRtl : true
   const { online, syncing, entries, pending, needsLogin, failed, syncNow } = useOfflineSync(slug)
@@ -73,6 +74,16 @@ export function OfflineSyncIndicator({ slug, loginHref }: { slug: string; loginH
       window.removeEventListener(OUTBOX_REJECTED_EVENT, onRejected)
     }
   }, [slug, isRtl])
+
+  // While online, store every screen of this clinic on the device in the
+  // background (after the page has settled), so all of them open offline.
+  useEffect(() => {
+    if (!slug) return
+    const timer = setTimeout(() => { void warmOfflineCache(slug, area).catch(() => {}) }, 4000)
+    const onOnline = () => { void warmOfflineCache(slug, area).catch(() => {}) }
+    window.addEventListener('online', onOnline)
+    return () => { clearTimeout(timer); window.removeEventListener('online', onOnline) }
+  }, [slug, area])
 
   // Warn before closing the tab while changes still wait (they stay saved on
   // this device, but staff should know they have not reached the clinic yet).

@@ -373,7 +373,7 @@ export default function LabPortalLayout({
           <MotionShell motionKey={pathname}>
             {children}
           </MotionShell>
-          <OfflineSyncIndicator slug={slug} loginHref={`/clinic/${slug}/login`} />
+          <OfflineSyncIndicator slug={slug} area="lab" loginHref={`/clinic/${slug}/login`} />
         </main>
       </div>
     </div>
