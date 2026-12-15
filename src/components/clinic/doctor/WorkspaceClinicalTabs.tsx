@@ -47,6 +47,7 @@ import { Label } from '@/components/ui/label'
 import { ClinicLoading } from '@/components/clinic/ClinicLoading'
 import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
 import { useEgyptianDrugs, type EgyptianDrug } from '@/hooks/useEgyptianDrugs'
+import { isQueuedResponse, offlineMutation } from '@/lib/offline/offline-fetch'
 
 const PrescriptionEditor = dynamic(
   () => import('@/components/clinic/PrescriptionEditor').then((m) => m.PrescriptionEditor),
@@ -312,7 +313,7 @@ export function WorkspaceClinicalTabs({
     }
     setSavingClinicalMeta(true)
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/appointments/manage`, {
+      const res = await offlineMutation(`/api/clinic/${encodeURIComponent(slug)}/appointments/manage`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
@@ -321,8 +322,13 @@ export function WorkspaceClinicalTabs({
           action: 'save_clinical_vitals',
           ...extraPatch,
         }),
+      }, {
+        kind: 'clinical-data',
+        labelAr: `بيانات سريرية ${String(selectedPatient?.patientName || '').trim()}`.trim(),
+        labelEn: `Clinical data for ${String(selectedPatient?.patientName || '').trim()}`.trim(),
       })
       const data = await res.json().catch(() => ({}))
+      const savedOffline = isQueuedResponse(res)
       if (!res.ok) throw new Error(data.error || 'SAVE_FAILED')
       onPatientClinicalPatch?.(apptId, extraPatch)
       if (typeof window !== 'undefined') {
@@ -332,7 +338,9 @@ export function WorkspaceClinicalTabs({
           }),
         )
       }
-      toast.success(successMsg)
+      toast.success(savedOffline
+        ? (isRtl ? 'اتحفظت على الجهاز وهتترفع أول ما النت يرجع' : 'Saved on this device; it will upload when the internet is back')
+        : successMsg)
       return true
     } catch {
       toast.error((isRtl ? 'تعذر حفظ البيانات السريرية — أعد المحاولة' : 'Unable to save clinical data — please try again'))

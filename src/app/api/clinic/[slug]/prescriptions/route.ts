@@ -16,6 +16,8 @@ import {
 } from '@/lib/server/whatsapp-scheduler'
 import { getClinicDocumentWhatsAppStatus } from '@/lib/server/send-clinic-document'
 import { normalizeRadiologyOrders } from '@/lib/prescription-types'
+import { withIdempotency } from '@/lib/server/idempotency'
+import { CLIENT_PRESCRIPTION_ID } from '@/lib/offline/client-ids'
 
 export const dynamic = 'force-dynamic'
 
@@ -35,7 +37,7 @@ export async function GET(
   return NextResponse.json({ whatsappStatus }, { headers: noStore })
 }
 
-export async function POST(
+async function handlePOST(
   req: NextRequest,
   context: { params: Promise<{ slug: string }> },
 ) {
@@ -166,7 +168,12 @@ export async function POST(
   if (savedRxId && existingRx) {
     await writeDocument(`prescriptions/${savedRxId}`, rxPayload, true)
   } else {
-    savedRxId = `rx_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+    // An unused device-made id (offline save) is kept so later edits of the
+    // same prescription, also replayed from the device, update this record.
+    // createDocument fails if the id exists, so no other record is touched.
+    savedRxId = CLIENT_PRESCRIPTION_ID.test(existingRxId) && !existingRx
+      ? existingRxId
+      : `rx_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
     await createDocument('prescriptions', rxPayload, savedRxId)
   }
 
@@ -263,3 +270,5 @@ export async function POST(
     { headers: noStore },
   )
 }
+
+export const POST = withIdempotency('prescriptions:POST', handlePOST)

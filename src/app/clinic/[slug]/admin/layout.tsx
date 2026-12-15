@@ -10,7 +10,7 @@ import {
   Package, FlaskConical, Stethoscope,
   Plus,
 } from 'lucide-react'
-import { db, auth } from '@/lib/firebase'
+import { db, auth, clearFirestoreDeviceCache } from '@/lib/firebase'
 import { CommandPalette } from '@/components/clinic/CommandPalette'
 import { collection, query, where, onSnapshot, doc } from 'firebase/firestore'
 import { signOut, signInWithCustomToken } from 'firebase/auth'
@@ -33,6 +33,10 @@ import { ClinicProfileProvider } from '@/context/ClinicProfileContext'
 import { useClinicWhatsAppPolicy } from '@/lib/useClinicWhatsAppPolicy'
 import { serverMessage, doctorDisplayName } from '@/lib/utils'
 import { invalidateClinicProfileCache, primeClinicProfileCache } from '@/lib/clinic-profile-client'
+import { OfflineSyncIndicator } from '@/components/offline/OfflineSyncIndicator'
+import { clearOfflineDataCache, clearOfflineSession, readOfflineSession, saveOfflineSession } from '@/lib/offline/session-cache'
+import { isNetworkError, listOutbox } from '@/lib/offline/outbox'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 export default function AdminLayout({
   children,
@@ -167,11 +171,33 @@ export default function AdminLayout({
       try {
         // Cookies are shared by the service domain. Firebase persistence is per
         // origin, so establish its identity before child Firestore listeners.
-        const res = await fetch('/api/auth/session', {
-          method: 'POST', credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ clinicSlug: slug }), cache: 'no-store',
-        })
+        let res: Response
+        try {
+          res = await fetch('/api/auth/session', {
+            method: 'POST', credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ clinicSlug: slug }), cache: 'no-store',
+          })
+        } catch (networkError) {
+          // No internet: open the screen from the last verified session on
+          // this device so staff can keep working; changes are queued and the
+          // server checks the session again when they are uploaded.
+          const cached = isNetworkError(networkError) ? readOfflineSession<any, any>(slug) : null
+          if (!cached?.clinic?.id || !active) throw networkError
+          if (cached.user?.role === 'lab') {
+            window.location.href = `/clinic/${slug}/lab`
+            return
+          }
+          setRole(cached.user.role)
+          setMustChangePassword(false)
+          if (cached.user.role === 'assistant' && cached.user.branchId) {
+            setSelectedBranchId(cached.user.branchId)
+          }
+          primeClinicProfileCache(slug, cached.clinic)
+          setClinic(cached.clinic)
+          setIsAuthenticated(true)
+          return
+        }
         const data = await res.json().catch(() => ({}))
         if (!active) return
         if (res.status === 401 || (data.user && data.user.slug !== slug)) {
@@ -205,6 +231,7 @@ export default function AdminLayout({
         await signInWithCustomToken(auth, data.firebaseCustomToken)
         if (!active) return
         primeClinicProfileCache(slug, data.clinic)
+        saveOfflineSession(slug, data.user, data.clinic)
         setClinic(data.clinic)
         setIsAuthenticated(true)
       } catch (error) {
@@ -223,10 +250,26 @@ export default function AdminLayout({
   }, [pathname])
 
   const handleLogout = async () => {
-    await signOut(auth)
+    const waiting = (await listOutbox()).filter((entry) => entry.slug === slug)
+    if (waiting.length > 0) {
+      const ok = await confirmDialog({
+        title: isRtl ? 'فيه تعديلات لسه ما اترفعتش' : 'Some changes are not uploaded yet',
+        description: isRtl
+          ? `${waiting.length} تعديل محفوظ على الجهاز ده ومستني النت. هيترفع بعد ما حد من العيادة يسجّل دخول تاني على نفس الجهاز. تخرج برضه؟`
+          : `${waiting.length} change(s) are saved on this device waiting for the internet. They will upload after someone from this clinic signs in again on this device. Log out anyway?`,
+        confirmLabel: isRtl ? 'خروج' : 'Log out',
+        cancelLabel: isRtl ? 'رجوع' : 'Back',
+        tone: 'warning',
+      })
+      if (!ok) return
+    }
+    clearOfflineSession(slug)
+    await clearOfflineDataCache()
+    await signOut(auth).catch(() => {})
     localStorage.removeItem('clinic_role')
     localStorage.removeItem('clinic_session_token')
     await fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {})
+    await clearFirestoreDeviceCache()
     window.location.href = `/clinic/${slug}/login`
   }
 
@@ -750,6 +793,7 @@ export default function AdminLayout({
                 <ClinicAccessProvider readOnly={subscriptionSuspended}>
                   {children}
                 </ClinicAccessProvider>
+                <OfflineSyncIndicator slug={slug} loginHref={`/clinic/${slug}/login`} />
               </ClinicProfileProvider>
             </div>
           )}

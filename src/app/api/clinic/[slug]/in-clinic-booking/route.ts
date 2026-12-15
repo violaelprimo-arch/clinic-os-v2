@@ -26,8 +26,9 @@ import { isClinicSuspended } from '@/lib/clinicAccessPolicy'
 import { scheduleBackgroundTask } from '@/lib/server/background-task'
 import { scheduleAppointmentNotifications } from '@/lib/server/whatsapp-scheduler'
 import { allocateOrGetClinicPatientServer } from '@/lib/server/erp-store'
+import { withIdempotency } from '@/lib/server/idempotency'
 
-export async function POST(
+async function handlePOST(
   req: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
@@ -458,3 +459,5 @@ export async function POST(
     )
   }
 }
+
+export const POST = withIdempotency('in-clinic-booking:POST', handlePOST)

@@ -21,6 +21,8 @@ import { BarcodeSvg, generateCodeSvgMarkup } from '@/components/clinic/lab/Barco
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
 import { printHtmlViaIframe } from '@/lib/printService'
 import { LabWorkflowStepper } from '@/components/clinic/lab/YallaLabMotion'
+import { fetchLabSnapshot, labMutation, useLabOfflineReload } from '@/lib/offline/lab-offline'
+import { isQueuedResponse } from '@/lib/offline/offline-fetch'
 
 const NEXT_STAGE: Record<string, { toStatus: string; label: string; navigateToEditor?: boolean } | undefined> = {
   requested: { toStatus: 'sample_collected', label: 'تسجيل سحب العينة' },
@@ -48,7 +50,7 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
     setLoading(true)
     try {
       const [res, prof] = await Promise.all([
-        fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store' }),
+        fetchLabSnapshot(slug, `/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store' }),
         loadClinicProfile(slug).catch(() => null),
       ])
       if (prof) setClinic(prof)
@@ -68,6 +70,7 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
       setLoading(false)
     }
   }
+  useLabOfflineReload(() => loadOrders())
 
   useEffect(() => {
     void loadOrders()
@@ -84,11 +87,8 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
   const handleTransition = async (orderId: string, toStatus: string) => {
     setTransitioning(true)
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action: 'transition_order', orderId, toStatus }),
-      })
+      const res = await labMutation(slug, { action: 'transition_order', orderId, toStatus })
+      if (isQueuedResponse(res)) { await loadOrders(); return }
       const data = await res.json().catch(() => ({}))
       if (!res.ok) return toast.error(data.error || 'تعذر تحديث المرحلة')
       toast.success(`تم تحديث الحالة إلى: ${LAB_STATUS_LABELS[toStatus as keyof typeof LAB_STATUS_LABELS] || toStatus}`)

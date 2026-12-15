@@ -23,7 +23,13 @@ export default function PatientProfilePage({
   params: Promise<{ slug: string; patientId: string }>
 }) {
   const resolvedParams = use(params)
-  const { slug, patientId } = resolvedParams
+  const { slug } = resolvedParams
+  // Offline, every patient file is served from one stored copy of this page,
+  // so the id is read from the address bar (identical to the route param online).
+  const fromAddress = typeof window !== 'undefined'
+    ? /\/admin\/patients\/([^/?#]+)/.exec(window.location.pathname)?.[1]
+    : undefined
+  const patientId = fromAddress || resolvedParams.patientId
 
-  return <PatientProfileClient slug={slug} patientId={patientId} />
+  return <PatientProfileClient key={patientId} slug={slug} patientId={patientId} />
 }

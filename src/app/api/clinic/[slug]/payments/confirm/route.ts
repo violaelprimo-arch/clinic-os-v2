@@ -7,6 +7,7 @@ import { dispatchPatientPushNotification } from '@/lib/pushDispatcher'
 import { enqueueTransactionalWhatsApp } from '@/lib/server/whatsapp-scheduler'
 import { scheduleBackgroundTask } from '@/lib/server/background-task'
 import { upsertAppointmentInRoom } from '@/lib/server/queue-room-client'
+import { withIdempotency } from '@/lib/server/idempotency'
 
 export const dynamic = 'force-dynamic'
 
@@ -14,7 +15,7 @@ const noStore = {
   'Cache-Control': 'private, no-store, no-cache, must-revalidate',
 }
 
-export async function POST(
+async function handlePOST(
   req: NextRequest,
   { params }: { params: Promise<{ slug: string }> }
 ) {
@@ -143,3 +144,5 @@ export async function POST(
     )
   }
 }
+
+export const POST = withIdempotency('payments/confirm:POST', handlePOST)

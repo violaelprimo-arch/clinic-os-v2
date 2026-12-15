@@ -6,6 +6,7 @@ import {
   type QueueTransitionAction,
 } from '@/lib/server/queue-transition'
 import { isFirestoreQuotaError } from '@/lib/server/firebase-rest'
+import { withIdempotency } from '@/lib/server/idempotency'
 
 export const dynamic = 'force-dynamic'
 
@@ -13,7 +14,7 @@ const noStore = {
   'Cache-Control': 'private, no-store, no-cache, must-revalidate',
 }
 
-export async function POST(
+async function handlePOST(
   req: NextRequest,
   { params }: { params: Promise<{ slug: string }> },
 ) {
@@ -50,3 +51,5 @@ export async function POST(
     )
   }
 }
+
+export const POST = withIdempotency('appointments/transition:POST', handlePOST)

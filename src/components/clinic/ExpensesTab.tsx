@@ -20,6 +20,7 @@ import { publishClinicQueueSignal } from '@/lib/queueSync'
 import { useLanguage } from '@/context/LanguageContext'
 import { serverMessage } from '@/lib/utils'
 import { Modal, ModalHeader, LatchedModal } from '@/components/ui/modal'
+import { isQueuedResponse, offlineMutation } from '@/lib/offline/offline-fetch'
 
 interface ExpensesTabProps {
   slug: string
@@ -161,7 +162,7 @@ export function ExpensesTab({
     setSaving(true)
     try {
       const selectedBranch = branches.find((b) => b.id === branchId)
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/expenses`, {
+      const res = await offlineMutation(`/api/clinic/${encodeURIComponent(slug)}/expenses`, {
         method: editingExpense ? 'PATCH' : 'POST',
         headers: { 'Content-Type': 'application/json' },
         credentials: 'same-origin',
@@ -192,8 +193,17 @@ export function ExpensesTab({
                 notes: notes.trim(),
               },
         ),
+      }, {
+        kind: 'expense',
+        labelAr: `مصروف: ${description.trim()}`,
+        labelEn: `Expense: ${description.trim()}`,
       })
       const data = await res.json().catch(() => ({}))
+      if (isQueuedResponse(res)) {
+        toast.success(isRtl ? 'المصروف اتحفظ على الجهاز وهيظهر في القائمة بعد ما يترفع' : 'Expense saved on this device; it appears in the list once uploaded')
+        setDrawerOpen(false)
+        return
+      }
       if (!res.ok) {
         toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر حفظ المصروف' : 'Could not save the expense'))
         return

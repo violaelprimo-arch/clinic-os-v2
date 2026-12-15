@@ -24,6 +24,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { LAB_STATUS_LABELS, LAB_STATUS_LABELS_EN, type LabOrder, type LabTestDefinition } from '@/lib/clinic-erp'
 import { LabKpiCard } from '@/components/clinic/lab/YallaLabMotion'
 import { Modal, ModalHeader } from '@/components/ui/modal'
+import { fetchLabSnapshot, labMutation, useLabOfflineReload } from '@/lib/offline/lab-offline'
 
 export default function LabOrdersPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
@@ -48,7 +49,7 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
   const loadOrders = async () => {
     setLoading(true)
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store' })
+      const res = await fetchLabSnapshot(slug, `/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store' })
       const data = await res.json().catch(() => ({}))
       if (res.ok) {
         setOrders(data.orders || [])
@@ -64,6 +65,7 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
       setLoading(false)
     }
   }
+  useLabOfflineReload(() => loadOrders())
 
   useEffect(() => {
     void loadOrders()
@@ -96,18 +98,14 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
     if (!chosen.length) return toast.error('اختر تحليلاً أو فحصاً واحداً على الأقل')
     setCreating(true)
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const res = await labMutation(slug, {
           action: 'create_order',
           patientName: newPatientName.trim(),
           patientPhone: newPatientPhone.trim(),
           orderType: newOrderType,
           tests: chosen,
           paymentStatus: 'unpaid',
-        }),
-      })
+        })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) return toast.error(data.error || 'تعذر إنشاء الطلب')
       toast.success('تم إنشاء طلب التحليل بنجاح')

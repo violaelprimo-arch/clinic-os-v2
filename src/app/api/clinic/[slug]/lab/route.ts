@@ -32,6 +32,7 @@ import {
 import { enqueueTransactionalWhatsApp, getClinicWhatsAppConfigForQueue } from '@/lib/server/whatsapp-scheduler'
 import { scheduleBackgroundTask } from '@/lib/server/background-task'
 import { upsertLabOrderInRoom } from '@/lib/server/queue-room-client'
+import { withIdempotency } from '@/lib/server/idempotency'
 
 export const dynamic = 'force-dynamic'
 
@@ -187,7 +188,7 @@ export async function GET(
   }
 }
 
-export async function POST(
+async function handlePOST(
   req: NextRequest,
   context: { params: Promise<{ slug: string }> },
 ) {
@@ -550,3 +551,5 @@ export async function POST(
     return NextResponse.json({ error: err?.message || 'تعذر تنفيذ العملية' }, { status, headers: noStore })
   }
 }
+
+export const POST = withIdempotency('lab:POST', handlePOST)

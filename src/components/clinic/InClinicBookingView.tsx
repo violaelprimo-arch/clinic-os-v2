@@ -31,6 +31,8 @@ import { Branch } from '@/types/clinic'
 import { getClinicBranches } from '@/lib/branchService'
 import Link from 'next/link'
 import { serverMessage } from '@/lib/utils'
+import { isQueuedResponse, offlineMutation } from '@/lib/offline/offline-fetch'
+import { OUTBOX_SYNCED_EVENT, type OutboxSyncedDetail } from '@/lib/offline/outbox'
 
 interface PatientMatch {
   name: string
@@ -285,7 +287,7 @@ export function InClinicBookingView({
     setIsSubmitting(true)
     try {
       const token = localStorage.getItem('clinic_session_token') || ''
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/in-clinic-booking`, {
+      const res = await offlineMutation(`/api/clinic/${encodeURIComponent(slug)}/in-clinic-booking`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -307,9 +309,32 @@ export function InClinicBookingView({
           notes: internalNotes.trim() || undefined,
           residence: residence?.governorateId ? residence : undefined
         })
+      }, {
+        kind: 'booking',
+        labelAr: `حجز ${patientName.trim()}`,
+        labelEn: `Booking for ${patientName.trim()}`,
       })
 
       const data = await res.json()
+
+      if (isQueuedResponse(res)) {
+        // No internet: the booking is kept on this device and sent (with the
+        // same idempotency key) when the connection returns. The queue number
+        // is given by the server then, so it is shown as pending for now.
+        toast.success(isRtl ? 'اتحفظ الحجز على الجهاز، وهيترفع ويتحدد رقم الدور أول ما النت يرجع' : 'Booking saved on this device. It will upload and get a queue number when the internet is back.')
+        setBookingConfirmedResult({
+          offlinePending: true,
+          offlineKey: data.idempotencyKey,
+          patientName: patientName.trim(),
+          phone: phone.trim(),
+          serviceName: selectedService?.name || '',
+          branchName: selectedBranch?.name || '',
+          date: bookingDate,
+          paymentStatus: paymentStatus === 'paid' ? 'paid' : 'unpaid',
+          queueNumber: null,
+        })
+        return
+      }
 
       if (!res.ok || !data.success) {
         throw new Error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر تأكيد الحجز' : 'Failed to confirm booking'))
@@ -326,13 +351,28 @@ export function InClinicBookingView({
     }
   }
 
+  // When an offline booking shown on screen gets uploaded, show its real
+  // queue number without asking the receptionist to do anything.
+  useEffect(() => {
+    const pendingKey = bookingConfirmedResult?.offlinePending ? bookingConfirmedResult.offlineKey : null
+    if (!pendingKey) return
+    const onSynced = (event: Event) => {
+      const detail = (event as CustomEvent<OutboxSyncedDetail>).detail
+      if (detail?.entry?.id !== pendingKey) return
+      const appointment = (detail.data as { appointment?: unknown } | null)?.appointment
+      if (appointment) setBookingConfirmedResult(appointment)
+    }
+    window.addEventListener(OUTBOX_SYNCED_EVENT, onSynced)
+    return () => window.removeEventListener(OUTBOX_SYNCED_EVENT, onSynced)
+  }, [bookingConfirmedResult])
+
   // 4. WhatsApp & Copy Helpers
   const baseUrl = typeof window !== 'undefined' ? window.location.origin : ''
   const trackUrl = `${baseUrl}/clinic/${encodeURIComponent(slug)}/track`
   const patientPortalUrl = `${baseUrl}/clinic/${encodeURIComponent(slug)}/patient`
 
   const confirmationMessage = useMemo(() => {
-    if (!bookingConfirmedResult) return ''
+    if (!bookingConfirmedResult || bookingConfirmedResult.offlinePending) return ''
     return formatInClinicBookingWhatsAppMessage({
       clinicName: clinic?.clinicName || (isRtl ? 'يلا كلينيك' : 'Yalla Clinic'),
       serviceName: bookingConfirmedResult.serviceName,
@@ -422,9 +462,15 @@ export function InClinicBookingView({
                 <CheckCircle2 className="w-7 h-7" />
               </div>
               <div>
+                {bookingConfirmedResult.offlinePending ? (
+                  <span className="text-xs font-black text-amber-600 dark:text-amber-400">
+                    {isRtl ? 'مفيش إنترنت: الحجز اتحفظ على الجهاز وهيترفع تلقائي' : 'Offline: booking saved on this device and will upload automatically'}
+                  </span>
+                ) : (
                 <span className="text-xs font-black text-emerald-600 dark:text-emerald-400">
                   {isRtl ? 'تم تأكيد الحجز وإدراجه في الطابور بنجاح' : 'Booking Successfully Confirmed & Queued'}
                 </span>
+                )}
                 <h3 className="text-xl font-black text-foreground">
                   {bookingConfirmedResult.patientName}
                 </h3>
@@ -437,9 +483,15 @@ export function InClinicBookingView({
               <span className="text-[11px] font-bold text-muted-foreground block">
                 {isRtl ? 'رقم تذكرة الدور المخصص' : 'Allocated Ticket #'}
               </span>
+              {bookingConfirmedResult.offlinePending ? (
+                <strong className="text-sm font-black text-amber-600 block mt-1">
+                  {isRtl ? 'هيتحدد أول ما النت يرجع' : 'Assigned when back online'}
+                </strong>
+              ) : (
               <strong className="text-3xl font-black text-primary font-mono block">
                 #{bookingConfirmedResult.queueNumber}
               </strong>
+              )}
             </div>
           </div>
 
@@ -483,6 +535,7 @@ export function InClinicBookingView({
           </div>
 
           {/* Message Preview Box */}
+          {!bookingConfirmedResult.offlinePending && (
           <div className="space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-foreground">
@@ -501,9 +554,11 @@ export function InClinicBookingView({
               {confirmationMessage}
             </pre>
           </div>
+          )}
 
           {/* Action Buttons */}
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
+            {!bookingConfirmedResult.offlinePending && (<>
             <Button
               type="button"
               onClick={handleOpenWhatsApp}
@@ -522,6 +577,7 @@ export function InClinicBookingView({
               <Copy className="w-4 h-4" />
               <span>{isRtl ? 'نسخ رسالة المتابعة' : 'Copy Message'}</span>
             </Button>
+            </>)}
 
             <Button
               type="button"

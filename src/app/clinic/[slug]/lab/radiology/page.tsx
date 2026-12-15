@@ -29,6 +29,7 @@ import { A4LabReport, ReportDesignControls, type LabReportDesignStyle } from '@/
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
 import { MotionStagger, MotionStaggerItem } from '@/components/common/MotionShell'
 import { getLabDisplayPatientName, type LabOrder, type LabResultRecord, type LabTestDefinition, type RadiologyAttachment } from '@/lib/clinic-erp'
+import { fetchLabSnapshot, labMutation, useLabOfflineReload } from '@/lib/offline/lab-offline'
 
 export default function LabRadiologyPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
@@ -103,10 +104,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
     const studyCode = catalogMatch?.code || studyModality.toUpperCase()
     setCreatingQuick(true)
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const res = await labMutation(slug, {
           action: 'create_order',
           patientName: quickPatientName.trim(),
           patientPhone: quickPatientPhone.trim(),
@@ -122,8 +120,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
             },
           ],
           paymentStatus: 'unpaid',
-        }),
-      })
+        })
       const data = await res.json().catch(() => ({}))
       if (!res.ok) return toast.error(data.error || 'تعذر إنشاء طلب الأشعة')
       toast.success('تم إنشاء طلب الأشعة وفتح التقرير')
@@ -141,7 +138,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
   const loadData = async () => {
     try {
       const [res, clinicProfile] = await Promise.all([
-        fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store' }),
+        fetchLabSnapshot(slug, `/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store' }),
         loadClinicProfile(slug).catch(() => null),
       ])
       if (clinicProfile) {
@@ -169,6 +166,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
       toast.error('تعذر تحميل بيانات الأشعة')
     }
   }
+  useLabOfflineReload(() => loadData())
 
   useEffect(() => {
     void loadData()
@@ -238,10 +236,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
     if (!selectedOrder) return toast.error('اختر مريضاً أولاً')
     setSaving(true)
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const res = await labMutation(slug, {
           action: 'save_result',
           orderId: selectedOrder.id,
           resultId: existingResult?.id,
@@ -253,8 +248,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
           radiologyAttachments: attachments,
           notes: impression,
           approve,
-        }),
-      })
+        })
       const data = await res.json()
       if (!res.ok) return toast.error(data.error || 'تعذر حفظ تقرير الأشعة')
       toast.success(approve ? 'تم حفظ واعتماد تقرير الأشعة!' : 'تم حفظ مسودة تقرير الأشعة')

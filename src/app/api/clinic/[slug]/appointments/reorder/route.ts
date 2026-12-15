@@ -3,6 +3,7 @@ import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { sameOriginMutation } from '@/lib/server/push-access'
 import { isFirestoreQuotaError, readDocument, writeDocument } from '@/lib/server/firebase-rest'
 import { upsertAppointmentInRoom } from '@/lib/server/queue-room-client'
+import { withIdempotency } from '@/lib/server/idempotency'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,7 +19,7 @@ const ID_RE = /^[A-Za-z0-9_-]{1,128}$/
  * queueRankedAt batch stamp that sortQueue() applies everywhere
  * (reception, doctor, TV, patient tracking and server "call next").
  */
-export async function POST(
+async function handlePOST(
   req: NextRequest,
   { params }: { params: Promise<{ slug: string }> },
 ) {
@@ -96,3 +97,5 @@ export async function POST(
     )
   }
 }
+
+export const POST = withIdempotency('appointments/reorder:POST', handlePOST)

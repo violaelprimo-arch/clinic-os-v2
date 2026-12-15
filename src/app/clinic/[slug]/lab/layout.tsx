@@ -35,6 +35,10 @@ import { useLanguage } from '@/context/LanguageContext'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
 import { normalizeLabPermissions } from '@/lib/clinic-erp'
 import { doctorDisplayName } from '@/lib/utils'
+import { OfflineSyncIndicator } from '@/components/offline/OfflineSyncIndicator'
+import { clearOfflineDataCache, clearOfflineSession, readOfflineSession, saveOfflineSession } from '@/lib/offline/session-cache'
+import { isNetworkError } from '@/lib/offline/outbox'
+import { clearFirestoreDeviceCache } from '@/lib/firebase'
 
 export default function LabPortalLayout({
   children,
@@ -56,10 +60,21 @@ export default function LabPortalLayout({
     let active = true
     const init = async () => {
       try {
-        const [sessRes, profileClinic] = await Promise.all([
-          fetch('/api/auth/session', { cache: 'no-store' }),
-          loadClinicProfile(slug, { force: true }).catch(() => null),
-        ])
+        let sessRes: Response
+        let profileClinic: any
+        try {
+          ;[sessRes, profileClinic] = await Promise.all([
+            fetch('/api/auth/session', { cache: 'no-store' }),
+            loadClinicProfile(slug, { force: true }).catch(() => null),
+          ])
+        } catch (networkError) {
+          // Offline: reopen from the last verified session on this device.
+          const cached = isNetworkError(networkError) ? readOfflineSession<any, any>(slug) : null
+          if (!cached || !active) throw networkError
+          setUser(cached.user)
+          setClinic(cached.clinic)
+          return
+        }
         if (!active) return
         if (!sessRes.ok) {
           window.location.href = `/clinic/${slug}/login`
@@ -77,6 +92,7 @@ export default function LabPortalLayout({
         }
         setUser(u)
         setClinic(profileClinic)
+        saveOfflineSession(slug, u, profileClinic)
       } catch {
         if (active) window.location.href = `/clinic/${slug}/login`
       } finally {
@@ -94,9 +110,12 @@ export default function LabPortalLayout({
   }, [pathname])
 
   const handleLogout = async () => {
+    clearOfflineSession(slug)
+    await clearOfflineDataCache()
     localStorage.removeItem('clinic_role')
     localStorage.removeItem('clinic_session_token')
     await fetch('/api/auth/session', { method: 'DELETE' }).catch(() => {})
+    await clearFirestoreDeviceCache()
     window.location.href = `/clinic/${slug}/login`
   }
 
@@ -354,6 +373,7 @@ export default function LabPortalLayout({
           <MotionShell motionKey={pathname}>
             {children}
           </MotionShell>
+          <OfflineSyncIndicator slug={slug} area="lab" loginHref={`/clinic/${slug}/login`} />
         </main>
       </div>
     </div>

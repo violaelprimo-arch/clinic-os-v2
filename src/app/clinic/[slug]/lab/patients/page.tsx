@@ -21,6 +21,7 @@ import { getLabDisplayPatientName, type LabOrder, type LabResultRecord } from '@
 import { toast } from 'sonner'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
 import { LatchedModal } from '@/components/ui/modal'
+import { fetchLabSnapshot } from '@/lib/offline/lab-offline'
 
 export default function LabPatientsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
@@ -40,7 +41,7 @@ export default function LabPatientsPage({ params }: { params: Promise<{ slug: st
     try {
       const [pRes, lRes, prof] = await Promise.all([
         fetch(`/api/clinic/${encodeURIComponent(slug)}/patients/search?q=${encodeURIComponent(q)}`, { cache: 'no-store' }),
-        fetch(`/api/clinic/${encodeURIComponent(slug)}/lab?historyOnly=1`, { cache: 'no-store' }),
+        fetchLabSnapshot(slug, `/api/clinic/${encodeURIComponent(slug)}/lab?historyOnly=1`, { cache: 'no-store' }),
         loadClinicProfile(slug).catch(() => null),
       ])
       if (prof) setClinic(prof)
