@@ -12,7 +12,7 @@ import { Search, UserPlus, Phone, Calendar, Clock, MessageCircle, FileText, Chev
 import { AnimatedNumber } from '@/components/common/AnimatedNumber'
 import Link from 'next/link'
 import { db } from '@/lib/firebase'
-import { collection, query, where, getDocs, addDoc, onSnapshot, doc, deleteDoc, updateDoc, limit } from 'firebase/firestore'
+import { collection, query, where, getDocs, addDoc, onSnapshot, doc, updateDoc, limit } from 'firebase/firestore'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
@@ -22,7 +22,7 @@ import { printHtmlViaIframe, generatePatientsReportHtml } from '@/lib/printServi
 import { useLanguage } from '@/context/LanguageContext'
 import { useClinicReadOnly } from '@/context/ClinicAccessContext'
 import { PhoneInputWithCountry } from '@/components/ui/PhoneInputWithCountry'
-import { cleanPhoneForWhatsApp, validatePhoneNumber, DEFAULT_COUNTRY, CountryInfo, getPhoneSearchVariants, formatPhoneForDisplay } from '@/lib/countryPhoneHelper'
+import { cleanPhoneForWhatsApp, validatePhoneNumber, DEFAULT_COUNTRY, CountryInfo, formatPhoneForDisplay } from '@/lib/countryPhoneHelper'
 import { openManualWhatsAppChat } from '@/lib/whatsappShare'
 import { useClinicWhatsAppPolicy } from '@/lib/useClinicWhatsAppPolicy'
 import {
@@ -408,116 +408,84 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
   }
 
   
+  const isDoctorUser = staffRole === 'doctor'
+  const [deleting, setDeleting] = useState(false)
+
+  /** Deletion runs on the server (doctor session, this clinic only). */
+  const callDeleteApi = async (payload: Record<string, unknown>) => {
+    const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/patients/delete`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      body: JSON.stringify(payload),
+    })
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok || !data.success) {
+      const code = String(data?.error || '')
+      const msg =
+        code === 'DOCTOR_ROLE_REQUIRED'
+          ? (isRtl ? 'حذف المرضى متاح للطبيب فقط' : 'Only the doctor can delete patients')
+          : code === 'PATIENT_NOT_FOUND'
+          ? (isRtl ? 'المريض ده مش موجود أو اتحذف قبل كده' : 'This patient was not found or was already deleted')
+          : code === 'FIRESTORE_BUSY'
+          ? (isRtl ? 'قاعدة البيانات مشغولة، جرّب تاني بعد شوية' : 'The database is busy, try again shortly')
+          : ''
+      throw new Error(msg)
+    }
+    return data as { total: number; deleted: Record<string, number> }
+  }
+
   const handleDeleteAllPatients = async () => {
-    if (isReadOnly) return
+    if (isReadOnly || !isDoctorUser || deleting) return
     if (!(await confirmDialog({
       tone: 'danger',
       title: isRtl ? 'حذف كل المرضى نهائيًا؟' : 'Permanently delete all patients?',
       description: isRtl
-        ? 'هيتمسح كل سجل المرضى والروشتات وحسابات المرضى والزيارات. الإجراء ده مالوش رجوع.'
-        : 'All patient records, prescriptions, patient accounts and visits will be erased. This cannot be undone.',
+        ? 'هيتمسح كل سجل المرضى وملفاتهم والزيارات والروشتات والفواتير والتحاليل وحسابات المرضى، وأرقام الدور وأكواد المرضى هتبدأ من الأول. الإجراء ده مالوش رجوع.'
+        : 'All patient files, visits, prescriptions, invoices, lab orders and patient accounts will be erased, and queue numbers and patient codes start over. This cannot be undone.',
       requireText: isRtl ? 'حذف الكل' : 'DELETE ALL',
       confirmLabel: isRtl ? 'احذف كل المرضى' : 'Delete all patients',
     }))) return
 
+    setDeleting(true)
+    const toastId = toast.loading(isRtl ? 'جاري مسح كل المرضى...' : 'Deleting all patients...')
     try {
-      const targetClinicIds = Array.from(new Set([clinicId, slug].filter(Boolean) as string[]))
-
-      for (const cId of targetClinicIds) {
-        // 1. Delete all appointments
-        const apptSnap = await getDocs(query(collection(db, 'appointments'), where('clinic_id', '==', cId)))
-        for (const docSnap of apptSnap.docs) {
-          await deleteDoc(doc(db, 'appointments', docSnap.id))
-        }
-
-        // 2. Delete all prescriptions
-        const rxSnap = await getDocs(query(collection(db, 'prescriptions'), where('clinic_id', '==', cId)))
-        for (const docSnap of rxSnap.docs) {
-          await deleteDoc(doc(db, 'prescriptions', docSnap.id))
-        }
-
-        // 3. Delete all patient accounts
-        const paSnap = await getDocs(query(collection(db, 'patient_accounts'), where('clinic_id', '==', cId)))
-        for (const docSnap of paSnap.docs) {
-          await deleteDoc(doc(db, 'patient_accounts', docSnap.id))
-        }
-
-        // 4. Delete patient notifications
-        const notifSnap = await getDocs(query(
-          collection(db, 'notifications'),
-          where('clinicId', '==', cId),
-          where('recipientType', '==', 'patient')
-        ))
-        for (const docSnap of notifSnap.docs) {
-          await deleteDoc(doc(db, 'notifications', docSnap.id))
-        }
-      }
-
+      const data = await callDeleteApi({ mode: 'all', confirm: true })
       setRawAppointments([])
-      toast.success((isRtl ? 'تم مسح جميع المرضى وسجلات الروشتات والحسابات والزيارات بنجاح' : 'All patients, prescriptions, accounts, and visits were erased'))
-    } catch (err) {
+      setPatientMetaByPhone({})
+      toast.success(
+        isRtl ? `تم مسح جميع المرضى (${data.total} سجل)` : `All patients were deleted (${data.total} records)`,
+        { id: toastId },
+      )
+    } catch (err: any) {
       console.error(err)
-      toast.error((isRtl ? 'حدث خطأ أثناء المسح' : 'Something went wrong while erasing'))
+      toast.error(err?.message || (isRtl ? 'حدث خطأ أثناء المسح' : 'Something went wrong while erasing'), { id: toastId })
+    } finally {
+      setDeleting(false)
     }
   }
 
   const handleDeletePatient = async (phone: string, name: string) => {
-    if (isReadOnly) return
-    if (!(await confirmDialog({ title: isRtl ? `هل أنت متأكد من حذف المريض ${name} وجميع زياراته وروشتاته وحسابه نهائياً؟` : `Permanently delete ${name} with all visits, prescriptions, and account?`, tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) return
+    if (isReadOnly || !isDoctorUser || deleting) return
+    if (!(await confirmDialog({
+      tone: 'danger',
+      title: isRtl ? `حذف ${name} نهائيًا؟` : `Permanently delete ${name}?`,
+      description: isRtl
+        ? 'هيتمسح ملف المريض وكل زياراته وروشتاته وفواتيره وتحاليله وحسابه. أي مريض تاني مسجل على نفس رقم الموبايل هيتمسح معاه.'
+        : 'The patient file with all visits, prescriptions, invoices, lab orders and account will be erased. Anyone else registered on the same mobile number is deleted too.',
+      confirmLabel: isRtl ? 'احذف المريض' : 'Delete patient',
+    }))) return
+
+    setDeleting(true)
     try {
-      const targetClinicIds = Array.from(new Set([clinicId, slug].filter(Boolean) as string[]))
-      const phoneVariants = getPhoneSearchVariants(phone)
-      const searchPhones = phoneVariants.length > 0 ? phoneVariants.slice(0, 10) : [phone]
-
-      for (const cId of targetClinicIds) {
-        // 1. Delete patient appointments
-        const apptSnap = await getDocs(query(
-          collection(db, 'appointments'),
-          where('clinic_id', '==', cId),
-          where('phone', 'in', searchPhones)
-        ))
-        for (const docSnap of apptSnap.docs) {
-          await deleteDoc(doc(db, 'appointments', docSnap.id))
-        }
-
-        // 2. Delete patient prescriptions
-        const rxSnap = await getDocs(query(
-          collection(db, 'prescriptions'),
-          where('clinic_id', '==', cId),
-          where('patientPhone', 'in', searchPhones)
-        ))
-        for (const docSnap of rxSnap.docs) {
-          await deleteDoc(doc(db, 'prescriptions', docSnap.id))
-        }
-
-        // 3. Delete patient account
-        const paSnap = await getDocs(query(
-          collection(db, 'patient_accounts'),
-          where('clinic_id', '==', cId),
-          where('phone', 'in', searchPhones)
-        ))
-        for (const docSnap of paSnap.docs) {
-          await deleteDoc(doc(db, 'patient_accounts', docSnap.id))
-        }
-
-        // 4. Delete patient notifications
-        for (const p of searchPhones) {
-          const notifSnap = await getDocs(query(
-            collection(db, 'notifications'),
-            where('clinicId', '==', cId),
-            where('recipientTarget', '==', p)
-          ))
-          for (const docSnap of notifSnap.docs) {
-            await deleteDoc(doc(db, 'notifications', docSnap.id))
-          }
-        }
-      }
-
+      await callDeleteApi({ mode: 'one', phone })
       setRawAppointments((prev: any[]) => prev.filter((a: any) => a.phone !== phone))
-      toast.success(isRtl ? `تم حذف المريض ${name} وكافة سجلاته بنجاح` : `${name} and all their records were deleted`)
-    } catch (err) {
+      toast.success(isRtl ? `تم حذف المريض ${name} وكل سجلاته` : `${name} and all their records were deleted`)
+    } catch (err: any) {
       console.error(err)
-      toast.error((isRtl ? 'حدث خطأ أثناء الحذف' : 'Something went wrong while deleting'))
+      toast.error(err?.message || (isRtl ? 'حدث خطأ أثناء الحذف' : 'Something went wrong while deleting'))
+    } finally {
+      setDeleting(false)
     }
   }
 
@@ -614,8 +582,8 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
           <Button 
             variant="destructive"
             onClick={handleDeleteAllPatients}
-            disabled={isReadOnly}
-            className={`h-10 px-4 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold rounded-xl transition-all text-xs inline-flex items-center justify-center cursor-pointer ${isReadOnly ? 'hidden' : ''}`}
+            disabled={isReadOnly || deleting}
+            className={`h-10 px-4 bg-rose-500/10 hover:bg-rose-500/20 text-rose-600 dark:text-rose-400 border border-rose-500/20 font-bold rounded-xl transition-all text-xs inline-flex items-center justify-center cursor-pointer ${isReadOnly || !isDoctorUser ? 'hidden' : ''}`}
           >
             <Trash2 className="w-4 h-4 ml-1.5" />
             {t('clear_all_patients', 'مسح جميع المرضى')}
@@ -1113,15 +1081,18 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                               <MessageCircle className="w-4 h-4" />
                             </Button>
                           )}
-                          <Button
-                            size="icon"
-                            variant="ghost"
-                            className="h-8 w-8 text-rose-500 hover:bg-rose-500/10 rounded-xl transition-colors"
-                            onClick={() => handleDeletePatient(patient.phone, patient.name)} disabled={isReadOnly}
-                            title={t('delete_patient', 'حذف المريض')}
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </Button>
+                          {isDoctorUser && !isReadOnly && (
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-8 w-8 text-rose-500 hover:bg-rose-500/10 rounded-xl transition-colors"
+                              onClick={() => handleDeletePatient(patient.phone, patient.name)} disabled={deleting}
+                              title={t('delete_patient', 'حذف المريض')}
+                              aria-label={t('delete_patient', 'حذف المريض')}
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </Button>
+                          )}
                         </div>
                       </td>
                     </tr>

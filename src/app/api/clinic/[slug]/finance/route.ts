@@ -86,7 +86,7 @@ export async function GET(
     const privacy = normalizePatientPrivacySettings(staff.clinic?.patientPrivacy)
     const periodAppointments = appointments
       .filter((a: any) => {
-        if (!a || a.status === 'cancelled' || a.status === 'rejected') return false
+        if (!a || a.status === 'cancelled' || a.status === 'rejected' || a.financeRemoved === true) return false
         const ymd = toCairoYmd(a.date || a.createdAt)
         if (!ymd) return false
         if (report.period.from && ymd < report.period.from) return false
