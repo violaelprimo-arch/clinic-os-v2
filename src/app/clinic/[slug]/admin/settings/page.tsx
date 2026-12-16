@@ -46,6 +46,7 @@ import { Tv } from 'lucide-react'
 import { DEFAULT_TV_CONFIG, mergeTvConfig, type TvConfig } from '@/lib/tv-config'
 import { TvSettingsSection } from '@/components/settings/TvSettingsSection'
 import { LatchedModal, ModalHeader } from '@/components/ui/modal'
+import { ClinicResetCard } from '@/components/settings/ClinicResetCard'
 
 export const COLOR_PRESETS = [
   { label: 'أزرق ملكي طبي', labelEn: 'Royal Medical Blue', primary: '#087CF4', secondary: '#0284C7' },
@@ -1026,6 +1027,9 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
               </Button>
             </div>
           </div>
+
+          {/* Danger zone: reset the clinic to a fresh start (doctor only, server-side) */}
+          <ClinicResetCard slug={slug} isRtl={isRtl} />
         </div>
       )}
 

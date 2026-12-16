@@ -1029,3 +1029,64 @@ export async function listCollectionDocuments(collection: string, maxDocuments =
   }
   return docs.slice(0, maxDocuments)
 }
+
+/**
+ * Delete many documents with batched :commit calls (<= 400 writes each).
+ * Missing documents are not an error (a delete write on a missing doc succeeds).
+ */
+export async function deleteDocumentsBatch(paths: string[]): Promise<number> {
+  const unique = Array.from(new Set(paths.filter(Boolean)))
+  const endpoint = documentUrl('').replace(/\/$/, '') + ':commit'
+  for (let i = 0; i < unique.length; i += 400) {
+    const writes = unique.slice(i, i + 400).map((p) => ({ delete: documentUrl(p).split('/v1/')[1] }))
+    const res = await requestWithRetry(endpoint, { method: 'POST', body: JSON.stringify({ writes }) })
+    if (res.status === 429) throw new FirestoreQuotaError()
+    if (!res.ok) throw new Error('FIRESTORE_BATCH_DELETE_FAILED')
+  }
+  return unique.length
+}
+
+/**
+ * IDs of root-collection documents whose ID starts with `prefix`
+ * (e.g. per-clinic counters keyed `${clinicId}_...`). Uses a __name__ range
+ * query, so it needs no index.
+ */
+export async function listDocumentIdsWithPrefix(collection: string, prefix: string, maxDocuments = 5000): Promise<string[]> {
+  if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(collection) || !/^[A-Za-z0-9_-]{2,160}$/.test(prefix)) {
+    throw new Error('INVALID_FIRESTORE_LOOKUP')
+  }
+  const endpoint = documentUrl('').replace(/\/$/, '') + ':runQuery'
+  const base = documentUrl(collection).split('/v1/')[1]
+  const ids: string[] = []
+  const upper = prefix.slice(0, -1) + String.fromCharCode(prefix.charCodeAt(prefix.length - 1) + 1)
+  let cursor = `${base}/${prefix}`
+  let inclusive = true
+  for (let page = 0; page < 20 && ids.length < maxDocuments; page++) {
+    const structuredQuery = {
+      from: [{ collectionId: collection }],
+      select: { fields: [{ fieldPath: '__name__' }] },
+      where: {
+        compositeFilter: {
+          op: 'AND',
+          filters: [
+            { fieldFilter: { field: { fieldPath: '__name__' }, op: inclusive ? 'GREATER_THAN_OR_EQUAL' : 'GREATER_THAN', value: { referenceValue: cursor } } },
+            { fieldFilter: { field: { fieldPath: '__name__' }, op: 'LESS_THAN', value: { referenceValue: `${base}/${upper}` } } },
+          ],
+        },
+      },
+      orderBy: [{ field: { fieldPath: '__name__' }, direction: 'ASCENDING' }],
+      limit: 500,
+    }
+    const res = await requestWithRetry(endpoint, { method: 'POST', body: JSON.stringify({ structuredQuery }) })
+    if (res.status === 429) throw new FirestoreQuotaError()
+    if (!res.ok) throw new Error('FIRESTORE_PREFIX_LOOKUP_FAILED')
+    const rows = (await res.json()) as Array<{ document?: FirestoreDocument }>
+    const names = rows.flatMap((r) => (r.document ? [r.document.name] : []))
+    recordFirestoreRead('runQuery', Math.max(1, names.length), collection)
+    for (const name of names) ids.push(String(name.split('/').pop()))
+    if (names.length < 500) break
+    cursor = names[names.length - 1]
+    inclusive = false
+  }
+  return ids.slice(0, maxDocuments)
+}

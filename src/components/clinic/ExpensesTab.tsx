@@ -1,7 +1,9 @@
 'use client'
 
 import React, { useEffect, useMemo, useState } from 'react'
-import { Plus, Search, Download, Edit, Ban, Receipt, Calendar, Clock, Wallet, Building2, X, History, CheckCircle2, AlertTriangle } from 'lucide-react'
+import { Plus, Search, Download, Edit, Ban, Receipt, Calendar, Clock, Wallet, Building2, X, History, CheckCircle2, AlertTriangle, Trash2 } from 'lucide-react'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { callFinanceEntriesApi } from '@/components/clinic/FinanceEntryModals'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -243,6 +245,40 @@ export function ExpensesTab({
     }
   }
 
+  const [deletingExpenses, setDeletingExpenses] = useState(false)
+
+  /** Permanently delete expenses (purchase-linked ones go through their purchase). */
+  const handleDeleteExpenses = async (rows: ExpenseRecord[]) => {
+    if (!isDoctor || isReadOnly || deletingExpenses) return
+    const targets = rows.filter((e) => e.sourceType !== 'purchase')
+    if (targets.length === 0) {
+      toast.error(isRtl ? 'المصروفات دي جاية من فواتير مشتريات، احذفها من تبويب المشتريات' : 'These expenses come from purchase invoices; delete them from the purchases tab')
+      return
+    }
+    const many = targets.length > 1
+    const ok = await confirmDialog({
+      tone: 'danger',
+      title: many
+        ? (isRtl ? `حذف كل المصروفات المعروضة (${targets.length})؟` : `Delete all ${targets.length} expenses shown?`)
+        : (isRtl ? `حذف مصروف "${targets[0].description}"؟` : `Delete the expense "${targets[0].description}"?`),
+      description: isRtl ? 'المصروف هيتمسح نهائيًا من كل التقارير.' : 'The expense is removed for good from every report.',
+      ...(many ? { requireText: isRtl ? 'حذف الكل' : 'DELETE ALL' } : {}),
+      confirmLabel: isRtl ? 'احذف' : 'Delete',
+    })
+    if (!ok) return
+    setDeletingExpenses(true)
+    try {
+      const res = await callFinanceEntriesApi(slug, { action: 'delete_expenses', ids: targets.map((e) => e.id) }, isRtl)
+      toast.success(isRtl ? `تم حذف ${res.count ?? targets.length} مصروف` : `${res.count ?? targets.length} expenses deleted`)
+      notifyErpUpdated()
+      void fetchExpenses()
+    } catch (err: any) {
+      toast.error(err?.message)
+    } finally {
+      setDeletingExpenses(false)
+    }
+  }
+
   const filtered = useMemo(() => {
     return expenses.filter((e) => {
       if (categoryFilter !== 'all' && e.category !== categoryFilter) return false
@@ -312,6 +348,12 @@ export function ExpensesTab({
             <Download className="w-3.5 h-3.5" />
             <span>{isRtl ? 'تصدير CSV' : 'Export CSV'}</span>
           </Button>
+          {isDoctor && !isReadOnly && filtered.some((e) => e.sourceType !== 'purchase') && (
+            <Button type="button" variant="outline" size="sm" onClick={() => handleDeleteExpenses(filtered)} disabled={deletingExpenses} className="h-9 text-xs font-bold rounded-xl gap-1.5 border-rose-500/30 bg-rose-500/10 text-rose-600 hover:bg-rose-500/20">
+              <Trash2 className="w-3.5 h-3.5" />
+              <span>{isRtl ? 'حذف الكل' : 'Delete all'}</span>
+            </Button>
+          )}
           {!isReadOnly && (
             <Button type="button" size="sm" onClick={openNewDrawer} className="h-9 text-xs font-black rounded-xl yalla-gradient-btn text-white gap-1.5">
               <Plus className="w-4 h-4" />
@@ -446,6 +488,20 @@ export function ExpensesTab({
                             className="h-7 w-7 text-sky-600"
                           >
                             <History className="w-3.5 h-3.5" />
+                          </Button>
+                        )}
+                        {isDoctor && !isReadOnly && exp.sourceType !== 'purchase' && (
+                          <Button
+                            type="button"
+                            size="icon"
+                            variant="ghost"
+                            onClick={() => handleDeleteExpenses([exp])}
+                            disabled={deletingExpenses}
+                            title={(isRtl ? 'حذف' : 'Delete')}
+                            aria-label={(isRtl ? 'حذف' : 'Delete')}
+                            className="h-7 w-7 text-rose-600"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
                           </Button>
                         )}
                         {isDoctor && !isCancelled && !isReadOnly && exp.sourceType !== 'purchase' && (

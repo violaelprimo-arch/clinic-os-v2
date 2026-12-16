@@ -266,6 +266,23 @@ export function resolvePaymentBucket(rawMethod?: string | null): 'cash' | 'insta
  * - Respects discounts, free exams (price 0), and keeps pending_verification transfers out of collected revenue.
  */
 export function resolveAppointmentFinancials(item: Record<string, any>): ResolvedAppointmentFinancials {
+  // The doctor deleted this revenue entry from the finance report: the visit
+  // stays, but it no longer adds to any revenue, collection or due total.
+  if (item?.financeRemoved === true) {
+    return {
+      grossPrice: 0,
+      discount: 0,
+      netPrice: 0,
+      paidAmt: 0,
+      dueAmt: 0,
+      refundAmt: 0,
+      collectedBeforeRefund: 0,
+      isRefunded: false,
+      isPendingVerification: false,
+      effectivePaymentStatus: 'paid',
+      paymentBucket: resolvePaymentBucket(item.paymentMethod),
+    }
+  }
   const discount = Math.max(
     0,
     Number(item.discountApplied ?? item.discountAmount ?? item.discount?.amount ?? 0) ||
@@ -411,8 +428,9 @@ export function buildUnifiedFinancialReport(params: {
   }
 
   // 1. Appointments scoped by branch (keep all non-cancelled so refund events on later dates are never lost)
+  // Revenue rows the doctor deleted from the finance report (financeRemoved) stay as visits only.
   const branchScopedAppts = (params.appointments || []).filter((a) =>
-    matchesBranchFilter(a.branch_id || a.branchId, branchId),
+    a?.financeRemoved !== true && matchesBranchFilter(a.branch_id || a.branchId, branchId),
   )
   const filteredAppts = branchScopedAppts.filter((a) => {
     const ymd = toCairoYmd(a.date || a.createdAt)

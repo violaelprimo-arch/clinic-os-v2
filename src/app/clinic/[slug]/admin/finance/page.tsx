@@ -9,8 +9,10 @@ import { Label } from '@/components/ui/label'
 import {
   Printer, TrendingUp, Users, Wallet, CreditCard,
   Banknote, Calendar, BarChart3, ArrowUpRight,
-  FileSpreadsheet, Building2, Percent, AlertTriangle
+  FileSpreadsheet, Building2, Percent, AlertTriangle, Pencil, Trash2
 } from 'lucide-react'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { RevenueEditModal, PurchaseEditModal, callFinanceEntriesApi } from '@/components/clinic/FinanceEntryModals'
 import { toast } from 'sonner'
 import { getClinicBranches } from '@/lib/branchService'
 import {
@@ -89,6 +91,10 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
   }, [clinic])
 
   const labEnabled = useMemo(() => isClinicFeatureEnabled(clinic, 'lab'), [clinic])
+  const canManageEntries = isDoctor && !isReadOnly
+  const [editingRevenue, setEditingRevenue] = useState<Record<string, any> | null>(null)
+  const [editingPurchase, setEditingPurchase] = useState<Record<string, any> | null>(null)
+  const [entryBusy, setEntryBusy] = useState(false)
 
   // Fetch clinic details & branches
   useEffect(() => {
@@ -242,6 +248,70 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
       abortRef.current?.abort()
     }
   }, [generateReport])
+
+  const refreshAfterEntryChange = () => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent('clinic_erp_updated', { detail: { type: 'finance' } }))
+    } else {
+      void generateReport()
+    }
+  }
+
+  /** Remove revenue rows from the reports (the visits themselves stay). */
+  const handleRemoveRevenues = async (rows: any[]) => {
+    if (!canManageEntries || entryBusy || rows.length === 0) return
+    const many = rows.length > 1
+    const ok = await confirmDialog({
+      tone: 'danger',
+      title: many
+        ? (isRtl ? `حذف كل عمليات الإيراد في الفترة دي (${rows.length})؟` : `Delete all ${rows.length} revenue entries in this period?`)
+        : (isRtl ? `حذف عملية ${rows[0].patientName || ''}؟` : `Delete the entry for ${rows[0].patientName || 'this patient'}?`),
+      description: isRtl
+        ? 'المبالغ هتتشال من كل التقارير والخزينة. الكشف نفسه هيفضل في سجل المريض.'
+        : 'The amounts leave every report and the cash totals. The visit itself stays in the patient record.',
+      ...(many ? { requireText: isRtl ? 'حذف الكل' : 'DELETE ALL' } : {}),
+      confirmLabel: isRtl ? 'احذف' : 'Delete',
+    })
+    if (!ok) return
+    setEntryBusy(true)
+    try {
+      const res = await callFinanceEntriesApi(slug, { action: 'remove_revenues', ids: rows.map((r) => r.id) }, isRtl)
+      toast.success(isRtl ? `تم حذف ${res.count ?? rows.length} عملية` : `${res.count ?? rows.length} entries deleted`)
+      refreshAfterEntryChange()
+    } catch (err: any) {
+      toast.error(err?.message)
+    } finally {
+      setEntryBusy(false)
+    }
+  }
+
+  /** Delete purchase invoices: stock is returned and linked expenses removed. */
+  const handleDeletePurchases = async (rows: any[]) => {
+    if (!canManageEntries || entryBusy || rows.length === 0) return
+    const many = rows.length > 1
+    const ok = await confirmDialog({
+      tone: 'danger',
+      title: many
+        ? (isRtl ? `حذف كل فواتير المشتريات في الفترة دي (${rows.length})؟` : `Delete all ${rows.length} purchase invoices in this period?`)
+        : (isRtl ? `حذف فاتورة المشتريات ${rows[0].invoiceNumber || ''}؟` : `Delete purchase invoice ${rows[0].invoiceNumber || ''}?`),
+      description: isRtl
+        ? 'الكميات اللي دخلت المخزون بالفاتورة هتتخصم تاني، والمصروفات المرتبطة بيها هتتمسح.'
+        : 'Stock added by the invoice is taken back out and its linked expenses are deleted.',
+      ...(many ? { requireText: isRtl ? 'حذف الكل' : 'DELETE ALL' } : {}),
+      confirmLabel: isRtl ? 'احذف' : 'Delete',
+    })
+    if (!ok) return
+    setEntryBusy(true)
+    try {
+      const res = await callFinanceEntriesApi(slug, { action: 'delete_purchases', ids: rows.map((r) => r.id) }, isRtl)
+      toast.success(isRtl ? `تم حذف ${res.count ?? rows.length} فاتورة` : `${res.count ?? rows.length} invoices deleted`)
+      refreshAfterEntryChange()
+    } catch (err: any) {
+      toast.error(err?.message)
+    } finally {
+      setEntryBusy(false)
+    }
+  }
 
   // Quick Preset Date Ranges (unified Africa/Cairo boundaries)
   const handlePreset = (preset: 'today' | 'yesterday' | 'week' | 'month' | 'prevMonth' | 'all') => {
@@ -614,7 +684,18 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
         <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-black text-foreground">{isRtl ? `سجل الإيرادات والتحصيلات خلال الفترة (${report.length} حجز)` : `Revenue & collections in this period (${report.length} bookings)`}</h3>
-            <div className="flex flex-wrap gap-2 text-xs font-bold">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+              {canManageEntries && report.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleRemoveRevenues(report)}
+                  disabled={entryBusy}
+                  className="px-3 py-1 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  {isRtl ? 'حذف الكل' : 'Delete all'}
+                </button>
+              )}
               <span className="px-3 py-1 rounded-lg bg-emerald-50 text-emerald-700">
                 {isRtl ? 'محصل العيادة:' : 'Clinic collected:'} {(unifiedReport?.summary.clinicCollected ?? totals.collected).toLocaleString(numLocale)} {currency}
               </span>
@@ -637,6 +718,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                     <th className="p-2.5">{isRtl ? 'المدفوع' : 'Paid'}</th>
                     <th className="p-2.5">{isRtl ? 'المتبقي' : 'Outstanding'}</th>
                     <th className="p-2.5">{isRtl ? 'الحالة' : 'Status'}</th>
+                    {canManageEntries && <th className="p-2.5 text-center">{isRtl ? 'إجراء' : 'Actions'}</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -663,6 +745,18 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                               : (isRtl ? 'غير محصل' : 'Not collected')}
                           </Badge>
                         </td>
+                        {canManageEntries && (
+                          <td className="p-2.5">
+                            <div className="flex items-center justify-center gap-1">
+                              <button type="button" onClick={() => setEditingRevenue(a)} disabled={entryBusy} title={isRtl ? 'تعديل' : 'Edit'} aria-label={isRtl ? 'تعديل' : 'Edit'} className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-primary hover:bg-primary/10 cursor-pointer disabled:opacity-50">
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button type="button" onClick={() => handleRemoveRevenues([a])} disabled={entryBusy} title={isRtl ? 'حذف' : 'Delete'} aria-label={isRtl ? 'حذف' : 'Delete'} className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-rose-600 hover:bg-rose-500/10 cursor-pointer disabled:opacity-50">
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          </td>
+                        )}
                       </tr>
                     )
                   })}
@@ -677,7 +771,18 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
         <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-black text-foreground">{isRtl ? 'المشتريات والمخزون خلال الفترة' : 'Purchases & inventory in this period'}</h3>
-            <div className="flex flex-wrap gap-2 text-xs font-bold">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
+              {canManageEntries && unifiedReport.details.purchases.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => handleDeletePurchases(unifiedReport.details.purchases)}
+                  disabled={entryBusy}
+                  className="px-3 py-1 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  {isRtl ? 'حذف الكل' : 'Delete all'}
+                </button>
+              )}
               <span className="px-3 py-1 rounded-lg bg-slate-100 dark:bg-slate-800">
                 {isRtl ? 'قيمة المشتريات:' : 'Purchases value:'} {unifiedReport.summary.totalPurchasesValue.toLocaleString(numLocale)} {currency}
               </span>
@@ -705,6 +810,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                     <th className="p-2.5">{isRtl ? 'المدفوع' : 'Paid'}</th>
                     <th className="p-2.5">{isRtl ? 'المتبقي' : 'Outstanding'}</th>
                     <th className="p-2.5">{isRtl ? 'الحالة' : 'Status'}</th>
+                    {canManageEntries && <th className="p-2.5 text-center">{isRtl ? 'إجراء' : 'Actions'}</th>}
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
@@ -724,6 +830,18 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                           ? (isRtl ? 'جزئي' : 'Partial')
                           : (isRtl ? 'آجل' : 'On credit')}
                       </td>
+                      {canManageEntries && (
+                        <td className="p-2.5">
+                          <div className="flex items-center justify-center gap-1">
+                            <button type="button" onClick={() => setEditingPurchase(p)} disabled={entryBusy} title={isRtl ? 'تعديل' : 'Edit'} aria-label={isRtl ? 'تعديل' : 'Edit'} className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-primary hover:bg-primary/10 cursor-pointer disabled:opacity-50">
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button type="button" onClick={() => handleDeletePurchases([p])} disabled={entryBusy} title={isRtl ? 'حذف' : 'Delete'} aria-label={isRtl ? 'حذف' : 'Delete'} className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-rose-600 hover:bg-rose-500/10 cursor-pointer disabled:opacity-50">
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   ))}
                 </tbody>
@@ -1358,6 +1476,9 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
           </div>
         </div>
       )}
+
+      <RevenueEditModal slug={slug} entry={editingRevenue} isRtl={isRtl} onClose={() => setEditingRevenue(null)} onSaved={refreshAfterEntryChange} />
+      <PurchaseEditModal slug={slug} entry={editingPurchase} isRtl={isRtl} onClose={() => setEditingPurchase(null)} onSaved={refreshAfterEntryChange} />
 
       {/* Shift Closing & Cash Reconciliation Modal */}
       {!isReadOnly && isShiftClosingOpen && (
