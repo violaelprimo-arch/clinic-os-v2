@@ -515,6 +515,26 @@ export class QueueRoomDO extends DurableObject<CloudflareEnv> {
     })
   }
 
+  /** Drop an appointment from one day's snapshot (it moved to another day). */
+  async removeAppointment(params: {
+    clinicId: string
+    date: string
+    appointmentId: string
+    commitIso?: string | null
+  }): Promise<StoredDaySnapshot | null> {
+    const apptId = String(params.appointmentId || '')
+    const row = this.readDailyQueueRow(String(params.date || ''))
+    if (!apptId || !row) return null
+    const base = JSON.parse(row.appointments_json) as Array<Record<string, any>>
+    if (!base.some((a) => String(a.id) === apptId)) return null
+    return this.publishDaySnapshot({
+      clinicId: params.clinicId,
+      date: params.date,
+      appointments: base.filter((a) => String(a.id) !== apptId),
+      commitIso: params.commitIso || new Date().toISOString(),
+    })
+  }
+
   async getOrHydrateLabDay(params: {
     clinicId: string
     date: string
@@ -1027,6 +1047,8 @@ export class QueueRoomDO extends DurableObject<CloudflareEnv> {
           return Response.json(await this.publishDaySnapshot(params))
         case 'upsertAppointment':
           return Response.json(await this.upsertAppointment(params))
+        case 'removeAppointment':
+          return Response.json(await this.removeAppointment(params))
         case 'getOrHydrateLabDay':
           return Response.json(await this.getOrHydrateLabDay(params))
         case 'publishLabDaySnapshot':

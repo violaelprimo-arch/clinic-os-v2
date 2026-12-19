@@ -199,6 +199,19 @@ export async function upsertAppointmentInRoom(params: {
   )
 }
 
+export async function removeAppointmentFromRoom(params: {
+  clinicId: string
+  date: string
+  appointmentId: string
+  commitIso?: string | null
+}): Promise<StoredDaySnapshotLike | null> {
+  return invokeRoomRpc<StoredDaySnapshotLike>(
+    `clinic:${params.clinicId}`,
+    'removeAppointment',
+    params as unknown as Record<string, unknown>,
+  )
+}
+
 export async function updateClinicMetaInRoom(params: {
   clinicId: string
   clinic: Record<string, any>

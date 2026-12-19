@@ -233,6 +233,16 @@ export function isAppointmentActive(status?: string | null): boolean {
   return lower !== 'cancelled' && lower !== 'canceled' && lower !== 'no_show'
 }
 
+/** True when reception closed bookings for this date (clinic-wide or this branch). */
+export function isBookingClosedForDate(
+  dateStr: string,
+  clinic?: { bookingClosedDates?: unknown } | null,
+  branch?: { bookingClosedDates?: unknown } | null,
+): boolean {
+  const has = (list: unknown) => Array.isArray(list) && list.includes(dateStr)
+  return has(clinic?.bookingClosedDates) || has(branch?.bookingClosedDates)
+}
+
 export type DayStatus =
   | 'available'        // Open for new bookings
   | 'full'             // Daily capacity reached
@@ -274,6 +284,7 @@ export function evaluateDayAvailability(options: {
     vacations?: string[]
     holidays?: string[]
     closedDates?: string[]
+    bookingClosedDates?: string[]
     maxDailyBookings?: number | string
   } | null
   branch?: {
@@ -281,6 +292,7 @@ export function evaluateDayAvailability(options: {
     weeklySchedule?: DayScheduleItem[]
     vacations?: string[]
     holidays?: string[]
+    bookingClosedDates?: string[]
     maxDailyBookings?: number | string
   } | null
   limit: number
@@ -455,6 +467,29 @@ export function evaluateDayAvailability(options: {
         workingHoursLabel,
         reason: isRtl ? 'انتهت مواعيد استقبال الحجوزات لهذا اليوم' : "Today's operating hours have ended"
       }
+    }
+  }
+
+  // 5b. Reception pressed "اكتفيت حجز اليوم" (or closed the cash drawer):
+  // no more bookings for that day, patients get the next open day.
+  if (isBookingClosedForDate(dateStr, clinic, branch)) {
+    return {
+      iso: dateStr,
+      dateStr,
+      dayKey,
+      dayName,
+      label,
+      subLabel,
+      formattedDate,
+      status: 'reception_ended',
+      statusLabel: isRtl ? 'اكتفى الحجز' : 'Booking closed',
+      isSelectable: false,
+      isFull,
+      bookedCount,
+      limit,
+      shifts,
+      workingHoursLabel,
+      reason: isRtl ? 'العيادة اكتفت بحجوزات اليوم ده. احجز في اليوم اللي بعده.' : 'The clinic has stopped taking bookings for this day. Please book the next day.'
     }
   }
 
@@ -786,6 +821,8 @@ export function validateBookingAvailability(options: {
   let localizedError = evalResult.reason || 'الموعد المحدد غير متاح للحجز حالياً'
   if (evalResult.status === 'full') {
     localizedError = CAPACITY_FULL_MESSAGE
+  } else if (evalResult.status === 'reception_ended' && isBookingClosedForDate(bookingDate, clinic, branch)) {
+    localizedError = evalResult.reason || localizedError
   } else if (evalResult.status === 'reception_ended') {
     localizedError = isRtl
       ? 'انتهت مواعيد استقبال الحجوزات لهذا اليوم. برجاء اختيار موعد آخر.'

@@ -1335,9 +1335,12 @@ export async function createLabOrderServer(params: {
     testName: string
     testCode: string
     price: number
+    discountAmount?: number
     sampleType?: string
     prepInstructions?: string
   }>
+  /** Discount on the whole lab invoice, after per-test discounts. */
+  invoiceDiscount?: { type?: 'fixed' | 'percentage'; value?: number } | null
   paymentStatus?: 'paid' | 'partial' | 'unpaid'
   paidAmount?: number
   paymentMethod?: PaymentMethodType
@@ -1407,9 +1410,23 @@ export async function createLabOrderServer(params: {
     patientCode = p.patientCode
   }
 
-  const totalPrice = Number(
-    (params.tests || []).reduce((acc, t) => acc + (Number(t.price) || 0), 0).toFixed(2),
+  // Per-test discounts (capped at the test price) then an invoice discount.
+  const pricedTests = (params.tests || []).map((t) => {
+    const price = Math.max(0, Number(t.price) || 0)
+    const discountAmount = Math.min(price, Math.max(0, Number(t.discountAmount) || 0))
+    return discountAmount > 0 ? { ...t, price, discountAmount } : { ...t, price }
+  })
+  const grossPrice = Number(pricedTests.reduce((acc, t) => acc + t.price, 0).toFixed(2))
+  const itemsDiscount = Number(
+    pricedTests.reduce((acc, t) => acc + (Number((t as { discountAmount?: number }).discountAmount) || 0), 0).toFixed(2),
   )
+  const afterItems = Math.max(0, grossPrice - itemsDiscount)
+  const invValue = Math.max(0, Number(params.invoiceDiscount?.value) || 0)
+  const invoiceDiscountAmount = invValue > 0
+    ? Number(Math.min(afterItems, params.invoiceDiscount?.type === 'percentage' ? (afterItems * Math.min(100, invValue)) / 100 : invValue).toFixed(2))
+    : 0
+  const totalPrice = Number(Math.max(0, afterItems - invoiceDiscountAmount).toFixed(2))
+  const discountTotal = Number((itemsDiscount + invoiceDiscountAmount).toFixed(2))
   const pStatus = params.paymentStatus || 'unpaid'
   const paidAmount =
     pStatus === 'paid'
@@ -1456,8 +1473,17 @@ export async function createLabOrderServer(params: {
     appointmentId: params.appointmentId || '',
     prescriptionId: params.prescriptionId || '',
     billedWithAppointment: Boolean(params.billedWithAppointment),
-    tests: params.tests || [],
+    tests: pricedTests,
     totalPrice,
+    ...(discountTotal > 0
+      ? {
+          grossPrice,
+          discountTotal,
+          ...(invoiceDiscountAmount > 0
+            ? { invoiceDiscount: { type: params.invoiceDiscount?.type === 'percentage' ? 'percentage' : 'fixed', value: invValue, amount: invoiceDiscountAmount } }
+            : {}),
+        }
+      : {}),
     paidAmount,
     dueAmount,
     paymentStatus: dueAmount === 0 && totalPrice > 0 ? 'paid' : paidAmount > 0 ? 'partial' : pStatus,

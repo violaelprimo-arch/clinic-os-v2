@@ -285,15 +285,17 @@ export function resolveAppointmentFinancials(item: Record<string, any>): Resolve
   }
   const discount = Math.max(
     0,
-    Number(item.discountApplied ?? item.discountAmount ?? item.discount?.amount ?? 0) ||
+    Number(item.discountTotal ?? item.discountApplied ?? item.discountAmount ?? item.discount?.amount ?? 0) ||
       (item.originalPrice !== undefined && item.netTotal !== undefined
         ? Math.max(0, Number(item.originalPrice) - Number(item.netTotal))
         : 0),
   )
 
+  // grossTotal: consultation + internal services added during the visit
+  // (src/lib/appointment-billing.ts), before any discount.
   const grossPrice = Math.max(
     0,
-    Number(item.originalPrice ?? item.servicePrice ?? item.netTotal ?? 0) || 0,
+    Number(item.grossTotal ?? item.originalPrice ?? item.servicePrice ?? item.netTotal ?? 0) || 0,
   )
 
   let netPrice = 0

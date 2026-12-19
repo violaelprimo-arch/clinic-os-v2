@@ -11,6 +11,21 @@ import {
 } from '@/lib/server/whatsapp-scheduler'
 import { scheduleBackgroundTask } from '@/lib/server/background-task'
 import { withIdempotency } from '@/lib/server/idempotency'
+import { getOrHydrateDayFromRoom } from '@/lib/server/queue-room-client'
+import {
+  cancelAppointmentWithRefund,
+  isAppointmentChangeable,
+  moveAppointmentToDate,
+  refundableAmount,
+} from '@/lib/server/appointment-changes'
+import { sortQueue } from '@/lib/queueCalculations'
+import { resolveAppointmentFinancials } from '@/lib/financial-reporting'
+import {
+  billFields,
+  computeAppointmentBill,
+  hasExtendedBill,
+  normalizeExtraLines,
+} from '@/lib/appointment-billing'
 
 export const dynamic = 'force-dynamic'
 
@@ -18,7 +33,25 @@ const noStore = {
   'Cache-Control': 'private, no-store, no-cache, must-revalidate',
 }
 
-type ManageAction = 'edit_turn' | 'reject_payment' | 'discount' | 'reschedule' | 'save_clinical_vitals' | 'set_complaint'
+type ManageAction =
+  | 'edit_turn'
+  | 'reject_payment'
+  | 'discount'
+  | 'reschedule'
+  | 'save_clinical_vitals'
+  | 'set_complaint'
+  | 'cancel'
+  | 'set_attendance'
+  | 'collect_refund'
+  | 'set_billing'
+
+const MANAGE_ACTIONS: ManageAction[] = [
+  'edit_turn', 'reject_payment', 'discount', 'reschedule', 'save_clinical_vitals',
+  'set_complaint', 'cancel', 'set_attendance', 'collect_refund', 'set_billing',
+]
+
+/** "Didn't show up" moves the patient back this many places in the waiting line. */
+const NO_SHOW_POSTPONE_PLACES = 3
 
 /** Longest chief complaint kept on an appointment (booking form, reception, doctor). */
 const MAX_COMPLAINT_LENGTH = 500
@@ -43,7 +76,7 @@ async function handlePOST(
     const action = String(body?.action || '') as ManageAction
     if (
       !/^[A-Za-z0-9_-]{1,128}$/.test(appointmentId) ||
-      !['edit_turn', 'reject_payment', 'discount', 'reschedule', 'save_clinical_vitals', 'set_complaint'].includes(action)
+      !MANAGE_ACTIONS.includes(action)
     ) {
       return NextResponse.json({ error: 'INVALID_APPOINTMENT_ACTION' }, { status: 400, headers: noStore })
     }
@@ -63,6 +96,163 @@ async function handlePOST(
     }
 
     const now = new Date().toISOString()
+    const actorName = String(staff.user.name || (staff.user.role === 'doctor' ? 'الدكتور' : 'الاستقبال'))
+
+    if (action === 'cancel') {
+      if (!isAppointmentChangeable(apptData)) {
+        return NextResponse.json({ error: 'APPOINTMENT_CANNOT_BE_CANCELLED' }, { status: 409, headers: noStore })
+      }
+      const updated = await cancelAppointmentWithRefund({
+        clinicId: staff.clinicId,
+        clinic: staff.clinic,
+        appointmentId,
+        appointment: apptData,
+        actor: 'staff',
+        actorName,
+        reason: typeof body?.reason === 'string' ? body.reason : undefined,
+      })
+      return NextResponse.json({ success: true, serverTime: now, appointment: updated }, { headers: noStore })
+    }
+
+    if (action === 'reschedule' && typeof body?.newDate === 'string' && body.newDate.trim() !== String(apptData.date || '')) {
+      if (!isAppointmentChangeable(apptData)) {
+        return NextResponse.json({ error: 'APPOINTMENT_CANNOT_BE_CHANGED' }, { status: 409, headers: noStore })
+      }
+      const moved = await moveAppointmentToDate({
+        clinicId: staff.clinicId,
+        clinicSlug: slug,
+        clinic: staff.clinic,
+        appointmentId,
+        appointment: apptData,
+        newDate: body.newDate.trim(),
+        newTime: typeof body?.newTime === 'string' ? body.newTime : undefined,
+        actor: 'staff',
+      })
+      if (!moved.ok) {
+        return NextResponse.json(
+          { error: moved.error, nextAvailableDate: moved.nextAvailableDate || null },
+          { status: moved.status, headers: noStore },
+        )
+      }
+      return NextResponse.json({ success: true, serverTime: now, appointment: moved.appointment }, { headers: noStore })
+    }
+
+    if (action === 'set_attendance') {
+      const attendance = body?.attendance === 'present' ? 'present' : body?.attendance === 'absent' ? 'absent' : ''
+      if (!attendance) {
+        return NextResponse.json({ error: 'INVALID_ATTENDANCE' }, { status: 400, headers: noStore })
+      }
+      if (String(apptData.status || 'waiting') !== 'waiting') {
+        return NextResponse.json({ error: 'ONLY_WAITING_PATIENTS' }, { status: 409, headers: noStore })
+      }
+      if (attendance === 'present') {
+        const patch = { attendance: 'present', arrivedAt: now, updatedAt: now }
+        await writeDocument(`appointments/${appointmentId}`, patch, true)
+        const updated: Record<string, any> = { ...apptData, ...patch, id: appointmentId }
+        await upsertAppointmentInRoom({
+          clinicId: staff.clinicId, date: String(updated.date || ''), appointment: updated, clinic: staff.clinic, commitIso: now,
+        }).catch(() => null)
+        return NextResponse.json({ success: true, serverTime: now, appointment: updated, appointments: [updated] }, { headers: noStore })
+      }
+
+      // Absent: postpone the turn a few places, keep the ticket number.
+      const date = String(apptData.date || '')
+      const day = await getOrHydrateDayFromRoom(staff.clinicId, date).catch(() => null)
+      const dayAppts: Array<Record<string, any>> = day?.appointments || [apptData as Record<string, any>]
+      const branch = String(apptData.branch_id || apptData.branchId || '')
+      const line = sortQueue(
+        dayAppts
+          .map((a) => (String(a.id) === appointmentId ? { ...apptData, ...a, id: appointmentId } : a))
+          .filter((a) => String(a.branch_id || a.branchId || '') === branch),
+        staff.clinic,
+      ).filter((a: any) => !a.priorityNext)
+      const ids: string[] = line.map((a: any) => String(a.id))
+      if (!ids.includes(appointmentId)) ids.push(appointmentId)
+      const from = ids.indexOf(appointmentId)
+      ids.splice(from, 1)
+      ids.splice(Math.min(ids.length, from + NO_SHOW_POSTPONE_PLACES), 0, appointmentId)
+
+      const byId = new Map(dayAppts.map((a) => [String(a.id), a]))
+      const updatedList: Array<Record<string, any>> = []
+      for (let i = 0; i < ids.length; i++) {
+        const id = ids[i]
+        const isTarget = id === appointmentId
+        const patch: Record<string, unknown> = { queueRank: i, queueRankedAt: now, updatedAt: now }
+        if (isTarget) {
+          patch.attendance = 'absent'
+          patch.postponedAt = now
+          patch.postponedCount = Number(apptData.postponedCount || 0) + 1
+        }
+        await writeDocument(`appointments/${id}`, patch, true)
+        const merged = { ...(isTarget ? apptData : byId.get(id) || {}), ...patch, id }
+        await upsertAppointmentInRoom({
+          clinicId: staff.clinicId, date, appointment: merged, clinic: staff.clinic, commitIso: now,
+        }).catch(() => null)
+        updatedList.push(merged)
+      }
+      const target = updatedList.find((a) => a.id === appointmentId)
+      return NextResponse.json({
+        success: true,
+        serverTime: now,
+        appointment: target,
+        appointments: updatedList,
+        movedBy: Math.min(NO_SHOW_POSTPONE_PLACES, ids.length - 1 - from),
+      }, { headers: noStore })
+    }
+
+    if (action === 'collect_refund') {
+      const refund = Number(apptData.refundDueAmount || refundableAmount(apptData) || 0)
+      const patch = {
+        paymentStatus: 'refunded',
+        refundAmount: refund,
+        refundStatus: 'done',
+        refundedAt: now,
+        refundedBy: actorName,
+        updatedAt: now,
+      }
+      await writeDocument(`appointments/${appointmentId}`, patch, true)
+      const updated: Record<string, any> = { ...apptData, ...patch, id: appointmentId }
+      await upsertAppointmentInRoom({
+        clinicId: staff.clinicId, date: String(updated.date || ''), appointment: updated, clinic: staff.clinic, commitIso: now,
+      }).catch(() => null)
+      return NextResponse.json({ success: true, serverTime: now, appointment: updated }, { headers: noStore })
+    }
+
+    if (action === 'set_billing') {
+      if (['cancelled', 'refunded'].includes(String(apptData.status || ''))) {
+        return NextResponse.json({ error: 'APPOINTMENT_CLOSED' }, { status: 409, headers: noStore })
+      }
+      const previous = resolveAppointmentFinancials(apptData)
+      const lines = normalizeExtraLines(body?.extraServices).map((l) => ({
+        ...l,
+        addedBy: l.addedBy || (staff.user.role === 'doctor' ? 'doctor' : 'reception'),
+        addedAt: l.addedAt || now,
+      }))
+      const invoiceDiscount =
+        body?.invoiceDiscount && Number(body.invoiceDiscount.value) > 0
+          ? {
+              type: body.invoiceDiscount.type === 'percentage' ? 'percentage' : 'fixed',
+              value: Math.max(0, Number(body.invoiceDiscount.value) || 0),
+            }
+          : null
+      const bill = computeAppointmentBill({ ...apptData, extraServices: lines, invoiceDiscount })
+      const patch: Record<string, unknown> = { ...billFields(bill), billUpdatedAt: now, billUpdatedBy: actorName, updatedAt: now }
+      // Paid before the visit and more services were added: the rest is due on exit.
+      if (previous.paidAmt > 0 && bill.netTotal > previous.paidAmt) {
+        patch.paymentStatus = 'partial'
+        patch.collectedAmount = previous.paidAmt
+      } else if (previous.paidAmt > 0) {
+        patch.paymentStatus = 'paid'
+        patch.collectedAmount = bill.netTotal
+      }
+      await writeDocument(`appointments/${appointmentId}`, patch, true)
+      const updated: Record<string, any> = { ...apptData, ...patch, id: appointmentId }
+      await upsertAppointmentInRoom({
+        clinicId: staff.clinicId, date: String(updated.date || ''), appointment: updated, clinic: staff.clinic, commitIso: now,
+      }).catch(() => null)
+      return NextResponse.json({ success: true, serverTime: now, appointment: updated, bill }, { headers: noStore })
+    }
+
     let patch: Record<string, unknown>
 
     if (action === 'edit_turn') {
@@ -143,6 +333,9 @@ async function handlePOST(
               }
             : null,
         updatedAt: now,
+      }
+      if (hasExtendedBill(apptData)) {
+        Object.assign(patch, billFields(computeAppointmentBill({ ...apptData, ...patch })))
       }
     } else {
       if (staff.user.role !== 'doctor') {

@@ -315,6 +315,7 @@ async function handlePOST(
         prescriptionId: body.prescriptionId,
         billedWithAppointment: Boolean(body.billedWithAppointment),
         tests: body.tests || [],
+        invoiceDiscount: body.invoiceDiscount && typeof body.invoiceDiscount === 'object' ? body.invoiceDiscount : null,
         paymentStatus: body.paymentStatus || 'unpaid',
         paidAmount: body.paidAmount,
         paymentMethod: body.paymentMethod || 'cash',
