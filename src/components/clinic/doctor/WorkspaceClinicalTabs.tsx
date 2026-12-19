@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useCallback, useEffect, useMemo, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   buildLastVisitSummary,
   buildVitalsSeries,
@@ -109,6 +109,8 @@ export interface WorkspaceClinicalTabsProps {
   onCaseHistory?: (history: CaseHistory) => void
   /** Small tools shown at the end of the tab bar (queue, focus, shortcuts). */
   tabsEnd?: React.ReactNode
+  /** Receives one function that saves everything unsaved in these tabs (Rx, vitals, alerts, follow-up). */
+  onRegisterFinishSaver?: (saver: (() => Promise<boolean>) | null) => void
 }
 
 export function WorkspaceClinicalTabs({
@@ -128,6 +130,7 @@ export function WorkspaceClinicalTabs({
   onHistoryLastVisitLoaded,
   onCaseHistory,
   tabsEnd,
+  onRegisterFinishSaver,
 }: WorkspaceClinicalTabsProps) {
   const { isRtl, tDynamic } = useLanguage()
   const reduceMotion = useReducedMotion()
@@ -364,6 +367,53 @@ export function WorkspaceClinicalTabs({
     await saveClinicalPatch({ vitalSigns: vPayload }, (isRtl ? 'تم حفظ القياسات الحيوية ومزامنتها مع الروشتة ✅' : 'Vital signs saved and synced with the prescription ✅'))
   }
 
+  // ---- Save everything before the visit is finished ----
+  const rxFinishSaverRef = useRef<(() => Promise<boolean>) | null>(null)
+  const registerRxFinishSaver = useCallback((saver: (() => Promise<boolean>) | null) => {
+    rxFinishSaverRef.current = saver
+  }, [])
+
+  /** Vitals, allergies/chronic and follow-up typed in the tabs but not saved yet. */
+  const unsavedClinicalPatch = (): Record<string, any> | null => {
+    if (!apptId || !selectedPatient) return null
+    const patch: Record<string, any> = {}
+    const stored = selectedPatient.vitalSigns || {}
+    const keys = ['bloodPressureSystolic', 'bloodPressureDiastolic', 'heartRate', 'temperature', 'glucoseLevel', 'weightKg'] as const
+    const vitalsChanged = keys.some((k) => String(vitalsDraft[k] || '').trim() !== String(stored[k] ?? '').trim())
+    const hasAnyVital = keys.some((k) => String(vitalsDraft[k] || '').trim())
+    if (vitalsChanged && hasAnyVital) {
+      const v: Record<string, any> = { recordedAt: new Date().toISOString() }
+      for (const k of keys) {
+        const raw = String(vitalsDraft[k] || '').trim()
+        v[k] = raw ? Number(raw) || raw : null
+      }
+      patch.vitalSigns = v
+    }
+    const joinList = (value: any) => (Array.isArray(value) ? value.join('، ') : String(value || ''))
+    if (allergiesDraft.trim() !== joinList(selectedPatient.allergies).trim() || chronicDraft.trim() !== joinList(selectedPatient.chronicDiseases).trim()) {
+      patch.allergies = allergiesDraft
+      patch.chronicDiseases = chronicDraft
+    }
+    const storedFollowUp = String(selectedPatient.followUpDate || selectedPatient.nextVisitDate || '')
+    if (followUpDraft.trim() && followUpDraft.trim() !== storedFollowUp.trim()) patch.followUpDate = followUpDraft
+    return Object.keys(patch).length > 0 ? patch : null
+  }
+
+  const finishSaverRef = useRef<() => Promise<boolean>>(async () => true)
+  finishSaverRef.current = async () => {
+    const rxOk = rxFinishSaverRef.current ? await rxFinishSaverRef.current() : true
+    if (!rxOk) return false
+    const patch = unsavedClinicalPatch()
+    if (!patch) return true
+    if (patch.vitalSigns) setExternalVitalsForRx(patch.vitalSigns)
+    return saveClinicalPatch(patch, isRtl ? 'اتحفظت القياسات والبيانات في ملف المريض ✅' : 'Vitals and visit data saved to the patient file ✅')
+  }
+  useEffect(() => {
+    if (!onRegisterFinishSaver) return
+    onRegisterFinishSaver(() => finishSaverRef.current())
+    return () => onRegisterFinishSaver(null)
+  }, [onRegisterFinishSaver])
+
   const handleQuickAddDrugToRx = (d: EgyptianDrug | string) => {
     if (typeof d === 'string') {
       window.dispatchEvent(
@@ -582,6 +632,7 @@ export function WorkspaceClinicalTabs({
             onSaveAndCallNext={onSaveAndCallNext}
             hasActiveQueuePatient={Boolean(selectedPatient && ['in_progress', 'examining', 'paused'].includes(String(selectedPatient.status || '')))}
             isTransitioningQueue={isBusyQueue}
+            onRegisterFinishSaver={registerRxFinishSaver}
           />
         ) : (
           <div className="yc-sec motion-enter p-8 text-center space-y-2">

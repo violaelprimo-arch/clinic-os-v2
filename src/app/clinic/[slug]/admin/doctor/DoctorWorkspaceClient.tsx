@@ -503,6 +503,26 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
     [clinic, applyAppointmentsWithWatermark, isRtl],
   )
 
+  // Whatever is written for the current visit (Rx, vitals, alerts, follow-up)
+  // is saved to the patient file before the visit is finished.
+  const finishSaverRef = useRef<(() => Promise<boolean>) | null>(null)
+  const registerFinishSaver = useCallback((saver: (() => Promise<boolean>) | null) => {
+    finishSaverRef.current = saver
+  }, [])
+  const saveVisitBeforeFinish = useCallback(async (appointmentId: string): Promise<boolean> => {
+    if (!finishSaverRef.current || appointmentId !== currentPatient?.id) return true
+    try {
+      const ok = await finishSaverRef.current()
+      if (!ok) {
+        toast.error(isRtl ? 'مقدرناش نحفظ بيانات الكشف، راجعها الأول وبعدين أنهِ الكشف' : 'Could not save this visit. Check it, then finish the visit.')
+      }
+      return ok
+    } catch {
+      toast.error(isRtl ? 'مقدرناش نحفظ بيانات الكشف، راجعها الأول وبعدين أنهِ الكشف' : 'Could not save this visit. Check it, then finish the visit.')
+      return false
+    }
+  }, [currentPatient?.id, isRtl])
+
   const handleTransitionWithGuard = useCallback(
     async (appointmentId: string, action: QueueTransitionAction) => {
       const anotherActive = activeInProgressPatients.find((a) => a.id !== appointmentId)
@@ -516,9 +536,10 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
         })
         return
       }
+      if (action === 'complete' && !(await saveVisitBeforeFinish(appointmentId))) return
       await executeTransitionDirect(appointmentId, action, false)
     },
-    [activeInProgressPatients, executeTransitionDirect, isRtl],
+    [activeInProgressPatients, executeTransitionDirect, isRtl, saveVisitBeforeFinish],
   )
 
   const handleCallNext = useCallback(async () => {
@@ -544,6 +565,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
   const handleCompleteAndCallNext = useCallback(async () => {
     const activeTarget = activeAndPausedPatients.find((a) => a.id === currentPatient?.id) || currentPatient
     if (!activeTarget) return
+    if (!(await saveVisitBeforeFinish(activeTarget.id))) return
     const completed = await executeTransitionDirect(activeTarget.id, 'complete', false)
     if (!completed) return
     if (nextWaitingPatient && nextWaitingPatient.id !== activeTarget.id) {
@@ -555,7 +577,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
       setSelectedAppointmentId(null)
       toast.success((isRtl ? 'تم إنهاء الكشف بنجاح' : 'Consultation finished'))
     }
-  }, [activeAndPausedPatients, currentPatient, nextWaitingPatient, executeTransitionDirect, isRtl])
+  }, [activeAndPausedPatients, currentPatient, nextWaitingPatient, executeTransitionDirect, isRtl, saveVisitBeforeFinish])
 
   const handleSelectPatientWithGuard = useCallback(
     (appt: any) => {
@@ -640,7 +662,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
   }
 
   return (
-    <div className="mx-auto max-w-[1600px] space-y-4 p-3 sm:p-5 lg:p-6" dir={dir}>
+    <div className="yc-dx-page mx-auto max-w-[1600px] space-y-4 p-3 sm:p-5 lg:p-6" dir={dir}>
       {/* Compact Focus Mode Bar OR Full Medical Hero Banner */}
       {focusMode ? (
         <div className="yc-rx-bar motion-enter justify-between !top-0">
@@ -741,8 +763,10 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
             }}
             onSaveAndComplete={async () => {
               if (!currentPatient) return
+              if (!(await saveVisitBeforeFinish(currentPatient.id))) return
               await executeTransitionDirect(currentPatient.id, 'complete', false)
             }}
+            onRegisterFinishSaver={registerFinishSaver}
             onSaveAndCallNext={handleCompleteAndCallNext}
             onPatientClinicalPatch={(apptId, patch) => {
               setRawAppointments((prev) =>
@@ -849,6 +873,9 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
                   const trans = pendingActionGuard.targetTransition
                   setPendingActionGuard(null)
                   if (trans) {
+                    // The active visit gets finished by this switch: save it first.
+                    const active = activeInProgressPatients.find((a) => a.id !== trans.appointmentId)
+                    if (active && !(await saveVisitBeforeFinish(active.id))) return
                     await executeTransitionDirect(trans.appointmentId, trans.action, true)
                   }
                 }}
