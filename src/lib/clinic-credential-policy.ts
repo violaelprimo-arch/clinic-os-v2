@@ -46,7 +46,7 @@ const allowedSettings = new Set([
   'bookingPageConfig',
   'experienceYears', 'doctorRating', 'logoUrl', 'thermalMonoLogoUrl',
   'slogan', 'receiptHeaderNote', 'receiptFooterNote', 'reportHeaderNote',
-  'secondaryColor', 'primaryColor', 'services', 'assistantPermissions',
+  'secondaryColor', 'primaryColor', 'services', 'internalServices', 'assistantPermissions',
   'averageVisitTime', 'maxDailyBookings', 'bookingAvailability',
   'allowFutureBookings', 'allowPatientMedicalView', 'hidePrices',
   'weeklySchedule', 'workingHours', 'clinicAddress', 'address',
