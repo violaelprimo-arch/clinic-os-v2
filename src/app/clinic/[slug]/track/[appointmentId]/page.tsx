@@ -34,6 +34,7 @@ import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { useLanguage } from '@/context/LanguageContext'
 import { toast } from 'sonner'
 import { LatchedModal } from '@/components/ui/modal'
+import { AppointmentChangeModal } from '@/components/clinic/reception/AppointmentChangeModal'
 
 export default function TrackPatientPage({ params }: { params: Promise<{ slug: string; appointmentId: string }> }) {
   const resolvedParams = use(params)
@@ -46,6 +47,7 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
   const [clinic, setClinic] = useState<any>(null)
   const [branchData, setBranchData] = useState<any>(null)
   const [showInvoiceModal, setShowInvoiceModal] = useState(false)
+  const [changeMode, setChangeMode] = useState<'cancel' | 'reschedule' | null>(null)
 
   useEffect(() => {
     let cancelled = false
@@ -527,6 +529,16 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
             <AlertCircle className="w-12 h-12 text-rose-600 dark:text-rose-400 mx-auto" />
             <h3 className="text-lg font-black text-rose-700 dark:text-rose-400">{t('booking_cancelled', 'تم إلغاء هذا الحجز')}</h3>
             <p className="text-xs text-muted-foreground">{t('booking_cancelled_desc', 'يرجى التواصل مع العيادة إذا كنت بحاجة لإعادة الحجز.')}</p>
+            {appointment.refundStatus === 'pending' && Number(appointment.refundDueAmount) > 0 && (
+              <p className="text-xs font-black text-amber-700 dark:text-amber-300">
+                {isRtl
+                  ? `الاستقبال وصله طلب استرداد ${Number(appointment.refundDueAmount)} ج.م وهيتواصل معاك.`
+                  : `Reception received a refund request for ${Number(appointment.refundDueAmount)} EGP and will contact you.`}
+              </p>
+            )}
+            {appointment.refundStatus === 'done' && (
+              <p className="text-xs font-black text-emerald-700 dark:text-emerald-300">{isRtl ? 'فلوسك اترجعتلك ✓' : 'Your money was refunded ✓'}</p>
+            )}
           </div>
         ) : isSkippedOrNoShow ? (
           <div className="p-6 rounded-3xl bg-amber-500/10 border border-amber-500/20 text-center space-y-2">
@@ -689,6 +701,27 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
             {t('view_invoice_pdf', 'عرض وتحميل الفاتورة الإلكترونية PDF')}
           </Button>
 
+          {!isLabTicket && ['waiting', 'skipped', 'no_show'].includes(String(appointment.status || 'waiting')) && (
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                variant="outline"
+                onClick={() => setChangeMode('reschedule')}
+                className="h-11 text-xs font-bold border-primary/30 text-primary hover:bg-primary/10 rounded-xl"
+              >
+                <Calendar className="w-4 h-4" />
+                {isRtl ? 'تعديل الميعاد' : 'Change day'}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => setChangeMode('cancel')}
+                className="h-11 text-xs font-bold border-rose-500/30 text-rose-600 hover:bg-rose-500/10 dark:text-rose-400 rounded-xl"
+              >
+                <AlertCircle className="w-4 h-4" />
+                {isRtl ? 'إلغاء الكشف' : 'Cancel visit'}
+              </Button>
+            </div>
+          )}
+
           {clinic?.mapsLink && (
             <a href={clinic.mapsLink} target="_blank" rel="noreferrer" className="block w-full">
               <Button className="w-full h-12 text-xs font-black bg-primary hover:bg-primary-hover text-white rounded-xl shadow-md">
@@ -725,6 +758,26 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
             </Button>
           </a>
         </div>
+
+        <AppointmentChangeModal
+          open={Boolean(changeMode)}
+          mode={changeMode || 'cancel'}
+          onClose={() => setChangeMode(null)}
+          slug={slug}
+          appointment={appointment ? { ...appointment, id: appointmentId } : null}
+          actor="patient"
+          isRtl={isRtl}
+          dir={dir}
+          onDone={({ mode, date, queueNumber, refundDueAmount }) => {
+            setAppointment((prev: any) =>
+              prev
+                ? mode === 'cancel'
+                  ? { ...prev, status: 'cancelled', refundStatus: refundDueAmount ? 'pending' : prev.refundStatus, refundDueAmount: refundDueAmount || prev.refundDueAmount }
+                  : { ...prev, date: date || prev.date, queue_number: queueNumber || prev.queue_number, status: 'waiting' }
+                : prev,
+            )
+          }}
+        />
 
         {/* Standardized Copyright Footer */}
         <div className="text-center text-[11px] text-muted-foreground border-t border-border pt-4">
