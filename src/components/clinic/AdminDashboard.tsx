@@ -41,6 +41,8 @@ import {
 } from '@/lib/queueSync'
 import { isQueuedResponse, offlineMutation } from '@/lib/offline/offline-fetch'
 import { serverMessage } from '@/lib/utils'
+import { PaymentCheckRequests } from '@/components/clinic/PaymentCheckRequests'
+import { isPaymentCheckPending } from '@/lib/payment-gate'
 import { AnimatedNumber } from '@/components/common/AnimatedNumber'
 import { LatchedModal, ModalHeader } from '@/components/ui/modal'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
@@ -647,6 +649,20 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
 
   // Threshold alerts are emitted by server-side queue transitions,
   // not by a client effect that attempts forbidden Firestore writes.
+
+  // Patients the doctor tried to call in before they paid.
+  const paymentCheckRequests = useMemo(
+    () =>
+      bookings
+        .filter(
+          (b: any) =>
+            isPaymentCheckPending(b) &&
+            b.paymentStatus !== 'paid' &&
+            ['waiting', 'skipped', 'no_show'].includes(String(b.status || 'waiting')),
+        )
+        .sort((a: any, b: any) => String(a.paymentCheck?.requestedAt || '').localeCompare(String(b.paymentCheck?.requestedAt || ''))),
+    [bookings],
+  )
 
   // Calculate totals
   const totalRevenue = useMemo(() => {
@@ -1384,6 +1400,15 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
           </div>
         ))}
       </div>
+
+      {/* Doctor asked "did this patient pay?" */}
+      <PaymentCheckRequests
+        slug={clinic.slug}
+        requests={paymentCheckRequests}
+        isRtl={isRtl}
+        currencyLabel={t('egp', 'ج.م')}
+        onPatched={(id, patch, serverTime) => patchLocalAppointment(id, patch, serverTime || new Date().toISOString())}
+      />
 
       {/* LIVE PANEL + QUEUE TABLE */}
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[360px_minmax(0,1fr)] 2xl:grid-cols-[400px_minmax(0,1fr)]">

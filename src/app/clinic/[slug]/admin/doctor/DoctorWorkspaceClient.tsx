@@ -10,8 +10,10 @@ import {
   Maximize2,
   Minimize2,
   Users,
+  Hourglass,
 } from 'lucide-react'
 import { toast } from 'sonner'
+import { isPaymentCheckPending } from '@/lib/payment-gate'
 import { useLanguage } from '@/context/LanguageContext'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -487,6 +489,17 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
           applyAppointmentsWithWatermark(data.appointments, data.queueWatermark || null, true)
           publishClinicQueueSignal(targetSlug, data.queueWatermark || undefined)
         }
+        if (data.paymentCheckRequestedId) {
+          // Unpaid patient: reception is asked first, nobody was called in.
+          const asked = rawAppointments.find((a: any) => a.id === data.paymentCheckRequestedId)
+          toast.info(
+            isRtl
+              ? `${asked?.patientName ? `«${asked.patientName}» ` : 'المريض '}لسه مدفعش. بعتنا للاستقبال يتأكد، ولو دفع هيدخل على طول، ولو مدفعش هيتخطّى دوره.`
+              : `${asked?.patientName ? `"${asked.patientName}"` : 'This patient'} has not paid yet. Reception was asked to check: if paid they come in, if not their turn is skipped.`,
+            { id: `pay-check-${data.paymentCheckRequestedId}`, duration: 7000 },
+          )
+          return false
+        }
         if (action === 'start' || action === 'resume') {
           setSelectedAppointmentId(appointmentId)
         } else if (action === 'complete') {
@@ -500,8 +513,38 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
         setIsBusyQueue(false)
       }
     },
-    [clinic, applyAppointmentsWithWatermark, isRtl],
+    [clinic, applyAppointmentsWithWatermark, isRtl, rawAppointments],
   )
+
+  // Patients the doctor tried to call in while unpaid: reception is checking.
+  const pendingPaymentChecks = useMemo(
+    () =>
+      branchFilteredAppointments.filter(
+        (a: any) =>
+          isPaymentCheckPending(a) &&
+          a.paymentStatus !== 'paid' &&
+          ['waiting', 'skipped', 'no_show'].includes(String(a.status || 'waiting')),
+      ),
+    [branchFilteredAppointments],
+  )
+  // Tell the doctor when reception answers.
+  const paymentCheckSeenRef = useRef<Map<string, string>>(new Map())
+  useEffect(() => {
+    const seen = paymentCheckSeenRef.current
+    for (const a of rawAppointments as any[]) {
+      const status = String(a?.paymentCheck?.status || '')
+      if (!status) continue
+      const key = `${status}:${a.paymentCheck?.answeredAt || a.paymentCheck?.requestedAt || ''}`
+      const before = seen.get(a.id)
+      seen.set(a.id, key)
+      if (!before || before === key || !before.startsWith('pending:')) continue
+      if (status === 'paid') {
+        toast.success(isRtl ? `الاستقبال أكد إن «${a.patientName}» دفع` : `Reception confirmed "${a.patientName}" paid`, { id: `pay-ans-${a.id}` })
+      } else if (status === 'unpaid') {
+        toast.warning(isRtl ? `«${a.patientName}» مدفعش، فاتخطّى دوره` : `"${a.patientName}" has not paid; their turn was skipped`, { id: `pay-ans-${a.id}` })
+      }
+    }
+  }, [rawAppointments, isRtl])
 
   // Whatever is written for the current visit (Rx, vitals, alerts, follow-up)
   // is saved to the patient file before the visit is finished.
@@ -572,6 +615,9 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
       const started = await executeTransitionDirect(nextWaitingPatient.id, 'start', true)
       if (started) {
         toast.success(isRtl ? `تم إنهاء الكشف ودخول #${nextWaitingPatient.queue_number} — ${nextWaitingPatient.patientName}` : `Consultation finished; #${nextWaitingPatient.queue_number} — ${nextWaitingPatient.patientName} called in`)
+      } else {
+        // Next patient could not come in (e.g. waiting for reception to confirm payment).
+        setSelectedAppointmentId(null)
       }
     } else {
       setSelectedAppointmentId(null)
@@ -707,6 +753,18 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
           <AlertTriangle className="w-3 h-3" />
           <span>{queueError}</span>
         </Badge>
+      )}
+
+      {pendingPaymentChecks.length > 0 && (
+        <div className="motion-enter flex flex-wrap items-center gap-2 rounded-2xl border border-amber-300/70 bg-amber-50 px-4 py-2.5 text-xs font-bold text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-200" role="status">
+          <Hourglass className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>{isRtl ? 'مستنيين الاستقبال يأكد الدفع:' : 'Waiting for reception to confirm payment:'}</span>
+          {pendingPaymentChecks.map((a: any) => (
+            <span key={a.id} className="rounded-full bg-white/80 px-2.5 py-0.5 font-black dark:bg-black/20">
+              #{a.queue_number} {a.patientName}
+            </span>
+          ))}
+        </div>
       )}
 
       {/* Current Active / Next Patient Deck (focus mode shows the slim bar instead) */}

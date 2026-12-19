@@ -15,6 +15,7 @@ import { computeEffectiveExamDurationMinutes } from '@/lib/examTimer'
 import { getCairoDateString } from '@/lib/bookingCapacity'
 import { sortQueue } from '@/lib/queueCalculations'
 import { computeQueueWatermark, QueueWatermark } from '@/lib/queueSync'
+import { buildPendingPaymentCheck, needsPaymentCheck } from '@/lib/payment-gate'
 import { scheduleBackgroundTask, WaitUntilFn } from '@/lib/server/background-task'
 import {
   getOrHydrateDayFromRoom,
@@ -37,6 +38,7 @@ export interface QueueTransitionStaff {
   user: {
     role?: string
     branchId?: string | null
+    name?: string | null
   }
 }
 
@@ -184,6 +186,8 @@ export type QueueTransitionResponse =
         updatedAppointments: Record<string, any>[]
         appointments: Record<string, any>[]
         queueWatermark: QueueWatermark
+        /** The doctor tried to call an unpaid patient: reception was asked instead. */
+        paymentCheckRequestedId?: string | null
       }
     }
   | {
@@ -288,7 +292,25 @@ export async function executeQueueTransition(
   let calledTime = ''
   let calledAction: 'start' | 'skip' | 'recall' = 'start'
 
-  if (action === 'start') {
+  // Doctor can't call in an unpaid patient: ask reception instead.
+  const doctorActor = staff.user.role === 'doctor'
+  let paymentCheckFor: Record<string, any> | null = null
+  const requestPaymentCheck = (target: Record<string, any>) => {
+    paymentCheckFor = target
+    patches.push({
+      path: `appointments/${target.id}`,
+      data: { paymentCheck: buildPendingPaymentCheck(now, String(staff.user.name || 'doctor')), updatedAt: now },
+    })
+  }
+
+  if (
+    action === 'start' &&
+    doctorActor &&
+    ['waiting', 'skipped', 'no_show'].includes(currentStatus) &&
+    needsPaymentCheck(appt)
+  ) {
+    requestPaymentCheck({ ...appt, id })
+  } else if (action === 'start') {
     if (!['waiting', 'skipped', 'no_show', 'paused', 'in_progress', 'examining'].includes(currentStatus)) {
       return { ok: false, status: 409, error: 'PATIENT_NOT_AVAILABLE_FOR_CALL' }
     }
@@ -386,7 +408,9 @@ export async function executeQueueTransition(
       data: { status: 'skipped', skippedAt: now, priorityNext: false, updatedAt: now },
     })
     const next = sortQueue(sameBranch.filter((a) => a.id !== id), clinicDoc)[0]
-    if (next) {
+    if (next && doctorActor && needsPaymentCheck(next)) {
+      requestPaymentCheck(next)
+    } else if (next) {
       patches.push({
         path: `appointments/${next.id}`,
         data: {
@@ -509,6 +533,26 @@ export async function executeQueueTransition(
     }).catch(() => null)
   }
 
+  if (paymentCheckFor) {
+    const target = paymentCheckFor as Record<string, any>
+    deps.scheduleBackgroundTask(
+      () =>
+        deps.createServerNotification({
+          clinicId: staff.clinicId,
+          branchId: branch(target),
+          recipientType: 'staff',
+          recipientTarget: 'reception',
+          type: 'payment_check',
+          title: `الدكتور عاوز يدخّل #${queueNumber(target)} — ${String(target.patientName || 'المريض')}`,
+          body: 'المريض ده دفع الكشف؟ أكّد الدفع من لوحة الاستقبال عشان يدخل، أو اختار «مدفعش» يتخطّى دوره.',
+          appointmentId: String(target.id),
+          eventId: `pay_check_${target.id}_${now.replace(/[^0-9]/g, '')}`,
+        }),
+      'payment-check-notify',
+      deps.waitUntil,
+    )
+  }
+
   if (called) {
     const pending = sameBranch.filter(
       (a) => a.id !== called!.id && (a.status === 'waiting' || !a.status),
@@ -581,6 +625,7 @@ export async function executeQueueTransition(
       updatedAppointments,
       appointments: permitted,
       queueWatermark,
+      paymentCheckRequestedId: paymentCheckFor ? String((paymentCheckFor as Record<string, any>).id) : null,
     },
   }
 }
