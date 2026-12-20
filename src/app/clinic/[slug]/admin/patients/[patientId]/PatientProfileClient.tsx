@@ -17,7 +17,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from 
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Input } from '@/components/ui/input'
-import { Receipt, ExternalLink, Clock, Phone, ArrowRight, User, Calendar, Pill, Printer, Activity, ChevronDown, ChevronUp, Stethoscope, CheckCircle, FileText, Download, MapPin, FlaskConical, ShieldAlert, LayoutGrid } from 'lucide-react'
+import { Receipt, ExternalLink, Clock, Phone, ArrowRight, User, Calendar, Pill, Printer, Activity, ChevronDown, ChevronUp, Stethoscope, CheckCircle, FileText, Download, MapPin, FlaskConical, ShieldAlert, LayoutGrid, Eye } from 'lucide-react'
 import { MedicalTimelineNode } from '@/components/clinic/patient/YallaPatientMotion'
 import Link from 'next/link'
 import { toast } from 'sonner'
@@ -30,6 +30,8 @@ import { useLanguage } from '@/context/LanguageContext'
 import { useClinicReadOnly } from '@/context/ClinicAccessContext'
 import { getPhoneSearchVariants, formatPhoneForDisplay } from '@/lib/countryPhoneHelper'
 import { PatientLabResultsSection } from '@/components/clinic/PatientLabResultsSection'
+import { LatchedModal, ModalHeader, ModalBody, ModalFooter } from '@/components/ui/modal'
+import { A4SheetFrame } from '@/components/clinic/patient/A4SheetFrame'
 import { normalizePatientPrivacySettings } from '@/lib/clinic-erp'
 import { resolveAppointmentFinancials } from '@/lib/financial-reporting'
 
@@ -168,6 +170,8 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
   const phone = String(patientData?.phone || phoneParam || (/^\+?\d{8,15}$/.test(routeId) ? routeId : '') || '')
   // Off-screen sheet used when a PDF is requested outside the visit dialog.
   const [offscreenRxAppt, setOffscreenRxAppt] = useState<any | null>(null)
+  // Prescription opened for reading from the prescriptions tab.
+  const [viewRxAppt, setViewRxAppt] = useState<any | null>(null)
   const [loading, setLoading] = useState(true)
   const [privacyBlocked, setPrivacyBlocked] = useState(false)
   const [expandedVisitId, setExpandedVisitId] = useState<string | null>(null)
@@ -1136,15 +1140,24 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
               .filter((a) => Array.isArray(a.drugs) && a.drugs.length > 0)
               .map((appt) => (
                 <div key={`rx-tab-${appt.id}`} className="yc-sec motion-lift flex flex-wrap items-center justify-between gap-3 p-4">
-                  <div className="flex min-w-0 items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setViewRxAppt(appt)}
+                    className="flex min-w-0 flex-1 items-center gap-3 text-start cursor-pointer"
+                    title={isRtl ? 'افتح الروشتة' : 'Open prescription'}
+                  >
                     <span className="yc-sec-icon"><Pill /></span>
                     <div className="min-w-0">
                       <p className="truncate text-sm font-black text-foreground">{appt.diagnosis || (appt.serviceName ? tDynamic(appt.serviceName) : (isRtl ? 'روشتة طبية' : 'Prescription'))}</p>
                       <p className="mt-0.5 text-xs font-semibold text-muted-foreground"><span className="font-mono">{appt.date}</span> • {isRtl ? `${appt.drugs.length} أدوية` : `${appt.drugs.length} medicines`}</p>
                     </div>
-                  </div>
+                  </button>
                   <div className="flex flex-wrap items-center gap-2">
-                    <Button type="button" size="sm" onClick={() => handlePrintRx(appt)} className="h-8 rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white text-xs font-bold gap-1 cursor-pointer">
+                    <Button type="button" size="sm" onClick={() => setViewRxAppt(appt)} className="h-8 rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white text-xs font-bold gap-1 cursor-pointer">
+                      <Eye className="w-3.5 h-3.5" />
+                      <span>{isRtl ? 'عرض' : 'View'}</span>
+                    </Button>
+                    <Button type="button" size="sm" variant="outline" onClick={() => handlePrintRx(appt)} className="h-8 rounded-xl text-xs font-bold gap-1 cursor-pointer">
                       <Printer className="w-3.5 h-3.5" />
                       <span>{isRtl ? 'طباعة A4' : 'Print A4'}</span>
                     </Button>
@@ -1231,9 +1244,56 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
         slug={slug}
         patientPhone={phone}
         patientName={patientData?.name}
+        clinic={clinic}
       />
       )}
       </div>
+
+      {/* Read a prescription from the file */}
+      <LatchedModal value={viewRxAppt} onClose={() => setViewRxAppt(null)} size="lg" mobile="fullscreen" dir={dir}>
+        {(rx) => (
+          <>
+            <ModalHeader
+              icon={<Pill />}
+              title={rx.diagnosis || (isRtl ? 'روشتة طبية' : 'Prescription')}
+              description={`${rx.date || ''} • ${isRtl ? `${(rx.drugs || []).length} أدوية` : `${(rx.drugs || []).length} medicines`}`}
+            />
+            <ModalBody className="bg-slate-100 dark:bg-slate-900">
+              <A4SheetFrame>
+                <div id={`rx-sheet-${rx.id}`} className="bg-white">
+                  <A4Prescription
+                    clinic={{ ...clinic, ...prescriptionClinicDetails(clinic, branches ?? clinic?.branches, rx.branch_id || rx.branchId, rx.branchName) }}
+                    branchName={rx.branchName}
+                    patientName={patientData?.name || rx?.patientName || 'المريض'}
+                    age={patientData?.age || rx?.age || patientData?.dob || rx?.dob || ''}
+                    date={rx.date}
+                    diagnosis={rx.diagnosis}
+                    chiefComplaint={rx.chiefComplaint}
+                    followUpDate={rx.followUpDate || rx.nextVisitDate}
+                    radiologyOrders={rx.radiologyOrders || []}
+                    drugs={rx.drugs}
+                    instructions={rx.instructions}
+                    notes={rx.notes}
+                    vitalSigns={rx.vitalSigns}
+                    templateMode={rx.prescription_templateMode || rx.templateMode || (clinic?.prescriptionTemplateUrl ? 'custom' : 'standard')}
+                    topOffset={25}
+                  />
+                </div>
+              </A4SheetFrame>
+            </ModalBody>
+            <ModalFooter>
+              <Button type="button" variant="outline" onClick={() => handleDownloadRxPdf(rx)} disabled={downloadingApptId === rx.id} className="h-9 rounded-xl text-xs font-bold gap-1.5">
+                <Download className="w-4 h-4" />
+                <span>{downloadingApptId === rx.id ? (isRtl ? 'جاري التحميل...' : 'Downloading...') : 'PDF'}</span>
+              </Button>
+              <Button type="button" data-primary onClick={() => handlePrintRx(rx)} className="h-9 rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white text-xs font-bold gap-1.5">
+                <Printer className="w-4 h-4" />
+                <span>{isRtl ? 'طباعة A4' : 'Print A4'}</span>
+              </Button>
+            </ModalFooter>
+          </>
+        )}
+      </LatchedModal>
 
       {/* Off-screen sheet for PDF downloads started outside the visit dialog */}
       {offscreenRxAppt && (

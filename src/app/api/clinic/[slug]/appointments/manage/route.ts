@@ -26,6 +26,9 @@ import {
   hasExtendedBill,
   normalizeExtraLines,
 } from '@/lib/appointment-billing'
+import { answerPaymentCheck, type PaymentCheck } from '@/lib/payment-gate'
+import { executeQueueTransition } from '@/lib/server/queue-transition'
+import { createServerNotification } from '@/lib/server/clinic-notifications'
 
 export const dynamic = 'force-dynamic'
 
@@ -44,10 +47,11 @@ type ManageAction =
   | 'set_attendance'
   | 'collect_refund'
   | 'set_billing'
+  | 'payment_check'
 
 const MANAGE_ACTIONS: ManageAction[] = [
   'edit_turn', 'reject_payment', 'discount', 'reschedule', 'save_clinical_vitals',
-  'set_complaint', 'cancel', 'set_attendance', 'collect_refund', 'set_billing',
+  'set_complaint', 'cancel', 'set_attendance', 'collect_refund', 'set_billing', 'payment_check',
 ]
 
 /** "Didn't show up" moves the patient back this many places in the waiting line. */
@@ -281,6 +285,34 @@ async function handlePOST(
         chiefComplaintUpdatedBy: staff.user.role === 'doctor' ? 'doctor' : 'reception',
         updatedAt: now,
       }
+    } else if (action === 'payment_check') {
+      // Reception answers the doctor's "did this patient pay?" request.
+      // "paid" is only accepted after the payment itself was recorded
+      // (payments/confirm), so the money always goes through one path.
+      const answer = body?.answer === 'paid' ? 'paid' : body?.answer === 'unpaid' ? 'unpaid' : ''
+      if (!answer) {
+        return NextResponse.json({ error: 'INVALID_PAYMENT_CHECK_ANSWER' }, { status: 400, headers: noStore })
+      }
+      if (answer === 'paid' && String(apptData.paymentStatus || '') !== 'paid') {
+        return NextResponse.json({ error: 'PAYMENT_NOT_RECORDED' }, { status: 409, headers: noStore })
+      }
+      const check = answerPaymentCheck(apptData.paymentCheck as Partial<PaymentCheck> | null, answer, now, String(staff.user.name || 'reception'))
+      if (answer === 'paid') {
+        patch = { paymentCheck: check, updatedAt: now }
+      } else {
+        const status = String(apptData.status || 'waiting')
+        if (['completed', 'cancelled', 'in_progress', 'examining'].includes(status)) {
+          return NextResponse.json({ error: 'PATIENT_ALREADY_FINISHED' }, { status: 409, headers: noStore })
+        }
+        patch = {
+          paymentCheck: check,
+          status: 'skipped',
+          skippedAt: now,
+          skipReason: 'unpaid',
+          priorityNext: false,
+          updatedAt: now,
+        }
+      }
     } else if (action === 'reject_payment') {
       patch = {
         paymentStatus: 'unpaid',
@@ -374,6 +406,41 @@ async function handlePOST(
       clinic: staff.clinic,
       commitIso: now,
     }).catch(() => null)
+
+    let calledIn = false
+    if (action === 'payment_check') {
+      const answer = updatedAppointment.paymentCheck?.status
+      // Paid: the doctor was waiting for this patient, so call them in when the room is free.
+      if (answer === 'paid' && ['waiting', 'skipped', 'no_show'].includes(String(updatedAppointment.status || 'waiting'))) {
+        const started = await executeQueueTransition({
+          slug,
+          staff: { clinicId: staff.clinicId, user: { role: 'assistant', branchId: staff.user.branchId || null, name: String(staff.user.name || '') } },
+          appointmentId,
+          action: 'start',
+          allowOverrideActive: false,
+        }).catch(() => null)
+        calledIn = Boolean(started && started.ok)
+      }
+      scheduleBackgroundTask(
+        () =>
+          createServerNotification({
+            clinicId: staff.clinicId,
+            branchId: apptBranch,
+            recipientType: 'doctor',
+            recipientTarget: 'doctor',
+            type: 'payment_check_answer',
+            title: answer === 'paid'
+              ? `#${updatedAppointment.queue_number || ''} ${String(updatedAppointment.patientName || '')} دفع${calledIn ? ' ودخل' : ''}`
+              : `#${updatedAppointment.queue_number || ''} ${String(updatedAppointment.patientName || '')} مدفعش واتخطّى دوره`,
+            body: answer === 'paid'
+              ? (calledIn ? 'الاستقبال أكد الدفع والمريض دخل الكشف.' : 'الاستقبال أكد الدفع. تقدر تدخّله دلوقتي.')
+              : 'الاستقبال قال إن المريض مدفعش، فاتخطّى دوره لحد ما يدفع.',
+            appointmentId,
+            eventId: `pay_check_answer_${appointmentId}_${now.replace(/[^0-9]/g, '')}`,
+          }),
+        'payment-check-answer-notify',
+      )
+    }
 
     if (action === 'reschedule') {
       scheduleBackgroundTask(
@@ -473,7 +540,8 @@ async function handlePOST(
       {
         success: true,
         serverTime: now,
-        appointment: updatedAppointment,
+        appointment: calledIn ? { ...updatedAppointment, status: 'in_progress' } : updatedAppointment,
+        ...(action === 'payment_check' ? { calledIn } : {}),
       },
       { headers: noStore },
     )

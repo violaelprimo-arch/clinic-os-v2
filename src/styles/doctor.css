@@ -388,3 +388,67 @@ html[data-yc-focus] .yc-topbar,
 html[data-yc-focus] .yc-bottomnav {
   display: none !important;
 }
+
+/* Rx writing area | drag handle | live preview.
+   Column width comes from --yc-rx-main (set by RxSplitResizer). */
+.yc-rx-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+.yc-rx-resizer {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .yc-rx-layout {
+    grid-template-columns: minmax(0, var(--yc-rx-main, 64%)) 14px minmax(0, 1fr);
+    column-gap: 0.5rem;
+  }
+  .yc-rx-resizer {
+    display: flex;
+    align-self: stretch;
+    justify-content: center;
+    position: relative;
+    cursor: col-resize;
+    touch-action: none;
+    border-radius: 999px;
+    outline: none;
+  }
+  .yc-rx-resizer-grip {
+    position: sticky;
+    top: 45vh;
+    width: 6px;
+    height: 72px;
+    margin-top: 12px;
+    border-radius: 999px;
+    background: color-mix(in oklab, var(--border) 85%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--foreground) 6%, transparent);
+    transition: background-color 160ms ease, height 160ms ease, width 160ms ease;
+  }
+  .yc-rx-resizer:hover .yc-rx-resizer-grip,
+  .yc-rx-resizer:focus-visible .yc-rx-resizer-grip,
+  .yc-rx-resizer[data-dragging] .yc-rx-resizer-grip {
+    background: #087cf4;
+    width: 6px;
+    height: 120px;
+  }
+  .yc-rx-resizer:focus-visible {
+    box-shadow: 0 0 0 2px color-mix(in oklab, #087cf4 35%, transparent);
+  }
+}
+html.yc-rx-resizing,
+html.yc-rx-resizing * {
+  cursor: col-resize !important;
+  user-select: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .yc-rx-resizer-grip {
+    transition: none;
+  }
+}
+
+/* Collapsing the sidebar to the icon rail gives the doctor workspace the freed width. */
+html[data-yc-sidebar='compact'] .yc-dx-page,
+html[data-yc-focus] .yc-dx-page {
+  max-width: none;
+}

@@ -6,6 +6,7 @@
  */
 
 import { formatPrescriptionDoctorName } from '@/lib/prescription-clinic'
+import { RX_PRINT_PAGINATION_CSS, RX_PRINT_PAGINATION_SCRIPT } from '@/lib/rx-print-pagination'
 
 export interface ThermalReceiptData {
   clinicName: string
@@ -246,12 +247,26 @@ export function printHtmlViaIframe(htmlContent: string, pageSize: '80mm' | 'a4' 
   doc.write(htmlContent)
   doc.close()
 
+  let printed = false
   const executePrint = () => {
-    try {
-      iframe.contentWindow?.focus()
-      iframe.contentWindow?.print()
-    } catch (e) {
-      console.error('Print trigger failed:', e)
+    if (printed) return
+    // Documents that lay themselves out after load (multi-page prescriptions)
+    // expose a promise; wait for it, capped so the dialog always opens.
+    const ready = (iframe.contentWindow as (Window & { __ycPrintReady?: Promise<unknown> }) | null)?.__ycPrintReady
+    const open = () => {
+      if (printed) return
+      printed = true
+      try {
+        iframe.contentWindow?.focus()
+        iframe.contentWindow?.print()
+      } catch (e) {
+        console.error('Print trigger failed:', e)
+      }
+    }
+    if (ready && typeof ready.then === 'function') {
+      Promise.race([ready, new Promise((resolve) => setTimeout(resolve, 2500))]).then(open, open)
+    } else {
+      open()
     }
   }
 
@@ -1796,6 +1811,7 @@ export function generateA4PrescriptionHtml(data: PrescriptionPrintData): string 
       color: #94a3b8;
       margin-top: 2px;
     }
+${RX_PRINT_PAGINATION_CSS}
   </style>
 </head>
 <body>
@@ -2005,6 +2021,7 @@ export function generateA4PrescriptionHtml(data: PrescriptionPrintData): string 
     </div>
 
   </div>
+  <script>${RX_PRINT_PAGINATION_SCRIPT}</script>
 </body>
 </html>`
 }
