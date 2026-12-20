@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
-import { Save, Plus, Trash2, Palette, Phone, MapPin, Bot, Wallet, Users, Clock, Printer, ShieldCheck, Settings, Lock, CheckCircle2, Bell, Sparkles, Building2, Copy, ExternalLink, Monitor, Tablet, Smartphone, User, RefreshCw, ArrowUp, ArrowDown, Zap, Banknote, CreditCard, AlertCircle, Check, Eye, EyeOff, X } from 'lucide-react'
+import { Save, Plus, Trash2, Pencil, Palette, Phone, MapPin, Bot, Wallet, Users, Clock, Printer, ShieldCheck, Settings, Lock, CheckCircle2, Bell, Sparkles, Building2, Copy, ExternalLink, Monitor, Tablet, Smartphone, User, RefreshCw, ArrowUp, ArrowDown, Zap, Banknote, CreditCard, AlertCircle, Check, Eye, EyeOff, X } from 'lucide-react'
 import {
   BookingPageConfig,
   DEFAULT_BOOKING_PAGE_CONFIG,
@@ -47,6 +47,13 @@ import { DEFAULT_TV_CONFIG, mergeTvConfig, type TvConfig } from '@/lib/tv-config
 import { TvSettingsSection } from '@/components/settings/TvSettingsSection'
 import { LatchedModal, ModalHeader } from '@/components/ui/modal'
 import { ClinicResetCard } from '@/components/settings/ClinicResetCard'
+import {
+  AssistantAccountModal,
+  PATIENT_PRIVACY_OPTIONS,
+  visibleSectionOptions,
+  type AssistantAccountDraft,
+} from '@/components/settings/AssistantAccountModal'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 export const COLOR_PRESETS = [
   { label: 'أزرق ملكي طبي', labelEn: 'Royal Medical Blue', primary: '#087CF4', secondary: '#0284C7' },
@@ -177,6 +184,8 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
   const [newAssistantBranchId, setNewAssistantBranchId] = useState('')
   const [branches, setBranches] = useState<any[]>([])
   const [assistantPermissions, setAssistantPermissions] = useState<string[]>(['appointments'])
+  const [editingAssistant, setEditingAssistant] = useState<AssistantAccountDraft | null>(null)
+  const [savingAssistants, setSavingAssistants] = useState(false)
   const [patientPrivacy, setPatientPrivacy] = useState<PatientPrivacySettings>(DEFAULT_PATIENT_PRIVACY_SETTINGS)
 
   // Dedicated Lab & Radiology Portal Accounts (Doctor-created username & password)
@@ -507,28 +516,95 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
     toast.info((isRtl ? 'تمت إزالة الخدمة' : 'Service removed'))
   }
 
-  const addAssistant = () => {
-    if (!newAssistantEmail.trim() || !newAssistantPassword.trim()) {
+  /**
+   * Assistant accounts are saved on their own (like lab accounts) so adding,
+   * editing or removing one takes effect right away, without the page-wide
+   * save button. Passwords are sent once and never kept in the page.
+   */
+  const persistAssistants = async (nextAccounts: any[]) => {
+    setSavingAssistants(true)
+    try {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/settings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ assistants: nextAccounts }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'تعذر حفظ حساب المساعد' : 'Could not save the assistant account'))
+        return false
+      }
+      setAssistants(nextAccounts.map(({ password, ...rest }) => rest))
+      if (data.requiresSessionRefresh) {
+        // A login changed, so every staff session (this one included) got a
+        // new credentials version; reload to pick up the refreshed session.
+        setTimeout(() => window.location.reload(), 1200)
+      }
+      return true
+    } catch {
+      toast.error(isRtl ? 'تعذر الاتصال بالخادم' : 'Could not reach the server')
+      return false
+    } finally {
+      setSavingAssistants(false)
+    }
+  }
+
+  const assistantIdentity = (a: any) => String(a?.email || a?.username || '').trim().toLowerCase()
+
+  const addAssistant = async () => {
+    const identifier = newAssistantEmail.trim().toLowerCase()
+    if (!identifier || !newAssistantPassword.trim()) {
       return toast.error((isRtl ? 'يرجى إدخال البريد الإلكتروني وكلمة المرور' : 'Please enter the email and password'))
+    }
+    if (newAssistantPassword.trim().length < 6) {
+      return toast.error(isRtl ? 'كلمة المرور لازم تكون 6 حروف على الأقل' : 'Password must be at least 6 characters')
+    }
+    const isEmail = identifier.includes('@')
+    if (isEmail ? !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier) : !/^[a-z0-9._-]{3,32}$/.test(identifier)) {
+      return toast.error(isRtl ? 'اكتب بريد صحيح أو اسم مستخدم إنجليزي من 3 لـ 32 حرف' : 'Enter a valid email or a 3-32 character English username')
+    }
+    if (assistants.some((a) => assistantIdentity(a) === identifier)) {
+      return toast.error(isRtl ? 'اسم الدخول ده مستخدم لحساب تاني' : 'That login is already used by another account')
     }
     const targetBranch = branches.find(b => b.id === newAssistantBranchId) || branches[0]
     const newAss = {
       id: String(Date.now()),
       name: newAssistantName.trim() || 'مساعد العيادة',
-      email: newAssistantEmail.trim(),
+      email: isEmail ? identifier : '',
+      username: isEmail ? '' : identifier,
       password: newAssistantPassword.trim(),
       branchId: targetBranch?.id || 'main',
-      branchName: targetBranch?.name || 'الفرع الرئيسي'
+      branchName: targetBranch?.name || 'الفرع الرئيسي',
+      isActive: true,
     }
-    setAssistants([...assistants, newAss])
+    const ok = await persistAssistants([...assistants, newAss])
+    if (!ok) return
     setNewAssistantEmail('')
     setNewAssistantPassword('')
     setNewAssistantName('')
     toast.success(isRtl ? `تمت إضافة المساعد وتخصيصه لـ (${newAss.branchName})` : `Assistant added and assigned to (${newAss.branchName})`)
   }
 
-  const removeAssistant = (id: string) => {
-    setAssistants(assistants.filter(a => a.id !== id))
+  const saveEditedAssistant = async (next: AssistantAccountDraft) => {
+    const list = assistants.map((a) => (a.id === next.id ? next : a))
+    const ok = await persistAssistants(list)
+    if (ok) toast.success(isRtl ? 'تم حفظ تعديلات حساب المساعد' : 'Assistant account updated')
+    return ok
+  }
+
+  const removeAssistant = async (id: string) => {
+    const target = assistants.find((a) => a.id === id)
+    const confirmed = await confirmDialog({
+      title: isRtl ? 'حذف حساب المساعد؟' : 'Delete assistant account?',
+      description: isRtl
+        ? `${target?.name || ''} مش هيقدر يدخل تاني بالحساب ده.`
+        : `${target?.name || ''} will no longer be able to sign in with this account.`,
+      tone: 'danger',
+      confirmLabel: isRtl ? 'حذف' : 'Delete',
+    })
+    if (!confirmed) return
+    const ok = await persistAssistants(assistants.filter(a => a.id !== id))
+    if (ok) toast.info(isRtl ? 'تم حذف حساب المساعد' : 'Assistant account deleted')
   }
 
   const persistLabAccounts = async (nextAccounts: any[]) => {
@@ -545,6 +621,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
         return false
       }
       setLabAccounts(nextAccounts.map(({ password, ...rest }) => rest))
+      if (data.requiresSessionRefresh) setTimeout(() => window.location.reload(), 1200)
       return true
     } catch {
       toast.error('تعذر الاتصال بالخادم لحفظ حساب المعمل')
@@ -2150,7 +2227,14 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           {/* Permissions Toggle Matrix (Unified Assistant Access) */}
           <div className="p-4 rounded-xl bg-muted/40 border border-border space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h4 className="text-xs font-black text-foreground">{t('authorized_sections', 'الأقسام المصرح للمساعد بالوصول إليها (صلاحية موحدة):')}</h4>
+              <div>
+                <h4 className="text-xs font-black text-foreground">{isRtl ? 'الصلاحيات العامة للمساعدين' : 'Default assistant permissions'}</h4>
+                <p className="text-[11px] text-muted-foreground mt-0.5">
+                  {isRtl
+                    ? 'بتتطبق على كل مساعد مالوش صلاحيات خاصة. تقدر تدي أي مساعد صلاحيات مختلفة من زر التعديل جنب اسمه. من غير "الحسابات" مفيش أي مبلغ فلوس هيظهر.'
+                    : 'Apply to every assistant without custom permissions. Give one assistant different access from the edit button next to their name. Without "Accounts" no money amount is shown.'}
+                </p>
+              </div>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
@@ -2169,16 +2253,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
               </div>
             </div>
             <div className="grid sm:grid-cols-3 gap-3">
-              {[
-                { id: 'appointments', label: t('nav_queue', 'لوحة الاستقبال والحجز وشاشة النداء') },
-                { id: 'patients', label: t('nav_patients', 'سجل المرضى') },
-                { id: 'prescriptions', label: t('nav_prescriptions', 'الروشتات الطبية') },
-                { id: 'drugs', label: t('nav_drugs', 'دليل الأدوية') },
-                ...(isClinicFeatureEnabled(clinic, 'lab') ? [{ id: 'lab', label: t('nav_lab', 'المعمل والتحاليل') }] : []),
-                ...(isClinicFeatureEnabled(clinic, 'inventory') ? [{ id: 'inventory', label: t('nav_inventory', 'المخزون والمشتريات') }] : []),
-                { id: 'accounts', label: t('nav_accounts', 'الحسابات اليومية') },
-                { id: 'finance', label: t('nav_finance', 'التقارير المالية') },
-              ].map(perm => (
+              {visibleSectionOptions(clinic).map(opt => ({ id: opt.id, label: isRtl ? opt.ar : opt.en })).map(perm => (
                 <label key={perm.id} className="flex items-center gap-2 text-xs font-bold text-foreground cursor-pointer">
                   <input
                     type="checkbox"
@@ -2202,18 +2277,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 </p>
               </div>
               <div className="grid sm:grid-cols-2 gap-3">
-                {(
-                  [
-                    { key: 'showPatientName', label: 'إظهار اسم المريض للمساعد', labelEn: 'Show patient name to assistant', desc: 'عند الإخفاء يظهر رقم الدور فقط', descEn: 'When hidden, only the queue number is shown' },
-                    { key: 'showPatientPhone', label: 'إظهار رقم الهاتف للمساعد', labelEn: 'Show phone number to assistant', desc: 'منع عرض أو تصدير أرقام المرضى', descEn: 'Prevents viewing or exporting patient numbers' },
-                    { key: 'showPatientCode', label: 'إظهار كود المريض', labelEn: 'Show patient code', desc: 'عرض الكود الرقمي الدائم للمريض', descEn: 'Shows the patient\'s permanent numeric code' },
-                    { key: 'showBookingHistory', label: 'إظهار سجل الحجوزات', labelEn: 'Show booking history', desc: 'الاطلاع على زيارات المريض السابقة', descEn: 'View the patient\'s previous visits' },
-                    { key: 'allowOpenMedicalFile', label: 'السماح بفتح الملف الطبي', labelEn: 'Allow opening the medical record', desc: 'الدخول لصفحة ملف المريض التفصيلي', descEn: 'Access the patient\'s detailed record page' },
-                    { key: 'allowViewPrescriptions', label: 'السماح بالاطلاع على الروشتات', labelEn: 'Allow viewing prescriptions', desc: 'مشاهدة وطباعة الروشتات السابقة', descEn: 'View and print previous prescriptions' },
-                    { key: 'allowViewLabResults', label: 'السماح بالاطلاع على التحاليل ونتائجها', labelEn: 'Allow viewing lab tests & results', desc: 'رؤية طلبات ونتائج المعمل', descEn: 'See lab requests and results' },
-                    { key: 'allowEditPatient', label: 'السماح بتعديل بيانات المريض', labelEn: 'Allow editing patient details', desc: 'تحديث الاسم أو السكن أو الهاتف', descEn: 'Update name, residence, or phone' },
-                  ] as const
-                ).map((item) => (
+                {PATIENT_PRIVACY_OPTIONS.map((o) => ({ key: o.key, label: o.ar, labelEn: o.en, desc: o.descAr, descEn: o.descEn })).map((item) => (
                   <div key={item.key} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-card border border-border">
                     <div>
                       <div className="text-xs font-bold text-foreground">{isRtl ? item.label : item.labelEn}</div>
@@ -2244,9 +2308,10 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs font-bold text-muted-foreground">{t('assistant_email', 'بريد المساعد')}</Label>
+              <Label className="text-xs font-bold text-muted-foreground">{isRtl ? 'البريد أو اسم المستخدم' : 'Email or username'}</Label>
               <Input
-                type="email"
+                type="text"
+                dir="ltr"
                 value={newAssistantEmail}
                 onChange={e => setNewAssistantEmail(e.target.value)}
                 placeholder="assistant@clinic.com"
@@ -2282,6 +2347,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
             <div className="sm:col-span-2 lg:col-span-4 flex justify-end pt-1">
               <Button
                 onClick={addAssistant}
+                disabled={savingAssistants}
                 className="h-10 px-6 text-xs font-bold yalla-gradient-btn text-white rounded-xl shadow-xs"
               >
                 <Plus className={`w-4 h-4 ${isRtl ? 'ml-1' : 'mr-1'}`} />
@@ -2292,27 +2358,72 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
 
           {/* Assistants List */}
           <div className="divide-y divide-border">
-            {assistants.map((ass) => (
-              <div key={ass.id} className="py-3 flex items-center justify-between">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <p className="font-bold text-xs text-foreground">{ass.name ? `${ass.name} (${ass.email})` : ass.email}</p>
+            {assistants.map((ass) => {
+              const login = ass.email || ass.username || ''
+              const custom = Array.isArray(ass.permissions)
+              const sectionLabels = visibleSectionOptions(clinic)
+                .filter((opt) => (custom ? ass.permissions : assistantPermissions).includes(opt.id))
+                .map((opt) => (isRtl ? opt.ar : opt.en))
+              return (
+              <div key={ass.id} className="py-3 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="font-bold text-xs text-foreground">{ass.name ? `${ass.name} (${login})` : login}</p>
                     <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20">
                       {isRtl ? 'فرع:' : 'Branch:'} {ass.branchName ? tDynamic(ass.branchName) : (isRtl ? 'الفرع الرئيسي' : 'Main Branch')}
                     </span>
+                    {ass.isActive === false && (
+                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-600 border border-rose-500/20">
+                        {isRtl ? 'موقوف' : 'Disabled'}
+                      </span>
+                    )}
+                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${custom ? 'bg-amber-500/10 text-amber-700 border-amber-500/20' : 'bg-muted text-muted-foreground border-border'}`}>
+                      {custom ? (isRtl ? 'صلاحيات خاصة' : 'Custom permissions') : (isRtl ? 'الصلاحيات العامة' : 'Default permissions')}
+                    </span>
                   </div>
-                  <span className="text-[10px] text-muted-foreground mt-0.5 block">{t('assistant_role_tag', 'صلاحية: مساعد عيادة (مقيد بهذا الفرع فقط)')}</span>
+                  <span className="text-[10px] text-muted-foreground mt-0.5 block truncate">
+                    {sectionLabels.length ? sectionLabels.join(isRtl ? '، ' : ', ') : (isRtl ? 'مفيش أقسام مسموحة' : 'No sections allowed')}
+                  </span>
                 </div>
-                <Button
-                  size="icon"
-                  variant="ghost"
-                  onClick={() => removeAssistant(ass.id)}
-                  className="text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </Button>
+                <div className="flex items-center gap-1 shrink-0">
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    disabled={savingAssistants}
+                    onClick={() => setEditingAssistant({ ...ass })}
+                    aria-label={isRtl ? 'تعديل حساب المساعد' : 'Edit assistant account'}
+                    title={isRtl ? 'تعديل الحساب والصلاحيات' : 'Edit account & permissions'}
+                    className="text-muted-foreground hover:text-primary hover:bg-primary/10"
+                  >
+                    <Pencil className="w-4 h-4" />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    disabled={savingAssistants}
+                    onClick={() => removeAssistant(ass.id)}
+                    aria-label={isRtl ? 'حذف حساب المساعد' : 'Delete assistant account'}
+                    className="text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
               </div>
-            ))}
+              )
+            })}
+            <AssistantAccountModal
+              account={editingAssistant}
+              branches={branches}
+              clinic={clinic}
+              isRtl={isRtl}
+              defaultPermissions={assistantPermissions}
+              defaultPrivacy={patientPrivacy}
+              takenIdentities={assistants
+                .filter((a) => a.id !== editingAssistant?.id)
+                .flatMap((a) => [a.email, a.username].filter(Boolean).map((v: string) => v.toLowerCase()))}
+              onClose={() => setEditingAssistant(null)}
+              onSave={saveEditedAssistant}
+            />
           </div>
 
           {/* Dedicated Lab & Radiology Portal Accounts */}

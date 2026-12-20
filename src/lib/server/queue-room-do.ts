@@ -18,6 +18,8 @@ import {
 } from '../queue-projections'
 import { computeQueueWatermark, type QueueWatermark } from '../queueSync'
 import { isClinicFeatureEnabled } from '../feature-flags'
+import { redactPatientForStaff } from '../clinic-erp'
+import { findAssistantAccountByKey, resolveStaffAccess } from '../staff-permissions'
 
 export interface QueueSocketAttachment {
   clinicId: string
@@ -785,11 +787,22 @@ export class QueueRoomDO extends DurableObject<CloudflareEnv> {
     const publicClinic = sanitizeClinicPublicSummary(clinicDoc, attachment.clinicId)
 
     if (attachment.role === 'staff') {
+      // Assistant sockets get the same patient-data redaction as the REST
+      // queue, using that account's own privacy settings.
+      const assistantAccount = attachment.accountKey && attachment.accountKey !== 'doctor'
+        ? findAssistantAccountByKey(clinicDoc, attachment.accountKey)
+        : null
+      const visibleAppointments = attachment.accountKey && attachment.accountKey !== 'doctor'
+        ? (() => {
+            const { privacy } = resolveStaffAccess(clinicDoc, 'assistant', assistantAccount)
+            return appointments.map((a) => redactPatientForStaff(a, 'assistant', privacy))
+          })()
+        : appointments
       const payload = buildStaffQueuePayload({
         clinicId: attachment.clinicId,
         date: attachment.date,
         branchId: attachment.branchId,
-        appointments,
+        appointments: visibleAppointments,
         serverTime,
         queueWatermark,
         revision,

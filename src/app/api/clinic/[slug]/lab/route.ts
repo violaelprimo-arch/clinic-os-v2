@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { resolveStaffAccess } from '@/lib/staff-permissions'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { authenticateOwnerRequest } from '@/lib/server/owner-access'
 import { sameOriginMutation } from '@/lib/server/push-access'
@@ -16,7 +17,6 @@ import {
 } from '@/lib/server/firebase-rest'
 import {
   normalizeLabPermissions,
-  normalizePatientPrivacySettings,
   redactPatientForStaff,
   type LabOrder,
   type LabTestDefinition,
@@ -66,6 +66,8 @@ async function resolveLabActor(req: NextRequest, slug: string) {
     clinic: found,
     clinicId: String(found.id),
     accountKey: 'owner',
+    account: null,
+    access: resolveStaffAccess(found, 'owner'),
   }
 }
 
@@ -101,7 +103,7 @@ export async function GET(
         ? String(staff.user.branchId)
         : requestedBranchId
 
-    const privacy = normalizePatientPrivacySettings(staff.clinic?.patientPrivacy)
+    const privacy = staff.access.privacy
     const labPerms = normalizeLabPermissions(staff.clinic?.labPermissions)
     const filteredOrders = (orders as unknown as LabOrder[]).filter((o) =>
       enforcedBranchId ? matchesBranchFilter(o.branchId, enforcedBranchId) : true,

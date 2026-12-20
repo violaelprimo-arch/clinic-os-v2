@@ -1,4 +1,6 @@
 import 'server-only'
+import type { StaffAccess } from '@/lib/staff-permissions'
+import { resolveStaffAccess } from '@/lib/staff-permissions'
 
 const STAFF_VIEW_FIELDS = [
   'slug', 'clinicName', 'name', 'doctorName', 'doctorTitle', 'specialty',
@@ -47,12 +49,23 @@ export function toStaffClinicProfile(
   clinicId: string,
   role: string,
   branchId?: unknown,
+  access?: StaffAccess,
 ): Record<string, unknown> {
-  return {
+  const effective = access || resolveStaffAccess(clinic as Record<string, any>, role)
+  const profile: Record<string, unknown> = {
     ...pickStaffFields(clinic),
     id: clinicId,
     hasAiApiKey: Boolean(clinic.aiApiKey),
     staffRole: role,
     staffBranchId: branchId ? String(branchId) : '',
+    canViewFinancials: effective.canViewFinancials,
   }
+  if (role === 'assistant') {
+    // Screens read these two fields; give them this account's own values so a
+    // per-assistant grant or restriction applies everywhere without each
+    // screen knowing which account is signed in.
+    profile.assistantPermissions = effective.sections
+    profile.patientPrivacy = effective.privacy
+  }
+  return profile
 }

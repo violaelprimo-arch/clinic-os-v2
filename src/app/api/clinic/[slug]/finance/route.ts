@@ -14,7 +14,7 @@ import {
   resolveAppointmentFinancials,
   toCairoYmd,
 } from '@/lib/financial-reporting'
-import { normalizePatientPrivacySettings, redactPatientForStaff } from '@/lib/clinic-erp'
+import { redactPatientForStaff } from '@/lib/clinic-erp'
 
 export const dynamic = 'force-dynamic'
 
@@ -35,14 +35,9 @@ export async function GET(
       return NextResponse.json({ error: 'النظام المالي غير مفعل لهذه العيادة' }, { status: 403, headers: noStore })
     }
 
-    // Enforce assistant financial permission on the backend
-    if (staff.user.role === 'assistant') {
-      const perms = Array.isArray(staff.clinic?.assistantPermissions)
-        ? staff.clinic.assistantPermissions
-        : []
-      if (!perms.includes('finance') && !perms.includes('accounts')) {
-        return NextResponse.json({ error: 'غير مصرح للمساعد بالاطلاع على التقارير المالية' }, { status: 403, headers: noStore })
-      }
+    // Enforce the per-account financial permission (assistant and lab) on the backend
+    if (!staff.access.canViewFinancials) {
+      return NextResponse.json({ error: 'غير مصرح لهذا الحساب بالاطلاع على التقارير المالية' }, { status: 403, headers: noStore })
     }
 
     const { searchParams } = new URL(req.url)
@@ -83,7 +78,7 @@ export async function GET(
       branchId,
     })
 
-    const privacy = normalizePatientPrivacySettings(staff.clinic?.patientPrivacy)
+    const privacy = staff.access.privacy
     const periodAppointments = appointments
       .filter((a: any) => {
         if (!a || a.status === 'cancelled' || a.status === 'rejected' || a.financeRemoved === true) return false

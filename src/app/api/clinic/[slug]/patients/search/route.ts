@@ -3,7 +3,6 @@ import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { getPhoneSearchVariants, normalizePhoneDigits } from '@/lib/countryPhoneHelper'
 import {
   normalizeLabPermissions,
-  normalizePatientPrivacySettings,
   normalizeSearchText,
   redactPatientForStaff,
 } from '@/lib/clinic-erp'
@@ -27,7 +26,7 @@ export async function GET(
     }
 
     const clinicId = staff.clinicId
-    const privacy = normalizePatientPrivacySettings(staff.clinic?.patientPrivacy)
+    const privacy = staff.access.privacy
     const labPerms = normalizeLabPermissions(staff.clinic?.labPermissions)
     const staffRole = String(staff.user.role || 'assistant')
     const assistantBranchId =

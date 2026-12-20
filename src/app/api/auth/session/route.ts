@@ -39,7 +39,7 @@ export async function POST(req: NextRequest) {
       user: staff.user,
       firebaseCustomToken,
       ...(clinicSlug ? {
-        clinic: toStaffClinicProfile(staff.clinic, staff.clinicId, staff.user.role, staff.user.branchId),
+        clinic: toStaffClinicProfile(staff.clinic, staff.clinicId, staff.user.role, staff.user.branchId, staff.access),
       } : {}),
     }, {
       headers: { 'Cache-Control': 'private, no-store' },

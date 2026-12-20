@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
+import { redactPatientForStaff } from '@/lib/clinic-erp'
 import { isFirestoreQuotaError, queryDocumentsByFields } from '@/lib/server/firebase-rest'
 import { getOrHydrateDayFromRoom } from '@/lib/server/queue-room-client'
 import { getCairoDateString } from '@/lib/bookingCapacity'
@@ -60,6 +61,11 @@ export async function GET(
         (a.branch_id || a.branchId) === staff.user.branchId)
     )
 
+    // Patient-data privacy for assistants (name / phone / code), per account.
+    const visible = staff.user.role === 'assistant'
+      ? permitted.map((a: Record<string, any>) => redactPatientForStaff(a, 'assistant', staff.access.privacy))
+      : permitted
+
     const serverTime = roomSnapshot?.serverTime || new Date().toISOString()
     return NextResponse.json({
       success: true,
@@ -67,7 +73,7 @@ export async function GET(
       serverTime,
       source: roomSnapshot?.source || 'firestore',
       queueWatermark: computeQueueWatermark(permitted, snapshotStartedAt, roomSnapshot?.queueWatermark?.lastMutationCommitMs),
-      appointments: permitted,
+      appointments: visible,
       scope: staff.user.role === 'assistant' ? 'assigned_branch' : 'clinic',
     }, {
       headers: {

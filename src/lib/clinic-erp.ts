@@ -729,7 +729,8 @@ export function redactPatientForStaff<T extends Record<string, any>>(
 
   const copy: Record<string, any> = { ...record }
   if (!privacy.showPatientName) {
-    const turnLabel = copy.queueNumber ? `مريض #${copy.queueNumber}` : 'مريض'
+    const turn = copy.queueNumber ?? copy.queue_number
+    const turnLabel = turn ? `مريض #${turn}` : 'مريض'
     copy.name = turnLabel
     copy.patientName = turnLabel
     copy.nameHidden = true

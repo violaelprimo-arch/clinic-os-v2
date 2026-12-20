@@ -1,5 +1,7 @@
 import 'server-only'
 import { hashPassword } from '@/lib/auth-crypto'
+import { normalizePatientPrivacySettings } from '@/lib/clinic-erp'
+import { normalizeAssistantSections } from '@/lib/staff-permissions'
 
 export async function normalizeAssistantAccounts(value: unknown, previous: unknown) {
   if (!Array.isArray(value) || value.length > 30) throw new Error('INVALID_ASSISTANT_ACCOUNTS')
@@ -25,9 +27,15 @@ export async function normalizeAssistantAccounts(value: unknown, previous: unkno
     // Never trust a browser-supplied hash or erase a hash omitted by a safe GET.
     const passwordHash = password ? await hashPassword(password) : prior?.passwordHash
     if (typeof passwordHash !== 'string' || !passwordHash) throw new Error('ASSISTANT_PASSWORD_REQUIRED')
-    accounts.push({ id, name: String(input.name || 'مساعد العيادة').slice(0,120),
+    const account: Record<string, unknown> = { id, name: String(input.name || 'مساعد العيادة').slice(0,120),
       email, username, passwordHash, branchId: String(input.branchId || ''),
-      branchName: String(input.branchName || '').slice(0,120), isActive: input.isActive !== false })
+      branchName: String(input.branchName || '').slice(0,120), isActive: input.isActive !== false }
+    // Optional per-account overrides. Absent = follow the clinic-wide defaults.
+    if (Array.isArray(input.permissions)) account.permissions = normalizeAssistantSections(input.permissions)
+    if (input.patientPrivacy && typeof input.patientPrivacy === 'object' && !Array.isArray(input.patientPrivacy)) {
+      account.patientPrivacy = normalizePatientPrivacySettings(input.patientPrivacy)
+    }
+    accounts.push(account)
   }
   const identity = (items: any[]) => JSON.stringify(items.map(a => ({ id: a.id,
     email: String(a.email || '').toLowerCase(), username: String(a.username || '').toLowerCase(),

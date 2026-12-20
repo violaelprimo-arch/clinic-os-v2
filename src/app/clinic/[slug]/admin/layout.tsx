@@ -302,7 +302,25 @@ export default function AdminLayout({
     }
   }, [language])
 
-  const assistantPermissions = clinic?.assistantPermissions || ['appointments']
+  const assistantPermissions: string[] = Array.isArray(clinic?.assistantPermissions) ? clinic.assistantPermissions : ['appointments']
+  // An assistant without the reception section lands on the first section
+  // they are allowed to open instead of a blocked reception screen.
+  const assistantHome = useMemo(() => {
+    const order: Array<[string, string]> = [
+      ['appointments', ''], ['patients', '/patients'], ['prescriptions', '/prescriptions'],
+      ['lab', '/lab'], ['inventory', '/inventory'], ['accounts', '/accounts'],
+      ['finance', '/finance'], ['drugs', '/drugs'],
+    ]
+    const hit = order.find(([id]) => assistantPermissions.includes(id))
+    return hit ? `/clinic/${slug}/admin${hit[1]}` : null
+  }, [assistantPermissions, slug])
+  useEffect(() => {
+    if (role !== 'assistant' || !clinic || assistantPermissions.includes('appointments')) return
+    const base = `/clinic/${slug}/admin`
+    if ((pathname === base || pathname === `${base}/`) && assistantHome && assistantHome !== base) {
+      router.replace(assistantHome)
+    }
+  }, [role, clinic, assistantPermissions, pathname, slug, assistantHome, router])
   const primaryColor = clinic?.primaryColor || '#087CF4'
   const subscriptionSuspended = isClinicSuspended(clinic)
   const isHistoricalRoute = isSuspendedReadOnlyPath(pathname, slug)
@@ -514,7 +532,7 @@ export default function AdminLayout({
     ...(isPrescriptionsEnabled && (role === 'doctor' || assistantPermissions.includes('prescriptions'))
       ? [{ id: 'prescriptions', name: t('nav_prescriptions', 'الروشتات'), href: `/clinic/${slug}/admin/prescriptions`, icon: FileText }]
       : []),
-    ...(isFinanceEnabled && (role === 'doctor' || assistantPermissions.includes('accounts') || assistantPermissions.includes('finance'))
+    ...(isFinanceEnabled && (role === 'doctor' || assistantPermissions.includes('accounts'))
       ? [{ id: 'accounts', name: t('nav_accounts', (isRtl ? 'الحسابات' : 'Accounts')), href: `/clinic/${slug}/admin/accounts`, icon: Receipt }]
       : []),
     { id: 'more', name: t('actions', 'المزيد'), icon: Menu, isAction: true },
@@ -753,6 +771,10 @@ export default function AdminLayout({
               pathname.includes('/admin/branches') ||
               pathname.includes('/admin/ai-training') ||
               pathname.includes('/admin/whatsapp') ||
+              (!assistantPermissions.includes('appointments') && (
+                pathname === `/clinic/${slug}/admin` || pathname === `/clinic/${slug}/admin/` ||
+                pathname.includes('/admin/booking') || pathname.includes('/admin/waiting-tv')
+              )) ||
               (pathname.includes('/admin/patients') && !assistantPermissions.includes('patients')) ||
               (pathname.includes('/admin/prescriptions') && !assistantPermissions.includes('prescriptions')) ||
               (pathname.includes('/admin/drugs') && !assistantPermissions.includes('drugs')) ||
