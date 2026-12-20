@@ -217,7 +217,14 @@ export function PatientLabResultsSection({
             <ModalHeader
               icon={item.isRadiology ? <ScanLine /> : <FlaskConical />}
               title={(item.order.tests || []).map((t) => t.testName).join(' • ') || (isRtl ? 'نتيجة' : 'Result')}
-              description={`${item.order.orderNumber || ''} • ${fmtDate(item.result.issuedAt) || item.order.orderDate}${item.result.approvedBy ? ` • ${isRtl ? 'اعتمد' : 'Approved by'} ${item.result.approvedBy}` : ''}`}
+              description={
+                <>
+                  <bdi dir="ltr">{item.order.orderNumber || ''}</bdi>
+                  {' • '}
+                  <bdi dir="ltr">{fmtDate(item.result.issuedAt) || item.order.orderDate}</bdi>
+                  {item.result.approvedBy ? ` • ${isRtl ? 'اعتمد' : 'Approved by'} ${item.result.approvedBy}` : ''}
+                </>
+              }
             />
             <ModalBody className="space-y-3 bg-slate-100 dark:bg-slate-900">
               <A4SheetFrame>
