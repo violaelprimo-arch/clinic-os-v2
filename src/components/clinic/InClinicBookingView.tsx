@@ -1,5 +1,6 @@
 'use client'
 
+import { canProfileViewFinancials } from '@/lib/staff-permissions'
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { db } from '@/lib/firebase'
 import { collection, query, where, getDocs, onSnapshot, doc, getDoc } from 'firebase/firestore'
@@ -851,9 +852,11 @@ export function InClinicBookingView({
                     <Label className="text-xs font-bold text-foreground">
                       {isRtl ? 'نوع الخدمة / الكشف' : 'Service Type'} *
                     </Label>
+                    {canProfileViewFinancials(clinic) && (
                     <span className="text-xs font-black text-primary font-mono">
                       {selectedService?.price || 0} {isRtl ? 'ج.م' : 'EGP'}
                     </span>
+                    )}
                   </div>
 
                   <select
@@ -863,7 +866,7 @@ export function InClinicBookingView({
                   >
                     {services.map((s: any) => (
                       <option key={s.id} value={s.id}>
-                        {tDynamic(s.name)} — ({s.price} {isRtl ? 'ج.م' : 'EGP'})
+                        {tDynamic(s.name)}{canProfileViewFinancials(clinic) ? ` — (${s.price} ${isRtl ? 'ج.م' : 'EGP'})` : ''}
                       </option>
                     ))}
                   </select>

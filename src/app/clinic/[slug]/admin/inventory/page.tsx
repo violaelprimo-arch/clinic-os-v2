@@ -1,5 +1,6 @@
 'use client'
 
+import { useCanViewMoney } from '@/lib/use-can-view-money'
 import React, { use, useEffect, useMemo, useState } from 'react'
 import { Package, Plus, ShoppingCart, ArrowLeftRight, Users, AlertTriangle, Search, CheckCircle2, X, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -30,6 +31,7 @@ import { Modal, ModalHeader, LatchedModal } from '@/components/ui/modal'
 
 export default function InventoryPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
+  const canViewMoney = useCanViewMoney(slug)
   const { isRtl, dir } = useLanguage()
   const currency = isRtl ? 'ج.م' : 'EGP'
   const numLocale = isRtl ? 'ar-EG' : 'en-US'
@@ -502,7 +504,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
           <div className="yalla-card p-5 border border-border">
             <span className="text-xs font-bold text-muted-foreground block">{isRtl ? 'القيمة التقديرية للمخزون' : 'Estimated Stock Value'}</span>
             <span className="text-2xl font-black text-emerald-600 mt-1 block font-mono">
-              <AnimatedNumber value={totalInventoryValue} suffix={` ${currency}`} />
+              {canViewMoney ? <AnimatedNumber value={totalInventoryValue} suffix={` ${currency}`} /> : '—'}
             </span>
           </div>
           <div className="yalla-card p-5 border border-border">
@@ -552,7 +554,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                         {item.quantity} {unitLabels[item.unit] || item.unit}
                       </Badge>
                     </td>
-                    <td className="py-3 px-4 font-mono">{item.lastPurchasePrice} {currency}</td>
+                    <td className="py-3 px-4 font-mono">{canViewMoney ? `${item.lastPurchasePrice} ${currency}` : '—'}</td>
                     <td className="py-3 px-4 font-mono text-[11px]">{item.expiryDate || '—'}</td>
                     <td className="py-3 px-4 text-center">
                       <Button
@@ -806,12 +808,12 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                       {p.status === 'returned' ? (isRtl ? 'مرتجع / ملغى' : 'Returned / Cancelled') : p.paymentStatus === 'paid' ? (isRtl ? 'مدفوعة' : 'Paid') : p.paymentStatus === 'on_credit' ? (isRtl ? 'آجل' : 'On credit') : (isRtl ? 'جزئي' : 'Partial')}
                     </Badge>
                   </div>
-                  <div className="text-[11px] text-muted-foreground">
+                  {canViewMoney && <div className="text-[11px] text-muted-foreground">
                     {isRtl ? 'الإجمالي:' : 'Total:'} <strong className="font-mono">{p.totalAmount} {currency}</strong> • {isRtl ? 'المدفوع:' : 'Paid:'} <strong className="font-mono">{p.paidAmount} {currency}</strong>
                     {(Number(p.dueAmount) > 0) && (
                       <> • {isRtl ? 'المتبقي:' : 'Remaining:'} <strong className="font-mono text-amber-600">{p.dueAmount} {currency}</strong></>
                     )}
-                  </div>
+                  </div>}
                   {p.status === 'completed' && (
                     <div className="flex flex-wrap items-center gap-1.5 pt-1">
                       {Number(p.dueAmount ?? (Number(p.totalAmount) - Number(p.paidAmount || 0))) > 0 && (
@@ -878,7 +880,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                     {m.quantityDelta >= 0 ? `+${m.quantityDelta}` : m.quantityDelta}
                   </td>
                   <td className="py-3 px-4 font-mono text-muted-foreground">{m.previousQty} → {m.newQty}</td>
-                  <td className="py-3 px-4 font-mono">{m.totalCost} {currency}</td>
+                  <td className="py-3 px-4 font-mono">{canViewMoney ? `${m.totalCost} ${currency}` : '—'}</td>
                   <td className="py-3 px-4 font-mono text-[11px]">{new Date(m.createdAt).toLocaleString(numLocale, { timeZone: 'Africa/Cairo' })}</td>
                 </tr>
               ))}

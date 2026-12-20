@@ -1,4 +1,5 @@
 'use client'
+import { canProfileViewFinancials } from '@/lib/staff-permissions'
 import { usePrescriptionBranches } from '@/hooks/usePrescriptionBranches'
 import { prescriptionClinicDetails } from '@/lib/prescription-clinic'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
@@ -506,7 +507,8 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
       : `${patientData.residence.governorateNameEn || patientData.residence.governorateNameAr} - ${patientData.residence.areaNameEn || patientData.residence.cityNameEn || patientData.residence.areaNameAr || ''}`
     : ''
   const initial = String(patientData.name || '?').trim().charAt(0)
-  const money = (n: number) => `${n.toLocaleString('en-US')} ${t('currency_egp', isRtl ? 'ج.م' : 'EGP')}`
+  const canViewMoney = canProfileViewFinancials(clinic)
+  const money = (n: number) => canViewMoney ? `${n.toLocaleString('en-US')} ${t('currency_egp', isRtl ? 'ج.م' : 'EGP')}` : '—'
 
   const PROFILE_TABS = [
     { id: 'overview', label: isRtl ? 'نظرة عامة' : 'Overview', icon: LayoutGrid, count: null as number | null },
@@ -734,9 +736,9 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                     </div>
                     <div className="flex items-center gap-4 self-end sm:self-center">
                       {appt.paymentStatus === 'paid' ? (
-                        <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-bold">{isRtl ? 'دفع:' : 'Paid:'} {appt.servicePrice} {t('currency_egp', 'ج.م')}</Badge>
+                        <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 font-bold">{isRtl ? 'دفع' : 'Paid'}{canViewMoney ? `: ${appt.servicePrice} ${t('currency_egp', 'ج.م')}` : ''}</Badge>
                       ) : (
-                        <Badge variant="outline" className="text-amber-600 dark:text-amber-400 border-amber-500/20 bg-amber-500/10 font-bold">{isRtl ? 'مستحق:' : 'Due:'} {appt.servicePrice} {t('currency_egp', 'ج.م')}</Badge>
+                        <Badge variant="outline" className="text-amber-600 dark:text-amber-400 border-amber-500/20 bg-amber-500/10 font-bold">{isRtl ? 'مستحق' : 'Due'}{canViewMoney ? `: ${appt.servicePrice} ${t('currency_egp', 'ج.م')}` : ''}</Badge>
                       )}
                       {isExpanded ? <ChevronUp className="w-5 h-5 text-muted-foreground" /> : <ChevronDown className="w-5 h-5 text-muted-foreground" />}
                     </div>
@@ -1026,7 +1028,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                           </h5>
                           <div className="flex items-center gap-2">
                             <span className="font-mono font-bold text-xs text-foreground">
-                              {resolveAppointmentFinancials(appt).netPrice} {isRtl ? 'ج.م' : 'EGP'}
+                              {canViewMoney ? `${resolveAppointmentFinancials(appt).netPrice} ${isRtl ? 'ج.م' : 'EGP'}` : '—'}
                             </span>
                             <Badge
                               variant="outline"
@@ -1085,9 +1087,9 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                                     patientPhone: phone || appt?.phone || '',
                                     date: appt.date || new Date().toISOString().split('T')[0],
                                     serviceName: appt.serviceName || 'كشف طبي',
-                                    servicePrice: Number(appt.servicePrice) || 250,
+                                    servicePrice: Number(appt.servicePrice) || 0,
                                     discount: Number(appt.discountApplied) || 0,
-                                    netTotal: Number(appt.netTotal) || Number(appt.servicePrice) || 250,
+                                    netTotal: Number(appt.netTotal) || Number(appt.servicePrice) || 0,
                                     paymentMethod: appt.paymentMethod || 'cash',
                                     paymentStatus: resolveAppointmentFinancials(appt).effectivePaymentStatus === 'paid' ? 'paid' : 'pending',
                                     appointmentId: appt.id,

@@ -1,5 +1,6 @@
 'use client'
 
+import { useCanViewMoney } from '@/lib/use-can-view-money'
 import React, { use, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import {
@@ -33,6 +34,7 @@ import { fetchLabSnapshot, labMutation, useLabOfflineReload } from '@/lib/offlin
 
 export default function LabRadiologyPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
+  const canViewMoney = useCanViewMoney(slug)
   const searchParams = useSearchParams()
   const queryOrderId = searchParams.get('orderId') || ''
 
@@ -398,7 +400,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
                         <optgroup label={`الأشعة المسجلة في الإعدادات (${radiologyCatalog.length})`}>
                           {radiologyCatalog.map((t) => (
                             <option key={t.id} value={`clinic_rad:${t.id}`}>
-                              {t.name} ({t.price} ج.م)
+                              {t.name}{canViewMoney ? ` (${t.price} ج.م)` : ''}
                             </option>
                           ))}
                         </optgroup>
@@ -446,7 +448,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
                         <div className="min-w-0">
                           <p className="text-xs font-black truncate">{t.name}</p>
                           <p className="text-[10px] text-muted-foreground mt-0.5">
-                            <span className="font-mono font-bold text-primary">{t.price} ج.م</span> • {t.modality || t.sampleType || 'أشعة'}
+                            {canViewMoney && <><span className="font-mono font-bold text-primary">{t.price} ج.م</span> • </>}{t.modality || t.sampleType || 'أشعة'}
                           </p>
                         </div>
                         <Button

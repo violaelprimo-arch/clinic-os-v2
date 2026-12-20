@@ -1,4 +1,5 @@
 'use client'
+import { canProfileViewFinancials } from '@/lib/staff-permissions'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
 
 import { ResidentialAreaSelector, ResidentialAreaValue } from '@/components/common/ResidentialAreaSelector'
@@ -686,6 +687,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                       }
                     </select>
                   </div>
+                  {canProfileViewFinancials(clinic) && (
                   <div className="space-y-1.5">
                     <Label className="text-xs font-bold text-muted-foreground">
                       {t('value_amount', 'القيمة')} ({t('currency_egp', 'ج.م')})
@@ -701,6 +703,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                       className="h-10 text-sm rounded-xl bg-background border-border text-foreground"
                     />
                   </div>
+                  )}
                 </div>
 
                 {/* Residential Area Selector */}

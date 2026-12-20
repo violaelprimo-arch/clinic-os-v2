@@ -968,7 +968,7 @@ export default function PatientDashboardPage() {
                                     : (isRtl ? 'في قائمة الانتظار' : 'In the queue')}
                                 </span>
                                 <span className="text-xs font-mono font-bold text-slate-700 dark:text-slate-300">
-                                  {appt.netTotal || appt.servicePrice || 250} {currency}
+                                  {appt.netTotal || appt.servicePrice || 0} {currency}
                                 </span>
                               </div>
                             </div>

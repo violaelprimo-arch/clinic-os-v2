@@ -1,5 +1,6 @@
 'use client'
 
+import { useCanViewMoney } from '@/lib/use-can-view-money'
 import React, { use, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
@@ -48,6 +49,7 @@ import { isQueuedResponse } from '@/lib/offline/offline-fetch'
 
 export default function LabReceptionPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
+  const canViewMoney = useCanViewMoney(slug)
   const [loading, setLoading] = useState(true)
   const [tests, setTests] = useState<LabTestDefinition[]>([])
   const [orders, setOrders] = useState<LabOrder[]>([])
@@ -408,7 +410,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
         <LabKpiCard label="قيد التحليل" value={inAnalysisQueue.length} icon={Microscope} tone="cyan" delay={0.1} />
         <LabKpiCard label="نتائج جاهزة" value={summary.readyCount || 0} icon={CheckCircle2} tone="teal" delay={0.14} />
         <LabKpiCard label="تم تسليمها" value={summary.completedCount || 0} icon={Sparkles} tone="emerald" delay={0.18} />
-        <LabKpiCard label="المحصل اليوم" value={summary.collectedRevenue || 0} suffix=" ج.م" icon={Wallet} tone="teal" delay={0.22} />
+        {canViewMoney && <LabKpiCard label="المحصل اليوم" value={summary.collectedRevenue || 0} suffix=" ج.م" icon={Wallet} tone="teal" delay={0.22} />}
       </div>
 
       {/* Main Split: Active Lab Queue Card + Workflow Stepper */}
@@ -704,8 +706,10 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                           )}
                         </div>
                         <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
-                          {(ord.tests || []).map((t) => t.testName).join('، ')} • الإجمالي: {ord.totalPrice} ج.م
-                          {ord.dueAmount > 0 ? ` (متبقي ${ord.dueAmount} ج.م)` : ' (مدفوع)'}
+                          {(ord.tests || []).map((t) => t.testName).join('، ')}
+                          {canViewMoney
+                            ? <> • الإجمالي: {ord.totalPrice} ج.م{ord.dueAmount > 0 ? ` (متبقي ${ord.dueAmount} ج.م)` : ' (مدفوع)'}</>
+                            : (ord.dueAmount > 0 ? ' • غير مدفوع' : ' • مدفوع')}
                         </p>
                       </div>
 
@@ -842,7 +846,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                               />
                               <span className={isDone ? 'line-through text-muted-foreground' : ''}>{t.testName}</span>
                             </label>
-                            <span className="text-[10px] font-mono text-[#0D9488]">{t.price} ج.م</span>
+                            {canViewMoney && <span className="text-[10px] font-mono text-[#0D9488]">{t.price} ج.م</span>}
                           </div>
                         )
                       })}
@@ -923,7 +927,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                         }`}
                       >
                         <span>{t.name}</span>
-                        <span className="font-mono text-[#0D9488]">{t.price} ج.م</span>
+                        {canViewMoney && <span className="font-mono text-[#0D9488]">{t.price} ج.م</span>}
                       </button>
                     )
                   })
@@ -934,7 +938,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
 
           {/* Quick Custom Test/Study */}
           <div className="grid grid-cols-3 gap-2">
-            <div className="col-span-2 space-y-1">
+            <div className={`${canViewMoney ? 'col-span-2' : 'col-span-3'} space-y-1`}>
               <Label className="text-[11px] font-bold">
                 {orderType === 'radiology' ? 'أو اكتب اسم فحص الأشعة' : 'أو اكتب اسم التحليل مباشرة'}
               </Label>
@@ -945,6 +949,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                 className="h-9 text-xs"
               />
             </div>
+            {canViewMoney && (
             <div className="space-y-1">
               <Label className="text-[11px] font-bold">السعر (ج.م)</Label>
               <Input
@@ -954,6 +959,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                 className="h-9 text-xs font-mono"
               />
             </div>
+            )}
           </div>
 
           {selectedTestIds.length > 0 && (

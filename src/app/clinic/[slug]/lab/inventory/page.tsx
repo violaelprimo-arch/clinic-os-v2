@@ -1,5 +1,6 @@
 'use client'
 
+import { useCanViewMoney } from '@/lib/use-can-view-money'
 import React, { use, useEffect, useState } from 'react'
 import {
   Package,
@@ -19,6 +20,7 @@ import type { InventoryItem, PurchaseRecord, ExpenseRecord } from '@/lib/clinic-
 
 export default function LabInventoryPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
+  const canViewMoney = useCanViewMoney(slug)
   const [tab, setTab] = useState<'items' | 'purchases' | 'expenses'>('items')
   const [items, setItems] = useState<InventoryItem[]>([])
   const [purchases, setPurchases] = useState<PurchaseRecord[]>([])
@@ -168,7 +170,7 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <LabKpiCard label="أصناف المخزون" value={items.length} icon={Package} tone="blue" />
-        <LabKpiCard label="قيمة المخزون" value={totalInventoryValue} suffix=" ج.م" icon={CheckCircle2} tone="teal" delay={0.05} />
+        {canViewMoney && <LabKpiCard label="قيمة المخزون" value={totalInventoryValue} suffix=" ج.م" icon={CheckCircle2} tone="teal" delay={0.05} />}
         <LabKpiCard label="فواتير المشتريات" value={purchases.length} icon={ShoppingCart} tone="cyan" delay={0.1} />
         <LabKpiCard label="تنبيهات نقص المخزون" value={alerts.length} icon={AlertTriangle} tone="rose" delay={0.15} />
       </div>
@@ -202,6 +204,7 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
           <Package className="w-3.5 h-3.5" />
           <span>أرصدة المخزون</span>
         </button>
+        {canViewMoney && (<>
         <button
           type="button"
           onClick={() => setTab('purchases')}
@@ -222,6 +225,7 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
           <Receipt className="w-3.5 h-3.5" />
           <span>مصروفات المعمل</span>
         </button>
+        </>)}
       </div>
 
       {tab === 'items' && (
@@ -287,7 +291,7 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
                       <div>
                         <span className="font-bold">{it.name}</span>
                         <span className="text-[11px] text-muted-foreground block">
-                          التكلفة: {it.lastPurchasePrice} ج.م • حد التنبيه: {it.minQuantity}
+                          {canViewMoney ? `التكلفة: ${it.lastPurchasePrice} ج.م • ` : ''}حد التنبيه: {it.minQuantity}
                         </span>
                       </div>
                       <Badge className={low ? 'bg-rose-600 text-white' : 'bg-emerald-500/15 text-emerald-700 border-0'}>
@@ -302,7 +306,7 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
         </div>
       )}
 
-      {tab === 'purchases' && (
+      {tab === 'purchases' && canViewMoney && (
         <div className="grid lg:grid-cols-12 gap-6 items-start">
           <form onSubmit={handleCreatePurchase} className="lg:col-span-5 yalla-card p-5 space-y-3">
             <h3 className="text-sm font-black">تسجيل فاتورة مشتريات (يُسمّع في المخزون والمالية)</h3>
@@ -352,7 +356,7 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
         </div>
       )}
 
-      {tab === 'expenses' && (
+      {tab === 'expenses' && canViewMoney && (
         <div className="grid lg:grid-cols-12 gap-6 items-start">
           <form onSubmit={handleAddExpense} className="lg:col-span-5 yalla-card p-5 space-y-3">
             <h3 className="text-sm font-black">تسجيل مصروف معمل / تشغيل</h3>

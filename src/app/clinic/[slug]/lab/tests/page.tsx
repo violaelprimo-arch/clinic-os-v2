@@ -1,5 +1,6 @@
 'use client'
 
+import { useCanViewMoney } from '@/lib/use-can-view-money'
 import React, { use, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import {
@@ -30,6 +31,7 @@ import { fetchLabSnapshot, labMutation, useLabOfflineReload } from '@/lib/offlin
 
 export default function LabTestsWorkspacePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
+  const canViewMoney = useCanViewMoney(slug)
   const searchParams = useSearchParams()
   const queryOrderId = searchParams.get('orderId') || ''
 
@@ -444,7 +446,7 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
                       <optgroup label={`التحاليل المسجلة في الإعدادات (${labCatalog.length})`}>
                         {labCatalog.map((t) => (
                           <option key={t.id} value={`clinic_test:${t.id}`}>
-                            {t.name} ({t.price} ج.م)
+                            {t.name}{canViewMoney ? ` (${t.price} ج.م)` : ''}
                           </option>
                         ))}
                       </optgroup>

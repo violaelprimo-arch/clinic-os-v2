@@ -1,5 +1,6 @@
 'use client'
 
+import { useCanViewMoney } from '@/lib/use-can-view-money'
 import React, { use, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
@@ -28,6 +29,7 @@ import { fetchLabSnapshot, labMutation, useLabOfflineReload } from '@/lib/offlin
 
 export default function LabOrdersPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
+  const canViewMoney = useCanViewMoney(slug)
   const { isRtl } = useLanguage()
   const [orders, setOrders] = useState<LabOrder[]>([])
   const [tests, setTests] = useState<LabTestDefinition[]>([])
@@ -150,7 +152,7 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
         <LabKpiCard label="إجمالي الطلبات" value={orders.length} icon={ClipboardList} tone="blue" />
         <LabKpiCard label="طلبات اليوم" value={summary.todayCount || 0} icon={Clock} tone="cyan" delay={0.05} />
         <LabKpiCard label="من الروشتات" value={orders.filter((o) => Boolean(o.prescriptionId)).length} icon={FileText} tone="teal" delay={0.1} />
-        <LabKpiCard label="مبالغ مستحقة" value={summary.dueRevenue || 0} suffix=" ج.م" icon={Wallet} tone="rose" delay={0.15} />
+        {canViewMoney && <LabKpiCard label="مبالغ مستحقة" value={summary.dueRevenue || 0} suffix=" ج.م" icon={Wallet} tone="rose" delay={0.15} />}
       </div>
 
       {/* Search & Filters */}
@@ -248,9 +250,9 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
                         </td>
                         <td className="py-3 px-3 text-center font-mono font-bold">
                           {ord.dueAmount > 0 ? (
-                            <span className="text-rose-600">{ord.totalPrice} ج.م (مستحق)</span>
+                            <span className="text-rose-600">{canViewMoney ? `${ord.totalPrice} ج.م (مستحق)` : 'مستحق'}</span>
                           ) : (
-                            <span className="text-emerald-600">{ord.totalPrice} ج.م</span>
+                            <span className="text-emerald-600">{canViewMoney ? `${ord.totalPrice} ج.م` : 'مدفوع'}</span>
                           )}
                         </td>
                       </tr>
@@ -328,7 +330,7 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
                         )}
                         {t.testName}
                       </span>
-                      <span className="font-mono text-muted-foreground">{t.price} ج.م</span>
+                      {canViewMoney && <span className="font-mono text-muted-foreground">{t.price} ج.م</span>}
                     </div>
                   ))}
                 </div>
@@ -406,7 +408,7 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
                       }`}
                     >
                       <span>{t.name}</span>
-                      <span className="font-mono">{t.price} {isRtl ? 'ج.م' : 'EGP'}</span>
+                      {canViewMoney && <span className="font-mono">{t.price} {isRtl ? 'ج.م' : 'EGP'}</span>}
                     </button>
                   )
                 })}
