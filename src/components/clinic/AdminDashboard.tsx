@@ -1250,7 +1250,11 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     const amount = Number(patient.refundDueAmount || 0)
     const ok = await confirmDialog({
       title: isRtl ? 'رجّعت الفلوس للمريض؟' : 'Refunded the patient?',
-      description: isRtl
+      description: !canViewMoney
+        ? isRtl
+          ? `سجّل إنك رجّعت المبلغ المدفوع لـ ${patient.patientName}. المبلغ هيتشال من إيراد اليوم.`
+          : `Record that you returned the paid amount to ${patient.patientName}. It is removed from today's revenue.`
+        : isRtl
         ? `سجّل إنك رجّعت ${amount} ج.م لـ ${patient.patientName}. المبلغ هيتشال من إيراد اليوم.`
         : `Record that you returned ${amount} EGP to ${patient.patientName}. It is removed from today's revenue.`,
       confirmLabel: isRtl ? 'أيوه، رجّعتها' : 'Yes, refunded',
@@ -1399,7 +1403,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
           date={selectedDashboardDate}
           isRtl={isRtl}
           refreshKey={dayControlRefresh}
-          showShiftButton={isFinanceEnabled}
+          showShiftButton={isFinanceEnabled && canViewMoney}
           onOpenShiftClosing={() => setIsShiftClosingOpen(true)}
         />
 
@@ -2103,11 +2107,15 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                           <div className="flex min-w-0 flex-col items-start gap-1">
                             {b.paymentStatus === 'partial' && b.status !== 'cancelled' ? (
                               <span className="rounded-full bg-amber-500/10 px-3 py-1 text-[11px] font-black text-amber-700 dark:text-amber-400">
-                                {isRtl ? `باقي ${resolveAppointmentFinancials(b).dueAmt} ج.م وهو خارج` : `${resolveAppointmentFinancials(b).dueAmt} EGP due on exit`}
+                                {canViewMoney
+                                  ? (isRtl ? `باقي ${resolveAppointmentFinancials(b).dueAmt} ج.م وهو خارج` : `${resolveAppointmentFinancials(b).dueAmt} EGP due on exit`)
+                                  : (isRtl ? 'عليه باقي وهو خارج' : 'Balance due on exit')}
                               </span>
                             ) : b.status === 'cancelled' && b.refundStatus === 'pending' ? (
                               <span className="rounded-full bg-rose-500/10 px-3 py-1 text-[11px] font-black text-rose-600 dark:text-rose-400">
-                                {isRtl ? `ملغي • يسترد ${Number(b.refundDueAmount || 0)} ج.م` : `Cancelled • refund ${Number(b.refundDueAmount || 0)} EGP`}
+                                {canViewMoney
+                                  ? (isRtl ? `ملغي • يسترد ${Number(b.refundDueAmount || 0)} ج.م` : `Cancelled • refund ${Number(b.refundDueAmount || 0)} EGP`)
+                                  : (isRtl ? 'ملغي • له استرداد' : 'Cancelled • refund due')}
                               </span>
                             ) : b.status === 'waiting' || b.status === 'in_progress' ? (
                               <span className={`rounded-full px-3 py-1 text-[11px] font-black ${
@@ -2246,6 +2254,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
         slug={clinic.slug}
         appointment={changeRequest?.appt || null}
         actor="staff"
+        hideMoney={!canViewMoney}
         isRtl={isRtl}
         dir={dir}
         onDone={({ appointment }) => {

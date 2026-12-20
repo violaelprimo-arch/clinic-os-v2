@@ -34,6 +34,7 @@ export function AppointmentChangeModal({
   slug,
   appointment,
   actor,
+  hideMoney = false,
   isRtl,
   dir,
   onDone,
@@ -44,6 +45,8 @@ export function AppointmentChangeModal({
   slug: string
   appointment: { id: string; patientName?: string; date?: string; queue_number?: number; paymentStatus?: string; servicePrice?: number } | null
   actor: 'staff' | 'patient'
+  /** Staff without the money permission see no amounts. */
+  hideMoney?: boolean
   isRtl: boolean
   dir: 'rtl' | 'ltr'
   onDone?: (result: { mode: Mode; appointment?: Record<string, any>; date?: string; queueNumber?: number; refundDueAmount?: number }) => void
@@ -134,7 +137,9 @@ export function AppointmentChangeModal({
       if (mode === 'cancel') {
         const refund = Number(data?.refundDueAmount ?? data?.appointment?.refundDueAmount ?? 0)
         toast.success(
-          refund > 0
+          refund > 0 && hideMoney
+            ? L('الكشف اتلغى. رجّع للمريض المبلغ المدفوع', 'Visit cancelled. Refund the patient the amount paid')
+            : refund > 0
             ? L(`الكشف اتلغى. ${actor === 'patient' ? 'الاستقبال هيتواصل معاك علشان يرجعلك' : 'رجّع للمريض'} ${refund} ج.م`, `Visit cancelled. ${actor === 'patient' ? 'Reception will contact you to refund' : 'Refund the patient'} ${refund} EGP`)
             : L('الكشف اتلغى', 'Visit cancelled'),
         )
@@ -172,7 +177,11 @@ export function AppointmentChangeModal({
               {isCancel
                 ? actor === 'patient'
                   ? L(`إنت دافع ${paidAmount} ج.م. بعد الإلغاء الاستقبال هيوصله تنبيه ويرجعلك فلوسك.`, `You paid ${paidAmount} EGP. Reception is notified and will refund you after the cancellation.`)
+                  : hideMoney
+                  ? L('المريض دافع. بعد الإلغاء هيظهر عنده زر "رجّع الفلوس".', 'The patient has paid. After cancelling, a "Refund" button appears on the row.')
                   : L(`المريض دافع ${paidAmount} ج.م. بعد الإلغاء هيظهر عنده زر "رجّع الفلوس".`, `The patient paid ${paidAmount} EGP. After cancelling, a "Refund" button appears on the row.`)
+                : hideMoney
+                ? L('المبلغ المدفوع بيتنقل مع الحجز لليوم الجديد.', 'The amount paid moves with the booking.')
                 : L(`المدفوع (${paidAmount} ج.م) بيتنقل مع الحجز لليوم الجديد.`, `The amount paid (${paidAmount} EGP) moves with the booking.`)}
             </span>
           </div>
