@@ -9,6 +9,7 @@ import {
   type SubscriptionBonusItem,
   type SubscriptionVipReward,
 } from '@/lib/subscription-status'
+import { loadUiPrefs, saveUiPref } from '@/lib/ui-prefs-client'
 import { DEFAULT_REFERRAL_SETTINGS, type PublicReferralSettings } from '@/lib/referrals/settings'
 
 interface SubscriptionBarProps {
@@ -56,8 +57,7 @@ export function SubscriptionBar({ slug, clinic, language, isRtl, onRenew }: Subs
       if (localStorage.getItem(cacheKey(slug)) === '1') setCollapsed(true)
     } catch { /* private mode */ }
     let alive = true
-    fetch(`/api/clinic/${encodeURIComponent(slug)}/ui-prefs`, { credentials: 'same-origin', cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
+    loadUiPrefs(slug)
       .then((json) => {
         if (!alive || !json?.success) return
         const serverCollapsed = json.prefs?.subscriptionBarCollapsed === true
@@ -67,11 +67,11 @@ export function SubscriptionBar({ slug, clinic, language, isRtl, onRenew }: Subs
           settings: {
             renewWarningDays: Number(json.settings?.renewWarningDays) || prev.settings.renewWarningDays,
             renewDangerDays: Number.isFinite(Number(json.settings?.renewDangerDays))
-              ? Number(json.settings.renewDangerDays) : prev.settings.renewDangerDays,
+              ? Number(json.settings?.renewDangerDays) : prev.settings.renewDangerDays,
           },
           bonusItems: Array.isArray(json.bonusItems) ? json.bonusItems : prev.bonusItems,
           vip: json.vip && typeof json.vip.until === 'string' ? json.vip : prev.vip,
-          supportPhone: /^20\d{10}$/.test(String(json.supportPhone || '')) ? json.supportPhone : prev.supportPhone,
+          supportPhone: /^20\d{10}$/.test(String(json.supportPhone || '')) ? String(json.supportPhone) : prev.supportPhone,
         }))
       })
       .catch(() => {})
@@ -82,12 +82,7 @@ export function SubscriptionBar({ slug, clinic, language, isRtl, onRenew }: Subs
     setCollapsed((prev) => {
       const next = !prev
       try { localStorage.setItem(cacheKey(slug), next ? '1' : '0') } catch { /* ignore */ }
-      fetch(`/api/clinic/${encodeURIComponent(slug)}/ui-prefs`, {
-        method: 'PUT',
-        credentials: 'same-origin',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ subscriptionBarCollapsed: next }),
-      }).catch(() => {})
+      saveUiPref(slug, { subscriptionBarCollapsed: next })
       return next
     })
   }, [slug])

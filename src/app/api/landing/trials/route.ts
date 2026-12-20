@@ -1,6 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { trialSubmissionSchema } from '@/lib/landing-config'
 import { createDocument, writeDocument } from '@/lib/server/firebase-rest'
+import { referralFieldsForTrialRequest } from '@/lib/server/referral-service'
+import { requestDeviceId, requestIpHash } from '@/lib/server/referral-http'
+import { readReferralSettings } from '@/lib/server/referral-store'
 import { scheduleBackgroundTask } from '@/lib/server/background-task'
 import { sendTrialSupportAlert } from '@/lib/server/trial-support-alert'
 import { readLandingConfig } from '@/lib/server/landing-store'
@@ -60,10 +63,20 @@ export async function POST(request: NextRequest) {
     const requestNumber = `REQ-${new Date().getFullYear()}-${randomSuffix}`
     const now = new Date().toISOString()
 
+    // Signup from a referral invite page: keep the token (and anti-abuse
+    // fingerprints) so the owner's "create clinic" step can link it.
+    const referral = await referralFieldsForTrialRequest(
+      (rawBody as any)?.referralToken,
+      await requestIpHash(request),
+      requestDeviceId(request, (rawBody as any)?.deviceId),
+    ).catch(() => ({} as Record<string, string>))
+    const referralTrialDays = 'referralToken' in referral ? (await readReferralSettings()).inviteeTrialDays : 0
+
     const requestPayload = {
       ...data,
+      ...referral,
       requestNumber,
-      trialDays: config.trialDaysCount || 7,
+      trialDays: referralTrialDays || config.trialDaysCount || 7,
       status: 'new' as const,
       internalNotes: '',
       rejectionReason: '',

@@ -1,5 +1,6 @@
 'use client'
 
+import { HelpTip } from '@/components/common/HelpTip'
 import React, { useMemo, useState } from 'react'
 import { Pencil } from 'lucide-react'
 import { toast } from 'sonner'
@@ -194,7 +195,8 @@ function AssistantAccountForm({
           </div>
 
           <div className="space-y-3 p-3 rounded-xl border border-border">
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <HelpTip helpKey="help.permissions.sections" />
               <button
                 type="button"
                 onClick={() => setCustom(false)}

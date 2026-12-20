@@ -23,7 +23,7 @@ import {
 } from 'lucide-react'
 import { ClinicRequestsManager, type ClinicRegistrationRequest } from '@/components/owner/ClinicRequestsManager'
 import { OwnerWhatsAppManager } from '@/components/owner/OwnerWhatsAppManager'
-import { OwnerReferralSettings } from '@/components/owner/OwnerReferralSettings'
+import { OwnerReferralsAdmin } from '@/components/owner/OwnerReferralsAdmin'
 import { OwnerCampaignsManager } from '@/components/owner/OwnerCampaignsManager'
 import { MedicineSyncMonitorWidget } from '@/components/owner/MedicineSyncMonitorWidget'
 import { OwnerHome } from '@/components/owner/OwnerHome'
@@ -99,6 +99,19 @@ function getDoctorScheduleSummary(weeklySchedule?: any[], isRtl: boolean = true)
     summaryText: isRtl ? `${openDays.length} أيام (${range})` : `${openDays.length} days (${range})`,
     count: openDays.length
   }
+}
+
+/** Owner payment changes go through the server (referral confirmation / refund hooks). */
+async function ownerClinicPayment(clinicId: string, body: Record<string, unknown>) {
+  const res = await fetch(`/api/owner/clinics/${encodeURIComponent(clinicId)}/payment`, {
+    method: 'POST',
+    credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const data = await res.json().catch(() => ({}))
+  if (!res.ok || !data?.success) throw new Error(typeof data?.error === 'string' ? data.error : `HTTP_${res.status}`)
+  return data
 }
 
 function resolveDoctorNumericPrice(clinic: any, packagesList: any[] = []): number {
@@ -785,17 +798,10 @@ function OwnerDashboard() {
       const amount = Number(settleAmount) || 0
       const isFullyPaid = amount >= numericPrice
 
-      const payload = {
-        isPaid: isFullyPaid,
-        paidAmount: amount,
-        paymentStatus: isFullyPaid ? 'paid' : amount > 0 ? 'partial' : 'unpaid',
-        paymentMethod: settleMethod,
-        paidAt: settleDate,
-        paymentNotes: settleNotes.trim(),
-        updatedAt: new Date().toISOString()
-      }
-
-      await updateDoc(doc(db, 'clinics', paymentModalClinic.id), payload)
+      // Server records the payment so referral confirmation runs in the same step.
+      await ownerClinicPayment(paymentModalClinic.id, {
+        action: 'settle', amount, price: numericPrice, method: settleMethod, paidAt: settleDate, notes: settleNotes.trim(),
+      })
 
       // Send a notification to the clinic
       await createClinicNotification({
@@ -832,16 +838,7 @@ function OwnerDashboard() {
     if (!(await confirmDialog({ title: isRtl ? `هل أنت متأكد من إلغاء سداد اشتراك عيادة (${paymentModalClinic.clinicName}) وتعيينها كغير مسددة؟` : `Cancel the subscription payment for (${paymentModalClinic.clinicName}) and mark it as unpaid?`, tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) return
     setIsSubmittingPayment(true)
     try {
-      const payload = {
-        isPaid: false,
-        paidAmount: 0,
-        paymentStatus: 'unpaid',
-        paymentMethod: '',
-        paidAt: '',
-        paymentNotes: '',
-        updatedAt: new Date().toISOString()
-      }
-      await updateDoc(doc(db, 'clinics', paymentModalClinic.id), payload)
+      await ownerClinicPayment(paymentModalClinic.id, { action: 'reset' })
       toast.info(isRtl ? `تم إلغاء السداد وتعيين عيادة ${paymentModalClinic.clinicName} كغير مسددة ⚠️` : `Payment cancelled; ${paymentModalClinic.clinicName} marked as unpaid ⚠️`)
       setPaymentModalClinic(null)
     } catch (err: any) {
@@ -854,12 +851,7 @@ function OwnerDashboard() {
   const handleTogglePaymentStatus = async (clinicId: string, currentIsPaid: boolean, price: number) => {
     try {
       const newPaid = !currentIsPaid
-      await updateDoc(doc(db, 'clinics', clinicId), {
-        isPaid: newPaid,
-        paidAmount: newPaid ? price : 0,
-        paymentStatus: newPaid ? 'paid' : 'unpaid',
-        updatedAt: new Date().toISOString()
-      })
+      await ownerClinicPayment(clinicId, { action: 'toggle', paid: newPaid, price })
       toast.success(newPaid ? (isRtl ? 'تم تسجيل الاشتراك كمسدد بالكامل ✅' : 'Subscription marked as fully paid ✅') : (isRtl ? 'تم تغيير حالة الاشتراك إلى غير مسدد ⚠️' : 'Subscription status changed to unpaid ⚠️'))
     } catch (err: any) {
       toast.error((isRtl ? 'حدث خطأ أثناء تحديث حالة السداد: ' : 'Error updating the payment status: ') + (err?.message || ''))
@@ -1560,6 +1552,17 @@ function OwnerDashboard() {
               updatedAt: new Date().toISOString(),
             }).catch(() => {})
 
+            // Invite-link requests get the referral trial (e.g. 14 days) on the server.
+            const linkRes = await fetch('/api/owner/referrals', {
+              method: 'POST',
+              credentials: 'same-origin',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ action: 'link', requestId: selectedRequestIdForCreation, clinicId: newDoc.id }),
+            }).then((r) => r.json()).catch(() => null)
+            if (linkRes?.linked) {
+              toast.success(isRtl ? `العيادة اتربطت بدعوة زمالة، وتجربتها لحد ${linkRes.trialEnds}` : `Linked to a referral invite; trial until ${linkRes.trialEnds}`)
+            }
+
             await fetch('/api/owner/landing/trials', {
               method: 'PATCH',
               headers: { 'Content-Type': 'application/json' },
@@ -2072,7 +2075,7 @@ function OwnerDashboard() {
       {activeTab === 'whatsapp' && <OwnerWhatsAppManager />}
 
       {activeTab === 'campaigns' && <OwnerCampaignsManager />}
-      {activeTab === 'referrals' && <OwnerReferralSettings />}
+      {activeTab === 'referrals' && <OwnerReferralsAdmin />}
 
       {activeTab === 'clinics' && (
         <div className="space-y-4" data-owner-page="clinics">

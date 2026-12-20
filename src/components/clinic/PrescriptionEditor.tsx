@@ -1,4 +1,5 @@
 'use client'
+import { HelpTip } from '@/components/common/HelpTip'
 import { usePrescriptionBranches } from '@/hooks/usePrescriptionBranches'
 import { prescriptionClinicDetails } from '@/lib/prescription-clinic'
 import { watchClinicProfile } from '@/lib/clinic-profile-client'
@@ -2056,7 +2057,7 @@ export function PrescriptionEditor({
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-1.5">
+        <div className="flex flex-wrap items-center gap-1.5" data-tour="rx-actions">
           {waPolicy.sectionVisible && rxWaPolicy.visible && rxWaPolicy.enabled && (
             rxWaPolicy.autoSend ? (
               <WhatsAppDeliveryBadge
@@ -2684,14 +2685,16 @@ export function PrescriptionEditor({
                 </div>)}
 
                 {/* Drug Search Input with Voice & Autocomplete */}
-                <div className="relative">
+                <div className="relative" data-tour="rx-drug">
                   <div className="relative flex items-center">
                     <Search className="w-4 h-4 absolute end-3 top-3 text-muted-foreground pointer-events-none" />
+                    <HelpTip helpKey="help.prescription.drug" fieldId="rx-drug-search" className="absolute start-2.5 top-3 z-10" />
                     <Input
+                      id="rx-drug-search"
                       value={drugSearch}
                       onChange={e => setDrugSearch(e.target.value)}
                       placeholder={t('search_egyptian_drugs', 'ابحث باسم الدواء (عربي أو إنجليزي)...')}
-                      className="h-10 pe-16 text-xs rounded-xl bg-background border-border text-foreground"
+                      className="h-10 ps-8 pe-16 text-xs rounded-xl bg-background border-border text-foreground"
                     />
                     <div className="absolute end-8 flex items-center">
                       <VoiceDictationButton

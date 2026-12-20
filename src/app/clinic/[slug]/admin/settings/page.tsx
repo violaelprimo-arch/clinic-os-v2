@@ -48,6 +48,8 @@ import { DEFAULT_TV_CONFIG, mergeTvConfig, type TvConfig } from '@/lib/tv-config
 import { TvSettingsSection } from '@/components/settings/TvSettingsSection'
 import { LatchedModal, ModalHeader } from '@/components/ui/modal'
 import { ClinicResetCard } from '@/components/settings/ClinicResetCard'
+import { HelpTip } from '@/components/common/HelpTip'
+import { HelpIconsSetting } from '@/components/common/HelpMenu'
 import {
   AssistantAccountModal,
   PATIENT_PRIVACY_OPTIONS,
@@ -1118,6 +1120,9 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
             </div>
           </div>
 
+          {/* Per-user help icons switch (saved on the server) */}
+          <HelpIconsSetting slug={slug} />
+
           {/* Danger zone: reset the clinic to a fresh start (doctor only, server-side) */}
           <ClinicResetCard slug={slug} isRtl={isRtl} />
         </div>
@@ -2077,8 +2082,9 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           {/* Add New Service Form */}
           <div className="p-4 rounded-xl bg-muted/40 border border-border flex flex-col sm:flex-row gap-3 items-end">
             <div className="flex-1 space-y-1 w-full">
-              <Label className="text-xs font-bold text-muted-foreground">{t('service_name', 'اسم الخدمة')}</Label>
+              <Label htmlFor="new-service-name" className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">{t('service_name', 'اسم الخدمة')}<HelpTip helpKey="help.services.name" fieldId="new-service-name" /></Label>
               <Input
+                id="new-service-name"
                 value={newServiceName}
                 onChange={e => setNewServiceName(e.target.value)}
                 placeholder={t('service_name_placeholder', 'مثال: رسم قلب، متابعة سكر')}
@@ -2086,8 +2092,9 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
               />
             </div>
             <div className="w-full sm:w-40 space-y-1">
-              <Label className="text-xs font-bold text-muted-foreground">{t('service_price_egp', 'السعر (ج.م)')}</Label>
+              <Label htmlFor="new-service-price" className="flex items-center gap-1.5 text-xs font-bold text-muted-foreground">{t('service_price_egp', 'السعر (ج.م)')}<HelpTip helpKey="help.services.price" fieldId="new-service-price" /></Label>
               <Input
+                id="new-service-price"
                 type="number"
                 value={newServicePrice}
                 onChange={e => setNewServicePrice(Number(e.target.value))}

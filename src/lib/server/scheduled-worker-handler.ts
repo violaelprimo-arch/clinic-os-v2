@@ -2,6 +2,7 @@ if (typeof window !== 'undefined') {
   throw new Error('SERVER_ONLY_MODULE: scheduled-worker-handler cannot be imported in client-side bundles')
 }
 
+import { runReferralSweep } from './referral-service'
 import {
   runMedicineSync,
   getCairoHour,
@@ -82,6 +83,16 @@ export async function handleScheduledEvent(
         console.warn('[Worker Scheduled] Doctor campaigns unavailable:',
           error instanceof Error ? error.message : 'UNKNOWN')
       }
+    }
+  }
+
+  // Referral confirmations (patient counts), expired trials and reward VIP months; self-throttled to hourly.
+  if (cronExpr === '*/15 * * * *') {
+    try {
+      const sweep = await runReferralSweep()
+      if (!('skipped' in sweep)) console.log('[Worker Scheduled] Referral sweep:', sweep)
+    } catch (error) {
+      console.warn('[Worker Scheduled] Referral sweep unavailable:', error instanceof Error ? error.message : 'UNKNOWN')
     }
   }
 

@@ -7,6 +7,7 @@ import {
 import { publicReferralSettings } from '@/lib/referrals/settings'
 import { normalizeEgyptianMobile } from '@/lib/referrals/phone'
 import { readDocument } from '@/lib/server/firebase-rest'
+import { subscriptionBonusForClinic } from '@/lib/server/referral-service'
 
 export const dynamic = 'force-dynamic'
 const NO_STORE = { 'Cache-Control': 'private, no-store' }
@@ -39,9 +40,13 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     const [prefs, settings, platform] = await Promise.all([
       readUiPrefs(userId), readReferralSettings(), readDocument('platformSettings/main').catch(() => null),
     ])
+    // Bonus days and reward VIP are shown on the doctor's subscription bar only.
+    const bonus = staff.user.role === 'doctor'
+      ? await subscriptionBonusForClinic(staff.clinicId, staff.clinic).catch(() => ({ bonusItems: [], vip: null }))
+      : { bonusItems: [], vip: null }
     return NextResponse.json({
       success: true, prefs, settings: publicReferralSettings(settings),
-      supportPhone: firstSupportPhone(platform),
+      supportPhone: firstSupportPhone(platform), ...bonus,
     }, { headers: NO_STORE })
   } catch (error) {
     return apiFailure(error)

@@ -236,6 +236,20 @@ export async function POST(
         return NextResponse.json({ error: 'الفرع مؤرشف ولا يقبل التعديل' }, { status: 409 })
       }
 
+      // A branch added during a reward VIP month stays readable after the
+      // clinic returns to its plan, but cannot be changed until the plan
+      // allows that many branches again.
+      if (oldBranch.vipRewardLocked === true && !auth.isOwner) {
+        const allowed = Math.max(1, Number(clinic.maxBranches ?? clinic.branchQuota ?? 1))
+        const active = canonicalizeBranches(await fetchBranchesForClinic(clinicId, slug)).length
+        if (active > allowed) {
+          return NextResponse.json({
+            error: 'الفرع ده اتعمل في شهر الـVIP المكافأة، ومتاح للقراءة بس لحد ما ترقّي باقتك.',
+            code: 'BRANCH_READ_ONLY_AFTER_VIP',
+          }, { status: 403 })
+        }
+      }
+
       // PATCH semantics: a status-only update must not wipe the schedule,
       // map coordinates, contacts, photo, or main-branch flag.
       const editableFields = auth.isOwner
