@@ -89,12 +89,38 @@ export interface LegacyFinancialAudit {
   purchasesMissingDateCount: number
 }
 
+export type PaymentStatusKey = 'paid' | 'partial' | 'unpaid' | 'pending_verification' | 'refunded'
+
+export interface FinancialInsights {
+  /** Visits + lab orders that carry revenue in the period. */
+  billableCount: number
+  /** Average net revenue per billable visit / order. */
+  averageTicket: number
+  /** Collected ÷ revenue (0–100). */
+  collectionRate: number
+  /** Discounts ÷ (revenue + discounts) (0–100). */
+  discountRate: number
+  /** Visits that received any discount. */
+  discountedCount: number
+  /** Operating expenses ÷ revenue (0–100). */
+  expenseRatio: number
+  /** Net cash flow ÷ collected (can be negative). */
+  cashMargin: number
+  /** Days in the period that recorded revenue or cash movement. */
+  activeDays: number
+  /** Average daily collected cash over active days. */
+  averageDailyCollected: number
+}
+
 export interface UnifiedFinancialReport {
   period: { from: string; to: string; branchId: string }
   summary: UnifiedFinancialSummary
+  insights: FinancialInsights
+  paymentStatus: Record<PaymentStatusKey, { count: number; amount: number }>
+  labTests: Array<{ name: string; count: number; total: number }>
   timeline: UnifiedTimelinePoint[]
   weekly: Array<{ key: string; day: string; enDay: string; revenue: number; collected: number; count: number }>
-  services: Array<{ name: string; count: number; total: number; pct: number }>
+  services: Array<{ name: string; count: number; total: number; pct: number; collected: number; discount: number; average: number }>
   topRevenueSources: Array<{ name: string; source: 'clinic' | 'lab'; count: number; total: number }>
   payments: Array<{ id: string; name: string; amount: number; count: number; pct: number; color: string }>
   expensesByCategory: ExpenseCategorySummary[]
@@ -201,6 +227,33 @@ export function getCairoPeriodRange(preset: Exclude<FinancePeriodPreset, 'custom
     from: `${py}-${String(pm).padStart(2, '0')}-01`,
     to: `${py}-${String(pm).padStart(2, '0')}-${String(pd).padStart(2, '0')}`,
   }
+}
+
+/**
+ * The period of the same length that ends the day before `from`, used to
+ * compare a report with the one before it. Returns null for open ranges.
+ */
+export function getPreviousPeriodRange(from?: string | null, to?: string | null): { from: string; to: string } | null {
+  const f = String(from || '').trim()
+  const t = String(to || '').trim()
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f) || !/^\d{4}-\d{2}-\d{2}$/.test(t) || t < f) return null
+  const toUtc = (ymd: string) => {
+    const [y, m, d] = ymd.split('-').map(Number)
+    return Date.UTC(y, m - 1, d, 12, 0, 0)
+  }
+  const dayMs = 86_400_000
+  const days = Math.round((toUtc(t) - toUtc(f)) / dayMs) + 1
+  const prevTo = new Date(toUtc(f) - dayMs)
+  const prevFrom = new Date(toUtc(f) - days * dayMs)
+  return { from: prevFrom.toISOString().slice(0, 10), to: prevTo.toISOString().slice(0, 10) }
+}
+
+/** Percentage change from `previous` to `current`; null when there is no base to compare with. */
+export function percentChange(current: number, previous: number): number | null {
+  const c = Number(current) || 0
+  const p = Number(previous) || 0
+  if (p === 0) return c === 0 ? 0 : null
+  return Math.round(((c - p) / Math.abs(p)) * 1000) / 10
 }
 
 export function matchesBranchFilter(recordBranchId: string | undefined | null, filterBranchId?: string | null): boolean {
@@ -472,7 +525,15 @@ export function buildUnifiedFinancialReport(params: {
   let clinicRefunded = 0
   let totalDiscounts = 0
 
-  const servicesMap: Record<string, { count: number; total: number }> = {}
+  const servicesMap: Record<string, { count: number; total: number; collected: number; discount: number }> = {}
+  const paymentStatus: Record<PaymentStatusKey, { count: number; amount: number }> = {
+    paid: { count: 0, amount: 0 },
+    partial: { count: 0, amount: 0 },
+    unpaid: { count: 0, amount: 0 },
+    pending_verification: { count: 0, amount: 0 },
+    refunded: { count: 0, amount: 0 },
+  }
+  let discountedCount = 0
   const paymentMethodsMap: Record<string, { amount: number; count: number }> = {
     cash: { amount: 0, count: 0 },
     instapay: { amount: 0, count: 0 },
@@ -572,9 +633,22 @@ export function buildUnifiedFinancialReport(params: {
       }
 
       const sName = String(item.serviceName || 'كشف طبي').trim()
-      if (!servicesMap[sName]) servicesMap[sName] = { count: 0, total: 0 }
+      if (!servicesMap[sName]) servicesMap[sName] = { count: 0, total: 0, collected: 0, discount: 0 }
       servicesMap[sName].count += 1
-      if (!fin.isRefunded) servicesMap[sName].total += fin.netPrice
+      servicesMap[sName].discount += fin.discount
+      if (!fin.isRefunded) {
+        servicesMap[sName].total += fin.netPrice
+        servicesMap[sName].collected += fin.paidAmt
+      }
+      if (fin.discount > 0) discountedCount += 1
+
+      const ps = paymentStatus[fin.effectivePaymentStatus]
+      ps.count += 1
+      ps.amount += fin.effectivePaymentStatus === 'refunded'
+        ? fin.refundAmt
+        : fin.effectivePaymentStatus === 'paid'
+        ? fin.paidAmt
+        : fin.dueAmt
     }
 
     // Record refund in the ACTUAL refund date, even if booking happened on an earlier day
@@ -837,6 +911,9 @@ export function buildUnifiedFinancialReport(params: {
       count: data.count,
       total: Number(data.total.toFixed(2)),
       pct: Math.round((data.count / totalApptsCount) * 100),
+      collected: Number(data.collected.toFixed(2)),
+      discount: Number(data.discount.toFixed(2)),
+      average: data.count > 0 ? Number((data.total / data.count).toFixed(2)) : 0,
     }))
     .sort((a, b) => b.total - a.total)
 
@@ -875,8 +952,36 @@ export function buildUnifiedFinancialReport(params: {
     count: weeklyMap[k].count,
   }))
 
+  const round1 = (n: number) => Math.round(n * 10) / 10
+  const appointmentsCount = filteredAppts.filter((a) => a.status !== 'cancelled').length
+  const unbundledLabOrders = filteredLabOrders.filter(
+    (o) => !(o.billedWithAppointment === true || includedLabOrderIdsFromAppts.has(String(o.id))),
+  ).length
+  const billableCount = appointmentsCount + unbundledLabOrders
+  const activeDays = timeline.filter((pt) => pt.revenue > 0 || pt.collected > 0 || pt.totalOutflows > 0).length
+  const insights: FinancialInsights = {
+    billableCount,
+    averageTicket: billableCount > 0 ? Number((totalRevenue / billableCount).toFixed(2)) : 0,
+    collectionRate: totalRevenue > 0 ? Math.min(100, round1((totalCollected / totalRevenue) * 100)) : 0,
+    discountRate: totalRevenue + totalDiscounts > 0 ? round1((totalDiscounts / (totalRevenue + totalDiscounts)) * 100) : 0,
+    discountedCount,
+    expenseRatio: totalRevenue > 0 ? round1((operatingExpensesTotal / totalRevenue) * 100) : 0,
+    cashMargin: totalCollected > 0 ? round1((netCashFlow / totalCollected) * 100) : 0,
+    activeDays,
+    averageDailyCollected: activeDays > 0 ? Number(((totalCollected - totalRefunded) / activeDays).toFixed(2)) : 0,
+  }
+  for (const key of Object.keys(paymentStatus) as PaymentStatusKey[]) {
+    paymentStatus[key].amount = Number(paymentStatus[key].amount.toFixed(2))
+  }
+  const labTests = Object.entries(labTestsRevenueMap)
+    .map(([name, d]) => ({ name, count: d.count, total: Number(d.total.toFixed(2)) }))
+    .sort((a, b) => b.total - a.total)
+
   return {
     period: { from, to, branchId },
+    insights,
+    paymentStatus,
+    labTests,
     summary: {
       totalRevenue,
       clinicRevenue: Number(clinicRevenue.toFixed(2)),
@@ -903,7 +1008,7 @@ export function buildUnifiedFinancialReport(params: {
       operatingProfitNote: hasReliableCostRules
         ? 'الربح التشغيلي = الإيرادات المعترف بها − المرتجعات − المصروفات التشغيلية − تكلفة المستلزمات المستهلكة فعليًا.'
         : 'المتاح حاليًا هو صافي الحركة النقدية لأن تكلفة الاستهلاك الفعلي لبعض طلبات المعمل أو المخزون غير مكتملة.',
-      appointmentsCount: filteredAppts.filter((a) => a.status !== 'cancelled').length,
+      appointmentsCount,
       labOrdersCount: filteredLabOrders.length,
       activeExpensesCount: filteredExpenses.filter((e) => e.sourceType !== 'purchase' && inRange(resolveExpenseDateYmd(e))).length,
       purchasesCount: filteredPurchases.length,

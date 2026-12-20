@@ -1,4 +1,4 @@
-﻿'use client'
+'use client'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
 
 import { use, useState, useEffect, useMemo, useRef, useCallback } from 'react'
@@ -7,10 +7,15 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import {
-  Printer, TrendingUp, Users, Wallet, CreditCard,
+  Printer, TrendingUp, Wallet,
   Banknote, Calendar, BarChart3, ArrowUpRight,
-  FileSpreadsheet, Building2, Percent, AlertTriangle, Pencil, Trash2
+  FileSpreadsheet, Building2, Percent, AlertTriangle, Pencil, Trash2,
+  LayoutDashboard, CalendarDays, Receipt, ShoppingCart, FlaskConical,
 } from 'lucide-react'
+import { FinanceOverview, type FinancePreviousPeriod, type FinanceTabId } from '@/components/clinic/finance/FinanceOverview'
+import { RevenueLedger } from '@/components/clinic/finance/RevenueLedger'
+import { DailyLedger } from '@/components/clinic/finance/DailyLedger'
+import { BarList, KpiTile, SectionCard, formatMoney } from '@/components/clinic/finance/FinanceUi'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { RevenueEditModal, PurchaseEditModal, callFinanceEntriesApi } from '@/components/clinic/FinanceEntryModals'
 import { toast } from 'sonner'
@@ -32,9 +37,10 @@ import {
   type UnifiedFinancialReport,
 } from '@/lib/financial-reporting'
 import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
-import { EXPENSE_CATEGORY_LABELS } from '@/lib/clinic-erp'
+import { EXPENSE_CATEGORY_LABELS, EXPENSE_CATEGORY_LABELS_EN } from '@/lib/clinic-erp'
 import { subscribeClinicQueueSignal } from '@/lib/queueSync'
-import { AnimatedNumber } from '@/components/common/AnimatedNumber'
+
+const FINANCE_TAB_IDS: FinanceTabId[] = ['overview', 'revenues', 'daily', 'expenses', 'purchases', 'lab', 'branches']
 
 export default function FinancePage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = use(params)
@@ -62,11 +68,25 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
   const [chartViewMode, setChartViewMode] = useState<'weekly' | 'timeline'>('weekly')
   const [chartMetric, setChartMetric] = useState<'collected' | 'revenue'>('collected')
   const [hoveredNode, setHoveredNode] = useState<any | null>(null)
-  const [servicesData, setServicesData] = useState<any[]>([])
-  const [paymentsData, setPaymentsData] = useState<any[]>([])
   const [erpSummary, setErpSummary] = useState<any>(null)
   const [unifiedReport, setUnifiedReport] = useState<UnifiedFinancialReport | null>(null)
-  const [activeFinanceTab, setActiveFinanceTab] = useState<'overview' | 'revenues' | 'expenses' | 'purchases' | 'lab' | 'details'>('overview')
+  const [previousPeriod, setPreviousPeriod] = useState<FinancePreviousPeriod | null>(null)
+  const [activeFinanceTab, setActiveFinanceTab] = useState<FinanceTabId>(() => {
+    if (typeof window === 'undefined') return 'overview'
+    const fromUrl = new URLSearchParams(window.location.search).get('tab')
+    return FINANCE_TAB_IDS.includes(fromUrl as FinanceTabId) ? (fromUrl as FinanceTabId) : 'overview'
+  })
+  // Keep the open section in the URL (?tab=) so refresh and shared links land on it.
+  const selectFinanceTab = useCallback((tab: FinanceTabId) => {
+    setActiveFinanceTab(tab)
+    if (typeof window !== 'undefined') {
+      const url = new URL(window.location.href)
+      if (tab === 'overview') url.searchParams.delete('tab')
+      else url.searchParams.set('tab', tab)
+      window.history.replaceState(window.history.state, '', url.toString())
+      window.scrollTo({ top: 0, behavior: 'smooth' })
+    }
+  }, [])
 
   const [totals, setTotals] = useState({
     revenue: 0,
@@ -92,6 +112,13 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
 
   const labEnabled = useMemo(() => isClinicFeatureEnabled(clinic, 'lab'), [clinic])
   const canManageEntries = isDoctor && !isReadOnly
+  const expenseCategoryLabel = useCallback(
+    (category: string) => {
+      const labels = (isRtl ? EXPENSE_CATEGORY_LABELS : EXPENSE_CATEGORY_LABELS_EN) as Record<string, string>
+      return labels[category] || labels.other || category
+    },
+    [isRtl],
+  )
   const [editingRevenue, setEditingRevenue] = useState<Record<string, any> | null>(null)
   const [editingPurchase, setEditingPurchase] = useState<Record<string, any> | null>(null)
   const [entryBusy, setEntryBusy] = useState(false)
@@ -146,6 +173,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
       if (apiRes.ok && apiData.success && apiData.summary) {
         const s = apiData.summary
         setUnifiedReport(apiData.report || null)
+        setPreviousPeriod(apiData.previous || null)
         setTotals({
           revenue: Number(s.totalRevenue) || 0,
           patients: Number(s.appointmentsCount) || 0,
@@ -157,39 +185,6 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
           wallet: Number(s.wallet) || 0,
         })
         setErpSummary(s.erpSummary || null)
-
-        const colorPalette = ['bg-[#087CF4]', 'bg-[#02CFF3]', 'bg-amber-500', 'bg-emerald-500', 'bg-purple-500']
-
-        if (Array.isArray(s.services)) {
-          setServicesData(
-            s.services.map((item: any, idx: number) => ({
-              name: item.name,
-              count: item.count,
-              total: item.total,
-              pct:
-                item.pct !== undefined
-                  ? item.pct
-                  : s.appointmentsCount > 0
-                  ? Math.round((item.count / s.appointmentsCount) * 100)
-                  : 0,
-              color: colorPalette[idx % colorPalette.length],
-            })),
-          )
-        } else {
-          setServicesData([])
-        }
-
-        if (Array.isArray(s.payments) && s.payments.length > 0) {
-          setPaymentsData(s.payments)
-        } else {
-          const totalColl = s.totalCollected || s.collected || 1
-          const defaultPayments = [
-            { name: isRtl ? 'كاش بالعيادة' : 'Cash at clinic', pct: Math.round(((s.cash || 0) / totalColl) * 100), color: 'bg-emerald-500', amount: s.cash || 0 },
-            { name: isRtl ? 'إنستاباي (InstaPay)' : 'InstaPay', pct: Math.round(((s.instapay || 0) / totalColl) * 100), color: 'bg-purple-600', amount: s.instapay || 0 },
-            { name: isRtl ? 'محافظ إلكترونية' : 'E-wallets', pct: Math.round(((s.wallet || 0) / totalColl) * 100), color: 'bg-amber-500', amount: s.wallet || 0 },
-          ].filter((p) => p.amount > 0)
-          setPaymentsData(defaultPayments)
-        }
 
         setWeeklyData(Array.isArray(s.weekly) ? s.weekly : [])
         setTimelineData(Array.isArray(s.timeline) ? s.timeline : [])
@@ -507,8 +502,20 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
     toast.success((isRtl ? 'تم تصدير ملف الإكسيل المالي متعدد الأوراق بنجاح' : 'Multi-sheet financial Excel file exported'))
   }
 
+  const financeTabs: Array<{ id: FinanceTabId; label: string; icon: typeof LayoutDashboard; badge?: number }> = [
+    { id: 'overview', label: isRtl ? 'الملخص' : 'Summary', icon: LayoutDashboard },
+    { id: 'revenues', label: isRtl ? 'الإيرادات' : 'Revenue', icon: Receipt, badge: report.length },
+    { id: 'daily', label: isRtl ? 'اليومية' : 'Daily journal', icon: CalendarDays },
+    { id: 'expenses', label: isRtl ? 'المصروفات' : 'Expenses', icon: Wallet, badge: unifiedReport?.summary.activeExpensesCount },
+    { id: 'purchases', label: isRtl ? 'المشتريات والمخزون' : 'Purchases & stock', icon: ShoppingCart, badge: unifiedReport?.summary.purchasesCount },
+    ...(labEnabled ? [{ id: 'lab' as const, label: isRtl ? 'المعمل' : 'Lab', icon: FlaskConical, badge: unifiedReport?.summary.labOrdersCount }] : []),
+    ...(branches.length > 1 ? [{ id: 'branches' as const, label: isRtl ? 'الفروع' : 'Branches', icon: Building2 }] : []),
+  ]
+
+  const effectiveFinanceTab: FinanceTabId = financeTabs.some((tab) => tab.id === activeFinanceTab) ? activeFinanceTab : 'overview'
+
   return (
-    <div className="p-4 md:p-8 space-y-6 max-w-7xl mx-auto" dir={dir}>
+    <div className="p-4 md:p-8 space-y-5 max-w-7xl mx-auto" dir={dir}>
 
       {/* 1. Header Toolbar */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -643,131 +650,434 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
         </div>
       )}
 
-      {/* 2.4 Financial Section Tabs */}
-      <div className="flex flex-wrap items-center gap-2">
-        {[
-          { id: 'overview', label: (isRtl ? 'الملخص المالي' : 'Financial summary') },
-          { id: 'revenues', label: (isRtl ? 'الإيرادات والتحصيلات' : 'Revenue & collections') },
-          { id: 'expenses', label: (isRtl ? 'المصروفات' : 'Expenses') },
-          { id: 'purchases', label: (isRtl ? 'المشتريات والمخزون' : 'Purchases & inventory') },
-          { id: 'lab', label: (isRtl ? 'مالية المعمل' : 'Lab finance') },
-          { id: 'details', label: (isRtl ? 'التقارير التفصيلية' : 'Detailed reports') },
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setActiveFinanceTab(tab.id as any)}
-            className={`px-3.5 py-2 rounded-xl text-xs font-black border transition cursor-pointer ${
-              activeFinanceTab === tab.id
-                ? 'bg-primary text-primary-foreground border-primary shadow-sm'
-                : 'bg-card text-foreground border-border hover:bg-secondary'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      {/* 3. Section tabs */}
+      <div className="sticky top-0 z-10 -mx-4 md:-mx-8 px-4 md:px-8 py-2 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+        <div role="tablist" aria-label={isRtl ? 'أقسام التقارير المالية' : 'Financial report sections'} className="flex gap-1.5 overflow-x-auto no-scrollbar">
+          {financeTabs.map((tab) => {
+            const active = effectiveFinanceTab === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => selectFinanceTab(tab.id)}
+                className={`shrink-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-black border transition-colors cursor-pointer ${
+                  active
+                    ? 'bg-primary text-primary-foreground border-primary shadow-sm'
+                    : 'bg-card text-foreground border-border hover:bg-secondary'
+                }`}
+              >
+                <tab.icon className="w-3.5 h-3.5" />
+                {tab.label}
+                {tab.badge !== undefined && tab.badge > 0 && (
+                  <span className={`rounded-md px-1.5 text-[10px] tabular-nums ${active ? 'bg-white/20' : 'bg-secondary text-muted-foreground'}`}>{tab.badge}</span>
+                )}
+              </button>
+            )
+          })}
+        </div>
       </div>
 
-      {activeFinanceTab === 'expenses' && (
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-xs">
-          <ExpensesTab
-            slug={slug}
-            branches={branches}
-            isDoctor={isDoctor}
-            isReadOnly={isReadOnly}
-            labEnabled={labEnabled}
-          />
-        </div>
+      <div key={effectiveFinanceTab} className="motion-enter space-y-5">
+      {effectiveFinanceTab === 'overview' && (
+        <FinanceOverview
+          report={unifiedReport}
+          previous={previousPeriod}
+          loading={isLoading}
+          isRtl={isRtl}
+          labEnabled={labEnabled}
+          tDynamic={tDynamic}
+          expenseCategoryLabel={expenseCategoryLabel}
+          onOpenTab={selectFinanceTab}
+          chart={
+            <>
+                <div className="ios-glass-card p-6 space-y-4 border border-border/80 rounded-3xl shadow-sm">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border/80">
+                    <div className="flex items-center gap-2">
+                      <div className="w-8 h-8 rounded-xl bg-primary/15 text-primary flex items-center justify-center">
+                        <BarChart3 className="w-4 h-4" />
+                      </div>
+                      <div>
+                        <h3 className="font-black text-sm text-foreground flex items-center gap-2">
+                          {t('daily_breakdown', 'منحنى الإيرادات والتحصيل')}
+                        </h3>
+                        <p className="text-[10px] text-muted-foreground">
+                          {chartViewMode === 'weekly'
+                            ? (language === 'en' ? 'Weekly distribution (Sat - Fri)' : 'توزيع أيام الأسبوع (السبت - الجمعة)')
+                            : (language === 'en' ? 'Daily chronological trajectory' : 'المسار الزمني اليومي بالتاريخ')}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {chartStats.peakDay && (
+                        <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20 flex items-center gap-1 shadow-xs">
+                          <ArrowUpRight className="w-3.5 h-3.5" />
+                          {language === 'en' ? 'Peak:' : 'أعلى يوم:'} {language === 'en' ? ((chartStats.peakDay as any).enDay || chartStats.peakDay.day) : chartStats.peakDay.day} ({chartStats.peakDay.val.toLocaleString()} {t('currency_egp', 'ج.م')})
+                        </span>
+                      )}
+
+                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-primary/10 text-primary border border-primary/20 shadow-xs">
+                        {language === 'en' ? 'Daily Avg:' : `${chartStats.avgLabel}:`} {chartStats.average.toLocaleString()} {t('currency_egp', 'ج.م')}
+                      </span>
+
+                      <div className="inline-flex rounded-xl p-0.5 bg-secondary/80 border border-border">
+                        <button
+                          type="button"
+                          onClick={() => setChartViewMode('weekly')}
+                          className={`px-2 py-0.5 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
+                            chartViewMode === 'weekly'
+                              ? 'bg-primary text-primary-foreground shadow-xs'
+                              : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          {language === 'en' ? 'Weekly' : 'أسبوعي'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setChartViewMode('timeline')}
+                          className={`px-2 py-0.5 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
+                            chartViewMode === 'timeline'
+                              ? 'bg-primary text-primary-foreground shadow-xs'
+                              : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          {language === 'en' ? 'Timeline' : 'زمني'}
+                        </button>
+                      </div>
+
+                      <div className="inline-flex rounded-xl p-0.5 bg-secondary/80 border border-border">
+                        <button
+                          type="button"
+                          onClick={() => setChartMetric('collected')}
+                          className={`px-2 py-0.5 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
+                            chartMetric === 'collected'
+                              ? 'bg-emerald-600 text-white shadow-xs'
+                              : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          {language === 'en' ? 'Collected' : 'المحصل'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setChartMetric('revenue')}
+                          className={`px-2 py-0.5 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
+                            chartMetric === 'revenue'
+                              ? 'bg-cyan-600 text-white shadow-xs'
+                              : 'text-muted-foreground hover:text-foreground'
+                          }`}
+                        >
+                          {language === 'en' ? 'Sales' : 'المبيعات'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Glowing SVG Area Curve */}
+                  <div className="relative w-full h-64 pt-2">
+                    {(() => {
+                      const count = activeChartData.length || 7
+                      const maxVal = Math.max(...activeChartData.map((d) => d.val || 0), 100)
+                      const width = 700
+                      const height = 190
+                      const paddingY = 28
+                      const chartH = height - paddingY * 2
+                      const colW = width / (count || 1)
+
+                      const points = activeChartData.map((d, i) => {
+                        const x = isRtl
+                          ? width - (i + 0.5) * colW
+                          : (i + 0.5) * colW
+                        const normalizedY = maxVal > 0 ? (1 - (d.val || 0) / maxVal) : 1
+                        const y = paddingY + normalizedY * chartH
+                        return { x, y, ...d, index: i }
+                      })
+
+                      const sortedPoints = [...points].sort((a, b) => a.x - b.x)
+
+                      let pathD = ''
+                      let areaD = ''
+
+                      if (sortedPoints.length > 0) {
+                        pathD = `M ${sortedPoints[0].x} ${sortedPoints[0].y}`
+                        for (let i = 0; i < sortedPoints.length - 1; i++) {
+                          const p0 = sortedPoints[i]
+                          const p1 = sortedPoints[i + 1]
+                          const cp1x = p0.x + (p1.x - p0.x) / 2
+                          const cp1y = p0.y
+                          const cp2x = p0.x + (p1.x - p0.x) / 2
+                          const cp2y = p1.y
+                          pathD += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p1.x} ${p1.y}`
+                        }
+                        areaD = `${pathD} L ${sortedPoints[sortedPoints.length - 1].x} ${height} L ${sortedPoints[0].x} ${height} Z`
+                      }
+
+                      return (
+                        <div className="relative w-full h-full flex flex-col justify-between select-none">
+                          {hoveredNode && (
+                            <div
+                              style={{
+                                left: `${(hoveredNode.x / width) * 100}%`,
+                                top: `${Math.max(4, (hoveredNode.y / height) * 100 - 32)}%`
+                              }}
+                              className="absolute -translate-x-1/2 -translate-y-full pointer-events-none z-30 transition-all duration-150"
+                            >
+                              <div className="bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-2xl border border-cyan-400/50 shadow-[0_12px_32px_rgba(0,240,255,0.3)] rounded-2xl px-3.5 py-2 text-white text-center min-w-[140px]">
+                                <div className="text-[11px] font-black text-cyan-400 flex items-center justify-center gap-1">
+                                  <Calendar className="w-3 h-3" />
+                                  {hoveredNode.day}
+                                </div>
+                                <div className="text-base font-black font-mono mt-0.5 text-white">
+                                  {(hoveredNode.val || 0).toLocaleString()} <span className="text-[10px] font-bold text-slate-300">{currency}</span>
+                                </div>
+                                <div className="text-[10px] text-slate-300 mt-0.5 flex items-center justify-center gap-1.5 font-bold">
+                                  <span>{hoveredNode.count || 0} {isRtl ? 'كشف' : 'consultations'}</span>
+                                  <span>•</span>
+                                  <span>{isRtl ? 'محصل:' : 'Collected:'} {(hoveredNode.collected || 0).toLocaleString()} {currency}</span>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+
+                          <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-44 overflow-visible" preserveAspectRatio="none">
+                            <defs>
+                              <linearGradient id="financeAreaGradient" x1="0" y1="0" x2="0" y2="1">
+                                <stop offset="0%" stopColor="#00F0FF" stopOpacity="0.4" />
+                                <stop offset="60%" stopColor="#0066FF" stopOpacity="0.12" />
+                                <stop offset="100%" stopColor="#081226" stopOpacity="0.0" />
+                              </linearGradient>
+                              <linearGradient id="financeStrokeGradient" x1="0" y1="0" x2="1" y2="0">
+                                <stop offset="0%" stopColor="#00F0FF" />
+                                <stop offset="100%" stopColor="#0066FF" />
+                              </linearGradient>
+                              <filter id="financeGlow" x="-20%" y="-20%" width="140%" height="140%">
+                                <feGaussianBlur stdDeviation="3.5" result="glow" />
+                                <feComposite in="SourceGraphic" in2="glow" operator="over" />
+                              </filter>
+                            </defs>
+
+                            {[0.25, 0.5, 0.75].map((pct, idx) => {
+                              const gridY = paddingY + chartH * pct
+                              const gridVal = Math.round(maxVal * (1 - pct))
+                              return (
+                                <g key={idx}>
+                                  <line
+                                    x1={10}
+                                    y1={gridY}
+                                    x2={width - 10}
+                                    y2={gridY}
+                                    stroke="currentColor"
+                                    className="text-border/30 dark:text-border/20"
+                                    strokeDasharray="4 4"
+                                    strokeWidth="1"
+                                  />
+                                  <text
+                                    x={isRtl ? 15 : width - 15}
+                                    y={gridY - 4}
+                                    textAnchor={isRtl ? 'start' : 'end'}
+                                    className="fill-muted-foreground/60 text-[9px] font-mono font-bold"
+                                  >
+                                    {gridVal.toLocaleString()} {t('currency_egp', 'ج.م')}
+                                  </text>
+                                </g>
+                              )
+                            })}
+
+                            {hoveredNode && (
+                              <line
+                                x1={hoveredNode.x}
+                                y1={paddingY}
+                                x2={hoveredNode.x}
+                                y2={height}
+                                stroke="#00F0FF"
+                                strokeDasharray="3 3"
+                                strokeWidth="1.5"
+                                className="opacity-70 animate-pulse"
+                              />
+                            )}
+
+                            {areaD && <path d={areaD} fill="url(#financeAreaGradient)" />}
+
+                            {pathD && (
+                              <path
+                                d={pathD}
+                                fill="none"
+                                stroke="url(#financeStrokeGradient)"
+                                strokeWidth="3.5"
+                                strokeLinecap="round"
+                                filter="url(#financeGlow)"
+                              />
+                            )}
+
+                            {points.map((p, idx) => {
+                              const isHovered = hoveredNode?.index === p.index
+                              return (
+                                <g
+                                  key={idx}
+                                  className="cursor-pointer"
+                                  onMouseEnter={() => setHoveredNode(p)}
+                                  onMouseLeave={() => setHoveredNode(null)}
+                                >
+                                  <circle cx={p.x} cy={p.y} r="18" className="fill-transparent" />
+                                  {isHovered && (
+                                    <circle cx={p.x} cy={p.y} r="12" className="fill-cyan-400/25 animate-ping" />
+                                  )}
+                                  <circle
+                                    cx={p.x}
+                                    cy={p.y}
+                                    r={isHovered ? 6.5 : 4.5}
+                                    className={`transition-all duration-150 ${
+                                      isHovered
+                                        ? 'fill-cyan-400 stroke-background stroke-2 shadow-lg'
+                                        : 'fill-background stroke-cyan-400 stroke-[2.5]'
+                                    }`}
+                                  />
+                                </g>
+                              )
+                            })}
+                          </svg>
+
+                          <div className="flex items-center justify-between px-1 pt-3 border-t border-border/60 gap-1.5 overflow-x-auto">
+                            {activeChartData.map((item, i) => {
+                              const isHovered = hoveredNode?.index === i
+                              return (
+                                <div
+                                  key={i}
+                                  onMouseEnter={() => {
+                                    const pt = points.find((p) => p.index === i)
+                                    if (pt) setHoveredNode(pt)
+                                  }}
+                                  onMouseLeave={() => setHoveredNode(null)}
+                                  className={`flex-1 min-w-[50px] text-center p-2 rounded-2xl transition-all cursor-pointer border ${
+                                    isHovered
+                                      ? 'bg-primary/15 border-primary/40 shadow-sm -translate-y-1'
+                                      : 'bg-background/40 hover:bg-background/80 border-transparent'
+                                  }`}
+                                >
+                                  <span className="text-[11px] font-bold text-muted-foreground block truncate">
+                                    {tDynamic(item.day)}
+                                  </span>
+                                  <span className="text-[11px] font-mono font-black text-foreground block mt-0.5">
+                                    {item.val ? item.val.toLocaleString() : '0'}
+                                  </span>
+                                  <span className="text-[9px] font-bold text-muted-foreground/80 block mt-0.5">
+                                    {item.count ? `${item.count} ${isRtl ? 'كشف' : 'consultations'}` : '-'}
+                                  </span>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        </div>
+                      )
+                    })()}
+                  </div>
+                </div>
+            </>
+          }
+        />
       )}
 
-      {activeFinanceTab === 'revenues' && (
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-black text-foreground">{isRtl ? `سجل الإيرادات والتحصيلات خلال الفترة (${report.length} حجز)` : `Revenue & collections in this period (${report.length} bookings)`}</h3>
-            <div className="flex flex-wrap items-center gap-2 text-xs font-bold">
-              {canManageEntries && report.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => handleRemoveRevenues(report)}
-                  disabled={entryBusy}
-                  className="px-3 py-1 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
-                >
-                  <Trash2 className="w-3.5 h-3.5" />
-                  {isRtl ? 'حذف الكل' : 'Delete all'}
-                </button>
-              )}
-              <span className="px-3 py-1 rounded-lg bg-emerald-50 text-emerald-700">
-                {isRtl ? 'محصل العيادة:' : 'Clinic collected:'} {(unifiedReport?.summary.clinicCollected ?? totals.collected).toLocaleString(numLocale)} {currency}
-              </span>
-              <span className="px-3 py-1 rounded-lg bg-rose-50 text-rose-700">
-                {isRtl ? 'متبقي العيادة:' : 'Clinic outstanding:'} {(unifiedReport?.summary.clinicDue ?? totals.due).toLocaleString(numLocale)} {currency}
-              </span>
-            </div>
-          </div>
-          {report.length === 0 ? (
-            <p className="text-xs text-muted-foreground">{isRtl ? 'لا توجد معاملات حجز مسجلة في هذه الفترة.' : 'No booking transactions in this period.'}</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-right">
-                <thead className="bg-secondary/60 text-muted-foreground">
-                  <tr>
-                    <th className="p-2.5">{isRtl ? 'التاريخ' : 'Date'}</th>
-                    <th className="p-2.5">{isRtl ? 'المريض' : 'Patient'}</th>
-                    <th className="p-2.5">{isRtl ? 'الخدمة' : 'Service'}</th>
-                    <th className="p-2.5">{isRtl ? 'الصافي' : 'Net'}</th>
-                    <th className="p-2.5">{isRtl ? 'المدفوع' : 'Paid'}</th>
-                    <th className="p-2.5">{isRtl ? 'المتبقي' : 'Outstanding'}</th>
-                    <th className="p-2.5">{isRtl ? 'الحالة' : 'Status'}</th>
-                    {canManageEntries && <th className="p-2.5 text-center">{isRtl ? 'إجراء' : 'Actions'}</th>}
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {report.map((a) => {
-                    const fin = resolveAppointmentFinancials(a)
-                    return (
-                      <tr key={a.id}>
-                        <td className="p-2.5 font-mono" dir="ltr">{a.date || '—'}</td>
-                        <td className="p-2.5 font-bold">{a.patientName || (isRtl ? 'مريض' : 'Patient')}</td>
-                        <td className="p-2.5">{tDynamic(a.serviceName) || (isRtl ? 'كشف' : 'Consultation')}</td>
-                        <td className="p-2.5 font-mono font-bold">{fin.netPrice.toLocaleString(numLocale)} {currency}</td>
-                        <td className="p-2.5 font-mono text-emerald-600 font-bold">{fin.paidAmt.toLocaleString(numLocale)} {currency}</td>
-                        <td className="p-2.5 font-mono text-amber-600 font-bold">{fin.dueAmt.toLocaleString(numLocale)} {currency}</td>
-                        <td className="p-2.5">
-                          <Badge variant={fin.effectivePaymentStatus === 'refunded' ? 'destructive' : 'outline'}>
-                            {fin.effectivePaymentStatus === 'paid'
-                              ? (isRtl ? 'مدفوع' : 'Paid')
-                              : fin.effectivePaymentStatus === 'partial'
-                              ? (isRtl ? 'جزئي' : 'Partial')
-                              : fin.effectivePaymentStatus === 'refunded'
-                              ? (isRtl ? 'مسترد' : 'Refunded')
-                              : fin.effectivePaymentStatus === 'pending_verification'
-                              ? (isRtl ? 'بانتظار التأكيد' : 'Pending confirmation')
-                              : (isRtl ? 'غير محصل' : 'Not collected')}
-                          </Badge>
-                        </td>
-                        {canManageEntries && (
-                          <td className="p-2.5">
-                            <div className="flex items-center justify-center gap-1">
-                              <button type="button" onClick={() => setEditingRevenue(a)} disabled={entryBusy} title={isRtl ? 'تعديل' : 'Edit'} aria-label={isRtl ? 'تعديل' : 'Edit'} className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-primary hover:bg-primary/10 cursor-pointer disabled:opacity-50">
-                                <Pencil className="w-3.5 h-3.5" />
-                              </button>
-                              <button type="button" onClick={() => handleRemoveRevenues([a])} disabled={entryBusy} title={isRtl ? 'حذف' : 'Delete'} aria-label={isRtl ? 'حذف' : 'Delete'} className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-rose-600 hover:bg-rose-500/10 cursor-pointer disabled:opacity-50">
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
+      {effectiveFinanceTab === 'revenues' && (
+        <>
+          <RevenueLedger
+            rows={report}
+            report={unifiedReport}
+            isRtl={isRtl}
+            tDynamic={tDynamic}
+            canManage={canManageEntries}
+            busy={entryBusy}
+            onEdit={(row) => setEditingRevenue(row)}
+            onRemove={(rows) => void handleRemoveRevenues(rows)}
+          />
+          {unifiedReport && unifiedReport.services.length > 0 && (
+            <SectionCard
+              title={isRtl ? 'أداء الخدمات' : 'Service performance'}
+              subtitle={isRtl ? 'كل خدمة: عدد مراتها وإيرادها والمحصّل والخصومات ومتوسط سعرها' : 'Each service: times performed, revenue, collected, discounts and average price'}
+              icon={<BarChart3 className="w-4 h-4" />}
+            >
+              <div className="overflow-x-auto -mx-4 sm:-mx-5">
+                <table className="w-full text-xs text-start min-w-[640px]">
+                  <thead className="bg-secondary/60 text-muted-foreground">
+                    <tr>
+                      <th className="p-2.5 ps-4 sm:ps-5 text-start">{isRtl ? 'الخدمة' : 'Service'}</th>
+                      <th className="p-2.5 text-center">{isRtl ? 'العدد' : 'Count'}</th>
+                      <th className="p-2.5 text-start">{isRtl ? 'الإيراد' : 'Revenue'}</th>
+                      <th className="p-2.5 text-start">{isRtl ? 'المحصّل' : 'Collected'}</th>
+                      <th className="p-2.5 text-start">{isRtl ? 'الخصومات' : 'Discounts'}</th>
+                      <th className="p-2.5 text-start">{isRtl ? 'متوسط السعر' : 'Average price'}</th>
+                      <th className="p-2.5 pe-4 sm:pe-5 text-start">{isRtl ? 'نصيبها من الزيارات' : 'Share of visits'}</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border tabular-nums">
+                    {unifiedReport.services.map((s) => (
+                      <tr key={s.name} className="hover:bg-secondary/40 transition-colors">
+                        <td className="p-2.5 ps-4 sm:ps-5 font-bold">{tDynamic(s.name)}</td>
+                        <td className="p-2.5 text-center font-bold">{s.count}</td>
+                        <td className="p-2.5 font-black">{formatMoney(s.total, isRtl)}</td>
+                        <td className="p-2.5 font-bold text-emerald-600">{formatMoney(s.collected ?? 0, isRtl)}</td>
+                        <td className="p-2.5 text-rose-600">{s.discount ? formatMoney(s.discount, isRtl) : '—'}</td>
+                        <td className="p-2.5">{formatMoney(s.average ?? 0, isRtl)}</td>
+                        <td className="p-2.5 pe-4 sm:pe-5">
+                          <div className="flex items-center gap-2">
+                            <div className="h-1.5 w-20 rounded-full bg-secondary overflow-hidden">
+                              <div className="h-full bg-primary rounded-full" style={{ width: `${Math.min(100, s.pct)}%` }} />
                             </div>
-                          </td>
-                        )}
+                            <span className="font-bold">{s.pct}%</span>
+                          </div>
+                        </td>
                       </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </SectionCard>
+          )}
+        </>
+      )}
+
+      {effectiveFinanceTab === 'daily' && (
+        <DailyLedger timeline={unifiedReport?.timeline || []} isRtl={isRtl} />
+      )}
+
+      {effectiveFinanceTab === 'expenses' && (
+        <>
+          {unifiedReport && (
+            <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+              <KpiTile label={isRtl ? 'مصروفات الفترة' : 'Expenses this period'} value={unifiedReport.summary.operatingExpensesTotal} previous={previousPeriod?.summary.operatingExpensesTotal} inverse tone="rose" icon={<Wallet className="w-4 h-4" />} isRtl={isRtl} hint={isRtl ? `${unifiedReport.summary.activeExpensesCount} بند` : `${unifiedReport.summary.activeExpensesCount} entries`} />
+              <KpiTile label={isRtl ? 'المدفوع منها' : 'Paid so far'} value={unifiedReport.summary.paidOperatingExpensesTotal} previous={previousPeriod?.summary.paidOperatingExpensesTotal} inverse tone="amber" icon={<Banknote className="w-4 h-4" />} isRtl={isRtl} />
+              <KpiTile label={isRtl ? 'مدفوع للموردين' : 'Paid to suppliers'} value={unifiedReport.summary.paidToSuppliersTotal} previous={previousPeriod?.summary.paidToSuppliersTotal} inverse tone="slate" icon={<Building2 className="w-4 h-4" />} isRtl={isRtl} />
+              <KpiTile label={isRtl ? 'المصروفات من الإيراد %' : 'Expenses to revenue %'} value={unifiedReport.insights.expenseRatio} previous={previousPeriod?.insights.expenseRatio} inverse money={false} tone="violet" icon={<Percent className="w-4 h-4" />} isRtl={isRtl} />
             </div>
           )}
-        </div>
+          {unifiedReport && unifiedReport.expensesByCategory.length > 0 && (
+            <SectionCard title={isRtl ? 'المصروفات حسب البند' : 'Expenses by category'} icon={<BarChart3 className="w-4 h-4" />}>
+              <BarList
+                isRtl={isRtl}
+                emptyText={isRtl ? 'مفيش مصروفات' : 'No expenses'}
+                items={unifiedReport.expensesByCategory.map((c) => ({
+                  key: String(c.category),
+                  label: expenseCategoryLabel(String(c.category)),
+                  value: c.amount,
+                  tone: 'rose' as const,
+                  meta: isRtl ? `${c.count} بند` : `${c.count} entries`,
+                }))}
+              />
+            </SectionCard>
+          )}
+          <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs">
+            <ExpensesTab
+              slug={slug}
+              branches={branches}
+              isDoctor={isDoctor}
+              isReadOnly={isReadOnly}
+              labEnabled={labEnabled}
+            />
+          </div>
+        </>
       )}
 
-      {activeFinanceTab === 'purchases' && unifiedReport && (
+      {effectiveFinanceTab === 'purchases' && unifiedReport && (
         <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="text-sm font-black text-foreground">{isRtl ? 'المشتريات والمخزون خلال الفترة' : 'Purchases & inventory in this period'}</h3>
@@ -851,631 +1161,99 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
         </div>
       )}
 
-      {activeFinanceTab === 'lab' && unifiedReport && (
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
-          <h3 className="text-sm font-black text-foreground">{isRtl ? 'مالية المعمل والتحاليل' : 'Lab & tests finance'}</h3>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
-            <div className="p-3 rounded-xl bg-teal-50/70 border border-teal-200">
-              <span className="text-muted-foreground block">{isRtl ? 'إيرادات المعمل' : 'Lab revenue'}</span>
-              <strong className="text-base font-black text-teal-800">{unifiedReport.summary.labRevenue.toLocaleString(numLocale)} {currency}</strong>
-            </div>
-            <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200">
-              <span className="text-muted-foreground block">{isRtl ? 'المحصّل بالمعمل' : 'Lab collected'}</span>
-              <strong className="text-base font-black text-emerald-700">{unifiedReport.summary.labCollected.toLocaleString(numLocale)} {currency}</strong>
-            </div>
-            <div className="p-3 rounded-xl bg-amber-50/70 border border-amber-200">
-              <span className="text-muted-foreground block">{isRtl ? 'مديونيات المعمل' : 'Lab receivables'}</span>
-              <strong className="text-base font-black text-amber-700">{unifiedReport.summary.labDue.toLocaleString(numLocale)} {currency}</strong>
-            </div>
-            <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200">
-              <span className="text-muted-foreground block">{isRtl ? 'مصروفات المعمل' : 'Lab expenses'}</span>
-              <strong className="text-base font-black text-rose-700">{unifiedReport.departmentComparison.labExpenses.toLocaleString(numLocale)} {currency}</strong>
-            </div>
-            <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <span className="text-muted-foreground block">{isRtl ? 'تكلفة المستلزمات المستهلكة' : 'Cost of consumed supplies'}</span>
-              <strong className="text-base font-black text-slate-800">{unifiedReport.summary.inventoryConsumptionCost.toLocaleString(numLocale)} {currency}</strong>
-            </div>
+      {effectiveFinanceTab === 'lab' && unifiedReport && (
+        <>
+          <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+            <KpiTile label={isRtl ? 'إيرادات المعمل' : 'Lab revenue'} value={unifiedReport.summary.labRevenue} previous={previousPeriod?.summary.labRevenue} tone="teal" icon={<FlaskConical className="w-4 h-4" />} isRtl={isRtl} hint={isRtl ? `${unifiedReport.summary.labOrdersCount} طلب` : `${unifiedReport.summary.labOrdersCount} orders`} />
+            <KpiTile label={isRtl ? 'المحصّل بالمعمل' : 'Lab collected'} value={unifiedReport.summary.labCollected} previous={previousPeriod?.summary.labCollected} tone="emerald" icon={<Banknote className="w-4 h-4" />} isRtl={isRtl} />
+            <KpiTile label={isRtl ? 'مستحقات المعمل' : 'Lab dues'} value={unifiedReport.summary.labDue} previous={previousPeriod?.summary.labDue} inverse tone="amber" icon={<AlertTriangle className="w-4 h-4" />} isRtl={isRtl} />
+            <KpiTile label={isRtl ? 'مصروفات المعمل' : 'Lab expenses'} value={unifiedReport.departmentComparison.labExpenses} inverse tone="rose" icon={<Wallet className="w-4 h-4" />} isRtl={isRtl} />
+            <KpiTile label={isRtl ? 'تكلفة المستلزمات المستهلكة' : 'Supplies consumed'} value={unifiedReport.summary.inventoryConsumptionCost} inverse tone="slate" icon={<Percent className="w-4 h-4" />} isRtl={isRtl} />
           </div>
-        </div>
+          <SectionCard
+            title={isRtl ? 'إيراد كل تحليل' : 'Revenue by test'}
+            subtitle={isRtl ? 'عدد مرات كل تحليل وإيراده في الفترة' : 'How often each test was ordered and what it earned'}
+            icon={<FlaskConical className="w-4 h-4" />}
+          >
+            <BarList
+              isRtl={isRtl}
+              emptyText={isRtl ? 'مفيش تحاليل في الفترة دي' : 'No lab tests in this period'}
+              items={unifiedReport.labTests.slice(0, 15).map((lt) => ({
+                key: lt.name,
+                label: tDynamic(lt.name),
+                value: lt.total,
+                tone: 'teal' as const,
+                meta: isRtl ? `${lt.count} مرة` : `${lt.count} times`,
+              }))}
+            />
+          </SectionCard>
+        </>
       )}
 
-      {activeFinanceTab === 'details' && unifiedReport && (
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-4">
-          <h3 className="text-sm font-black text-foreground">{isRtl ? 'التقارير التفصيلية حسب التصنيف والفروع' : 'Detailed reports by category and branch'}</h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-            <div className="space-y-2">
-              <h4 className="font-black text-slate-700 dark:text-slate-200">{isRtl ? 'توزيع المصروفات حسب التصنيف' : 'Expenses by category'}</h4>
-              {unifiedReport.expensesByCategory.length === 0 ? (
-                <p className="text-muted-foreground">{isRtl ? 'لا توجد مصروفات في الفترة.' : 'No expenses in this period.'}</p>
-              ) : (
-                unifiedReport.expensesByCategory.map((c) => (
-                  <div key={c.category} className="flex items-center justify-between p-2.5 rounded-xl bg-secondary/50">
-                    <span className="font-bold">{(EXPENSE_CATEGORY_LABELS as Record<string, string>)[c.category] || c.category} ({c.count})</span>
-                    <span className="font-mono font-black">{c.amount.toLocaleString(numLocale)} {currency} ({c.pct}%)</span>
-                  </div>
-                ))
-              )}
-            </div>
-            <div className="space-y-2">
-              <h4 className="font-black text-slate-700 dark:text-slate-200">{isRtl ? 'مقارنة الفروع' : 'Branch comparison'}</h4>
-              {unifiedReport.branchComparison.map((b) => (
-                <div key={b.branchId} className="flex items-center justify-between p-2.5 rounded-xl bg-secondary/50">
-                  <span className="font-bold">{b.branchName}</span>
-                  <span className="font-mono font-black">{isRtl ? 'صافي:' : 'Net:'} {b.netCashFlow.toLocaleString(numLocale)} {currency}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* 2.5 Unified Cash Flow, Expenses & Lab Finance Summary */}
-      {erpSummary && (
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-xs space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="text-sm font-black text-foreground flex items-center gap-2">
-              <Wallet className="w-4 h-4 text-primary" />
-              <span>{isRtl ? 'ملخص التدفق النقدي والمصروفات الشامل (العيادة + المعمل + المشتريات)' : 'Full cash flow & expenses summary (clinic + lab + purchases)'}</span>
-            </h3>
-            {erpSummary.accountingProfit !== null && (
-              <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 font-black text-xs px-3 py-1">
-                {isRtl ? 'الربح التشغيلي:' : 'Operating profit:'} {Number(erpSummary.accountingProfit).toLocaleString(numLocale)} {currency}
-              </Badge>
-            )}
-          </div>
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-xs">
-            <div className="rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900 p-3">
-              <span className="text-muted-foreground font-bold block">{isRtl ? 'إجمالي المقبوضات' : 'Total receipts'}</span>
-              <span className="text-lg font-black text-emerald-700 dark:text-emerald-300 font-mono">
-                <AnimatedNumber value={Number(erpSummary.totalRevenueCollected || 0)} suffix={` ${currency}`} />
-              </span>
-              {erpSummary.labCollected > 0 && (
-                <span className="text-[10px] text-emerald-600 block mt-0.5">
-                  {isRtl ? 'منها معمل:' : 'Of which lab:'} {Number(erpSummary.labCollected).toLocaleString(numLocale)} {currency}
-                </span>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={() => setActiveFinanceTab('expenses')}
-              className="text-right rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900 p-3 hover:border-amber-500 transition cursor-pointer"
-            >
-              <span className="text-muted-foreground font-bold block">{isRtl ? 'المصروفات التشغيلية (اضغط للتفاصيل)' : 'Operating expenses (click for details)'}</span>
-              <span className="text-lg font-black text-amber-700 dark:text-amber-300 font-mono">
-                <AnimatedNumber value={Number(erpSummary.manualExpensesTotal || 0)} suffix={` ${currency}`} />
-              </span>
-              <span className="text-[10px] text-amber-600 block mt-0.5">
-                {unifiedReport?.summary.activeExpensesCount || 0} {isRtl ? 'عملية مسجلة' : 'recorded transactions'}
-              </span>
-            </button>
-            <div className="rounded-xl bg-rose-50/70 dark:bg-rose-950/30 border border-rose-200/70 dark:border-rose-900 p-3">
-              <span className="text-muted-foreground font-bold block">{isRtl ? 'إجمالي المدفوعات الخارجة' : 'Total outgoing payments'}</span>
-              <span className="text-lg font-black text-rose-700 dark:text-rose-300 font-mono">
-                <AnimatedNumber value={Number(erpSummary.totalCashOutflows || 0)} suffix={` ${currency}`} />
-              </span>
-              <span className="text-[10px] text-rose-600 block mt-0.5">
-                {isRtl ? 'مشتريات مدفوعة:' : 'Paid purchases:'} {Number(erpSummary.paidPurchasesOutflow || 0).toLocaleString(numLocale)} {currency}
-              </span>
-            </div>
-            <div className="rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200/70 dark:border-sky-900 p-3">
-              <span className="text-muted-foreground font-bold block">{isRtl ? 'صافي الحركة النقدية' : 'Net cash flow'}</span>
-              <span className={`text-lg font-black font-mono ${erpSummary.netCashFlow >= 0 ? 'text-sky-700 dark:text-sky-300' : 'text-rose-600'}`}>
-                <AnimatedNumber value={Number(erpSummary.netCashFlow || 0)} suffix={` ${currency}`} />
-              </span>
-              <span className="text-[10px] text-muted-foreground block mt-0.5">{isRtl ? 'المقبوضات − المرتجعات − المدفوعات' : 'Receipts − refunds − payments'}</span>
-            </div>
-            <div className="rounded-xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200 dark:border-slate-800 p-3">
-              <span className="text-muted-foreground font-bold block">{isRtl ? 'المرتجعات / الاستهلاك' : 'Refunds / consumption'}</span>
-              <span className="text-lg font-black text-slate-800 dark:text-slate-200 font-mono">
-                <AnimatedNumber value={Number(unifiedReport?.summary.totalRefunded || 0)} suffix={` ${currency}`} />
-              </span>
-              <span className="text-[10px] text-muted-foreground block mt-0.5">
-                {isRtl ? 'استهلاك معمل:' : 'Lab consumption:'} {Number(erpSummary.inventoryConsumptionCost || 0).toLocaleString(numLocale)} {currency}
-              </span>
-            </div>
-          </div>
-          {erpSummary.accountingProfitNote && (
-            <p className="text-[11px] text-muted-foreground">{isRtl ? erpSummary.accountingProfitNote : (String(erpSummary.accountingProfitNote).startsWith('الربح التشغيلي')
-              ? 'Operating profit = recognized revenue − refunds − operating expenses − cost of supplies actually consumed.'
-              : 'Only net cash movement is available, because actual consumption cost for some lab orders or inventory items is incomplete.')}</p>
-          )}
-        </div>
-      )}
-
-      {/* 3. KPI 5 Summary Cards (Neon-Ringed Glass Cards) */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <div className="ios-glass-card p-5 border border-primary/25 rounded-3xl shadow-sm hover:border-primary/50 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-muted-foreground">{t('total_sales', 'إجمالي المبيعات')}</p>
-            <div className="w-8 h-8 rounded-xl bg-primary/15 text-primary flex items-center justify-center">
-              <Banknote className="w-4 h-4" />
-            </div>
-          </div>
-          <h3 className="text-2xl font-black text-foreground mt-2 font-mono">
-            {isLoading && !unifiedReport ? (
-              <span className="inline-block h-7 w-24 rounded-lg bg-muted/70 animate-pulse align-middle" />
-            ) : (
-              <>
-                <AnimatedNumber value={totals.revenue} /> <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
-              </>
-            )}
-          </h3>
-          <span className="text-[11px] font-bold text-primary mt-1 inline-block">{t('total_value', 'القيمة الإجمالية')}</span>
-        </div>
-
-        <div className="ios-glass-card p-5 border border-cyan-500/25 rounded-3xl shadow-sm hover:border-cyan-500/50 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-muted-foreground">{t('operations_count', 'عدد العمليات')}</p>
-            <div className="w-8 h-8 rounded-xl bg-cyan-500/15 text-cyan-600 dark:text-cyan-400 flex items-center justify-center">
-              <Users className="w-4 h-4" />
-            </div>
-          </div>
-          <h3 className="text-2xl font-black text-cyan-600 dark:text-cyan-400 mt-2 font-mono">
-            {isLoading && !unifiedReport ? (
-              <span className="inline-block h-7 w-16 rounded-lg bg-muted/70 animate-pulse align-middle" />
-            ) : (
-              <AnimatedNumber value={totals.patients} />
-            )}
-          </h3>
-          <span className="text-[11px] font-bold text-muted-foreground mt-1 inline-block">{t('registered_visit', 'زيارة مسجلة')}</span>
-        </div>
-
-        <div className="ios-glass-card p-5 border border-emerald-500/25 rounded-3xl shadow-sm hover:border-emerald-500/50 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-muted-foreground">{t('collected', 'تم التحصيل')}</p>
-            <div className="w-8 h-8 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
-              <Wallet className="w-4 h-4" />
-            </div>
-          </div>
-          <h3 className="text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-2 font-mono">
-            {isLoading && !unifiedReport ? (
-              <span className="inline-block h-7 w-24 rounded-lg bg-muted/70 animate-pulse align-middle" />
-            ) : (
-              <>
-                <AnimatedNumber value={totals.collected} /> <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
-              </>
-            )}
-          </h3>
-          <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 mt-1 inline-block">{t('received_amounts', 'مبالغ مستلمة')}</span>
-        </div>
-
-        <div className="ios-glass-card p-5 border border-rose-500/25 rounded-3xl shadow-sm hover:border-rose-500/50 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-muted-foreground">{t('due_or_deferred', 'مستحق / آجل')}</p>
-            <div className="w-8 h-8 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-400 flex items-center justify-center">
-              <CreditCard className="w-4 h-4" />
-            </div>
-          </div>
-          <h3 className="text-2xl font-black text-rose-600 dark:text-rose-400 mt-2 font-mono">
-            {isLoading && !unifiedReport ? (
-              <span className="inline-block h-7 w-24 rounded-lg bg-muted/70 animate-pulse align-middle" />
-            ) : (
-              <>
-                <AnimatedNumber value={totals.due} /> <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
-              </>
-            )}
-          </h3>
-          <span className="text-[11px] font-bold text-rose-500 mt-1 inline-block">{t('due_amounts', 'بانتظار التحصيل')}</span>
-        </div>
-
-        <div className="ios-glass-card p-5 col-span-2 lg:col-span-1 border border-amber-500/25 rounded-3xl shadow-sm hover:border-amber-500/50 hover:-translate-y-1 transition-all duration-300 relative overflow-hidden group">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-bold text-muted-foreground">{t('total_discounts', 'إجمالي الخصومات')}</p>
-            <div className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400 flex items-center justify-center">
-              <Percent className="w-4 h-4" />
-            </div>
-          </div>
-          <h3 className="text-2xl font-black text-amber-600 dark:text-amber-400 mt-2 font-mono">
-            {isLoading && !unifiedReport ? (
-              <span className="inline-block h-7 w-24 rounded-lg bg-muted/70 animate-pulse align-middle" />
-            ) : (
-              <>
-                <AnimatedNumber value={totals.discounts} /> <span className="text-xs font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
-              </>
-            )}
-          </h3>
-          <span className="text-[11px] font-bold text-amber-600 dark:text-amber-400 mt-1 inline-block">{language === 'en' ? 'Discounts Granted' : 'خصومات ممنوحة'}</span>
-        </div>
-      </div>
-
-      {/* 4. VISUAL CHARTS & BREAKDOWNS (Deep Space Navy Glassmorphic Theme) */}
-      <div className="grid lg:grid-cols-12 gap-6 items-start">
-
-        {/* Daily / Weekly Revenue Area Curve Chart */}
-        <div className="lg:col-span-7 ios-glass-card p-6 space-y-4 border border-border/80 rounded-3xl shadow-sm">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border/80">
-            <div className="flex items-center gap-2">
-              <div className="w-8 h-8 rounded-xl bg-primary/15 text-primary flex items-center justify-center">
-                <BarChart3 className="w-4 h-4" />
-              </div>
-              <div>
-                <h3 className="font-black text-sm text-foreground flex items-center gap-2">
-                  {t('daily_breakdown', 'منحنى الإيرادات والتحصيل')}
-                </h3>
-                <p className="text-[10px] text-muted-foreground">
-                  {chartViewMode === 'weekly'
-                    ? (language === 'en' ? 'Weekly distribution (Sat - Fri)' : 'توزيع أيام الأسبوع (السبت - الجمعة)')
-                    : (language === 'en' ? 'Daily chronological trajectory' : 'المسار الزمني اليومي بالتاريخ')}
-                </p>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-2 flex-wrap">
-              {chartStats.peakDay && (
-                <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20 flex items-center gap-1 shadow-xs">
-                  <ArrowUpRight className="w-3.5 h-3.5" />
-                  {language === 'en' ? 'Peak:' : 'أعلى يوم:'} {language === 'en' ? ((chartStats.peakDay as any).enDay || chartStats.peakDay.day) : chartStats.peakDay.day} ({chartStats.peakDay.val.toLocaleString()} {t('currency_egp', 'ج.م')})
-                </span>
-              )}
-
-              <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-primary/10 text-primary border border-primary/20 shadow-xs">
-                {language === 'en' ? 'Daily Avg:' : `${chartStats.avgLabel}:`} {chartStats.average.toLocaleString()} {t('currency_egp', 'ج.م')}
-              </span>
-
-              <div className="inline-flex rounded-xl p-0.5 bg-secondary/80 border border-border">
-                <button
-                  type="button"
-                  onClick={() => setChartViewMode('weekly')}
-                  className={`px-2 py-0.5 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
-                    chartViewMode === 'weekly'
-                      ? 'bg-primary text-primary-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {language === 'en' ? 'Weekly' : 'أسبوعي'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setChartViewMode('timeline')}
-                  className={`px-2 py-0.5 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
-                    chartViewMode === 'timeline'
-                      ? 'bg-primary text-primary-foreground shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {language === 'en' ? 'Timeline' : 'زمني'}
-                </button>
-              </div>
-
-              <div className="inline-flex rounded-xl p-0.5 bg-secondary/80 border border-border">
-                <button
-                  type="button"
-                  onClick={() => setChartMetric('collected')}
-                  className={`px-2 py-0.5 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
-                    chartMetric === 'collected'
-                      ? 'bg-emerald-600 text-white shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {language === 'en' ? 'Collected' : 'المحصل'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setChartMetric('revenue')}
-                  className={`px-2 py-0.5 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
-                    chartMetric === 'revenue'
-                      ? 'bg-cyan-600 text-white shadow-xs'
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {language === 'en' ? 'Sales' : 'المبيعات'}
-                </button>
-              </div>
-            </div>
-          </div>
-
-          {/* Glowing SVG Area Curve */}
-          <div className="relative w-full h-64 pt-2">
-            {(() => {
-              const count = activeChartData.length || 7
-              const maxVal = Math.max(...activeChartData.map((d) => d.val || 0), 100)
-              const width = 700
-              const height = 190
-              const paddingY = 28
-              const chartH = height - paddingY * 2
-              const colW = width / (count || 1)
-
-              const points = activeChartData.map((d, i) => {
-                const x = isRtl
-                  ? width - (i + 0.5) * colW
-                  : (i + 0.5) * colW
-                const normalizedY = maxVal > 0 ? (1 - (d.val || 0) / maxVal) : 1
-                const y = paddingY + normalizedY * chartH
-                return { x, y, ...d, index: i }
-              })
-
-              const sortedPoints = [...points].sort((a, b) => a.x - b.x)
-
-              let pathD = ''
-              let areaD = ''
-
-              if (sortedPoints.length > 0) {
-                pathD = `M ${sortedPoints[0].x} ${sortedPoints[0].y}`
-                for (let i = 0; i < sortedPoints.length - 1; i++) {
-                  const p0 = sortedPoints[i]
-                  const p1 = sortedPoints[i + 1]
-                  const cp1x = p0.x + (p1.x - p0.x) / 2
-                  const cp1y = p0.y
-                  const cp2x = p0.x + (p1.x - p0.x) / 2
-                  const cp2y = p1.y
-                  pathD += ` C ${cp1x} ${cp1y}, ${cp2x} ${cp2y}, ${p1.x} ${p1.y}`
-                }
-                areaD = `${pathD} L ${sortedPoints[sortedPoints.length - 1].x} ${height} L ${sortedPoints[0].x} ${height} Z`
-              }
-
-              return (
-                <div className="relative w-full h-full flex flex-col justify-between select-none">
-                  {hoveredNode && (
-                    <div
-                      style={{
-                        left: `${(hoveredNode.x / width) * 100}%`,
-                        top: `${Math.max(4, (hoveredNode.y / height) * 100 - 32)}%`
-                      }}
-                      className="absolute -translate-x-1/2 -translate-y-full pointer-events-none z-30 transition-all duration-150"
-                    >
-                      <div className="bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-2xl border border-cyan-400/50 shadow-[0_12px_32px_rgba(0,240,255,0.3)] rounded-2xl px-3.5 py-2 text-white text-center min-w-[140px]">
-                        <div className="text-[11px] font-black text-cyan-400 flex items-center justify-center gap-1">
-                          <Calendar className="w-3 h-3" />
-                          {hoveredNode.day}
-                        </div>
-                        <div className="text-base font-black font-mono mt-0.5 text-white">
-                          {(hoveredNode.val || 0).toLocaleString()} <span className="text-[10px] font-bold text-slate-300">{currency}</span>
-                        </div>
-                        <div className="text-[10px] text-slate-300 mt-0.5 flex items-center justify-center gap-1.5 font-bold">
-                          <span>{hoveredNode.count || 0} {isRtl ? 'كشف' : 'consultations'}</span>
-                          <span>•</span>
-                          <span>{isRtl ? 'محصل:' : 'Collected:'} {(hoveredNode.collected || 0).toLocaleString()} {currency}</span>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                  <svg viewBox={`0 0 ${width} ${height}`} className="w-full h-44 overflow-visible" preserveAspectRatio="none">
-                    <defs>
-                      <linearGradient id="financeAreaGradient" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#00F0FF" stopOpacity="0.4" />
-                        <stop offset="60%" stopColor="#0066FF" stopOpacity="0.12" />
-                        <stop offset="100%" stopColor="#081226" stopOpacity="0.0" />
-                      </linearGradient>
-                      <linearGradient id="financeStrokeGradient" x1="0" y1="0" x2="1" y2="0">
-                        <stop offset="0%" stopColor="#00F0FF" />
-                        <stop offset="100%" stopColor="#0066FF" />
-                      </linearGradient>
-                      <filter id="financeGlow" x="-20%" y="-20%" width="140%" height="140%">
-                        <feGaussianBlur stdDeviation="3.5" result="glow" />
-                        <feComposite in="SourceGraphic" in2="glow" operator="over" />
-                      </filter>
-                    </defs>
-
-                    {[0.25, 0.5, 0.75].map((pct, idx) => {
-                      const gridY = paddingY + chartH * pct
-                      const gridVal = Math.round(maxVal * (1 - pct))
-                      return (
-                        <g key={idx}>
-                          <line
-                            x1={10}
-                            y1={gridY}
-                            x2={width - 10}
-                            y2={gridY}
-                            stroke="currentColor"
-                            className="text-border/30 dark:text-border/20"
-                            strokeDasharray="4 4"
-                            strokeWidth="1"
-                          />
-                          <text
-                            x={isRtl ? 15 : width - 15}
-                            y={gridY - 4}
-                            textAnchor={isRtl ? 'start' : 'end'}
-                            className="fill-muted-foreground/60 text-[9px] font-mono font-bold"
-                          >
-                            {gridVal.toLocaleString()} {t('currency_egp', 'ج.م')}
-                          </text>
-                        </g>
-                      )
-                    })}
-
-                    {hoveredNode && (
-                      <line
-                        x1={hoveredNode.x}
-                        y1={paddingY}
-                        x2={hoveredNode.x}
-                        y2={height}
-                        stroke="#00F0FF"
-                        strokeDasharray="3 3"
-                        strokeWidth="1.5"
-                        className="opacity-70 animate-pulse"
-                      />
-                    )}
-
-                    {areaD && <path d={areaD} fill="url(#financeAreaGradient)" />}
-
-                    {pathD && (
-                      <path
-                        d={pathD}
-                        fill="none"
-                        stroke="url(#financeStrokeGradient)"
-                        strokeWidth="3.5"
-                        strokeLinecap="round"
-                        filter="url(#financeGlow)"
-                      />
-                    )}
-
-                    {points.map((p, idx) => {
-                      const isHovered = hoveredNode?.index === p.index
-                      return (
-                        <g
-                          key={idx}
-                          className="cursor-pointer"
-                          onMouseEnter={() => setHoveredNode(p)}
-                          onMouseLeave={() => setHoveredNode(null)}
-                        >
-                          <circle cx={p.x} cy={p.y} r="18" className="fill-transparent" />
-                          {isHovered && (
-                            <circle cx={p.x} cy={p.y} r="12" className="fill-cyan-400/25 animate-ping" />
-                          )}
-                          <circle
-                            cx={p.x}
-                            cy={p.y}
-                            r={isHovered ? 6.5 : 4.5}
-                            className={`transition-all duration-150 ${
-                              isHovered
-                                ? 'fill-cyan-400 stroke-background stroke-2 shadow-lg'
-                                : 'fill-background stroke-cyan-400 stroke-[2.5]'
-                            }`}
-                          />
-                        </g>
-                      )
-                    })}
-                  </svg>
-
-                  <div className="flex items-center justify-between px-1 pt-3 border-t border-border/60 gap-1.5 overflow-x-auto">
-                    {activeChartData.map((item, i) => {
-                      const isHovered = hoveredNode?.index === i
-                      return (
-                        <div
-                          key={i}
-                          onMouseEnter={() => {
-                            const pt = points.find((p) => p.index === i)
-                            if (pt) setHoveredNode(pt)
-                          }}
-                          onMouseLeave={() => setHoveredNode(null)}
-                          className={`flex-1 min-w-[50px] text-center p-2 rounded-2xl transition-all cursor-pointer border ${
-                            isHovered
-                              ? 'bg-primary/15 border-primary/40 shadow-sm -translate-y-1'
-                              : 'bg-background/40 hover:bg-background/80 border-transparent'
-                          }`}
-                        >
-                          <span className="text-[11px] font-bold text-muted-foreground block truncate">
-                            {tDynamic(item.day)}
-                          </span>
-                          <span className="text-[11px] font-mono font-black text-foreground block mt-0.5">
-                            {item.val ? item.val.toLocaleString() : '0'}
-                          </span>
-                          <span className="text-[9px] font-bold text-muted-foreground/80 block mt-0.5">
-                            {item.count ? `${item.count} ${isRtl ? 'كشف' : 'consultations'}` : '-'}
-                          </span>
-                        </div>
-                      )
-                    })}
+      {effectiveFinanceTab === 'branches' && (
+        branchBreakdown.length === 0 ? (
+          <p className="text-xs text-muted-foreground text-center py-10">{isRtl ? 'مفيش بيانات فروع في الفترة دي' : 'No branch data in this period'}</p>
+        ) : (
+            <div className="ios-glass-card overflow-hidden border border-border/80 rounded-3xl shadow-sm">
+              <div className="p-5 border-b border-border/80 flex items-center justify-between bg-secondary/30 backdrop-blur-sm">
+                <div className="flex items-center gap-2.5">
+                  <Building2 className="w-5 h-5 text-primary" />
+                  <div>
+                    <h3 className="font-black text-base text-foreground">{t('branches_performance', 'مقارنة أداء الفروع')}</h3>
+                    <p className="text-xs text-muted-foreground">
+                      {language === 'en'
+                        ? 'Distribution of bookings, revenues, and collections across clinic branches'
+                        : 'توزيع الحجوزات والإيرادات والمتحصلات والمصروفات بين فروع العيادة'}
+                    </p>
                   </div>
                 </div>
-              )
-            })()}
-          </div>
-        </div>
-
-        {/* Services & Payment Breakdowns */}
-        <div className="lg:col-span-5 space-y-6">
-          <div className="ios-glass-card p-5 space-y-3 border border-border/80 rounded-3xl shadow-sm">
-            <div className="flex items-center justify-between pb-2 border-b border-border/80">
-              <h3 className="font-black text-xs text-foreground">{t('payment_methods_distribution', 'طرق الدفع والتحصيل')}</h3>
-              <span className="text-[10px] font-bold text-muted-foreground">{language === 'en' ? 'Amount & Percentage' : 'المبلغ والنسبة'}</span>
-            </div>
-
-            <div className="space-y-3 pt-1">
-              {paymentsData.length === 0 ? (
-                <p className="text-xs text-muted-foreground text-center py-4">{language === 'en' ? 'No data available' : 'لا توجد بيانات كافية'}</p>
-              ) : paymentsData.map((p, idx) => (
-                <div key={idx} className="space-y-1">
-                  <div className="flex justify-between text-xs font-bold text-foreground">
-                    <span>{tDynamic(p.name)}</span>
-                    <span className="text-muted-foreground font-mono">
-                      {p.amount?.toLocaleString()} {t('currency_egp', 'ج.م')} ({p.pct}%)
-                    </span>
-                  </div>
-                  <div className="w-full h-2.5 rounded-full bg-secondary/80 overflow-hidden p-0.5">
-                    <div style={{ width: `${Math.max(p.pct, 4)}%` }} className={`h-full ${p.color || 'bg-primary'} rounded-full shadow-xs`} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="ios-glass-card p-5 space-y-3 border border-border/80 rounded-3xl shadow-sm">
-            <div className="flex items-center justify-between pb-2 border-b border-border/80">
-              <h3 className="font-black text-xs text-foreground">{t('services_distribution', 'الخدمات الأكثر طلباً')}</h3>
-              <span className="text-[10px] font-bold text-muted-foreground">{language === 'en' ? 'Percentage' : 'النسبة المئوية'}</span>
-            </div>
-
-            <div className="space-y-2.5 pt-1">
-              {servicesData.length === 0 ? (
-                <p className="text-xs text-muted-foreground text-center py-4">{language === 'en' ? 'No data available' : 'لا توجد بيانات كافية'}</p>
-              ) : servicesData.map((s, idx) => (
-                <div key={idx} className="space-y-1">
-                  <div className="flex justify-between text-xs font-bold text-foreground">
-                    <span>{tDynamic(s.name)}</span>
-                    <span className="text-primary font-black font-mono">{s.pct}%</span>
-                  </div>
-                  <div className="w-full h-2.5 rounded-full bg-secondary/80 overflow-hidden p-0.5">
-                    <div style={{ width: `${Math.max(s.pct, 4)}%` }} className={`h-full ${s.color || 'bg-cyan-500'} rounded-full shadow-xs`} />
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {/* 5. BRANCHES COMPARISON TABLE */}
-      {branchBreakdown.length > 0 && (
-        <div className="ios-glass-card overflow-hidden border border-border/80 rounded-3xl shadow-sm">
-          <div className="p-5 border-b border-border/80 flex items-center justify-between bg-secondary/30 backdrop-blur-sm">
-            <div className="flex items-center gap-2.5">
-              <Building2 className="w-5 h-5 text-primary" />
-              <div>
-                <h3 className="font-black text-base text-foreground">{t('branches_performance', 'مقارنة أداء الفروع')}</h3>
-                <p className="text-xs text-muted-foreground">
-                  {language === 'en'
-                    ? 'Distribution of bookings, revenues, and collections across clinic branches'
-                    : 'توزيع الحجوزات والإيرادات والمتحصلات والمصروفات بين فروع العيادة'}
-                </p>
               </div>
-            </div>
-          </div>
 
-          <div className="overflow-x-auto">
-            <table className={`w-full ${isRtl ? 'text-right' : 'text-left'} text-xs`}>
-              <thead className="bg-secondary/40 border-b border-border/80 text-muted-foreground font-bold select-none">
-                <tr>
-                  <th className="py-3 px-4">{t('branch_name', 'اسم الفرع')}</th>
-                  <th className="py-3 px-4 text-center">{t('operations_count', 'عدد الحجوزات')}</th>
-                  <th className="py-3 px-4">{t('total_sales', 'إجمالي المبيعات')}</th>
-                  <th className="py-3 px-4">{t('collected', 'المحصل')}</th>
-                  <th className="py-3 px-4">{t('due_amounts', 'المستحق')}</th>
-                  <th className="py-3 px-4">{isRtl ? 'المصروفات / المرتجع' : 'Expenses / refunds'}</th>
-                  <th className="py-3 px-4">{isRtl ? 'صافي التدفق' : 'Net flow'}</th>
-                  <th className="py-3 px-4 text-center">{language === 'en' ? 'Collection Rate' : 'نسبة التحصيل'}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {branchBreakdown.map((b, idx) => {
-                  const pct = b.revenue > 0 ? Math.round((b.collected / b.revenue) * 100) : 0
-                  return (
-                    <tr key={idx} className="hover:bg-secondary/30 transition-colors">
-                      <td className="py-3.5 px-4 font-bold text-foreground">{tDynamic(b.name)}</td>
-                      <td className="py-3.5 px-4 text-center font-bold text-foreground font-mono">{b.bookingsCount}</td>
-                      <td className="py-3.5 px-4 font-black text-foreground font-mono">{b.revenue.toLocaleString()} {t('currency_egp', 'ج.م')}</td>
-                      <td className="py-3.5 px-4 font-bold text-emerald-600 dark:text-emerald-400 font-mono">{b.collected.toLocaleString()} {t('currency_egp', 'ج.م')}</td>
-                      <td className="py-3.5 px-4 font-bold text-rose-600 dark:text-rose-400 font-mono">{b.due.toLocaleString()} {t('currency_egp', 'ج.م')}</td>
-                      <td className="py-3.5 px-4 font-bold text-amber-600 dark:text-amber-400 font-mono">
-                        {(b.expenses + b.refunded).toLocaleString()} {t('currency_egp', 'ج.م')}
-                      </td>
-                      <td className={`py-3.5 px-4 font-black font-mono ${b.netCashFlow >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
-                        {b.netCashFlow.toLocaleString()} {t('currency_egp', 'ج.م')}
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <span className="inline-block px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-mono font-black border border-emerald-500/30 shadow-[0_0_8px_rgba(16,185,129,0.2)]">
-                          {pct}%
-                        </span>
-                      </td>
+              <div className="overflow-x-auto">
+                <table className={`w-full ${isRtl ? 'text-right' : 'text-left'} text-xs`}>
+                  <thead className="bg-secondary/40 border-b border-border/80 text-muted-foreground font-bold select-none">
+                    <tr>
+                      <th className="py-3 px-4">{t('branch_name', 'اسم الفرع')}</th>
+                      <th className="py-3 px-4 text-center">{t('operations_count', 'عدد الحجوزات')}</th>
+                      <th className="py-3 px-4">{t('total_sales', 'إجمالي المبيعات')}</th>
+                      <th className="py-3 px-4">{t('collected', 'المحصل')}</th>
+                      <th className="py-3 px-4">{t('due_amounts', 'المستحق')}</th>
+                      <th className="py-3 px-4">{isRtl ? 'المصروفات / المرتجع' : 'Expenses / refunds'}</th>
+                      <th className="py-3 px-4">{isRtl ? 'صافي التدفق' : 'Net flow'}</th>
+                      <th className="py-3 px-4 text-center">{language === 'en' ? 'Collection Rate' : 'نسبة التحصيل'}</th>
                     </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {branchBreakdown.map((b, idx) => {
+                      const pct = b.revenue > 0 ? Math.round((b.collected / b.revenue) * 100) : 0
+                      return (
+                        <tr key={idx} className="hover:bg-secondary/30 transition-colors">
+                          <td className="py-3.5 px-4 font-bold text-foreground">{tDynamic(b.name)}</td>
+                          <td className="py-3.5 px-4 text-center font-bold text-foreground font-mono">{b.bookingsCount}</td>
+                          <td className="py-3.5 px-4 font-black text-foreground font-mono">{b.revenue.toLocaleString()} {t('currency_egp', 'ج.م')}</td>
+                          <td className="py-3.5 px-4 font-bold text-emerald-600 dark:text-emerald-400 font-mono">{b.collected.toLocaleString()} {t('currency_egp', 'ج.م')}</td>
+                          <td className="py-3.5 px-4 font-bold text-rose-600 dark:text-rose-400 font-mono">{b.due.toLocaleString()} {t('currency_egp', 'ج.م')}</td>
+                          <td className="py-3.5 px-4 font-bold text-amber-600 dark:text-amber-400 font-mono">
+                            {(b.expenses + b.refunded).toLocaleString()} {t('currency_egp', 'ج.م')}
+                          </td>
+                          <td className={`py-3.5 px-4 font-black font-mono ${b.netCashFlow >= 0 ? 'text-sky-600' : 'text-rose-600'}`}>
+                            {b.netCashFlow.toLocaleString()} {t('currency_egp', 'ج.م')}
+                          </td>
+                          <td className="py-3.5 px-4 text-center">
+                            <span className="inline-block px-3 py-1 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-mono font-black border border-emerald-500/30 shadow-[0_0_8px_rgba(16,185,129,0.2)]">
+                              {pct}%
+                            </span>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+        )
       )}
+      </div>
 
       <RevenueEditModal slug={slug} entry={editingRevenue} isRtl={isRtl} onClose={() => setEditingRevenue(null)} onSaved={refreshAfterEntryChange} />
       <PurchaseEditModal slug={slug} entry={editingPurchase} isRtl={isRtl} onClose={() => setEditingPurchase(null)} onSaved={refreshAfterEntryChange} />

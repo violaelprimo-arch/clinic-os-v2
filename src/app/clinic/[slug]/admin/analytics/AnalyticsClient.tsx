@@ -39,6 +39,8 @@ import { AttendanceNoShowCard } from '@/components/clinic/analytics/AttendanceNo
 import { PeakTimesHeatmapCard } from '@/components/clinic/analytics/PeakTimesHeatmapCard'
 import { WaitingDurationCard } from '@/components/clinic/analytics/WaitingDurationCard'
 import { ServicesPerformanceCard, ServicePerformanceItem } from '@/components/clinic/analytics/ServicesPerformanceCard'
+import { KpiTile } from '@/components/clinic/finance/FinanceUi'
+import type { FinancePreviousPeriod } from '@/components/clinic/finance/FinanceOverview'
 import { FinancialAnalysisCard, FinancialAnalysisData } from '@/components/clinic/analytics/FinancialAnalysisCard'
 import { BranchComparisonCard, BranchComparisonItem } from '@/components/clinic/analytics/BranchComparisonCard'
 import { DataCompletenessCard } from '@/components/clinic/analytics/DataCompletenessCard'
@@ -75,6 +77,7 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
   const [rawAppointments, setRawAppointments] = useState<any[]>([])
   const [rawPrescriptions, setRawPrescriptions] = useState<any[]>([])
   const [unifiedFinanceReport, setUnifiedFinanceReport] = useState<UnifiedFinancialReport | null>(null)
+  const [previousFinance, setPreviousFinance] = useState<FinancePreviousPeriod | null>(null)
   const [financeError, setFinanceError] = useState<string | null>(null)
   const [financeRefreshTick, setFinanceRefreshTick] = useState(0)
   const financeAbortRef = useRef<AbortController | null>(null)
@@ -211,6 +214,7 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
         if (seq !== financeReqSeqRef.current) return
         if (ok && data?.success && data?.report) {
           setUnifiedFinanceReport(data.report)
+          setPreviousFinance(data.previous || null)
           setFinanceError(null)
         } else {
           setFinanceError(data?.error || (isRtl ? 'تعذر مزامنة البيانات المالية الموحدة' : 'Could not sync the unified financial data'))
@@ -1071,6 +1075,17 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
               {isRtl ? 'صافي الحركة النقدية:' : 'Net cash flow:'} {unifiedFinanceReport.summary.netCashFlow.toLocaleString(numLocale)} {currency}
             </span>
           </div>
+
+          {unifiedFinanceReport.insights && (
+            <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
+              <KpiTile label={isRtl ? 'صافي المحصّل' : 'Net collected'} value={unifiedFinanceReport.summary.totalCollected - unifiedFinanceReport.summary.totalRefunded} previous={previousFinance ? previousFinance.summary.totalCollected - previousFinance.summary.totalRefunded : null} tone="emerald" isRtl={isRtl} />
+              <KpiTile label={isRtl ? 'نسبة التحصيل %' : 'Collection rate %'} value={unifiedFinanceReport.insights.collectionRate} previous={previousFinance?.insights.collectionRate} money={false} tone="primary" isRtl={isRtl} />
+              <KpiTile label={isRtl ? 'متوسط قيمة الزيارة' : 'Average ticket'} value={unifiedFinanceReport.insights.averageTicket} previous={previousFinance?.insights.averageTicket} tone="sky" isRtl={isRtl} />
+              <KpiTile label={isRtl ? 'متوسط التحصيل اليومي' : 'Average daily collection'} value={unifiedFinanceReport.insights.averageDailyCollected} previous={previousFinance?.insights.averageDailyCollected} tone="teal" isRtl={isRtl} />
+              <KpiTile label={isRtl ? 'الخصومات من الإيراد %' : 'Discounts to revenue %'} value={unifiedFinanceReport.insights.discountRate} previous={previousFinance?.insights.discountRate} inverse money={false} tone="rose" isRtl={isRtl} />
+              <KpiTile label={isRtl ? 'المصروفات من الإيراد %' : 'Expenses to revenue %'} value={unifiedFinanceReport.insights.expenseRatio} previous={previousFinance?.insights.expenseRatio} inverse money={false} tone="amber" isRtl={isRtl} />
+            </div>
+          )}
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
             <div className="p-4 rounded-2xl bg-secondary/40 border border-border/60 space-y-2">

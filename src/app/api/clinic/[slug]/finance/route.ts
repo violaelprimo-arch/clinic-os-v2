@@ -10,6 +10,7 @@ import {
 } from '@/lib/server/erp-store'
 import {
   buildUnifiedFinancialReport,
+  getPreviousPeriodRange,
   matchesBranchFilter,
   resolveAppointmentFinancials,
   toCairoYmd,
@@ -83,6 +84,25 @@ export async function GET(
       branchId,
     })
 
+    // Same-length period right before this one, so every KPI can show its change.
+    const previousRange = getPreviousPeriodRange(report.period.from, report.period.to)
+    const previousReport = previousRange
+      ? buildUnifiedFinancialReport({
+          appointments,
+          expenses,
+          purchases,
+          inventoryItems,
+          labOrders,
+          branches,
+          fromDate: previousRange.from,
+          toDate: previousRange.to,
+          branchId,
+        })
+      : null
+    const previous = previousReport
+      ? { period: previousReport.period, summary: previousReport.summary, insights: previousReport.insights }
+      : null
+
     const privacy = normalizePatientPrivacySettings(staff.clinic?.patientPrivacy)
     const periodAppointments = appointments
       .filter((a: any) => {
@@ -140,6 +160,7 @@ export async function GET(
           },
         },
         report,
+        previous,
         appointments: periodAppointments,
       },
       { headers: noStore },
