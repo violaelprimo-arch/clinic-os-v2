@@ -1826,7 +1826,7 @@ export function PrescriptionEditor({
 
   // Finishing the visit from anywhere saves what is on this screen first.
   const finishSaveRef = useRef<() => Promise<boolean>>(async () => true)
-  finishSaveRef.current = async () => {
+  const saveBeforeFinish = async (): Promise<boolean> => {
     // Editor still showing another patient (switch in progress): nothing of this visit to save.
     if (activeAppointment?.id && appointmentId && String(activeAppointment.id) !== String(appointmentId)) return true
     const rxPayload = {
@@ -1850,6 +1850,10 @@ export function PrescriptionEditor({
     }
     return true
   }
+  // Keep the latest closure for the workspace (assigned after render).
+  useEffect(() => {
+    finishSaveRef.current = saveBeforeFinish
+  })
   useEffect(() => {
     if (!onRegisterFinishSaver) return
     onRegisterFinishSaver(() => finishSaveRef.current())

@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useState, type RefObject } from 'react'
 import { clampRxSplit, RX_SPLIT_DEFAULT, RX_SPLIT_MAX, RX_SPLIT_MIN, RX_SPLIT_STORAGE_KEY } from '@/lib/rx-split'
 
 /**
@@ -11,11 +11,19 @@ export function useRxSplit() {
   const [split, setSplit] = useState<number>(RX_SPLIT_DEFAULT)
 
   useEffect(() => {
-    try {
-      const saved = Number(window.localStorage.getItem(RX_SPLIT_STORAGE_KEY))
-      if (Number.isFinite(saved) && saved > 0) setSplit(clampRxSplit(saved))
-    } catch {
-      /* storage blocked: keep default */
+    let cancelled = false
+    // Read after mount so server and first client render match.
+    void Promise.resolve().then(() => {
+      if (cancelled) return
+      try {
+        const saved = Number(window.localStorage.getItem(RX_SPLIT_STORAGE_KEY))
+        if (Number.isFinite(saved) && saved > 0) setSplit(clampRxSplit(saved))
+      } catch {
+        /* storage blocked: keep default */
+      }
+    })
+    return () => {
+      cancelled = true
     }
   }, [])
 
@@ -48,20 +56,17 @@ type Props = {
  */
 export function RxSplitResizer({ containerRef, value, onChange, isRtl, label }: Props) {
   const [dragging, setDragging] = useState(false)
-  const latest = useRef(value)
-  latest.current = value
-
   const valueFromPointer = useCallback(
     (clientX: number) => {
       const el = containerRef.current
-      if (!el) return latest.current
+      if (!el) return value
       const rect = el.getBoundingClientRect()
-      if (rect.width <= 0) return latest.current
+      if (rect.width <= 0) return value
       // The form column is the first grid column: on the right in RTL, on the left in LTR.
       const fromStart = isRtl ? rect.right - clientX : clientX - rect.left
       return (fromStart / rect.width) * 100
     },
-    [containerRef, isRtl],
+    [containerRef, isRtl, value],
   )
 
   const onPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {

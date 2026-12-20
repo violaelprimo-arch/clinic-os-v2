@@ -400,7 +400,7 @@ export function WorkspaceClinicalTabs({
   }
 
   const finishSaverRef = useRef<() => Promise<boolean>>(async () => true)
-  finishSaverRef.current = async () => {
+  const saveBeforeFinish = async (): Promise<boolean> => {
     const rxOk = rxFinishSaverRef.current ? await rxFinishSaverRef.current() : true
     if (!rxOk) return false
     const patch = unsavedClinicalPatch()
@@ -408,6 +408,10 @@ export function WorkspaceClinicalTabs({
     if (patch.vitalSigns) setExternalVitalsForRx(patch.vitalSigns)
     return saveClinicalPatch(patch, isRtl ? 'اتحفظت القياسات والبيانات في ملف المريض ✅' : 'Vitals and visit data saved to the patient file ✅')
   }
+  // Keep the latest closure for the workspace (assigned after render).
+  useEffect(() => {
+    finishSaverRef.current = saveBeforeFinish
+  })
   useEffect(() => {
     if (!onRegisterFinishSaver) return
     onRegisterFinishSaver(() => finishSaverRef.current())
@@ -900,6 +904,7 @@ export function WorkspaceClinicalTabs({
               slug={slug}
               patientPhone={selectedPatient.phone}
               patientName={selectedPatient.patientName}
+              clinic={clinic}
             />
           )}
         </div>
