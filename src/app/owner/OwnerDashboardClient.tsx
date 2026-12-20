@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import { ClinicRequestsManager, type ClinicRegistrationRequest } from '@/components/owner/ClinicRequestsManager'
 import { OwnerWhatsAppManager } from '@/components/owner/OwnerWhatsAppManager'
+import { OwnerReferralSettings } from '@/components/owner/OwnerReferralSettings'
 import { OwnerCampaignsManager } from '@/components/owner/OwnerCampaignsManager'
 import { MedicineSyncMonitorWidget } from '@/components/owner/MedicineSyncMonitorWidget'
 import { OwnerHome } from '@/components/owner/OwnerHome'
@@ -2071,6 +2072,7 @@ function OwnerDashboard() {
       {activeTab === 'whatsapp' && <OwnerWhatsAppManager />}
 
       {activeTab === 'campaigns' && <OwnerCampaignsManager />}
+      {activeTab === 'referrals' && <OwnerReferralSettings />}
 
       {activeTab === 'clinics' && (
         <div className="space-y-4" data-owner-page="clinics">

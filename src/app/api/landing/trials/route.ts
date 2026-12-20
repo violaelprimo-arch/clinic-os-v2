@@ -42,7 +42,7 @@ export async function POST(request: NextRequest) {
     }
 
     const config = await readLandingConfig().catch(
-      () => ({ trialDaysCount: 14, visibility: { showTrialBanner: true } } as any),
+      () => ({ trialDaysCount: 7, visibility: { showTrialBanner: true } } as any),
     )
     if (
       config?.visibility?.showTrialBanner === false &&
@@ -63,7 +63,7 @@ export async function POST(request: NextRequest) {
     const requestPayload = {
       ...data,
       requestNumber,
-      trialDays: config.trialDaysCount || 14,
+      trialDays: config.trialDaysCount || 7,
       status: 'new' as const,
       internalNotes: '',
       rejectionReason: '',

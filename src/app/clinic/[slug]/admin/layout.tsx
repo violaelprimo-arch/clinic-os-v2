@@ -22,6 +22,7 @@ import { BranchSelector } from '@/components/clinic/BranchSelector'
 import { NotificationCenter } from '@/components/clinic/NotificationCenter'
 import { TechnicalSupportButton } from '@/components/clinic/TechnicalSupportButton'
 import { SubscriptionUpgradeModal } from '@/components/clinic/SubscriptionUpgradeModal'
+import { SubscriptionBar } from '@/components/clinic/SubscriptionBar'
 import { MustChangePasswordModal } from '@/components/clinic/MustChangePasswordModal'
 import { isClinicFeatureEnabled, LockedFeatureScreen, FeatureKey } from '@/lib/featurePermissions'
 import { isClinicSuspended, isSuspendedReadOnlyPath } from '@/lib/clinicAccessPolicy'
@@ -746,8 +747,19 @@ export default function AdminLayout({
           </div>
         </header>
 
+        {/* Doctor-only subscription bar (plan, days left, bonus days). Staff keep the short expiry alert below. */}
+        {role === 'doctor' && clinic && (
+          <SubscriptionBar
+            slug={slug}
+            clinic={clinic}
+            language={language}
+            isRtl={isRtl}
+            onRenew={showPackagesInClinics ? () => setShowUpgradeModal(true) : undefined}
+          />
+        )}
+
         {/* Expiration Notification if needed */}
-        {(() => {
+        {role !== 'doctor' && (() => {
           if (!clinic?.expirationDate) return null;
           const days = daysUntilExpiration;
           if (days === null || days > 7) return null;
