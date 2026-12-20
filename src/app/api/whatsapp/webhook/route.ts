@@ -13,9 +13,10 @@ export async function GET(req: NextRequest) {
   const token = searchParams.get('hub.verify_token')
   const challenge = searchParams.get('hub.challenge')
 
-  const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN || 'clinic-os-meta-webhook-verify-token-2026'
+  // No built-in fallback: a token committed to the repository is public.
+  const verifyToken = process.env.WHATSAPP_VERIFY_TOKEN || ''
 
-  if (mode === 'subscribe' && token === verifyToken) {
+  if (mode === 'subscribe' && verifyToken && token === verifyToken) {
     return new NextResponse(challenge, { status: 200 })
   }
 

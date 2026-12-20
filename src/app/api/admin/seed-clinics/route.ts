@@ -301,6 +301,12 @@ const PATIENTS_SEED = [
 ]
 
 export async function POST(req: NextRequest) {
+  // This route writes fixed demo clinics (fixed ids, logins and passwords from
+  // env or empty). It must never run against production data, where one call
+  // would overwrite real clinic accounts with known demo credentials.
+  if (process.env.NODE_ENV === 'production' && process.env.ENABLE_DEMO_SEED !== '1') {
+    return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 })
+  }
   try {
     // Authenticate Platform Owner only
     const owner = await authenticateOwnerRequest(req)
