@@ -1642,195 +1642,55 @@ export function BookingModal({
 
                 {/* Payment Methods Cards */}
                 <div className={`grid ${activeMethodsCount === 3 ? 'grid-cols-3' : activeMethodsCount === 2 ? 'grid-cols-2' : 'grid-cols-1'} gap-2`}>
-                  {effectiveAllowCash && (
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('cash')}
-                      className={`p-3 rounded-2xl border-2 text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
-                        paymentMethod === 'cash'
-                          ? 'border-emerald-500 bg-emerald-50 dark:bg-emerald-950/50 shadow-md ring-2 ring-emerald-400/20'
-                          : 'border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-emerald-300'
-                      }`}
-                    >
-                      <Banknote className="w-5 h-5 text-emerald-600 mb-1" />
-                      <span className="text-xs font-black text-slate-900 dark:text-white">{isRtl ? 'كاش بالعيادة' : 'Cash at Clinic'}</span>
-                      <span className="text-[9px] text-slate-400 mt-0.5">{isRtl ? 'عند الحضور' : 'On arrival'}</span>
-                    </button>
-                  )}
-
-                  {allowInstapay && (
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('instapay')}
-                      className={`p-3 rounded-2xl border-2 text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
-                        paymentMethod === 'instapay'
-                          ? 'border-purple-500 bg-purple-50 dark:bg-purple-950/50 shadow-md ring-2 ring-purple-400/20'
-                          : 'border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-purple-300'
-                      }`}
-                    >
-                      <CreditCard className="w-5 h-5 text-purple-600 mb-1" />
-                      <span className="text-xs font-black text-slate-900 dark:text-white">InstaPay</span>
-                      <span className="text-[9px] text-slate-400 mt-0.5">{isRtl ? 'تحويل فوري' : 'Instant transfer'}</span>
-                    </button>
-                  )}
-
-                  {allowWallet && (
-                    <button
-                      type="button"
-                      onClick={() => setPaymentMethod('wallet')}
-                      className={`p-3 rounded-2xl border-2 text-center transition-all cursor-pointer flex flex-col items-center justify-center ${
-                        paymentMethod === 'wallet'
-                          ? 'border-rose-500 bg-rose-50 dark:bg-rose-950/50 shadow-md ring-2 ring-rose-400/20'
-                          : 'border-slate-100 dark:border-slate-700 bg-white dark:bg-slate-800 hover:border-rose-300'
-                      }`}
-                    >
-                      <Wallet className="w-5 h-5 text-rose-600 mb-1" />
-                      <span className="text-xs font-black text-slate-900 dark:text-white">{isRtl ? 'محفظة ذكية' : 'Mobile Wallet'}</span>
-                      <span className="text-[9px] text-slate-400 mt-0.5">{isRtl ? 'كاش / محافظ' : 'Cash / wallets'}</span>
-                    </button>
-                  )}
+                  {([
+                    effectiveAllowCash && { id: 'cash' as const, Icon: Banknote, title: isRtl ? 'كاش في العيادة' : 'Cash at clinic', sub: isRtl ? 'تدفع لما توصل' : 'Pay on arrival', tone: 'emerald' },
+                    allowInstapay && { id: 'instapay' as const, Icon: CreditCard, title: 'InstaPay', sub: isRtl ? 'تحويل لحظي' : 'Instant transfer', tone: 'violet' },
+                    allowWallet && { id: 'wallet' as const, Icon: Wallet, title: isRtl ? 'محفظة إلكترونية' : 'E-wallet', sub: isRtl ? 'فودافون كاش وغيرها' : 'Vodafone Cash & others', tone: 'rose' },
+                  ].filter(Boolean) as Array<{ id: 'cash' | 'instapay' | 'wallet'; Icon: typeof Wallet; title: string; sub: string; tone: string }>).map(({ id, Icon, title, sub, tone }) => {
+                    const active = paymentMethod === id
+                    const toneCls = tone === 'emerald'
+                      ? 'text-emerald-600 bg-emerald-500/10'
+                      : tone === 'violet'
+                      ? 'text-violet-600 bg-violet-500/10'
+                      : 'text-rose-600 bg-rose-500/10'
+                    return (
+                      <button
+                        key={id}
+                        type="button"
+                        onClick={() => setPaymentMethod(id)}
+                        aria-pressed={active}
+                        className={`relative flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border-2 p-3 text-center transition-all active:scale-[0.98] ${
+                          active
+                            ? 'border-[#087CF4] bg-[#087CF4]/5 shadow-md shadow-[#087CF4]/10'
+                            : 'border-slate-100 bg-white hover:border-[#087CF4]/40 dark:border-slate-700 dark:bg-slate-800'
+                        }`}
+                      >
+                        {active && (
+                          <span className="absolute top-1.5 end-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-[#087CF4] text-white">
+                            <Check className="h-3 w-3" />
+                          </span>
+                        )}
+                        <span className={`flex h-9 w-9 items-center justify-center rounded-xl ${toneCls}`}>
+                          <Icon className="h-5 w-5" />
+                        </span>
+                        <span className="text-xs font-black text-slate-900 dark:text-white">{title}</span>
+                        <span className="text-[10px] font-bold text-slate-400">{sub}</span>
+                      </button>
+                    )
+                  })}
                 </div>
 
-                {/* InstaPay Details Box */}
-                {paymentMethod === 'instapay' && (
-                  <div className="p-4 rounded-2xl bg-purple-50 dark:bg-purple-950/40 border-2 border-purple-200 dark:border-purple-800 space-y-3.5">
-                    {!targetInstapayHandle ? (
-                      <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold leading-relaxed space-y-1">
-                        <p className="flex items-center gap-1.5 font-black">
-                          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                          <span>{isRtl ? 'بيانات InstaPay غير متوفرة لهذا الفرع' : 'InstaPay details are not available for this branch'}</span>
-                        </p>
-                        <p className="text-[11px] font-medium">{isRtl ? 'لم يتم إعداد حساب InstaPay خاص بهذا الفرع بالعيادة. يرجى اختيار الدفع نقداً بالعيادة أو التواصل مع الاستقبال.' : 'No InstaPay account is set up for this branch. Please choose cash payment at the clinic or contact reception.'}</p>
-                      </div>
-                    ) : (
-                      <>
-                        {/* Prominent Transfer Notice Callout */}
-                        <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-purple-200 dark:border-purple-800 shadow-xs space-y-2.5">
-                          <p className="text-xs sm:text-sm font-black text-purple-950 dark:text-purple-100 leading-relaxed text-center">
-                            {isRtl ? 'برجاء تحويل مبلغ' : 'Please transfer'}{' '}
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-purple-100 dark:bg-purple-900/60 text-purple-700 dark:text-purple-300 font-mono font-black text-sm sm:text-base">
-                              {payableAmount}
-                            </span>{' '}
-                            {isRtl
-                              ? `جنيه مصري إلى ${targetInstapayHandle.includes('@') ? 'حساب' : 'رقم'} الاستلام:`
-                              : `EGP to the receiving ${targetInstapayHandle.includes('@') ? 'account' : 'number'}:`}
-                          </p>
-                          <div className="text-center">
-                            <span className="inline-block font-mono text-base font-black text-purple-700 dark:text-purple-300 px-3 py-1 bg-purple-50 dark:bg-purple-900/40 border border-purple-200 dark:border-purple-800 rounded-xl tracking-wider select-all" dir="ltr">
-                              {targetInstapayHandle}
-                            </span>
-                          </div>
-
-                          {/* Quick Action Copy Buttons */}
-                          <div className="flex items-center justify-center gap-2 pt-2 border-t border-purple-100 dark:border-purple-900/50">
-                            <button
-                              type="button"
-                              onClick={() => handleCopyText(String(payableAmount), 'amount')}
-                              className="px-3 py-1.5 rounded-xl bg-purple-100 hover:bg-purple-200 dark:bg-purple-900/50 text-purple-800 dark:text-purple-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-                            >
-                              <Copy className="w-3.5 h-3.5" />
-                              <span>{copiedKey === 'amount' ? (isRtl ? 'تم نسخ المبلغ ✓' : 'Amount copied ✓') : (isRtl ? `نسخ المبلغ (${payableAmount} ج.م)` : `Copy amount (${payableAmount} EGP)`)}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleCopyText(targetInstapayHandle, 'target')}
-                              className="px-3 py-1.5 rounded-xl bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
-                            >
-                              <Copy className="w-3.5 h-3.5" />
-                              <span>{copiedKey === 'target' ? (isRtl ? 'تم نسخ الحساب ✓' : 'Account copied ✓') : (isRtl ? 'نسخ حساب الاستلام' : 'Copy receiving account')}</span>
-                            </button>
-                          </div>
-                        </div>
-
-                        <p className="text-[11px] text-purple-800 dark:text-purple-300 font-bold text-center leading-relaxed">
-                          ⚠️ {isRtl ? 'تظل حالة الدفع الإلكتروني «بانتظار التأكيد» إلى أن يؤكدها الطبيب أو الموظف المختص.' : 'Online payments remain "Pending confirmation" until the doctor or authorized staff confirms them.'}
-                        </p>
-
-                        {/* Sender Account Input */}
-                        <div>
-                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                            {isRtl ? 'اسم الحساب أو رقم الهاتف الذي قمت بالتحويل منه:' : 'Account name or phone number you transferred from:'} <span className="text-rose-500">*</span>
-                          </label>
-                          <input
-                            type="text"
-                            value={transferAccount}
-                            onChange={(e) => setTransferAccount(e.target.value)}
-                            placeholder={isRtl ? 'مثال: أحمد محمد أو 01012345678' : 'e.g. Ahmed Mohamed or 01012345678'}
-                            className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-800 border border-purple-200 dark:border-purple-700 text-xs font-bold outline-none"
-                          />
-                        </div>
-                      </>
-                    )}
-                  </div>
-                )}
-
-                {/* Electronic Wallet Details Box */}
-                {paymentMethod === 'wallet' && (
-                  <div className="p-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 border-2 border-rose-200 dark:border-rose-800 space-y-3.5">
-                    {!targetWalletNumber ? (
-                      <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-bold leading-relaxed space-y-1">
-                        <p className="flex items-center gap-1.5 font-black">
-                          <AlertCircle className="w-4 h-4 text-amber-600 shrink-0" />
-                          <span>{isRtl ? 'رقم المحفظة الإلكترونية غير متوفر لهذا الفرع' : 'No e-wallet number is available for this branch'}</span>
-                        </p>
-                        <p className="text-[11px] font-medium">{isRtl ? 'لم يتم إعداد رقم محفظة إلكترونية خاص بهذا الفرع بالعيادة. يرجى اختيار الدفع نقداً بالعيادة أو التواصل مع الاستقبال.' : 'No e-wallet number is set up for this branch. Please choose cash payment at the clinic or contact reception.'}</p>
-                      </div>
-                    ) : (
-                      <>
-                        {/* Prominent Transfer Notice Callout */}
-                        <div className="p-3.5 rounded-xl bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-800 shadow-xs space-y-2.5">
-                          <p className="text-xs sm:text-sm font-black text-rose-950 dark:text-rose-100 leading-relaxed text-center">
-                            {isRtl ? 'برجاء تحويل مبلغ' : 'Please transfer'}{' '}
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-lg bg-rose-100 dark:bg-rose-900/60 text-rose-700 dark:text-rose-300 font-mono font-black text-sm sm:text-base">
-                              {payableAmount}
-                            </span>{' '}
-                            {isRtl ? 'جنيه مصري إلى رقم الاستلام:' : 'EGP to the receiving number:'}
-                          </p>
-                          <div className="text-center">
-                            <span className="inline-block font-mono text-base font-black text-rose-700 dark:text-rose-300 px-3 py-1 bg-rose-50 dark:bg-rose-900/40 border border-rose-200 dark:border-rose-800 rounded-xl tracking-wider select-all" dir="ltr">
-                              {targetWalletNumber}
-                            </span>
-                          </div>
-
-                          {/* Quick Action Copy Buttons */}
-                          <div className="flex items-center justify-center gap-2 pt-2 border-t border-rose-100 dark:border-rose-900/50">
-                            <button
-                              type="button"
-                              onClick={() => handleCopyText(String(payableAmount), 'amount')}
-                              className="px-3 py-1.5 rounded-xl bg-rose-100 hover:bg-rose-200 dark:bg-rose-900/50 text-rose-800 dark:text-rose-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-                            >
-                              <Copy className="w-3.5 h-3.5" />
-                              <span>{copiedKey === 'amount' ? (isRtl ? 'تم نسخ المبلغ ✓' : 'Amount copied ✓') : (isRtl ? `نسخ المبلغ (${payableAmount} ج.م)` : `Copy amount (${payableAmount} EGP)`)}</span>
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleCopyText(targetWalletNumber, 'target')}
-                              className="px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
-                            >
-                              <Copy className="w-3.5 h-3.5" />
-                              <span>{copiedKey === 'target' ? (isRtl ? 'تم نسخ الرقم ✓' : 'Number copied ✓') : (isRtl ? 'نسخ رقم الاستلام' : 'Copy receiving number')}</span>
-                            </button>
-                          </div>
-                        </div>
-
-                        <p className="text-[11px] text-rose-800 dark:text-rose-300 font-bold text-center leading-relaxed">
-                          ⚠️ {isRtl ? 'تظل حالة الدفع الإلكتروني «بانتظار التأكيد» إلى أن يؤكدها الطبيب أو الموظف المختص.' : 'Online payments remain "Pending confirmation" until the doctor or authorized staff confirms them.'}
-                        </p>
-
-                        {/* Sender Account Input */}
-                        <div>
-                          <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
-                            {isRtl ? 'رقم المحفظة التي قمت بالتحويل منها:' : 'Wallet number you transferred from:'} <span className="text-rose-500">*</span>
-                          </label>
-                          <PhoneInputWithCountry
-                            value={transferAccount}
-                            onChange={(fullNumber) => setTransferAccount(fullNumber)}
-                            size="sm"
-                          />
-                        </div>
-                      </>
-                    )}
-                  </div>
+                {(paymentMethod === 'instapay' || paymentMethod === 'wallet') && (
+                  <OnlineTransferCard
+                    method={paymentMethod}
+                    target={paymentMethod === 'instapay' ? targetInstapayHandle : targetWalletNumber}
+                    amount={payableAmount}
+                    isRtl={isRtl}
+                    copiedKey={copiedKey}
+                    onCopy={handleCopyText}
+                    transferAccount={transferAccount}
+                    onTransferAccountChange={setTransferAccount}
+                  />
                 )}
               </div>
             )}
@@ -1936,5 +1796,102 @@ export function BookingModal({
         )}
         </div>
     </Modal>
+  )
+}
+
+/** Transfer details for InstaPay / e-wallet: amount, where to send, copy buttons and the sender field. */
+function OnlineTransferCard({
+  method,
+  target,
+  amount,
+  isRtl,
+  copiedKey,
+  onCopy,
+  transferAccount,
+  onTransferAccountChange,
+}: {
+  method: 'instapay' | 'wallet'
+  target: string
+  amount: number
+  isRtl: boolean
+  copiedKey: string | null
+  onCopy: (text: string, key?: string) => void
+  transferAccount: string
+  onTransferAccountChange: (value: string) => void
+}) {
+  const isInsta = method === 'instapay'
+  const L = (ar: string, en: string) => (isRtl ? ar : en)
+  const accent = isInsta ? 'from-violet-600 to-indigo-600' : 'from-rose-600 to-red-500'
+  if (!target) {
+    return (
+      <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3.5 text-xs font-bold leading-relaxed text-amber-800 dark:text-amber-200">
+        <p className="flex items-center gap-1.5 font-black">
+          <AlertCircle className="h-4 w-4 shrink-0" />
+          {isInsta ? L('InstaPay مش متاح للفرع ده', 'InstaPay is not available for this branch') : L('المحفظة الإلكترونية مش متاحة للفرع ده', 'E-wallet is not available for this branch')}
+        </p>
+        <p className="mt-1 text-[11px] font-medium">{L('اختار الدفع كاش في العيادة أو كلّم الاستقبال.', 'Choose cash at the clinic or contact reception.')}</p>
+      </div>
+    )
+  }
+  return (
+    <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
+      <div className={`bg-gradient-to-br ${accent} px-4 py-4 text-white`}>
+        <div className="flex items-center justify-between">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-black">
+            {isInsta ? <CreditCard className="h-3.5 w-3.5" /> : <Wallet className="h-3.5 w-3.5" />}
+            {isInsta ? 'InstaPay' : L('محفظة إلكترونية', 'E-wallet')}
+          </span>
+          <span className="text-[11px] font-bold text-white/80">{L('المبلغ المطلوب', 'Amount')}</span>
+        </div>
+        <div className="mt-2 flex items-end justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] font-bold text-white/75">{isInsta && target.includes('@') ? L('حوّل على الحساب', 'Send to account') : L('حوّل على الرقم', 'Send to number')}</p>
+            <p className="truncate font-mono text-lg font-black tracking-wide select-all" dir="ltr">{target}</p>
+          </div>
+          <p className="shrink-0 font-mono text-2xl font-black">{amount}<span className="ms-1 text-xs font-bold">{L('ج.م', 'EGP')}</span></p>
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2 border-b border-slate-100 p-3 dark:border-slate-800">
+        <button
+          type="button"
+          onClick={() => onCopy(target, 'target')}
+          className="flex h-10 items-center justify-center gap-1.5 rounded-xl bg-slate-900 text-xs font-black text-white transition-colors hover:bg-slate-800 dark:bg-white dark:text-slate-900"
+        >
+          {copiedKey === 'target' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+          {copiedKey === 'target' ? L('اتنسخ', 'Copied') : isInsta && target.includes('@') ? L('انسخ الحساب', 'Copy account') : L('انسخ الرقم', 'Copy number')}
+        </button>
+        <button
+          type="button"
+          onClick={() => onCopy(String(amount), 'amount')}
+          className="flex h-10 items-center justify-center gap-1.5 rounded-xl border border-slate-200 text-xs font-black text-slate-800 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:text-slate-100 dark:hover:bg-slate-800"
+        >
+          {copiedKey === 'amount' ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+          {copiedKey === 'amount' ? L('اتنسخ', 'Copied') : L('انسخ المبلغ', 'Copy amount')}
+        </button>
+      </div>
+      <div className="space-y-3 p-4">
+        <ol className="space-y-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300">
+          <li className="flex gap-2"><span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#087CF4] text-[9px] text-white">1</span>{isInsta ? L('افتح تطبيق InstaPay وحوّل المبلغ بالظبط.', 'Open the InstaPay app and send the exact amount.') : L('افتح المحفظة وحوّل المبلغ بالظبط.', 'Open your wallet app and send the exact amount.')}</li>
+          <li className="flex gap-2"><span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#087CF4] text-[9px] text-white">2</span>{L('اكتب تحت الرقم أو الاسم اللي حوّلت منه.', 'Enter the number or name you sent from below.')}</li>
+          <li className="flex gap-2"><span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#087CF4] text-[9px] text-white">3</span>{L('الحجز بيبقى «في انتظار التأكيد» لحد ما العيادة تأكد التحويل.', 'The booking stays "pending" until the clinic confirms the transfer.')}</li>
+        </ol>
+        <label className="block">
+          <span className="mb-1 block text-[11px] font-black text-slate-700 dark:text-slate-200">
+            {isInsta ? L('حوّلت من أنهي حساب أو رقم؟', 'Which account or number did you send from?') : L('حوّلت من أنهي رقم محفظة؟', 'Which wallet number did you send from?')} <span className="text-rose-500">*</span>
+          </span>
+          {isInsta ? (
+            <input
+              type="text"
+              value={transferAccount}
+              onChange={(e) => onTransferAccountChange(e.target.value)}
+              placeholder={L('مثال: ahmed@instapay أو 01012345678', 'e.g. ahmed@instapay or 01012345678')}
+              className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-bold outline-none focus:border-[#087CF4] focus:ring-2 focus:ring-[#087CF4]/20 dark:border-slate-700 dark:bg-slate-800"
+            />
+          ) : (
+            <PhoneInputWithCountry value={transferAccount} onChange={(full) => onTransferAccountChange(full)} size="sm" />
+          )}
+        </label>
+      </div>
+    </div>
   )
 }

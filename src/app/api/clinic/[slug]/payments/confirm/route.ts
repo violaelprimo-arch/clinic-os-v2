@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { sameOriginMutation } from '@/lib/server/push-access'
 import { readDocument, writeDocument } from '@/lib/server/firebase-rest'
+import { resolveAppointmentFinancials } from '@/lib/financial-reporting'
 import { createServerNotification } from '@/lib/server/clinic-notifications'
 import { dispatchPatientPushNotification } from '@/lib/pushDispatcher'
 import { enqueueTransactionalWhatsApp } from '@/lib/server/whatsapp-scheduler'
@@ -69,6 +70,10 @@ async function handlePOST(
     }
     if (amount !== undefined && amount !== null && Number.isFinite(Number(amount))) {
       updatePayload.collectedAmount = Number(amount)
+    } else if (apptData.paymentStatus === 'partial' || apptData.netTotal !== undefined) {
+      // Paying on the way out: settle the whole bill (consultation + internal
+      // services), not only the part that was paid before the visit.
+      updatePayload.collectedAmount = resolveAppointmentFinancials({ ...apptData, paymentStatus: 'unpaid' }).netPrice
     }
 
     await writeDocument(`appointments/${appointmentId}`, updatePayload, true)

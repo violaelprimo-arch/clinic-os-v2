@@ -10,7 +10,7 @@ const STAFF_VIEW_FIELDS = [
   'badge1Title', 'badge1Value', 'badge2Title', 'badge2Value',
   'certificationTitle', 'certificationEntity', 'doctorRating',
   'experienceYears', 'bookingPageConfig', 'bookingAvailability',
-  'allowFutureBookings', 'weeklySchedule', 'workingHours', 'services',
+  'allowFutureBookings', 'weeklySchedule', 'workingHours', 'services', 'internalServices',
   'averageVisitTime', 'maxDailyBookings', 'queueNormal', 'queueConsult',
   'queueUrgent', 'queuePattern', 'assistantPermissions', 'isActive',
   'expirationDate', 'activationDate', 'packageName', 'packagePermissions',

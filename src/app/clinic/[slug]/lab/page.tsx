@@ -50,6 +50,7 @@ import {
 import { motion, AnimatePresence } from 'framer-motion'
 import { fetchLabSnapshot, labMutation, useLabOfflineReload } from '@/lib/offline/lab-offline'
 import { isQueuedResponse } from '@/lib/offline/offline-fetch'
+import { Modal, ModalBody, ModalHeader } from '@/components/ui/modal'
 
 export default function LabReceptionPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
@@ -81,6 +82,12 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
   // Doctor-request tests the nurse is booking now (default: all of them).
   const [checkedRxItems, setCheckedRxItems] = useState<Record<string, boolean>>({})
   const [queueBusy, setQueueBusy] = useState(false)
+  // New lab/radiology booking opens in a step-by-step window.
+  const [labBookingOpen, setLabBookingOpen] = useState(false)
+  const [labStep, setLabStep] = useState<1 | 2>(1)
+  const [testDiscounts, setTestDiscounts] = useState<Record<string, string>>({})
+  const [invDiscountType, setInvDiscountType] = useState<'fixed' | 'percentage'>('fixed')
+  const [invDiscountValue, setInvDiscountValue] = useState('')
 
   const loadData = async () => {
     try {
@@ -301,6 +308,14 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
     }
   }
 
+  const goLabStep2 = () => {
+    if (!selectedPatient && !manualName.trim()) {
+      toast.error('اختار المريض أو اكتب اسمه')
+      return
+    }
+    setLabStep(2)
+  }
+
   const handleCreateOrder = async (e: React.FormEvent) => {
     e.preventDefault()
     const patientName = selectedPatient?.name || manualName.trim()
@@ -315,6 +330,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
         testName: t.name,
         testCode: t.code,
         price: t.price,
+        discountAmount: Math.min(Number(t.price) || 0, Math.max(0, Number(testDiscounts[t.id]) || 0)),
         sampleType: t.sampleType,
       }))
     const radItems = selectedDefs
@@ -324,6 +340,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
         testName: t.name,
         testCode: t.code,
         price: t.price,
+        discountAmount: Math.min(Number(t.price) || 0, Math.max(0, Number(testDiscounts[t.id]) || 0)),
         sampleType: t.modality || t.sampleType || 'أشعة',
       }))
 
@@ -333,6 +350,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
         testName: customStudyName.trim(),
         testCode: orderType === 'radiology' ? radiologyModality.toUpperCase() : 'LAB',
         price: Number(customStudyPrice) || 0,
+        discountAmount: 0,
         sampleType: orderType === 'radiology' ? radiologyModality : 'دم',
       }
       if (orderType === 'radiology') radItems.push(customObj)
@@ -372,8 +390,20 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
         if (!res.ok) return toast.error(data.error || 'تعذر حجز طلب الدكتور')
         if (data.order?.labQueueNumber) lastQueueNum = data.order.labQueueNumber
       }
+      // A fixed invoice discount is shared between the lab and radiology orders by their value.
+      const netOf = (items: typeof labItems) => items.reduce((s, t) => s + Math.max(0, (Number(t.price) || 0) - (Number(t.discountAmount) || 0)), 0)
+      const allNet = groups.reduce((s, g) => s + netOf(g.items), 0)
+      const invValue = Math.max(0, Number(invDiscountValue) || 0)
       for (const grp of groups) {
-        const total = grp.items.reduce((s, t) => s + (Number(t.price) || 0), 0)
+        const groupNet = netOf(grp.items)
+        const invoiceDiscount = invValue > 0
+          ? invDiscountType === 'percentage'
+            ? { type: 'percentage' as const, value: Math.min(100, invValue) }
+            : { type: 'fixed' as const, value: allNet > 0 ? Math.round((invValue * groupNet / allNet) * 100) / 100 : 0 }
+          : null
+        const total = Math.max(0, groupNet - (invoiceDiscount
+          ? invoiceDiscount.type === 'percentage' ? groupNet * invoiceDiscount.value / 100 : invoiceDiscount.value
+          : 0))
         const res = await labMutation(slug, {
             action: 'create_order',
             patientId: selectedPatient?.id,
@@ -382,6 +412,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
             orderType: grp.type,
             radiologyModality: grp.type === 'radiology' ? radiologyModality : undefined,
             tests: grp.items,
+            invoiceDiscount,
             paymentStatus,
             paidAmount: paymentStatus === 'paid' ? total : 0,
             assignLabQueue: assignQueue,
@@ -406,6 +437,10 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
       setManualPhone('')
       setSelectedTestIds([])
       setCustomStudyName('')
+      setTestDiscounts({})
+      setInvDiscountValue('')
+      setLabStep(1)
+      setLabBookingOpen(false)
       await loadData()
     } catch {
       toast.error('تعذر الاتصال بالخادم')
@@ -425,6 +460,8 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
     setPatientQuery(ord.patientName || ord.patientCode || '')
     setPatientMatches([])
     setOrderType(ord.orderType === 'radiology' ? 'radiology' : 'lab')
+    setLabStep(1)
+    setLabBookingOpen(true)
     if (typeof document !== 'undefined') {
       document.getElementById('lab-new-booking')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
@@ -473,6 +510,15 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => { setLabStep(1); setLabBookingOpen(true) }}
+            className="motion-press rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white text-xs font-black gap-1.5 shadow-md shadow-[#087BFF]/25 cursor-pointer"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            <span>حجز جديد (تحليل / أشعة)</span>
+          </Button>
           <Link href={`/clinic/${slug}/lab/orders`}>
             <Button size="sm" variant="outline" className="rounded-xl text-xs font-bold gap-1.5 border-[#087BFF]/30 text-[#087BFF] hover:bg-[#087BFF]/10 cursor-pointer">
               <ClipboardList className="w-3.5 h-3.5" />
@@ -736,7 +782,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
       {/* Analytics Chart + Quick Order Registration */}
       <div className="grid lg:grid-cols-12 gap-6 items-start">
         {/* Daily Performance Chart + Latest Orders Table */}
-        <div className="lg:col-span-7 space-y-5">
+        <div className="lg:col-span-12 space-y-5">
           <div className="rounded-3xl bg-white dark:bg-card border border-border p-5 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-black text-[#082544] dark:text-white">الأداء اليومي للتحاليل والطلبات</h3>
@@ -869,12 +915,32 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
         </div>
 
         {/* New Order Registration Card */}
-        <form id="lab-new-booking" onSubmit={handleCreateOrder} className="lg:col-span-5 scroll-mt-24 rounded-3xl bg-white dark:bg-card border border-border p-5 shadow-xs space-y-4">
+        <Modal open={labBookingOpen} onClose={() => setLabBookingOpen(false)} size="md" mobile="fullscreen" tone="lab" dir="rtl">
+        <ModalHeader icon={<Plus />} title="حجز جديد (تحليل / أشعة)" description="اختار المريض، بعدين التحاليل أو الأشعة والخصم والدفع" />
+        <ModalBody>
+        <form id="lab-new-booking" onSubmit={(e) => { if (labStep === 1) { e.preventDefault(); goLabStep2() } else { void handleCreateOrder(e) } }} className="space-y-4">
+          <ol className="flex items-center gap-2" aria-label="خطوات الحجز">
+            {[{ id: 1, label: 'المريض' }, { id: 2, label: 'الفحوصات والدفع' }].map((st, i) => (
+              <li key={st.id} className="flex flex-1 items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => st.id < labStep && setLabStep(1)}
+                  className="flex items-center gap-2"
+                  aria-current={labStep === st.id ? 'step' : undefined}
+                >
+                  <span className={`flex h-8 w-8 items-center justify-center rounded-xl text-xs font-black transition-all ${
+                    labStep === st.id ? 'bg-[#087BFF] text-white shadow-md shadow-[#087BFF]/30 scale-105' : st.id < labStep ? 'bg-[#0D9488] text-white' : 'bg-muted text-muted-foreground'
+                  }`}>
+                    {st.id < labStep ? <CheckCircle2 className="h-4 w-4" /> : st.id}
+                  </span>
+                  <span className={`text-xs font-black ${labStep === st.id ? 'text-foreground' : 'text-muted-foreground'}`}>{st.label}</span>
+                </button>
+                {i === 0 && <span className={`h-0.5 flex-1 rounded-full ${labStep > 1 ? 'bg-[#0D9488]' : 'bg-border'}`} />}
+              </li>
+            ))}
+          </ol>
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-black text-[#082544] dark:text-white flex items-center gap-2">
-              <Plus className="w-4 h-4 text-[#087BFF]" />
-              <span>حجز دور جديد (تحليل / أشعة)</span>
-            </h3>
+            <span className="text-xs font-bold text-muted-foreground">نوع الحجز</span>
             <div className="flex items-center gap-1 bg-muted p-1 rounded-xl">
               <button
                 type="button"
@@ -897,6 +963,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
             </div>
           </div>
 
+          <div className={labStep === 1 ? 'space-y-4 motion-enter' : 'hidden'}>
           <div className="space-y-1.5 relative">
             <Label className="text-[11px] font-bold">بحث عن مريض (بالاسم / الهاتف / الكود / QR)</Label>
             <div className="relative">
@@ -1019,6 +1086,14 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
             </div>
           )}
 
+          <div className="flex justify-end pt-1">
+            <Button type="button" onClick={goLabStep2} className="rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white text-xs font-black px-6 cursor-pointer">
+              التالي
+            </Button>
+          </div>
+          </div>
+
+          <div className={labStep === 2 ? 'space-y-4 motion-enter' : 'hidden'}>
           {orderType === 'radiology' && (
             <div className="space-y-1">
               <Label className="text-[11px] font-bold">نوع الأشعة (Modality)</Label>
@@ -1127,6 +1202,61 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
             </div>
           )}
 
+          {/* Discounts: per test and on the whole invoice */}
+          {selectedTestIds.length > 0 && (
+            <div className="rounded-2xl border border-border p-3 space-y-2">
+              <p className="text-[11px] font-black text-[#082544] dark:text-white">الفاتورة والخصومات</p>
+              <div className="divide-y divide-border">
+                {tests.filter((t) => selectedTestIds.includes(t.id)).map((t) => {
+                  const disc = Math.min(Number(t.price) || 0, Math.max(0, Number(testDiscounts[t.id]) || 0))
+                  return (
+                    <div key={t.id} className="flex items-center gap-2 py-1.5 text-xs">
+                      <span className="min-w-0 flex-1 truncate font-bold">{t.name}</span>
+                      <span className="font-mono text-muted-foreground">{t.price}</span>
+                      <label className="flex items-center gap-1 text-[10px] font-bold text-muted-foreground">
+                        خصم
+                        <Input
+                          type="number"
+                          min={0}
+                          value={testDiscounts[t.id] || ''}
+                          onChange={(e) => setTestDiscounts((prev) => ({ ...prev, [t.id]: e.target.value }))}
+                          className="h-7 w-16 px-1.5 text-[11px] font-mono"
+                        />
+                      </label>
+                      <span className="w-14 text-end font-mono font-black text-[#0D9488]">{Math.max(0, (Number(t.price) || 0) - disc)}</span>
+                    </div>
+                  )
+                })}
+              </div>
+              <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
+                <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">خصم على الفاتورة كلها</span>
+                <div className="ms-auto flex items-center gap-1.5">
+                  <div className="flex rounded-lg bg-muted p-0.5">
+                    {(['fixed', 'percentage'] as const).map((tp) => (
+                      <button key={tp} type="button" onClick={() => setInvDiscountType(tp)} className={`h-7 rounded-md px-2 text-[11px] font-black ${invDiscountType === tp ? 'bg-emerald-600 text-white' : 'text-muted-foreground'}`}>
+                        {tp === 'fixed' ? 'ج.م' : '%'}
+                      </button>
+                    ))}
+                  </div>
+                  <Input type="number" min={0} value={invDiscountValue} onChange={(e) => setInvDiscountValue(e.target.value)} className="h-8 w-20 text-xs font-mono" placeholder="0" />
+                </div>
+              </div>
+              {(() => {
+                const sel = tests.filter((t) => selectedTestIds.includes(t.id))
+                const gross = sel.reduce((a, t) => a + (Number(t.price) || 0), 0) + (customStudyName.trim() ? Number(customStudyPrice) || 0 : 0)
+                const afterItems = Math.max(0, gross - sel.reduce((a, t) => a + Math.min(Number(t.price) || 0, Math.max(0, Number(testDiscounts[t.id]) || 0)), 0))
+                const inv = Math.max(0, Number(invDiscountValue) || 0)
+                const net = Math.max(0, afterItems - (invDiscountType === 'percentage' ? afterItems * Math.min(100, inv) / 100 : Math.min(afterItems, inv)))
+                return (
+                  <div className="flex items-center justify-between rounded-xl bg-[#082544] px-3 py-2 text-white">
+                    <span className="text-[11px] font-bold text-white/70">{gross !== net ? `قبل الخصم ${gross} ج.م` : 'الإجمالي'}</span>
+                    <span className="font-mono text-sm font-black">{Math.round(net * 100) / 100} ج.م</span>
+                  </div>
+                )
+              })()}
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
             <div className="flex flex-wrap items-center gap-3 text-xs">
               <label className="flex items-center gap-1.5 cursor-pointer font-bold">
@@ -1150,7 +1280,10 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                 : 'حفظ الطلب بدون دور'}
             </Button>
           </div>
+          </div>
         </form>
+        </ModalBody>
+        </Modal>
       </div>
     </div>
   )

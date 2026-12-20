@@ -1,5 +1,6 @@
 'use client'
 
+import { AppointmentBillingModal } from '@/components/clinic/reception/AppointmentBillingModal'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useReducedMotion } from 'framer-motion'
 import {
@@ -55,6 +56,7 @@ const OFFLINE_TRANSITION_STATUS: Partial<Record<QueueTransitionAction, string>> 
 
 export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
   const { isRtl, dir, tDynamic } = useLanguage()
+  const [billingAppt, setBillingAppt] = useState<any | null>(null)
   // Read inside the long-lived queue subscription without resubscribing on language change.
   const isRtlRef = useRef(isRtl)
   useEffect(() => {
@@ -702,6 +704,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
         onCallNext={handleCallNext}
         onCompleteAndCallNext={handleCompleteAndCallNext}
         onOpenClinicalTab={(tab) => setActiveTab(tab)}
+        onOpenBilling={currentPatient ? () => setBillingAppt(currentPatient) : undefined}
         fallbackAllergies={rxFlags.allergies}
         fallbackChronic={rxFlags.chronicDiseases}
         caseHistory={caseHistory}
@@ -715,6 +718,16 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
         }
         waitingSince={waitingPatients.map((a) => a.arrivedAt || a.checkedInAt || a.createdAt || null)}
       />}
+
+      <AppointmentBillingModal
+        open={Boolean(billingAppt)}
+        onClose={() => setBillingAppt(null)}
+        slug={slug}
+        clinic={clinic}
+        appointment={billingAppt}
+        isRtl={isRtl}
+        dir={dir}
+      />
 
       {/* Main Split Workspace: Clinical Tabs + Collapsible Real-Time Queue */}
       <div className={`grid gap-4 items-start ${queueCollapsed ? 'lg:grid-cols-1' : 'lg:grid-cols-12'}`}>

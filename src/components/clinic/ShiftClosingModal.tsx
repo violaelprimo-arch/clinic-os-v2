@@ -16,6 +16,7 @@ import { openManualWhatsAppChat, getSavedWhatsAppTarget } from '@/lib/whatsappSh
 import { useLanguage } from '@/context/LanguageContext'
 import { toast } from 'sonner'
 import { Modal, ModalHeader } from '@/components/ui/modal'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { resolveAppointmentFinancials } from '@/lib/financial-reporting'
 
 export interface ShiftClosingModalProps {
@@ -26,6 +27,8 @@ export interface ShiftClosingModalProps {
   selectedBranchId?: string
   branches?: any[]
   selectedDate?: string
+  /** Called after the drawer was closed on the server (day ended). */
+  onShiftClosed?: () => void
 }
 
 export function ShiftClosingModal({
@@ -35,8 +38,10 @@ export function ShiftClosingModal({
   appointments = [],
   selectedBranchId = 'all',
   branches = [],
-  selectedDate
+  selectedDate,
+  onShiftClosed
 }: ShiftClosingModalProps) {
+  const [closingShift, setClosingShift] = useState(false)
   const { t, tDynamic, language, isRtl, dir } = useLanguage()
 
   // Cairo today date
@@ -273,7 +278,7 @@ export function ShiftClosingModal({
 
   // Send WhatsApp Action
   const handleSendWhatsApp = () => {
-    const doctorPhone = clinic?.phone || clinic?.whatsappNumber || clinic?.clinicPhone || ''
+    const doctorPhone = clinic?.doctorPhone || clinic?.doctorWhatsapp || clinic?.phone || clinic?.whatsappNumber || clinic?.clinicPhone || ''
     const targetMode = getSavedWhatsAppTarget()
 
     const formattedTime = new Intl.DateTimeFormat('ar-EG', {
@@ -319,6 +324,62 @@ ${metrics.totalDue > 0 ? `⚠️ مبالغ آجلة متبقية: ${metrics.tot
     toast.success((isRtl ? 'تم فتح واتساب وتعبئة تقرير تقفيل الوردية في الشات! اضغط Enter للإرسال 🚀' : 'WhatsApp opened with the shift report filled in. Press Enter to send 🚀'), {
       duration: 5000
     })
+  }
+
+  // Save + end the day + WhatsApp the doctor from the clinic number (server side).
+  const handleCloseShift = async () => {
+    if (closingShift) return
+    const ok = await confirmDialog({
+      title: isRtl ? 'تقفيل الخزينة وإنهاء اليوم؟' : 'Close the drawer and end the day?',
+      description: isRtl
+        ? 'هيتحفظ التقفيل، والحجز لليوم ده هيتقفل (الحجوزات الجديدة تروح لليوم اللي بعده)، والتقرير هيتبعت واتساب لرقم الدكتور الشخصي من رقم العيادة.'
+        : "The closing is saved, bookings for this day stop (new ones go to the next day) and the report is sent on WhatsApp to the doctor's personal number from the clinic number.",
+      confirmLabel: isRtl ? 'أيوه، قفّل' : 'Yes, close',
+      tone: 'warning',
+    })
+    if (!ok) return
+    setClosingShift(true)
+    try {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(clinic?.slug || '')}/day-control`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'close_shift',
+          date: activeDate,
+          branchId: selectedBranchId || 'all',
+          staffName,
+          pettyExpenses: Number(pettyExpenses) || 0,
+          expenseNotes,
+          closingNotes,
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data?.success) throw new Error(String(data?.error || 'CLOSE_FAILED'))
+      try { localStorage.setItem('clinic_staff_name', staffName) } catch {}
+      if (data.whatsapp?.sent) {
+        toast.success(isRtl ? 'الخزينة اتقفلت، اليوم خلص، والتقرير اتبعت للدكتور واتساب ✓' : 'Drawer closed, day ended and the report was sent to the doctor on WhatsApp ✓', { duration: 6000 })
+      } else {
+        const reason = String(data.whatsapp?.reason || '')
+        toast.warning(
+          reason === 'NO_DOCTOR_PHONE'
+            ? (isRtl ? 'اتقفلت، بس مفيش رقم شخصي للدكتور في الإعدادات. ضيفه علشان التقرير يتبعت تلقائي.' : "Closed, but the doctor's personal number is missing in Settings.")
+            : reason === 'WHATSAPP_NOT_LINKED'
+            ? (isRtl ? 'اتقفلت، بس واتساب العيادة مش مربوط. هنفتحلك واتساب تبعته بنفسك.' : 'Closed, but the clinic WhatsApp is not linked. Opening WhatsApp to send it yourself.')
+            : (isRtl ? 'اتقفلت، بس الرسالة متبعتتش تلقائي. هنفتحلك واتساب تبعته بنفسك.' : 'Closed, but the message could not be sent automatically. Opening WhatsApp.'),
+          { duration: 7000 },
+        )
+        if (data.message && data.doctorPhone) {
+          openManualWhatsAppChat({ phone: data.doctorPhone, message: data.message, target: getSavedWhatsAppTarget() })
+        }
+      }
+      onShiftClosed?.()
+      onClose()
+    } catch {
+      toast.error(isRtl ? 'معرفناش نقفل الخزينة. جرّب تاني.' : 'Could not close the drawer. Please try again.')
+    } finally {
+      setClosingShift(false)
+    }
   }
 
   return (
@@ -503,13 +564,24 @@ ${metrics.totalDue > 0 ? `⚠️ مبالغ آجلة متبقية: ${metrics.tot
               {isRtl ? 'طباعة تقرير الشيفت (80mm)' : 'Print Shift Report (80mm)'}
             </Button>
 
-            {/* Send WhatsApp */}
+            {/* Manual WhatsApp (fallback) */}
             <Button
               onClick={handleSendWhatsApp}
-              className="h-10 px-5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-md gap-1.5 cursor-pointer"
+              variant="ghost"
+              className="h-10 px-3 text-xs font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/10 rounded-xl gap-1.5 cursor-pointer"
+              title={isRtl ? 'فتح واتساب وإرسال التقرير يدوي' : 'Open WhatsApp and send by hand'}
             >
               <MessageCircle className="w-4 h-4" />
-              {isRtl ? 'إرسال التقرير واتساب للدكتور' : 'Send Report to Doctor via WhatsApp'}
+            </Button>
+
+            {/* Save + end the day + auto WhatsApp */}
+            <Button
+              onClick={handleCloseShift}
+              disabled={closingShift}
+              className="h-10 px-5 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-md gap-1.5 cursor-pointer"
+            >
+              {closingShift ? <ShieldCheck className="w-4 h-4 animate-pulse" /> : <CheckCircle2 className="w-4 h-4" />}
+              {isRtl ? 'حفظ وتقفيل اليوم' : 'Save & end the day'}
             </Button>
           </div>
         </div>

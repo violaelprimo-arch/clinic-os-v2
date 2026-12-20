@@ -549,10 +549,17 @@ export interface LabOrder {
     testName: string
     testCode: string
     price: number
+    /** Discount on this test only (reception), capped at its price. */
+    discountAmount?: number
     sampleType?: string
     prepInstructions?: string
   }>
+  /** Net amount due (after all discounts). */
   totalPrice: number
+  /** Before discounts; only set when a discount was given. */
+  grossPrice?: number
+  discountTotal?: number
+  invoiceDiscount?: { type: 'fixed' | 'percentage'; value: number; amount: number }
   paidAmount: number
   dueAmount: number
   paymentStatus: 'paid' | 'partial' | 'unpaid' | 'refunded'

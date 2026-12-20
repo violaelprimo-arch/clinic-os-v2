@@ -64,6 +64,7 @@ const PUBLIC_CLINIC_FIELDS = [
   'longitude',
   'branches',
   'services',
+  'internalServices',
   'workingHours',
   'weeklySchedule',
   'bookingAvailability',

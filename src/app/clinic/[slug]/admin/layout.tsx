@@ -37,6 +37,7 @@ import { OfflineSyncIndicator } from '@/components/offline/OfflineSyncIndicator'
 import { clearOfflineDataCache, clearOfflineSession, readOfflineSession, saveOfflineSession } from '@/lib/offline/session-cache'
 import { isNetworkError, listOutbox } from '@/lib/offline/outbox'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { StaffBookingModal } from '@/components/clinic/StaffBookingModal'
 
 export default function AdminLayout({
   children,
@@ -524,7 +525,7 @@ export default function AdminLayout({
       ? [{ id: 'doctor-workspace', name: t('nav_doctor_workspace', 'الدكتور'), href: `/clinic/${slug}/admin/doctor`, icon: Stethoscope }]
       : []),
     ...(role === 'doctor' || assistantPermissions.includes('appointments') || assistantPermissions.includes('in-clinic-booking')
-      ? [{ id: 'in-clinic-booking', name: t('nav_in_clinic_booking', 'الحجز'), href: `/clinic/${slug}/admin/booking`, icon: UserPlus }]
+      ? [{ id: 'in-clinic-booking', name: t('nav_in_clinic_booking', 'الحجز'), href: `/clinic/${slug}/admin?book=1`, icon: UserPlus }]
       : []),
     ...(role === 'doctor' || assistantPermissions.includes('patients')
       ? [{ id: 'patients', name: t('nav_patients', 'المرضى'), href: `/clinic/${slug}/admin/patients`, icon: Users }]
@@ -539,11 +540,30 @@ export default function AdminLayout({
   ]
 
   const [paletteOpen, setPaletteOpen] = useState(false)
+  // The in-clinic booking page is now a window opened from "حجز جديد".
+  const canBook = filteredNav.some((item: any) => item.id === 'in-clinic-booking')
+  const sidebarNav = filteredNav.filter((item: any) => item.id !== 'in-clinic-booking')
+  const [bookingOpen, setBookingOpen] = useState(false)
+  useEffect(() => {
+    const open = () => setBookingOpen(true)
+    window.addEventListener('yalla:open-staff-booking', open)
+    return () => window.removeEventListener('yalla:open-staff-booking', open)
+  }, [])
+  useEffect(() => {
+    if (typeof window === 'undefined' || !canBook) return
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('book') === '1') {
+      setBookingOpen(true)
+      params.delete('book')
+      const qs = params.toString()
+      window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`)
+    }
+  }, [pathname, canBook])
 
 
   const sidebarProps = {
     slug,
-    items: filteredNav as any,
+    items: sidebarNav as any,
     pathname,
     isRtl,
     language,
@@ -588,10 +608,23 @@ export default function AdminLayout({
         isRtl={isRtl}
         open={paletteOpen}
         onOpenChange={setPaletteOpen}
-        navItems={filteredNav.filter((item: any) => item.href) as any}
+        navItems={sidebarNav.filter((item: any) => item.href) as any}
       />
 
       <ClinicNavDrawer {...sidebarProps} open={mobileDrawerOpen} onOpenChange={setMobileDrawerOpen} />
+
+      {canBook && clinic && (
+        <StaffBookingModal
+          open={bookingOpen}
+          onClose={() => setBookingOpen(false)}
+          clinic={clinic}
+          slug={slug}
+          role={role}
+          branchId={selectedBranchId}
+          isRtl={isRtl}
+          dir={isRtl ? 'rtl' : 'ltr'}
+        />
+      )}
 
       {/* =========================================================================
           3. MAIN WORKSPACE AREA & TOPBAR
@@ -673,14 +706,15 @@ export default function AdminLayout({
             </Link>}
 
             {/* Primary action: new walk-in booking */}
-            {filteredNav.some((item: any) => item.id === 'in-clinic-booking') && (
-              <Link
-                href={`/clinic/${slug}/admin/booking`}
+            {canBook && (
+              <button
+                type="button"
+                onClick={() => setBookingOpen(true)}
                 className="motion-press hidden sm:inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-2xl bg-gradient-to-b from-[#1A8BFF] to-[#0A6FE6] px-4 text-sm font-black text-white shadow-lg shadow-primary/30 hover:brightness-110"
               >
                 <Plus className="h-4 w-4" />
                 {isRtl ? 'حجز جديد' : 'New booking'}
-              </Link>
+              </button>
             )}
 
             {/* Notification Center */}

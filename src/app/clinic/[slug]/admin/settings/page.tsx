@@ -1,5 +1,6 @@
 'use client'
 
+import { normalizeInternalServices, type InternalServiceDef } from '@/lib/appointment-billing'
 import React, { use, useState, useEffect, useRef, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -161,14 +162,15 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
   const [phones, setPhones] = useState<string[]>([''])
 
   // Services
-  const [services, setServices] = useState<any[]>([
-    { id: '1', name: 'كشف عادي', price: 250 },
-    { id: '2', name: 'استشارة', price: 150 },
-    { id: '3', name: 'كشف مستعجل', price: 400 },
-    { id: '4', name: 'متابعة دورية', price: 100 }
-  ])
+  // No made-up default services: the clinic's own list only.
+  const [services, setServices] = useState<any[]>([])
   const [newServiceName, setNewServiceName] = useState('')
   const [newServicePrice, setNewServicePrice] = useState<number>(200)
+  // Internal services (injection, ECG, dressing...) added during the visit,
+  // paid on the way out (doctor panel + reception).
+  const [internalServices, setInternalServices] = useState<InternalServiceDef[]>([])
+  const [newInternalName, setNewInternalName] = useState('')
+  const [newInternalPrice, setNewInternalPrice] = useState<string>('')
 
   // Payment
   const [isCashEnabled, setIsCashEnabled] = useState(true)
@@ -341,6 +343,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           if (data.services && data.services.length > 0) {
             setServices(data.services)
           }
+          setInternalServices(normalizeInternalServices(data.internalServices))
 
           // Fetch clinic branches for assistant assignment
           try {
@@ -405,6 +408,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           primaryColor: primaryColor || '#087CF4',
         } : {}),
         services: services || [],
+        internalServices: normalizeInternalServices(internalServices),
         assistantPermissions: assistantPermissions || [],
         averageVisitTime: Number(averageVisitTime) || 15,
         maxDailyBookings: Number(maxDailyBookings) || 0,
@@ -509,6 +513,14 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
     setNewServiceName('')
     setNewServicePrice(200)
     toast.success((isRtl ? 'تمت إضافة الخدمة' : 'Service added'))
+  }
+
+  const addInternalService = () => {
+    const name = newInternalName.trim()
+    if (!name) return toast.error(isRtl ? 'اكتب اسم الخدمة الداخلية' : 'Enter the internal service name')
+    setInternalServices((prev) => [...prev, { id: `int_${Date.now()}`, name, price: Math.max(0, Number(newInternalPrice) || 0), isActive: true }])
+    setNewInternalName('')
+    setNewInternalPrice('')
   }
 
   const removeService = (id: string) => {
@@ -865,6 +877,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
     setHidePrices(clinic.hidePrices === true)
     if (Array.isArray(clinic.weeklySchedule)) setWeeklySchedule(clinic.weeklySchedule)
     if (Array.isArray(clinic.services)) setServices(clinic.services)
+    if (Array.isArray(clinic.internalServices)) setInternalServices(normalizeInternalServices(clinic.internalServices))
     setAverageVisitTime(clinic.averageVisitTime || 15)
     setMaxDailyBookings(clinic.maxDailyBookings || 0)
 
@@ -2109,6 +2122,81 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {activeTab === 'services' && isOwnerSectionVisible(clinic, 'settings.services') && (
+        <div className="yalla-card mt-5 p-6 space-y-5">
+          <div className="pb-3 border-b border-border">
+            <h3 className="font-bold text-sm text-foreground">{isRtl ? 'الخدمات الداخلية (أثناء الكشف)' : 'Internal services (during the visit)'}</h3>
+            <p className="text-xs text-muted-foreground">
+              {isRtl
+                ? 'زي حقنة، رسم قلب، غيار جرح. الدكتور أو الاستقبال يضيفها للمريض، وتتحسب في الفاتورة ويدفعها وهو خارج، وتظهر في الحسابات.'
+                : 'Such as an injection, ECG or dressing. The doctor or reception adds them to the visit; they are billed, paid on the way out and counted in the accounts.'}
+            </p>
+          </div>
+          <div className="p-4 rounded-xl bg-muted/40 border border-border flex flex-col sm:flex-row gap-3 items-end">
+            <div className="flex-1 space-y-1 w-full">
+              <Label className="text-xs font-bold text-muted-foreground">{isRtl ? 'اسم الخدمة' : 'Service name'}</Label>
+              <Input
+                value={newInternalName}
+                onChange={e => setNewInternalName(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addInternalService() } }}
+                placeholder={isRtl ? 'مثال: حقنة عضل' : 'e.g. IM injection'}
+                className="h-10 text-xs rounded-xl bg-background"
+              />
+            </div>
+            <div className="w-full sm:w-40 space-y-1">
+              <Label className="text-xs font-bold text-muted-foreground">{isRtl ? 'السعر (ج.م)' : 'Price (EGP)'}</Label>
+              <Input
+                type="number"
+                min={0}
+                value={newInternalPrice}
+                onChange={e => setNewInternalPrice(e.target.value)}
+                className="h-10 text-xs rounded-xl bg-background"
+              />
+            </div>
+            <Button onClick={addInternalService} className="h-10 px-5 text-xs font-bold yalla-gradient-btn text-white rounded-xl shadow-xs">
+              <Plus className={`w-4 h-4 ${isRtl ? 'ml-1' : 'mr-1'}`} />
+              {isRtl ? 'إضافة' : 'Add'}
+            </Button>
+          </div>
+          {internalServices.length === 0 ? (
+            <p className="rounded-xl border border-dashed border-border p-4 text-center text-xs font-bold text-muted-foreground">
+              {isRtl ? 'لسه مفيش خدمات داخلية. ضيف أول خدمة فوق.' : 'No internal services yet. Add the first one above.'}
+            </p>
+          ) : (
+            <div className="divide-y divide-border">
+              {internalServices.map((svc) => (
+                <div key={svc.id} className="py-3 flex items-center justify-between gap-3">
+                  <Input
+                    value={svc.name}
+                    onChange={e => setInternalServices(prev => prev.map(x => x.id === svc.id ? { ...x, name: e.target.value } : x))}
+                    className="h-9 flex-1 text-xs font-bold rounded-xl"
+                  />
+                  <div className="flex items-center gap-1.5">
+                    <Input
+                      type="number"
+                      min={0}
+                      value={svc.price}
+                      onChange={e => setInternalServices(prev => prev.map(x => x.id === svc.id ? { ...x, price: Math.max(0, Number(e.target.value) || 0) } : x))}
+                      className="h-9 w-24 text-xs font-black rounded-xl tabular-nums"
+                    />
+                    <span className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'ج.م' : 'EGP'}</span>
+                  </div>
+                  <Button
+                    size="icon"
+                    variant="ghost"
+                    onClick={() => setInternalServices(prev => prev.filter(x => x.id !== svc.id))}
+                    className="text-muted-foreground hover:text-rose-600 hover:bg-rose-500/10"
+                    aria-label={isRtl ? 'حذف' : 'Remove'}
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
