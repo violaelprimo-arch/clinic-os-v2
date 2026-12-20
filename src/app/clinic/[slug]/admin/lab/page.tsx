@@ -21,6 +21,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import {
+  isLabOrderWaitingInQueue,
   LAB_STATUS_LABELS,
   LAB_STATUS_LABELS_EN,
   type InventoryItem,
@@ -100,7 +101,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
     try {
       const [labRes, invRes] = await Promise.all([
         fetchLabSnapshot(slug, `/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store', credentials: 'same-origin' }),
-        fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory`, { cache: 'no-store', credentials: 'same-origin' }).catch(() => null),
+        fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory?scope=lab`, { cache: 'no-store', credentials: 'same-origin' }).catch(() => null),
       ])
       if (labRes.status === 403) {
         setForbidden(true)
@@ -130,7 +131,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
     let cancelled = false
     Promise.all([
       fetchLabSnapshot(slug, `/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store', credentials: 'same-origin' }),
-      fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory`, { cache: 'no-store', credentials: 'same-origin' }).catch(() => null),
+      fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory?scope=lab`, { cache: 'no-store', credentials: 'same-origin' }).catch(() => null),
     ])
       .then(async ([labRes, invRes]) => {
         if (cancelled) return
@@ -447,7 +448,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
               .filter((o) => o.status !== 'cancelled' && o.status !== 'approved' && o.status !== 'delivered')
               .sort((a, b) => Number(a.labQueueNumber || 9999) - Number(b.labQueueNumber || 9999))
             const currentLab = todaySorted.find((o) => o.status === 'sample_collected') || null
-            const waitingLab = todaySorted.filter((o) => o.status === 'requested' || o.status === 'awaiting_sample')
+            const waitingLab = todaySorted.filter((o) => isLabOrderWaitingInQueue(o))
             const skippedLab = todaySorted.filter((o) => o.status === 'skipped' || o.status === 'no_show')
             const inAnalysisLab = todaySorted.filter((o) => o.status === 'in_analysis')
             const nextWaiting = waitingLab[0] || null

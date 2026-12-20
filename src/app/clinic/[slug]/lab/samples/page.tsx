@@ -11,12 +11,12 @@ import {
   AlertTriangle,
   ArrowLeft,
 } from 'lucide-react'
-import { motion } from 'framer-motion'
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
-import { getLabDisplayPatientName, LAB_STATUS_LABELS, normalizeLabPermissions, type LabOrder } from '@/lib/clinic-erp'
+import { getLabDisplayPatientName, isLabOrderAwaitingCheckIn, LAB_STATUS_LABELS, normalizeLabPermissions, type LabOrder } from '@/lib/clinic-erp'
 import { BarcodeSvg, generateCodeSvgMarkup } from '@/components/clinic/lab/BarcodeSvg'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
 import { printHtmlViaIframe } from '@/lib/printService'
@@ -45,6 +45,9 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
   const [transitioning, setTransitioning] = useState(false)
   const [labelMode, setLabelMode] = useState<'name_and_code' | 'code_only'>('name_and_code')
   const [stickerSize, setStickerSize] = useState<'thermal80' | 'label50x30'>('thermal80')
+  const reduceMotion = useReducedMotion()
+  // Rows that were just handed over: they get the strike + slide-down motion once.
+  const [justDelivered, setJustDelivered] = useState<string[]>([])
 
   const loadOrders = async () => {
     setLoading(true)
@@ -56,7 +59,8 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
       if (prof) setClinic(prof)
       const data = await res.json().catch(() => ({}))
       if (res.ok) {
-        const list = (data.orders || []) as LabOrder[]
+        // A doctor's request is not a sample until the lab books the patient in.
+        const list = ((data.orders || []) as LabOrder[]).filter((o) => !isLabOrderAwaitingCheckIn(o))
         setOrders(list)
         if (!selectedOrder && list[0]) setSelectedOrder(list[0])
         else if (selectedOrder) {
@@ -78,10 +82,16 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
-    if (!q) return orders
-    return orders.filter((o) =>
-      `${o.orderNumber || ''} ${o.patientName || ''} ${o.patientCode || ''}`.toLowerCase().includes(q),
-    )
+    const base = q
+      ? orders.filter((o) =>
+          `${o.orderNumber || ''} ${o.patientName || ''} ${o.patientCode || ''}`.toLowerCase().includes(q),
+        )
+      : orders
+    // Handed-over results sink to the bottom; the rest keep the server order (newest first).
+    return base
+      .map((o, i) => ({ o, i }))
+      .sort((a, b) => Number(a.o.status === 'delivered') - Number(b.o.status === 'delivered') || a.i - b.i)
+      .map(({ o }) => o)
   }, [orders, query])
 
   const handleTransition = async (orderId: string, toStatus: string) => {
@@ -92,6 +102,13 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
       const data = await res.json().catch(() => ({}))
       if (!res.ok) return toast.error(data.error || 'تعذر تحديث المرحلة')
       toast.success(`تم تحديث الحالة إلى: ${LAB_STATUS_LABELS[toStatus as keyof typeof LAB_STATUS_LABELS] || toStatus}`)
+      if (toStatus === 'delivered') {
+        setJustDelivered((prev) => [...prev, orderId])
+        // Update the row in place first so it slides down without waiting for the reload.
+        setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: 'delivered' } : o)))
+        window.setTimeout(() => void loadOrders(), 900)
+        return
+      }
       await loadOrders()
     } catch {
       toast.error('تعذر الاتصال بالخادم')
@@ -389,7 +406,7 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
                 </tr>
               </thead>
               <tbody className="divide-y divide-border/70">
-                {loading ? (
+                {loading && orders.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="py-8 text-center text-muted-foreground">
                       جاري تحميل العينات...
@@ -402,16 +419,23 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
                     </td>
                   </tr>
                 ) : (
-                  filtered.map((ord) => {
+                  <AnimatePresence initial={false}>
+                  {filtered.map((ord) => {
                     const needsReview = ord.status === 'ready_for_review'
                     const checked = checkedIds.includes(ord.id)
                     const next = NEXT_STAGE[ord.status]
+                    const delivered = ord.status === 'delivered'
+                    const animateStrike = delivered && justDelivered.includes(ord.id) && !reduceMotion
                     return (
-                      <tr
+                      <motion.tr
                         key={ord.id}
+                        layout={reduceMotion ? false : 'position'}
+                        transition={{ layout: { type: 'spring', stiffness: 170, damping: 24 }, duration: 0.3 }}
+                        initial={false}
+                        animate={{ opacity: delivered ? 0.6 : 1 }}
                         onClick={() => setSelectedOrder(ord)}
                         className={`cursor-pointer transition-colors ${
-                          selectedOrder?.id === ord.id ? 'bg-[#0D9488]/10' : 'hover:bg-muted/30'
+                          selectedOrder?.id === ord.id ? 'bg-[#0D9488]/10' : delivered ? 'bg-muted/20' : 'hover:bg-muted/30'
                         }`}
                       >
                         <td className="py-2.5 px-2" onClick={(e) => e.stopPropagation()}>
@@ -425,9 +449,27 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
                             }
                           />
                         </td>
-                        <td className="py-2.5 px-2 font-mono font-black text-[#087BFF]">{ord.orderNumber}</td>
-                        <td className="py-2.5 px-2 font-bold">{getLabDisplayPatientName(ord, clinic?.labPermissions)}</td>
-                        <td className="py-2.5 px-2 text-center text-muted-foreground">
+                        <td className={`py-2.5 px-2 font-mono font-black ${delivered ? 'text-muted-foreground line-through decoration-2' : 'text-[#087BFF]'}`}>
+                          {ord.orderNumber}
+                        </td>
+                        <td className="py-2.5 px-2 font-bold">
+                          <span className="relative inline-block">
+                            <span className={delivered && !animateStrike ? 'line-through decoration-2 decoration-emerald-600/70 text-muted-foreground' : delivered ? 'text-muted-foreground' : ''}>
+                              {getLabDisplayPatientName(ord, clinic?.labPermissions)}
+                            </span>
+                            {animateStrike && (
+                              <motion.span
+                                aria-hidden
+                                initial={{ scaleX: 0 }}
+                                animate={{ scaleX: 1 }}
+                                transition={{ duration: 0.45, ease: 'easeOut' }}
+                                style={{ originX: 1 }}
+                                className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-emerald-600/80"
+                              />
+                            )}
+                          </span>
+                        </td>
+                        <td className={`py-2.5 px-2 text-center text-muted-foreground ${delivered ? 'line-through' : ''}`}>
                           {(ord.tests || [])[0]?.sampleType || (ord.orderType === 'radiology' ? 'أشعة' : 'دم')}
                         </td>
                         <td className="py-2.5 px-2 text-center">
@@ -435,6 +477,8 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
                             className={`border-0 text-[10px] ${
                               needsReview
                                 ? 'bg-amber-500/15 text-amber-700'
+                                : delivered
+                                ? 'bg-emerald-500/15 text-emerald-700'
                                 : 'bg-[#0D9488]/15 text-[#0D9488]'
                             }`}
                           >
@@ -458,9 +502,10 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
                             <span className="text-[10px] text-emerald-600 font-bold">مكتمل ✓</span>
                           )}
                         </td>
-                      </tr>
+                      </motion.tr>
                     )
-                  })
+                  })}
+                  </AnimatePresence>
                 )}
               </tbody>
             </table>

@@ -17,7 +17,7 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { publishClinicQueueSignal, subscribeClinicQueueSignal } from '@/lib/queueSync'
 import { MotionStagger, MotionStaggerItem } from '@/components/common/MotionShell'
-import { getLabDisplayPatientName, type LabOrder } from '@/lib/clinic-erp'
+import { getLabDisplayPatientName, isLabOrderWaitingInQueue, type LabOrder } from '@/lib/clinic-erp'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
 
 export default function LabWaitingTvPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -71,7 +71,7 @@ export default function LabWaitingTvPage({ params }: { params: Promise<{ slug: s
 
   const currentInRoom = orders.find((o) => o.status === 'sample_collected') || null
   const waitingLabOrders = orders
-    .filter((o) => o.status === 'requested' || o.status === 'awaiting_sample')
+    .filter((o) => isLabOrderWaitingInQueue(o))
     .sort((a, b) => Number(a.labQueueNumber || 9999) - Number(b.labQueueNumber || 9999))
   const nextWaiting = waitingLabOrders[0] || null
 

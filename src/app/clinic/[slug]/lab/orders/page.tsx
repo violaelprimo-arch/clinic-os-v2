@@ -21,7 +21,7 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { useLanguage } from '@/context/LanguageContext'
-import { LAB_STATUS_LABELS, LAB_STATUS_LABELS_EN, type LabOrder, type LabTestDefinition } from '@/lib/clinic-erp'
+import { isLabOrderAwaitingCheckIn, isLabOrderPerformed, LAB_STATUS_LABELS, LAB_STATUS_LABELS_EN, type LabOrder, type LabTestDefinition } from '@/lib/clinic-erp'
 import { LabKpiCard } from '@/components/clinic/lab/YallaLabMotion'
 import { Modal, ModalHeader } from '@/components/ui/modal'
 import { fetchLabSnapshot, labMutation, useLabOfflineReload } from '@/lib/offline/lab-offline'
@@ -242,9 +242,15 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
                           </Badge>
                         </td>
                         <td className="py-3 px-3 text-center">
-                          <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 text-[10px]">
-                            {LAB_STATUS_LABELS[ord.status] || ord.status}
-                          </Badge>
+                          {isLabOrderAwaitingCheckIn(ord) ? (
+                            <Badge className="bg-[#7C3AED]/15 text-[#6D28D9] dark:text-[#C4B5FD] border-0 text-[10px]">
+                              لسه ماتحجزش
+                            </Badge>
+                          ) : (
+                            <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 text-[10px]">
+                              {LAB_STATUS_LABELS[ord.status] || ord.status}
+                            </Badge>
+                          )}
                         </td>
                         <td className="py-3 px-3 text-center font-mono font-bold">
                           {ord.dueAmount > 0 ? (
@@ -335,14 +341,22 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
               </div>
 
               <div className="flex flex-col gap-2 pt-2 border-t border-border">
-                <Link
-                  href={`/clinic/${slug}/lab/${selectedOrder.orderType === 'radiology' ? 'radiology' : 'tests'}?orderId=${selectedOrder.id}`}
-                >
-                  <Button type="button" className="w-full rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white text-xs font-bold gap-1.5 cursor-pointer">
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>فتح محرر النتائج والتقرير</span>
-                  </Button>
-                </Link>
+                {isLabOrderPerformed(selectedOrder) ? (
+                  <Link
+                    href={`/clinic/${slug}/lab/${selectedOrder.orderType === 'radiology' ? 'radiology' : 'tests'}?orderId=${selectedOrder.id}`}
+                  >
+                    <Button type="button" className="w-full rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white text-xs font-bold gap-1.5 cursor-pointer">
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>فتح محرر النتائج والتقرير</span>
+                    </Button>
+                  </Link>
+                ) : (
+                  <p className="rounded-xl bg-muted/60 px-3 py-2 text-[11px] font-bold text-muted-foreground text-center">
+                    {isLabOrderAwaitingCheckIn(selectedOrder)
+                      ? 'طلب من الدكتور: احجزه من لوحة المعمل الأول'
+                      : 'النتيجة هتفتح بعد تسجيل إن المريض عمل التحليل / الأشعة'}
+                  </p>
+                )}
                 <Button
                   type="button"
                   variant="outline"

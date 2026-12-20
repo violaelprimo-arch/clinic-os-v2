@@ -28,8 +28,20 @@ import { BarcodeSvg } from '@/components/clinic/lab/BarcodeSvg'
 import { A4LabReport, ReportDesignControls, type LabReportDesignStyle } from '@/components/clinic/lab/A4LabReport'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
 import { MotionStagger, MotionStaggerItem } from '@/components/common/MotionShell'
-import { getLabDisplayPatientName, type LabOrder, type LabResultRecord, type LabTestDefinition, type RadiologyAttachment } from '@/lib/clinic-erp'
+import {
+  getLabDisplayPatientName,
+  isLabOrderPendingResult,
+  isLabOrderPerformed,
+  isLabOrderResultFinal,
+  type LabOrder,
+  type LabResultRecord,
+  type LabTestDefinition,
+  type RadiologyAttachment,
+} from '@/lib/clinic-erp'
 import { fetchLabSnapshot, labMutation, useLabOfflineReload } from '@/lib/offline/lab-offline'
+import { isQueuedResponse } from '@/lib/offline/offline-fetch'
+import { LabResultQueueList, type LabResultListTab } from '@/components/clinic/lab/LabResultQueueList'
+import { sendLabResultOnWhatsApp } from '@/components/clinic/lab/send-lab-result'
 
 export default function LabRadiologyPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
@@ -62,6 +74,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
   const [quickPatientPhone, setQuickPatientPhone] = useState('')
   const [quickStudyId, setQuickStudyId] = useState(RADIOLOGY_REPORT_TEMPLATES[0].id)
   const [creatingQuick, setCreatingQuick] = useState(false)
+  const [listTab, setListTab] = useState<LabResultListTab>('pending')
 
   useEffect(() => {
     try {
@@ -121,12 +134,21 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
           ],
           paymentStatus: 'unpaid',
         })
+      if (isQueuedResponse(res)) {
+        await loadData()
+        return
+      }
       const data = await res.json().catch(() => ({}))
       if (!res.ok) return toast.error(data.error || 'تعذر إنشاء طلب الأشعة')
+      // Written straight from the scan room: the study is done, so the report opens now.
+      if (data.order?.id) {
+        await labMutation(slug, { action: 'queue_action', orderId: data.order.id, queueAction: 'complete_sample' }).catch(() => null)
+      }
       toast.success('تم إنشاء طلب الأشعة وفتح التقرير')
       setQuickPatientName('')
       setQuickPatientPhone('')
       await loadData()
+      setListTab('pending')
       if (data.order?.id) setSelectedOrderId(data.order.id)
     } catch {
       toast.error('تعذر الاتصال بالخادم')
@@ -135,7 +157,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
     }
   }
 
-  const loadData = async () => {
+  const loadData = async (): Promise<LabOrder[]> => {
     try {
       const [res, clinicProfile] = await Promise.all([
         fetchLabSnapshot(slug, `/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store' }),
@@ -153,18 +175,20 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
         setOrders(radOrders)
         setResults((data.results || []) as LabResultRecord[])
         setTests((data.tests || []) as LabTestDefinition[])
-        if (queryOrderId && radOrders.some((o) => o.id === queryOrderId)) {
-          setSelectedOrderId(queryOrderId)
-        } else if (!selectedOrderId && radOrders[0]) {
-          const active =
-            radOrders.find((o) => o.status === 'sample_collected' || o.status === 'in_analysis') ||
-            radOrders[0]
-          if (active) setSelectedOrderId(active.id)
+        const linked = queryOrderId ? radOrders.find((o) => o.id === queryOrderId) : null
+        if (linked && isLabOrderPerformed(linked)) {
+          setSelectedOrderId(linked.id)
+          setListTab(isLabOrderResultFinal(linked) ? 'final' : 'pending')
+        } else if (!selectedOrderId) {
+          const firstPending = radOrders.find((o) => isLabOrderPendingResult(o))
+          if (firstPending) setSelectedOrderId(firstPending.id)
         }
+        return radOrders
       }
     } catch {
       toast.error('تعذر تحميل بيانات الأشعة')
     }
+    return []
   }
   useLabOfflineReload(() => loadData())
 
@@ -173,7 +197,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
   }, [slug, queryOrderId])
 
   const selectedOrder = useMemo(
-    () => orders.find((o) => o.id === selectedOrderId) || null,
+    () => orders.find((o) => o.id === selectedOrderId && isLabOrderPerformed(o)) || null,
     [orders, selectedOrderId],
   )
   const existingResult = useMemo(
@@ -232,27 +256,57 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
     }
   }
 
-  const handleSave = async (approve: boolean) => {
+  const printSoon = () => {
+    window.setTimeout(() => window.print(), 250)
+  }
+
+  const handleSave = async (approve: boolean, print = false) => {
     if (!selectedOrder) return toast.error('اختر مريضاً أولاً')
+    const savedOrderId = selectedOrder.id
+    const wasFinal = isLabOrderResultFinal(selectedOrder)
     setSaving(true)
     try {
-      const res = await labMutation(slug, {
-          action: 'save_result',
-          orderId: selectedOrder.id,
-          resultId: existingResult?.id,
-          resultType: 'radiology',
-          radiologyModality: modality,
-          radiologyFindings: findings,
-          radiologyImpression: impression,
-          radiologyRecommendations: recommendations,
-          radiologyAttachments: attachments,
-          notes: impression,
-          approve,
-        })
-      const data = await res.json()
-      if (!res.ok) return toast.error(data.error || 'تعذر حفظ تقرير الأشعة')
-      toast.success(approve ? 'تم حفظ واعتماد تقرير الأشعة!' : 'تم حفظ مسودة تقرير الأشعة')
-      await loadData()
+      const body = {
+        action: 'save_result',
+        orderId: savedOrderId,
+        resultId: existingResult?.id,
+        resultType: 'radiology',
+        radiologyModality: modality,
+        radiologyFindings: findings,
+        radiologyImpression: impression,
+        radiologyRecommendations: recommendations,
+        radiologyAttachments: attachments,
+        notes: impression,
+        approve,
+      }
+      let res = await labMutation(slug, body)
+      let approvedNow = approve
+      if (!isQueuedResponse(res) && res.status === 403 && approve && print) {
+        res = await labMutation(slug, { ...body, approve: false })
+        approvedNow = false
+      }
+      if (!isQueuedResponse(res)) {
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) return toast.error(data.error || 'تعذر حفظ تقرير الأشعة')
+      }
+      if (print) window.print()
+      if (approvedNow && wasFinal) {
+        toast.success('تم حفظ التعديل على التقرير المعتمد')
+        await loadData()
+      } else if (approvedNow) {
+        toast.success(
+          selectedOrder.patientPhone
+            ? 'تم اعتماد التقرير ونقله لـ"جاهزة للطباعة"، وهيتبعت للمريض واتساب تلقائي'
+            : 'تم اعتماد التقرير ونقله لقائمة "جاهزة للطباعة"',
+        )
+        const fresh = await loadData()
+        const next = fresh.find((o) => o.id !== savedOrderId && isLabOrderPendingResult(o))
+        setListTab('pending')
+        setSelectedOrderId(next?.id || '')
+      } else {
+        toast.success(print ? 'اتحفظت المسودة واتبعتت للطباعة' : 'تم حفظ مسودة تقرير الأشعة')
+        await loadData()
+      }
     } catch {
       toast.error('تعذر الاتصال بالخادم')
     } finally {
@@ -260,29 +314,25 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
     }
   }
 
+  const handleCompleteScan = async (order: LabOrder) => {
+    const res = await labMutation(slug, { action: 'queue_action', orderId: order.id, queueAction: 'complete_sample' })
+    if (!isQueuedResponse(res)) {
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) return toast.error(data.error || 'تعذر تسجيل إتمام الأشعة')
+    }
+    toast.success('تم تسجيل إن المريض عمل الأشعة، اكتب التقرير')
+    await loadData()
+    setListTab('pending')
+    setSelectedOrderId(order.id)
+  }
+
   const handleSendWhatsApp = async () => {
     if (!selectedOrder) return
-    if (!selectedOrder.patientPhone) return toast.error('لا يوجد رقم هاتف مسجل لهذا المريض')
     setSendingWa(true)
     const imageLinks = attachments.map((a, i) => `صورة ${i + 1}: ${a.url}`).join('\n')
     const message = `تقرير الأشعة (${modality}) - ${selectedOrder.patientName}\nرقم الطلب: ${selectedOrder.orderNumber}\nالنتيجة / الخلاصة:\n${impression}\n${imageLinks}`
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/whatsapp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'send_custom',
-          phone: selectedOrder.patientPhone,
-          patientName: selectedOrder.patientName,
-          message,
-        }),
-      })
-      if (res.ok) {
-        toast.success('تم إرسال تقرير الأشعة عبر واتساب')
-      } else {
-        window.open(`https://wa.me/${selectedOrder.patientPhone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(message)}`, '_blank', 'noopener,noreferrer')
-        toast.info('تم فتح واتساب لإرسال التقرير')
-      }
+      await sendLabResultOnWhatsApp({ slug, order: selectedOrder, fallbackMessage: message })
     } finally {
       setSendingWa(false)
     }
@@ -314,48 +364,41 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
           <Button
             type="button"
             size="sm"
-            onClick={() => setSelectedOrderId(activeReceptionPatient.id)}
+            onClick={() => void handleCompleteScan(activeReceptionPatient)}
             className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold cursor-pointer"
           >
-            فتح تقرير الأشعة
+            تسجيل إتمام الأشعة وكتابة التقرير
           </Button>
         </div>
       )}
 
       <div className="grid xl:grid-cols-12 gap-5 items-start print:hidden">
         <div className="xl:col-span-3 yalla-card p-4 space-y-2.5 print:hidden">
-          <h3 className="text-xs font-black text-muted-foreground">طلبات الأشعة ({orders.length})</h3>
-          <div className="space-y-1.5 max-h-[580px] overflow-y-auto">
-            {orders.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-6 text-center">
-                لا توجد طلبات أشعة مسجلة بعد. يمكنك إنشاء طلب جديد مباشرة من النافذة المقابلة.
-              </p>
-            ) : (
-              orders.map((ord) => (
-                <button
-                  key={ord.id}
-                  type="button"
-                  onClick={() => setSelectedOrderId(ord.id)}
-                  className={`w-full text-right p-3 rounded-2xl border transition cursor-pointer ${
-                    ord.id === selectedOrderId ? 'border-primary bg-primary/10 shadow-xs' : 'border-border hover:bg-muted/40'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-xs truncate">
-                      <span className="font-mono text-primary ml-1">#{ord.labQueueNumber || '-'}</span>
-                      {getLabDisplayPatientName(ord, clinic?.labPermissions)}
-                    </span>
-                    <Badge variant="outline" className="text-[10px]">
-                      {ord.radiologyModality || 'أشعة'}
-                    </Badge>
-                  </div>
-                  <p className="text-[11px] text-muted-foreground mt-1 truncate">
-                    {(ord.tests || []).map((t) => t.testName).join('، ')}
-                  </p>
-                </button>
-              ))
-            )}
-          </div>
+          <LabResultQueueList
+            kind="radiology"
+            orders={orders}
+            selectedOrderId={selectedOrderId}
+            onSelect={setSelectedOrderId}
+            tab={listTab}
+            onTabChange={setListTab}
+            displayName={(o) => getLabDisplayPatientName(o, clinic?.labPermissions)}
+            onPrint={(id) => {
+              setSelectedOrderId(id)
+              printSoon()
+            }}
+          />
+          {selectedOrderId && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setSelectedOrderId('')}
+              className="w-full rounded-xl text-[11px] font-bold gap-1 cursor-pointer"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>طلب أشعة جديد مباشر</span>
+            </Button>
+          )}
         </div>
 
         <div className="xl:col-span-5 yalla-card p-5 space-y-5">
@@ -606,13 +649,17 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
                   </Button>
                   <Button type="button" disabled={saving} onClick={() => handleSave(true)} className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold gap-1.5 cursor-pointer">
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>حفظ واعتماد الأشعة</span>
+                    <span>{isLabOrderResultFinal(selectedOrder) ? 'حفظ التعديل' : 'حفظ واعتماد الأشعة'}</span>
+                  </Button>
+                  <Button type="button" disabled={saving} onClick={() => handleSave(true, true)} className="rounded-xl bg-[#082544] hover:bg-[#082544]/90 text-white text-xs font-bold gap-1.5 cursor-pointer">
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>حفظ وطباعة</span>
                   </Button>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button type="button" variant="outline" onClick={() => window.print()} className="rounded-xl text-xs font-bold gap-1.5 cursor-pointer">
                     <Printer className="w-3.5 h-3.5" />
-                    <span>طباعة التقرير</span>
+                    <span>طباعة فقط</span>
                   </Button>
                   <Button type="button" disabled={sendingWa} onClick={handleSendWhatsApp} className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold gap-1.5 cursor-pointer">
                     <Send className="w-3.5 h-3.5" />

@@ -13,8 +13,10 @@ import {
   type FirestoreTransactionHandle,
 } from './firebase-rest'
 import {
+  isLabOrderAwaitingCheckIn,
   normalizeSearchText,
   type ExpenseCategory,
+  type InventoryStockScope,
   type ExpenseRecord,
   type InventoryItem,
   type InventoryMovement,
@@ -632,6 +634,7 @@ export async function upsertInventoryItemServer(params: {
   expiryDate?: string
   batchNumber?: string
   notes?: string
+  stockScope?: InventoryStockScope
 }): Promise<InventoryItem> {
   const cleanName = String(params.name || '').trim()
   if (!cleanName) throw new Error('ITEM_NAME_REQUIRED')
@@ -659,6 +662,7 @@ export async function upsertInventoryItemServer(params: {
       expiryDate: params.expiryDate ?? existing.expiryDate,
       batchNumber: params.batchNumber ?? existing.batchNumber,
       notes: params.notes ?? existing.notes,
+      ...(params.stockScope || existing.stockScope ? { stockScope: params.stockScope || existing.stockScope } : {}),
       updatedAt: nowIso,
     }
     await activeStore.writeDoc(`clinic_inventory_items/${params.itemId}`, updated, true)
@@ -668,8 +672,10 @@ export async function upsertInventoryItemServer(params: {
   // Prevent duplicate item with exact same normalized name & unit within same clinic
   const existingItems = await queryAllErpByField('clinic_inventory_items', 'clinicId', params.clinicId)
   const normNew = normalizeSearchText(cleanName)
+  // The clinic and the lab keep separate stock, so the same name may exist once in each.
+  const sameScope = (i: any) => !params.stockScope || !i.stockScope || i.stockScope === params.stockScope
   const dup = existingItems.find(
-    (i: any) => i.status !== 'inactive' && normalizeSearchText(i.name) === normNew && i.unit === params.unit,
+    (i: any) => i.status !== 'inactive' && sameScope(i) && normalizeSearchText(i.name) === normNew && i.unit === params.unit,
   )
   if (dup) {
     throw new Error('DUPLICATE_INVENTORY_ITEM')
@@ -695,6 +701,7 @@ export async function upsertInventoryItemServer(params: {
     status: 'active',
     notes: params.notes || '',
     usageCount: 0,
+    stockScope: params.stockScope || 'clinic',
     createdAt: nowIso,
     updatedAt: nowIso,
   }
@@ -730,6 +737,7 @@ export async function createPurchaseServer(params: {
   notes?: string
   createdBy: string
   createdByRole: string
+  stockScope?: InventoryStockScope
 }): Promise<{ purchase: PurchaseRecord; expense: ExpenseRecord | null; deduplicated: boolean }> {
   if (!Array.isArray(params.items) || params.items.length === 0) {
     throw new Error('EMPTY_PURCHASE_ITEMS')
@@ -762,7 +770,10 @@ export async function createPurchaseServer(params: {
     let targetId = line.itemId ? String(line.itemId).trim() : ''
     if (!targetId) {
       const found = existingCatalog.find(
-        (i: any) => normalizeSearchText(i.name) === normalizeSearchText(line.itemName) && i.unit === line.unit,
+        (i: any) =>
+          (!params.stockScope || !i.stockScope || i.stockScope === params.stockScope) &&
+          normalizeSearchText(i.name) === normalizeSearchText(line.itemName) &&
+          i.unit === line.unit,
       )
       if (found) {
         targetId = found.id
@@ -779,6 +790,7 @@ export async function createPurchaseServer(params: {
           supplierName: params.supplierName,
           expiryDate: line.expiryDate,
           batchNumber: line.batchNumber,
+          stockScope: params.stockScope,
         })
         targetId = createdItem.id
         existingCatalog.push(createdItem)
@@ -882,6 +894,7 @@ export async function createPurchaseServer(params: {
           totalCost: lineTotal,
           referenceType: 'purchase',
           referenceId: deterministicPurchaseId,
+          ...(params.stockScope ? { stockScope: params.stockScope } : {}),
           notes: params.invoiceNumber || '',
           createdBy: params.createdBy,
           createdAt: ts.iso,
@@ -919,8 +932,8 @@ export async function createPurchaseServer(params: {
         clinicId: params.clinicId,
         branchId: params.branchId || 'main',
         branchName: params.branchName || '',
-        department: 'general',
-        description: `مشتريات مخزون: ${itemSummary}${params.supplierName ? ` — المورد: ${params.supplierName}` : ''}`,
+        department: params.stockScope === 'lab' ? 'lab' : 'general',
+        description: `${params.stockScope === 'lab' ? 'مشتريات مخزون المعمل' : 'مشتريات مخزون'}: ${itemSummary}${params.supplierName ? ` — المورد: ${params.supplierName}` : ''}`,
         amount: paidAmount,
         category: 'purchases',
         expenseDate: purchaseDate,
@@ -978,6 +991,7 @@ export async function createPurchaseServer(params: {
       status: 'completed',
       idempotencyKey: params.idempotencyKey || '',
       notes: params.notes || '',
+      ...(params.stockScope ? { stockScope: params.stockScope } : {}),
       createdBy: params.createdBy,
       createdAt: ts.iso,
       updatedAt: ts.iso,
@@ -1056,7 +1070,7 @@ export async function recordPurchasePaymentServer(params: {
       clinicId: params.clinicId,
       branchId: purchase.branchId || 'main',
       branchName: '',
-      department: 'general',
+      department: purchase.stockScope === 'lab' ? 'lab' : 'general',
       description: `سداد فاتورة مشتريات ${purchase.invoiceNumber || purchase.id}${purchase.supplierName ? ` — المورد: ${purchase.supplierName}` : ''}`,
       amount: appliedAmount,
       category: 'purchases',
@@ -1471,6 +1485,8 @@ export async function createLabOrderServer(params: {
     ...(params.radiologyModality ? { radiologyModality: params.radiologyModality } : {}),
     ...(params.clinicalIndication ? { clinicalIndication: params.clinicalIndication } : {}),
     ...(labQueueNumber !== undefined ? { labQueueNumber } : {}),
+    // A doctor's request from the prescription waits for the lab to book the patient in.
+    ...(labQueueNumber === undefined && params.prescriptionId ? { awaitingCheckIn: true } : {}),
     ...(effectiveIdempotencyKey ? { idempotencyKey: effectiveIdempotencyKey } : {}),
     suppliesConsumed: false,
     suppliesConsumptionCost: 0,
@@ -1488,6 +1504,103 @@ export async function createLabOrderServer(params: {
 
   const id = await activeStore.createDoc('clinic_lab_orders', orderData)
   return { id, ...orderData }
+}
+
+/**
+ * The lab books a patient in for a doctor's request: the chosen tests get a lab
+ * queue number (and optional payment); tests the patient is not doing now stay
+ * behind as a new doctor request so they can be booked another day.
+ */
+export async function checkInLabOrderServer(params: {
+  clinicId: string
+  orderId: string
+  testIndexes?: number[]
+  paymentStatus?: 'paid' | 'unpaid'
+  paymentMethod?: PaymentMethodType
+  actor: string
+}): Promise<{ order: LabOrder; remainderOrder?: LabOrder }> {
+  const order = (await activeStore.readDoc(`clinic_lab_orders/${params.orderId}`)) as LabOrder | null
+  if (!order || order.clinicId !== params.clinicId) throw new Error('LAB_ORDER_NOT_FOUND')
+  if (!isLabOrderAwaitingCheckIn(order)) throw new Error('LAB_ORDER_ALREADY_BOOKED')
+
+  const allTests = Array.isArray(order.tests) ? order.tests : []
+  const wanted = Array.isArray(params.testIndexes)
+    ? Array.from(new Set(params.testIndexes.map(Number).filter((i) => Number.isInteger(i) && i >= 0 && i < allTests.length)))
+    : allTests.map((_, i) => i)
+  if (!wanted.length) throw new Error('LAB_CHECKIN_NO_TESTS')
+  const chosen = allTests.filter((_, i) => wanted.includes(i))
+  const remaining = allTests.filter((_, i) => !wanted.includes(i))
+
+  const ts = getCairoTimestampParts()
+  const branchId = String(order.branchId || 'main')
+  // The patient is booked for today, whatever day the doctor wrote the request.
+  const orderDate = ts.dateYmd
+  const labQueueNumber = await nextMonotonicCounter(`${params.clinicId}_lab_q_${branchId}_${orderDate}`, 0)
+
+  const totalPrice = Number(chosen.reduce((acc, t) => acc + (Number(t.price) || 0), 0).toFixed(2))
+  const paid = params.paymentStatus === 'paid' ? totalPrice : 0
+  const dueAmount = Number((totalPrice - paid).toFixed(2))
+  const history = Array.isArray(order.transitionHistory) ? [...order.transitionHistory] : []
+  history.push({ fromStatus: order.status, toStatus: 'awaiting_sample', at: ts.iso, by: params.actor, notes: 'حجز طلب الطبيب في المعمل' })
+  const paymentHistory = Array.isArray(order.paymentHistory) ? [...order.paymentHistory] : []
+  if (paid > 0) {
+    paymentHistory.push({
+      id: `labpay_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`,
+      amount: paid,
+      paymentMethod: params.paymentMethod || 'cash',
+      paidAt: ts.iso,
+      paidDate: orderDate,
+      recordedBy: params.actor,
+    })
+  }
+
+  const patch: Partial<LabOrder> = {
+    tests: chosen,
+    totalPrice,
+    paidAmount: paid,
+    dueAmount,
+    paymentStatus: dueAmount === 0 && totalPrice > 0 ? 'paid' : 'unpaid',
+    paymentMethod: params.paymentMethod || order.paymentMethod || 'cash',
+    paymentHistory,
+    status: 'awaiting_sample',
+    orderDate,
+    labQueueNumber,
+    awaitingCheckIn: false,
+    checkedInAt: ts.iso,
+    checkedInBy: params.actor,
+    transitionHistory: history,
+    updatedAt: ts.iso,
+  }
+
+  let remainderOrder: LabOrder | undefined
+  if (remaining.length) {
+    const seq = await nextMonotonicCounter(`${params.clinicId}_lab_order`, 1000)
+    const remainderTotal = Number(remaining.reduce((acc, t) => acc + (Number(t.price) || 0), 0).toFixed(2))
+    const remainderData: Omit<LabOrder, 'id'> = {
+      ...order,
+      orderNumber: `LAB-${seq}`,
+      tests: remaining,
+      totalPrice: remainderTotal,
+      paidAmount: 0,
+      dueAmount: remainderTotal,
+      paymentStatus: 'unpaid',
+      paymentHistory: [],
+      status: 'requested',
+      awaitingCheckIn: true,
+      transitionHistory: [{ fromStatus: null, toStatus: 'requested', at: ts.iso, by: params.actor, notes: `باقي طلب الطبيب ${order.orderNumber}` }],
+      createdAt: ts.iso,
+      updatedAt: ts.iso,
+    }
+    delete (remainderData as Partial<LabOrder>).labQueueNumber
+    delete (remainderData as any).id
+    // A different key so the prescription de-duplication never folds it back into the booked order.
+    remainderData.idempotencyKey = `${order.idempotencyKey || order.id}:rest:${seq}`
+    const remainderId = await activeStore.createDoc('clinic_lab_orders', remainderData)
+    remainderOrder = { id: remainderId, ...remainderData }
+  }
+
+  await activeStore.writeDoc(`clinic_lab_orders/${params.orderId}`, patch as Record<string, any>, true)
+  return { order: { ...order, ...patch, id: params.orderId } as LabOrder, remainderOrder }
 }
 
 export async function collectLabOrderPaymentServer(params: {
