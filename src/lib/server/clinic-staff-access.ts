@@ -2,6 +2,7 @@ import 'server-only'
 import type { NextRequest } from 'next/server'
 import { verifySessionToken } from '@/lib/auth-crypto'
 import { isCurrentClinicDoctor } from '@/lib/clinic-credential-policy'
+import { resolveStaffAccess } from '@/lib/staff-permissions'
 import { readDocument } from './firebase-rest'
 import { getClinicMetaFromRoom, updateClinicMetaInRoom } from './queue-room-client'
 
@@ -27,7 +28,8 @@ export async function getCurrentClinicStaff(req: NextRequest, expectedSlug?: str
       Number(user.credentialsVersion || 0) !== Number(clinic.credentialsVersion || 0)) return null
   if (user.role === 'doctor') {
     if (!isCurrentClinicDoctor(user, clinic, user.clinicId, user.slug)) return null
-    return { user, clinic, clinicId: user.clinicId as string, accountKey: 'doctor' }
+    return { user, clinic, clinicId: user.clinicId as string, accountKey: 'doctor',
+      account: null as Record<string, any> | null, access: resolveStaffAccess(clinic, 'doctor') }
   }
   const normalized = (value: unknown) => typeof value === 'string' ? value.trim().toLowerCase() : ''
   const candidates = user.role === 'lab'
@@ -42,5 +44,9 @@ export async function getCurrentClinicStaff(req: NextRequest, expectedSlug?: str
   )) as Record<string, any> | undefined
   if (!account || String(account.branchId || '') !== String(user.branchId || '')) return null
   return { user, clinic, clinicId: user.clinicId as string,
-    accountKey: String(account.id || account.email || account.username) }
+    accountKey: String(account.id || account.email || account.username),
+    account: account as Record<string, any> | null,
+    // Effective sections, patient-data privacy and money visibility for this
+    // exact account (per-assistant overrides fall back to clinic defaults).
+    access: resolveStaffAccess(clinic, user.role, account) }
 }

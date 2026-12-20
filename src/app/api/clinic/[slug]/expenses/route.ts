@@ -28,6 +28,9 @@ export async function GET(
     if (!isClinicFeatureEnabled(staff.clinic, 'expenses') && !isClinicFeatureEnabled(staff.clinic, 'finance')) {
       return NextResponse.json({ error: 'قسم المصروفات غير مفعل لهذه العيادة' }, { status: 403, headers: noStore })
     }
+    if (!staff.access.canViewFinancials) {
+      return NextResponse.json({ error: 'غير مصرح لهذا الحساب بالاطلاع على الحسابات' }, { status: 403, headers: noStore })
+    }
 
     const expenses = await listExpensesServer(staff.clinicId)
     const { searchParams } = new URL(req.url)
@@ -78,6 +81,9 @@ async function handlePOST(
 
   if (!isClinicFeatureEnabled(staff.clinic, 'expenses') && !isClinicFeatureEnabled(staff.clinic, 'finance')) {
     return NextResponse.json({ error: 'قسم المصروفات غير مفعل لهذه العيادة' }, { status: 403, headers: noStore })
+  }
+  if (!staff.access.canViewFinancials) {
+    return NextResponse.json({ error: 'غير مصرح لهذا الحساب بتسجيل مصروفات' }, { status: 403, headers: noStore })
   }
 
   const body = await req.json().catch(() => ({}))

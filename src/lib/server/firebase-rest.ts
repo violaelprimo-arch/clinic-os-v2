@@ -473,6 +473,7 @@ export async function createAtomicAppointmentServer(
   maxLimit: number,
   observedActiveCount: number,
   observedMaxQueueNumber: number,
+  options: { existingId?: string } = {},
 ): Promise<{ id: string; queueNumber: number }> {
   const clinicId = String(appointment.clinic_id || '')
   const date = String(appointment.date || '')
@@ -486,7 +487,12 @@ export async function createAtomicAppointmentServer(
   const endpoint = documentUrl('').replace(/\/$/, '')
   const counterUrl = documentUrl(counterPath)
   const counterName = counterUrl.split('/v1/')[1]
-  const apptId = crypto.randomUUID()
+  // existingId: move an existing appointment to another day/branch (reschedule)
+  // and give it a fresh ticket from that day's counter in the same transaction.
+  const existingId = options.existingId && /^[a-zA-Z0-9_-]{1,128}$/.test(options.existingId)
+    ? options.existingId
+    : ''
+  const apptId = existingId || crypto.randomUUID()
   const appointmentName = documentUrl(`appointments/${apptId}`).split('/v1/')[1]
   const count = Math.max(0, Number(observedActiveCount) || 0)
   const maxQueue = Math.max(0, Number(observedMaxQueueNumber) || 0)
@@ -538,7 +544,7 @@ export async function createAtomicAppointmentServer(
             { update: { name: counterName, fields: (encode(counter).mapValue || {}).fields } },
             {
               update: { name: appointmentName, fields: (encode(appt).mapValue || {}).fields },
-              currentDocument: { exists: false },
+              currentDocument: { exists: Boolean(existingId) },
             },
           ],
         }),

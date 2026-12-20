@@ -12,6 +12,11 @@ import {
 export const dynamic = 'force-dynamic'
 
 export async function POST(req: NextRequest) {
+  // Seeds fake ERP rows (expenses, purchases, stock) into a clinic. Never on
+  // production data: fake numbers would mix into a real clinic's accounts.
+  if (process.env.NODE_ENV === 'production' && process.env.ENABLE_DEMO_SEED !== '1') {
+    return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404 })
+  }
   try {
     const isDev = process.env.NODE_ENV !== 'production'
     if (!isDev) {

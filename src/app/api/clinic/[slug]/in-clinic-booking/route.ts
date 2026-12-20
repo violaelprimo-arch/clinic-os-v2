@@ -60,9 +60,7 @@ async function handlePOST(
 
     // Assistant assistantPermissions check
     if (userRole === 'assistant') {
-      const permissions = Array.isArray(clinic.assistantPermissions)
-        ? clinic.assistantPermissions
-        : ['appointments']
+      const permissions = staff.access.sections
       if (!permissions.includes('appointments') && !permissions.includes('in-clinic-booking')) {
         return NextResponse.json({ error: 'ليس لديك صلاحية لتسجيل الحجوزات' }, { status: 403 })
       }

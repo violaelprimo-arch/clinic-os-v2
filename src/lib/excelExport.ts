@@ -168,12 +168,15 @@ export async function exportPatientsToExcel(
 export async function exportAppointmentsToExcel(
   appointments: any[],
   branchLabel: string = 'جميع الفروع',
-  clinicName: string = 'العيادة'
+  clinicName: string = 'العيادة',
+  options: { includeMoney?: boolean } = {},
 ): Promise<void> {
+  const includeMoney = options.includeMoney !== false
   const workbook = await createWorkbook('Yalla Clinic')
 
   const worksheet = workbook.addWorksheet('سجل الحجوزات')
-  worksheet.columns = [
+  const moneyKeys = new Set(['price', 'discount', 'netPrice'])
+  worksheet.columns = ([
     { header: 'الدور', key: 'queue', width: 10 },
     { header: 'اسم المريض', key: 'patientName', width: 24 },
     { header: 'رقم الهاتف', key: 'phone', width: 18 },
@@ -187,7 +190,7 @@ export async function exportAppointmentsToExcel(
     { header: 'حالة الكشف', key: 'examStatus', width: 16 },
     { header: 'التاريخ', key: 'date', width: 16 },
     { header: 'وقت التسجيل', key: 'time', width: 16 }
-  ]
+  ] as Array<{ header: string; key: string; width: number }>).filter((col) => includeMoney || !moneyKeys.has(col.key))
 
   const methodNames: Record<string, string> = {
     cash: 'كاش بالعيادة',
@@ -220,9 +223,7 @@ export async function exportAppointmentsToExcel(
       phone: sanitizeExcelValue(a.phone ? `'${a.phone}` : '—'),
       branch: sanitizeExcelValue(a.branchName || branchLabel),
       service: sanitizeExcelValue(a.serviceName || 'كشف'),
-      price: rawPrice,
-      discount: rawDiscount,
-      netPrice: rawNet,
+      ...(includeMoney ? { price: rawPrice, discount: rawDiscount, netPrice: rawNet } : {}),
       method: methodNames[a.paymentMethod] || a.paymentMethod || 'كاش',
       paymentStatus: paymentStatusNames[a.paymentStatus] || a.paymentStatus || 'غير محصل',
       examStatus: examStatusNames[a.status] || a.status || 'في الانتظار',

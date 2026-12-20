@@ -46,7 +46,7 @@ export async function GET(
     return NextResponse.json(
       {
         success: true,
-        clinic: toStaffClinicProfile(clinic!, clinicId, staff ? staff.user.role : 'owner', staff?.user?.branchId),
+        clinic: toStaffClinicProfile(clinic!, clinicId, staff ? staff.user.role : 'owner', staff?.user?.branchId, staff?.access),
       },
       { headers: { 'Cache-Control': 'private, no-store' } },
     )

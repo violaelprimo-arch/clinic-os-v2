@@ -18,6 +18,8 @@ import {
 } from '../queue-projections'
 import { computeQueueWatermark, type QueueWatermark } from '../queueSync'
 import { isClinicFeatureEnabled } from '../feature-flags'
+import { redactPatientForStaff } from '../clinic-erp'
+import { findAssistantAccountByKey, resolveStaffAccess } from '../staff-permissions'
 
 export interface QueueSocketAttachment {
   clinicId: string
@@ -515,6 +517,26 @@ export class QueueRoomDO extends DurableObject<CloudflareEnv> {
     })
   }
 
+  /** Drop an appointment from one day's snapshot (it moved to another day). */
+  async removeAppointment(params: {
+    clinicId: string
+    date: string
+    appointmentId: string
+    commitIso?: string | null
+  }): Promise<StoredDaySnapshot | null> {
+    const apptId = String(params.appointmentId || '')
+    const row = this.readDailyQueueRow(String(params.date || ''))
+    if (!apptId || !row) return null
+    const base = JSON.parse(row.appointments_json) as Array<Record<string, any>>
+    if (!base.some((a) => String(a.id) === apptId)) return null
+    return this.publishDaySnapshot({
+      clinicId: params.clinicId,
+      date: params.date,
+      appointments: base.filter((a) => String(a.id) !== apptId),
+      commitIso: params.commitIso || new Date().toISOString(),
+    })
+  }
+
   async getOrHydrateLabDay(params: {
     clinicId: string
     date: string
@@ -785,11 +807,22 @@ export class QueueRoomDO extends DurableObject<CloudflareEnv> {
     const publicClinic = sanitizeClinicPublicSummary(clinicDoc, attachment.clinicId)
 
     if (attachment.role === 'staff') {
+      // Assistant sockets get the same patient-data redaction as the REST
+      // queue, using that account's own privacy settings.
+      const assistantAccount = attachment.accountKey && attachment.accountKey !== 'doctor'
+        ? findAssistantAccountByKey(clinicDoc, attachment.accountKey)
+        : null
+      const visibleAppointments = attachment.accountKey && attachment.accountKey !== 'doctor'
+        ? (() => {
+            const { privacy } = resolveStaffAccess(clinicDoc, 'assistant', assistantAccount)
+            return appointments.map((a) => redactPatientForStaff(a, 'assistant', privacy))
+          })()
+        : appointments
       const payload = buildStaffQueuePayload({
         clinicId: attachment.clinicId,
         date: attachment.date,
         branchId: attachment.branchId,
-        appointments,
+        appointments: visibleAppointments,
         serverTime,
         queueWatermark,
         revision,
@@ -1027,6 +1060,8 @@ export class QueueRoomDO extends DurableObject<CloudflareEnv> {
           return Response.json(await this.publishDaySnapshot(params))
         case 'upsertAppointment':
           return Response.json(await this.upsertAppointment(params))
+        case 'removeAppointment':
+          return Response.json(await this.removeAppointment(params))
         case 'getOrHydrateLabDay':
           return Response.json(await this.getOrHydrateLabDay(params))
         case 'publishLabDaySnapshot':

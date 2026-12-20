@@ -37,6 +37,7 @@ import { OfflineSyncIndicator } from '@/components/offline/OfflineSyncIndicator'
 import { clearOfflineDataCache, clearOfflineSession, readOfflineSession, saveOfflineSession } from '@/lib/offline/session-cache'
 import { isNetworkError, listOutbox } from '@/lib/offline/outbox'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { StaffBookingModal } from '@/components/clinic/StaffBookingModal'
 
 export default function AdminLayout({
   children,
@@ -302,7 +303,25 @@ export default function AdminLayout({
     }
   }, [language])
 
-  const assistantPermissions = clinic?.assistantPermissions || ['appointments']
+  const assistantPermissions: string[] = Array.isArray(clinic?.assistantPermissions) ? clinic.assistantPermissions : ['appointments']
+  // An assistant without the reception section lands on the first section
+  // they are allowed to open instead of a blocked reception screen.
+  const assistantHome = useMemo(() => {
+    const order: Array<[string, string]> = [
+      ['appointments', ''], ['patients', '/patients'], ['prescriptions', '/prescriptions'],
+      ['lab', '/lab'], ['inventory', '/inventory'], ['accounts', '/accounts'],
+      ['finance', '/finance'], ['drugs', '/drugs'],
+    ]
+    const hit = order.find(([id]) => assistantPermissions.includes(id))
+    return hit ? `/clinic/${slug}/admin${hit[1]}` : null
+  }, [assistantPermissions, slug])
+  useEffect(() => {
+    if (role !== 'assistant' || !clinic || assistantPermissions.includes('appointments')) return
+    const base = `/clinic/${slug}/admin`
+    if ((pathname === base || pathname === `${base}/`) && assistantHome && assistantHome !== base) {
+      router.replace(assistantHome)
+    }
+  }, [role, clinic, assistantPermissions, pathname, slug, assistantHome, router])
   const primaryColor = clinic?.primaryColor || '#087CF4'
   const subscriptionSuspended = isClinicSuspended(clinic)
   const isHistoricalRoute = isSuspendedReadOnlyPath(pathname, slug)
@@ -506,7 +525,7 @@ export default function AdminLayout({
       ? [{ id: 'doctor-workspace', name: t('nav_doctor_workspace', 'الدكتور'), href: `/clinic/${slug}/admin/doctor`, icon: Stethoscope }]
       : []),
     ...(role === 'doctor' || assistantPermissions.includes('appointments') || assistantPermissions.includes('in-clinic-booking')
-      ? [{ id: 'in-clinic-booking', name: t('nav_in_clinic_booking', 'الحجز'), href: `/clinic/${slug}/admin/booking`, icon: UserPlus }]
+      ? [{ id: 'in-clinic-booking', name: t('nav_in_clinic_booking', 'الحجز'), href: `/clinic/${slug}/admin?book=1`, icon: UserPlus }]
       : []),
     ...(role === 'doctor' || assistantPermissions.includes('patients')
       ? [{ id: 'patients', name: t('nav_patients', 'المرضى'), href: `/clinic/${slug}/admin/patients`, icon: Users }]
@@ -514,18 +533,37 @@ export default function AdminLayout({
     ...(isPrescriptionsEnabled && (role === 'doctor' || assistantPermissions.includes('prescriptions'))
       ? [{ id: 'prescriptions', name: t('nav_prescriptions', 'الروشتات'), href: `/clinic/${slug}/admin/prescriptions`, icon: FileText }]
       : []),
-    ...(isFinanceEnabled && (role === 'doctor' || assistantPermissions.includes('accounts') || assistantPermissions.includes('finance'))
+    ...(isFinanceEnabled && (role === 'doctor' || assistantPermissions.includes('accounts'))
       ? [{ id: 'accounts', name: t('nav_accounts', (isRtl ? 'الحسابات' : 'Accounts')), href: `/clinic/${slug}/admin/accounts`, icon: Receipt }]
       : []),
     { id: 'more', name: t('actions', 'المزيد'), icon: Menu, isAction: true },
   ]
 
   const [paletteOpen, setPaletteOpen] = useState(false)
+  // The in-clinic booking page is now a window opened from "حجز جديد".
+  const canBook = filteredNav.some((item: any) => item.id === 'in-clinic-booking')
+  const sidebarNav = filteredNav.filter((item: any) => item.id !== 'in-clinic-booking')
+  const [bookingOpen, setBookingOpen] = useState(false)
+  useEffect(() => {
+    const open = () => setBookingOpen(true)
+    window.addEventListener('yalla:open-staff-booking', open)
+    return () => window.removeEventListener('yalla:open-staff-booking', open)
+  }, [])
+  useEffect(() => {
+    if (typeof window === 'undefined' || !canBook) return
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('book') === '1') {
+      setBookingOpen(true)
+      params.delete('book')
+      const qs = params.toString()
+      window.history.replaceState(null, '', `${window.location.pathname}${qs ? `?${qs}` : ''}`)
+    }
+  }, [pathname, canBook])
 
 
   const sidebarProps = {
     slug,
-    items: filteredNav as any,
+    items: sidebarNav as any,
     pathname,
     isRtl,
     language,
@@ -570,10 +608,23 @@ export default function AdminLayout({
         isRtl={isRtl}
         open={paletteOpen}
         onOpenChange={setPaletteOpen}
-        navItems={filteredNav.filter((item: any) => item.href) as any}
+        navItems={sidebarNav.filter((item: any) => item.href) as any}
       />
 
       <ClinicNavDrawer {...sidebarProps} open={mobileDrawerOpen} onOpenChange={setMobileDrawerOpen} />
+
+      {canBook && clinic && (
+        <StaffBookingModal
+          open={bookingOpen}
+          onClose={() => setBookingOpen(false)}
+          clinic={clinic}
+          slug={slug}
+          role={role}
+          branchId={selectedBranchId}
+          isRtl={isRtl}
+          dir={isRtl ? 'rtl' : 'ltr'}
+        />
+      )}
 
       {/* =========================================================================
           3. MAIN WORKSPACE AREA & TOPBAR
@@ -655,14 +706,15 @@ export default function AdminLayout({
             </Link>}
 
             {/* Primary action: new walk-in booking */}
-            {filteredNav.some((item: any) => item.id === 'in-clinic-booking') && (
-              <Link
-                href={`/clinic/${slug}/admin/booking`}
+            {canBook && (
+              <button
+                type="button"
+                onClick={() => setBookingOpen(true)}
                 className="motion-press hidden sm:inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-2xl bg-gradient-to-b from-[#1A8BFF] to-[#0A6FE6] px-4 text-sm font-black text-white shadow-lg shadow-primary/30 hover:brightness-110"
               >
                 <Plus className="h-4 w-4" />
                 {isRtl ? 'حجز جديد' : 'New booking'}
-              </Link>
+              </button>
             )}
 
             {/* Notification Center */}
@@ -753,6 +805,10 @@ export default function AdminLayout({
               pathname.includes('/admin/branches') ||
               pathname.includes('/admin/ai-training') ||
               pathname.includes('/admin/whatsapp') ||
+              (!assistantPermissions.includes('appointments') && (
+                pathname === `/clinic/${slug}/admin` || pathname === `/clinic/${slug}/admin/` ||
+                pathname.includes('/admin/booking') || pathname.includes('/admin/waiting-tv')
+              )) ||
               (pathname.includes('/admin/patients') && !assistantPermissions.includes('patients')) ||
               (pathname.includes('/admin/prescriptions') && !assistantPermissions.includes('prescriptions')) ||
               (pathname.includes('/admin/drugs') && !assistantPermissions.includes('drugs')) ||

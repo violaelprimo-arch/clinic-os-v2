@@ -207,6 +207,15 @@ export default function LabPortalLayout({
       ? navItems.filter((item) => item.id === 'reception' || labPerms.modules.includes(item.id))
       : navItems
 
+  // Route guard: a lab account can only open the modules granted to it in
+  // the doctor's lab permissions (typing the URL is not a way around it).
+  const currentModule = pathname.startsWith(`${base}/`) ? pathname.slice(base.length + 1).split('/')[0] : ''
+  const moduleBlocked =
+    user?.role === 'lab' &&
+    Boolean(currentModule) &&
+    navItems.some((item) => item.id === currentModule) &&
+    !labPerms.modules.includes(currentModule)
+
   const isItemActive = (href: string) => {
     if (href === base) return pathname === base
     return pathname === href || pathname.startsWith(`${href}/`)
@@ -371,7 +380,24 @@ export default function LabPortalLayout({
 
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto print:p-0 print:max-w-none">
           <MotionShell motionKey={pathname}>
-            {children}
+            {moduleBlocked ? (
+              <div className="max-w-lg mx-auto mt-12 p-8 rounded-3xl bg-card border border-rose-500/30 shadow-lg space-y-4 text-center" role="alert">
+                <h2 className="text-xl font-black text-foreground">
+                  {language === 'en' ? 'This section is not enabled for your account' : 'القسم ده مش متاح لحسابك'}
+                </h2>
+                <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                  {language === 'en'
+                    ? 'The doctor has not granted this lab account access to this section.'
+                    : 'الدكتور مفعّلش القسم ده لحسابات المعمل. ارجع للأقسام المتاحة لك.'}
+                </p>
+                <Link
+                  href={base}
+                  className="inline-flex items-center justify-center px-5 py-2.5 rounded-xl bg-primary text-primary-foreground font-bold text-sm shadow-sm hover:opacity-90 transition-opacity"
+                >
+                  {language === 'en' ? 'Back to lab dashboard' : 'الرجوع للوحة المعمل'}
+                </Link>
+              </div>
+            ) : children}
           </MotionShell>
           <OfflineSyncIndicator slug={slug} area="lab" loginHref={`/clinic/${slug}/login`} />
         </main>

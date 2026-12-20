@@ -230,8 +230,30 @@ export interface InventoryItem {
   notes?: string
   usageCount: number
   unitConversions?: Partial<Record<InventoryUnit, number>>
+  /** Which stock this item belongs to. Missing on legacy items: see resolveInventoryItemScope. */
+  stockScope?: InventoryStockScope
   createdAt: string
   updatedAt: string
+}
+
+/** The clinic and its lab keep separate stock books. */
+export type InventoryStockScope = 'clinic' | 'lab'
+
+export function normalizeInventoryScope(value: unknown): InventoryStockScope | null {
+  return value === 'lab' || value === 'clinic' ? value : null
+}
+
+/**
+ * Legacy items have no stockScope. An item that a lab test consumes, or that
+ * already has lab consumption movements, is lab stock; everything else is clinic stock.
+ */
+export function resolveInventoryItemScope(
+  item: Pick<InventoryItem, 'id' | 'stockScope'>,
+  labItemIds: Set<string>,
+): InventoryStockScope {
+  const explicit = normalizeInventoryScope(item.stockScope)
+  if (explicit) return explicit
+  return labItemIds.has(String(item.id)) ? 'lab' : 'clinic'
 }
 
 export interface InventoryMovement {
@@ -249,6 +271,7 @@ export interface InventoryMovement {
   referenceType?: 'purchase' | 'lab_order' | 'manual'
   referenceId?: string
   notes?: string
+  stockScope?: InventoryStockScope
   createdBy: string
   createdAt: string
 }
@@ -296,6 +319,7 @@ export interface PurchaseRecord {
   status: 'completed' | 'returned' | 'cancelled'
   idempotencyKey?: string
   notes?: string
+  stockScope?: InventoryStockScope
   createdBy: string
   createdAt: string
   updatedAt?: string
@@ -525,10 +549,17 @@ export interface LabOrder {
     testName: string
     testCode: string
     price: number
+    /** Discount on this test only (reception), capped at its price. */
+    discountAmount?: number
     sampleType?: string
     prepInstructions?: string
   }>
+  /** Net amount due (after all discounts). */
   totalPrice: number
+  /** Before discounts; only set when a discount was given. */
+  grossPrice?: number
+  discountTotal?: number
+  invoiceDiscount?: { type: 'fixed' | 'percentage'; value: number; amount: number }
   paidAmount: number
   dueAmount: number
   paymentStatus: 'paid' | 'partial' | 'unpaid' | 'refunded'
@@ -564,9 +595,51 @@ export interface LabOrder {
   suppliesConsumptionCost?: number
   resultId?: string
   resultPdfUrl?: string
+  /** A doctor's request from the prescription that the lab has not booked yet. */
+  awaitingCheckIn?: boolean
+  idempotencyKey?: string
+  checkedInAt?: string
+  checkedInBy?: string
   transitionHistory: LabOrderTransitionLog[]
   createdAt: string
   updatedAt: string
+}
+
+type LabOrderLike = Pick<LabOrder, 'status'> & Partial<Pick<LabOrder, 'labQueueNumber' | 'awaitingCheckIn' | 'prescriptionId'>>
+
+/**
+ * A doctor's lab/radiology request is only a request: it stays out of the lab
+ * queue, the TV and the samples list until the lab books the patient in.
+ * Older doctor requests have no awaitingCheckIn flag, so a prescription-linked
+ * order that is still `requested` with no queue number counts too.
+ */
+export function isLabOrderAwaitingCheckIn(o: LabOrderLike | null | undefined): boolean {
+  if (!o || o.status !== 'requested' || o.labQueueNumber) return false
+  if (o.awaitingCheckIn === false) return false
+  return o.awaitingCheckIn === true || Boolean(o.prescriptionId)
+}
+
+/** Booked and waiting to be called into the lab room. */
+export function isLabOrderWaitingInQueue(o: LabOrderLike | null | undefined): boolean {
+  if (!o) return false
+  return (o.status === 'requested' || o.status === 'awaiting_sample') && !isLabOrderAwaitingCheckIn(o)
+}
+
+/** The patient has had the sample drawn / the scan done, so a result can be written. */
+export const LAB_PERFORMED_STATUSES: LabOrderStatus[] = ['in_analysis', 'ready_for_review', 'approved', 'delivered']
+
+export function isLabOrderPerformed(o: Pick<LabOrder, 'status'> | null | undefined): boolean {
+  return Boolean(o && LAB_PERFORMED_STATUSES.includes(o.status))
+}
+
+/** Result written but not approved yet. */
+export function isLabOrderPendingResult(o: Pick<LabOrder, 'status'> | null | undefined): boolean {
+  return Boolean(o && (o.status === 'in_analysis' || o.status === 'ready_for_review'))
+}
+
+/** Approved (or already handed over) results that can be printed again. */
+export function isLabOrderResultFinal(o: Pick<LabOrder, 'status'> | null | undefined): boolean {
+  return Boolean(o && (o.status === 'approved' || o.status === 'delivered'))
 }
 
 export interface LabResultRow {
@@ -729,7 +802,8 @@ export function redactPatientForStaff<T extends Record<string, any>>(
 
   const copy: Record<string, any> = { ...record }
   if (!privacy.showPatientName) {
-    const turnLabel = copy.queueNumber ? `مريض #${copy.queueNumber}` : 'مريض'
+    const turn = copy.queueNumber ?? copy.queue_number
+    const turnLabel = turn ? `مريض #${turn}` : 'مريض'
     copy.name = turnLabel
     copy.patientName = turnLabel
     copy.nameHidden = true

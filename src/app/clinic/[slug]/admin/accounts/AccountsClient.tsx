@@ -11,12 +11,16 @@ import {
   Receipt, Wallet, CreditCard, Banknote,
   Search, Printer,
   Calendar, Eye, FileSpreadsheet, X,
-  ChevronLeft, ChevronRight
+  ChevronLeft, ChevronRight, Pencil, Trash2, Tag, Clock3, RotateCcw, TrendingUp, ArrowUpRight
 } from 'lucide-react'
+import Link from 'next/link'
+import { KpiTile } from '@/components/clinic/finance/FinanceUi'
+import { RevenueEditModal, callFinanceEntriesApi } from '@/components/clinic/FinanceEntryModals'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { Modal, ModalFooter, ModalHeader } from '@/components/ui/modal'
 import { db } from '@/lib/firebase'
 import { collection, query, where, onSnapshot, limit } from 'firebase/firestore'
 import { toast } from 'sonner'
-import { AnimatedNumber } from '@/components/common/AnimatedNumber'
 import type { InvoiceData } from '@/components/clinic/InvoiceView'
 import { formatCairo12Hour } from '@/lib/queue-calculator'
 import { useLanguage } from '@/context/LanguageContext'
@@ -55,8 +59,9 @@ export default function AccountsClient({ slug }: { slug: string }) {
   const [methodFilter, setMethodFilter] = useState('ALL')
   const [statusFilter, setStatusFilter] = useState('ALL')
   const [search, setSearch] = useState('')
-  const [fromDate, setFromDate] = useState('')
-  const [toDate, setToDate] = useState('')
+  // The accounts screen is the daily cash desk: open on today; "All" is one tap away.
+  const [fromDate, setFromDate] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date()))
+  const [toDate, setToDate] = useState(() => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date()))
   const [selectedBranchId, setSelectedBranchId] = useState<string>(() => {
     if (typeof window !== 'undefined') {
       return localStorage.getItem('clinic_selected_branch') || 'all'
@@ -86,7 +91,10 @@ export default function AccountsClient({ slug }: { slug: string }) {
     }
   }
   const [currentPage, setCurrentPage] = useState(1)
-  const itemsPerPage = 10
+  const itemsPerPage = 15
+  const [discountTarget, setDiscountTarget] = useState<any | null>(null)
+  const [discountValue, setDiscountValue] = useState('')
+  const [editingRevenue, setEditingRevenue] = useState<Record<string, any> | null>(null)
 
   const todayCairoStr = useMemo(() => {
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date())
@@ -285,6 +293,45 @@ export default function AccountsClient({ slug }: { slug: string }) {
     }
   }
 
+  /** Doctor only: drop a revenue entry from every report (the visit itself stays). Same API as Financial Reports. */
+  const handleRemoveRevenue = async (item: any) => {
+    if (!isDoctor || isReadOnly || isProcessing) return
+    const ok = await confirmDialog({
+      tone: 'danger',
+      title: isRtl ? `حذف عملية ${item.patientName || ''}؟` : `Delete the entry for ${item.patientName || 'this patient'}?`,
+      description: isRtl
+        ? 'المبلغ هيتشال من كل التقارير والخزينة. الكشف نفسه هيفضل في سجل المريض.'
+        : 'The amount leaves every report and the cash totals. The visit itself stays in the patient record.',
+      confirmLabel: isRtl ? 'احذف' : 'Delete',
+    })
+    if (!ok) return
+    setIsProcessing(true)
+    try {
+      await callFinanceEntriesApi(slug, { action: 'remove_revenues', ids: [item.id] }, isRtl)
+      setAppointments((prev) => prev.filter((a) => a.id !== item.id))
+      toast.success(isRtl ? 'تم حذف العملية' : 'Entry deleted')
+      if (typeof window !== 'undefined') {
+        window.dispatchEvent(new CustomEvent('clinic_erp_updated', { detail: { type: 'finance' } }))
+      }
+    } catch (err: any) {
+      toast.error(err?.message)
+    } finally {
+      setIsProcessing(false)
+    }
+  }
+
+  const submitDiscount = async () => {
+    const value = Number(discountValue)
+    if (!discountTarget || !Number.isFinite(value) || value <= 0) {
+      toast.error(isRtl ? 'اكتب قيمة خصم صحيحة' : 'Enter a valid discount amount')
+      return
+    }
+    const target = discountTarget
+    setDiscountTarget(null)
+    setDiscountValue('')
+    await applyDiscount(target, value)
+  }
+
   useEffect(() => {
     if (typeof window !== 'undefined') {
       const handleBranchChanged = (e: any) => {
@@ -310,7 +357,8 @@ export default function AccountsClient({ slug }: { slug: string }) {
       const matchSearch =
         !search ||
         (a.patientName && a.patientName.includes(search)) ||
-        (a.phone && a.phone.includes(search))
+        (a.phone && a.phone.includes(search)) ||
+        (a.patientCode && String(a.patientCode).includes(search))
       const matchMethod = methodFilter === 'ALL' || a.paymentMethod === methodFilter
       const fin = resolveAppointmentFinancials(a)
       const isPaid = fin.effectivePaymentStatus === 'paid'
@@ -527,6 +575,15 @@ export default function AccountsClient({ slug }: { slug: string }) {
 
         {/* Action Buttons: Excel + PDF Export */}
         <div className="flex flex-wrap items-center gap-2">
+          {(isDoctor || (Array.isArray(clinic?.assistantPermissions) && clinic.assistantPermissions.includes('finance'))) && (
+            <Link
+              href={`/clinic/${slug}/admin/finance`}
+              className="h-10 px-3.5 text-xs font-bold rounded-xl border border-primary/30 bg-primary/10 text-primary hover:bg-primary/15 inline-flex items-center gap-1.5"
+            >
+              <ArrowUpRight className="w-4 h-4" />
+              {isRtl ? 'التقارير المالية التفصيلية' : 'Detailed financial reports'}
+            </Link>
+          )}
           <Button
             variant="outline"
             onClick={handleExportExcel}
@@ -680,47 +737,6 @@ export default function AccountsClient({ slug }: { slug: string }) {
           </Button>
         </div>
       )}
-      {/* 2. KPI Stat Cards (4 Cards Grid) */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="yalla-card p-5 border border-border">
-          <p className="text-xs font-bold text-muted-foreground mb-1">{t('collected', 'إجمالي التحصيل الفعلي')}</p>
-          <h3 className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
-            <AnimatedNumber value={metrics.collected} /> <span className="text-sm font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
-          </h3>
-          <span className="text-[11px] font-semibold text-emerald-600/80 dark:text-emerald-400/80 mt-1 inline-block">{language === 'en' ? 'Fully Paid Amounts' : 'مبالغ مسددة بالكامل'}</span>
-        </div>
-
-        <div className="yalla-card p-5 border border-border">
-          <p className="text-xs font-bold text-muted-foreground mb-1">{t('due_amounts', 'المبالغ المعلقة (الآجلة)')}</p>
-          <h3 className="text-2xl font-black text-amber-600 dark:text-amber-400">
-            <AnimatedNumber value={metrics.pending} /> <span className="text-sm font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
-          </h3>
-          <span className="text-[11px] font-semibold text-amber-600/80 dark:text-amber-400/80 mt-1 inline-block">{language === 'en' ? 'Awaiting Collection' : 'في انتظار التحصيل'}</span>
-        </div>
-
-        <div className="yalla-card p-5 border border-border">
-          <p className="text-xs font-bold text-muted-foreground mb-1">
-            {fromDate || toDate ? (language === 'en' ? 'Period Revenue' : 'إجمالي إيراد الفترة') : t('total_sales', 'إجمالي إيراد العمليات')}
-          </p>
-          <h3 className="text-2xl font-black text-primary">
-            <AnimatedNumber value={metrics.periodTotal} /> <span className="text-sm font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
-          </h3>
-          <span className="text-[11px] font-semibold text-primary/80 mt-1 inline-block">
-            {fromDate || toDate ? (language === 'en' ? 'By Date Filter' : 'حسب الفرز الزمني') : (language === 'en' ? 'All Operations' : 'كافة العمليات')}
-          </span>
-        </div>
-
-        <div className="yalla-card p-5 border border-border">
-          <p className="text-xs font-bold text-muted-foreground mb-1">{t('total_discounts', 'الخصومات الممنوحة')}</p>
-          <h3 className="text-2xl font-black text-rose-600 dark:text-rose-400">
-            <AnimatedNumber value={metrics.totalDiscounts} /> <span className="text-sm font-bold text-muted-foreground">{t('currency_egp', 'ج.م')}</span>
-          </h3>
-          <span className="text-[11px] font-semibold text-muted-foreground mt-1 inline-block">
-            {language === 'en' ? `Out of ${metrics.transactionsCount} transactions` : `من إجمالي ${metrics.transactionsCount} معاملة`}
-          </span>
-        </div>
-      </div>
-
       {/* Date Range Filter Bar */}
       <div className="yalla-card p-4 space-y-3 border border-border">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -803,6 +819,15 @@ export default function AccountsClient({ slug }: { slug: string }) {
             </div>
           )}
         </div>
+      </div>
+
+      {/* 2. KPI tiles for the selected period */}
+      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+        <KpiTile label={isRtl ? 'المحصّل فعلاً' : 'Collected'} value={metrics.collected} tone="emerald" icon={<Banknote className="w-4 h-4" />} isRtl={isRtl} loading={loading} hint={isRtl ? 'فلوس دخلت الخزنة' : 'Cash received'} />
+        <KpiTile label={isRtl ? 'لسه متحصلش' : 'Awaiting collection'} value={metrics.pending} tone="amber" icon={<Clock3 className="w-4 h-4" />} isRtl={isRtl} loading={loading} onClick={() => setStatusFilter('pending')} hint={isRtl ? 'اضغط لعرضهم' : 'Tap to list them'} />
+        <KpiTile label={fromDate || toDate ? (isRtl ? 'إيراد الفترة' : 'Period revenue') : (isRtl ? 'إجمالي الإيراد' : 'Total revenue')} value={metrics.periodTotal} tone="primary" icon={<TrendingUp className="w-4 h-4" />} isRtl={isRtl} loading={loading} hint={isRtl ? `${metrics.transactionsCount} معاملة` : `${metrics.transactionsCount} transactions`} />
+        <KpiTile label={isRtl ? 'الخصومات' : 'Discounts'} value={metrics.totalDiscounts} tone="rose" icon={<Tag className="w-4 h-4" />} isRtl={isRtl} loading={loading} />
+        <KpiTile label={isRtl ? 'المرتجع للمرضى' : 'Refunded'} value={metrics.refunded} tone="slate" icon={<RotateCcw className="w-4 h-4" />} isRtl={isRtl} loading={loading} />
       </div>
 
       {/* 3. Payment Methods Breakdown Pills */}
@@ -1011,16 +1036,21 @@ export default function AccountsClient({ slug }: { slug: string }) {
                                 size="sm"
                                 variant="outline"
                                 disabled={isProcessing}
-                                onClick={() => {
-                                  const val = prompt(language === 'en' ? 'Enter discount value (EGP):' : 'أدخل قيمة الخصم (ج.م):')
-                                  if (val && !isNaN(Number(val))) {
-                                    applyDiscount(item, Number(val))
-                                  }
-                                }}
+                                onClick={() => { setDiscountValue(''); setDiscountTarget(item) }}
                                 className="h-7 text-[11px] px-2 text-rose-600 dark:text-rose-400 border-rose-500/20 hover:bg-rose-500/10 rounded-lg"
                               >
                                 {language === 'en' ? 'Discount' : 'خصم'}
                               </Button>
+                            </>
+                          )}
+                          {isDoctor && !isReadOnly && (
+                            <>
+                              <button type="button" onClick={() => setEditingRevenue(item)} disabled={isProcessing} title={isRtl ? 'تعديل' : 'Edit'} aria-label={isRtl ? 'تعديل' : 'Edit'} className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-primary hover:bg-primary/10 cursor-pointer disabled:opacity-50">
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button type="button" onClick={() => handleRemoveRevenue(item)} disabled={isProcessing} title={isRtl ? 'حذف' : 'Delete'} aria-label={isRtl ? 'حذف' : 'Delete'} className="h-7 w-7 inline-flex items-center justify-center rounded-lg text-rose-600 hover:bg-rose-500/10 cursor-pointer disabled:opacity-50">
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
                             </>
                           )}
                         </div>
@@ -1081,6 +1111,50 @@ export default function AccountsClient({ slug }: { slug: string }) {
               onClose={() => setSelectedInvoice(null)}
             />
           </>)}</LatchedModal>
+
+      <RevenueEditModal
+        slug={slug}
+        entry={editingRevenue}
+        isRtl={isRtl}
+        onClose={() => setEditingRevenue(null)}
+        onSaved={() => {
+          setRefreshTick((n) => n + 1)
+          if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('clinic_erp_updated', { detail: { type: 'finance' } }))
+        }}
+      />
+
+      <Modal open={Boolean(discountTarget)} onClose={() => setDiscountTarget(null)} size="xs" dir={dir}>
+        {discountTarget && (
+          <>
+            <ModalHeader
+              icon={<Tag />}
+              title={isRtl ? 'خصم على العملية' : 'Discount on this entry'}
+              description={`${discountTarget.patientName || ''} · ${resolveAppointmentFinancials(discountTarget).netPrice} ${isRtl ? 'ج.م' : 'EGP'}`}
+            />
+            <form onSubmit={(e) => { e.preventDefault(); void submitDiscount() }}>
+              <div className="yc-body space-y-2">
+                <Input
+                  type="number"
+                  inputMode="decimal"
+                  min={0}
+                  step="0.01"
+                  autoFocus
+                  required
+                  dir="ltr"
+                  value={discountValue}
+                  onChange={(e) => setDiscountValue(e.target.value)}
+                  placeholder={isRtl ? 'قيمة الخصم بالجنيه' : 'Discount amount (EGP)'}
+                  className="h-10 text-sm rounded-xl font-mono"
+                />
+              </div>
+              <ModalFooter>
+                <Button type="button" variant="ghost" onClick={() => setDiscountTarget(null)} className="h-10 text-xs font-bold rounded-xl">{isRtl ? 'إلغاء' : 'Cancel'}</Button>
+                <Button type="submit" data-primary disabled={isProcessing} className="h-10 text-xs font-black rounded-xl">{isRtl ? 'تطبيق الخصم' : 'Apply discount'}</Button>
+              </ModalFooter>
+            </form>
+          </>
+        )}
+      </Modal>
 
       {/* Standardized Copyright Footer */}
       <footer className="text-center text-xs text-muted-foreground pt-6 border-t border-border">

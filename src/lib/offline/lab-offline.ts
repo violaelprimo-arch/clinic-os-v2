@@ -42,6 +42,8 @@ function actionLabel(body: AnyRecord): { ar: string; en: string } {
       const [ar, en] = map[String(body.queueAction)] || ['تحديث دور المعمل', 'Lab queue update']
       return { ar, en }
     }
+    case 'check_in_order':
+      return { ar: 'حجز طلب الدكتور في المعمل', en: 'Book doctor request in the lab' }
     case 'transition_order':
       return { ar: `تغيير حالة طلب (${body.toStatus})`, en: `Order status: ${body.toStatus}` }
     case 'save_result':
@@ -148,7 +150,21 @@ export function overlayLabSnapshot(data: AnyRecord, entries: OutboxEntry[], slug
     order.pendingSync = true
     order.updatedAt = at
 
-    if (body.action === 'queue_action') {
+    if (body.action === 'check_in_order') {
+      const tests = Array.isArray(order.tests) ? order.tests : []
+      const keep = Array.isArray(body.testIndexes)
+        ? tests.filter((_: AnyRecord, i: number) => body.testIndexes.includes(i))
+        : tests
+      const total = keep.reduce((s: number, t: AnyRecord) => s + (Number(t.price) || 0), 0)
+      order.tests = keep
+      order.totalPrice = total
+      order.paidAmount = body.paymentStatus === 'paid' ? total : 0
+      order.dueAmount = body.paymentStatus === 'paid' ? 0 : total
+      order.paymentStatus = body.paymentStatus === 'paid' ? 'paid' : 'unpaid'
+      order.status = 'awaiting_sample'
+      order.awaitingCheckIn = false
+      order.orderDate = at.slice(0, 10)
+    } else if (body.action === 'queue_action') {
       const q = String(body.queueAction || '')
       if (q === 'call' && !['requested', 'awaiting_sample', 'skipped', 'no_show'].includes(String(order.status))) {
         order.calledAt = at

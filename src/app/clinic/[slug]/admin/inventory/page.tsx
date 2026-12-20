@@ -1,7 +1,10 @@
 'use client'
 
+import { useCanViewMoney } from '@/lib/use-can-view-money'
 import React, { use, useEffect, useMemo, useState } from 'react'
-import { Package, Plus, ShoppingCart, ArrowLeftRight, Users, AlertTriangle, Search, CheckCircle2, X, RotateCcw, Sparkles, Trash2 } from 'lucide-react'
+import { useSearchParams } from 'next/navigation'
+import { Package, Plus, ShoppingCart, ArrowLeftRight, Users, AlertTriangle, Search, CheckCircle2, X, RotateCcw, Sparkles, Trash2, Stethoscope, FlaskConical, Wallet } from 'lucide-react'
+import { motion } from 'framer-motion'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -27,9 +30,13 @@ import { useLanguage } from '@/context/LanguageContext'
 import { serverMessage } from '@/lib/utils'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { Modal, ModalHeader, LatchedModal } from '@/components/ui/modal'
+import { loadClinicProfile } from '@/lib/clinic-profile-client'
+import { isClinicFeatureEnabled } from '@/lib/feature-flags'
+import type { InventoryStockScope } from '@/lib/clinic-erp'
 
 export default function InventoryPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
+  const canViewMoney = useCanViewMoney(slug)
   const { isRtl, dir } = useLanguage()
   const currency = isRtl ? 'ج.م' : 'EGP'
   const numLocale = isRtl ? 'ar-EG' : 'en-US'
@@ -38,6 +45,12 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
   const [subTab, setSubTab] = useState<'overview' | 'items' | 'purchase' | 'movements' | 'suppliers' | 'alerts'>('overview')
   const [loading, setLoading] = useState(true)
   const [forbidden, setForbidden] = useState(false)
+  // The clinic and the lab keep separate stock books; the doctor switches between them here.
+  const searchParams = useSearchParams()
+  const [scope, setScope] = useState<InventoryStockScope>(() => (searchParams.get('scope') === 'lab' ? 'lab' : 'clinic'))
+  const [labEnabled, setLabEnabled] = useState(false)
+  const [scopeCounts, setScopeCounts] = useState<{ clinic: number; lab: number }>({ clinic: 0, lab: 0 })
+  const isLabScope = scope === 'lab'
 
   const [items, setItems] = useState<InventoryItem[]>([])
   const [movements, setMovements] = useState<InventoryMovement[]>([])
@@ -116,7 +129,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
   const loadInventory = async (showSpinner = true) => {
     if (showSpinner) setLoading(true)
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory`, {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory?scope=${scope}`, {
         cache: 'no-store',
         credentials: 'same-origin',
       })
@@ -128,6 +141,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
       const data = await res.json().catch(() => ({}))
       if (res.ok) {
         setForbidden(false)
+        if (data.counts) setScopeCounts(data.counts)
         setItems(data.items || [])
         setMovements(data.movements || [])
         setPurchases(data.purchases || [])
@@ -143,7 +157,25 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
 
   useEffect(() => {
     let cancelled = false
-    fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory`, {
+    loadClinicProfile(slug)
+      .then((profile) => {
+        if (!cancelled) setLabEnabled(isClinicFeatureEnabled(profile, 'lab'))
+      })
+      .catch(() => null)
+    return () => { cancelled = true }
+  }, [slug])
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const url = new URL(window.location.href)
+    if (scope === 'lab') url.searchParams.set('scope', 'lab')
+    else url.searchParams.delete('scope')
+    window.history.replaceState(window.history.state, '', url.toString())
+  }, [scope])
+
+  useEffect(() => {
+    let cancelled = false
+    fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory?scope=${scope}`, {
       cache: 'no-store',
       credentials: 'same-origin',
     })
@@ -156,6 +188,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
         const data = await res.json().catch(() => ({}))
         if (!cancelled && res.ok) {
           setForbidden(false)
+          if (data.counts) setScopeCounts(data.counts)
           setItems(data.items || [])
           setMovements(data.movements || [])
           setPurchases(data.purchases || [])
@@ -170,7 +203,17 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
         if (!cancelled) setLoading(false)
       })
     return () => { cancelled = true }
-  }, [slug])
+  }, [slug, scope])
+
+  // A purchase draft belongs to one stock book; switching books starts a new one.
+  const changeScope = (next: InventoryStockScope) => {
+    if (next === scope) return
+    setLoading(true)
+    setPurchaseLines([])
+    setAutoQuery('')
+    setItemSearch('')
+    setScope(next)
+  }
 
   const suggestions = useMemo(() => {
     return autocompleteInventoryItems(items, autoQuery, 8)
@@ -253,6 +296,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
         credentials: 'same-origin',
         body: JSON.stringify({
           action: 'create_purchase',
+          stockScope: scope,
           supplierName: purchaseSupplierName.trim(),
           purchaseDate,
           items: purchaseLines,
@@ -298,6 +342,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
         credentials: 'same-origin',
         body: JSON.stringify({
           action: 'upsert_item',
+          stockScope: scope,
           itemId: editingItem?.id,
           name: itemForm.name,
           category: itemForm.category,
@@ -428,14 +473,26 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
   return (
     <div className="p-4 md:p-8 space-y-6 max-w-7xl mx-auto" dir={dir}>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-black text-foreground flex items-center gap-2">
-            <Package className="w-6 h-6 text-primary" />
-            <span>{isRtl ? 'المخزون والمشتريات' : 'Inventory & Purchasing'}</span>
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            {isRtl ? 'إدارة الأصناف الطبية، الإكمال التلقائي للمشتريات، حركات الصرف المعملي، وتنبيهات الصلاحية.' : 'Manage medical supplies, purchase autocomplete, lab consumption and expiry alerts.'}
-          </p>
+        <div className="flex items-center gap-3">
+          <div
+            className={`w-11 h-11 rounded-2xl flex items-center justify-center shadow-md text-white shrink-0 transition-colors ${
+              isLabScope ? 'bg-[#0D9488] shadow-[#0D9488]/25' : 'bg-[#087CF4] shadow-[#087BFF]/25'
+            }`}
+          >
+            {isLabScope ? <FlaskConical className="w-5 h-5" /> : <Package className="w-5 h-5" />}
+          </div>
+          <div>
+            <h1 className="text-2xl font-black text-foreground">
+              {isLabScope
+                ? (isRtl ? 'مخزون المعمل والأشعة' : 'Lab & Radiology Stock')
+                : (isRtl ? 'مخزون العيادة والمشتريات' : 'Clinic Stock & Purchasing')}
+            </h1>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              {isLabScope
+                ? (isRtl ? 'محاليل وأنابيب وأفلام المعمل. مشترياته بتتسجل كمصروف على المعمل في الحسابات.' : 'Lab reagents, tubes and films. Purchases are booked as lab expenses.')
+                : (isRtl ? 'مستلزمات العيادة، المشتريات، حركات المخزون وتنبيهات النقص والصلاحية.' : 'Clinic supplies, purchases, stock movements and low-stock / expiry alerts.')}
+            </p>
+          </div>
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -452,7 +509,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
             onClick={() => {
               setEditingItem(null)
               setItemForm({
-                name: '', category: 'مستلزمات طبية', unit: 'box', quantity: '0',
+                name: '', category: isLabScope ? 'مستلزمات معمل' : 'مستلزمات طبية', unit: 'box', quantity: '0',
                 minQuantity: '5', lastPurchasePrice: '0', supplierName: '', expiryDate: '', batchNumber: '', notes: '',
               })
               setItemDrawerOpen(true)
@@ -464,6 +521,41 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
           </Button>
         </div>
       </div>
+
+      {(labEnabled || scopeCounts.lab > 0) && (
+        <div className="inline-flex items-center gap-1 rounded-2xl border border-border bg-card p-1 shadow-xs" role="tablist" aria-label={isRtl ? 'نوع المخزون' : 'Stock book'}>
+          {([
+            { id: 'clinic', label: isRtl ? 'مخزون العيادة' : 'Clinic stock', icon: Stethoscope, count: scopeCounts.clinic, tone: 'bg-[#087CF4]' },
+            { id: 'lab', label: isRtl ? 'مخزون المعمل' : 'Lab stock', icon: FlaskConical, count: scopeCounts.lab, tone: 'bg-[#0D9488]' },
+          ] as const).map((opt) => {
+            const active = scope === opt.id
+            const Icon = opt.icon
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                role="tab"
+                aria-selected={active}
+                onClick={() => changeScope(opt.id)}
+                className="relative flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-black cursor-pointer"
+              >
+                {active && (
+                  <motion.span
+                    layoutId="inventory-scope-pill"
+                    className={`absolute inset-0 rounded-xl ${opt.tone} shadow-sm`}
+                    transition={{ type: 'spring', stiffness: 420, damping: 34 }}
+                  />
+                )}
+                <span className={`relative flex items-center gap-1.5 ${active ? 'text-white' : 'text-muted-foreground'}`}>
+                  <Icon className="w-3.5 h-3.5" />
+                  <span>{opt.label}</span>
+                  <span className={`rounded-full px-1.5 text-[10px] font-mono ${active ? 'bg-white/20' : 'bg-muted'}`}>{opt.count}</span>
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
 
       {/* 6 Sub-tabs */}
       <div className="flex flex-wrap gap-1.5 rounded-2xl bg-muted/50 p-1.5 border border-border">
@@ -494,24 +586,94 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
       </div>
 
       {subTab === 'overview' && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-          <div className="yalla-card p-5 border border-border">
-            <span className="text-xs font-bold text-muted-foreground block">{isRtl ? 'إجمالي الأصناف المسجلة' : 'Total Registered Items'}</span>
-            <span className="text-2xl font-black text-foreground mt-1 block"><AnimatedNumber value={items.length} /></span>
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {[
+              { label: isRtl ? 'الأصناف المسجلة' : 'Registered items', value: items.length, icon: Package, tone: 'text-[#087CF4] bg-[#087CF4]/10', money: false },
+              { label: isRtl ? 'القيمة التقديرية للمخزون' : 'Estimated stock value', value: totalInventoryValue, icon: Wallet, tone: 'text-emerald-600 bg-emerald-500/10', money: true },
+              { label: isRtl ? 'فواتير المشتريات' : 'Purchase invoices', value: purchases.length, icon: ShoppingCart, tone: 'text-violet-600 bg-violet-500/10', money: false },
+              { label: isRtl ? 'تنبيهات نشطة' : 'Active alerts', value: alerts.length, icon: AlertTriangle, tone: alerts.length ? 'text-rose-600 bg-rose-500/10' : 'text-muted-foreground bg-muted', money: false },
+            ].map((kpi, i) => {
+              const Icon = kpi.icon
+              return (
+                <motion.div
+                  key={kpi.label}
+                  initial={{ opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.25, delay: i * 0.04 }}
+                  className="yalla-card p-4 border border-border flex items-start justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <span className="text-[11px] font-bold text-muted-foreground block">{kpi.label}</span>
+                    <span className="text-2xl font-black text-foreground mt-1 block font-mono">
+                      {kpi.money && !canViewMoney ? '—' : <AnimatedNumber value={kpi.value} suffix={kpi.money ? ` ${currency}` : ''} />}
+                    </span>
+                  </div>
+                  <span className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${kpi.tone}`}>
+                    <Icon className="w-4 h-4" />
+                  </span>
+                </motion.div>
+              )
+            })}
           </div>
-          <div className="yalla-card p-5 border border-border">
-            <span className="text-xs font-bold text-muted-foreground block">{isRtl ? 'القيمة التقديرية للمخزون' : 'Estimated Stock Value'}</span>
-            <span className="text-2xl font-black text-emerald-600 mt-1 block font-mono">
-              <AnimatedNumber value={totalInventoryValue} suffix={` ${currency}`} />
-            </span>
-          </div>
-          <div className="yalla-card p-5 border border-border">
-            <span className="text-xs font-bold text-muted-foreground block">{isRtl ? 'فواتير المشتريات' : 'Purchase Invoices'}</span>
-            <span className="text-2xl font-black text-primary mt-1 block"><AnimatedNumber value={purchases.length} /></span>
-          </div>
-          <div className="yalla-card p-5 border border-border">
-            <span className="text-xs font-bold text-muted-foreground block">{isRtl ? 'التنبيهات النشطة' : 'Active Alerts'}</span>
-            <span className="text-2xl font-black text-rose-600 mt-1 block"><AnimatedNumber value={alerts.length} /></span>
+
+          <div className="grid lg:grid-cols-2 gap-4">
+            <div className="yalla-card p-4 border border-border space-y-3">
+              <h3 className="text-xs font-black flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 text-rose-600" />
+                {isRtl ? 'محتاج يتطلب قريب' : 'Needs reordering soon'}
+              </h3>
+              {items.filter((i) => Number(i.quantity) <= Number(i.minQuantity)).length === 0 ? (
+                <p className="text-xs text-muted-foreground py-4 text-center">{isRtl ? 'كل الأصناف فوق حد الطلب.' : 'Every item is above its reorder level.'}</p>
+              ) : (
+                <div className="space-y-2">
+                  {items
+                    .filter((i) => Number(i.quantity) <= Number(i.minQuantity))
+                    .slice(0, 6)
+                    .map((i) => {
+                      const pct = Math.max(4, Math.min(100, (Number(i.quantity) / Math.max(1, Number(i.minQuantity) * 2)) * 100))
+                      return (
+                        <div key={i.id} className="space-y-1">
+                          <div className="flex items-center justify-between text-xs">
+                            <span className="font-bold truncate">{i.name}</span>
+                            <span className="font-mono text-muted-foreground">
+                              {i.quantity} / {i.minQuantity} {unitLabels[i.unit] || i.unit}
+                            </span>
+                          </div>
+                          <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                            <motion.div
+                              initial={{ width: 0 }}
+                              animate={{ width: `${pct}%` }}
+                              transition={{ duration: 0.5 }}
+                              className={`h-full rounded-full ${Number(i.quantity) <= 0 ? 'bg-rose-600' : 'bg-amber-500'}`}
+                            />
+                          </div>
+                        </div>
+                      )
+                    })}
+                </div>
+              )}
+            </div>
+            <div className="yalla-card p-4 border border-border space-y-3">
+              <h3 className="text-xs font-black flex items-center gap-1.5">
+                <ArrowLeftRight className="w-3.5 h-3.5 text-primary" />
+                {isRtl ? 'آخر حركات المخزون' : 'Latest stock movements'}
+              </h3>
+              {movements.length === 0 ? (
+                <p className="text-xs text-muted-foreground py-4 text-center">{isRtl ? 'مفيش حركات لسه.' : 'No movements yet.'}</p>
+              ) : (
+                <div className="divide-y divide-border">
+                  {movements.slice(0, 6).map((m) => (
+                    <div key={m.id} className="flex items-center justify-between gap-2 py-1.5 text-xs">
+                      <span className="font-bold truncate">{m.itemName}</span>
+                      <span className={`font-mono font-black ${m.quantityDelta >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                        {m.quantityDelta > 0 ? '+' : ''}{m.quantityDelta}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
         </div>
       )}
@@ -547,12 +709,20 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                     <td className="py-3 px-4 font-mono text-[11px]">{item.internalCode}</td>
                     <td className="py-3 px-4 font-bold">{item.name}</td>
                     <td className="py-3 px-4 text-muted-foreground">{item.category}</td>
-                    <td className="py-3 px-4">
-                      <Badge className={item.quantity <= item.minQuantity ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}>
-                        {item.quantity} {unitLabels[item.unit] || item.unit}
-                      </Badge>
+                    <td className="py-3 px-4 min-w-[140px]">
+                      <div className="space-y-1">
+                        <Badge className={item.quantity <= item.minQuantity ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}>
+                          {item.quantity} {unitLabels[item.unit] || item.unit}
+                        </Badge>
+                        <div className="h-1 w-24 rounded-full bg-muted overflow-hidden" aria-hidden>
+                          <div
+                            className={`h-full rounded-full ${item.quantity <= item.minQuantity ? 'bg-rose-500' : 'bg-emerald-500'}`}
+                            style={{ width: `${Math.max(4, Math.min(100, (Number(item.quantity) / Math.max(1, Number(item.minQuantity) * 3)) * 100))}%` }}
+                          />
+                        </div>
+                      </div>
                     </td>
-                    <td className="py-3 px-4 font-mono">{item.lastPurchasePrice} {currency}</td>
+                    <td className="py-3 px-4 font-mono">{canViewMoney ? `${item.lastPurchasePrice} ${currency}` : '—'}</td>
                     <td className="py-3 px-4 font-mono text-[11px]">{item.expiryDate || '—'}</td>
                     <td className="py-3 px-4 text-center">
                       <Button
@@ -806,12 +976,12 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                       {p.status === 'returned' ? (isRtl ? 'مرتجع / ملغى' : 'Returned / Cancelled') : p.paymentStatus === 'paid' ? (isRtl ? 'مدفوعة' : 'Paid') : p.paymentStatus === 'on_credit' ? (isRtl ? 'آجل' : 'On credit') : (isRtl ? 'جزئي' : 'Partial')}
                     </Badge>
                   </div>
-                  <div className="text-[11px] text-muted-foreground">
+                  {canViewMoney && <div className="text-[11px] text-muted-foreground">
                     {isRtl ? 'الإجمالي:' : 'Total:'} <strong className="font-mono">{p.totalAmount} {currency}</strong> • {isRtl ? 'المدفوع:' : 'Paid:'} <strong className="font-mono">{p.paidAmount} {currency}</strong>
                     {(Number(p.dueAmount) > 0) && (
                       <> • {isRtl ? 'المتبقي:' : 'Remaining:'} <strong className="font-mono text-amber-600">{p.dueAmount} {currency}</strong></>
                     )}
-                  </div>
+                  </div>}
                   {p.status === 'completed' && (
                     <div className="flex flex-wrap items-center gap-1.5 pt-1">
                       {Number(p.dueAmount ?? (Number(p.totalAmount) - Number(p.paidAmount || 0))) > 0 && (
@@ -878,7 +1048,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                     {m.quantityDelta >= 0 ? `+${m.quantityDelta}` : m.quantityDelta}
                   </td>
                   <td className="py-3 px-4 font-mono text-muted-foreground">{m.previousQty} → {m.newQty}</td>
-                  <td className="py-3 px-4 font-mono">{m.totalCost} {currency}</td>
+                  <td className="py-3 px-4 font-mono">{canViewMoney ? `${m.totalCost} ${currency}` : '—'}</td>
                   <td className="py-3 px-4 font-mono text-[11px]">{new Date(m.createdAt).toLocaleString(numLocale, { timeZone: 'Africa/Cairo' })}</td>
                 </tr>
               ))}

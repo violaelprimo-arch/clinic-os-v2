@@ -46,7 +46,7 @@ const allowedSettings = new Set([
   'bookingPageConfig',
   'experienceYears', 'doctorRating', 'logoUrl', 'thermalMonoLogoUrl',
   'slogan', 'receiptHeaderNote', 'receiptFooterNote', 'reportHeaderNote',
-  'secondaryColor', 'primaryColor', 'services', 'assistantPermissions',
+  'secondaryColor', 'primaryColor', 'services', 'internalServices', 'assistantPermissions',
   'averageVisitTime', 'maxDailyBookings', 'bookingAvailability',
   'allowFutureBookings', 'allowPatientMedicalView', 'hidePrices',
   'weeklySchedule', 'workingHours', 'clinicAddress', 'address',
@@ -54,7 +54,7 @@ const allowedSettings = new Set([
   'clinicPhones', 'onlinePaymentEnabled', 'walletNumber',
   'instapayHandle', 'isCashEnabled', 'showPrices',
   'isWalletEnabled', 'isInstapayEnabled', 'queueNormal', 'queueConsult',
-  'queueUrgent', 'queuePattern', 'assistants', 'labAccounts', 'labPermissions', 'labWhatsappTemplate', 'patientCodeType', 'favorite_drugs', 'favoriteDrugs', 'custom_drugs',
+  'queueUrgent', 'queuePattern', 'assistants', 'patientPrivacy', 'labAccounts', 'labPermissions', 'labWhatsappTemplate', 'patientCodeType', 'favorite_drugs', 'favoriteDrugs', 'custom_drugs',
   'tvSettings', 'tvConfig',
 ])
 
@@ -95,6 +95,7 @@ const fieldSection: Record<string, string> = {
   services: 'settings.services.catalog',
   assistantPermissions: 'settings.staff.permissions',
   assistants: 'settings.staff.permissions',
+  patientPrivacy: 'settings.patient_privacy',
   labAccounts: 'settings.staff.permissions',
   labPermissions: 'settings.staff.permissions',
   labWhatsappTemplate: 'settings.staff.permissions',

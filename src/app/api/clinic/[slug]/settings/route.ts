@@ -14,6 +14,8 @@ import {
   updateClinicMetaInRoom,
 } from '@/lib/server/queue-room-client'
 import { normalizeAssistantAccounts } from '@/lib/server/assistant-credentials'
+import { normalizeAssistantSections } from '@/lib/staff-permissions'
+import { normalizePatientPrivacySettings } from '@/lib/clinic-erp'
 import { createSessionToken } from '@/lib/auth-crypto'
 import { pickNormalClinicSettings } from '@/lib/clinic-credential-policy'
 import { isClinicSuspended } from '@/lib/clinicAccessPolicy'
@@ -62,6 +64,7 @@ const PUBLIC_CLINIC_FIELDS = [
   'longitude',
   'branches',
   'services',
+  'internalServices',
   'workingHours',
   'weeklySchedule',
   'bookingAvailability',
@@ -252,6 +255,12 @@ export async function POST(
     const clinicId = account.clinicId
     let credentialsVersion = Number(account.clinic.credentialsVersion || 0)
     let requiresSessionRefresh = false
+    if (Object.hasOwn(cleanedPayload, 'assistantPermissions')) {
+      cleanedPayload.assistantPermissions = normalizeAssistantSections(cleanedPayload.assistantPermissions)
+    }
+    if (Object.hasOwn(cleanedPayload, 'patientPrivacy')) {
+      cleanedPayload.patientPrivacy = normalizePatientPrivacySettings(cleanedPayload.patientPrivacy)
+    }
     if (Object.hasOwn(cleanedPayload, 'assistants')) {
       const normalized = await normalizeAssistantAccounts(cleanedPayload.assistants, account.clinic.assistants)
       cleanedPayload.assistants = normalized.accounts

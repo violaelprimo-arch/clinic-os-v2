@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { resolveStaffAccess } from '@/lib/staff-permissions'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { authenticateOwnerRequest } from '@/lib/server/owner-access'
 import { sameOriginMutation } from '@/lib/server/push-access'
@@ -15,13 +16,17 @@ import {
   writeDocument,
 } from '@/lib/server/firebase-rest'
 import {
+  isLabOrderAwaitingCheckIn,
+  isLabOrderWaitingInQueue,
   normalizeLabPermissions,
-  normalizePatientPrivacySettings,
   redactPatientForStaff,
   type LabOrder,
+  type LabResultRecord,
   type LabTestDefinition,
 } from '@/lib/clinic-erp'
+import { buildLabResultWhatsAppSummary } from '@/lib/lab-result-message'
 import {
+  checkInLabOrderServer,
   collectLabOrderPaymentServer,
   createLabOrderServer,
   executeLabQueueActionServer,
@@ -38,17 +43,55 @@ export const dynamic = 'force-dynamic'
 
 const noStore = { 'Cache-Control': 'no-store' }
 
+async function readLabConsentRecord(order: LabOrder, clinicId: string) {
+  const fromAppointment = order.appointmentId ? await readDocument(`appointments/${order.appointmentId}`).catch(() => null) : null
+  const consent = fromAppointment || (order.patientId ? await readDocument(`clinic_patients/${order.patientId}`).catch(() => null) : null)
+  if (!consent || ![consent.clinicId, consent.clinic_id].includes(clinicId)) return null
+  return consent
+}
+
+async function sendLabResultWhatsApp(params: {
+  order: LabOrder
+  orderId: string
+  clinicId: string
+  slug: string
+  clinic: any
+  eventId: string
+  includeReport: boolean
+}) {
+  const consent = await readLabConsentRecord(params.order, params.clinicId)
+  if (!consent) return { enqueued: false, reason: 'NO_CONSENT_RECORD' }
+  let resultSummary: string | undefined
+  if (params.includeReport && params.order.resultId) {
+    const result = (await readDocument(`clinic_lab_results/${params.order.resultId}`).catch(() => null)) as LabResultRecord | null
+    if (result && result.clinicId === params.clinicId) {
+      resultSummary = buildLabResultWhatsAppSummary(params.order, result) || undefined
+    }
+  }
+  return enqueueTransactionalWhatsApp({
+    clinicId: params.clinicId, clinicSlug: params.slug, clinicName: String(params.clinic?.clinicName || params.clinic?.name || 'العيادة'),
+    eventId: params.eventId, jobType: 'lab_result_ready', appointmentId: params.order.appointmentId,
+    patientName: params.order.patientName, patientPhone: String(consent.phone || consent.patientPhone || params.order.patientPhone || ''),
+    consentRecord: consent, labOrderId: params.orderId, clinicDoc: params.clinic,
+    ...(resultSummary ? { resultSummary } : {}),
+  })
+}
+
+/**
+ * On approval the patient gets a WhatsApp message. A radiology report is sent
+ * in full (study, findings, impression); lab results keep the short "ready" notice.
+ */
 function notifyApprovedLabResult(order: LabOrder, orderId: string, clinicId: string, slug: string, clinic: any) {
   scheduleBackgroundTask(async () => {
-    const consent = order.appointmentId
-      ? await readDocument(`appointments/${order.appointmentId}`)
-      : await readDocument(`clinic_patients/${order.patientId}`)
-    if (!consent || ![consent.clinicId, consent.clinic_id].includes(clinicId)) return
-    await enqueueTransactionalWhatsApp({
-      clinicId, clinicSlug: slug, clinicName: String(clinic?.clinicName || clinic?.name || 'العيادة'),
-      eventId: orderId, jobType: 'lab_result_ready', appointmentId: order.appointmentId,
-      patientName: order.patientName, patientPhone: String(consent.phone || consent.patientPhone || ''),
-      consentRecord: consent, labOrderId: orderId, clinicDoc: clinic,
+    const fresh = ((await readDocument(`clinic_lab_orders/${orderId}`).catch(() => null)) as LabOrder | null) || order
+    await sendLabResultWhatsApp({
+      order: { ...order, ...fresh },
+      orderId,
+      clinicId,
+      slug,
+      clinic,
+      eventId: orderId,
+      includeReport: (fresh.orderType || order.orderType) === 'radiology',
     })
   }, 'lab-result-whatsapp')
 }
@@ -66,6 +109,8 @@ async function resolveLabActor(req: NextRequest, slug: string) {
     clinic: found,
     clinicId: String(found.id),
     accountKey: 'owner',
+    account: null,
+    access: resolveStaffAccess(found, 'owner'),
   }
 }
 
@@ -101,7 +146,7 @@ export async function GET(
         ? String(staff.user.branchId)
         : requestedBranchId
 
-    const privacy = normalizePatientPrivacySettings(staff.clinic?.patientPrivacy)
+    const privacy = staff.access.privacy
     const labPerms = normalizeLabPermissions(staff.clinic?.labPermissions)
     const filteredOrders = (orders as unknown as LabOrder[]).filter((o) =>
       enforcedBranchId ? matchesBranchFilter(o.branchId, enforcedBranchId) : true,
@@ -151,7 +196,8 @@ export async function GET(
     const summary = {
       todayDate: today,
       todayCount: todayOrders.length,
-      waitingCount: todayOrders.filter((o) => o.status === 'requested' || o.status === 'awaiting_sample').length,
+      waitingCount: todayOrders.filter((o) => isLabOrderWaitingInQueue(o)).length,
+      awaitingCheckInCount: safeOrders.filter((o) => isLabOrderAwaitingCheckIn(o)).length,
       inProgressCount: todayOrders.filter((o) => o.status === 'sample_collected' || o.status === 'in_analysis').length,
       readyCount: todayOrders.filter((o) => o.status === 'ready_for_review' || o.status === 'approved').length,
       completedCount: todayOrders.filter((o) => o.status === 'delivered').length,
@@ -315,6 +361,7 @@ async function handlePOST(
         prescriptionId: body.prescriptionId,
         billedWithAppointment: Boolean(body.billedWithAppointment),
         tests: body.tests || [],
+        invoiceDiscount: body.invoiceDiscount && typeof body.invoiceDiscount === 'object' ? body.invoiceDiscount : null,
         paymentStatus: body.paymentStatus || 'unpaid',
         paidAmount: body.paidAmount,
         paymentMethod: body.paymentMethod || 'cash',
@@ -334,6 +381,65 @@ async function handlePOST(
         notifyChanged: true,
       }).catch(() => null)
       return NextResponse.json({ success: true, order }, { headers: noStore })
+    }
+
+    if (action === 'check_in_order') {
+      const orderId = String(body.orderId || '').trim()
+      const existing = (await readDocument(`clinic_lab_orders/${orderId}`)) as LabOrder | null
+      if (!existing || existing.clinicId !== staff.clinicId) {
+        return NextResponse.json({ error: 'طلب التحليل غير موجود' }, { status: 404, headers: noStore })
+      }
+      if (assistantBranchId && !matchesBranchFilter(existing.branchId, assistantBranchId)) {
+        return NextResponse.json({ error: 'غير مصرح بحجز طلب تحليل لفرع آخر' }, { status: 403, headers: noStore })
+      }
+      const res = await checkInLabOrderServer({
+        clinicId: staff.clinicId,
+        orderId,
+        testIndexes: Array.isArray(body.testIndexes) ? body.testIndexes : undefined,
+        paymentStatus: body.paymentStatus === 'paid' ? 'paid' : 'unpaid',
+        paymentMethod: body.paymentMethod || 'cash',
+        actor,
+      })
+      await upsertLabOrderInRoom({
+        clinicId: staff.clinicId,
+        date: res.order.orderDate,
+        order: res.order as unknown as Record<string, any>,
+        clinic: staff.clinic,
+        notifyChanged: true,
+      }).catch(() => null)
+      return NextResponse.json({ success: true, order: res.order, remainderOrder: res.remainderOrder || null }, { headers: noStore })
+    }
+
+    if (action === 'send_result_whatsapp') {
+      const orderId = String(body.orderId || '').trim()
+      const existing = (await readDocument(`clinic_lab_orders/${orderId}`)) as LabOrder | null
+      if (!existing || existing.clinicId !== staff.clinicId) {
+        return NextResponse.json({ error: 'طلب التحليل غير موجود' }, { status: 404, headers: noStore })
+      }
+      if (assistantBranchId && !matchesBranchFilter(existing.branchId, assistantBranchId)) {
+        return NextResponse.json({ error: 'غير مصرح بإرسال نتيجة لفرع آخر' }, { status: 403, headers: noStore })
+      }
+      if (existing.status !== 'approved' && existing.status !== 'delivered') {
+        return NextResponse.json({ error: 'اعتمد النتيجة الأول قبل إرسالها للمريض', code: 'NOT_APPROVED' }, { status: 409, headers: noStore })
+      }
+      const sent = await sendLabResultWhatsApp({
+        order: existing,
+        orderId,
+        clinicId: staff.clinicId,
+        slug,
+        clinic: staff.clinic,
+        // Every manual send is its own message; the automatic one keeps the order id.
+        eventId: `${orderId}_manual_${Date.now()}`,
+        includeReport: true,
+      })
+      const outcome = String((sent as any)?.outcome || '')
+      if (!sent.enqueued || !['sent', 'requeued', 'waiting_for_connection', 'uncertain'].includes(outcome)) {
+        return NextResponse.json(
+          { error: 'تعذر الإرسال من رقم العيادة', reason: (sent as any)?.reason || outcome || 'NOT_SENT' },
+          { status: 409, headers: noStore },
+        )
+      }
+      return NextResponse.json({ success: true, outcome }, { headers: noStore })
     }
 
     if (action === 'call_order' || action === 'queue_action') {
@@ -508,12 +614,14 @@ async function handlePOST(
       } else {
         resultId = await createDocument('clinic_lab_results', resultPayload)
       }
+      // Editing a result that was already handed over keeps it delivered.
+      const nextStatus = approve ? (order.status === 'delivered' ? 'delivered' : 'approved') : 'ready_for_review'
       await writeDocument(
         `clinic_lab_orders/${orderId}`,
         {
           resultId,
           resultPdfUrl: String(body.pdfUrl || '').trim(),
-          status: approve ? 'approved' : 'ready_for_review',
+          status: nextStatus,
           updatedAt: nowIso,
         },
         true,
@@ -525,7 +633,7 @@ async function handlePOST(
           ...order,
           resultId,
           resultPdfUrl: String(body.pdfUrl || '').trim(),
-          status: approve ? 'approved' : 'ready_for_review',
+          status: nextStatus,
           updatedAt: nowIso,
         } as unknown as Record<string, any>,
         clinic: staff.clinic,
@@ -541,6 +649,12 @@ async function handlePOST(
   } catch (err: any) {
     if (err?.message === 'LAB_ORDER_NOT_FOUND') {
       return NextResponse.json({ error: 'طلب التحليل غير موجود' }, { status: 404, headers: noStore })
+    }
+    if (err?.message === 'LAB_ORDER_ALREADY_BOOKED') {
+      return NextResponse.json({ error: 'الطلب ده اتحجز قبل كده في المعمل' }, { status: 409, headers: noStore })
+    }
+    if (err?.message === 'LAB_CHECKIN_NO_TESTS') {
+      return NextResponse.json({ error: 'اختار تحليل واحد على الأقل من طلب الدكتور' }, { status: 400, headers: noStore })
     }
     const status =
       err?.message === 'FORBIDDEN_RESULT_APPROVAL'

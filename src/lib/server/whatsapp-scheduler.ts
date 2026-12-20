@@ -149,6 +149,8 @@ export interface WhatsAppJob {
   /** Patient portal username; booking confirmations carry the sign-in details. */
   patientCode?: string
   labOrderId?: string
+  /** Approved result text (radiology report / lab values) appended to lab_result_ready. */
+  resultSummary?: string
   documentId?: string
   documentRootKey?: string
   documentType?: 'prescription' | 'invoice'
@@ -841,12 +843,19 @@ function withPortalAccess(job: WhatsAppJob, text: string): string {
   return `${text}\n${block}`
 }
 
+function withResultSummary(job: WhatsAppJob, text: string): string {
+  if (job.jobType !== 'lab_result_ready') return text
+  const summary = String(job.resultSummary || '').trim()
+  if (!summary) return text
+  return `${text}\n\n${summary}`
+}
+
 export function buildWpSenderMessage(
   job: WhatsAppJob,
   templates?: Partial<Record<WhatsAppTemplateKey, string>>,
   extraCtx?: Partial<WhatsAppMessageRenderContext>,
 ): string {
-  return withPortalAccess(job, buildBaseWpSenderMessage(job, templates, extraCtx))
+  return withResultSummary(job, withPortalAccess(job, buildBaseWpSenderMessage(job, templates, extraCtx)))
 }
 
 function buildBaseWpSenderMessage(
@@ -1717,6 +1726,7 @@ export async function enqueueTransactionalWhatsApp(params: {
   jobType: 'payment_confirmed' | 'lab_result_ready' | 'queue_alert'; appointmentId?: string;
   patientName: string; patientPhone: string; consentRecord: any;
   paymentAmount?: string; paymentMethod?: string; labOrderId?: string; queueNumber?: string; documentUrl?: string;
+  resultSummary?: string;
   store?: WhatsAppQueueStore; fetchImpl?: typeof fetch; clinicDoc?: any;
 }) {
   const store = params.store || activeStore
@@ -1740,6 +1750,7 @@ export async function enqueueTransactionalWhatsApp(params: {
     ...(params.labOrderId ? { labOrderId: params.labOrderId } : {}),
     ...(params.queueNumber ? { queueNumber: params.queueNumber } : {}),
     ...(params.documentUrl ? { documentUrl: params.documentUrl } : {}),
+    ...(params.jobType === 'lab_result_ready' && params.resultSummary ? { resultSummary: String(params.resultSummary).slice(0, 3000) } : {}),
   }
   if (!await store.createUniqueDoc('whatsapp_jobs', job, id)) return { enqueued: false, reason: 'DUPLICATE_EVENT' }
   const result = await executeWhatsAppJob(id, waConfig, { store, fetchImpl: params.fetchImpl, clinicDoc: params.clinicDoc })

@@ -1,5 +1,6 @@
 'use client'
 
+import { useCanViewMoney } from '@/lib/use-can-view-money'
 import React, { use, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
@@ -21,13 +22,14 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { useLanguage } from '@/context/LanguageContext'
-import { LAB_STATUS_LABELS, LAB_STATUS_LABELS_EN, type LabOrder, type LabTestDefinition } from '@/lib/clinic-erp'
+import { isLabOrderAwaitingCheckIn, isLabOrderPerformed, LAB_STATUS_LABELS, LAB_STATUS_LABELS_EN, type LabOrder, type LabTestDefinition } from '@/lib/clinic-erp'
 import { LabKpiCard } from '@/components/clinic/lab/YallaLabMotion'
 import { Modal, ModalHeader } from '@/components/ui/modal'
 import { fetchLabSnapshot, labMutation, useLabOfflineReload } from '@/lib/offline/lab-offline'
 
 export default function LabOrdersPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
+  const canViewMoney = useCanViewMoney(slug)
   const { isRtl } = useLanguage()
   const [orders, setOrders] = useState<LabOrder[]>([])
   const [tests, setTests] = useState<LabTestDefinition[]>([])
@@ -150,7 +152,7 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
         <LabKpiCard label="إجمالي الطلبات" value={orders.length} icon={ClipboardList} tone="blue" />
         <LabKpiCard label="طلبات اليوم" value={summary.todayCount || 0} icon={Clock} tone="cyan" delay={0.05} />
         <LabKpiCard label="من الروشتات" value={orders.filter((o) => Boolean(o.prescriptionId)).length} icon={FileText} tone="teal" delay={0.1} />
-        <LabKpiCard label="مبالغ مستحقة" value={summary.dueRevenue || 0} suffix=" ج.م" icon={Wallet} tone="rose" delay={0.15} />
+        {canViewMoney && <LabKpiCard label="مبالغ مستحقة" value={summary.dueRevenue || 0} suffix=" ج.م" icon={Wallet} tone="rose" delay={0.15} />}
       </div>
 
       {/* Search & Filters */}
@@ -242,15 +244,21 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
                           </Badge>
                         </td>
                         <td className="py-3 px-3 text-center">
-                          <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 text-[10px]">
-                            {LAB_STATUS_LABELS[ord.status] || ord.status}
-                          </Badge>
+                          {isLabOrderAwaitingCheckIn(ord) ? (
+                            <Badge className="bg-[#7C3AED]/15 text-[#6D28D9] dark:text-[#C4B5FD] border-0 text-[10px]">
+                              لسه ماتحجزش
+                            </Badge>
+                          ) : (
+                            <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 text-[10px]">
+                              {LAB_STATUS_LABELS[ord.status] || ord.status}
+                            </Badge>
+                          )}
                         </td>
                         <td className="py-3 px-3 text-center font-mono font-bold">
                           {ord.dueAmount > 0 ? (
-                            <span className="text-rose-600">{ord.totalPrice} ج.م (مستحق)</span>
+                            <span className="text-rose-600">{canViewMoney ? `${ord.totalPrice} ج.م (مستحق)` : 'مستحق'}</span>
                           ) : (
-                            <span className="text-emerald-600">{ord.totalPrice} ج.م</span>
+                            <span className="text-emerald-600">{canViewMoney ? `${ord.totalPrice} ج.م` : 'مدفوع'}</span>
                           )}
                         </td>
                       </tr>
@@ -328,21 +336,29 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
                         )}
                         {t.testName}
                       </span>
-                      <span className="font-mono text-muted-foreground">{t.price} ج.م</span>
+                      {canViewMoney && <span className="font-mono text-muted-foreground">{t.price} ج.م</span>}
                     </div>
                   ))}
                 </div>
               </div>
 
               <div className="flex flex-col gap-2 pt-2 border-t border-border">
-                <Link
-                  href={`/clinic/${slug}/lab/${selectedOrder.orderType === 'radiology' ? 'radiology' : 'tests'}?orderId=${selectedOrder.id}`}
-                >
-                  <Button type="button" className="w-full rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white text-xs font-bold gap-1.5 cursor-pointer">
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>فتح محرر النتائج والتقرير</span>
-                  </Button>
-                </Link>
+                {isLabOrderPerformed(selectedOrder) ? (
+                  <Link
+                    href={`/clinic/${slug}/lab/${selectedOrder.orderType === 'radiology' ? 'radiology' : 'tests'}?orderId=${selectedOrder.id}`}
+                  >
+                    <Button type="button" className="w-full rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white text-xs font-bold gap-1.5 cursor-pointer">
+                      <FileText className="w-3.5 h-3.5" />
+                      <span>فتح محرر النتائج والتقرير</span>
+                    </Button>
+                  </Link>
+                ) : (
+                  <p className="rounded-xl bg-muted/60 px-3 py-2 text-[11px] font-bold text-muted-foreground text-center">
+                    {isLabOrderAwaitingCheckIn(selectedOrder)
+                      ? 'طلب من الدكتور: احجزه من لوحة المعمل الأول'
+                      : 'النتيجة هتفتح بعد تسجيل إن المريض عمل التحليل / الأشعة'}
+                  </p>
+                )}
                 <Button
                   type="button"
                   variant="outline"
@@ -406,7 +422,7 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
                       }`}
                     >
                       <span>{t.name}</span>
-                      <span className="font-mono">{t.price} {isRtl ? 'ج.م' : 'EGP'}</span>
+                      {canViewMoney && <span className="font-mono">{t.price} {isRtl ? 'ج.م' : 'EGP'}</span>}
                     </button>
                   )
                 })}

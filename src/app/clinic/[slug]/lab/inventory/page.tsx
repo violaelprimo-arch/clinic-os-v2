@@ -1,5 +1,6 @@
 'use client'
 
+import { useCanViewMoney } from '@/lib/use-can-view-money'
 import React, { use, useEffect, useState } from 'react'
 import {
   Package,
@@ -19,6 +20,7 @@ import type { InventoryItem, PurchaseRecord, ExpenseRecord } from '@/lib/clinic-
 
 export default function LabInventoryPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
+  const canViewMoney = useCanViewMoney(slug)
   const [tab, setTab] = useState<'items' | 'purchases' | 'expenses'>('items')
   const [items, setItems] = useState<InventoryItem[]>([])
   const [purchases, setPurchases] = useState<PurchaseRecord[]>([])
@@ -50,7 +52,7 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
     setLoading(true)
     try {
       const [invRes, expRes] = await Promise.all([
-        fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory`, { cache: 'no-store' }),
+        fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory?scope=lab`, { cache: 'no-store' }),
         fetch(`/api/clinic/${encodeURIComponent(slug)}/expenses`, { cache: 'no-store' }),
       ])
       if (invRes.ok) {
@@ -62,7 +64,8 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
       }
       if (expRes.ok) {
         const exp = await expRes.json()
-        setExpenses(exp.expenses || [])
+        // Only the lab's own expenses belong on this screen.
+        setExpenses((exp.expenses || []).filter((ex: any) => ex?.department === 'lab'))
       }
     } catch {
       toast.error('تعذر تحميل بيانات المخزون والمشتريات')
@@ -88,6 +91,7 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'upsert_item',
+        stockScope: 'lab',
         name: itemName.trim(),
         category: itemCategory,
         unit: itemUnit,
@@ -110,15 +114,21 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
     const qty = Number(purQty) || 0
     const cost = Number(purUnitCost) || 0
     const total = qty * cost
+    if (!(qty > 0)) return toast.error('اكتب الكمية')
+    const paid = Math.max(0, Number(purPaid) || 0)
     const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         action: 'create_purchase',
+        stockScope: 'lab',
         supplierName: purSupplier.trim() || 'مورد مستلزمات المعمل',
-        items: [{ itemId: item.id, itemName: item.name, quantity: qty, unitCost: cost, totalCost: total }],
-        paidAmount: Number(purPaid) || 0,
+        // The server reads unit + unitPrice for every line.
+        items: [{ itemId: item.id, itemName: item.name, unit: item.unit, category: item.category, quantity: qty, unitPrice: cost }],
+        paymentStatus: paid >= total ? 'paid' : paid > 0 ? 'partial' : 'on_credit',
+        paidAmount: paid,
         paymentMethod: 'cash',
+        idempotencyKey: `lab_pur_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
       }),
     })
     const data = await res.json().catch(() => ({}))
@@ -168,7 +178,7 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
       {/* KPIs */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <LabKpiCard label="أصناف المخزون" value={items.length} icon={Package} tone="blue" />
-        <LabKpiCard label="قيمة المخزون" value={totalInventoryValue} suffix=" ج.م" icon={CheckCircle2} tone="teal" delay={0.05} />
+        {canViewMoney && <LabKpiCard label="قيمة المخزون" value={totalInventoryValue} suffix=" ج.م" icon={CheckCircle2} tone="teal" delay={0.05} />}
         <LabKpiCard label="فواتير المشتريات" value={purchases.length} icon={ShoppingCart} tone="cyan" delay={0.1} />
         <LabKpiCard label="تنبيهات نقص المخزون" value={alerts.length} icon={AlertTriangle} tone="rose" delay={0.15} />
       </div>
@@ -183,7 +193,7 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
           <div className="flex flex-wrap gap-2">
             {alerts.map((al, i) => (
               <Badge key={i} variant="outline" className="border-amber-500/40 text-amber-800 dark:text-amber-200 text-[11px]">
-                {al.itemName || al.name}: متبقي {al.currentStock}
+                {al.messageAr || al.itemName || al.name}
               </Badge>
             ))}
           </div>
@@ -202,6 +212,7 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
           <Package className="w-3.5 h-3.5" />
           <span>أرصدة المخزون</span>
         </button>
+        {canViewMoney && (<>
         <button
           type="button"
           onClick={() => setTab('purchases')}
@@ -222,6 +233,7 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
           <Receipt className="w-3.5 h-3.5" />
           <span>مصروفات المعمل</span>
         </button>
+        </>)}
       </div>
 
       {tab === 'items' && (
@@ -287,7 +299,7 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
                       <div>
                         <span className="font-bold">{it.name}</span>
                         <span className="text-[11px] text-muted-foreground block">
-                          التكلفة: {it.lastPurchasePrice} ج.م • حد التنبيه: {it.minQuantity}
+                          {canViewMoney ? `التكلفة: ${it.lastPurchasePrice} ج.م • ` : ''}حد التنبيه: {it.minQuantity}
                         </span>
                       </div>
                       <Badge className={low ? 'bg-rose-600 text-white' : 'bg-emerald-500/15 text-emerald-700 border-0'}>
@@ -302,7 +314,7 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
         </div>
       )}
 
-      {tab === 'purchases' && (
+      {tab === 'purchases' && canViewMoney && (
         <div className="grid lg:grid-cols-12 gap-6 items-start">
           <form onSubmit={handleCreatePurchase} className="lg:col-span-5 yalla-card p-5 space-y-3">
             <h3 className="text-sm font-black">تسجيل فاتورة مشتريات (يُسمّع في المخزون والمالية)</h3>
@@ -352,7 +364,7 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
         </div>
       )}
 
-      {tab === 'expenses' && (
+      {tab === 'expenses' && canViewMoney && (
         <div className="grid lg:grid-cols-12 gap-6 items-start">
           <form onSubmit={handleAddExpense} className="lg:col-span-5 yalla-card p-5 space-y-3">
             <h3 className="text-sm font-black">تسجيل مصروف معمل / تشغيل</h3>

@@ -15,7 +15,7 @@ import {
   Sparkles, AlertCircle, ChevronDown, ChevronUp, RefreshCw, ArrowUpDown, X, RotateCcw,
   Printer, Download, Tag, Check, Eye, Building2, Percent, FileSpreadsheet,
   ExternalLink, Copy, Search, Tv, Ticket, UserPlus,
-  GripVertical, ArrowUp, ArrowDown, ClipboardList,
+  GripVertical, ArrowUp, ArrowDown, ClipboardList, CalendarClock, CalendarX2, Receipt, Undo2,
 } from 'lucide-react'
 import Link from 'next/link'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
@@ -26,6 +26,8 @@ import { ExaminationTicketModal } from '@/components/clinic/ExaminationTicketMod
 import { ThermalReceiptData, generateExaminationTicketHtml, printHtmlViaIframe } from '@/lib/printService'
 import { openManualWhatsAppChat, formatQueueAlertWhatsAppMessage, formatPaymentConfirmationWhatsAppMessage } from '@/lib/whatsappShare'
 import { exportAppointmentsToExcel } from '@/lib/excelExport'
+import { canProfileViewFinancials } from '@/lib/staff-permissions'
+import { normalizePatientPrivacySettings, redactPatientForStaff } from '@/lib/clinic-erp'
 import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
 import { useClinicWhatsAppPolicy } from '@/lib/useClinicWhatsAppPolicy'
 import { useLanguage } from '@/context/LanguageContext'
@@ -41,9 +43,16 @@ import {
 } from '@/lib/queueSync'
 import { isQueuedResponse, offlineMutation } from '@/lib/offline/offline-fetch'
 import { serverMessage } from '@/lib/utils'
+import { PaymentCheckRequests } from '@/components/clinic/PaymentCheckRequests'
+import { isPaymentCheckPending } from '@/lib/payment-gate'
 import { AnimatedNumber } from '@/components/common/AnimatedNumber'
 import { LatchedModal, ModalHeader } from '@/components/ui/modal'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { AppointmentChangeModal } from '@/components/clinic/reception/AppointmentChangeModal'
+import { AppointmentBillingModal } from '@/components/clinic/reception/AppointmentBillingModal'
+import { DayControlBar } from '@/components/clinic/reception/DayControlBar'
+import { resolveAppointmentFinancials } from '@/lib/financial-reporting'
+import { hasExtendedBill } from '@/lib/appointment-billing'
 
 const QUEUE_ACTION_LABELS: Record<'start' | 'complete' | 'recall' | 'skip' | 'requeue' | 'no_show', { ar: string; en: string }> = {
   start: { ar: 'دخول', en: 'Call in' },
@@ -58,6 +67,8 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
   const { t, tDynamic, language, dir, isRtl } = useLanguage()
   const { policy: waPolicy } = useClinicWhatsAppPolicy(clinic?.slug || null)
   const isFinanceEnabled = useMemo(() => isClinicFeatureEnabled(clinic, 'finance'), [clinic])
+  // Accounts without the "accounts"/"finance" permission never see an amount.
+  const canViewMoney = useMemo(() => canProfileViewFinancials(clinic), [clinic])
   const isPrescriptionsEnabled = useMemo(() => isClinicFeatureEnabled(clinic, 'prescriptions'), [clinic])
   const isPatientAlertsEnabled = useMemo(() => isClinicFeatureEnabled(clinic, 'patientAlerts'), [clinic])
   const isTvEnabled = useMemo(() => isClinicFeatureEnabled(clinic, 'tvScreen'), [clinic])
@@ -80,13 +91,22 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
   // Status shown immediately after a queue button is pressed, until the
   // server confirms (then cleared) or rejects (then cleared = reverted).
   const [optimisticStatus, setOptimisticStatus] = useState<Record<string, string>>({})
+  // The server already redacts assistant data; redacting again here also
+  // covers records that come back from a mutation response or offline cache.
+  const assistantPrivacy = useMemo(
+    () => clinic?.staffRole === 'assistant' ? normalizePatientPrivacySettings(clinic?.patientPrivacy) : null,
+    [clinic],
+  )
   const displayAppointments = useMemo(() => {
     const ids = Object.keys(optimisticStatus)
-    if (ids.length === 0) return rawAppointments
-    return rawAppointments.map((appt) =>
+    const source = assistantPrivacy
+      ? rawAppointments.map((appt) => redactPatientForStaff(appt, 'assistant', assistantPrivacy))
+      : rawAppointments
+    if (ids.length === 0) return source
+    return source.map((appt) =>
       optimisticStatus[appt.id] ? { ...appt, status: optimisticStatus[appt.id] } : appt,
     )
-  }, [rawAppointments, optimisticStatus])
+  }, [rawAppointments, optimisticStatus, assistantPrivacy])
   const [isLoading, setIsLoading] = useState(true)
   const [queueLoadError, setQueueLoadError] = useState<string | null>(null)
   const [isProcessing, setIsProcessing] = useState(false)
@@ -117,6 +137,10 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
   const [selectedReceiptAppt, setSelectedReceiptAppt] = useState<any | null>(null)
   const [selectedTicketAppt, setSelectedTicketAppt] = useState<any | null>(null)
   const [isShiftClosingOpen, setIsShiftClosingOpen] = useState(false)
+  // Cancel / reschedule, visit invoice (internal services + discounts), day closing
+  const [changeRequest, setChangeRequest] = useState<{ mode: 'cancel' | 'reschedule'; appt: any } | null>(null)
+  const [billingAppt, setBillingAppt] = useState<any | null>(null)
+  const [dayControlRefresh, setDayControlRefresh] = useState(0)
 
   // Direct 1-Click Examination Ticket Thermal Print (80mm)
   const handleDirectPrintTicket = (appt: any) => {
@@ -648,6 +672,20 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
   // Threshold alerts are emitted by server-side queue transitions,
   // not by a client effect that attempts forbidden Firestore writes.
 
+  // Patients the doctor tried to call in before they paid.
+  const paymentCheckRequests = useMemo(
+    () =>
+      bookings
+        .filter(
+          (b: any) =>
+            isPaymentCheckPending(b) &&
+            b.paymentStatus !== 'paid' &&
+            ['waiting', 'skipped', 'no_show'].includes(String(b.status || 'waiting')),
+        )
+        .sort((a: any, b: any) => String(a.paymentCheck?.requestedAt || '').localeCompare(String(b.paymentCheck?.requestedAt || ''))),
+    [bookings],
+  )
+
   // Calculate totals
   const totalRevenue = useMemo(() => {
     return bookings.reduce((sum, b) => sum + (Number(b.servicePrice) || 0), 0)
@@ -719,6 +757,14 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
         const rschData = await resRsch.json().catch(() => ({}))
         if (!resRsch.ok || !rschData.success) throw new Error(rschData.error || 'RESCHEDULE_FAILED')
         patchLocalAppointment(editingPatient.id, rschData.appointment || { date: editDate }, rschData.serverTime || new Date().toISOString())
+        if (dateChanged) {
+          // Moved to another day with a new ticket from that day: nothing else to save here.
+          toast.success(isRtl
+            ? `اتنقل ${editingPatient.patientName} ليوم ${editDate}${rschData.appointment?.queue_number ? ` بدور #${rschData.appointment.queue_number}` : ''}`
+            : `${editingPatient.patientName} moved to ${editDate}${rschData.appointment?.queue_number ? `, turn #${rschData.appointment.queue_number}` : ''}`)
+          setEditingPatient(null)
+          return
+        }
       }
 
       const isUrgent = editServiceName.includes('مستعجل') || editServiceName.includes('طوارئ')
@@ -998,7 +1044,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
       })
     }
     try {
-      const patientName = String(rawAppointments.find((a: any) => a.id === appointmentId)?.patientName || '')
+      const patientName = String(displayAppointments.find((a: any) => a.id === appointmentId)?.patientName || '')
       const response = await offlineMutation(
         `/api/clinic/${encodeURIComponent(slug)}/appointments/transition`,
         {
@@ -1049,8 +1095,8 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     if (!patient || transitionLockRef.current || isProcessing) return
     if (patient.paymentStatus !== 'paid' && patient.status !== 'completed') {
       const confirmed = (await confirmDialog({ title: isRtl
-          ? `⚠️ لم يتم تأكيد الدفع (${patient.servicePrice || 0} ج.م). هل استلمت المبلغ وتريد إدخال المريض؟`
-          : `⚠️ Payment (${patient.servicePrice || 0} EGP) is not confirmed. Have you received it and want to call the patient in?`, tone: 'warning', confirmLabel: isRtl ? 'تأكيد' : 'Confirm' }))
+          ? (canViewMoney ? `⚠️ لم يتم تأكيد الدفع (${patient.servicePrice || 0} ج.م). هل استلمت المبلغ وتريد إدخال المريض؟` : '⚠️ لم يتم تأكيد الدفع. هل استلمت المبلغ وتريد إدخال المريض؟')
+          : (canViewMoney ? `⚠️ Payment (${patient.servicePrice || 0} EGP) is not confirmed. Have you received it and want to call the patient in?` : '⚠️ Payment is not confirmed. Have you received it and want to call the patient in?'), tone: 'warning', confirmLabel: isRtl ? 'تأكيد' : 'Confirm' }))
       if (!confirmed) return
     }
     if (transitionLockRef.current) return
@@ -1145,8 +1191,91 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     }
   }
 
+  const postManage = async (payload: Record<string, unknown>, labelAr: string, labelEn: string) => {
+    const res = await offlineMutation(`/api/clinic/${encodeURIComponent(clinic.slug)}/appointments/manage`, {
+      method: 'POST',
+      credentials: 'same-origin',
+      cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    }, { kind: String(payload.action || 'manage'), labelAr, labelEn })
+    if (isQueuedResponse(res)) return { queued: true as const, data: null }
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok || !data?.success) throw new Error(String(data?.error || 'MANAGE_FAILED'))
+    return { queued: false as const, data }
+  }
+
+  /** "حضر" marks the patient as here; "محضرش" moves the turn back 3 places. */
+  const handleAttendance = async (patient: any, attendance: 'present' | 'absent') => {
+    if (transitionLockRef.current || isProcessing) return
+    transitionLockRef.current = true
+    setIsProcessing(true)
+    const nowIso = new Date().toISOString()
+    if (attendance === 'present') patchLocalAppointment(patient.id, { attendance: 'present', arrivedAt: nowIso }, nowIso)
+    try {
+      const { queued, data } = await postManage(
+        { action: 'set_attendance', appointmentId: patient.id, attendance },
+        `${attendance === 'present' ? 'حضور' : 'تأجيل دور'} ${patient.patientName || ''}`.trim(),
+        `${attendance === 'present' ? 'Arrived' : 'Postpone'} ${patient.patientName || ''}`.trim(),
+      )
+      if (queued) {
+        toast.info(isRtl ? 'اتسجل على الجهاز وهيترفع أول ما النت يرجع' : 'Saved on this device; it will upload when the internet is back')
+        return
+      }
+      const serverTime = data.serverTime || nowIso
+      for (const appt of (Array.isArray(data.appointments) ? data.appointments : [data.appointment]).filter(Boolean)) {
+        patchLocalAppointment(appt.id, appt, serverTime)
+      }
+      publishClinicQueueSignal(clinic.slug)
+      if (attendance === 'present') {
+        toast.success(isRtl ? `${patient.patientName} حاضر` : `${patient.patientName} is here`)
+      } else {
+        const moved = Number(data.movedBy || 0)
+        toast.warning(
+          moved > 0
+            ? (isRtl ? `${patient.patientName} محضرش، دوره اتأجل ${moved} ${moved === 1 ? 'دور' : 'أدوار'}` : `${patient.patientName} not here; turn moved back ${moved}`)
+            : (isRtl ? `${patient.patientName} محضرش، وهو آخر واحد في الدور` : `${patient.patientName} not here; already last in line`),
+        )
+      }
+    } catch {
+      toast.error(isRtl ? 'معرفناش نسجل الحضور. جرّب تاني.' : 'Could not record attendance. Please try again.')
+      await refreshDayQueueRef.current?.()
+    } finally {
+      transitionLockRef.current = false
+      setIsProcessing(false)
+    }
+  }
+
+  const handleCollectRefund = async (patient: any) => {
+    const amount = Number(patient.refundDueAmount || 0)
+    const ok = await confirmDialog({
+      title: isRtl ? 'رجّعت الفلوس للمريض؟' : 'Refunded the patient?',
+      description: !canViewMoney
+        ? isRtl
+          ? `سجّل إنك رجّعت المبلغ المدفوع لـ ${patient.patientName}. المبلغ هيتشال من إيراد اليوم.`
+          : `Record that you returned the paid amount to ${patient.patientName}. It is removed from today's revenue.`
+        : isRtl
+        ? `سجّل إنك رجّعت ${amount} ج.م لـ ${patient.patientName}. المبلغ هيتشال من إيراد اليوم.`
+        : `Record that you returned ${amount} EGP to ${patient.patientName}. It is removed from today's revenue.`,
+      confirmLabel: isRtl ? 'أيوه، رجّعتها' : 'Yes, refunded',
+      tone: 'warning',
+    })
+    if (!ok) return
+    try {
+      const { queued, data } = await postManage(
+        { action: 'collect_refund', appointmentId: patient.id },
+        `استرداد ${patient.patientName || ''}`.trim(),
+        `Refund ${patient.patientName || ''}`.trim(),
+      )
+      if (!queued && data?.appointment) patchLocalAppointment(patient.id, data.appointment, data.serverTime)
+      toast.success(isRtl ? 'الاسترداد اتسجل' : 'Refund recorded')
+    } catch {
+      toast.error(isRtl ? 'معرفناش نسجل الاسترداد' : 'Could not record the refund')
+    }
+  }
+
   const handleManualWhatsApp = (patient: any) => {
-    if (!patient?.phone) return toast.error((isRtl ? 'لا يوجد رقم هاتف للمريض' : 'This patient has no phone number'))
+    if (!patient?.phone || patient.phoneHidden) return toast.error((isRtl ? 'لا يوجد رقم هاتف للمريض' : 'This patient has no phone number'))
     const msg = formatQueueAlertWhatsAppMessage({
       clinicName: clinic?.clinicName || 'عيادتنا',
       patientName: patient.patientName,
@@ -1160,7 +1289,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
   }
 
   const handleManualWhatsAppPayment = (patient: any) => {
-    if (!patient?.phone) return toast.error((isRtl ? 'لا يوجد رقم هاتف للمريض' : 'This patient has no phone number'))
+    if (!patient?.phone || patient.phoneHidden) return toast.error((isRtl ? 'لا يوجد رقم هاتف للمريض' : 'This patient has no phone number'))
     const msg = formatPaymentConfirmationWhatsAppMessage({
       clinicName: clinic?.clinicName || 'عيادتنا',
       patientName: patient.patientName,
@@ -1177,7 +1306,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     if (filteredBookings.length === 0) {
       return toast.info((isRtl ? 'لا توجد حجوزات لتصديرها' : 'There are no bookings to export'))
     }
-    await exportAppointmentsToExcel(filteredBookings, clinic?.clinicName || 'العيادة')
+    await exportAppointmentsToExcel(filteredBookings, clinic?.clinicName || 'العيادة', undefined, { includeMoney: canViewMoney })
     toast.success((isRtl ? 'تم تصدير ملف الإكسيل بنجاح' : 'Excel file exported successfully'))
   }
 
@@ -1267,6 +1396,17 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
           )}
         </div>
 
+        {/* "اكتفيت حجز اليوم" + cash drawer shortcut */}
+        <DayControlBar
+          slug={clinic.slug}
+          branchId={selectedBranchId}
+          date={selectedDashboardDate}
+          isRtl={isRtl}
+          refreshKey={dayControlRefresh}
+          showShiftButton={isFinanceEnabled && canViewMoney}
+          onOpenShiftClosing={() => setIsShiftClosingOpen(true)}
+        />
+
         {/* Dynamic Daily Booking Capacity Indicator */}
         {effectiveMaxDailyBookings > 0 && (
           <div className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl border shadow-2xs self-start md:self-auto ${
@@ -1349,7 +1489,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
             sub: isRtl ? `متوسط الكشف ${dynamicAverageVisitTime} د` : `Avg. visit ${dynamicAverageVisitTime} min`,
             progress: bookings.length ? completedPatients.length / bookings.length : 0,
           },
-          ...(isFinanceEnabled ? [{
+          ...(isFinanceEnabled && canViewMoney ? [{
             key: 'revenue',
             dot: 'bg-foreground',
             label: t('total_revenue', 'إجمالي الإيرادات'),
@@ -1384,6 +1524,15 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
           </div>
         ))}
       </div>
+
+      {/* Doctor asked "did this patient pay?" */}
+      <PaymentCheckRequests
+        slug={clinic.slug}
+        requests={paymentCheckRequests}
+        isRtl={isRtl}
+        currencyLabel={t('egp', 'ج.م')}
+        onPatched={(id, patch, serverTime) => patchLocalAppointment(id, patch, serverTime || new Date().toISOString())}
+      />
 
       {/* LIVE PANEL + QUEUE TABLE */}
       <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[360px_minmax(0,1fr)] 2xl:grid-cols-[400px_minmax(0,1fr)]">
@@ -1461,8 +1610,8 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
               label={isRtl ? 'أدوات الاستقبال' : 'Reception tools'}
               triggerLabel={isRtl ? 'أدوات' : 'Tools'}
               items={[
-                { key: 'walkin', label: isRtl ? 'حجز داخل العيادة' : 'Walk-in booking', icon: <UserPlus />, tone: 'primary', href: `/clinic/${clinic.slug}/admin/booking` },
-                { key: 'shift', label: isRtl ? 'تقفيل الخزينة والوردية' : 'Close cash & shift', icon: <DollarSign />, tone: 'warning', hidden: !isFinanceEnabled, onSelect: () => setIsShiftClosingOpen(true) },
+                { key: 'walkin', label: isRtl ? 'حجز جديد' : 'New booking', icon: <UserPlus />, tone: 'primary', onSelect: () => window.dispatchEvent(new CustomEvent('yalla:open-staff-booking')) },
+                { key: 'shift', label: isRtl ? 'تقفيل الخزينة والوردية' : 'Close cash & shift', icon: <DollarSign />, tone: 'warning', hidden: !isFinanceEnabled || !canViewMoney, onSelect: () => setIsShiftClosingOpen(true) },
                 isTvEnabled
                   ? { key: 'tv', label: isRtl ? 'شاشة الانتظار (TV)' : 'Waiting room TV', icon: <Tv />, href: `/clinic/${clinic.slug}/tv`, target: '_blank' }
                   : { key: 'tv', label: isRtl ? 'شاشة الانتظار (مش مفعلة)' : 'Waiting room TV (not enabled)', icon: <Tv />, onSelect: () => toast.info((isRtl ? 'خدمة شاشة التلفزيون غير مفعلة في باقة العيادة الحالية أو مغلقة من قبل الإدارة.' : 'The TV screen is not included in the clinic\'s current plan or has been disabled by the administrator.')) },
@@ -1585,7 +1734,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                   <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20">
                                     {tDynamic(b.serviceName) || t('consultation', 'كشف')}
                                   </span>
-                                  {b.servicePrice !== undefined && (
+                                  {canViewMoney && b.servicePrice !== undefined && (
                                     <span className="text-[10px] font-bold text-muted-foreground">
                                       {b.servicePrice} {t('egp', 'ج.م')}
                                     </span>
@@ -1627,7 +1776,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                   {t('unpaid', 'غير مدفوع')}
                                 </span>
                               )}
-                              {b.discount && (
+                              {canViewMoney && b.discount && (
                                 <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                                   {t('discount_label', 'خصم')} {b.discount.amount || b.discount.value} {b.discount.type === 'percentage' ? '%' : t('egp', 'ج.م')}
                                 </span>
@@ -1663,15 +1812,29 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                   <Play className={`w-3.5 h-3.5 ${isRtl ? 'ml-1.5' : 'mr-1.5'}`} />
                                   {t('patient_entry', 'دخول المريض')}
                                 </Button>
+                                {b.attendance !== 'present' && (
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-9 px-2.5 text-xs font-bold text-emerald-700 dark:text-emerald-400 border-emerald-500/30 hover:bg-emerald-500/10 rounded-xl"
+                                    onClick={() => handleAttendance(b, 'present')}
+                                    disabled={isProcessing}
+                                    title={isRtl ? 'المريض وصل العيادة' : 'Patient has arrived'}
+                                  >
+                                    <UserCheck className="w-3.5 h-3.5" />
+                                    <span className="ms-1">{isRtl ? 'حضر' : 'Here'}</span>
+                                  </Button>
+                                )}
                                 <Button
                                   size="sm"
                                   variant="outline"
                                   className="h-9 px-2.5 text-xs font-bold text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10 rounded-xl"
-                                  onClick={() => handleNoShow(b.id)}
+                                  onClick={() => handleAttendance(b, 'absent')}
                                   disabled={isProcessing}
-                                  title={(isRtl ? 'تسجيل المريض كـ لم يحضر' : 'Mark patient as no-show')}
+                                  title={isRtl ? 'محضرش: دوره يتأجل 3 أدوار' : 'Not here: move the turn back 3 places'}
                                 >
                                   <UserX className="w-3.5 h-3.5" />
+                                  <span className="ms-1">{isRtl ? 'محضرش' : 'Absent'}</span>
                                 </Button>
                               </div>
                             )}
@@ -1743,6 +1906,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                   <ClipboardList className={`w-3.5 h-3.5 ${isRtl ? 'ml-1.5' : 'mr-1.5'} text-primary`} />
                                   {b.chiefComplaint ? (isRtl ? 'تعديل الشكوى المرضية' : 'Edit complaint') : (isRtl ? 'إضافة شكوى مرضية' : 'Add complaint')}
                                 </Button>
+                                {canViewMoney && (
                                 <Button
                                   size="sm"
                                   variant="outline"
@@ -1752,7 +1916,9 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                   <Percent className={`w-3.5 h-3.5 ${isRtl ? 'ml-1.5' : 'mr-1.5'} text-primary`} />
                                   {t('apply_discount', 'تطبيق خصم')}
                                 </Button>
+                                )}
 
+                                {canViewMoney && (
                                 <Button
                                   size="sm"
                                   variant="outline"
@@ -1762,6 +1928,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                   <Printer className={`w-3.5 h-3.5 ${isRtl ? 'ml-1.5' : 'mr-1.5'} text-primary`} />
                                   {t('thermal_receipt', 'إيصال حراري')}
                                 </Button>
+                                )}
 
                                 <Button
                                   size="sm"
@@ -1773,7 +1940,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                   <span>{isRtl ? 'تيكت الدور 🎫' : 'Queue Ticket 🎫'}</span>
                                 </Button>
 
-                                {showManualQueueWhatsApp && b.phone && (
+                                {showManualQueueWhatsApp && b.phone && !b.phoneHidden && (
                                   <Button
                                     size="sm"
                                     variant="outline"
@@ -1887,7 +2054,17 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                     {isRtl ? 'عاجل' : 'Priority'}
                                   </span>
                                 )}
-                                {b.discount && (
+                                {b.status === 'waiting' && b.attendance === 'present' && (
+                                  <span className="motion-pop shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-black text-emerald-600 dark:text-emerald-400">
+                                    {isRtl ? 'حاضر' : 'Here'}
+                                  </span>
+                                )}
+                                {b.status === 'waiting' && b.attendance === 'absent' && (
+                                  <span className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-black text-amber-700 dark:text-amber-400" title={isRtl ? 'محضرش ودوره اتأجل' : 'Was not here; turn postponed'}>
+                                    {isRtl ? `اتأجل${Number(b.postponedCount) > 1 ? ` ×${b.postponedCount}` : ''}` : `Postponed${Number(b.postponedCount) > 1 ? ` ×${b.postponedCount}` : ''}`}
+                                  </span>
+                                )}
+                                {canViewMoney && b.discount && (
                                   <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-black text-emerald-600 dark:text-emerald-400">
                                     {t('discount_label', 'خصم:')} {b.discount.amount || b.discount.value}{b.discount.type === 'percentage' ? '%' : ''}
                                   </span>
@@ -1911,8 +2088,13 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                           {/* Service */}
                           <div className="min-w-0">
                             <p className="truncate text-sm font-bold text-foreground">{tDynamic(b.serviceName) || t('consultation', 'كشف')}</p>
-                            {b.servicePrice !== undefined && (
-                              <p className="text-[11px] font-semibold text-muted-foreground">{b.servicePrice} {t('egp', 'ج.م')}</p>
+                            {canViewMoney && b.servicePrice !== undefined && (
+                              <p className="text-[11px] font-semibold text-muted-foreground">
+                                {hasExtendedBill(b) ? resolveAppointmentFinancials(b).netPrice : b.servicePrice} {t('egp', 'ج.م')}
+                                {Array.isArray(b.extraServices) && b.extraServices.length > 0 && (
+                                  <span className="ms-1 text-primary">+{b.extraServices.length} {isRtl ? 'خدمة' : 'svc'}</span>
+                                )}
+                              </p>
                             )}
                           </div>
 
@@ -1923,7 +2105,19 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
 
                           {/* Payment / status */}
                           <div className="flex min-w-0 flex-col items-start gap-1">
-                            {b.status === 'waiting' || b.status === 'in_progress' ? (
+                            {b.paymentStatus === 'partial' && b.status !== 'cancelled' ? (
+                              <span className="rounded-full bg-amber-500/10 px-3 py-1 text-[11px] font-black text-amber-700 dark:text-amber-400">
+                                {canViewMoney
+                                  ? (isRtl ? `باقي ${resolveAppointmentFinancials(b).dueAmt} ج.م وهو خارج` : `${resolveAppointmentFinancials(b).dueAmt} EGP due on exit`)
+                                  : (isRtl ? 'عليه باقي وهو خارج' : 'Balance due on exit')}
+                              </span>
+                            ) : b.status === 'cancelled' && b.refundStatus === 'pending' ? (
+                              <span className="rounded-full bg-rose-500/10 px-3 py-1 text-[11px] font-black text-rose-600 dark:text-rose-400">
+                                {canViewMoney
+                                  ? (isRtl ? `ملغي • يسترد ${Number(b.refundDueAmount || 0)} ج.م` : `Cancelled • refund ${Number(b.refundDueAmount || 0)} EGP`)
+                                  : (isRtl ? 'ملغي • له استرداد' : 'Cancelled • refund due')}
+                              </span>
+                            ) : b.status === 'waiting' || b.status === 'in_progress' ? (
                               <span className={`rounded-full px-3 py-1 text-[11px] font-black ${
                                 b.paymentStatus === 'paid'
                                   ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
@@ -1954,7 +2148,40 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                 {isRtl ? 'جوه الكشف' : 'In the room'}
                               </span>
                             )}
-                            {b.paymentStatus !== 'paid' && b.status !== 'completed' && b.status !== 'cancelled' && Number(b.servicePrice) !== 0 && (
+                            {b.status === 'cancelled' && b.refundStatus === 'pending' && (
+                              <button
+                                type="button"
+                                onClick={() => handleCollectRefund(b)}
+                                className="motion-press inline-flex h-9 items-center gap-1 rounded-xl bg-rose-600 px-3 text-xs font-black text-white hover:bg-rose-700"
+                              >
+                                <Undo2 className="h-3.5 w-3.5" /> {isRtl ? 'رجّع الفلوس' : 'Refund'}
+                              </button>
+                            )}
+                            {b.status === 'waiting' && b.attendance !== 'present' && (
+                              <div className="inline-flex h-9 overflow-hidden rounded-xl border border-border bg-card" role="group" aria-label={isRtl ? 'الحضور' : 'Attendance'}>
+                                <button
+                                  type="button"
+                                  onClick={() => handleAttendance(b, 'present')}
+                                  disabled={isProcessing}
+                                  className="motion-press inline-flex items-center gap-1 px-2.5 text-xs font-black text-emerald-700 hover:bg-emerald-500/10 disabled:opacity-40 dark:text-emerald-400"
+                                  title={isRtl ? 'المريض وصل العيادة' : 'Patient has arrived'}
+                                >
+                                  <UserCheck className="h-3.5 w-3.5" /> {isRtl ? 'حضر' : 'Here'}
+                                </button>
+                                <span className="w-px bg-border" />
+                                <button
+                                  type="button"
+                                  onClick={() => handleAttendance(b, 'absent')}
+                                  disabled={isProcessing}
+                                  className="motion-press inline-flex items-center gap-1 px-2.5 text-xs font-black text-rose-600 hover:bg-rose-500/10 disabled:opacity-40 dark:text-rose-400"
+                                  title={isRtl ? 'محضرش: دوره يتأجل 3 أدوار' : 'Not here: move the turn back 3 places'}
+                                >
+                                  <UserX className="h-3.5 w-3.5" /> {isRtl ? 'محضرش' : 'Absent'}
+                                </button>
+                              </div>
+                            )}
+                            {((b.paymentStatus !== 'paid' && b.status !== 'completed' && b.status !== 'cancelled' && Number(b.servicePrice) !== 0) ||
+                              (b.paymentStatus === 'partial' && b.status === 'completed')) && (
                               <button
                                 type="button"
                                 onClick={() => handleConfirmPayment(b)}
@@ -1994,15 +2221,18 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                 { key: 'recall', label: isRtl ? 'نداء تاني' : 'Recall', icon: <RotateCcw />, tone: 'primary', hidden: !isCurrent, disabled: isProcessing, onSelect: () => handleRecallPatient(b) },
                                 { key: 'skip', label: isRtl ? 'تخطي' : 'Skip', icon: <SkipForward />, tone: 'warning', hidden: !isCurrent, disabled: isProcessing, onSelect: () => handleSkipPatient(b) },
                                 { key: 'finish', label: isRtl ? 'إنهاء الكشف' : 'Finish consultation', icon: <CheckCircle2 />, tone: 'success', hidden: !isCurrent, disabled: isProcessing, onSelect: () => handleCompleteExam(b.id, b.patientName) },
-                                { key: 'wa', label: t('send_whatsapp_alert', 'إرسال تنبيه عبر واتساب'), icon: <MessageCircle />, tone: 'success', hidden: !(showManualQueueWhatsApp && b.status === 'waiting' && b.phone), onSelect: () => handleManualWhatsApp(b) },
+                                { key: 'wa', label: t('send_whatsapp_alert', 'إرسال تنبيه عبر واتساب'), icon: <MessageCircle />, tone: 'success', hidden: !(showManualQueueWhatsApp && b.status === 'waiting' && b.phone && !b.phoneHidden), onSelect: () => handleManualWhatsApp(b) },
                                 { key: 'up', label: isRtl ? 'قدّمه دور' : 'Move up one', icon: <ArrowUp />, hidden: !isDraggable || waitIndex <= 0, onSelect: () => moveWaitingPatient(b.id, -1) },
                                 { key: 'down', label: isRtl ? 'أخّره دور' : 'Move down one', icon: <ArrowDown />, hidden: !isDraggable || waitIndex < 0 || waitIndex >= reorderableWaiting.length - 1, onSelect: () => moveWaitingPatient(b.id, 1) },
                                 { key: 'edit', label: t('edit_turn_tooltip', 'تعديل الدور وترتيب المريض'), icon: <ArrowUpDown />, hidden: b.status !== 'waiting', onSelect: () => handleOpenEditTurn(b) },
-                                { key: 'discount', label: t('apply_discount', 'تطبيق خصم أو تعديل السعر'), icon: <Percent />, onSelect: () => handleOpenDiscountModal(b) },
-                                { key: 'receipt', label: t('print_thermal_receipt', 'طباعة إيصال حراري (80mm)'), icon: <Printer />, onSelect: () => setSelectedReceiptAppt(b) },
+                                { key: 'billing', label: isRtl ? 'الفاتورة والخدمات الداخلية' : 'Invoice & internal services', icon: <Receipt />, tone: 'primary', hidden: !canViewMoney || b.status === 'cancelled', onSelect: () => setBillingAppt(b) },
+                                { key: 'discount', label: t('apply_discount', 'تطبيق خصم أو تعديل السعر'), icon: <Percent />, hidden: !canViewMoney, onSelect: () => handleOpenDiscountModal(b) },
+                                { key: 'move', label: isRtl ? 'تغيير ميعاد الكشف' : 'Change visit day', icon: <CalendarClock />, hidden: !['waiting', 'skipped', 'no_show'].includes(String(b.status || 'waiting')), onSelect: () => setChangeRequest({ mode: 'reschedule', appt: b }) },
+                                { key: 'receipt', label: t('print_thermal_receipt', 'طباعة إيصال حراري (80mm)'), icon: <Printer />, hidden: !canViewMoney, onSelect: () => setSelectedReceiptAppt(b) },
                                 { key: 'ticket', label: isRtl ? 'طباعة تيكت الدور (80mm)' : 'Print queue ticket (80mm)', icon: <Ticket />, onSelect: () => handleDirectPrintTicket(b) },
                                 { key: 'rx', label: t('write_rx', 'كتابة روشتة'), icon: <FileSignature />, hidden: !isPrescriptionsEnabled, href: prescriptionHref(clinic.slug, b) },
-                                { key: 'noshow', label: isRtl ? 'لم يحضر' : 'Mark as no-show', icon: <UserX />, tone: 'danger', hidden: b.status !== 'waiting', disabled: isProcessing, onSelect: () => handleNoShow(b.id) },
+                                { key: 'noshow', label: isRtl ? 'غايب نهائي (لم يحضر)' : 'Mark as no-show', icon: <UserX />, tone: 'danger', hidden: b.status !== 'waiting', disabled: isProcessing, onSelect: () => handleNoShow(b.id) },
+                                { key: 'cancel', label: isRtl ? 'إلغاء الكشف' : 'Cancel visit', icon: <CalendarX2 />, tone: 'danger', hidden: !['waiting', 'skipped', 'no_show'].includes(String(b.status || 'waiting')), onSelect: () => setChangeRequest({ mode: 'cancel', appt: b }) },
                               ]}
                             />
                           </div>
@@ -2016,6 +2246,35 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
           </div>
 
       </div>
+
+      <AppointmentChangeModal
+        open={Boolean(changeRequest)}
+        mode={changeRequest?.mode || 'cancel'}
+        onClose={() => setChangeRequest(null)}
+        slug={clinic.slug}
+        appointment={changeRequest?.appt || null}
+        actor="staff"
+        hideMoney={!canViewMoney}
+        isRtl={isRtl}
+        dir={dir}
+        onDone={({ appointment }) => {
+          if (appointment?.id) patchLocalAppointment(appointment.id, appointment)
+          publishClinicQueueSignal(clinic.slug)
+          void refreshDayQueueRef.current?.()
+        }}
+      />
+      <AppointmentBillingModal
+        open={Boolean(billingAppt)}
+        onClose={() => setBillingAppt(null)}
+        slug={clinic.slug}
+        clinic={clinic}
+        appointment={billingAppt}
+        isRtl={isRtl}
+        dir={dir}
+        onSaved={(appointment) => {
+          if (appointment?.id) patchLocalAppointment(appointment.id, appointment)
+        }}
+      />
 
       {/* Edit Turn Modal */}
       <LatchedModal value={editingPatient} onClose={() => setEditingPatient(null)} size="sm" mobile="sheet" dir={dir}>{(editingPatient) => (<><ModalHeader
@@ -2317,6 +2576,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
           selectedBranchId={selectedBranchId}
           branches={branches}
           selectedDate={selectedDashboardDate}
+          onShiftClosed={() => setDayControlRefresh((n) => n + 1)}
         />
       )}
 

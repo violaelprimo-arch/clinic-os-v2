@@ -238,7 +238,7 @@ export function VisitDetailsModal({
                 <div className="text-start">
                   <span className="block font-black">{isRtl ? 'فاتورة الكشف' : 'Visit invoice'}</span>
                   <span className="text-[10px] text-slate-500 font-normal font-mono">
-                    {visit.netTotal || visit.servicePrice || 250} {isRtl ? 'ج.م' : 'EGP'}
+                    {Number(visit.netTotal || visit.servicePrice || 0)} {isRtl ? 'ج.م' : 'EGP'}
                   </span>
                 </div>
               </div>

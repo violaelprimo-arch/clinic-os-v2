@@ -4,7 +4,7 @@ import { prescriptionClinicDetails } from '@/lib/prescription-clinic'
 import { watchClinicProfile } from '@/lib/clinic-profile-client'
 import { useClinicProfile } from '@/context/ClinicProfileContext'
 
-import { use, useState, useEffect, useMemo, useRef, useCallback } from 'react'
+import { use, useState, useEffect, useMemo, useRef, useCallback, type CSSProperties } from 'react'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
@@ -44,6 +44,7 @@ import Link from 'next/link'
 import { useEgyptianDrugs, type EgyptianDrug } from '@/hooks/useEgyptianDrugs'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
 import { A4Prescription } from '@/components/clinic/A4Prescription'
+import { RxSplitResizer, useRxSplit } from '@/components/clinic/doctor/RxSplitResizer'
 import { WhatsAppShareButton } from '@/components/common/WhatsAppShareButton'
 import { WhatsAppDeliveryBadge } from '@/components/clinic/WhatsAppDeliveryBadge'
 import { useClinicWhatsAppPolicy } from '@/lib/useClinicWhatsAppPolicy'
@@ -103,6 +104,11 @@ export interface PrescriptionEditorProps {
   onSaveAndCallNext?: () => Promise<void> | void
   hasActiveQueuePatient?: boolean
   isTransitioningQueue?: boolean
+  /**
+   * Lets the workspace save whatever is written here (Rx, vitals) before the
+   * visit is finished from anywhere (patient band, focus bar, queue guard).
+   */
+  onRegisterFinishSaver?: (saver: (() => Promise<boolean>) | null) => void
 }
 
 export function PrescriptionEditor({
@@ -118,6 +124,7 @@ export function PrescriptionEditor({
   onSaveAndCallNext,
   hasActiveQueuePatient = false,
   isTransitioningQueue = false,
+  onRegisterFinishSaver,
 }: PrescriptionEditorProps) {
   const searchParams = useSearchParams()
   const { t, tDynamic, dir, isRtl, language } = useLanguage()
@@ -550,6 +557,8 @@ export function PrescriptionEditor({
   const previewContainerRef = useRef<HTMLDivElement>(null)
   const [zoomMode, setZoomMode] = useState<'fit' | 'fit-page' | 'custom'>('fit')
   const [previewExpanded, setPreviewExpanded] = useState(false)
+  const [rxSplit, setRxSplit] = useRxSplit()
+  const rxSplitContainerRef = useRef<HTMLDivElement>(null)
   const [printSettingsOpen, setPrintSettingsOpen] = useState(false)
   // null = follow the data (open when any vital is filled); true/false = the doctor toggled it.
   const [vitalsToggled, setVitalsOpen] = useState<boolean | null>(null)
@@ -1494,9 +1503,10 @@ export function PrescriptionEditor({
 
   const handleSave = async () => {
     stopGlobalVoiceDictation()
-    if (!patientName.trim()) return toast.error((isRtl ? 'يرجى إدخال اسم المريض' : 'Please enter the patient name'))
-    if (!patientPhone.trim()) return toast.error((isRtl ? 'يرجى إدخال رقم هاتف المريض' : 'Please enter the patient\'s phone number'))
-    if (!clinicId) return
+    // Return null on every failure: callers treat a truthy result as "saved".
+    if (!patientName.trim()) { toast.error((isRtl ? 'يرجى إدخال اسم المريض' : 'Please enter the patient name')); return null }
+    if (!patientPhone.trim()) { toast.error((isRtl ? 'يرجى إدخال رقم هاتف المريض' : 'Please enter the patient\'s phone number')); return null }
+    if (!clinicId) return null
 
     setIsSaving(true)
     try {
@@ -1564,7 +1574,7 @@ export function PrescriptionEditor({
         : await saveRes.json().catch(() => ({}))
       if (!savedOffline && (!saveRes.ok || !saveData.prescriptionId)) {
         toast.error(serverMessage(saveData.error, isRtl) || (isRtl ? 'حدث خطأ أثناء حفظ الروشتة' : 'Something went wrong while saving the prescription'))
-        return
+        return null
       }
       const nextRxId = String(saveData.prescriptionId)
       setSavedRxId(nextRxId)
@@ -1813,6 +1823,42 @@ export function PrescriptionEditor({
       setIsDownloadingPdf(false)
     }
   }
+
+  // Finishing the visit from anywhere saves what is on this screen first.
+  const finishSaveRef = useRef<() => Promise<boolean>>(async () => true)
+  const saveBeforeFinish = async (): Promise<boolean> => {
+    // Editor still showing another patient (switch in progress): nothing of this visit to save.
+    if (activeAppointment?.id && appointmentId && String(activeAppointment.id) !== String(appointmentId)) return true
+    const rxPayload = {
+      diagnosis, chiefComplaint, medicalHistory, followUpDate, instructions, notes,
+      drugs, radiologyOrders, linkedLabTestIds: selectedLabTestIds,
+    }
+    if (hasMeaningfulPrescriptionDraftContent(rxPayload) && (isFormDirtyRef.current || !savedRxId)) {
+      // The prescription save also stores the vitals written here.
+      const saved = await handleSave()
+      return Boolean(saved)
+    }
+    const hasEditorVitals = Boolean(vitalsBpSys || vitalsBpDia || vitalsPulse || vitalsTemp || vitalsGlucose || vitalsWeight)
+    if (hasEditorVitals && appointmentId) {
+      const stored = (activeAppointment?.vitalSigns || {}) as Record<string, unknown>
+      const same = (a: unknown, b: string) => String(a ?? '').trim() === String(b ?? '').trim()
+      const unchanged =
+        same(stored.bloodPressureSystolic, vitalsBpSys) && same(stored.bloodPressureDiastolic, vitalsBpDia) &&
+        same(stored.heartRate, vitalsPulse) && same(stored.temperature, vitalsTemp) &&
+        same(stored.glucoseLevel, vitalsGlucose) && same(stored.weightKg, vitalsWeight)
+      if (!unchanged) await handleSaveVitalsOnly()
+    }
+    return true
+  }
+  // Keep the latest closure for the workspace (assigned after render).
+  useEffect(() => {
+    finishSaveRef.current = saveBeforeFinish
+  })
+  useEffect(() => {
+    if (!onRegisterFinishSaver) return
+    onRegisterFinishSaver(() => finishSaveRef.current())
+    return () => onRegisterFinishSaver(null)
+  }, [onRegisterFinishSaver])
 
   // Clean Isolated Print via iframe
   const handlePrint = () => {
@@ -2098,10 +2144,14 @@ export function PrescriptionEditor({
       </div>
 
       {/* 2. Main Two-Column Layout */}
-      <div className={`grid ${focusMode ? 'xl:grid-cols-12' : 'lg:grid-cols-12'} gap-6 items-start`}>
+      <div
+        ref={rxSplitContainerRef}
+        className="yc-rx-layout items-start"
+        style={{ ['--yc-rx-main' as string]: `${rxSplit}%` } as CSSProperties}
+      >
         
-        {/* RIGHT COLUMN: Form Editor (7 cols) */}
-        <div className="lg:col-span-8 space-y-5">
+        {/* Form editor column (width set by the drag handle) */}
+        <div className="min-w-0 space-y-5">
 
           {/* Patient Details Card */}
           <div className="yc-sec motion-enter p-5 space-y-4">
@@ -3253,8 +3303,16 @@ export function PrescriptionEditor({
 
           </div>
 
-        {/* LEFT COLUMN: Live A4 Prescription Preview (5 cols) */}
-        <div className="lg:col-span-4 space-y-4">
+        <RxSplitResizer
+          containerRef={rxSplitContainerRef}
+          value={rxSplit}
+          onChange={setRxSplit}
+          isRtl={isRtl}
+          label={isRtl ? 'اسحب لتكبير أو تصغير مساحة الكتابة والمعاينة' : 'Drag to resize the writing area and preview'}
+        />
+
+        {/* Live A4 prescription preview column */}
+        <div className="min-w-0 space-y-4">
           
           {/* Quick Protocols & Draft Bar */}
           <div className="yc-sec p-3.5 space-y-2.5">
@@ -3306,7 +3364,7 @@ export function PrescriptionEditor({
                     <span className="text-[10px] text-muted-foreground font-normal shrink-0">({p.drugs.length})</span>
                   </button>
 
-                  <div className="flex items-center pe-1 ps-0.5 border-s border-border/60 gap-0.5 shrink-0 bg-background/50 transition-opacity [@media(hover:hover)]:hidden [@media(hover:hover)]:group-hover/tmpl:flex [@media(hover:hover)]:group-focus-within/tmpl:flex">
+                  <div className="flex items-center pe-1 ps-0.5 border-s border-border/60 gap-0.5 shrink-0 bg-background/50 opacity-80 group-hover/tmpl:opacity-100 transition-opacity">
                     <button
                       type="button"
                       onClick={(e) => {
@@ -3318,7 +3376,7 @@ export function PrescriptionEditor({
                       title={isRtl ? `تعديل قالب ${p.name}` : `Edit template ${p.name}`}
                       aria-label={isRtl ? `تعديل قالب ${p.name}` : `Edit template ${p.name}`}
                     >
-                      <Pencil className="w-3 h-3" />
+                      <Pencil className="w-3.5 h-3.5" />
                     </button>
                     <button
                       type="button"
@@ -3331,7 +3389,7 @@ export function PrescriptionEditor({
                       title={isRtl ? `حذف قالب ${p.name}` : `Delete template ${p.name}`}
                       aria-label={isRtl ? `حذف قالب ${p.name}` : `Delete template ${p.name}`}
                     >
-                      <Trash2 className="w-3 h-3" />
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>
@@ -3353,7 +3411,7 @@ export function PrescriptionEditor({
                     <span className="text-[10px] opacity-75 shrink-0">({cp.drugs?.length || 0})</span>
                   </button>
 
-                  <div className="flex items-center pe-1 ps-0.5 border-s border-amber-500/20 gap-0.5 shrink-0 bg-background/50 transition-opacity [@media(hover:hover)]:hidden [@media(hover:hover)]:group-hover/tmpl:flex [@media(hover:hover)]:group-focus-within/tmpl:flex">
+                  <div className="flex items-center pe-1 ps-0.5 border-s border-amber-500/20 gap-0.5 shrink-0 bg-background/50 opacity-80 group-hover/tmpl:opacity-100 transition-opacity">
                     <button
                       type="button"
                       onClick={(e) => {
@@ -3365,7 +3423,7 @@ export function PrescriptionEditor({
                       title={isRtl ? `تعديل قالب ${cp.name}` : `Edit template ${cp.name}`}
                       aria-label={isRtl ? `تعديل قالب ${cp.name}` : `Edit template ${cp.name}`}
                     >
-                      <Pencil className="w-3 h-3" />
+                      <Pencil className="w-3.5 h-3.5" />
                     </button>
                     <button
                       type="button"
@@ -3378,7 +3436,7 @@ export function PrescriptionEditor({
                       title={isRtl ? `حذف قالب ${cp.name}` : `Delete template ${cp.name}`}
                       aria-label={isRtl ? `حذف قالب ${cp.name}` : `Delete template ${cp.name}`}
                     >
-                      <Trash2 className="w-3 h-3" />
+                      <Trash2 className="w-3.5 h-3.5" />
                     </button>
                   </div>
                 </div>

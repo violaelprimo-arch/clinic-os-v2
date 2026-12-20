@@ -1,5 +1,6 @@
 'use client'
 
+import { useCanViewMoney } from '@/lib/use-can-view-money'
 import React, { use, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import {
@@ -25,11 +26,24 @@ import { LAB_REPORT_TEMPLATES, evaluateLabFlag } from '@/lib/lab-templates'
 import { BarcodeSvg } from '@/components/clinic/lab/BarcodeSvg'
 import { A4LabReport, ReportDesignControls, type LabReportDesignStyle } from '@/components/clinic/lab/A4LabReport'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
-import { getLabDisplayPatientName, type LabOrder, type LabResultRecord, type LabResultRow, type LabTestDefinition } from '@/lib/clinic-erp'
+import {
+  getLabDisplayPatientName,
+  isLabOrderPendingResult,
+  isLabOrderPerformed,
+  isLabOrderResultFinal,
+  type LabOrder,
+  type LabResultRecord,
+  type LabResultRow,
+  type LabTestDefinition,
+} from '@/lib/clinic-erp'
 import { fetchLabSnapshot, labMutation, useLabOfflineReload } from '@/lib/offline/lab-offline'
+import { isQueuedResponse } from '@/lib/offline/offline-fetch'
+import { LabResultQueueList, type LabResultListTab } from '@/components/clinic/lab/LabResultQueueList'
+import { sendLabResultOnWhatsApp } from '@/components/clinic/lab/send-lab-result'
 
 export default function LabTestsWorkspacePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
+  const canViewMoney = useCanViewMoney(slug)
   const searchParams = useSearchParams()
   const queryOrderId = searchParams.get('orderId') || ''
 
@@ -52,6 +66,7 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
   const [showQrCode, setShowQrCode] = useState(true)
   const [showSignature, setShowSignature] = useState(true)
   const [testSearch, setTestSearch] = useState('')
+  const [listTab, setListTab] = useState<LabResultListTab>('pending')
 
   useEffect(() => {
     try {
@@ -84,7 +99,7 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
     } catch {}
   }, [slug, reportDesignStyle, reportPageSize, reportAccentColor, showHeaderFooter, showQrCode, showSignature])
 
-  const loadData = async () => {
+  const loadData = async (): Promise<LabOrder[]> => {
     try {
       const [res, clinicProfile] = await Promise.all([
         fetchLabSnapshot(slug, `/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store' }),
@@ -103,18 +118,21 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
         setResults((data.results || []) as LabResultRecord[])
         setTests((data.tests || []) as LabTestDefinition[])
 
-        if (queryOrderId && labOrders.some((o) => o.id === queryOrderId)) {
-          setSelectedOrderId(queryOrderId)
+        // Only orders the patient has actually done can get a result.
+        const linked = queryOrderId ? labOrders.find((o) => o.id === queryOrderId) : null
+        if (linked && isLabOrderPerformed(linked)) {
+          setSelectedOrderId(linked.id)
+          setListTab(isLabOrderResultFinal(linked) ? 'final' : 'pending')
         } else if (!selectedOrderId) {
-          const active =
-            labOrders.find((o) => o.status === 'sample_collected' || o.status === 'in_analysis') ||
-            labOrders[0]
-          if (active) setSelectedOrderId(active.id)
+          const firstPending = labOrders.find((o) => isLabOrderPendingResult(o))
+          if (firstPending) setSelectedOrderId(firstPending.id)
         }
+        return labOrders
       }
     } catch {
       toast.error('تعذر تحميل بيانات التحاليل')
     }
+    return []
   }
   useLabOfflineReload(() => loadData())
 
@@ -123,7 +141,7 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
   }, [slug, queryOrderId])
 
   const selectedOrder = useMemo(
-    () => orders.find((o) => o.id === selectedOrderId) || null,
+    () => orders.find((o) => o.id === selectedOrderId && isLabOrderPerformed(o)) || null,
     [orders, selectedOrderId],
   )
 
@@ -251,23 +269,54 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
     )
   }
 
-  const handleSaveResult = async (approve: boolean) => {
+  const printSoon = () => {
+    // Give React a frame to paint the print-only report before opening the dialog.
+    window.setTimeout(() => window.print(), 250)
+  }
+
+  const handleSaveResult = async (approve: boolean, print = false) => {
     if (!selectedOrder) return toast.error('اختر طلباً أولاً')
+    const savedOrderId = selectedOrder.id
+    const wasFinal = isLabOrderResultFinal(selectedOrder)
     setSaving(true)
     try {
-      const res = await labMutation(slug, {
-          action: 'save_result',
-          orderId: selectedOrder.id,
-          resultId: existingResult?.id,
-          resultType: 'lab',
-          rows,
-          notes,
-          approve,
-        })
-      const data = await res.json()
-      if (!res.ok) return toast.error(data.error || 'تعذر حفظ النتيجة')
-      toast.success(approve ? 'تم حفظ واعتماد نتيجة التحليل بنجاح!' : 'تم حفظ مسودة التحليل بنجاح')
-      await loadData()
+      const body = {
+        action: 'save_result',
+        orderId: savedOrderId,
+        resultId: existingResult?.id,
+        resultType: 'lab',
+        rows,
+        notes,
+        approve,
+      }
+      let res = await labMutation(slug, body)
+      let approvedNow = approve
+      // Staff who cannot approve can still save and print a draft.
+      if (!isQueuedResponse(res) && res.status === 403 && approve && print) {
+        res = await labMutation(slug, { ...body, approve: false })
+        approvedNow = false
+      }
+      if (!isQueuedResponse(res)) {
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) return toast.error(data.error || 'تعذر حفظ النتيجة')
+      }
+      if (print) {
+        // Print now, while this patient's result is still on screen.
+        window.print()
+      }
+      if (approvedNow && wasFinal) {
+        toast.success('تم حفظ التعديل على النتيجة المعتمدة')
+        await loadData()
+      } else if (approvedNow) {
+        toast.success('تم اعتماد النتيجة ونقلها لقائمة "جاهزة للطباعة"')
+        const fresh = await loadData()
+        const next = fresh.find((o) => o.id !== savedOrderId && isLabOrderPendingResult(o))
+        setListTab('pending')
+        setSelectedOrderId(next?.id || '')
+      } else {
+        toast.success(print ? 'اتحفظت المسودة واتبعتت للطباعة' : 'تم حفظ مسودة التحليل بنجاح')
+        await loadData()
+      }
     } catch {
       toast.error('تعذر الاتصال بالخادم')
     } finally {
@@ -275,11 +324,20 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
     }
   }
 
+  const handleCompleteSample = async (order: LabOrder) => {
+    const res = await labMutation(slug, { action: 'queue_action', orderId: order.id, queueAction: 'complete_sample' })
+    if (!isQueuedResponse(res)) {
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) return toast.error(data.error || 'تعذر تسجيل إتمام السحب')
+    }
+    toast.success('تم تسجيل إتمام السحب، اكتب النتيجة')
+    await loadData()
+    setListTab('pending')
+    setSelectedOrderId(order.id)
+  }
+
   const handleSendWhatsApp = async () => {
     if (!selectedOrder) return
-    if (!selectedOrder.patientPhone) {
-      return toast.error('لا يوجد رقم هاتف مسجل لهذا المريض')
-    }
     setSendingWa(true)
     const lines = rows
       .filter((r) => r.value.trim())
@@ -287,26 +345,7 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
       .join('\n')
     const message = `نتائج التحاليل الطبية - ${selectedOrder.patientName}\nرقم الطلب: ${selectedOrder.orderNumber}\n${lines}${notes ? `\nملاحظات: ${notes}` : ''}`
     try {
-      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/whatsapp`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          action: 'send_custom',
-          phone: selectedOrder.patientPhone,
-          patientName: selectedOrder.patientName,
-          message,
-        }),
-      })
-      if (res.ok) {
-        toast.success('تم إرسال نتيجة التحليل عبر واتساب بنجاح')
-      } else {
-        const waUrl = `https://wa.me/${selectedOrder.patientPhone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(message)}`
-        window.open(waUrl, '_blank', 'noopener,noreferrer')
-        toast.info('تم فتح واتساب لإرسال النتيجة مباشرة')
-      }
-    } catch {
-      const waUrl = `https://wa.me/${selectedOrder.patientPhone.replace(/[^0-9]/g, '')}?text=${encodeURIComponent(message)}`
-      window.open(waUrl, '_blank', 'noopener,noreferrer')
+      await sendLabResultOnWhatsApp({ slug, order: selectedOrder, fallbackMessage: message })
     } finally {
       setSendingWa(false)
     }
@@ -345,10 +384,10 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
           <Button
             type="button"
             size="sm"
-            onClick={() => setSelectedOrderId(activeReceptionPatient.id)}
+            onClick={() => void handleCompleteSample(activeReceptionPatient)}
             className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold cursor-pointer shadow-xs"
           >
-            فتح تقرير هذا المريض
+            تسجيل إتمام السحب وكتابة النتيجة
           </Button>
         </div>
       )}
@@ -356,45 +395,29 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
       <div className="grid lg:grid-cols-12 gap-5 items-start print:hidden">
         {/* Orders Sidebar */}
         <div className="lg:col-span-4 xl:col-span-3 yalla-card p-4 space-y-2.5 print:hidden">
-          <h3 className="text-xs font-black text-muted-foreground">طلبات التحاليل ({orders.length})</h3>
-          <div className="space-y-1.5 max-h-[580px] overflow-y-auto">
-            {orders.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-6 text-center">لا توجد طلبات تحاليل مسجلة.</p>
-            ) : (
-              orders.map((ord) => {
-                const active = ord.id === selectedOrderId
-                return (
-                  <button
-                    key={ord.id}
-                    type="button"
-                    onClick={() => setSelectedOrderId(ord.id)}
-                    className={`w-full text-right p-3 rounded-2xl border transition-all cursor-pointer ${
-                      active ? 'border-primary bg-primary/10 shadow-xs' : 'border-border hover:bg-muted/40'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-bold text-xs truncate">
-                        <span className="font-mono text-primary ml-1">#{ord.labQueueNumber || '-'}</span>
-                        {getLabDisplayPatientName(ord, clinic?.labPermissions)}
-                      </span>
-                      <Badge variant={ord.status === 'approved' ? 'default' : 'outline'} className="text-[10px]">
-                        {ord.status === 'approved' ? 'معتمد' : ord.status === 'sample_collected' ? 'بالغرفة' : ord.orderDate}
-                      </Badge>
-                    </div>
-                    <p className="text-[11px] text-muted-foreground mt-1 truncate">
-                      {(ord.tests || []).map((t) => t.testName).join('، ')}
-                    </p>
-                  </button>
-                )
-              })
-            )}
-          </div>
+          <LabResultQueueList
+            kind="lab"
+            orders={orders}
+            selectedOrderId={selectedOrderId}
+            onSelect={setSelectedOrderId}
+            tab={listTab}
+            onTabChange={setListTab}
+            displayName={(o) => getLabDisplayPatientName(o, clinic?.labPermissions)}
+            onPrint={(id) => {
+              setSelectedOrderId(id)
+              printSoon()
+            }}
+          />
         </div>
 
         {/* Report Editor & Printable Sheet */}
         <div className="lg:col-span-8 xl:col-span-5 yalla-card p-5 space-y-5">
           {!selectedOrder ? (
-            <p className="text-xs text-muted-foreground py-12 text-center">اختر مريضاً من القائمة لكتابة تقرير التحليل.</p>
+            <p className="text-xs text-muted-foreground py-12 text-center leading-relaxed">
+              اختار مريض من القائمة لكتابة نتيجة التحليل.
+              <br />
+              الطلب بيظهر هنا بعد ما المعمل يسجل إتمام سحب العينة.
+            </p>
           ) : (
             <>
               {/* Report Header (Visible in Print too) */}
@@ -444,7 +467,7 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
                       <optgroup label={`التحاليل المسجلة في الإعدادات (${labCatalog.length})`}>
                         {labCatalog.map((t) => (
                           <option key={t.id} value={`clinic_test:${t.id}`}>
-                            {t.name} ({t.price} ج.م)
+                            {t.name}{canViewMoney ? ` (${t.price} ج.م)` : ''}
                           </option>
                         ))}
                       </optgroup>
@@ -583,7 +606,16 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
                     className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold gap-1.5 cursor-pointer shadow-xs"
                   >
                     <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>حفظ واعتماد التقرير</span>
+                    <span>{isLabOrderResultFinal(selectedOrder) ? 'حفظ التعديل' : 'حفظ واعتماد التقرير'}</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    disabled={saving}
+                    onClick={() => handleSaveResult(true, true)}
+                    className="rounded-xl bg-[#082544] hover:bg-[#082544]/90 text-white text-xs font-bold gap-1.5 cursor-pointer shadow-xs"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                    <span>حفظ وطباعة</span>
                   </Button>
                 </div>
 
@@ -595,7 +627,7 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
                     className="rounded-xl text-xs font-bold gap-1.5 cursor-pointer"
                   >
                     <Printer className="w-3.5 h-3.5" />
-                    <span>طباعة التقرير</span>
+                    <span>طباعة فقط</span>
                   </Button>
                   <Button
                     type="button"

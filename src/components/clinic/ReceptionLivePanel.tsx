@@ -203,7 +203,7 @@ export function ReceptionLivePanel({
               <SkipForward className="h-4 w-4 rtl:rotate-180" />
               {isRtl ? 'تخطي' : 'Skip'}
             </button>
-            {next && showWhatsApp && next.phone ? (
+            {next && showWhatsApp && next.phone && !next.phoneHidden ? (
               <button
                 type="button"
                 onClick={() => onWhatsApp(next)}
@@ -234,7 +234,7 @@ export function ReceptionLivePanel({
             {isRtl ? 'إنهاء الكشف بس من غير ما أدخّل حد' : 'Finish only, without calling the next patient'}
           </button>
         )}
-        {currentPatient && rxEnabled && next && showWhatsApp && next.phone && (
+        {currentPatient && rxEnabled && next && showWhatsApp && next.phone && !next.phoneHidden && (
           <Link
             href={prescriptionHref(slug, currentPatient)}
             className="motion-press flex h-10 items-center justify-center gap-1.5 rounded-xl border border-white/10 text-xs font-bold text-white/75 hover:bg-white/[0.08]"

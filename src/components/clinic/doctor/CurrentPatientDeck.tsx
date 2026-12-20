@@ -42,6 +42,8 @@ export interface CurrentPatientDeckProps {
   onCompleteAndCallNext: () => Promise<void>
   /** Jump to a clinical tab, e.g. to edit allergies or vitals. */
   onOpenClinicalTab?: (tab: 'exam' | 'vitals' | 'prescription' | 'history' | 'labs') => void
+  /** Internal services + invoice discount for the current visit. */
+  onOpenBilling?: () => void
   /** Used when the appointment itself has no flags but the prescription does. */
   fallbackAllergies?: string
   fallbackChronic?: string
@@ -75,6 +77,7 @@ export function CurrentPatientDeck({
   onCallNext,
   onCompleteAndCallNext,
   onOpenClinicalTab,
+  onOpenBilling,
   fallbackAllergies,
   fallbackChronic,
   caseHistory = EMPTY_CASE_HISTORY,
@@ -213,6 +216,7 @@ export function CurrentPatientDeck({
     { key: 'recall', label: isRtl ? 'نداء تاني على الشاشة' : 'Call again on screen', icon: <BellRing className="h-4 w-4" />, onSelect: () => void onTransition(patient.id, 'recall'), hidden: !isExamActive, disabled: isBusy },
     { key: 'skip', label: isRtl ? 'تخطي المريض' : 'Skip patient', icon: <SkipForward className="h-4 w-4 rtl:rotate-180" />, onSelect: () => void onTransition(patient.id, 'skip'), tone: 'warning', hidden: !inRoom, disabled: isBusy },
     { key: 'noshow', label: isRtl ? 'لم يحضر' : 'No-show', icon: <UserX className="h-4 w-4" />, onSelect: () => void onTransition(patient.id, 'no_show'), tone: 'danger', hidden: !inRoom, disabled: isBusy },
+    { key: 'billing', label: isRtl ? 'خدمات داخلية والفاتورة' : 'Internal services & invoice', icon: <ClipboardList className="h-4 w-4" />, onSelect: () => onOpenBilling?.(), tone: 'primary', hidden: !onOpenBilling },
     { key: 'file', label: isRtl ? 'فتح ملف المريض' : 'Open patient file', icon: <ExternalLink className="h-4 w-4" />, href: profileUrl, target: '_blank' },
     { key: 'tel', label: patient.phone ? `${isRtl ? 'اتصال' : 'Call'} \u2066${formatPhoneForDisplay(patient.phone)}\u2069` : '', icon: <Phone className="h-4 w-4" />, href: patient.phone ? `tel:${patient.phone}` : undefined, hidden: !patient.phone },
   ]
