@@ -147,7 +147,7 @@ function NavList({
         const isActive = item.href ? pathname === item.href : false
         if (item.isAction) {
           return (
-            <li key={item.id}>
+            <li key={item.id} data-nav-id={item.id}>
               <NavTip enabled={compactTips} label={item.name} side={tipSide}>
                 <button
                   type="button"
@@ -170,7 +170,7 @@ function NavList({
           )
         }
         return (
-          <li key={item.id}>
+          <li key={item.id} data-nav-id={item.id}>
             <NavTip enabled={compactTips} label={item.name} side={tipSide}>
               <Link
                 href={item.href!}

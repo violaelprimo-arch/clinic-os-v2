@@ -1,5 +1,6 @@
 'use client'
 
+import { getReferralDeviceId } from '@/lib/referrals/device'
 import React, { useMemo, useRef, useState } from 'react'
 import {
   AlertCircle,
@@ -96,6 +97,8 @@ interface TrialRequestFormProps {
   onClearPlan?: () => void
   /** Cancel / close handler. Hidden when not provided (standalone page). */
   onClose?: () => void
+  /** Referral invite token when the form is opened from /i/{token}. */
+  referralToken?: string
 }
 
 const inputBase =
@@ -139,6 +142,7 @@ export function TrialRequestForm({
   selectedPlanName,
   onClearPlan,
   onClose,
+  referralToken,
 }: TrialRequestFormProps) {
   const { isRtl } = useLanguage()
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -411,6 +415,7 @@ export function TrialRequestForm({
     setIsSubmitting(true)
     try {
       const response = await submitFreeTrialRequest({
+        ...(referralToken ? { referralToken, deviceId: getReferralDeviceId() } : {}),
         doctorName: form.doctorName.trim(),
         clinicName: form.clinicName.trim(),
         specialty: form.specialty.trim() || 'طب عام',

@@ -34,7 +34,7 @@ export function LandingHeroSection({
   subtitle,
   trialButtonText = 'طلب تجربة مجانية',
   galleryButtonText = 'شاهد صور النظام الحقيقية',
-  trialDaysCount = 14,
+  trialDaysCount = 7,
   motionLevel = 'subtle',
   onOpenTrial,
 }: LandingHeroSectionProps) {
@@ -42,7 +42,7 @@ export function LandingHeroSection({
 
   const effectiveTrialText =
     trialButtonText && trialButtonText.trim() ? trialButtonText : isRtl ? 'طلب تجربة مجانية' : 'Request Free Trial'
-  const effectiveDaysCount = trialDaysCount && trialDaysCount > 0 ? trialDaysCount : 14
+  const effectiveDaysCount = trialDaysCount && trialDaysCount > 0 ? trialDaysCount : 7
 
   const scrollToGallery = () => {
     document.getElementById('gallery')?.scrollIntoView({ behavior: 'smooth' })

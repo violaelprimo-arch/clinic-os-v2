@@ -23,7 +23,7 @@ test('owner menu has four groups: overview, clinics & subscriptions, marketing, 
 test('every owner page is one menu item, in a fixed order', () => {
   assert.deepEqual(
     ALL_OWNER_NAV_ITEMS.map((i) => i.id),
-    ['home', 'clinics', 'clinic-requests', 'doctors', 'packages', 'landing', 'whatsapp', 'campaigns', 'settings'],
+    ['home', 'clinics', 'clinic-requests', 'doctors', 'packages', 'landing', 'whatsapp', 'campaigns', 'referrals', 'settings'],
   )
 })
 

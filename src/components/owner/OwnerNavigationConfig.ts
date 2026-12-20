@@ -9,6 +9,7 @@ import {
   MessageSquare,
   Settings,
   Megaphone,
+  Gift,
 } from 'lucide-react'
 import type { OwnerTab } from './OwnerNavigationContext'
 
@@ -122,6 +123,14 @@ export const OWNER_NAVIGATION_SECTIONS: OwnerNavSectionConfig[] = [
         hintAr: 'رسائل تسويقية للأطباء عبر واتساب: المستلمين، الرسالة والإرسال',
         hintEn: 'WhatsApp marketing messages to doctors: recipients, message and sending',
         icon: Megaphone,
+      },
+      {
+        id: 'referrals',
+        labelAr: 'دعوات الزمالة',
+        labelEn: 'Doctor referrals',
+        hintAr: 'الدعوات والمراجعة والتقرير وإعدادات سلّم المكافآت وشريط الاشتراك',
+        hintEn: 'Invites, reviews, report, reward ladder and subscription bar settings',
+        icon: Gift,
       },
     ],
   },

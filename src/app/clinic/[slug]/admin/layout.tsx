@@ -8,7 +8,7 @@ import {
   LogOut, Receipt, Pill, Bell, Search, ExternalLink, Menu,
   X, CheckCircle, ChevronLeft, User, Building2, Sparkles, Clock, Crown, Tv, BarChart3, UserPlus,
   Package, FlaskConical, Stethoscope,
-  Plus,
+  Plus, Gift,
 } from 'lucide-react'
 import { db, auth, clearFirestoreDeviceCache } from '@/lib/firebase'
 import { CommandPalette } from '@/components/clinic/CommandPalette'
@@ -22,6 +22,10 @@ import { BranchSelector } from '@/components/clinic/BranchSelector'
 import { NotificationCenter } from '@/components/clinic/NotificationCenter'
 import { TechnicalSupportButton } from '@/components/clinic/TechnicalSupportButton'
 import { SubscriptionUpgradeModal } from '@/components/clinic/SubscriptionUpgradeModal'
+import { SubscriptionBar } from '@/components/clinic/SubscriptionBar'
+import { HelpMenu } from '@/components/common/HelpMenu'
+import { TourHost, hasPageTour } from '@/components/common/TourHost'
+import { referralCopy } from '@/lib/copy/referrals'
 import { MustChangePasswordModal } from '@/components/clinic/MustChangePasswordModal'
 import { isClinicFeatureEnabled, LockedFeatureScreen, FeatureKey } from '@/lib/featurePermissions'
 import { isClinicSuspended, isSuspendedReadOnlyPath } from '@/lib/clinicAccessPolicy'
@@ -426,6 +430,13 @@ export default function AdminLayout({
       onClick: () => setShowUpgradeModal(true)
     }] : []),
     ...(role === 'doctor' && waPolicy.sectionVisible ? [{ id:'whatsapp', name:(isRtl ? 'رسائل واتساب' : 'WhatsApp Messages'), href:`/clinic/${slug}/admin/whatsapp`, icon:Settings }] : []),
+    ...(role === 'doctor' ? [{
+      id: 'referrals',
+      name: referralCopy(language).referrals.navLabel,
+      href: `/clinic/${slug}/admin/referrals`,
+      icon: Gift,
+      ...(clinic?.referralFounder ? { badge: referralCopy(language).referrals.founder } : {}),
+    }] : []),
     {
       id: 'settings',
       name: t('nav_settings', 'الإعدادات'),
@@ -500,7 +511,7 @@ export default function AdminLayout({
 
     if (role === 'doctor') return true
     if (role === 'assistant') {
-      if (item.id === 'doctor-workspace' || item.id === 'packages' || item.id === 'branches' || item.id === 'settings' || item.id === 'ai-training' || item.id === 'whatsapp') return false
+      if (item.id === 'doctor-workspace' || item.id === 'packages' || item.id === 'branches' || item.id === 'settings' || item.id === 'ai-training' || item.id === 'whatsapp' || item.id === 'referrals') return false
       if (item.id === 'in-clinic-booking' || item.id === 'waiting-tv') {
         return assistantPermissions.includes('appointments') || assistantPermissions.includes(item.id)
       }
@@ -689,6 +700,11 @@ export default function AdminLayout({
               <span>{localizedDate}</span>
             </div>
 
+            {/* Help: replay the tour, explain this page, help icons on/off */}
+            {sessionVerified && (role === 'doctor' || role === 'assistant') && (
+              <HelpMenu slug={slug} hasPageTour={hasPageTour(role, pathname.slice(`/clinic/${slug}/admin`.length))} />
+            )}
+
             {/* Language Toggle (AR / EN) */}
             <LanguageToggle />
 
@@ -709,6 +725,7 @@ export default function AdminLayout({
             {canBook && (
               <button
                 type="button"
+                data-tour="new-booking"
                 onClick={() => setBookingOpen(true)}
                 className="motion-press hidden sm:inline-flex h-11 shrink-0 whitespace-nowrap items-center gap-1.5 rounded-2xl bg-gradient-to-b from-[#1A8BFF] to-[#0A6FE6] px-4 text-sm font-black text-white shadow-lg shadow-primary/30 hover:brightness-110"
               >
@@ -746,8 +763,19 @@ export default function AdminLayout({
           </div>
         </header>
 
+        {/* Doctor-only subscription bar (plan, days left, bonus days). Staff keep the short expiry alert below. */}
+        {role === 'doctor' && clinic && (
+          <SubscriptionBar
+            slug={slug}
+            clinic={clinic}
+            language={language}
+            isRtl={isRtl}
+            onRenew={showPackagesInClinics ? () => setShowUpgradeModal(true) : undefined}
+          />
+        )}
+
         {/* Expiration Notification if needed */}
-        {(() => {
+        {role !== 'doctor' && (() => {
           if (!clinic?.expirationDate) return null;
           const days = daysUntilExpiration;
           if (days === null || days > 7) return null;
@@ -899,6 +927,19 @@ export default function AdminLayout({
         isOpen={mustChangePassword}
         onSuccess={() => window.location.reload()}
       />
+
+      {/* First-visit guided tours (per role) and short page tours */}
+      {sessionVerified && clinic && (role === 'doctor' || role === 'assistant') && (
+        <TourHost
+          slug={slug}
+          role={role}
+          displayName={role === 'doctor'
+            ? String(clinic?.doctorName || '').replace(/^(د\s*\.?|دكتور|دكتورة|dr\.?)\s*/i, '')
+            : (isRtl ? 'بيك' : '')}
+          visibleNavIds={filteredNav.map((item: any) => item.id)}
+          pathname={pathname}
+        />
+      )}
 
       {/* Subscription Upgrade Modal */}
       {showPackagesInClinics && (

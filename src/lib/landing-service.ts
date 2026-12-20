@@ -99,6 +99,9 @@ export async function submitClientFeedback(
 export async function submitFreeTrialRequest(
   data: Omit<TrialRequestItem, 'id' | 'createdAt' | 'status'> & {
     website?: string
+    /** Set when the form is filled from a referral invite page (/i/{token}). */
+    referralToken?: string
+    deviceId?: string
   },
 ): Promise<{ success: boolean; requestNumber?: string; requestId?: string; message?: string }> {
   return await landingApi<{ success: boolean; requestNumber?: string; requestId?: string; message?: string }>(

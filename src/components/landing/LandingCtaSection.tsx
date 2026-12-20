@@ -11,7 +11,7 @@ interface LandingCtaSectionProps {
 }
 
 export function LandingCtaSection({
-  trialDaysCount = 14,
+  trialDaysCount = 7,
   whatsappUrl,
   onOpenTrial,
 }: LandingCtaSectionProps) {

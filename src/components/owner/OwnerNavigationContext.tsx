@@ -13,6 +13,7 @@ export type OwnerTab =
   | 'clinic-requests'
   | 'whatsapp'
   | 'campaigns'
+  | 'referrals'
 
 export interface OwnerNavigationContextType {
   activeTab: OwnerTab
