@@ -67,6 +67,12 @@ type SettingsState = {
   queueAlertAhead: number
 }
 
+/**
+ * Clinics only link their WhatsApp (QR + status). Message templates are
+ * managed by the platform owner; flip this to show the editor again.
+ */
+const SHOW_TEMPLATE_EDITOR = false
+
 const TEMPLATE_ICONS: Record<WhatsAppTemplateKey, any> = {
   booking_confirmation: CalendarCheck2,
   appointment_reminder: BellRing,
@@ -572,8 +578,8 @@ export default function ClinicWhatsAppSettingsPage({
                 <MessageSquare className="w-5 h-5" />
               </div>
               <div>
-                <h1 className="text-xl md:text-2xl font-black text-foreground">{tDynamic("إعدادات وقوالب رسائل واتساب")}</h1>
-                <p className="text-xs text-muted-foreground">{tDynamic("صمّم رسائل عيادتك الاحترافية عبر WP Sender مع معاينة فورية مطابقة لشكل الرسالة لدى المريض.")}</p>
+                <h1 className="text-xl md:text-2xl font-black text-foreground">{SHOW_TEMPLATE_EDITOR ? tDynamic("إعدادات وقوالب رسائل واتساب") : (isRtl ? "ربط واتساب العيادة" : "Clinic WhatsApp link")}</h1>
+                <p className="text-xs text-muted-foreground">{SHOW_TEMPLATE_EDITOR ? tDynamic("صمّم رسائل عيادتك الاحترافية عبر WP Sender مع معاينة فورية مطابقة لشكل الرسالة لدى المريض.") : (isRtl ? "امسح كود QR من واتساب العيادة وتابع حالة الربط. الرسائل بتتبعت تلقائي من رقم العيادة." : "Scan the QR code with the clinic WhatsApp and check the link status. Messages are sent automatically from the clinic number.")}</p>
               </div>
             </div>
           </div>
@@ -662,6 +668,7 @@ export default function ClinicWhatsAppSettingsPage({
         )}
       </div>
 
+{SHOW_TEMPLATE_EDITOR && (<>
       {/* 2. Message Type Selector Tabs (Modern SaaS Pill Cards) */}
       <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
         {visibleTemplateKeys.map((key) => {
@@ -708,8 +715,10 @@ export default function ClinicWhatsAppSettingsPage({
         })}
       </div>
 
+</>)}
       {/* 3. Main Split Workspace: Wide Editor + Live WhatsApp Preview */}
       <div className="grid lg:grid-cols-12 gap-6 items-start">
+{SHOW_TEMPLATE_EDITOR && (<>
         {/* Editor Column */}
         <div className="lg:col-span-7 yalla-card p-5 md:p-6 border border-border space-y-5">
           <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3 pb-4 border-b border-border">
@@ -928,8 +937,10 @@ export default function ClinicWhatsAppSettingsPage({
           </div>
         </div>
 
+</>)}
         {/* Live WhatsApp Chat Bubble Preview Column */}
-        <div className="lg:col-span-5 space-y-4">
+        <div className={SHOW_TEMPLATE_EDITOR ? "lg:col-span-5 space-y-4" : "lg:col-span-12 mx-auto w-full max-w-xl space-y-4"}>
+{SHOW_TEMPLATE_EDITOR && (<>
           <div className="yalla-card border border-border overflow-hidden">
             <div className="px-4 py-3 border-b border-border flex items-center justify-between bg-muted/30">
               <div className="flex items-center gap-2">
@@ -1003,6 +1014,7 @@ export default function ClinicWhatsAppSettingsPage({
             </div>
           </div>
 
+</>)}
           {/* QR Session Link Card */}
           <div className="yalla-card p-4 border border-border space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
