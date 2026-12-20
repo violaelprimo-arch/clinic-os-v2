@@ -15,7 +15,10 @@ import {
 import {
   autocompleteInventoryItems,
   getInventoryAlerts,
+  normalizeInventoryScope,
+  resolveInventoryItemScope,
   type InventoryItem,
+  type InventoryStockScope,
 } from '@/lib/clinic-erp'
 import {
   createPurchaseServer,
@@ -27,6 +30,27 @@ import {
 export const dynamic = 'force-dynamic'
 
 const noStore = { 'Cache-Control': 'no-store' }
+
+/** Lab staff only ever see and write lab stock; everyone else may pick a book. */
+function resolveRequestedScope(role: string, requested: unknown): InventoryStockScope | null {
+  if (role === 'lab') return 'lab'
+  return normalizeInventoryScope(requested)
+}
+
+/** Item ids that legacy data ties to the lab: lab test supplies and lab consumption movements. */
+async function collectLegacyLabItemIds(clinicId: string, movements?: any[]): Promise<Set<string>> {
+  const ids = new Set<string>()
+  const labTests = await queryAllDocumentsByField('clinic_lab_tests', 'clinicId', clinicId).catch(() => [] as any[])
+  for (const t of labTests) {
+    for (const sup of Array.isArray(t?.supplies) ? t.supplies : []) {
+      if (sup?.itemId) ids.add(String(sup.itemId))
+    }
+  }
+  for (const m of movements || []) {
+    if (m?.type === 'lab_consume' && m.itemId) ids.add(String(m.itemId))
+  }
+  return ids
+}
 
 export async function GET(
   req: NextRequest,
@@ -49,13 +73,20 @@ export async function GET(
         ? String(staff.user.branchId)
         : requestedBranchId
 
+    const scope = resolveRequestedScope(String(staff.user.role), searchParams.get('scope'))
+
     const rawItems = (await queryAllDocumentsByField('clinic_inventory_items', 'clinicId', staff.clinicId)) as unknown as InventoryItem[]
-    const items = enforcedBranchId
+    const branchItems = enforcedBranchId
       ? rawItems.filter((item) => matchesBranchFilter(item.branchId, enforcedBranchId))
       : rawItems
 
     if (autoQ !== null) {
-      const suggestions = autocompleteInventoryItems(items, autoQ, 12)
+      let pool = branchItems
+      if (scope) {
+        const labIds = await collectLegacyLabItemIds(staff.clinicId)
+        pool = branchItems.filter((item) => resolveInventoryItemScope(item, labIds) === scope)
+      }
+      const suggestions = autocompleteInventoryItems(pool, autoQ, 12)
       return NextResponse.json({ success: true, suggestions }, { headers: noStore })
     }
 
@@ -65,12 +96,28 @@ export async function GET(
       queryAllDocumentsByField('clinic_suppliers', 'clinicId', staff.clinicId),
     ])
 
-    const movements = enforcedBranchId
-      ? rawMovements.filter((m: any) => matchesBranchFilter(m.branchId, enforcedBranchId))
-      : rawMovements
-    const purchases = enforcedBranchId
-      ? rawPurchases.filter((p: any) => matchesBranchFilter(p.branchId, enforcedBranchId))
-      : rawPurchases
+    const labIds = await collectLegacyLabItemIds(staff.clinicId, rawMovements)
+    const itemScopeById = new Map<string, InventoryStockScope>()
+    for (const item of rawItems) itemScopeById.set(String(item.id), resolveInventoryItemScope(item, labIds))
+    const scopedItems = branchItems.map((item) => ({ ...item, stockScope: itemScopeById.get(String(item.id)) || 'clinic' }))
+    const items = scope ? scopedItems.filter((item) => item.stockScope === scope) : scopedItems
+
+    const movementScope = (m: any): InventoryStockScope =>
+      normalizeInventoryScope(m?.stockScope) || itemScopeById.get(String(m?.itemId || '')) || 'clinic'
+    const purchaseScope = (p: any): InventoryStockScope =>
+      normalizeInventoryScope(p?.stockScope) ||
+      ((Array.isArray(p?.items) ? p.items : []).some((line: any) => itemScopeById.get(String(line?.itemId || '')) === 'lab')
+        ? 'lab'
+        : 'clinic')
+
+    const movements = rawMovements
+      .filter((m: any) => !enforcedBranchId || matchesBranchFilter(m.branchId, enforcedBranchId))
+      .map((m: any) => ({ ...m, stockScope: movementScope(m) }))
+      .filter((m: any) => !scope || m.stockScope === scope)
+    const purchases = rawPurchases
+      .filter((p: any) => !enforcedBranchId || matchesBranchFilter(p.branchId, enforcedBranchId))
+      .map((p: any) => ({ ...p, stockScope: purchaseScope(p) }))
+      .filter((p: any) => !scope || p.stockScope === scope)
 
     const alerts = getInventoryAlerts(items)
 
@@ -82,6 +129,11 @@ export async function GET(
         purchases: purchases.sort((a: any, b: any) => String(b.createdAt || '').localeCompare(String(a.createdAt || ''))),
         suppliers,
         alerts,
+        scope: scope || 'all',
+        counts: {
+          clinic: scopedItems.filter((i) => i.stockScope === 'clinic').length,
+          lab: scopedItems.filter((i) => i.stockScope === 'lab').length,
+        },
       },
       { headers: noStore },
     )
@@ -119,6 +171,7 @@ export async function POST(
       ? String(staff.user.branchId)
       : null
   const effectiveBranchId = assistantBranchId || String(body.branchId || 'main')
+  const stockScope = resolveRequestedScope(String(staff.user.role), body.stockScope) || undefined
 
   try {
     if (action === 'upsert_item') {
@@ -144,6 +197,7 @@ export async function POST(
         expiryDate: body.expiryDate,
         batchNumber: body.batchNumber,
         notes: body.notes,
+        stockScope,
       })
       return NextResponse.json({ success: true, item }, { headers: noStore })
     }
@@ -167,6 +221,7 @@ export async function POST(
         notes: body.notes,
         createdBy: actor,
         createdByRole: String(staff.user.role),
+        stockScope,
       })
       return NextResponse.json({ success: true, ...result }, { headers: noStore })
     }
@@ -271,6 +326,7 @@ export async function POST(
           unitCost: Number(item.lastPurchasePrice || 0),
           totalCost: Number((Math.abs(delta) * Number(item.lastPurchasePrice || 0)).toFixed(2)),
           referenceType: 'manual',
+          ...(normalizeInventoryScope(item.stockScope) ? { stockScope: item.stockScope } : {}),
           notes: body.notes || 'تسوية جردية',
           createdBy: actor,
           createdAt: nowIso,

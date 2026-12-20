@@ -4,6 +4,7 @@ import {
 } from './queueCalculations'
 import { computeQueueWatermark, type QueueWatermark } from './queueSync'
 import { isClinicFeatureEnabled } from './feature-flags'
+import { isLabOrderAwaitingCheckIn } from './clinic-erp'
 
 export type QueueProjectionRole = 'staff' | 'tv' | 'patient'
 
@@ -182,11 +183,11 @@ export function buildLabQueueProjection(params: {
   // Once sample collection finishes (`in_analysis`), the room is free for the next patient.
   const currentLab =
     activeDayOrders.find((o: any) => o.status === 'sample_collected') || null
+  // A doctor's request that the lab has not booked yet is not in the queue.
   const waitingLab = activeDayOrders.filter(
     (o: any) =>
-      o.status === 'requested' ||
-      o.status === 'awaiting_sample' ||
-      o.status === 'pending',
+      (o.status === 'requested' || o.status === 'awaiting_sample' || o.status === 'pending') &&
+      !isLabOrderAwaitingCheckIn(o),
   )
   const avgLabMins = Number(clinicData?.tvSettings?.avgLabMinutes) || 10
 

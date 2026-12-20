@@ -23,6 +23,7 @@ import {
   ClipboardList,
   TestTube2,
   Sparkles,
+  Stethoscope,
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -31,6 +32,9 @@ import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import {
   getLabDisplayPatientName,
+  isLabOrderAwaitingCheckIn,
+  isLabOrderPerformed,
+  isLabOrderWaitingInQueue,
   LAB_STATUS_LABELS,
   type LabOrder,
   type LabTestDefinition,
@@ -74,13 +78,15 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
   const [ordersFilter, setOrdersFilter] = useState<'auto' | 'today' | 'all'>('auto')
   const [catalogQuery, setCatalogQuery] = useState('')
   const [assignQueue, setAssignQueue] = useState(true)
+  // Doctor-request tests the nurse is booking now (default: all of them).
   const [checkedRxItems, setCheckedRxItems] = useState<Record<string, boolean>>({})
+  const [queueBusy, setQueueBusy] = useState(false)
 
   const loadData = async () => {
     try {
       const [res, invRes, prof] = await Promise.all([
         fetchLabSnapshot(slug, `/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store' }),
-        fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory`, { cache: 'no-store' }).catch(() => null),
+        fetch(`/api/clinic/${encodeURIComponent(slug)}/inventory?scope=lab`, { cache: 'no-store' }).catch(() => null),
         loadClinicProfile(slug).catch(() => null),
       ])
       if (prof) setClinic(prof)
@@ -142,10 +148,22 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
   const waitingQueue = useMemo(
     () =>
       todayOrders
-        .filter((o) => o.status === 'requested' || o.status === 'awaiting_sample')
+        .filter((o) => isLabOrderWaitingInQueue(o))
         .sort((a, b) => Number(a.labQueueNumber || 9999) - Number(b.labQueueNumber || 9999)),
     [todayOrders],
   )
+  // Doctor requests from prescriptions that the lab has not booked yet (any day).
+  const doctorRequests = useMemo(() => orders.filter((o) => isLabOrderAwaitingCheckIn(o)), [orders])
+  const selectedPatientRequests = useMemo(() => {
+    if (!selectedPatient) return [] as LabOrder[]
+    return doctorRequests.filter(
+      (o) =>
+        (selectedPatient.id && o.patientId === selectedPatient.id) ||
+        (selectedPatient.patientCode && o.patientCode === selectedPatient.patientCode) ||
+        (selectedPatient.phone && o.patientPhone && o.patientPhone === selectedPatient.phone),
+    )
+  }, [doctorRequests, selectedPatient])
+  const isRxItemChecked = (orderId: string, idx: number) => checkedRxItems[`${orderId}:${idx}`] !== false
   const skippedQueue = useMemo(
     () => todayOrders.filter((o) => o.status === 'skipped' || o.status === 'no_show'),
     [todayOrders],
@@ -217,6 +235,47 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
 
   const workflowOrder = currentInRoom || todayOrders[0] || orders[0] || null
 
+  const runQueueAction = async (
+    orderId: string,
+    queueAction: 'call' | 'recall' | 'skip' | 'no_show' | 'requeue' | 'complete_sample',
+  ): Promise<{ ok: boolean; queued?: boolean; data?: any }> => {
+    const res = await labMutation(slug, { action: 'queue_action', orderId, queueAction })
+    if (isQueuedResponse(res)) return { ok: true, queued: true }
+    const data = await res.json().catch(() => ({}))
+    if (!res.ok) {
+      toast.error(data.error || 'تعذر تنفيذ إجراء الدور')
+      return { ok: false, data }
+    }
+    return { ok: true, data }
+  }
+
+  /**
+   * One tap for the lab room: finish the current patient (sample drawn / scan
+   * done) or skip them, then call the next one in line.
+   */
+  const handleFinishAndCallNext = async (mode: 'complete' | 'skip') => {
+    if (!currentInRoom || queueBusy) return
+    setQueueBusy(true)
+    try {
+      const first = await runQueueAction(currentInRoom.id, mode === 'complete' ? 'complete_sample' : 'skip')
+      if (!first.ok) return
+      const next = waitingQueue.find((o) => o.id !== currentInRoom.id)
+      let called: any = null
+      if (next && !first.queued) {
+        const second = await runQueueAction(next.id, 'call')
+        if (second.ok) called = second.data?.order || next
+      }
+      publishClinicQueueSignal(slug)
+      const doneText = mode === 'complete' ? 'تم إتمام السحب' : `تم تخطي الدور #${currentInRoom.labQueueNumber || ''}`
+      toast.success(called ? `${doneText} واستدعاء الدور #${called.labQueueNumber || ''}` : doneText)
+      await loadData()
+    } catch {
+      toast.error('تعذر تنفيذ إجراء الدور')
+    } finally {
+      setQueueBusy(false)
+    }
+  }
+
   const handleQueueAction = async (
     orderId: string,
     queueAction: 'call' | 'recall' | 'skip' | 'no_show' | 'requeue' | 'complete_sample',
@@ -280,7 +339,14 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
       else labItems.push(customObj)
     }
 
-    if (!labItems.length && !radItems.length) {
+    const checkIns = selectedPatientRequests
+      .map((o) => ({
+        order: o,
+        indexes: (o.tests || []).map((_, i) => i).filter((i) => isRxItemChecked(o.id, i)),
+      }))
+      .filter((c) => c.indexes.length > 0)
+
+    if (!labItems.length && !radItems.length && !checkIns.length) {
       return toast.error('اختر تحليلاً أو فحص أشعة واحداً على الأقل')
     }
 
@@ -291,6 +357,21 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
       if (radItems.length) groups.push({ type: 'radiology', items: radItems })
 
       let lastQueueNum: any = ''
+      // The doctor's requests are booked as they are (no duplicate order).
+      for (const c of checkIns) {
+        const res = await labMutation(slug, {
+          action: 'check_in_order',
+          orderId: c.order.id,
+          patientName,
+          testIndexes: c.indexes,
+          paymentStatus,
+          paymentMethod: 'cash',
+        })
+        if (isQueuedResponse(res)) continue
+        const data = await res.json().catch(() => ({}))
+        if (!res.ok) return toast.error(data.error || 'تعذر حجز طلب الدكتور')
+        if (data.order?.labQueueNumber) lastQueueNum = data.order.labQueueNumber
+      }
       for (const grp of groups) {
         const total = grp.items.reduce((s, t) => s + (Number(t.price) || 0), 0)
         const res = await labMutation(slug, {
@@ -306,6 +387,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
             assignLabQueue: assignQueue,
             idempotencyKey: `lab_portal_${slug}_${grp.type}_${Date.now()}`,
           })
+        if (isQueuedResponse(res)) continue
         const data = await res.json()
         if (!res.ok) return toast.error(data.error || 'تعذر تسجيل الطلب')
         if (data.order?.labQueueNumber) lastQueueNum = data.order.labQueueNumber
@@ -313,10 +395,11 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
 
       publishClinicQueueSignal(slug)
       toast.success(
-        assignQueue && lastQueueNum
-          ? `تم تسجيل الطلب وإصدار دور رقم #${lastQueueNum}`
+        lastQueueNum
+          ? `تم الحجز وإصدار دور رقم #${lastQueueNum}`
           : 'تم تسجيل الطلب بنجاح بدون حجز دور انتظار',
       )
+      setCheckedRxItems({})
       setSelectedPatient(null)
       setPatientQuery('')
       setManualName('')
@@ -328,6 +411,22 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
       toast.error('تعذر الاتصال بالخادم')
     } finally {
       setCreating(false)
+    }
+  }
+
+  /** Opens the booking form for the patient of a doctor's request. */
+  const selectPatientFromRequest = (ord: LabOrder) => {
+    setSelectedPatient({
+      id: ord.patientId,
+      name: ord.patientName,
+      phone: ord.patientPhone,
+      patientCode: ord.patientCode,
+    })
+    setPatientQuery(ord.patientName || ord.patientCode || '')
+    setPatientMatches([])
+    setOrderType(ord.orderType === 'radiology' ? 'radiology' : 'lab')
+    if (typeof document !== 'undefined') {
+      document.getElementById('lab-new-booking')?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
   }
 
@@ -489,45 +588,54 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
 
           {/* Primary Queue Action Buttons */}
           <div className="relative z-10 flex flex-wrap items-center gap-2 pt-1">
-            <Button
-              type="button"
-              size="sm"
-              disabled={!waitingQueue.length}
-              onClick={() => waitingQueue[0] && handleQueueAction(waitingQueue[0].id, 'call')}
-              className="flex-1 min-w-[130px] h-10 rounded-xl bg-gradient-to-l from-[#087BFF] to-[#06B6D4] hover:opacity-95 text-white font-black text-xs gap-1.5 shadow-lg shadow-[#087BFF]/30 cursor-pointer"
-            >
-              <SkipForward className="w-4 h-4" />
-              <span>{waitingQueue.length ? `استدعاء التالي (#${waitingQueue[0].labQueueNumber})` : 'لا يوجد منتظرون'}</span>
-            </Button>
-            {currentInRoom && (
+            {currentInRoom ? (
               <>
                 <Button
                   type="button"
                   size="sm"
-                  onClick={() => handleQueueAction(currentInRoom.id, 'recall')}
-                  className="h-10 rounded-xl bg-[#0D9488] hover:bg-[#0D9488]/90 text-white font-bold text-xs gap-1.5 cursor-pointer"
+                  disabled={queueBusy}
+                  onClick={() => void handleFinishAndCallNext('complete')}
+                  className="flex-1 min-w-[170px] h-10 rounded-xl bg-gradient-to-l from-[#087BFF] to-[#06B6D4] hover:opacity-95 text-white font-black text-xs gap-1.5 shadow-lg shadow-[#087BFF]/30 cursor-pointer"
                 >
-                  <Megaphone className="w-3.5 h-3.5" />
-                  <span>إعادة النداء</span>
+                  <CheckCircle2 className="w-4 h-4" />
+                  <span>
+                    {waitingQueue.length
+                      ? `إتمام السحب واستدعاء التالي (#${waitingQueue[0].labQueueNumber})`
+                      : 'إتمام السحب'}
+                  </span>
                 </Button>
                 <Button
                   type="button"
                   size="sm"
-                  onClick={() => handleQueueAction(currentInRoom.id, 'complete_sample')}
+                  disabled={queueBusy}
+                  onClick={() => void handleFinishAndCallNext('skip')}
+                  className="h-10 rounded-xl bg-amber-500/90 hover:bg-amber-500 text-white font-bold text-xs gap-1.5 cursor-pointer"
+                >
+                  <SkipForward className="w-3.5 h-3.5" />
+                  <span>{waitingQueue.length ? 'تخطي واستدعاء التالي' : 'تخطي'}</span>
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={queueBusy}
+                  onClick={() => handleQueueAction(currentInRoom.id, 'recall')}
                   className="h-10 rounded-xl bg-white/15 hover:bg-white/25 text-white font-bold text-xs gap-1.5 cursor-pointer"
                 >
-                  <CheckCircle2 className="w-3.5 h-3.5" />
-                  <span>إتمام السحب</span>
+                  <Megaphone className="w-3.5 h-3.5" />
+                  <span>إعادة النداء</span>
                 </Button>
-                <Link
-                  href={`/clinic/${slug}/lab/${currentInRoom.orderType === 'radiology' ? 'radiology' : 'tests'}?orderId=${currentInRoom.id}`}
-                >
-                  <Button type="button" size="sm" variant="outline" className="h-10 rounded-xl border-white/25 bg-transparent text-white hover:bg-white/10 text-xs font-bold gap-1 cursor-pointer">
-                    <span>التقرير</span>
-                    <ArrowRight className="w-3.5 h-3.5" />
-                  </Button>
-                </Link>
               </>
+            ) : (
+              <Button
+                type="button"
+                size="sm"
+                disabled={!waitingQueue.length || queueBusy}
+                onClick={() => waitingQueue[0] && handleQueueAction(waitingQueue[0].id, 'call')}
+                className="flex-1 min-w-[130px] h-10 rounded-xl bg-gradient-to-l from-[#087BFF] to-[#06B6D4] hover:opacity-95 text-white font-black text-xs gap-1.5 shadow-lg shadow-[#087BFF]/30 cursor-pointer"
+              >
+                <SkipForward className="w-4 h-4" />
+                <span>{waitingQueue.length ? `استدعاء التالي (#${waitingQueue[0].labQueueNumber})` : 'لا يوجد منتظرون'}</span>
+              </Button>
             )}
           </div>
         </motion.div>
@@ -698,9 +806,16 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                           <Badge variant="outline" className="text-[10px]">
                             {ord.orderType === 'radiology' ? `أشعة ${ord.radiologyModality || ''}` : 'تحاليل'}
                           </Badge>
-                          <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 text-[10px]">
-                            {LAB_STATUS_LABELS[ord.status] || ord.status}
-                          </Badge>
+                          {isLabOrderAwaitingCheckIn(ord) ? (
+                            <Badge className="bg-[#7C3AED]/15 text-[#6D28D9] dark:text-[#C4B5FD] border-0 text-[10px] gap-1">
+                              <Stethoscope className="w-3 h-3" />
+                              طلب دكتور • لسه ماتحجزش
+                            </Badge>
+                          ) : (
+                            <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 text-[10px]">
+                              {LAB_STATUS_LABELS[ord.status] || ord.status}
+                            </Badge>
+                          )}
                           {effectiveOrdersTab === 'all' && ord.orderDate && (
                             <span className="text-[10px] font-mono text-muted-foreground">{ord.orderDate}</span>
                           )}
@@ -726,11 +841,24 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                             <span>تحصيل</span>
                           </Button>
                         )}
-                        <Link href={`/clinic/${slug}/lab/${ord.orderType === 'radiology' ? 'radiology' : 'tests'}?orderId=${ord.id}`}>
-                          <Button type="button" size="sm" className="h-8 text-[11px] font-bold rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white cursor-pointer">
-                            {ord.orderType === 'radiology' ? 'تقرير الأشعة' : 'نتائج التحليل'}
+                        {isLabOrderAwaitingCheckIn(ord) ? (
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => selectPatientFromRequest(ord)}
+                            className="h-8 text-[11px] font-bold rounded-xl bg-[#7C3AED] hover:bg-[#7C3AED]/90 text-white gap-1 cursor-pointer"
+                          >
+                            <Plus className="w-3 h-3" />
+                            <span>حجز</span>
                           </Button>
-                        </Link>
+                        ) : isLabOrderPerformed(ord) ? (
+                          // The result / report opens only after the lab records that the patient did it.
+                          <Link href={`/clinic/${slug}/lab/${ord.orderType === 'radiology' ? 'radiology' : 'tests'}?orderId=${ord.id}`}>
+                            <Button type="button" size="sm" className="h-8 text-[11px] font-bold rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white cursor-pointer">
+                              {ord.orderType === 'radiology' ? 'تقرير الأشعة' : 'نتائج التحليل'}
+                            </Button>
+                          </Link>
+                        ) : null}
                       </div>
                     </motion.div>
                   ))}
@@ -741,7 +869,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
         </div>
 
         {/* New Order Registration Card */}
-        <form onSubmit={handleCreateOrder} className="lg:col-span-5 rounded-3xl bg-white dark:bg-card border border-border p-5 shadow-xs space-y-4">
+        <form id="lab-new-booking" onSubmit={handleCreateOrder} className="lg:col-span-5 scroll-mt-24 rounded-3xl bg-white dark:bg-card border border-border p-5 shadow-xs space-y-4">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-black text-[#082544] dark:text-white flex items-center gap-2">
               <Plus className="w-4 h-4 text-[#087BFF]" />
@@ -807,55 +935,76 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
             )}
           </div>
 
-          {selectedPatient && (() => {
-            const rxOrdersForPatient = orders.filter(
-              (o) =>
-                Boolean(o.prescriptionId) &&
-                ((selectedPatient.patientCode && o.patientCode === selectedPatient.patientCode) ||
-                  (selectedPatient.id && o.patientId === selectedPatient.id) ||
-                  (selectedPatient.phone && o.patientPhone === selectedPatient.phone)),
-            )
-            if (!rxOrdersForPatient.length) return null
-            return (
-              <div className="rounded-2xl border border-[#087BFF]/30 bg-[#087BFF]/5 p-3 space-y-2">
-                <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-black text-[#087BFF]">
-                    طلبات الدكتور من الروشتة للمريض ({rxOrdersForPatient.length})
-                  </span>
-                  <span className="text-[10px] text-muted-foreground">حدد ما سيتم تنفيذه الآن</span>
-                </div>
-                <div className="space-y-1.5 max-h-36 overflow-y-auto">
-                  {rxOrdersForPatient.map((rxOrd) => (
-                    <div key={rxOrd.id} className="rounded-xl bg-background border border-border p-2 space-y-1 text-xs">
-                      <div className="flex items-center justify-between text-[10px] text-muted-foreground font-mono">
-                        <span>{rxOrd.orderNumber} • {rxOrd.orderDate}</span>
-                        <span>{LAB_STATUS_LABELS[rxOrd.status] || rxOrd.status}</span>
-                      </div>
-                      {(rxOrd.tests || []).map((t, ti) => {
-                        const key = `${rxOrd.id}:${ti}`
-                        const isDone = checkedRxItems[key] ?? (rxOrd.status === 'approved' || rxOrd.status === 'delivered')
-                        return (
-                          <div key={key} className="flex items-center justify-between gap-2">
-                            <label className="flex items-center gap-1.5 cursor-pointer font-bold text-[11px]">
-                              <input
-                                type="checkbox"
-                                checked={isDone}
-                                onChange={(e) =>
-                                  setCheckedRxItems((prev) => ({ ...prev, [key]: e.target.checked }))
-                                }
-                              />
-                              <span className={isDone ? 'line-through text-muted-foreground' : ''}>{t.testName}</span>
-                            </label>
-                            {canViewMoney && <span className="text-[10px] font-mono text-[#0D9488]">{t.price} ج.م</span>}
-                          </div>
-                        )
-                      })}
-                    </div>
-                  ))}
-                </div>
+          {!selectedPatient && doctorRequests.length > 0 && (
+            <div className="rounded-2xl border border-[#7C3AED]/25 bg-[#7C3AED]/5 p-3 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-[11px] font-black text-[#6D28D9] dark:text-[#C4B5FD] flex items-center gap-1.5">
+                  <Stethoscope className="w-3.5 h-3.5" />
+                  طلبات من الدكتور مستنية حجز ({doctorRequests.length})
+                </span>
+                <span className="text-[10px] text-muted-foreground">ابحث بكود المريض أو اختار من هنا</span>
               </div>
-            )
-          })()}
+              <div className="space-y-1 max-h-32 overflow-y-auto">
+                {doctorRequests.slice(0, 20).map((req) => (
+                  <button
+                    key={req.id}
+                    type="button"
+                    onClick={() => selectPatientFromRequest(req)}
+                    className="w-full text-right rounded-xl bg-background border border-border hover:border-[#7C3AED]/50 px-2.5 py-1.5 text-[11px] flex items-center justify-between gap-2 cursor-pointer transition"
+                  >
+                    <span className="font-bold truncate">
+                      {getLabDisplayPatientName(req, clinic?.labPermissions)}
+                      {req.patientCode ? <span className="font-mono text-muted-foreground"> • #{req.patientCode}</span> : null}
+                    </span>
+                    <span className="text-[10px] text-muted-foreground truncate max-w-[45%]">
+                      {(req.tests || []).map((t) => t.testName).join('، ')}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {selectedPatient && selectedPatientRequests.length > 0 && (
+            <div className="rounded-2xl border border-[#7C3AED]/30 bg-[#7C3AED]/5 p-3 space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-black text-[#6D28D9] dark:text-[#C4B5FD] flex items-center gap-1.5">
+                  <Stethoscope className="w-3.5 h-3.5" />
+                  اللي طلبه الدكتور للمريض ({selectedPatientRequests.length})
+                </span>
+                <span className="text-[10px] text-muted-foreground">شيل علامة أي تحليل مش هيتعمل النهارده</span>
+              </div>
+              <div className="space-y-1.5 max-h-44 overflow-y-auto">
+                {selectedPatientRequests.map((rxOrd) => (
+                  <div key={rxOrd.id} className="rounded-xl bg-background border border-border p-2 space-y-1 text-xs">
+                    <div className="flex items-center justify-between text-[10px] text-muted-foreground font-mono">
+                      <span>{rxOrd.orderNumber} • {rxOrd.orderDate}</span>
+                      <span>{rxOrd.orderType === 'radiology' ? 'أشعة' : 'تحاليل'}</span>
+                    </div>
+                    {(rxOrd.tests || []).map((t, ti) => {
+                      const key = `${rxOrd.id}:${ti}`
+                      const checked = isRxItemChecked(rxOrd.id, ti)
+                      return (
+                        <div key={key} className="flex items-center justify-between gap-2">
+                          <label className="flex items-center gap-1.5 cursor-pointer font-bold text-[11px]">
+                            <input
+                              type="checkbox"
+                              checked={checked}
+                              onChange={(e) =>
+                                setCheckedRxItems((prev) => ({ ...prev, [key]: e.target.checked }))
+                              }
+                            />
+                            <span className={checked ? '' : 'line-through text-muted-foreground'}>{t.testName}</span>
+                          </label>
+                          {canViewMoney && <span className="text-[10px] font-mono text-[#0D9488]">{t.price} ج.م</span>}
+                        </div>
+                      )
+                    })}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
 
           {!selectedPatient && (
             <div className="grid grid-cols-2 gap-2">
@@ -994,7 +1143,11 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
               </label>
             </div>
             <Button type="submit" disabled={creating} className="rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white text-xs font-bold px-5 cursor-pointer shadow-sm">
-              {creating ? 'جاري التسجيل...' : assignQueue ? 'حجز وإصدار دور' : 'حفظ الطلب بدون دور'}
+              {creating
+                ? 'جاري التسجيل...'
+                : selectedPatientRequests.length > 0 || assignQueue
+                ? 'حجز وإصدار دور'
+                : 'حفظ الطلب بدون دور'}
             </Button>
           </div>
         </form>
