@@ -50,23 +50,38 @@ export function InClinicBookingView({
   clinic,
   slug,
   role,
-  lockedBranchId: propLockedBranchId
+  lockedBranchId: propLockedBranchId,
+  variant = 'page',
+  initialBranchId,
+  onClose,
+  onBooked,
 }: {
   clinic: any
   slug: string
   role?: string | null
   lockedBranchId?: string | null
+  /** 'modal': step-by-step window like the patient booking flow. */
+  variant?: 'page' | 'modal'
+  /** Branch picked in the header; 'all' lets reception choose. */
+  initialBranchId?: string | null
+  onClose?: () => void
+  onBooked?: () => void
 }) {
   const { dir, t, isRtl, tDynamic } = useLanguage()
+  const isModal = variant === 'modal'
+  const [wizardStep, setWizardStep] = useState(1)
+  const presetBranchId = initialBranchId && initialBranchId !== 'all' ? initialBranchId : null
 
   // 1. Assistant Branch Lock Enforcement
   const effectiveLockedBranchId = useMemo(() => {
     if (propLockedBranchId) return propLockedBranchId
     if (typeof window !== 'undefined' && role === 'assistant') {
-      return localStorage.getItem('clinic_locked_branch') || null
+      const locked = localStorage.getItem('clinic_locked_branch')
+      if (locked) return locked
     }
-    return null
-  }, [propLockedBranchId, role])
+    // Branch already chosen in the header: book there without asking again.
+    return presetBranchId
+  }, [propLockedBranchId, role, presetBranchId])
 
   // Branches
   const [branches, setBranches] = useState<Branch[]>([])
@@ -98,16 +113,9 @@ export function InClinicBookingView({
   }, [clinic, effectiveLockedBranchId])
 
   // Services from Clinic Database
+  // The clinic's own services only (the server rejects anything else).
   const services = useMemo(() => {
-    if (Array.isArray(clinic?.services) && clinic.services.length > 0) {
-      return clinic.services
-    }
-    return [
-      { id: '1', name: 'كشف عادي', price: 250, duration: 15 },
-      { id: '2', name: 'استشارة', price: 150, duration: 10 },
-      { id: '3', name: 'كشف مستعجل', price: 400, duration: 20, isUrgent: true },
-      { id: '4', name: 'متابعة دورية', price: 100, duration: 10 }
-    ]
+    return Array.isArray(clinic?.services) ? clinic.services : []
   }, [clinic?.services])
 
   // Form State
@@ -260,9 +268,29 @@ export function InClinicBookingView({
     )
   }
 
+  const goNextStep = () => {
+    if (wizardStep === 1) {
+      if (!patientName.trim()) return toast.error(isRtl ? 'اكتب اسم المريض' : 'Patient name is required')
+      if (!phone.trim() || !validatePhoneNumber(phone, selectedCountry)) {
+        return toast.error(isRtl ? `اكتب رقم موبايل صحيح لـ ${selectedCountry.nameAr}` : 'Please enter a valid phone number')
+      }
+    }
+    if (wizardStep === 2) {
+      if (!selectedBranchId) return toast.error(isRtl ? 'اختار الفرع' : 'Please select branch')
+      if (!selectedService) return toast.error(isRtl ? 'اختار الخدمة' : 'Please select a service')
+      if (!bookingDate) return toast.error(isRtl ? 'اختار يوم الحجز' : 'Please pick the day')
+    }
+    setWizardStep((n) => Math.min(3, n + 1))
+  }
+
   // 3. Form Submit Handler
   const handleConfirmBooking = async (e: React.FormEvent) => {
     e.preventDefault()
+    // Enter key on an earlier step moves forward instead of booking.
+    if (isModal && wizardStep < 3) {
+      goNextStep()
+      return
+    }
 
     if (!patientName.trim()) {
       return toast.error(isRtl ? 'يرجى إدخال اسم المريض' : 'Patient name is required')
@@ -343,6 +371,7 @@ export function InClinicBookingView({
       toast.success(isRtl ? 'تم تسجيل الحجز بنجاح وتوليد رقم الدور!' : 'Booking confirmed successfully!')
       publishClinicQueueSignal(slug)
       setBookingConfirmedResult(data.appointment)
+      onBooked?.()
     } catch (err: any) {
       console.error('Booking submission error:', err)
       toast.error(err.message || (isRtl ? 'حدث خطأ أثناء تأكيد الحجز' : 'Error submitting booking'))
@@ -413,6 +442,7 @@ export function InClinicBookingView({
 
   const handleResetForNewBooking = () => {
     setBookingConfirmedResult(null)
+    setWizardStep(1)
     setPatientName('')
     setPhone('')
     setAge('')
@@ -426,9 +456,36 @@ export function InClinicBookingView({
   }
 
   return (
-    <div className="space-y-6 max-w-4xl mx-auto" dir={dir}>
+    <div className={isModal ? 'space-y-5' : 'space-y-6 max-w-4xl mx-auto'} dir={dir}>
+      {isModal && !bookingConfirmedResult && (
+        <ol className="flex items-center gap-2" aria-label={isRtl ? 'خطوات الحجز' : 'Booking steps'}>
+          {[
+            { id: 1, label: isRtl ? 'بيانات المريض' : 'Patient', Icon: User },
+            { id: 2, label: isRtl ? 'الخدمة والموعد' : 'Service & day', Icon: Calendar },
+            { id: 3, label: isRtl ? 'الدفع والتأكيد' : 'Payment & confirm', Icon: CreditCard },
+          ].map(({ id, label, Icon }, i) => (
+            <li key={id} className="flex flex-1 items-center gap-2">
+              <button
+                type="button"
+                onClick={() => id < wizardStep && setWizardStep(id)}
+                className={`flex min-w-0 items-center gap-2 rounded-2xl px-2.5 py-2 text-start transition-colors ${id < wizardStep ? 'cursor-pointer hover:bg-secondary' : 'cursor-default'}`}
+                aria-current={id === wizardStep ? 'step' : undefined}
+              >
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl transition-all ${
+                  id === wizardStep ? 'bg-primary text-white shadow-md shadow-primary/30 scale-105' : id < wizardStep ? 'bg-emerald-500 text-white' : 'bg-secondary text-muted-foreground'
+                }`}>
+                  {id < wizardStep ? <CheckCircle2 className="h-4 w-4" /> : <Icon className="h-4 w-4" />}
+                </span>
+                <span className={`hidden truncate text-xs font-black sm:block ${id === wizardStep ? 'text-foreground' : 'text-muted-foreground'}`}>{label}</span>
+              </button>
+              {i < 2 && <span className={`h-0.5 flex-1 rounded-full transition-colors ${id < wizardStep ? 'bg-emerald-500' : 'bg-border'}`} />}
+            </li>
+          ))}
+        </ol>
+      )}
+
       {/* Page Title & Breadcrumb Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-3xl bg-card border border-border shadow-xs">
+      <div className={`flex flex-col sm:flex-row sm:items-center justify-between gap-4 p-5 rounded-3xl bg-card border border-border shadow-xs ${isModal ? 'hidden' : ''}`}>
         <div>
           <div className="inline-flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-primary/10 text-primary text-xs font-black mb-1">
             <UserPlus className="w-3.5 h-3.5" />
@@ -618,10 +675,15 @@ export function InClinicBookingView({
         </Card>
       ) : (
         /* Booking Form Card */
-        <Card className="border border-border bg-card shadow-sm rounded-3xl p-6 sm:p-8 space-y-6">
+        <Card className={isModal ? 'border-0 bg-transparent p-0 shadow-none space-y-6' : 'border border-border bg-card shadow-sm rounded-3xl p-6 sm:p-8 space-y-6'}>
+          {services.length === 0 && (
+            <div role="alert" className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs font-bold text-amber-800 dark:text-amber-200">
+              {isRtl ? 'مفيش خدمات متسجلة للعيادة. الدكتور يضيفها من الإعدادات ← الخدمات والأسعار.' : 'The clinic has no services yet. The doctor adds them in Settings → Services.'}
+            </div>
+          )}
           <form onSubmit={handleConfirmBooking} className="space-y-6">
             {/* Step 1: Patient Identity & Phone Search */}
-            <div className="space-y-4">
+            <div className={`space-y-4 ${isModal && wizardStep !== 1 ? 'hidden' : ''} ${isModal ? 'motion-enter' : ''}`}>
               <div className="flex items-center justify-between border-b border-border pb-3">
                 <div className="flex items-center gap-2 font-black text-sm text-foreground">
                   <User className="w-4 h-4 text-primary" />
@@ -804,7 +866,7 @@ export function InClinicBookingView({
             </div>
 
             {/* Step 2: Clinic Branch, Service & Schedule */}
-            <div className="space-y-4 pt-2">
+            <div className={`space-y-4 pt-2 ${isModal && wizardStep !== 2 ? 'hidden' : ''} ${isModal ? 'motion-enter' : ''}`}>
               <div className="flex items-center gap-2 border-b border-border pb-3 font-black text-sm text-foreground">
                 <Building2 className="w-4 h-4 text-primary" />
                 <span>{isRtl ? '2. فرع العيادة والخدمة والموعد' : '2. Branch, Service & Appointment Date'}</span>
@@ -905,7 +967,7 @@ export function InClinicBookingView({
             </div>
 
             {/* Step 3: Payment & Internal Notes */}
-            <div className="space-y-4 pt-2">
+            <div className={`space-y-4 pt-2 ${isModal && wizardStep !== 3 ? 'hidden' : ''} ${isModal ? 'motion-enter' : ''}`}>
               <div className="flex items-center gap-2 border-b border-border pb-3 font-black text-sm text-foreground">
                 <CreditCard className="w-4 h-4 text-primary" />
                 <span>{isRtl ? '3. الدفع والملاحظات الداخلية' : '3. Payment & Internal Notes'}</span>
@@ -1044,8 +1106,33 @@ export function InClinicBookingView({
               </div>
             )}
           </div>
+            {isModal && wizardStep < 3 && (
+              <div className="sticky bottom-0 -mx-1 flex items-center justify-between gap-3 border-t border-border bg-card/95 px-1 pt-4 backdrop-blur">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => (wizardStep > 1 ? setWizardStep(wizardStep - 1) : onClose?.())}
+                  className="h-12 rounded-2xl px-5 text-sm font-black"
+                >
+                  {wizardStep > 1 ? (isRtl ? 'السابق' : 'Back') : (isRtl ? 'إلغاء' : 'Cancel')}
+                </Button>
+                <Button
+                  type="button"
+                  onClick={goNextStep}
+                  className="h-12 rounded-2xl bg-primary px-8 text-sm font-black text-primary-foreground shadow-lg shadow-primary/25"
+                >
+                  {isRtl ? 'التالي' : 'Next'}
+                </Button>
+              </div>
+            )}
+
             {/* Submit Button */}
-            <div className="pt-4 border-t border-border flex items-center justify-end gap-3">
+            <div className={`pt-4 border-t border-border flex items-center justify-end gap-3 ${isModal && wizardStep < 3 ? 'hidden' : ''} ${isModal ? 'justify-between' : ''}`}>
+              {isModal && (
+                <Button type="button" variant="ghost" onClick={() => setWizardStep(2)} className="h-12 rounded-2xl px-5 text-sm font-black">
+                  {isRtl ? 'السابق' : 'Back'}
+                </Button>
+              )}
               <Button
                 type="submit"
                 disabled={isSubmitting}
