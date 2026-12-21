@@ -516,7 +516,7 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
                     <h4 className="font-extrabold text-slate-800 dark:text-white text-sm group-hover:text-primary transition-colors">
                       {srv.name}
                     </h4>
-                    {clinic?.hidePrices !== true && srv.price !== undefined && (
+                    {clinic?.hidePrices !== true && clinic?.showPrices !== false && srv.price !== undefined && (
                       <p className="font-black text-xs text-primary mt-1">
                         {srv.price} {isRtl ? 'ج.م' : 'EGP'}
                       </p>
