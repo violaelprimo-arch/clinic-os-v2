@@ -204,7 +204,7 @@ export function TvSettingsForm({
             </Field>
             <Field dark={dark} label={L('الأقسام', 'Sections')}>
               <select value={config.displayMode || 'auto'} onChange={(e) => onChange({ displayMode: e.target.value as TvConfig['displayMode'] })} className={selectCls}>
-                <option value="auto">{L('تلقائي حسب نشاط المعمل', 'Automatic (by lab activity)')}</option>
+                <option value="auto">{canUseLab ? L('تلقائي حسب نشاط المعمل', 'Automatic (by lab activity)') : L('تلقائي', 'Automatic')}</option>
                 <option value="clinic_only">{L('الكشف بس', 'Clinic only')}</option>
                 {canUseLab && <option value="dual">{L('الكشف + المعمل', 'Clinic + lab')}</option>}
                 {canUseLab && <option value="lab_only">{L('المعمل بس', 'Lab only')}</option>}
@@ -433,7 +433,7 @@ export function TvSettingsForm({
               { key: 'includeTurnNumber' as const, label: L('رقم الدور', 'Turn no.'), on: content.includeTurnNumber !== false },
               { key: 'includePatientName' as const, label: L('الاسم', 'Name'), on: Boolean(content.includePatientName || config.announceName) },
               { key: 'includePatientCode' as const, label: L('الكود', 'Code'), on: Boolean(content.includePatientCode) },
-              { key: 'includeDestination' as const, label: L('العيادة / المعمل', 'Clinic / lab'), on: content.includeDestination !== false },
+              { key: 'includeDestination' as const, label: canUseLab ? L('العيادة / المعمل', 'Clinic / lab') : L('العيادة', 'Clinic'), on: content.includeDestination !== false },
             ].map((chip) => (
               <button
                 key={chip.key}

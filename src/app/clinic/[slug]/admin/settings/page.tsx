@@ -383,6 +383,8 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
 
   const canEditBranding = isClinicFeatureEnabled(clinic, 'branding') && allowDoctorEditBranding !== false
   const canUseAi = isClinicFeatureEnabled(clinic, 'ai') && !aiLockedByOwner
+  // Lab closed for this clinic -> no lab accounts, lab permissions or lab wording anywhere in settings.
+  const isLabEnabled = isClinicFeatureEnabled(clinic, 'lab')
 
 
   const handleSave = async () => {
@@ -2574,6 +2576,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
 
           {/* Dedicated Lab & Radiology Portal Accounts */}
           <div className="pt-6 mt-6 border-t border-border space-y-4">
+            {isLabEnabled && (<>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
               <div>
                 <h4 className="font-black text-sm text-teal-700 dark:text-teal-400">
@@ -2760,12 +2763,16 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
               </div>
             </div>
 
+            </>)}
+
             {/* Patient Code Format Setting (QR vs Barcode + Live Preview) */}
-            <div className="pt-5 mt-5 border-t border-border grid sm:grid-cols-12 gap-4 items-center">
+            <div className={`grid sm:grid-cols-12 gap-4 items-center ${isLabEnabled ? 'pt-5 mt-5 border-t border-border' : ''}`}>
               <div className="sm:col-span-7 space-y-2">
-                <h5 className="font-black text-xs text-foreground">نظام كود المرضى (العيادة والمعمل)</h5>
+                <h5 className="font-black text-xs text-foreground">{isLabEnabled ? 'نظام كود المرضى (العيادة والمعمل)' : 'نظام كود المرضى'}</h5>
                 <p className="text-[0.6875rem] text-muted-foreground">
-                  كل مريض في العيادة أو المعمل يحصل على كود رقمي فريد. اختر طريقة عرض وطباعة الكود على الملفات والتقارير والملصقات.
+                  {isLabEnabled
+                    ? 'كل مريض في العيادة أو المعمل يحصل على كود رقمي فريد. اختر طريقة عرض وطباعة الكود على الملفات والتقارير والملصقات.'
+                    : 'كل مريض في العيادة يحصل على كود رقمي فريد. اختر طريقة عرض وطباعة الكود على الملفات والتقارير والملصقات.'}
                 </p>
                 <div className="flex gap-2 pt-1">
                   <button
