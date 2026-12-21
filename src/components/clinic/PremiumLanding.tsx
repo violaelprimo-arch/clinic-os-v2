@@ -10,7 +10,9 @@ import { PatientLiveTurn } from '@/components/clinic/PatientLiveTurn'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
 import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
 import { PatientHeroAura, EcgPulseLine, MedicalHeroIllustration3D } from '@/components/clinic/patient/YallaPatientMotion'
-import { ClinicLocationMap } from '@/components/clinic/ClinicLocationMap'
+import { BranchesOverviewMap } from '@/components/clinic/branches/BranchesOverviewMap'
+import { BranchDetailsModal } from '@/components/clinic/branches/BranchDetailsModal'
+import { useBranchLocations, branchPhone, branchWhatsapp } from '@/components/clinic/branches/branchLocation'
 import { getClinicBranches, getWeeklyScheduleDisplayGroups, isClinicOpenNow } from '@/lib/branchService'
 import { sanitizeAddress, safeImageUrl } from '@/lib/mapsHelper'
 import { getClinicWebsiteUrl, getClinicTrackUrl, getClinicPatientPortalUrl } from '@/lib/clinicUrls'
@@ -36,7 +38,10 @@ import {
   ArrowLeft,
   ArrowRight,
   Sparkles,
-  Navigation
+  Navigation,
+  MessageCircle,
+  ChevronLeft,
+  ChevronRight
 } from 'lucide-react'
 
 export function PremiumLanding({ clinic, services = [], isPreview = false }: { clinic: any; services: any[]; isPreview?: boolean }) {
@@ -56,6 +61,7 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
   const [branchesResolved, setBranchesResolved] = useState<boolean>(isPreview)
   const [selectedBranch, setSelectedBranch] = useState<any>(null)
   const [dark, setDark] = useState(false)
+  const [detailsBranch, setDetailsBranch] = useState<any>(null)
 
   // Read authoritative branch statuses, including PAUSED branches, from the server.
   // Never show a virtual open branch once the server has reported no available branches.
@@ -122,6 +128,7 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
     ? loadedBranches
     : (Array.isArray(clinic?.branches) ? clinic.branches : [])
         .filter((b: any) => b.isArchived !== true && b.isOpen !== false)
+  const branchLocations = useBranchLocations(allRegisteredBranches.length > 0 ? allRegisteredBranches : branches, clinic)
 
   // Doctor portrait strictly from doctor/hero photo
   // Older clinics were saved with a stock Unsplash photo as the default; treat
@@ -560,10 +567,11 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
             </div>
 
             {allRegisteredBranches.length > 0 ? (
-              <ClinicLocationMap
+              <BranchesOverviewMap
                 clinic={clinic}
                 branches={allRegisteredBranches}
-                className="shadow-xl"
+                locations={branchLocations}
+                onOpenBranch={setDetailsBranch}
               />
             ) : (
               <p className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center text-sm font-bold text-amber-800">
@@ -578,66 +586,33 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
       {(cfg.showBranches || cfg.showContact) && (
         <section id="branches" className="pb-16 sm:pb-20 px-4 sm:px-6 lg:px-8 max-w-7xl mx-auto w-full">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-            
-            {/* Clinic Info Card */}
-            {cfg.showContact && (
-              <div id="contact" className={`${cfg.showBranches ? 'lg:col-span-4' : 'lg:col-span-12'} order-2 lg:order-1`}>
-                <div className="bg-white dark:bg-[#081526] rounded-[28px] p-6 shadow-lg border border-sky-100 dark:border-slate-800 space-y-6">
-                  <div>
-                    <div className="flex items-center justify-between mb-4">
-                      <h2 className="text-lg font-black text-slate-900 dark:text-white">
-                        {isRtl ? 'معلومات التواصل' : 'Clinic Information'}
-                      </h2>
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${
-                        Boolean(selectedBranch) && selectedBranch?.isOpen !== false && isClinicOpenNow(selectedBranch?.weeklySchedule || clinic?.weeklySchedule)
-                          ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
-                          : 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800'
-                      }`}>
-                        <span className={`w-1.5 h-1.5 rounded-full ${Boolean(selectedBranch) && selectedBranch?.isOpen !== false && isClinicOpenNow(selectedBranch?.weeklySchedule || clinic?.weeklySchedule) ? 'bg-emerald-500 animate-ping' : 'bg-rose-500'}`} />
-                        <span>{Boolean(selectedBranch) && selectedBranch?.isOpen !== false && isClinicOpenNow(selectedBranch?.weeklySchedule || clinic?.weeklySchedule) ? (isRtl ? 'مفتوح الآن' : 'Open Now') : (isRtl ? 'مغلق حالياً' : 'Closed Now')}</span>
-                      </span>
-                    </div>
 
-                    <div className="space-y-3 text-sm">
-                      {clinic?.clinicAddress && (
-                        <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
-                          <span className="w-9 h-9 rounded-xl bg-sky-100 dark:bg-sky-900/50 text-primary flex items-center justify-center shrink-0">
-                            <MapPin className="w-4 h-4" />
-                          </span>
-                          <div className="font-bold text-slate-800 dark:text-slate-100">
-                            {sanitizeAddress(clinic.clinicAddress)}
-                          </div>
-                        </div>
-                      )}
-
-                      {clinic?.clinicPhone && (
-                        <div className="flex items-center gap-3 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
-                          <span className="w-9 h-9 rounded-xl bg-sky-100 dark:bg-sky-900/50 text-primary flex items-center justify-center shrink-0">
-                            <Phone className="w-4 h-4" />
-                          </span>
-                          <a href={`tel:${clinic.clinicPhone}`} className="font-extrabold text-slate-800 dark:text-slate-100" dir="ltr">
-                            {clinic.clinicPhone}
-                          </a>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-
-                  {/* Working Hours */}
-                  <div className="border-t border-slate-100 dark:border-slate-800 pt-5">
-                    <h3 className="text-base font-black text-slate-900 dark:text-white mb-3">
+            {/* Clinic hours card: only when branch cards are hidden (branch cards carry their own contact details). */}
+            {cfg.showContact && !cfg.showBranches && (
+              <div id="contact" className="lg:col-span-12">
+                <div className="bg-white dark:bg-[#081526] rounded-[28px] p-6 shadow-lg border border-sky-100 dark:border-slate-800 space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-lg font-black text-slate-900 dark:text-white">
                       {isRtl ? 'مواعيد العمل' : 'Working Hours'}
-                    </h3>
-                    <div className="space-y-2 text-sm">
-                      {getWeeklyScheduleDisplayGroups(selectedBranch?.weeklySchedule || clinic?.weeklySchedule, isRtl).map((grp, idx) => (
-                        <div key={idx} className="flex items-center justify-between py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/50">
-                          <span className="font-bold text-slate-700 dark:text-slate-300">{grp.daysLabel}</span>
-                          <span className={`font-extrabold text-xs ${grp.isOpen ? 'text-slate-900 dark:text-white' : 'text-rose-500 dark:text-rose-400'}`}>
-                            {grp.hoursLabel}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
+                    </h2>
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                      Boolean(selectedBranch) && selectedBranch?.isOpen !== false && isClinicOpenNow(selectedBranch?.weeklySchedule || clinic?.weeklySchedule)
+                        ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
+                        : 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800'
+                    }`}>
+                      <span className={`w-1.5 h-1.5 rounded-full ${Boolean(selectedBranch) && selectedBranch?.isOpen !== false && isClinicOpenNow(selectedBranch?.weeklySchedule || clinic?.weeklySchedule) ? 'bg-emerald-500 animate-ping' : 'bg-rose-500'}`} />
+                      <span>{Boolean(selectedBranch) && selectedBranch?.isOpen !== false && isClinicOpenNow(selectedBranch?.weeklySchedule || clinic?.weeklySchedule) ? (isRtl ? 'مفتوح الآن' : 'Open Now') : (isRtl ? 'مغلق حالياً' : 'Closed Now')}</span>
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm">
+                    {getWeeklyScheduleDisplayGroups(selectedBranch?.weeklySchedule || clinic?.weeklySchedule, isRtl).map((grp, idx) => (
+                      <div key={idx} className="flex items-center justify-between py-2 px-3 rounded-xl bg-slate-50 dark:bg-slate-800/50">
+                        <span className="font-bold text-slate-700 dark:text-slate-300">{grp.daysLabel}</span>
+                        <span className={`font-extrabold text-xs ${grp.isOpen ? 'text-slate-900 dark:text-white' : 'text-rose-500 dark:text-rose-400'}`}>
+                          {grp.hoursLabel}
+                        </span>
+                      </div>
+                    ))}
                   </div>
                 </div>
               </div>
@@ -645,53 +620,116 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
 
             {/* Branches Cards */}
             {cfg.showBranches && (
-              <div className={`${cfg.showContact ? 'lg:col-span-8' : 'lg:col-span-12'} order-1 lg:order-2`}>
+              <div id={cfg.showContact ? 'contact' : undefined} className="lg:col-span-12">
                 <h2 className="text-2xl sm:text-3xl font-black text-slate-900 dark:text-white mb-6">
                   {isRtl ? cfg.branchesTitleAr : cfg.branchesTitleEn}
                 </h2>
-                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
                   {branches.map((b: any, i: number) => {
                     const isBranchOpen = b.isOpen !== false
+                    const openNow = isBranchOpen && isClinicOpenNow(b.weeklySchedule || clinic?.weeklySchedule)
+                    const loc = branchLocations[String(b.id)]
+                    const phone = branchPhone(b, clinic)
+                    const whatsapp = branchWhatsapp(b, clinic)
+                    const address = loc?.address || sanitizeAddress(b.address)
+                    const hours = getWeeklyScheduleDisplayGroups(b.weeklySchedule || clinic?.weeklySchedule, isRtl)
+                    const image = safeImageUrl(b.image)
+                    const stop = (e: React.SyntheticEvent) => e.stopPropagation()
                     return (
                       <motion.div
                         key={b.id || i}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={isRtl ? `تفاصيل ${b.name}` : `${b.name} details`}
+                        onClick={() => setDetailsBranch(b)}
+                        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setDetailsBranch(b) } }}
                         whileHover={{ y: -6 }}
                         transition={{ duration: 0.2 }}
-                        className="bg-white dark:bg-[#081526] rounded-[24px] overflow-hidden shadow-md hover:shadow-xl border border-sky-100/90 dark:border-slate-800 flex flex-col transition-all"
+                        className="group cursor-pointer bg-white dark:bg-[#081526] rounded-[24px] overflow-hidden shadow-md hover:shadow-xl border border-sky-100/90 dark:border-slate-800 flex flex-col transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                       >
-                        <div className="relative h-44 overflow-hidden bg-sky-100 dark:bg-slate-800">
-                          {b.image && (
+                        <div className="relative h-40 overflow-hidden bg-sky-100 dark:bg-slate-800">
+                          {image ? (
                             <img
-                              src={b.image}
+                              src={image}
                               alt={b.name}
                               loading="lazy"
-                              className="w-full h-full object-cover transition-transform duration-500 hover:scale-105"
+                              className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
                             />
+                          ) : (
+                            <div className="w-full h-full flex items-center justify-center text-primary/40">
+                              <MapPin className="w-12 h-12" />
+                            </div>
                           )}
-                          <span className={`absolute top-3 right-3 px-2.5 py-1 rounded-full text-[11px] font-bold shadow flex items-center gap-1 ${
+                          <span className={`absolute top-3 end-3 px-2.5 py-1 rounded-full text-[11px] font-bold shadow flex items-center gap-1 ${
                             isBranchOpen ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'
                           }`}>
                             <span className={`w-1.5 h-1.5 rounded-full bg-white ${isBranchOpen ? 'animate-pulse' : ''}`} />
                             <span>{isBranchOpen ? (isRtl ? 'متاح للحجز' : 'Open') : (isRtl ? 'مغلق مؤقتاً' : 'Closed')}</span>
                           </span>
                         </div>
-                        <div className="p-5 flex-1 flex flex-col justify-between text-center space-y-3">
-                          <div>
+                        <div className="p-5 flex-1 flex flex-col gap-3">
+                          <div className="flex items-center justify-between gap-2">
                             <h3 className="text-base font-black text-slate-900 dark:text-white">{b.name}</h3>
-                            <p className="text-xs font-bold text-slate-500 dark:text-slate-400 mt-1">{b.address}</p>
+                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 ${openNow ? 'bg-emerald-500/10 text-emerald-600' : 'bg-rose-500/10 text-rose-600'}`}>
+                              {openNow ? (isRtl ? 'مفتوح الآن' : 'Open now') : (isRtl ? 'مغلق الآن' : 'Closed now')}
+                            </span>
                           </div>
-                          <motion.button
-                            whileTap={{ scale: 0.96 }}
-                            disabled={!isBranchOpen}
-                            onClick={() => handleOpenBooking(undefined, b)}
-                            className={`w-full py-2.5 px-4 rounded-xl font-bold text-xs transition-all shadow-xs ${
-                              isBranchOpen
-                                ? 'bg-sky-50 hover:bg-primary text-primary hover:text-white dark:bg-slate-800 dark:text-sky-300 dark:hover:bg-primary dark:hover:text-white cursor-pointer border border-sky-200/80 dark:border-slate-700'
-                                : 'bg-muted text-muted-foreground cursor-not-allowed border border-border opacity-70'
-                            }`}
-                          >
-                            {isBranchOpen ? (isRtl ? 'حجز في هذا الفرع' : 'Book This Branch') : (isRtl ? 'الفرع مغلق حالياً' : 'Branch Closed')}
-                          </motion.button>
+
+                          <ul className="space-y-2 text-xs">
+                            {address && (
+                              <li className="flex items-start gap-2 text-slate-600 dark:text-slate-300">
+                                <MapPin className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
+                                <span className="font-bold leading-relaxed line-clamp-2">{address}</span>
+                              </li>
+                            )}
+                            {phone && (
+                              <li className="flex items-center gap-2">
+                                <Phone className="w-3.5 h-3.5 text-primary shrink-0" />
+                                <a href={`tel:${phone}`} onClick={stop} onKeyDown={stop} className="font-extrabold text-slate-800 dark:text-slate-100 hover:text-primary" dir="ltr">{phone}</a>
+                              </li>
+                            )}
+                            {whatsapp && (
+                              <li className="flex items-center gap-2">
+                                <MessageCircle className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+                                <a href={`https://wa.me/${whatsapp}`} target="_blank" rel="noopener noreferrer" onClick={stop} onKeyDown={stop} className="font-extrabold text-emerald-700 dark:text-emerald-400 hover:underline" dir="ltr">+{whatsapp}</a>
+                              </li>
+                            )}
+                            <li className="flex items-start gap-2 text-slate-600 dark:text-slate-300">
+                              <Clock className="w-3.5 h-3.5 text-sky-500 shrink-0 mt-0.5" />
+                              <span className="space-y-0.5 min-w-0">
+                                {hours.slice(0, 3).map((grp, idx) => (
+                                  <span key={idx} className="flex flex-wrap gap-x-1.5">
+                                    <span className="font-bold">{grp.daysLabel}:</span>
+                                    <span className={`font-extrabold ${grp.isOpen ? 'text-slate-800 dark:text-slate-100' : 'text-rose-500'}`}>{grp.hoursLabel}</span>
+                                  </span>
+                                ))}
+                                {hours.length > 3 && (
+                                  <span className="block text-primary font-bold">{isRtl ? `+${hours.length - 3} مواعيد أخرى` : `+${hours.length - 3} more`}</span>
+                                )}
+                              </span>
+                            </li>
+                          </ul>
+
+                          <div className="mt-auto grid grid-cols-2 gap-2 pt-1">
+                            <span className="inline-flex items-center justify-center gap-1 py-2.5 px-3 rounded-xl text-xs font-bold text-primary bg-sky-50/60 dark:bg-slate-800/60 border border-sky-100 dark:border-slate-700 group-hover:bg-sky-100/70 dark:group-hover:bg-slate-800 transition-colors">
+                              {isRtl ? 'التفاصيل والخريطة' : 'Details & map'}
+                              {isRtl ? <ChevronLeft className="w-3.5 h-3.5" /> : <ChevronRight className="w-3.5 h-3.5" />}
+                            </span>
+                            <motion.button
+                              type="button"
+                              whileTap={{ scale: 0.96 }}
+                              disabled={!isBranchOpen}
+                              onClick={(e) => { e.stopPropagation(); handleOpenBooking(undefined, b) }}
+                              onKeyDown={stop}
+                              className={`w-full py-2.5 px-3 rounded-xl font-bold text-xs transition-all shadow-xs ${
+                                isBranchOpen
+                                  ? 'bg-primary text-white hover:bg-primary/90 cursor-pointer'
+                                  : 'bg-muted text-muted-foreground cursor-not-allowed border border-border opacity-70'
+                              }`}
+                            >
+                              {isBranchOpen ? (isRtl ? 'حجز في هذا الفرع' : 'Book This Branch') : (isRtl ? 'الفرع مغلق حالياً' : 'Branch Closed')}
+                            </motion.button>
+                          </div>
                         </div>
                       </motion.div>
                     )
@@ -702,6 +740,14 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
           </div>
         </section>
       )}
+
+      <BranchDetailsModal
+        clinic={clinic}
+        branch={detailsBranch}
+        location={detailsBranch ? branchLocations[String(detailsBranch.id)] : undefined}
+        onClose={() => setDetailsBranch(null)}
+        onBook={(b) => { setDetailsBranch(null); handleOpenBooking(undefined, b) }}
+      />
 
       {/* Footer */}
       <footer className="bg-[#081526] text-white py-8 px-4 sm:px-6 lg:px-8 border-t border-slate-800 mt-auto">
