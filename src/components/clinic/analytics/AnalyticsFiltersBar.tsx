@@ -154,7 +154,7 @@ export function AnalyticsFiltersBar({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-3 border-t border-border/60">
         {/* From Date */}
         <div>
-          <label className="text-[11px] font-bold text-muted-foreground block mb-1">
+          <label className="text-[0.6875rem] font-bold text-muted-foreground block mb-1">
             {language === 'en' ? 'From Date:' : 'من تاريخ:'}
           </label>
           <input
@@ -170,7 +170,7 @@ export function AnalyticsFiltersBar({
 
         {/* To Date */}
         <div>
-          <label className="text-[11px] font-bold text-muted-foreground block mb-1">
+          <label className="text-[0.6875rem] font-bold text-muted-foreground block mb-1">
             {language === 'en' ? 'To Date:' : 'إلى تاريخ:'}
           </label>
           <input
@@ -186,7 +186,7 @@ export function AnalyticsFiltersBar({
 
         {/* Branch Filter */}
         <div>
-          <label className="text-[11px] font-bold text-muted-foreground block mb-1">
+          <label className="text-[0.6875rem] font-bold text-muted-foreground block mb-1">
             {language === 'en' ? 'Branch Filter:' : 'فلترة الفرع:'}
           </label>
           <div className="relative">
@@ -207,7 +207,7 @@ export function AnalyticsFiltersBar({
 
         {/* Service Filter */}
         <div>
-          <label className="text-[11px] font-bold text-muted-foreground block mb-1">
+          <label className="text-[0.6875rem] font-bold text-muted-foreground block mb-1">
             {language === 'en' ? 'Service Filter:' : 'فلترة الخدمة الطبية:'}
           </label>
           <select
@@ -226,7 +226,7 @@ export function AnalyticsFiltersBar({
       </div>
 
       {/* Comparison & Metadata Status Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/40 text-[11px] text-muted-foreground">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-border/40 text-[0.6875rem] text-muted-foreground">
         <div className="flex items-center gap-2 flex-wrap">
           <span className="flex items-center gap-1 font-medium">
             <Clock className="w-3 h-3 text-primary" />
@@ -237,13 +237,13 @@ export function AnalyticsFiltersBar({
             {language === 'en' ? 'Active Branch:' : 'الفرع:'} {activeBranchName}
           </span>
           <span>•</span>
-          <span className="text-[10px] text-muted-foreground font-mono">
+          <span className="text-[0.625rem] text-muted-foreground font-mono">
             Africa/Cairo ({isRtl ? 'توقيت القاهرة' : 'Cairo time'})
           </span>
         </div>
 
         {comparePrevious && (
-          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-purple-500/10 text-purple-700 dark:text-purple-300 font-bold border border-purple-500/20 text-[10px]">
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-purple-500/10 text-purple-700 dark:text-purple-300 font-bold border border-purple-500/20 text-[0.625rem]">
             <span>{language === 'en' ? 'Current Period:' : 'الحالية:'} {comparison.currentPeriod.from} ➔ {comparison.currentPeriod.to}</span>
             <span>⟷</span>
             <span>{language === 'en' ? 'Previous Period:' : 'السابقة:'} {comparison.previousPeriod.from} ➔ {comparison.previousPeriod.to}</span>

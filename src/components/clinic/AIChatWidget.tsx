@@ -81,7 +81,7 @@ export function AIChatWidget({ clinic }: { clinic: any }) {
           title={isRtl ? 'تحدث مع المساعد الذكي' : 'Chat with AI Assistant'}
         >
           <Bot className="w-7 h-7" />
-          <span className="absolute -top-1 -right-1 w-4 h-4 bg-amber-400 rounded-full border-2 border-background flex items-center justify-center text-[9px] text-slate-900 font-black animate-pulse">
+          <span className="absolute -top-1 -right-1 w-4 h-4 bg-amber-400 rounded-full border-2 border-background flex items-center justify-center text-[0.5625rem] text-slate-900 font-black animate-pulse">
             !
           </span>
         </button>
@@ -101,7 +101,7 @@ export function AIChatWidget({ clinic }: { clinic: any }) {
               </div>
               <div>
                 <h3 className="font-bold text-sm text-white">{isRtl ? 'المساعد الذكي للعيادة' : 'Clinic AI Assistant'}</h3>
-                <span className="text-[10px] text-white/80 font-semibold flex items-center gap-1">
+                <span className="text-[0.625rem] text-white/80 font-semibold flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
                   {isRtl ? 'متصل ومتاح للرد فوراً' : 'Online & ready to help'}
                 </span>

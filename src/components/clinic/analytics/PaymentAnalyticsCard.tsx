@@ -94,7 +94,7 @@ export function PaymentAnalyticsCard({
             <h3 className="font-black text-sm text-foreground flex items-center gap-2">
               <span>{language === 'en' ? 'Payment Methods & Collections' : 'تحليل وسائل الدفع والتحصيل'}</span>
             </h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-[0.6875rem] text-muted-foreground mt-0.5">
               {language === 'en'
                 ? 'Cash, InstaPay, E-Wallets with confirmed vs pending audits'
                 : 'كاش، انستاباي، المحافظ الإلكترونية مع تدقيق المؤكد والمعلق'}
@@ -146,13 +146,13 @@ export function PaymentAnalyticsCard({
         {/* Confirmed Collections */}
         <div className="p-3.5 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 text-start">
           <div className="flex items-center justify-between text-emerald-600 dark:text-emerald-400">
-            <span className="text-[11px] font-bold">{language === 'en' ? 'Confirmed Collections:' : 'التحصيل المؤكد:'}</span>
+            <span className="text-[0.6875rem] font-bold">{language === 'en' ? 'Confirmed Collections:' : 'التحصيل المؤكد:'}</span>
             <CheckCircle2 className="w-4 h-4" />
           </div>
           <span className="text-lg font-black font-mono text-emerald-600 dark:text-emerald-400 mt-1 block">
             {totalConfirmedAmount.toLocaleString()} <span className="text-xs font-bold">{isRtl ? 'ج.م' : 'EGP'}</span>
           </span>
-          <span className="text-[10px] text-muted-foreground block font-bold">
+          <span className="text-[0.625rem] text-muted-foreground block font-bold">
             {totalConfirmedCount} {language === 'en' ? 'transactions' : 'عملية مؤكدة'}
           </span>
         </div>
@@ -160,13 +160,13 @@ export function PaymentAnalyticsCard({
         {/* Pending / Verification */}
         <div className="p-3.5 rounded-2xl bg-amber-500/10 border border-amber-500/20 text-start">
           <div className="flex items-center justify-between text-amber-600 dark:text-amber-400">
-            <span className="text-[11px] font-bold">{language === 'en' ? 'Pending Verification:' : 'بانتظار التأكيد:'}</span>
+            <span className="text-[0.6875rem] font-bold">{language === 'en' ? 'Pending Verification:' : 'بانتظار التأكيد:'}</span>
             <Clock className="w-4 h-4" />
           </div>
           <span className="text-lg font-black font-mono text-amber-600 dark:text-amber-400 mt-1 block">
             {totalPendingAmount.toLocaleString()} <span className="text-xs font-bold">{isRtl ? 'ج.م' : 'EGP'}</span>
           </span>
-          <span className="text-[10px] text-muted-foreground block font-bold">
+          <span className="text-[0.625rem] text-muted-foreground block font-bold">
             {totalPendingCount} {language === 'en' ? 'not counted as revenue' : 'عملية (لا تحتسب إيراد)'}
           </span>
         </div>
@@ -174,13 +174,13 @@ export function PaymentAnalyticsCard({
         {/* Refunds */}
         <div className="p-3.5 rounded-2xl bg-rose-500/10 border border-rose-500/20 text-start">
           <div className="flex items-center justify-between text-rose-600 dark:text-rose-400">
-            <span className="text-[11px] font-bold">{language === 'en' ? 'Refunds Processed:' : 'المرتجعات:'}</span>
+            <span className="text-[0.6875rem] font-bold">{language === 'en' ? 'Refunds Processed:' : 'المرتجعات:'}</span>
             <RotateCcw className="w-4 h-4" />
           </div>
           <span className="text-lg font-black font-mono text-rose-600 dark:text-rose-400 mt-1 block">
             {totalRefundedAmount.toLocaleString()} <span className="text-xs font-bold">{isRtl ? 'ج.م' : 'EGP'}</span>
           </span>
-          <span className="text-[10px] text-muted-foreground block font-bold">
+          <span className="text-[0.625rem] text-muted-foreground block font-bold">
             {totalRefundedCount} {language === 'en' ? 'refunded' : 'عملية مسترجعة'}
           </span>
         </div>
@@ -188,13 +188,13 @@ export function PaymentAnalyticsCard({
         {/* Net Collections */}
         <div className="p-3.5 rounded-2xl bg-primary/10 border border-primary/20 text-start">
           <div className="flex items-center justify-between text-primary">
-            <span className="text-[11px] font-bold">{language === 'en' ? 'Net Collections:' : 'صافي التحصيل:'}</span>
+            <span className="text-[0.6875rem] font-bold">{language === 'en' ? 'Net Collections:' : 'صافي التحصيل:'}</span>
             <Wallet className="w-4 h-4" />
           </div>
           <span className="text-lg font-black font-mono text-primary mt-1 block">
             {netCollectionAmount.toLocaleString()} <span className="text-xs font-bold">{isRtl ? 'ج.م' : 'EGP'}</span>
           </span>
-          <span className="text-[10px] text-muted-foreground block font-bold">
+          <span className="text-[0.625rem] text-muted-foreground block font-bold">
             {language === 'en' ? 'Confirmed minus Refunds' : 'المؤكد بعد خصم المرتجع'}
           </span>
         </div>
@@ -257,7 +257,7 @@ export function PaymentAnalyticsCard({
                       ? `${hoveredMethod.confirmedAmount.toLocaleString()} ${isRtl ? 'ج.م' : 'EGP'}`
                       : `${hoveredMethod.confirmedCount} ${isRtl ? 'عملية' : 'transactions'}`}
                   </span>
-                  <span className="text-[10px] text-muted-foreground font-bold">
+                  <span className="text-[0.625rem] text-muted-foreground font-bold">
                     {hoveredMethod.uniquePatientsCount} {isRtl ? 'مريض' : 'patients'}
                   </span>
                 </>
@@ -266,7 +266,7 @@ export function PaymentAnalyticsCard({
                   <span className="text-base font-black font-mono text-foreground">
                     {metricMode === 'amount' ? `${totalConfirmedAmount.toLocaleString()}` : totalConfirmedCount}
                   </span>
-                  <span className="text-[10px] text-muted-foreground font-bold">
+                  <span className="text-[0.625rem] text-muted-foreground font-bold">
                     {metricMode === 'amount' ? (isRtl ? 'ج.م مؤكد' : 'EGP confirmed') : (isRtl ? 'عملية مؤكدة' : 'confirmed transactions')}
                   </span>
                 </>
@@ -296,7 +296,7 @@ export function PaymentAnalyticsCard({
                       <span className="text-xs font-black text-foreground block">
                         {language === 'en' ? m.nameEn : m.nameAr}
                       </span>
-                      <span className="text-[10px] text-muted-foreground block font-bold">
+                      <span className="text-[0.625rem] text-muted-foreground block font-bold">
                         {m.uniquePatientsCount} {language === 'en' ? 'unique pts' : 'مريض فريد'} ({m.uniquePatientsPercentage}%)
                       </span>
                     </div>
@@ -306,7 +306,7 @@ export function PaymentAnalyticsCard({
                     <span className="text-xs font-black text-foreground block">
                       {m.confirmedAmount.toLocaleString()} {isRtl ? 'ج.م' : 'EGP'}
                     </span>
-                    <span className="text-[10px] text-muted-foreground block font-bold">
+                    <span className="text-[0.625rem] text-muted-foreground block font-bold">
                       {m.confirmedCount} {language === 'en' ? 'txns' : 'عملية'} ({pct}%)
                     </span>
                   </div>
@@ -357,7 +357,7 @@ export function PaymentAnalyticsCard({
       )}
 
       {/* Footnote on Non-exclusive patient counts */}
-      <div className="pt-2 border-t border-border/60 text-[10px] text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+      <div className="pt-2 border-t border-border/60 text-[0.625rem] text-muted-foreground flex flex-wrap items-center justify-between gap-2">
         <span>
           💡 {language === 'en'
             ? 'Patients may use more than one payment method across visits; sum of patient counts can exceed 100%.'

@@ -222,7 +222,7 @@ export default function LabAccountsPage({ params }: { params: Promise<{ slug: st
                         <td className="py-3 px-3 text-center font-mono text-muted-foreground">{ord.orderDate}</td>
                         <td className="py-3 px-3 text-center font-mono font-black">{ord.totalPrice} ج.م</td>
                         <td className="py-3 px-3 text-center">
-                          <Badge className={`border-0 text-[10px] ${ord.dueAmount > 0 ? 'bg-rose-500/15 text-rose-700' : 'bg-[#0D9488]/15 text-[#0D9488]'}`}>
+                          <Badge className={`border-0 text-[0.625rem] ${ord.dueAmount > 0 ? 'bg-rose-500/15 text-rose-700' : 'bg-[#0D9488]/15 text-[#0D9488]'}`}>
                             {ord.dueAmount > 0 ? `متبقي ${ord.dueAmount}` : 'مدفوعة'}
                           </Badge>
                         </td>
@@ -232,7 +232,7 @@ export default function LabAccountsPage({ params }: { params: Promise<{ slug: st
                               type="button"
                               size="sm"
                               onClick={() => collectPayment(ord, 'cash')}
-                              className="h-7 px-2.5 rounded-lg bg-[#0D9488] hover:bg-[#0D9488]/90 text-white text-[10px] font-bold cursor-pointer"
+                              className="h-7 px-2.5 rounded-lg bg-[#0D9488] hover:bg-[#0D9488]/90 text-white text-[0.625rem] font-bold cursor-pointer"
                             >
                               تحصيل
                             </Button>
@@ -260,7 +260,7 @@ export default function LabAccountsPage({ params }: { params: Promise<{ slug: st
           <div className="flex items-center justify-between border-b border-border pb-3 print:hidden">
             <h3 className="text-sm font-black">معاينة الفاتورة</h3>
             {selectedOrder && (
-              <Button type="button" size="sm" variant="outline" onClick={() => handlePrintClinicInvoice(selectedOrder)} className="h-7 rounded-lg text-[11px] font-bold gap-1 cursor-pointer">
+              <Button type="button" size="sm" variant="outline" onClick={() => handlePrintClinicInvoice(selectedOrder)} className="h-7 rounded-lg text-[0.6875rem] font-bold gap-1 cursor-pointer">
                 <Printer className="w-3 h-3" />
                 <span>طباعة فاتورة العيادة</span>
               </Button>
@@ -274,7 +274,7 @@ export default function LabAccountsPage({ params }: { params: Promise<{ slug: st
               <div className="text-center border-b border-dashed border-slate-300 pb-3 space-y-1">
                 <p className="text-sm font-black text-[#082544]">{clinic?.clinicName || 'Yalla Clinic — Yalla Lab'}</p>
                 <p className="text-xs font-bold text-[#0D9488]">فاتورة معمل وأشعة</p>
-                <p className="text-[11px] font-mono text-slate-500">رقم الفاتورة: {selectedOrder.orderNumber}</p>
+                <p className="text-[0.6875rem] font-mono text-slate-500">رقم الفاتورة: {selectedOrder.orderNumber}</p>
               </div>
 
               <div className="text-xs space-y-1">
@@ -295,7 +295,7 @@ export default function LabAccountsPage({ params }: { params: Promise<{ slug: st
               </div>
 
               <div className="border-t border-b border-slate-200 py-2 space-y-1.5 text-xs">
-                <div className="flex justify-between font-black text-slate-600 text-[11px]">
+                <div className="flex justify-between font-black text-slate-600 text-[0.6875rem]">
                   <span>البيان</span>
                   <span>السعر</span>
                 </div>

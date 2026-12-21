@@ -1327,7 +1327,7 @@ export function OwnerWhatsAppManager() {
               <div className="rounded-xl border bg-slate-100 p-5 shadow-sm dark:bg-slate-950">
                 <div className="flex items-center justify-between mb-3">
                   <span className="text-xs font-bold text-slate-500">{isRtl ? 'معاينة حية لشكل الرسالة في واتساب:' : 'Live preview of the message in WhatsApp:'}</span>
-                  <Badge variant="outline" className="border-emerald-600 text-emerald-700 text-[10px]">
+                  <Badge variant="outline" className="border-emerald-600 text-emerald-700 text-[0.625rem]">
                     {isRtl ? 'معاينة تلقائية' : 'Automatic preview'}
                   </Badge>
                 </div>
@@ -1343,7 +1343,7 @@ export function OwnerWhatsAppManager() {
                             }
                             if (seg.type === 'link') {
                               return (
-                                <span key={sIdx} className="text-blue-600 underline font-mono text-[11px] break-all dark:text-blue-200">
+                                <span key={sIdx} className="text-blue-600 underline font-mono text-[0.6875rem] break-all dark:text-blue-200">
                                   {seg.value}
                                 </span>
                               )
@@ -1353,7 +1353,7 @@ export function OwnerWhatsAppManager() {
                         </p>
                       )
                     })}
-                    <div className="flex items-center justify-end gap-1 pt-1 text-[10px] text-slate-400 dark:text-slate-300">
+                    <div className="flex items-center justify-end gap-1 pt-1 text-[0.625rem] text-slate-400 dark:text-slate-300">
                       <span>10:45 ص</span>
                       <CheckCheck className="h-3 w-3 text-blue-500" />
                     </div>
@@ -1492,7 +1492,7 @@ export function OwnerWhatsAppManager() {
                       <td className="py-3 px-4 text-xs text-slate-500">
                         <div>{isRtl ? 'محاولات:' : 'Attempts:'} {job.attempts || 0}</div>
                         {job.lastError && (
-                          <div className="text-rose-500 text-[11px] truncate max-w-[200px]" title={job.lastError}>
+                          <div className="text-rose-500 text-[0.6875rem] truncate max-w-[200px]" title={job.lastError}>
                             {job.lastError}
                           </div>
                         )}

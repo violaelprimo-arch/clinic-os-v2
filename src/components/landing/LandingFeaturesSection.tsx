@@ -160,7 +160,7 @@ export function LandingFeaturesSection({ features }: LandingFeaturesSectionProps
                 <TabIcon className={`w-4 h-4 ${isActive ? 'text-white' : 'text-sky-600'}`} />
                 <span>{isRtl ? tab.labelAr : tab.labelEn}</span>
                 <span
-                  className={`text-[11px] font-bold px-2 py-0.5 rounded-full ${
+                  className={`text-[0.6875rem] font-bold px-2 py-0.5 rounded-full ${
                     isActive
                       ? 'bg-white/20 text-white'
                       : 'bg-slate-100 dark:bg-slate-700/60 text-slate-500 dark:text-slate-400'
@@ -209,7 +209,7 @@ export function LandingFeaturesSection({ features }: LandingFeaturesSectionProps
               {/* Tangible Practical Benefit Pill */}
               {(feat.practicalBenefit || isRtl) && (
                 <div className="pt-2 border-t border-slate-100 dark:border-slate-800/80">
-                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold">
+                  <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[0.6875rem] font-bold">
                     <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                     <span>{isRtl ? feat.practicalBenefit || 'ميزة عملية لعيادتك' : feat.practicalBenefitEn || feat.practicalBenefit}</span>
                   </div>

@@ -215,14 +215,14 @@ export function AppointmentChangeModal({
                       }`}
                     >
                       <span className="text-xs font-black">{d.label}</span>
-                      <span className={`text-[10px] font-bold ${active ? 'text-white/85' : 'text-muted-foreground'}`}>{d.subLabel}</span>
-                      {!d.selectable && <span className="mt-0.5 text-[9px] font-bold text-muted-foreground">{d.date === appointment?.date ? L('الحالي', 'Current') : d.statusLabel}</span>}
+                      <span className={`text-[0.625rem] font-bold ${active ? 'text-white/85' : 'text-muted-foreground'}`}>{d.subLabel}</span>
+                      {!d.selectable && <span className="mt-0.5 text-[0.5625rem] font-bold text-muted-foreground">{d.date === appointment?.date ? L('الحالي', 'Current') : d.statusLabel}</span>}
                     </button>
                   )
                 })}
               </div>
             )}
-            <p className="text-[11px] font-bold text-muted-foreground">{L('هيتحجزلك دور جديد في اليوم اللي تختاره.', 'A new turn number is given on the new day.')}</p>
+            <p className="text-[0.6875rem] font-bold text-muted-foreground">{L('هيتحجزلك دور جديد في اليوم اللي تختاره.', 'A new turn number is given on the new day.')}</p>
           </div>
         )}
 

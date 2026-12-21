@@ -65,7 +65,7 @@ export function AnalyticsKpiCards({
     if (!delta) return null
     if (delta.isNeutral) {
       return (
-        <span className="inline-flex items-center gap-0.5 text-[10px] font-bold text-muted-foreground bg-muted px-1.5 py-0.5 rounded-md">
+        <span className="inline-flex items-center gap-0.5 text-[0.625rem] font-bold text-muted-foreground bg-muted px-1.5 py-0.5 rounded-md">
           <Minus className="w-3 h-3" />
           <span>0%</span>
         </span>
@@ -74,7 +74,7 @@ export function AnalyticsKpiCards({
     const isUp = delta.isIncrease
     return (
       <span
-        className={`inline-flex items-center gap-0.5 text-[10px] font-bold px-1.5 py-0.5 rounded-md border ${
+        className={`inline-flex items-center gap-0.5 text-[0.625rem] font-bold px-1.5 py-0.5 rounded-md border ${
           isUp
             ? 'text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border-emerald-500/20'
             : 'text-rose-600 dark:text-rose-400 bg-rose-500/10 border-rose-500/20'
@@ -187,7 +187,7 @@ export function AnalyticsKpiCards({
           >
             {/* Top row: Label & Icon */}
             <div className="flex items-start justify-between gap-2">
-              <span className="text-[11px] font-bold text-muted-foreground line-clamp-1">
+              <span className="text-[0.6875rem] font-bold text-muted-foreground line-clamp-1">
                 {language === 'en' ? c.titleEn : c.titleAr}
               </span>
               <div className={`w-7 h-7 rounded-xl ${c.bgClass} ${c.colorClass} flex items-center justify-center shrink-0`}>
@@ -204,7 +204,7 @@ export function AnalyticsKpiCards({
             </div>
 
             {/* Subtext description */}
-            <p className="text-[10px] text-muted-foreground font-medium mt-1 line-clamp-1" title={language === 'en' ? c.subtextEn : c.subtextAr}>
+            <p className="text-[0.625rem] text-muted-foreground font-medium mt-1 line-clamp-1" title={language === 'en' ? c.subtextEn : c.subtextAr}>
               {language === 'en' ? c.subtextEn : c.subtextAr}
             </p>
           </div>

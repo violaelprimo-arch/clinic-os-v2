@@ -292,7 +292,7 @@ export function PhoneInputWithCountry({
                     </div>
 
                     <div className="flex items-center gap-1.5 shrink-0" dir="ltr">
-                      <span className="font-mono text-[11px] text-slate-400 dark:text-slate-400 font-semibold">
+                      <span className="font-mono text-[0.6875rem] text-slate-400 dark:text-slate-400 font-semibold">
                         {country.dialCode}
                       </span>
                       {isSelected && (

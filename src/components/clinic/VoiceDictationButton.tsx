@@ -102,7 +102,7 @@ export function VoiceDictationButton({
         <span
           className={cn(
             'inline-flex items-center gap-1 rounded-full font-bold transition-all shadow-xs animate-in fade-in',
-            isSmall ? 'text-[10px] px-2 py-0.5' : 'text-xs px-2.5 py-1',
+            isSmall ? 'text-[0.625rem] px-2 py-0.5' : 'text-xs px-2.5 py-1',
             isListeningThis
               ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400 border border-rose-500/30'
               : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border border-amber-500/30'
@@ -144,7 +144,7 @@ export function VoiceDictationButton({
           }`}
           className={cn(
             'inline-flex items-center gap-1 rounded-lg font-mono font-bold transition-all cursor-pointer border select-none',
-            isSmall ? 'text-[10px] px-1.5 py-0.5 h-7' : 'text-xs px-2 py-1 h-8',
+            isSmall ? 'text-[0.625rem] px-1.5 py-0.5 h-7' : 'text-xs px-2 py-1 h-8',
             currentLang === 'ar-EG'
               ? 'bg-secondary hover:bg-secondary/80 text-foreground border-border'
               : 'bg-primary/10 hover:bg-primary/20 text-primary border-primary/30'

@@ -201,7 +201,7 @@ export function PatientLiveTurn({
               <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
               <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
             </span>
-            <span className="text-[11px] font-bold text-sky-300">{isRtl ? 'مباشر ولحظي' : 'Live'}</span>
+            <span className="text-[0.6875rem] font-bold text-sky-300">{isRtl ? 'مباشر ولحظي' : 'Live'}</span>
           </div>
 
           <div dir="ltr" className="shrink-0">
@@ -382,7 +382,7 @@ export function PatientLiveTurn({
                 <span className="font-bold block text-sky-400">
                   {branchLabel(myAppt.branchName)}
                 </span>
-                <span className="text-[10px] text-slate-400 font-mono" dir="ltr">
+                <span className="text-[0.625rem] text-slate-400 font-mono" dir="ltr">
                   {myAppt.phone}
                 </span>
               </div>
@@ -429,7 +429,7 @@ export function PatientLiveTurn({
                   <span className="text-4xl font-black text-white drop-shadow-[0_0_14px_rgba(56,189,248,0.65)] font-mono">
                     #{myAppt.queue_number}
                   </span>
-                  <span className="text-[10px] font-bold text-sky-300 mt-1">{isRtl ? 'تذكرة الحجز' : 'Booking ticket'}</span>
+                  <span className="text-[0.625rem] font-bold text-sky-300 mt-1">{isRtl ? 'تذكرة الحجز' : 'Booking ticket'}</span>
                 </div>
               </div>
 
@@ -458,13 +458,13 @@ export function PatientLiveTurn({
                       </span>{' '}
                       {isRtl ? 'دقيقة' : 'min'}
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">{isRtl ? 'الوقت المتوقع' : 'Estimated wait'}</div>
+                    <div className="text-[0.6875rem] text-slate-400 mt-0.5">{isRtl ? 'الوقت المتوقع' : 'Estimated wait'}</div>
                   </div>
                   <div className="bg-[#08172c] rounded-2xl p-3 text-center border border-white/5">
                     <div className="text-lg font-black text-sky-400 font-mono">
                       {liveResult?.aheadCount ?? 0}
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">{isRtl ? 'مرضى أمامك' : 'Patients ahead'}</div>
+                    <div className="text-[0.6875rem] text-slate-400 mt-0.5">{isRtl ? 'مرضى أمامك' : 'Patients ahead'}</div>
                   </div>
                 </div>
               )}
@@ -501,7 +501,7 @@ export function PatientLiveTurn({
                 <button
                   type="button"
                   onClick={handleStartManualSearch}
-                  className="w-full py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 font-bold text-[11px] transition-colors cursor-pointer"
+                  className="w-full py-2 rounded-xl bg-white/5 hover:bg-white/10 text-slate-300 font-bold text-[0.6875rem] transition-colors cursor-pointer"
                 >
                   {isRtl ? 'تبديل المريض / البحث برقم آخر' : 'Switch patient / search another number'}
                 </button>

@@ -167,12 +167,12 @@ export function LandingContactSection({
                           {isRtl ? c.roleTitle : c.roleTitleEn || c.roleTitle}
                         </span>
                         {c.isPrimary && (
-                          <span className="px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950/80 text-sky-700 dark:text-sky-300 text-[10px] font-bold shrink-0">
+                          <span className="px-2 py-0.5 rounded-md bg-sky-100 dark:bg-sky-950/80 text-sky-700 dark:text-sky-300 text-[0.625rem] font-bold shrink-0">
                             {isRtl ? 'رئيسي' : 'Primary'}
                           </span>
                         )}
                       </div>
-                      <span className="text-slate-500 dark:text-slate-400 font-mono text-[11px] block mt-0.5" dir="ltr">
+                      <span className="text-slate-500 dark:text-slate-400 font-mono text-[0.6875rem] block mt-0.5" dir="ltr">
                         {cleanPhone}
                       </span>
                     </div>
@@ -184,7 +184,7 @@ export function LandingContactSection({
                         title={isRtl ? 'اتصال هاتفي' : 'Phone Call'}
                       >
                         <Phone className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline text-[11px]">{isRtl ? 'اتصال' : 'Call'}</span>
+                        <span className="hidden sm:inline text-[0.6875rem]">{isRtl ? 'اتصال' : 'Call'}</span>
                       </a>
 
                       {c.whatsappEnabled && waLink && (
@@ -196,7 +196,7 @@ export function LandingContactSection({
                           title={isRtl ? 'محادثة واتساب' : 'WhatsApp Chat'}
                         >
                           <MessageCircle className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline text-[11px]">{isRtl ? 'واتساب' : 'WhatsApp'}</span>
+                          <span className="hidden sm:inline text-[0.6875rem]">{isRtl ? 'واتساب' : 'WhatsApp'}</span>
                         </a>
                       )}
                     </div>
@@ -205,7 +205,7 @@ export function LandingContactSection({
               })}
             </div>
 
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 text-[11px] text-slate-400">
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800 flex items-center gap-2 text-[0.6875rem] text-slate-400">
               <Clock className="w-3.5 h-3.5 text-sky-500 shrink-0" />
               <span>{isRtl ? 'أوقات العمل والدعم: ' : 'Support hours: '}{formatSupportHours(supportHours, isRtl)}</span>
             </div>
@@ -361,7 +361,7 @@ export function LandingContactSection({
                   </button>
                 </div>
 
-                <p className="text-[11px] text-slate-400 text-center flex items-center justify-center gap-1">
+                <p className="text-[0.6875rem] text-slate-400 text-center flex items-center justify-center gap-1">
                   <ShieldCheck className="w-3.5 h-3.5 text-emerald-500" />
                   <span>{isRtl ? 'جميع البيانات والشكاوى سرية وتصل للإدارة العامة مباشرة.' : 'All details and complaints are confidential and go directly to management.'}</span>
                 </p>

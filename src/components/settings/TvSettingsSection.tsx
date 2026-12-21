@@ -131,7 +131,7 @@ export function TvSettingsSection({
           <span className="yc-sec-icon"><Tv /></span>
           <div className="min-w-0">
             <h2 className="truncate text-base font-black text-foreground">{isRtl ? 'شاشة الانتظار' : 'Waiting-room screen'}</h2>
-            <p className="truncate text-[11px] font-semibold text-muted-foreground">
+            <p className="truncate text-[0.6875rem] font-semibold text-muted-foreground">
               {isRtl ? 'أي تعديل بيظهر في المعاينة فوراً، واضغط حفظ عشان يوصل للشاشة.' : 'Changes show in the preview instantly; save to send them to the screen.'}
             </p>
           </div>

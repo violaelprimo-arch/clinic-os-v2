@@ -63,7 +63,7 @@ export function LandingHeroSection({
       <div className="hero-text-enter relative mx-auto max-w-4xl space-y-6 text-center sm:space-y-7">
         {badge ? (
           <div className="inline-flex items-center gap-2 rounded-full border border-[#02CFF3]/25 bg-white/[0.04] py-1 pe-4 ps-1 text-xs font-bold text-white/80 sm:text-sm">
-            <span className="rounded-full bg-[#02CFF3] px-2.5 py-0.5 text-[11px] font-black text-[#050E22]">
+            <span className="rounded-full bg-[#02CFF3] px-2.5 py-0.5 text-[0.6875rem] font-black text-[#050E22]">
               {isRtl ? 'جديد' : 'New'}
             </span>
             <span>{badge}</span>

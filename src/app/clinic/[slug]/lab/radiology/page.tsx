@@ -355,7 +355,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
       {activeReceptionPatient && (
         <div className="rounded-2xl border border-primary/40 bg-primary/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
           <div>
-            <span className="text-[11px] font-black text-primary block">
+            <span className="text-[0.6875rem] font-black text-primary block">
               مريض داخل غرفة الأشعة الآن (من لوحة الاستقبال):
             </span>
             <span className="text-sm font-black">
@@ -395,7 +395,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
               variant="outline"
               size="sm"
               onClick={() => setSelectedOrderId('')}
-              className="w-full rounded-xl text-[11px] font-bold gap-1 cursor-pointer"
+              className="w-full rounded-xl text-[0.6875rem] font-bold gap-1 cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5" />
               <span>طلب أشعة جديد مباشر</span>
@@ -413,7 +413,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
                 </h3>
                 <div className="grid sm:grid-cols-3 gap-3">
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold">اسم المريض</Label>
+                    <Label className="text-[0.6875rem] font-bold">اسم المريض</Label>
                     <Input
                       value={quickPatientName}
                       onChange={(e) => setQuickPatientName(e.target.value)}
@@ -423,7 +423,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold">رقم الهاتف (اختياري)</Label>
+                    <Label className="text-[0.6875rem] font-bold">رقم الهاتف (اختياري)</Label>
                     <Input
                       value={quickPatientPhone}
                       onChange={(e) => setQuickPatientPhone(e.target.value)}
@@ -433,7 +433,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold">نوع فحص الأشعة</Label>
+                    <Label className="text-[0.6875rem] font-bold">نوع فحص الأشعة</Label>
                     <select
                       value={quickStudyId}
                       onChange={(e) => setQuickStudyId(e.target.value)}
@@ -478,7 +478,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
                         value={radSearch}
                         onChange={(e) => setRadSearch(e.target.value)}
                         placeholder="ابحث في فحوصات الأشعة..."
-                        className="h-8 pr-8 text-[11px]"
+                        className="h-8 pr-8 text-[0.6875rem]"
                       />
                     </div>
                   </div>
@@ -490,7 +490,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
                       >
                         <div className="min-w-0">
                           <p className="text-xs font-black truncate">{t.name}</p>
-                          <p className="text-[10px] text-muted-foreground mt-0.5">
+                          <p className="text-[0.625rem] text-muted-foreground mt-0.5">
                             {canViewMoney && <><span className="font-mono font-bold text-primary">{t.price} ج.م</span> • </>}{t.modality || t.sampleType || 'أشعة'}
                           </p>
                         </div>
@@ -499,7 +499,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
                           size="sm"
                           variant="outline"
                           onClick={() => setQuickStudyId(`clinic_rad:${t.id}`)}
-                          className="h-7 px-2.5 rounded-lg text-[10px] font-bold border-primary/30 text-primary shrink-0 cursor-pointer"
+                          className="h-7 px-2.5 rounded-lg text-[0.625rem] font-bold border-primary/30 text-primary shrink-0 cursor-pointer"
                         >
                           اختيار
                         </Button>
@@ -519,14 +519,14 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
                     >
                       <div className="min-w-0">
                         <p className="text-xs font-black truncate">{tpl.name}</p>
-                        <p className="text-[10px] text-muted-foreground mt-0.5">{tpl.modality}</p>
+                        <p className="text-[0.625rem] text-muted-foreground mt-0.5">{tpl.modality}</p>
                       </div>
                       <Button
                         type="button"
                         size="sm"
                         variant="outline"
                         onClick={() => setQuickStudyId(tpl.id)}
-                        className="h-7 px-2.5 rounded-lg text-[10px] font-bold border-primary/30 text-primary shrink-0 cursor-pointer"
+                        className="h-7 px-2.5 rounded-lg text-[0.625rem] font-bold border-primary/30 text-primary shrink-0 cursor-pointer"
                       >
                         اختيار
                       </Button>
@@ -552,7 +552,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
 
               <div className="grid sm:grid-cols-2 gap-3 bg-muted/40 p-3 rounded-2xl print:hidden">
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold flex items-center gap-1">
+                  <Label className="text-[0.6875rem] font-bold flex items-center gap-1">
                     <Sparkles className="w-3.5 h-3.5 text-cyan-600" />
                     <span>قالب تقرير الأشعة</span>
                   </Label>
@@ -576,7 +576,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold">نوع الجهاز (Modality)</Label>
+                  <Label className="text-[0.6875rem] font-bold">نوع الجهاز (Modality)</Label>
                   <Input value={modality} onChange={(e) => setModality(e.target.value)} className="h-9 text-xs font-bold" />
                 </div>
               </div>

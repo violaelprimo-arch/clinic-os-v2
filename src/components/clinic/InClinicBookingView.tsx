@@ -538,7 +538,7 @@ export function InClinicBookingView({
 
             {/* Ticket Badge */}
             <div className="text-start sm:text-end p-3 rounded-2xl bg-card border border-border shrink-0">
-              <span className="text-[11px] font-bold text-muted-foreground block">
+              <span className="text-[0.6875rem] font-bold text-muted-foreground block">
                 {isRtl ? 'رقم تذكرة الدور المخصص' : 'Allocated Ticket #'}
               </span>
               {bookingConfirmedResult.offlinePending ? (
@@ -579,7 +579,7 @@ export function InClinicBookingView({
             <div className="p-3 rounded-xl bg-secondary/50 border border-border space-y-0.5">
               <span className="text-muted-foreground block">{isRtl ? 'حالة السداد' : 'Payment Status'}</span>
               <Badge
-                className={`text-[10px] font-black ${
+                className={`text-[0.625rem] font-black ${
                   bookingConfirmedResult.paymentStatus === 'paid'
                     ? 'bg-emerald-600 text-white'
                     : 'bg-amber-600 text-white'
@@ -713,7 +713,7 @@ export function InClinicBookingView({
                     defaultCountryCode={selectedCountry?.code || 'EG'}
                     className="h-11 rounded-2xl text-sm"
                   />
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[0.6875rem] text-muted-foreground">
                     {isRtl
                       ? 'عند كتابة رقم الهاتف، سيبحث النظام تلقائياً عما إذا كان المريض أو أحد أفراد أسرته مسجلاً مسبقاً.'
                       : 'System automatically checks if patient or family members are previously registered.'}
@@ -739,7 +739,7 @@ export function InClinicBookingView({
                           variant="ghost"
                           size="sm"
                           onClick={handleAddNewFamilyMember}
-                          className="text-[11px] font-bold text-primary hover:bg-primary/10 h-7 px-2"
+                          className="text-[0.6875rem] font-bold text-primary hover:bg-primary/10 h-7 px-2"
                         >
                           <Plus className="w-3 h-3" />
                           <span>{isRtl ? 'إضافة فرد جديد لنفس الرقم' : 'New family member'}</span>
@@ -763,7 +763,7 @@ export function InClinicBookingView({
                           >
                             <span>{member.name}</span>
                             {member.age && (
-                              <span className={`text-[10px] opacity-80 ${isChosen ? 'text-white' : 'text-muted-foreground'}`}>
+                              <span className={`text-[0.625rem] opacity-80 ${isChosen ? 'text-white' : 'text-muted-foreground'}`}>
                                 ({member.age} {isRtl ? 'سنة' : 'yrs'})
                               </span>
                             )}
@@ -882,7 +882,7 @@ export function InClinicBookingView({
                       {isRtl ? 'فرع العيادة' : 'Clinic Branch'} *
                     </Label>
                     {effectiveLockedBranchId && (
-                      <span className="text-[10px] text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1">
+                      <span className="text-[0.625rem] text-amber-600 dark:text-amber-400 font-bold flex items-center gap-1">
                         <Lock className="w-3 h-3" />
                         <span>{isRtl ? 'مثبت لحسابك' : 'Locked to your branch'}</span>
                       </span>
@@ -947,7 +947,7 @@ export function InClinicBookingView({
                     className="h-11 rounded-2xl text-xs font-mono"
                     required
                   />
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[0.6875rem] text-muted-foreground">
                     {isRtl ? 'الافتراضي هو اليوم للدخول المباشر في الطابور.' : 'Default is today for live queue.'}
                   </p>
                 </div>
@@ -955,14 +955,14 @@ export function InClinicBookingView({
                 {/* Service Highlights Card */}
                 <div className="p-3 rounded-2xl bg-secondary/40 border border-border flex items-center justify-between text-xs">
                   <div>
-                    <span className="text-muted-foreground block text-[11px]">{isRtl ? 'مدة الكشف التقديرية' : 'Est. Duration'}</span>
+                    <span className="text-muted-foreground block text-[0.6875rem]">{isRtl ? 'مدة الكشف التقديرية' : 'Est. Duration'}</span>
                     <strong className="font-bold text-foreground">
                       {selectedService?.duration || 15} {isRtl ? 'دقيقة' : 'mins'}
                     </strong>
                   </div>
                   <div>
-                    <span className="text-muted-foreground block text-[11px]">{isRtl ? 'طبيعة الحجز' : 'Priority Type'}</span>
-                    <Badge variant={selectedService?.isUrgent ? 'destructive' : 'outline'} className="text-[10px]">
+                    <span className="text-muted-foreground block text-[0.6875rem]">{isRtl ? 'طبيعة الحجز' : 'Priority Type'}</span>
+                    <Badge variant={selectedService?.isUrgent ? 'destructive' : 'outline'} className="text-[0.625rem]">
                       {selectedService?.isUrgent ? (isRtl ? 'طوارئ / مستعجل' : 'Urgent') : (isRtl ? 'عادي بالدور' : 'Standard Queue')}
                     </Badge>
                   </div>
@@ -1057,7 +1057,7 @@ export function InClinicBookingView({
                     <Label className="text-xs font-bold text-foreground">
                       {isRtl ? 'ملاحظات داخلية للاستقبال والطبيب (اختيارية)' : 'Internal Reception Notes (Optional)'}
                     </Label>
-                    <span className="text-[10px] text-muted-foreground">
+                    <span className="text-[0.625rem] text-muted-foreground">
                       {isRtl ? 'لا تظهر في رسالة واتساب ولا يراها المريض' : 'Hidden from patient & WhatsApp'}
                     </span>
                   </div>

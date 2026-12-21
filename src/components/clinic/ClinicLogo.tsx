@@ -85,7 +85,7 @@ export function ClinicLogo({
 
       {showSubtitle && (
         <span
-          className={`text-[10px] font-bold mt-0.5 ${
+          className={`text-[0.625rem] font-bold mt-0.5 ${
             variant === 'dark'
               ? 'text-[#02CFF3]'
               : variant === 'light'

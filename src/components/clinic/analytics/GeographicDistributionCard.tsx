@@ -95,12 +95,12 @@ export function GeographicDistributionCard({
           <div>
             <h3 className="font-black text-sm text-foreground flex items-center gap-2">
               <span>{language === 'en' ? 'Geographic Patient Distribution' : 'توزيع المرضى حسب المناطق الجغرافية'}</span>
-              <span className="text-[10px] px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 font-bold flex items-center gap-1">
+              <span className="text-[0.625rem] px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 font-bold flex items-center gap-1">
                 <span className="w-1.5 h-1.5 rounded-full bg-cyan-500 animate-pulse" />
                 {language === 'en' ? 'Google Maps Engine' : 'خريطة جوجل الحية وتفاصيل الأحياء'}
               </span>
             </h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-[0.6875rem] text-muted-foreground mt-0.5">
               {language === 'en'
                 ? 'Interactive real map with detailed districts, streets, and patient density markers'
                 : 'خريطة فعلية تفاعلية تعرض شوارع وأحياء الجمهورية مع كثافة وأعداد مرضى العيادة بدقة'}
@@ -114,14 +114,14 @@ export function GeographicDistributionCard({
             <button
               type="button"
               onClick={onOpenMissingLocationsModal}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[11px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 transition-all cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-[0.6875rem] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/30 hover:bg-amber-500/20 transition-all cursor-pointer"
             >
               <AlertCircle className="w-3.5 h-3.5" />
               <span>{unrecordedCount} {language === 'en' ? 'Unrecorded Region' : 'مريض بدون منطقة'} ({unrecordedPercentage}%)</span>
             </button>
           )}
 
-          <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold border border-emerald-500/20">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 text-[0.625rem] font-bold border border-emerald-500/20">
             <ShieldCheck className="w-3 h-3" />
             <span>{language === 'en' ? '100% Privacy Protected' : 'خصوصية مشفرة 100%'}</span>
           </span>
@@ -151,7 +151,7 @@ export function GeographicDistributionCard({
                 {language === 'en' ? 'Booked Regions & Districts' : 'المناطق المسجلة بالحجوزات'}
               </h4>
             </div>
-            <span className="text-[11px] font-bold font-mono px-2 py-0.5 rounded-lg bg-primary/10 text-primary">
+            <span className="text-[0.6875rem] font-bold font-mono px-2 py-0.5 rounded-lg bg-primary/10 text-primary">
               {activeAreas.length} {language === 'en' ? 'Active Areas' : 'منطقة نشطة'}
             </span>
           </div>
@@ -197,7 +197,7 @@ export function GeographicDistributionCard({
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5 min-w-0">
                         <span
-                          className={`w-6 h-6 rounded-lg text-[11px] font-black font-mono flex items-center justify-center shrink-0 ${
+                          className={`w-6 h-6 rounded-lg text-[0.6875rem] font-black font-mono flex items-center justify-center shrink-0 ${
                             isTop ? 'bg-primary text-primary-foreground' : 'bg-secondary text-muted-foreground'
                           }`}
                         >
@@ -205,7 +205,7 @@ export function GeographicDistributionCard({
                         </span>
                         <div className="truncate">
                           <span className="text-xs font-black block truncate text-foreground">{a.nameAr}</span>
-                          <span className="text-[10px] text-muted-foreground font-medium block">
+                          <span className="text-[0.625rem] text-muted-foreground font-medium block">
                             {a.governorateAr} {a.nameEn ? `• ${a.nameEn}` : ''}
                           </span>
                         </div>
@@ -213,9 +213,9 @@ export function GeographicDistributionCard({
 
                       <div className="text-end shrink-0">
                         <span className="text-xs font-black font-mono block text-foreground">
-                          {a.patientCount} <span className="text-[9px] text-muted-foreground font-bold">{language === 'en' ? 'pts' : 'مريض'}</span>
+                          {a.patientCount} <span className="text-[0.5625rem] text-muted-foreground font-bold">{language === 'en' ? 'pts' : 'مريض'}</span>
                         </span>
-                        <span className="text-[10px] text-primary font-bold font-mono">
+                        <span className="text-[0.625rem] text-primary font-bold font-mono">
                           {a.percentage}%
                         </span>
                       </div>
@@ -229,7 +229,7 @@ export function GeographicDistributionCard({
                           style={{ width: `${Math.min(100, Math.max(5, a.percentage * 2.5))}%` }}
                         />
                       </div>
-                      <span className="text-[10px] font-bold text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-0.5 shrink-0">
+                      <span className="text-[0.625rem] font-bold text-cyan-600 dark:text-cyan-400 hover:underline flex items-center gap-0.5 shrink-0">
                         <span>{language === 'en' ? 'View on Map' : 'تحديد بالخريطة'}</span>
                         <ChevronLeft className="w-3 h-3" />
                       </span>
@@ -249,7 +249,7 @@ export function GeographicDistributionCard({
                 <button
                   type="button"
                   onClick={() => setSearch('')}
-                  className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                  className="text-[0.6875rem] font-bold text-primary hover:underline cursor-pointer"
                 >
                   {language === 'en' ? 'Clear search filter' : 'مسح البحث وعرض كافة المناطق'}
                 </button>
@@ -266,7 +266,7 @@ export function GeographicDistributionCard({
                   </h5>
                 </div>
 
-                <p className="text-[11px] text-amber-900/80 dark:text-amber-300/80 leading-relaxed font-medium">
+                <p className="text-[0.6875rem] text-amber-900/80 dark:text-amber-300/80 leading-relaxed font-medium">
                   {language === 'en'
                     ? `All ${unrecordedCount || totalPatients} patients registered during this period have not specified their residential area yet.`
                     : `جميع المرضى المسجلين في هذا النطاق (${unrecordedCount || totalPatients} مريض) لم يتم تحديد منطقة سكنهم بالملف بعد.`}
@@ -289,7 +289,7 @@ export function GeographicDistributionCard({
           {/* Unrecorded & Quality Summary Footer */}
           <div className="p-3.5 rounded-2xl bg-muted/40 border border-border/80 text-xs space-y-2">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] font-bold text-muted-foreground flex items-center gap-1.5">
+              <span className="text-[0.6875rem] font-bold text-muted-foreground flex items-center gap-1.5">
                 <span className="w-2 h-2 rounded-full bg-amber-500"></span>
                 <span>{language === 'en' ? 'Unrecorded Residence:' : 'مرضى بدون منطقة مسجلة:'}</span>
               </span>
@@ -300,7 +300,7 @@ export function GeographicDistributionCard({
 
             {totalMappedPatients > 0 && (
               <div className="flex items-center justify-between pt-1 border-t border-border/50">
-                <span className="text-[11px] font-bold text-muted-foreground flex items-center gap-1.5">
+                <span className="text-[0.6875rem] font-bold text-muted-foreground flex items-center gap-1.5">
                   <span className="w-2 h-2 rounded-full bg-cyan-500"></span>
                   <span>{language === 'en' ? 'Geolocated Patients:' : 'مرضى محددون على الخريطة:'}</span>
                 </span>

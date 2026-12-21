@@ -314,7 +314,7 @@ export function NotificationCenter({
       >
         <Bell className="w-5 h-5" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 bg-rose-500 text-white font-bold text-[10px] w-5 h-5 rounded-full flex items-center justify-center ring-2 ring-background animate-pulse">
+          <span className="absolute -top-1 -right-1 bg-rose-500 text-white font-bold text-[0.625rem] w-5 h-5 rounded-full flex items-center justify-center ring-2 ring-background animate-pulse">
             {unreadCount > 9 ? '9+' : unreadCount}
           </span>
         )}
@@ -339,7 +339,7 @@ export function NotificationCenter({
               <div className="flex items-center gap-2">
                 <button
                   onClick={handleTestSound}
-                  className="text-[10px] font-bold text-muted-foreground hover:text-primary flex items-center gap-1 cursor-pointer bg-background px-2 py-1 rounded-lg border border-border shadow-2xs"
+                  className="text-[0.625rem] font-bold text-muted-foreground hover:text-primary flex items-center gap-1 cursor-pointer bg-background px-2 py-1 rounded-lg border border-border shadow-2xs"
                   title={isRtl ? 'تجربة صوت التنبيه' : 'Test sound chime'}
                 >
                   <Volume2 className="w-3 h-3 text-primary" />
@@ -350,7 +350,7 @@ export function NotificationCenter({
                     onClick={() => void handleTestPush()}
                     disabled={pushBusy}
                     aria-busy={pushBusy}
-                    className="text-[10px] font-bold text-primary cursor-pointer bg-background px-2 py-1 rounded-lg border border-border"
+                    className="text-[0.625rem] font-bold text-primary cursor-pointer bg-background px-2 py-1 rounded-lg border border-border"
                   >
                     {pushBusy ? 'جاري الاختبار...' : 'اختبار الموبايل'}
                   </button>
@@ -358,7 +358,7 @@ export function NotificationCenter({
                 {unreadCount > 0 && (
                   <button
                     onClick={handleMarkAllRead}
-                    className="text-[10px] font-bold text-primary hover:underline cursor-pointer"
+                    className="text-[0.625rem] font-bold text-primary hover:underline cursor-pointer"
                   >
                     {t('mark_all_read', isRtl ? 'تعليم الكل كمقروء' : 'Mark all read')}
                   </button>
@@ -375,14 +375,14 @@ export function NotificationCenter({
             {/* Browser push permission banner if not granted */}
             {!hasPushPermission && typeof window !== 'undefined' && 'Notification' in window && (
               <div className="p-2.5 bg-primary/10 border-b border-primary/20 flex items-center justify-between text-xs">
-                <span className="text-[11px] font-semibold text-foreground">
+                <span className="text-[0.6875rem] font-semibold text-foreground">
                   {isRtl ? 'اربط جهازك لتلقي إشعارات الموبايل في الخلفية' : 'Connect this device for background push alerts'}
                 </span>
                 <Button
                   size="sm"
                   onClick={() => void handleEnablePush()}
                   disabled={pushBusy}
-                  className="h-7 text-[10px] px-2.5 yalla-gradient-btn text-white font-bold rounded-lg cursor-pointer"
+                  className="h-7 text-[0.625rem] px-2.5 yalla-gradient-btn text-white font-bold rounded-lg cursor-pointer"
                 >
                   {isRtl ? 'تفعيل التنبيه' : 'Enable'}
                 </Button>
@@ -397,7 +397,7 @@ export function NotificationCenter({
                   <p className="text-xs font-bold text-foreground">{needsLogin
                     ? (isRtl ? 'سجل الدخول لعرض تنبيهات حسابك بأمان' : 'Sign in to view account alerts')
                     : (isRtl ? 'لا توجد تنبيهات حالياً' : 'No notifications yet')}</p>
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-[0.625rem] text-muted-foreground">
                     {isRtl ? 'ستصلك التنبيهات الفورية فور حدوث حجز أو حركة دور' : 'Real-time alerts will appear here as bookings or queue progress'}
                   </p>
                 </div>
@@ -426,19 +426,19 @@ export function NotificationCenter({
                         <h5 className="font-bold text-xs text-foreground truncate flex items-center gap-1.5">
                           {n.title}
                           {n.id === 'owner-broadcast-alert' && (
-                            <span className="text-[9px] font-black text-amber-600 bg-amber-500/10 px-1.5 py-0.2 rounded-md border border-amber-500/20">
+                            <span className="text-[0.5625rem] font-black text-amber-600 bg-amber-500/10 px-1.5 py-0.2 rounded-md border border-amber-500/20">
                               {isRtl ? 'إداري' : 'Admin'}
                             </span>
                           )}
                         </h5>
-                        <span className="text-[9px] font-medium text-muted-foreground shrink-0 font-mono">
+                        <span className="text-[0.5625rem] font-medium text-muted-foreground shrink-0 font-mono">
                           {new Date(n.createdAt).toLocaleTimeString(language === 'ar' ? 'ar-EG' : 'en-US', {
                             hour: '2-digit',
                             minute: '2-digit'
                           })}
                         </span>
                       </div>
-                      <p className="text-[11px] text-muted-foreground mt-1 leading-relaxed whitespace-pre-wrap">
+                      <p className="text-[0.6875rem] text-muted-foreground mt-1 leading-relaxed whitespace-pre-wrap">
                         {n.body}
                       </p>
                     </div>

@@ -29,7 +29,7 @@ export function LanguageToggle({ className = '', variant = 'pill' }: { className
         title={isAr ? 'Switch to English' : 'التحويل للغة العربية'}
         aria-label={isAr ? 'التحويل للإنجليزية' : 'Switch to Arabic'}
       >
-        <span className="text-[11px] font-black uppercase font-mono">{isAr ? 'EN' : 'AR'}</span>
+        <span className="text-[0.6875rem] font-black uppercase font-mono">{isAr ? 'EN' : 'AR'}</span>
       </button>
     )
   }

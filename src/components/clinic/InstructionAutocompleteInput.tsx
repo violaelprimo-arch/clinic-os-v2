@@ -159,12 +159,12 @@ export function InstructionAutocompleteInput({
           dir={isRtl ? 'rtl' : 'ltr'}
           role="listbox"
         >
-          <div className="px-3 py-1.5 text-[10px] font-bold text-muted-foreground border-b border-border/40 flex items-center justify-between bg-muted/30">
+          <div className="px-3 py-1.5 text-[0.625rem] font-bold text-muted-foreground border-b border-border/40 flex items-center justify-between bg-muted/30">
             <span className="flex items-center gap-1">
               <Sparkles className="w-3 h-3 text-primary" />
               <span>اقتراحات {typeLabel} سابقة</span>
             </span>
-            <span className="text-[9px] opacity-70 font-mono">
+            <span className="text-[0.5625rem] opacity-70 font-mono">
               ↑↓ للتنقل • Enter للاختيار
             </span>
           </div>

@@ -131,7 +131,7 @@ export function RevenueLedger({
             <button
               type="button"
               onClick={() => setStatus('all')}
-              className={`px-3 py-1.5 rounded-xl border text-[11px] font-black cursor-pointer transition-colors ${status === 'all' ? 'bg-primary text-primary-foreground border-primary' : 'bg-card border-border hover:bg-secondary'}`}
+              className={`px-3 py-1.5 rounded-xl border text-[0.6875rem] font-black cursor-pointer transition-colors ${status === 'all' ? 'bg-primary text-primary-foreground border-primary' : 'bg-card border-border hover:bg-secondary'}`}
             >
               {ar('الكل', 'All')} ({formatCount(rows.length, isRtl)})
             </button>
@@ -144,7 +144,7 @@ export function RevenueLedger({
                   key={k}
                   type="button"
                   onClick={() => setStatus(active ? 'all' : k)}
-                  className={`px-3 py-1.5 rounded-xl border text-[11px] font-black cursor-pointer transition-colors ${active ? 'ring-2 ring-primary/40 ' : ''}${meta.cls}`}
+                  className={`px-3 py-1.5 rounded-xl border text-[0.6875rem] font-black cursor-pointer transition-colors ${active ? 'ring-2 ring-primary/40 ' : ''}${meta.cls}`}
                 >
                   {isRtl ? meta.ar : meta.en} ({formatCount(data.count, isRtl)})
                   <span className="ms-1.5 font-bold opacity-80 tabular-nums">{formatMoney(data.amount, isRtl)}</span>
@@ -209,7 +209,7 @@ export function RevenueLedger({
                       <td className="p-2.5">
                         <span className="font-bold text-foreground">{row.patientName || ar('مريض', 'Patient')}</span>
                         {(row.patientCode || row.branchName) && (
-                          <span className="block text-[10px] text-muted-foreground">
+                          <span className="block text-[0.625rem] text-muted-foreground">
                             {row.patientCode ? `#${row.patientCode}` : ''}{row.patientCode && row.branchName ? ' • ' : ''}{row.branchName ? tDynamic(row.branchName) : ''}
                           </span>
                         )}
@@ -221,8 +221,8 @@ export function RevenueLedger({
                       <td className="p-2.5 font-bold text-emerald-600">{formatMoney(fin.isRefunded ? 0 : fin.paidAmt, isRtl)}</td>
                       <td className="p-2.5 font-bold text-amber-600">{fin.dueAmt > 0 ? formatMoney(fin.dueAmt, isRtl) : '—'}</td>
                       <td className="p-2.5">
-                        <Badge variant="outline" className={`text-[10px] font-bold ${meta.cls}`}>{isRtl ? meta.ar : meta.en}</Badge>
-                        <span className="block text-[10px] text-muted-foreground mt-0.5">{isRtl ? m.ar : m.en}</span>
+                        <Badge variant="outline" className={`text-[0.625rem] font-bold ${meta.cls}`}>{isRtl ? meta.ar : meta.en}</Badge>
+                        <span className="block text-[0.625rem] text-muted-foreground mt-0.5">{isRtl ? m.ar : m.en}</span>
                       </td>
                       {canManage && (
                         <td className="p-2.5 pe-4 sm:pe-5">

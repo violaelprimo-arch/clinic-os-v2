@@ -338,7 +338,7 @@ export function LockedFeatureScreen({
         </div>
 
         {/* Footer Support Info */}
-        <p className="text-[11px] text-slate-400">
+        <p className="text-[0.6875rem] text-slate-400">
           {isRtl ? 'هل تعتقد أن هذا خطأ؟ تواصل مع إدارة المنصة لتفعيل الميزة أو ضبط صلاحيات حسابك.' : 'Think this is a mistake? Contact the platform administration to enable the feature or adjust your account permissions.'}
         </p>
       </div>

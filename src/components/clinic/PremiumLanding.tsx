@@ -197,7 +197,7 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
               </button>
               <button
                 onClick={toggleLanguage}
-                className="px-1.5 sm:px-2 h-7 sm:h-8 rounded-lg text-white font-bold text-[11px] sm:text-xs flex items-center gap-1 transition-all cursor-pointer shadow-xs"
+                className="px-1.5 sm:px-2 h-7 sm:h-8 rounded-lg text-white font-bold text-[0.6875rem] sm:text-xs flex items-center gap-1 transition-all cursor-pointer shadow-xs"
                 style={{ backgroundColor: primaryCol }}
                 title="Switch Language"
               >
@@ -300,7 +300,7 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
                           )}
                         </div>
                         {(clinic?.certificationTitle || clinic?.certificationEntity) && (
-                          <div className="text-[10px] text-sky-200/90 font-medium flex items-center gap-1 pt-1 border-t border-white/10 truncate">
+                          <div className="text-[0.625rem] text-sky-200/90 font-medium flex items-center gap-1 pt-1 border-t border-white/10 truncate">
                             <Award className="w-3 h-3 text-sky-300 shrink-0" />
                             <span className="truncate">{clinic.certificationTitle || ''} {clinic.certificationEntity ? `• ${clinic.certificationEntity}` : ''}</span>
                           </div>
@@ -319,7 +319,7 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
                           <span>+{clinic.experienceYears}</span>
                           <Award className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
                         </div>
-                        <span className="text-[10px] sm:text-[11px] font-bold text-slate-600 dark:text-slate-300 mt-0.5">
+                        <span className="text-[0.625rem] sm:text-[0.6875rem] font-bold text-slate-600 dark:text-slate-300 mt-0.5">
                           {isRtl ? 'سنوات خبرة' : 'Years Exp.'}
                         </span>
                       </motion.div>
@@ -403,7 +403,7 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
 
               {/* 4 Trust Feature Strip */}
               {cfg.showTrust && (
-                <div className="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-bold text-sky-100">
+                <div className="pt-4 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[0.6875rem] font-bold text-sky-100">
                   {trustLabels.map((label, idx) => {
                     const Icon = trustIcons[idx % trustIcons.length]
                     return (
@@ -451,7 +451,7 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
                 className="cursor-pointer rounded-2xl p-5 bg-gradient-to-br from-[#F1F7FC] to-white dark:from-slate-900 dark:to-slate-800/80 border border-[#087BFF]/25 flex items-center justify-between gap-4 shadow-xs hover:shadow-lg transition-all"
               >
                 <div className="space-y-2">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#087BFF] text-white text-[11px] font-black">
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#087BFF] text-white text-[0.6875rem] font-black">
                     <Stethoscope className="w-3.5 h-3.5" />
                     <span>{isRtl ? 'كشف طبي بالعيادة' : 'Medical Consultation'}</span>
                   </span>
@@ -475,7 +475,7 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
                   className="cursor-pointer rounded-2xl p-5 bg-gradient-to-br from-teal-50/70 to-white dark:from-slate-900 dark:to-slate-800/80 border border-[#0D9488]/25 flex items-center justify-between gap-4 shadow-xs hover:shadow-lg transition-all"
                 >
                   <div className="space-y-2">
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0D9488] text-white text-[11px] font-black">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0D9488] text-white text-[0.6875rem] font-black">
                       <FlaskConical className="w-3.5 h-3.5" />
                       <span>{isRtl ? 'معمل تحاليل وأشعة' : 'Lab & Radiology'}</span>
                     </span>
@@ -521,7 +521,7 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
                       </p>
                     )}
                     {srv.duration && (
-                      <span className="text-[10px] text-slate-400 font-medium mt-1">
+                      <span className="text-[0.625rem] text-slate-400 font-medium mt-1">
                         {srv.duration}
                       </span>
                     )}
@@ -595,7 +595,7 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
                     <h2 className="text-lg font-black text-slate-900 dark:text-white">
                       {isRtl ? 'مواعيد العمل' : 'Working Hours'}
                     </h2>
-                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold ${
+                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[0.6875rem] font-bold ${
                       Boolean(selectedBranch) && selectedBranch?.isOpen !== false && isClinicOpenNow(selectedBranch?.weeklySchedule || clinic?.weeklySchedule)
                         ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
                         : 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800'
@@ -660,7 +660,7 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
                               <MapPin className="w-12 h-12" />
                             </div>
                           )}
-                          <span className={`absolute top-3 end-3 px-2.5 py-1 rounded-full text-[11px] font-bold shadow flex items-center gap-1 ${
+                          <span className={`absolute top-3 end-3 px-2.5 py-1 rounded-full text-[0.6875rem] font-bold shadow flex items-center gap-1 ${
                             isBranchOpen ? 'bg-emerald-500 text-white' : 'bg-rose-500 text-white'
                           }`}>
                             <span className={`w-1.5 h-1.5 rounded-full bg-white ${isBranchOpen ? 'animate-pulse' : ''}`} />
@@ -670,7 +670,7 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
                         <div className="p-5 flex-1 flex flex-col gap-3">
                           <div className="flex items-center justify-between gap-2">
                             <h3 className="text-base font-black text-slate-900 dark:text-white">{b.name}</h3>
-                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 ${openNow ? 'bg-emerald-500/10 text-emerald-600' : 'bg-rose-500/10 text-rose-600'}`}>
+                            <span className={`text-[0.625rem] font-bold px-2 py-0.5 rounded-md shrink-0 ${openNow ? 'bg-emerald-500/10 text-emerald-600' : 'bg-rose-500/10 text-rose-600'}`}>
                               {openNow ? (isRtl ? 'مفتوح الآن' : 'Open now') : (isRtl ? 'مغلق الآن' : 'Closed now')}
                             </span>
                           </div>

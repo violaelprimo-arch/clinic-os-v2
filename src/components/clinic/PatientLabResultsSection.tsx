@@ -136,7 +136,7 @@ export function PatientLabResultsSection({
           <FlaskConical className="w-5 h-5 text-teal-600" />
           <span>{isRtl ? 'التحاليل والأشعة' : 'Lab tests & radiology'}</span>
         </h3>
-        <Badge variant="outline" className="text-[11px] font-mono">
+        <Badge variant="outline" className="text-[0.6875rem] font-mono">
           {isRtl ? `${orders.length} طلب` : `${orders.length} orders`}
         </Badge>
       </div>
@@ -170,10 +170,10 @@ export function PatientLabResultsSection({
                     <Icon className="h-4.5 w-4.5" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-[13px] font-black text-foreground">
+                    <p className="truncate text-[0.8125rem] font-black text-foreground">
                       {(ord.tests || []).map((t) => t.testName).join('، ')}
                     </p>
-                    <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
+                    <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[0.6875rem] text-muted-foreground">
                       <span className="font-mono">{ord.orderNumber}</span>
                       <span className="flex items-center gap-1"><Clock className="w-3 h-3" /> {ord.orderDate}</span>
                       {resObj && (
@@ -202,7 +202,7 @@ export function PatientLabResultsSection({
                       <span>{radiology ? (isRtl ? 'افتح التقرير' : 'Open report') : (isRtl ? 'افتح النتيجة' : 'Open result')}</span>
                     </Button>
                   ) : (
-                    <span className="text-[11px] font-semibold text-muted-foreground">{isRtl ? 'النتيجة لسه' : 'No result yet'}</span>
+                    <span className="text-[0.6875rem] font-semibold text-muted-foreground">{isRtl ? 'النتيجة لسه' : 'No result yet'}</span>
                   )}
                 </div>
               </li>

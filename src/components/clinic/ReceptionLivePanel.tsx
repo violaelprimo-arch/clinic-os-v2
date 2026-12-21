@@ -96,7 +96,7 @@ export function ReceptionLivePanel({
 
       <div className="relative flex items-center justify-between">
         <h2 className="text-sm font-black text-white/90">{isRtl ? 'جوه الكشف دلوقتي' : 'In the room now'}</h2>
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[11px] font-black text-emerald-300">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/25 bg-emerald-400/10 px-2.5 py-1 text-[0.6875rem] font-black text-emerald-300">
           <span className="relative flex h-2 w-2">
             <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 motion-safe:animate-ping" />
             <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
@@ -125,7 +125,7 @@ export function ReceptionLivePanel({
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
               <span className="font-mono text-2xl font-black tabular-nums" dir="ltr">{formatClock(elapsed)}</span>
-              <span className="text-[10px] font-bold text-white/55">
+              <span className="text-[0.625rem] font-bold text-white/55">
                 {isRtl ? `من ${averageMinutes} د` : `of ${averageMinutes} min`}
               </span>
             </div>
@@ -229,7 +229,7 @@ export function ReceptionLivePanel({
             type="button"
             disabled={isProcessing}
             onClick={() => onComplete(currentPatient)}
-            className="w-full py-1 text-center text-[11px] font-bold text-white/50 underline-offset-4 hover:text-white/80 hover:underline disabled:opacity-40"
+            className="w-full py-1 text-center text-[0.6875rem] font-bold text-white/50 underline-offset-4 hover:text-white/80 hover:underline disabled:opacity-40"
           >
             {isRtl ? 'إنهاء الكشف بس من غير ما أدخّل حد' : 'Finish only, without calling the next patient'}
           </button>
@@ -268,12 +268,12 @@ export function ReceptionLivePanel({
                   </span>
                   <span className="min-w-0 flex-1 text-start">
                     <span className="block truncate text-sm font-black">{p.patientName}</span>
-                    <span className="block truncate text-[11px] font-semibold text-white/50">
+                    <span className="block truncate text-[0.6875rem] font-semibold text-white/50">
                       {tDynamic(p.serviceName) || (isRtl ? 'كشف' : 'Consultation')} • {paymentLabel(p)}
                     </span>
                   </span>
                   {p.priorityNext && (
-                    <span className="shrink-0 rounded-full bg-rose-500/15 px-2.5 py-1 text-[10px] font-black text-rose-300">
+                    <span className="shrink-0 rounded-full bg-rose-500/15 px-2.5 py-1 text-[0.625rem] font-black text-rose-300">
                       {isRtl ? 'عاجل' : 'Priority'}
                     </span>
                   )}

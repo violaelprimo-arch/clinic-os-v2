@@ -156,7 +156,7 @@ export default function AITrainingPage({ params }: { params: Promise<{ slug: str
               </span>
               <span className="text-xs text-muted-foreground">/ {aiResponsesLimit} {t('responses_unit')}</span>
             </div>
-            <span className="text-[10px] text-muted-foreground font-bold block text-start">
+            <span className="text-[0.625rem] text-muted-foreground font-bold block text-start">
               {aiResponsesCount >= aiResponsesLimit
                 ? t('responses_consumed_full')
                 : `${t('responses_remaining')} ${Math.max(0, aiResponsesLimit - aiResponsesCount)} ${t('responses_unit')}`}

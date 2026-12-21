@@ -134,7 +134,7 @@ export function AppointmentBillingModal({
           <div>
             <p className="text-sm font-black text-foreground">{appointment?.serviceName || L('الكشف', 'Consultation')}</p>
             {bill.consultationDiscount > 0 && (
-              <p className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">
+              <p className="text-[0.6875rem] font-bold text-emerald-600 dark:text-emerald-400">
                 {L('خصم', 'Discount')} {bill.consultationDiscount} {cur}
               </p>
             )}
@@ -161,7 +161,7 @@ export function AppointmentBillingModal({
               ))}
             </div>
           ) : (
-            <p className="rounded-xl bg-secondary/50 p-2.5 text-[11px] font-bold text-muted-foreground">
+            <p className="rounded-xl bg-secondary/50 p-2.5 text-[0.6875rem] font-bold text-muted-foreground">
               {L('مفيش خدمات داخلية متسجلة. الدكتور يقدر يضيفها من الإعدادات ← الخدمات والأسعار، أو اكتب خدمة هنا.', 'No internal services yet. Add them in Settings → Services, or type one here.')}
             </p>
           )}
@@ -187,9 +187,9 @@ export function AppointmentBillingModal({
               <div key={line.id} className="motion-enter flex flex-wrap items-center gap-2 px-3 py-2.5">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-black">{line.name}</p>
-                  <p className="font-mono text-[11px] font-bold text-muted-foreground">{line.price} {cur}</p>
+                  <p className="font-mono text-[0.6875rem] font-bold text-muted-foreground">{line.price} {cur}</p>
                 </div>
-                <label className="flex items-center gap-1 text-[11px] font-bold text-muted-foreground">
+                <label className="flex items-center gap-1 text-[0.6875rem] font-bold text-muted-foreground">
                   <Minus className="h-3 w-3" />
                   {L('خصم', 'Discount')}
                   <input

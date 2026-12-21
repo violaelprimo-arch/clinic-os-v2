@@ -456,7 +456,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
                   <div className="flex items-center gap-2">
                     <h3 className="font-black text-base text-foreground">{tDynamic(b.name)}</h3>
                     {b.isMain && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
+                      <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-full bg-primary/10 text-primary border border-primary/20">
                         {language === 'en' ? 'Main' : 'الرئيسي'}
                       </span>
                     )}
@@ -468,7 +468,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
                 </div>
 
                 <Badge
-                  className={`text-[10px] font-bold px-2 py-0.5 border-none ${
+                  className={`text-[0.625rem] font-bold px-2 py-0.5 border-none ${
                     b.isOpen ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400' : 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
                   }`}
                 >
@@ -504,12 +504,12 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
 
               {/* Working Days Pill Tags */}
               <div className="space-y-1">
-                <span className="text-[11px] font-bold text-muted-foreground block">{language === 'en' ? 'Operating Days:' : 'أيام العمل المفتوحة:'}</span>
+                <span className="text-[0.6875rem] font-bold text-muted-foreground block">{language === 'en' ? 'Operating Days:' : 'أيام العمل المفتوحة:'}</span>
                 <div className="flex flex-wrap gap-1">
                   {b.weeklySchedule?.filter((d) => d.isOpen).map((d) => (
                     <span
                       key={d.id}
-                      className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20"
+                      className="text-[0.625rem] font-bold px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20"
                     >
                       {tDynamic(d.day)} ({d.start}-{d.end})
                     </span>
@@ -548,7 +548,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
                       size="sm"
                       variant="outline"
                       onClick={() => handleSetMainBranch(b.id)}
-                      className="h-8 px-2.5 text-[11px] font-bold rounded-xl border-primary/30 text-primary hover:bg-primary/10"
+                      className="h-8 px-2.5 text-[0.6875rem] font-bold rounded-xl border-primary/30 text-primary hover:bg-primary/10"
                     >
                       <Building2 className="w-3.5 h-3.5" />
                       {isRtl ? 'تعيين كرئيسي' : 'Set as Main'}
@@ -575,7 +575,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
                     <AlertCircle className="w-4 h-4 text-amber-500 shrink-0" />
                     <span>{language === 'en' ? 'Physician scheduling conflict warning between branches:' : 'تنبيه تعارض مواعيد الطبيب بين الفروع:'}</span>
                   </div>
-                  <ul className="list-disc list-inside space-y-0.5 text-[11px] pe-2">
+                  <ul className="list-disc list-inside space-y-0.5 text-[0.6875rem] pe-2">
                     {conflicts.map((c, i) => (
                       <li key={i}>{c}</li>
                     ))}
@@ -592,7 +592,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
                 <div className="flex items-center justify-between rounded-xl border border-border p-3">
                   <div>
                     <h4 className="text-xs font-bold">{isRtl ? 'استقبال الحجوزات بالفرع' : 'Accept bookings at this branch'}</h4>
-                    <p className="text-[11px] text-muted-foreground">{isOpen ? (isRtl ? 'الفرع متاح للحجز بعد الحفظ' : 'The branch will be bookable after saving') : (isRtl ? 'الفرع سيختفي من خيارات الحجز الجديدة بعد الحفظ' : 'The branch will be hidden from new booking options after saving')}</p>
+                    <p className="text-[0.6875rem] text-muted-foreground">{isOpen ? (isRtl ? 'الفرع متاح للحجز بعد الحفظ' : 'The branch will be bookable after saving') : (isRtl ? 'الفرع سيختفي من خيارات الحجز الجديدة بعد الحفظ' : 'The branch will be hidden from new booking options after saving')}</p>
                   </div>
                   <Switch checked={isOpen} onCheckedChange={setIsOpen} />
                 </div>
@@ -616,7 +616,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
               <div className="space-y-3 pt-2 border-t border-border">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-black text-foreground">{language === 'en' ? 'Branch Weekly Working Schedule' : 'مواعيد عمل الفرع الأسبوعية'}</h4>
-                  <span className="text-[11px] text-muted-foreground">{language === 'en' ? 'Set active days and working hours' : 'حدد الأيام وساعات البداية والنهاية'}</span>
+                  <span className="text-[0.6875rem] text-muted-foreground">{language === 'en' ? 'Set active days and working hours' : 'حدد الأيام وساعات البداية والنهاية'}</span>
                 </div>
 
                 <div className="space-y-2 bg-muted/40 p-3 rounded-2xl border border-border">
@@ -637,14 +637,14 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
 
                       {d.isOpen ? (
                         <div className="flex items-center gap-2 text-xs">
-                          <span className="text-muted-foreground text-[11px]">{language === 'en' ? 'From:' : 'من:'}</span>
+                          <span className="text-muted-foreground text-[0.6875rem]">{language === 'en' ? 'From:' : 'من:'}</span>
                           <Input
                             type="time"
                             value={d.start}
                             onChange={(e) => handleScheduleTimeChange(index, 'start', e.target.value)}
                             className="h-8 w-28 text-xs rounded-lg bg-background text-center font-mono"
                           />
-                          <span className="text-muted-foreground text-[11px]">{language === 'en' ? 'To:' : 'إلى:'}</span>
+                          <span className="text-muted-foreground text-[0.6875rem]">{language === 'en' ? 'To:' : 'إلى:'}</span>
                           <Input
                             type="time"
                             value={d.end}
@@ -653,7 +653,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
                           />
                         </div>
                       ) : (
-                        <span className="text-[11px] font-bold text-muted-foreground">{language === 'en' ? 'Closed / Day Off' : 'مغلق / إجازة'}</span>
+                        <span className="text-[0.6875rem] font-bold text-muted-foreground">{language === 'en' ? 'Closed / Day Off' : 'مغلق / إجازة'}</span>
                       )}
                     </div>
                   ))}

@@ -107,17 +107,17 @@ export function LandingFooter({ config }: LandingFooterProps) {
                     className="p-2.5 rounded-xl bg-slate-50/90 dark:bg-slate-800/40 border border-slate-100 dark:border-slate-800 space-y-1.5"
                   >
                     <div className="flex items-center justify-between gap-1">
-                      <span className="font-bold text-slate-700 dark:text-slate-300 text-[11px] truncate">
+                      <span className="font-bold text-slate-700 dark:text-slate-300 text-[0.6875rem] truncate">
                         {isRtl ? c.roleTitle : c.roleTitleEn || c.roleTitle}
                       </span>
                       {c.isPrimary && (
-                        <span className="text-[9px] px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-primary font-bold shrink-0">
+                        <span className="text-[0.5625rem] px-1.5 py-0.5 rounded bg-sky-100 dark:bg-sky-950 text-primary font-bold shrink-0">
                           {isRtl ? 'رئيسي' : 'Primary'}
                         </span>
                       )}
                     </div>
                     <div className="flex items-center justify-between gap-2 pt-0.5">
-                      <span className="font-mono text-[11px] text-slate-500 dark:text-slate-400 font-semibold" dir="ltr">
+                      <span className="font-mono text-[0.6875rem] text-slate-500 dark:text-slate-400 font-semibold" dir="ltr">
                         {cleanPhone}
                       </span>
                       <div className="flex items-center gap-1 shrink-0">

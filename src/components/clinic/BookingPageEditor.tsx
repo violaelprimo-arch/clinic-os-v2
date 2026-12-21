@@ -51,7 +51,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
         <div className="flex items-center gap-2">
           <Sparkles className="w-5 h-5 text-primary" />
           <h2 className="text-base font-black text-foreground">{isRtl ? 'محرر صفحة حجز المريض الحية' : 'Live Patient Booking Page Editor'}</h2>
-          <Badge className="bg-primary/10 text-primary border-primary/20 text-[10px] font-bold">
+          <Badge className="bg-primary/10 text-primary border-primary/20 text-[0.625rem] font-bold">
             Live Preview
           </Badge>
         </div>
@@ -67,7 +67,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
             <Palette className="w-5 h-5 text-primary" />
             <h3 className="font-bold text-sm text-foreground">{isRtl ? 'باليتات ألوان صفحة الحجز' : 'Booking Page Color Palettes'}</h3>
           </div>
-          <span className="text-[11px] text-muted-foreground font-medium">{isRtl ? 'اختر للتطبيق الفوري' : 'Select to apply instantly'}</span>
+          <span className="text-[0.6875rem] text-muted-foreground font-medium">{isRtl ? 'اختر للتطبيق الفوري' : 'Select to apply instantly'}</span>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -113,7 +113,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
         {/* Custom hex colors */}
         <div className="pt-3 border-t border-border grid grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'اللون الأساسي المخصص' : 'Custom primary color'}</Label>
+            <Label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'اللون الأساسي المخصص' : 'Custom primary color'}</Label>
             <div className="flex items-center gap-2">
               <input
                 type="color"
@@ -130,7 +130,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
             </div>
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'اللون الثانوي المخصص' : 'Custom secondary color'}</Label>
+            <Label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'اللون الثانوي المخصص' : 'Custom secondary color'}</Label>
             <div className="flex items-center gap-2">
               <input
                 type="color"
@@ -169,7 +169,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
             }`}
           >
             <div className="font-black text-xs mb-1">{isRtl ? 'صورة الطبيب أولاً' : 'Doctor photo first'}</div>
-            <p className="text-[11px] text-muted-foreground leading-normal">
+            <p className="text-[0.6875rem] text-muted-foreground leading-normal">
               {isRtl ? 'إبراز صورة وهوية الطبيب في صدارة واجهة الموبايل والكمبيوتر لتعزيز الثقة الفورية.' : 'Feature the doctor\'s photo and identity at the top on mobile and desktop to build instant trust.'}
             </p>
           </button>
@@ -184,7 +184,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
             }`}
           >
             <div className="font-black text-xs mb-1">{isRtl ? 'عنوان العيادة والوصف أولاً' : 'Clinic title & description first'}</div>
-            <p className="text-[11px] text-muted-foreground leading-normal">
+            <p className="text-[0.6875rem] text-muted-foreground leading-normal">
               {isRtl ? 'إبراز اسم العيادة والتخصص والخدمات مباشرة قبل بطاقة الطبيب.' : 'Highlight the clinic name, specialty and services before the doctor\'s card.'}
             </p>
           </button>
@@ -258,7 +258,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="space-y-1.5">
-            <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'زر حجز الموعد (عربي)' : 'Book button (Arabic)'}</Label>
+            <Label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'زر حجز الموعد (عربي)' : 'Book button (Arabic)'}</Label>
             <Input
               value={value.bookLabelAr || ''}
               onChange={(e) => updateField('bookLabelAr', e.target.value)}
@@ -267,7 +267,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
             />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[11px] font-bold text-muted-foreground">Booking Button (English)</Label>
+            <Label className="text-[0.6875rem] font-bold text-muted-foreground">Booking Button (English)</Label>
             <Input
               value={value.bookLabelEn || ''}
               onChange={(e) => updateField('bookLabelEn', e.target.value)}
@@ -278,7 +278,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'زر متابعة الدور (عربي)' : 'Track queue button (Arabic)'}</Label>
+            <Label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'زر متابعة الدور (عربي)' : 'Track queue button (Arabic)'}</Label>
             <Input
               value={value.trackLabelAr || ''}
               onChange={(e) => updateField('trackLabelAr', e.target.value)}
@@ -287,7 +287,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
             />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[11px] font-bold text-muted-foreground">Track Queue (English)</Label>
+            <Label className="text-[0.6875rem] font-bold text-muted-foreground">Track Queue (English)</Label>
             <Input
               value={value.trackLabelEn || ''}
               onChange={(e) => updateField('trackLabelEn', e.target.value)}
@@ -298,7 +298,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
           </div>
 
           <div className="space-y-1.5">
-            <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'زر بوابة المريض (عربي)' : 'Patient portal button (Arabic)'}</Label>
+            <Label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'زر بوابة المريض (عربي)' : 'Patient portal button (Arabic)'}</Label>
             <Input
               value={value.portalLabelAr || ''}
               onChange={(e) => updateField('portalLabelAr', e.target.value)}
@@ -307,7 +307,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
             />
           </div>
           <div className="space-y-1.5">
-            <Label className="text-[11px] font-bold text-muted-foreground">Patient Portal (English)</Label>
+            <Label className="text-[0.6875rem] font-bold text-muted-foreground">Patient Portal (English)</Label>
             <Input
               value={value.portalLabelEn || ''}
               onChange={(e) => updateField('portalLabelEn', e.target.value)}
@@ -332,7 +332,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
           <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border">
             <div className="space-y-0.5">
               <Label className="text-xs font-bold text-foreground">{isRtl ? 'قسم الخدمات والأسعار' : 'Services & prices section'}</Label>
-              <p className="text-[10px] text-muted-foreground">{isRtl ? 'عرض بطاقات الكشوفات والأسعار' : 'Show visit types and price cards'}</p>
+              <p className="text-[0.625rem] text-muted-foreground">{isRtl ? 'عرض بطاقات الكشوفات والأسعار' : 'Show visit types and price cards'}</p>
             </div>
             <Switch
               checked={value.showServices !== false}
@@ -343,7 +343,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
           <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border">
             <div className="space-y-0.5">
               <Label className="text-xs font-bold text-foreground">{isRtl ? 'قسم الخريطة وموقع العيادة' : 'Map & location section'}</Label>
-              <p className="text-[10px] text-muted-foreground">{isRtl ? 'خريطة تفاعلية وزر الاتجاهات' : 'Interactive map and directions button'}</p>
+              <p className="text-[0.625rem] text-muted-foreground">{isRtl ? 'خريطة تفاعلية وزر الاتجاهات' : 'Interactive map and directions button'}</p>
             </div>
             <Switch
               checked={value.showLocation !== false}
@@ -354,7 +354,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
           <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border">
             <div className="space-y-0.5">
               <Label className="text-xs font-bold text-foreground">{isRtl ? 'قسم فروع العيادة' : 'Clinic branches section'}</Label>
-              <p className="text-[10px] text-muted-foreground">{isRtl ? 'عرض قائمة الفروع المتعددة' : 'Show the list of branches'}</p>
+              <p className="text-[0.625rem] text-muted-foreground">{isRtl ? 'عرض قائمة الفروع المتعددة' : 'Show the list of branches'}</p>
             </div>
             <Switch
               checked={value.showBranches !== false}
@@ -365,7 +365,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
           <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border">
             <div className="space-y-0.5">
               <Label className="text-xs font-bold text-foreground">{isRtl ? 'قسم التواصل وساعات العمل' : 'Contact & working hours section'}</Label>
-              <p className="text-[10px] text-muted-foreground">{isRtl ? 'أرقام الهواتف وأوقات الدوام' : 'Phone numbers and opening hours'}</p>
+              <p className="text-[0.625rem] text-muted-foreground">{isRtl ? 'أرقام الهواتف وأوقات الدوام' : 'Phone numbers and opening hours'}</p>
             </div>
             <Switch
               checked={value.showContact !== false}
@@ -376,7 +376,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
           <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border">
             <div className="space-y-0.5">
               <Label className="text-xs font-bold text-foreground">{isRtl ? 'صورة الطبيب الشخصية' : 'Doctor\'s photo'}</Label>
-              <p className="text-[10px] text-muted-foreground">{isRtl ? 'إظهار بطاقة صورة الطبيب في الهيرو' : 'Show the doctor\'s photo card in the hero'}</p>
+              <p className="text-[0.625rem] text-muted-foreground">{isRtl ? 'إظهار بطاقة صورة الطبيب في الهيرو' : 'Show the doctor\'s photo card in the hero'}</p>
             </div>
             <Switch
               checked={value.showDoctorPhoto !== false}
@@ -387,7 +387,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
           <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border">
             <div className="space-y-0.5">
               <Label className="text-xs font-bold text-foreground">{isRtl ? 'تقييم المرضى' : 'Patient rating'}</Label>
-              <p className="text-[10px] text-muted-foreground">{isRtl ? 'عرض النجوم ومتوسط تقييم العيادة' : 'Show stars and the clinic\'s average rating'}</p>
+              <p className="text-[0.625rem] text-muted-foreground">{isRtl ? 'عرض النجوم ومتوسط تقييم العيادة' : 'Show stars and the clinic\'s average rating'}</p>
             </div>
             <Switch
               checked={value.showRating !== false}
@@ -398,7 +398,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
           <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border">
             <div className="space-y-0.5">
               <Label className="text-xs font-bold text-foreground">{isRtl ? 'سنوات الخبرة الطبية' : 'Years of experience'}</Label>
-              <p className="text-[10px] text-muted-foreground">{isRtl ? 'شارة سنوات الممارسة في الهيرو' : 'Years-of-practice badge in the hero'}</p>
+              <p className="text-[0.625rem] text-muted-foreground">{isRtl ? 'شارة سنوات الممارسة في الهيرو' : 'Years-of-practice badge in the hero'}</p>
             </div>
             <Switch
               checked={value.showExperience !== false}
@@ -409,7 +409,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
           <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border">
             <div className="space-y-0.5">
               <Label className="text-xs font-bold text-foreground">{isRtl ? 'شارات الثقة والجودة (Trust Badges)' : 'Trust Badges'}</Label>
-              <p className="text-[10px] text-muted-foreground">{isRtl ? 'شريط مميزات العيادة تحت الهيرو' : 'Clinic highlights strip under the hero'}</p>
+              <p className="text-[0.625rem] text-muted-foreground">{isRtl ? 'شريط مميزات العيادة تحت الهيرو' : 'Clinic highlights strip under the hero'}</p>
             </div>
             <Switch
               checked={value.showTrust !== false}
@@ -420,7 +420,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
           <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border">
             <div className="space-y-0.5">
               <Label className="text-xs font-bold text-foreground">{isRtl ? 'زر متابعة الدور السريع' : 'Quick queue tracking button'}</Label>
-              <p className="text-[10px] text-muted-foreground">{isRtl ? 'إتاحة الاستعلام عن الدور المباشر' : 'Allow live queue lookup'}</p>
+              <p className="text-[0.625rem] text-muted-foreground">{isRtl ? 'إتاحة الاستعلام عن الدور المباشر' : 'Allow live queue lookup'}</p>
             </div>
             <Switch
               checked={value.showQueueButton !== false}
@@ -431,7 +431,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
           <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border">
             <div className="space-y-0.5">
               <Label className="text-xs font-bold text-foreground">{isRtl ? 'رابط بوابة المريض' : 'Patient portal link'}</Label>
-              <p className="text-[10px] text-muted-foreground">{isRtl ? 'زر الدخول لملف المريض والروشتات' : 'Button to access the patient file and prescriptions'}</p>
+              <p className="text-[0.625rem] text-muted-foreground">{isRtl ? 'زر الدخول لملف المريض والروشتات' : 'Button to access the patient file and prescriptions'}</p>
             </div>
             <Switch
               checked={value.showPatientPortal !== false}
@@ -442,7 +442,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
           <div className="flex items-center justify-between p-3 rounded-xl bg-muted/40 border border-border">
             <div className="space-y-0.5">
               <Label className="text-xs font-bold text-foreground">{isRtl ? 'شريط التنقل العلوي (Header)' : 'Top navigation bar (Header)'}</Label>
-              <p className="text-[10px] text-muted-foreground">{isRtl ? 'روابط الانتقال السريع في أعلى الصفحة' : 'Quick navigation links at the top of the page'}</p>
+              <p className="text-[0.625rem] text-muted-foreground">{isRtl ? 'روابط الانتقال السريع في أعلى الصفحة' : 'Quick navigation links at the top of the page'}</p>
             </div>
             <Switch
               checked={value.showHeaderNavigation !== false}
@@ -468,7 +468,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
                 <span className="text-xs font-black text-primary">{isRtl ? 'شارة' : 'Badge'} #{idx + 1}</span>
               </div>
               <div className="space-y-1">
-                <Label className="text-[10px] text-muted-foreground font-bold">{isRtl ? 'النص العربي' : 'Arabic text'}</Label>
+                <Label className="text-[0.625rem] text-muted-foreground font-bold">{isRtl ? 'النص العربي' : 'Arabic text'}</Label>
                 <Input
                   value={badgeText || ''}
                   onChange={(e) => updateTrustAr(idx, e.target.value)}
@@ -477,7 +477,7 @@ export function BookingPageEditor({ value, onChange }: BookingPageEditorProps) {
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-[10px] text-muted-foreground font-bold">English Text</Label>
+                <Label className="text-[0.625rem] text-muted-foreground font-bold">English Text</Label>
                 <Input
                   value={value.trustEn?.[idx] || ''}
                   onChange={(e) => updateTrustEn(idx, e.target.value)}

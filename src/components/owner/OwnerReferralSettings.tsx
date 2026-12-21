@@ -197,7 +197,7 @@ export function OwnerReferralSettings() {
                 </div>
               )}
             </div>
-            <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">
+            <p className="mt-3 text-[0.6875rem] leading-relaxed text-muted-foreground">
               {group.id === 'confirm' ? copy.realPatientHint
                 : group.id === 'ladder' ? copy.ladderHint
                   : group.id === 'invites' ? copy.trialHint : null}

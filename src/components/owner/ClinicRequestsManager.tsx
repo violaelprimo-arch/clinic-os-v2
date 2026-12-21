@@ -369,35 +369,35 @@ export function ClinicRequestsManager({
     switch (status) {
       case 'new':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-[11px] font-black">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-blue-50 dark:bg-blue-950/60 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 text-[0.6875rem] font-black">
             <span className="w-1.5 h-1.5 rounded-full bg-blue-500 animate-pulse" />
             <span>{isRtl ? 'طلب جديد' : 'New request'}</span>
           </span>
         )
       case 'reviewing':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-black">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[0.6875rem] font-black">
             <Clock className="w-3 h-3 text-amber-500" />
             <span>{isRtl ? 'قيد المراجعة' : 'Under review'}</span>
           </span>
         )
       case 'approved':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-black">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[0.6875rem] font-black">
             <CheckCircle2 className="w-3 h-3 text-emerald-500" />
             <span>{isRtl ? 'تم القبول' : 'Accepted'}</span>
           </span>
         )
       case 'clinic_created':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 text-[11px] font-black">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-purple-50 dark:bg-purple-950/60 text-purple-700 dark:text-purple-300 border border-purple-200 dark:border-purple-800 text-[0.6875rem] font-black">
             <Building className="w-3 h-3 text-purple-500" />
             <span>{isRtl ? 'تم إنشاء العيادة' : 'Clinic created'}</span>
           </span>
         )
       case 'rejected':
         return (
-          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[11px] font-black">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-[0.6875rem] font-black">
             <XCircle className="w-3 h-3 text-rose-500" />
             <span>{isRtl ? 'مرفوض' : 'Rejected'}</span>
           </span>
@@ -503,7 +503,7 @@ export function ClinicRequestsManager({
               }`}
             >
               {f.label}
-              <span className={`tabular-nums text-[10px] ${f.id === 'new' && f.count > 0 ? 'rounded-full bg-rose-500 px-1.5 text-white' : 'opacity-60'}`}>{f.count}</span>
+              <span className={`tabular-nums text-[0.625rem] ${f.id === 'new' && f.count > 0 ? 'rounded-full bg-rose-500 px-1.5 text-white' : 'opacity-60'}`}>{f.count}</span>
             </button>
           ))}
         </div>
@@ -579,7 +579,7 @@ export function ClinicRequestsManager({
                         {req.status === 'new' && <span className="size-2 shrink-0 rounded-full bg-[#087CF4]" />}
                         {req.doctorName}
                       </span>
-                      <span className="shrink-0 text-[11px] text-slate-500">{relativeDate(req.createdAt)}</span>
+                      <span className="shrink-0 text-[0.6875rem] text-slate-500">{relativeDate(req.createdAt)}</span>
                     </span>
                     <span className="mt-0.5 block truncate text-xs text-slate-500" dir="auto">
                       {req.clinicName}
@@ -587,7 +587,7 @@ export function ClinicRequestsManager({
                     </span>
                     <span className="mt-2 flex flex-wrap items-center gap-2">
                       {getStatusBadge(req.status)}
-                      <span className="font-mono text-[11px] text-slate-500" dir="ltr">{req.phone}</span>
+                      <span className="font-mono text-[0.6875rem] text-slate-500" dir="ltr">{req.phone}</span>
                     </span>
                   </button>
                   <div className="flex shrink-0 flex-col items-center gap-1.5">
@@ -617,7 +617,7 @@ export function ClinicRequestsManager({
           </ul>
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[860px] text-start text-xs">
-              <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
+              <thead className="border-b border-slate-100 bg-slate-50/70 text-[0.6875rem] font-bold text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
                 <tr>
                   <th className="w-10 px-4 py-3">
                     <input
@@ -669,13 +669,13 @@ export function ClinicRequestsManager({
                               {req.status === 'new' && <span className="size-2 shrink-0 rounded-full bg-[#087CF4]" aria-label={isRtl ? 'جديد' : 'New'} />}
                               <span dir="auto">{req.doctorName}</span>
                             </p>
-                            <p className="truncate text-[11px] text-slate-500" dir="auto">{req.clinicName}</p>
+                            <p className="truncate text-[0.6875rem] text-slate-500" dir="auto">{req.clinicName}</p>
                           </div>
                         </div>
                       </td>
                       <td className="px-3 py-3">
                         <p className="font-bold text-[#061A38] dark:text-slate-200">{req.specialty ? tDynamic(req.specialty) : '—'}</p>
-                        <p className="truncate text-[11px] text-slate-500">{[req.governorate, req.city].filter(Boolean).map((x) => tDynamic(String(x))).join(' · ') || '—'}</p>
+                        <p className="truncate text-[0.6875rem] text-slate-500">{[req.governorate, req.city].filter(Boolean).map((x) => tDynamic(String(x))).join(' · ') || '—'}</p>
                       </td>
                       <td className="px-3 py-3" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center gap-2">
@@ -688,7 +688,7 @@ export function ClinicRequestsManager({
                         </div>
                       </td>
                       <td className="px-3 py-3">{getStatusBadge(req.status)}</td>
-                      <td className="px-3 py-3 text-[11px] font-medium text-slate-500" title={req.createdAt ? new Date(req.createdAt).toLocaleString(locale) : ''}>{relativeDate(req.createdAt)}</td>
+                      <td className="px-3 py-3 text-[0.6875rem] font-medium text-slate-500" title={req.createdAt ? new Date(req.createdAt).toLocaleString(locale) : ''}>{relativeDate(req.createdAt)}</td>
                       <td className="px-4 py-3" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1.5">
                           {created ? (
@@ -796,7 +796,7 @@ export function ClinicRequestsManager({
                   { k: isRtl ? 'عدد الكشوفات المتوقع يومياً' : 'Expected patients per day', v: sel.expectedPatientsPerDay },
                 ].map((f) => (
                   <div key={f.k} className="min-w-0">
-                    <dt className="text-[11px] font-bold text-slate-500">{f.k}</dt>
+                    <dt className="text-[0.6875rem] font-bold text-slate-500">{f.k}</dt>
                     <dd className={`truncate font-bold text-[#061A38] dark:text-white ${f.ltr ? 'font-mono' : ''}`} dir={f.ltr ? 'ltr' : undefined} style={f.ltr ? { textAlign: isRtl ? 'right' : 'left' } : undefined}>
                       {f.v || (isRtl ? 'غير محدد' : 'Not given')}
                     </dd>
@@ -810,7 +810,7 @@ export function ClinicRequestsManager({
                     .filter((p) => p.url)
                     .map((p) => (
                       <a key={p.label} href={p.url} target="_blank" rel="noreferrer" className="block">
-                        <span className="mb-1 block text-[11px] font-bold text-slate-500">{p.label}</span>
+                        <span className="mb-1 block text-[0.6875rem] font-bold text-slate-500">{p.label}</span>
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={p.url} alt={p.label} loading="lazy" className="h-32 w-full rounded-xl border border-slate-200 object-cover dark:border-white/10" />
                       </a>
@@ -820,13 +820,13 @@ export function ClinicRequestsManager({
 
               {sel.notes && (
                 <div>
-                  <p className="mb-1 text-[11px] font-bold text-slate-500">{isRtl ? 'رسالة الطبيب' : "Doctor's message"}</p>
+                  <p className="mb-1 text-[0.6875rem] font-bold text-slate-500">{isRtl ? 'رسالة الطبيب' : "Doctor's message"}</p>
                   <p dir="auto" className="whitespace-pre-wrap rounded-xl border border-slate-200 p-3 text-sm leading-6 text-slate-700 dark:border-white/10 dark:text-slate-200">{sel.notes}</p>
                 </div>
               )}
 
               {sel.supportAlert?.status && (
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[0.6875rem] text-slate-500">
                   {isRtl ? 'تنبيه واتساب للدعم: ' : 'WhatsApp support alert: '}
                   <span className="font-bold">
                     {sel.supportAlert.status === 'sent'
@@ -841,7 +841,7 @@ export function ClinicRequestsManager({
               {/* Status */}
               {!alreadyCreated && (
                 <div className="space-y-2">
-                  <p className="text-[11px] font-bold text-slate-500">{isRtl ? 'حالة الطلب' : 'Request status'}</p>
+                  <p className="text-[0.6875rem] font-bold text-slate-500">{isRtl ? 'حالة الطلب' : 'Request status'}</p>
                   <div className="grid grid-cols-2 gap-1 rounded-xl bg-slate-100 p-1 dark:bg-white/5 sm:grid-cols-4" role="radiogroup" aria-label={isRtl ? 'حالة الطلب' : 'Request status'}>
                     {([
                       { id: 'new', label: isRtl ? 'جديد' : 'New' },
@@ -886,7 +886,7 @@ export function ClinicRequestsManager({
 
               {/* Internal notes */}
               <div className="space-y-2">
-                <label htmlFor="req-internal-notes" className="text-[11px] font-bold text-slate-500">
+                <label htmlFor="req-internal-notes" className="text-[0.6875rem] font-bold text-slate-500">
                   {isRtl ? 'ملاحظاتك (مش بتظهر للطبيب)' : 'Your notes (not shown to the doctor)'}
                 </label>
                 <textarea

@@ -379,7 +379,7 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
           )}
           <ClinicLogo size="md" variant="auto" />
           <div className="flex items-center justify-center gap-2 pt-1">
-            <span className={`px-3 py-1 rounded-full text-[11px] font-black inline-flex items-center gap-1.5 ${
+            <span className={`px-3 py-1 rounded-full text-[0.6875rem] font-black inline-flex items-center gap-1.5 ${
               isLabTicket ? 'bg-[#0D9488]/15 text-[#0D9488]' : 'bg-[#087BFF]/15 text-[#087BFF]'
             }`}>
               <Navigation className="w-3 h-3" />
@@ -397,7 +397,7 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
               {t('welcome', 'مرحباً')} {appointment.patientName} • {t('live_queue_screen', 'شاشة متابعة الدور المباشرة')}
             </p>
             {appointment.branchName && (
-              <span className="inline-block mt-1 text-[11px] font-bold text-primary bg-primary/10 px-2.5 py-0.5 rounded-full border border-primary/20">
+              <span className="inline-block mt-1 text-[0.6875rem] font-bold text-primary bg-primary/10 px-2.5 py-0.5 rounded-full border border-primary/20">
                 {t('branch', 'فرع')} {appointment.branchName}
               </span>
             )}
@@ -435,7 +435,7 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
 
             {/* Static Ticket Number */}
             <div className="p-4 rounded-2xl bg-card border border-border shadow-xs space-y-1">
-              <span className="text-[11px] font-bold text-muted-foreground block">
+              <span className="text-[0.6875rem] font-bold text-muted-foreground block">
                 {t('ticket_number', 'رقم تذكرة الحجز')}
               </span>
               <div className="text-4xl font-black text-primary font-mono">
@@ -446,7 +446,7 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
             {/* Schedule-anchored estimate */}
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="p-3 rounded-xl bg-card border border-border">
-                <span className="text-[11px] text-muted-foreground block font-bold">
+                <span className="text-[0.6875rem] text-muted-foreground block font-bold">
                   {t('effective_position', 'ترتيب الدخول لذلك اليوم')}
                 </span>
                 <span className="text-base font-black text-foreground font-mono">
@@ -454,7 +454,7 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
                 </span>
               </div>
               <div className="p-3 rounded-xl bg-card border border-border">
-                <span className="text-[11px] text-muted-foreground block font-bold">
+                <span className="text-[0.6875rem] text-muted-foreground block font-bold">
                   {t('patients_ahead_count', 'المرضى أمامك')}
                 </span>
                 <span className="text-base font-black text-primary font-mono">
@@ -464,18 +464,18 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
             </div>
 
             <div className="p-3.5 rounded-2xl bg-primary/10 border border-primary/20 space-y-1 text-center">
-              <span className="text-[11px] text-muted-foreground font-bold block">
+              <span className="text-[0.6875rem] text-muted-foreground font-bold block">
                 {t('expected_clock_time', 'الساعة المتوقعة للدخول (تقديري):')}
               </span>
               <span className="text-lg font-black text-primary font-mono block">
                 {liveQueue.estimatedEntranceTime12H}
               </span>
-              <span className="text-[11px] text-muted-foreground block">
+              <span className="text-[0.6875rem] text-muted-foreground block">
                 {liveQueue.formattedWaitTime}
               </span>
             </div>
 
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
+            <p className="text-[0.6875rem] text-muted-foreground leading-relaxed">
               {isRtl
                 ? 'حجزك مسجل ومعتمد بالعيادة. يبدأ استقبال المرضى وفق جدول عمل العيادة في تاريخ الموعد.'
                 : 'Your appointment is confirmed. Reception starts according to clinic schedule on the appointment date.'}
@@ -566,7 +566,7 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
                   <div className="pointer-events-none absolute left-1/2 top-24 h-56 w-56 -translate-x-1/2 rounded-full bg-[#087CF4]/30 blur-3xl" />
                   <div className="relative flex items-center justify-between">
                     <span className="truncate text-xs font-bold text-white/70">{clinic?.clinicName || clinic?.name || ''}</span>
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/10 px-2.5 py-1 text-[11px] font-black text-emerald-300">
+                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-400/10 px-2.5 py-1 text-[0.6875rem] font-black text-emerald-300">
                       <span className="relative flex h-2 w-2">
                         <span className="absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-60 motion-safe:animate-ping" />
                         <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
@@ -610,23 +610,23 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
 
                   <div className="relative mt-5 grid grid-cols-3 gap-2 rounded-2xl border border-white/10 bg-white/[0.05] p-3.5 text-start">
                     <div>
-                      <span className="block text-[11px] font-bold text-white/50">{isRtl ? 'جوه دلوقتي' : 'Inside now'}</span>
+                      <span className="block text-[0.6875rem] font-bold text-white/50">{isRtl ? 'جوه دلوقتي' : 'Inside now'}</span>
                       <span className="block font-mono text-xl font-black">
                         {liveQueue.currentPatientExamining?.queueNumber ? `#${liveQueue.currentPatientExamining.queueNumber}` : '—'}
                       </span>
                     </div>
                     <div>
-                      <span className="block text-[11px] font-bold text-white/50">{isRtl ? 'متوسط الكشف' : 'Avg. visit'}</span>
+                      <span className="block text-[0.6875rem] font-bold text-white/50">{isRtl ? 'متوسط الكشف' : 'Avg. visit'}</span>
                       <span className="block font-mono text-xl font-black">{avgVisitMins}<span className="text-xs text-white/50"> {isRtl ? 'د' : 'min'}</span></span>
                     </div>
                     <div className="min-w-0">
-                      <span className="block text-[11px] font-bold text-white/50">{isRtl ? 'الفرع' : 'Branch'}</span>
+                      <span className="block text-[0.6875rem] font-bold text-white/50">{isRtl ? 'الفرع' : 'Branch'}</span>
                       <span className="block truncate text-sm font-black leading-7">{branchName ? tDynamic(branchName) : '—'}</span>
                     </div>
                   </div>
 
                   {!liveQueue.isEstimateConfirmed && (
-                    <p className="relative mt-3 rounded-xl bg-amber-400/10 p-2.5 text-center text-[11px] font-bold text-amber-200">
+                    <p className="relative mt-3 rounded-xl bg-amber-400/10 p-2.5 text-center text-[0.6875rem] font-bold text-amber-200">
                       {t('estimate_unconfirmed', 'موعد غير مؤكد — العيادة متوقفة مؤقتاً أو جلسة الكشف لم تبدأ بعد')}
                     </p>
                   )}
@@ -780,7 +780,7 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
         />
 
         {/* Standardized Copyright Footer */}
-        <div className="text-center text-[11px] text-muted-foreground border-t border-border pt-4">
+        <div className="text-center text-[0.6875rem] text-muted-foreground border-t border-border pt-4">
           {t('copyright_text', 'جميع الحقوق محفوظة YallaCodeX 2026')}
         </div>
 

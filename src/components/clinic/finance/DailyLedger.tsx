@@ -48,7 +48,7 @@ export function DailyLedger({ timeline, isRtl }: { timeline: UnifiedTimelinePoin
       subtitle={ar('الإيراد والتحصيل والمصروفات يوم بيوم مع رصيد الخزنة التراكمي', 'Revenue, collections and spending per day with a running cash balance')}
       icon={<CalendarDays className="w-4 h-4" />}
       actions={best && best.collected > 0 ? (
-        <span className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
+        <span className="text-[0.6875rem] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 dark:text-emerald-300">
           {ar('أعلى يوم تحصيل:', 'Best collection day:')} <span dir="ltr" className="font-mono">{best.date}</span> • {formatMoney(best.collected, isRtl)}
         </span>
       ) : undefined}
@@ -76,7 +76,7 @@ export function DailyLedger({ timeline, isRtl }: { timeline: UnifiedTimelinePoin
                 <tr key={r.key} className="hover:bg-secondary/40 transition-colors">
                   <td className="p-2.5 ps-4 sm:ps-5">
                     <span className="font-bold text-foreground">{isRtl ? r.weekday : EN_WEEKDAY[r.weekday] || r.weekday}</span>
-                    <span dir="ltr" className="block font-mono text-[10px] text-muted-foreground">{r.date}</span>
+                    <span dir="ltr" className="block font-mono text-[0.625rem] text-muted-foreground">{r.date}</span>
                   </td>
                   <td className="p-2.5 text-center font-bold">{r.count}</td>
                   <td className="p-2.5 font-bold">{formatMoney(r.revenue, isRtl)}</td>

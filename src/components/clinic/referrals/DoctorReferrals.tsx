@@ -205,11 +205,11 @@ export function DoctorReferrals({ slug }: { slug: string }) {
               <div className="flex flex-wrap items-center gap-2">
                 <h1 className="text-lg font-black text-foreground">{copy.title}</h1>
                 {state.founder && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-[#061A38] px-2.5 py-0.5 text-[11px] font-black text-[#77E7FF]" data-founder-badge="">
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#061A38] px-2.5 py-0.5 text-[0.6875rem] font-black text-[#77E7FF]" data-founder-badge="">
                     <Award className="h-3.5 w-3.5" aria-hidden /> {copy.founder}
                   </span>
                 )}
-                {state.cycle > 1 && <span className="rounded-full border border-border px-2 py-0.5 text-[11px] font-bold text-muted-foreground">{copy.cycle(state.cycle)}</span>}
+                {state.cycle > 1 && <span className="rounded-full border border-border px-2 py-0.5 text-[0.6875rem] font-bold text-muted-foreground">{copy.cycle(state.cycle)}</span>}
               </div>
               <p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted-foreground">{copy.subtitle}</p>
             </div>
@@ -238,7 +238,7 @@ export function DoctorReferrals({ slug }: { slug: string }) {
               >
                 <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#087CF4]/10"><UserPlus className="h-5 w-5" aria-hidden /></span>
                 <span className="text-sm font-black">{copy.emptySlot}</span>
-                {slot.replacementsUsed > 0 && <span className="text-[10px] font-bold text-muted-foreground">{copy.replacementsLeft(Math.max(0, maxRepl - slot.replacementsUsed))}</span>}
+                {slot.replacementsUsed > 0 && <span className="text-[0.625rem] font-bold text-muted-foreground">{copy.replacementsLeft(Math.max(0, maxRepl - slot.replacementsUsed))}</span>}
               </button>
             )
           }
@@ -247,13 +247,13 @@ export function DoctorReferrals({ slug }: { slug: string }) {
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="text-sm font-black leading-snug text-foreground">د. {bareName(r.name)}</p>
-                  <p className="text-[11px] tabular-nums text-muted-foreground" dir="ltr">{formatEgyptianMobileLocal(r.phone)}</p>
+                  <p className="text-[0.6875rem] tabular-nums text-muted-foreground" dir="ltr">{formatEgyptianMobileLocal(r.phone)}</p>
                 </div>
-                <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[10px] font-black ${STATUS_TONE[r.status]}`}>
+                <span className={`shrink-0 rounded-full border px-2 py-0.5 text-[0.625rem] font-black ${STATUS_TONE[r.status]}`}>
                   {copy.status[r.status]}{r.status === 'trial' && r.trialDay ? ` · ${copy.trialDay(r.trialDay)}` : ''}
                 </span>
               </div>
-              {r.flagged && <span className="w-fit rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">{copy.underReview}</span>}
+              {r.flagged && <span className="w-fit rounded-md bg-amber-50 px-2 py-0.5 text-[0.625rem] font-bold text-amber-800">{copy.underReview}</span>}
               <div className="mt-auto flex flex-wrap gap-1.5">
                 {r.canNudge && (
                   <Button size="sm" variant="outline" className="h-8 rounded-lg text-xs font-bold" disabled={busy !== ''} onClick={() => nudge(slot)}>
@@ -304,13 +304,13 @@ export function DoctorReferrals({ slug }: { slug: string }) {
                     <p className="text-xs font-bold text-muted-foreground">{copy.ladderConfirmed(tier.confirmed)}</p>
                     <p className="text-sm font-black text-foreground">{text}</p>
                   </div>
-                  {reached ? <span className="text-[11px] font-black text-emerald-700 dark:text-emerald-300">{copy.done}</span>
-                    : isNext ? <span className="rounded-full bg-[#087CF4] px-2 py-0.5 text-[10px] font-black text-white">{copy.youAreHere}</span> : null}
+                  {reached ? <span className="text-[0.6875rem] font-black text-emerald-700 dark:text-emerald-300">{copy.done}</span>
+                    : isNext ? <span className="rounded-full bg-[#087CF4] px-2 py-0.5 text-[0.625rem] font-black text-white">{copy.youAreHere}</span> : null}
                 </li>
               )
             })}
           </ol>
-          <p className="mt-3 text-[11px] leading-relaxed text-muted-foreground">{copy.confirmRule(state.minRealPatients ?? 20)}</p>
+          <p className="mt-3 text-[0.6875rem] leading-relaxed text-muted-foreground">{copy.confirmRule(state.minRealPatients ?? 20)}</p>
         </section>
 
         <div className="space-y-5">
@@ -320,7 +320,7 @@ export function DoctorReferrals({ slug }: { slug: string }) {
               <Label htmlFor="referral-note" className="text-sm font-black">{copy.noteTitle}</Label>
               <HelpTip helpKey="help.referrals.note" />
             </div>
-            <p className="mb-2 text-[11px] text-muted-foreground" id="referral-note-hint">{copy.noteHint}</p>
+            <p className="mb-2 text-[0.6875rem] text-muted-foreground" id="referral-note-hint">{copy.noteHint}</p>
             <Textarea id="referral-note" aria-describedby="referral-note-hint" value={note} maxLength={200}
               onChange={(e) => setNote(e.target.value)} placeholder={copy.notePlaceholder} className="min-h-[72px] rounded-xl text-sm" />
             <div className="mt-2 flex justify-end">
@@ -420,19 +420,19 @@ function InviteModal({ slug, slotNo, inviterName, trialDays, onClose, onSent, is
             <Label htmlFor="invite-name" className="text-xs font-bold">{copy.nameLabel}</Label>
             <Input id="invite-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={copy.namePlaceholder}
               autoComplete="off" aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'invite-name-error' : undefined} className="h-11 rounded-xl" />
-            {errors.name && <p id="invite-name-error" className="text-[11px] font-bold text-rose-600">{errors.name}</p>}
+            {errors.name && <p id="invite-name-error" className="text-[0.6875rem] font-bold text-rose-600">{errors.name}</p>}
           </div>
           <div className="space-y-1">
             <Label htmlFor="invite-phone" className="text-xs font-bold">{copy.phoneLabel}</Label>
             <Input id="invite-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={copy.phonePlaceholder}
               inputMode="tel" dir="ltr" autoComplete="tel" aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? 'invite-phone-error' : undefined} className="h-11 rounded-xl text-start" />
-            {errors.phone && <p id="invite-phone-error" className="text-[11px] font-bold text-rose-600">{errors.phone}</p>}
+            {errors.phone && <p id="invite-phone-error" className="text-[0.6875rem] font-bold text-rose-600">{errors.phone}</p>}
           </div>
           <div className="space-y-1">
             <Label htmlFor="invite-message" className="text-xs font-bold">{copy.messageLabel}</Label>
             <Textarea id="invite-message" value={message} onChange={(e) => { setTouchedMessage(true); setMessage(e.target.value) }}
               aria-describedby="invite-message-hint" maxLength={900} className="min-h-[132px] rounded-xl text-sm leading-relaxed" />
-            <p id="invite-message-hint" className="text-[11px] text-muted-foreground">{copy.messageHint}</p>
+            <p id="invite-message-hint" className="text-[0.6875rem] text-muted-foreground">{copy.messageHint}</p>
           </div>
         </ModalBody>
         <ModalFooter>

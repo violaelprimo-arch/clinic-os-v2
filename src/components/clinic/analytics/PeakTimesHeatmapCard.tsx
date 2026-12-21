@@ -53,7 +53,7 @@ export function PeakTimesHeatmapCard({
             <h3 className="font-black text-sm text-foreground flex items-center gap-2">
               <span>{language === 'en' ? 'Peak Hours & Traffic Heatmap' : 'خريطة أوقات الذروة وازدحام العيادة'}</span>
             </h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-[0.6875rem] text-muted-foreground mt-0.5">
               {language === 'en'
                 ? 'Density matrix by day of the week and hour of the day'
                 : 'مصفوفة الكثافة باليوم والساعة لتحديد فترات الذروة بالعيادة'}
@@ -64,7 +64,7 @@ export function PeakTimesHeatmapCard({
         {/* Toggle Mode & Peak Callout */}
         <div className="flex items-center gap-2 flex-wrap">
           {peakCell && (
-            <span className="text-[10px] font-bold px-2.5 py-1 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/25 flex items-center gap-1">
+            <span className="text-[0.625rem] font-bold px-2.5 py-1 rounded-xl bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/25 flex items-center gap-1">
               <Flame className="w-3.5 h-3.5" />
               <span>
                 {language === 'en' ? 'Peak Hour:' : 'أعلى ذروة:'} {isRtl ? peakCell.dayLabelAr : peakCell.dayLabelEn} ({isRtl ? peakCell.hourLabelAr : peakCell.hourLabelEn || peakCell.hourLabelAr}) — {peakCell.count} {isRtl ? 'كشف' : 'visits'}
@@ -103,7 +103,7 @@ export function PeakTimesHeatmapCard({
       <div className="overflow-x-auto select-none pt-1">
         <div className="min-w-[700px] space-y-1.5">
           {/* Hours Header Row */}
-          <div className="grid grid-cols-15 gap-1.5 items-center text-center text-[10px] font-bold text-muted-foreground pb-1">
+          <div className="grid grid-cols-15 gap-1.5 items-center text-center text-[0.625rem] font-bold text-muted-foreground pb-1">
             <div className="col-span-1 text-start ps-1">{language === 'en' ? 'Day' : 'اليوم'}</div>
             {hours.map((h) => {
               const isPm = h >= 12
@@ -172,18 +172,18 @@ export function PeakTimesHeatmapCard({
             </span>
           </div>
         ) : (
-          <span className="text-[11px] text-muted-foreground">
+          <span className="text-[0.6875rem] text-muted-foreground">
             {language === 'en' ? 'Click any cell to inspect exact patient volume' : 'اضغط على أي خانة لعرض تفاصيل الكثافة'}
           </span>
         )}
 
         {/* Legend */}
-        <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+        <div className="flex items-center gap-1.5 text-[0.625rem] text-muted-foreground">
           <span>{language === 'en' ? 'Density:' : 'التدرج:'}</span>
-          <span className="px-2 py-0.5 rounded-md bg-secondary text-[10px] font-bold">{isRtl ? 'هادئ' : 'Quiet'}</span>
-          <span className="px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-700 text-[10px] font-bold">{isRtl ? 'معتدل' : 'Moderate'}</span>
-          <span className="px-2 py-0.5 rounded-md bg-primary text-white text-[10px] font-bold">{isRtl ? 'مزدحم' : 'Busy'}</span>
-          <span className="px-2 py-0.5 rounded-md bg-amber-500 text-white text-[10px] font-black">{isRtl ? 'ذروة قصوى 🔥' : 'Peak 🔥'}</span>
+          <span className="px-2 py-0.5 rounded-md bg-secondary text-[0.625rem] font-bold">{isRtl ? 'هادئ' : 'Quiet'}</span>
+          <span className="px-2 py-0.5 rounded-md bg-cyan-500/20 text-cyan-700 text-[0.625rem] font-bold">{isRtl ? 'معتدل' : 'Moderate'}</span>
+          <span className="px-2 py-0.5 rounded-md bg-primary text-white text-[0.625rem] font-bold">{isRtl ? 'مزدحم' : 'Busy'}</span>
+          <span className="px-2 py-0.5 rounded-md bg-amber-500 text-white text-[0.625rem] font-black">{isRtl ? 'ذروة قصوى 🔥' : 'Peak 🔥'}</span>
         </div>
       </div>
     </div>

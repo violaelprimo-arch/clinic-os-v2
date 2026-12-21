@@ -226,7 +226,7 @@ export function CurrentPatientDeck({
       <div className="yc-dx-band flex flex-col gap-4 p-4 sm:p-5 xl:flex-row xl:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-4">
           <div className="yc-dx-turn motion-pop" aria-label={isRtl ? 'رقم الدور' : 'Queue number'}>
-            <span className="text-[10px] font-bold text-white/55">{isRtl ? 'دور' : 'No.'}</span>
+            <span className="text-[0.625rem] font-bold text-white/55">{isRtl ? 'دور' : 'No.'}</span>
             <span className="font-mono text-3xl font-black leading-none tabular-nums">{patient.queue_number || '—'}</span>
           </div>
           <div className="min-w-0 flex-1">
@@ -267,7 +267,7 @@ export function CurrentPatientDeck({
           {inRoom && (
             <div className="flex h-12 items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.06] ps-4 pe-2">
               <div>
-                <span className="block text-[10px] font-bold text-white/50">{isRtl ? 'مدة الكشف' : 'Consultation'}</span>
+                <span className="block text-[0.625rem] font-bold text-white/50">{isRtl ? 'مدة الكشف' : 'Consultation'}</span>
                 <span
                   className={`block font-mono text-2xl font-black tabular-nums leading-tight ${isExamPaused ? 'text-amber-300' : 'text-[#02CFF3]'}`}
                   dir="ltr"
@@ -398,7 +398,7 @@ export function CurrentPatientDeck({
             {complaint && complaintSourceLabel && <em>{complaintSourceLabel}</em>}
           </div>
           {complaint ? (
-            <p key={complaint} className="motion-fade text-[15px] font-bold leading-relaxed text-foreground">{complaint}</p>
+            <p key={complaint} className="motion-fade text-[0.9375rem] font-bold leading-relaxed text-foreground">{complaint}</p>
           ) : (
             <button type="button" onClick={() => onOpenClinicalTab?.('prescription')} className="text-start text-sm font-semibold text-muted-foreground hover:text-primary">
               {isRtl ? 'مفيش شكوى متسجلة — اكتبها في الروشتة' : 'No complaint recorded — add it in the prescription'}

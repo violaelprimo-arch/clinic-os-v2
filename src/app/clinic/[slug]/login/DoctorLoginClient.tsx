@@ -367,7 +367,7 @@ export function DoctorLoginClient({ slug, initialHeroImage = null }: { slug: str
               <ShieldCheck className="w-4 h-4 text-primary" />
               {isRtl ? 'نظام تشفير وحماية معتمد' : 'Enterprise grade security'}
             </span>
-            <span className="font-mono text-[11px] text-slate-400">/clinic/{slug}</span>
+            <span className="font-mono text-[0.6875rem] text-slate-400">/clinic/{slug}</span>
           </div>
         </div>
 
@@ -451,7 +451,7 @@ export function DoctorLoginClient({ slug, initialHeroImage = null }: { slug: str
                       placeholder="••••••••"
                     />
                     {newPassword && newPasswordConfirm && newPassword !== newPasswordConfirm && (
-                      <p className="text-[11px] font-bold text-rose-500">
+                      <p className="text-[0.6875rem] font-bold text-rose-500">
                         {isRtl ? 'كلمتا المرور غير متطابقتين' : 'Passwords do not match'}
                       </p>
                     )}
@@ -592,7 +592,7 @@ export function DoctorLoginClient({ slug, initialHeroImage = null }: { slug: str
                 {isRtl ? 'تواصل مع إدارة المنصة' : 'Contact Support'}
               </a>
             </div>
-            <div className="text-[11px] text-muted-foreground/80">
+            <div className="text-[0.6875rem] text-muted-foreground/80">
               {t('copyright_text', 'جميع الحقوق محفوظة YallaCodeX 2026')}
             </div>
           </div>

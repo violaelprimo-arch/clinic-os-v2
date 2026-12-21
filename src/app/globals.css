@@ -161,6 +161,13 @@
   body {
     @apply bg-background text-foreground transition-colors duration-200;
   }
+  /* A `grid` with no grid-cols-* gets one implicit `auto` column, which grows
+     to the widest child (long tab rows, button rows, inputs) and pushes the
+     whole page sideways on phones and tablets. Make that single column
+     shrinkable. Any grid-cols-* utility (utilities layer) still wins. */
+  .grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 /* Typography Routing Based on Language & Direction */
@@ -422,4 +429,39 @@ html.dark .logo-dark-mode {
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
+}
+
+/* =========================================================================
+   SCREEN-SIZE SCALING
+   Everything is sized in rem, so the root font size scales the whole UI.
+   Phones, tablets, laptops and Full HD (up to ~2200px) keep the 16px design;
+   QHD / 4K monitors at 100% scaling get a proportionally larger UI instead
+   of tiny text in a sea of white space. Screen only: printing always uses
+   16px, and PDF capture renders at a 1200px window, so documents never change.
+   ========================================================================= */
+@media screen and (min-width: 2200px) {
+  html { font-size: 18px; }
+}
+@media screen and (min-width: 2500px) {
+  html { font-size: 20px; }
+}
+@media screen and (min-width: 3200px) {
+  html { font-size: 24px; }
+}
+
+/* Paper previews (A4/A5 prescription, lab report) are fixed-size sheets:
+   keep their inner spacing and type at print size on any monitor, so what
+   the doctor sees matches the printout. */
+.yc-paper {
+  --spacing: 4px;
+  --text-xs: 12px;
+  --text-sm: 14px;
+  --text-base: 16px;
+  --text-lg: 18px;
+  --text-xl: 20px;
+  --text-2xl: 24px;
+  --text-3xl: 30px;
+  --text-4xl: 36px;
+  --text-5xl: 48px;
+  --radius: 14px;
 }

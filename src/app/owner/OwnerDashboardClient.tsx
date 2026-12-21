@@ -2111,7 +2111,7 @@ function OwnerDashboard() {
                   }`}
                 >
                   {f.label}
-                  <span className="tabular-nums text-[10px] opacity-60">{f.count}</span>
+                  <span className="tabular-nums text-[0.625rem] opacity-60">{f.count}</span>
                 </button>
               ))}
             </div>
@@ -2153,7 +2153,7 @@ function OwnerDashboard() {
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[820px] text-start text-xs">
-                  <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
+                  <thead className="border-b border-slate-100 bg-slate-50/70 text-[0.6875rem] font-bold text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
                     <tr>
                       <th className="px-4 py-3 text-start">{isRtl ? 'العيادة' : 'Clinic'}</th>
                       <th className="px-4 py-3 text-start">{isRtl ? 'الحالة والاشتراك' : 'Status & subscription'}</th>
@@ -2174,20 +2174,20 @@ function OwnerDashboard() {
                           <td className="px-4 py-3">
                             <button type="button" onClick={() => handleEdit(c)} className="group block max-w-[22rem] cursor-pointer text-start">
                               <span className="block truncate text-sm font-black text-[#061A38] group-hover:text-[#087CF4] dark:text-white">{c.clinicName || c.slug}</span>
-                              <span className="block truncate text-[11px] font-medium text-slate-500">
+                              <span className="block truncate text-[0.6875rem] font-medium text-slate-500">
                                 {c.doctorName ? doctorDisplayName(c.doctorName, isRtl) : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')}
                                 {c.specialty ? ` · ${tDynamic(c.specialty)}` : ''}
                               </span>
-                              <span className="mt-0.5 block truncate font-mono text-[10px] text-slate-400" dir="ltr">{c.slug}.yalla-clinic.com</span>
+                              <span className="mt-0.5 block truncate font-mono text-[0.625rem] text-slate-400" dir="ltr">{c.slug}.yalla-clinic.com</span>
                             </button>
                           </td>
                           <td className="px-4 py-3">
                             <div className="flex flex-col items-start gap-1">
-                              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-black ${isOn ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>
+                              <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[0.6875rem] font-black ${isOn ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>
                                 <span className={`size-1.5 rounded-full ${isOn ? 'bg-emerald-500' : 'bg-slate-400'}`} />
                                 {isOn ? (isRtl ? 'نشطة' : 'Active') : (isRtl ? 'موقوفة' : 'Paused')}
                               </span>
-                              <span className={`text-[11px] font-semibold ${exp.isExpired ? 'text-rose-600' : exp.daysLeft !== null && exp.daysLeft <= 7 ? 'text-amber-600' : 'text-slate-500'}`}>
+                              <span className={`text-[0.6875rem] font-semibold ${exp.isExpired ? 'text-rose-600' : exp.daysLeft !== null && exp.daysLeft <= 7 ? 'text-amber-600' : 'text-slate-500'}`}>
                                 {exp.text}
                               </span>
                             </div>
@@ -2289,7 +2289,7 @@ function OwnerDashboard() {
                 <span className={`text-2xl font-black tabular-nums ${card.tone}`}>
                   {card.value.toLocaleString(numLocale)} <span className="text-xs font-bold text-slate-500">{currency}</span>
                 </span>
-                <span className="text-[11px] text-slate-500">{card.sub}</span>
+                <span className="text-[0.6875rem] text-slate-500">{card.sub}</span>
               </button>
             ))}
           </div>
@@ -2325,7 +2325,7 @@ function OwnerDashboard() {
                   }`}
                 >
                   {f.label}
-                  <span className="tabular-nums text-[10px] opacity-60">{f.count}</span>
+                  <span className="tabular-nums text-[0.625rem] opacity-60">{f.count}</span>
                 </button>
               ))}
             </div>
@@ -2355,7 +2355,7 @@ function OwnerDashboard() {
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-white/10 dark:bg-card">
             <div className="overflow-x-auto">
               <table className="w-full min-w-[820px] text-start text-xs">
-                <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-bold text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
+                <thead className="border-b border-slate-100 bg-slate-50/70 text-[0.6875rem] font-bold text-slate-500 dark:border-white/10 dark:bg-white/5 dark:text-slate-400">
                   <tr>
                     <th className="px-4 py-3 text-start">{isRtl ? 'الطبيب والعيادة' : 'Doctor & clinic'}</th>
                     <th className="px-4 py-3 text-start">{isRtl ? 'الباقة' : 'Plan'}</th>
@@ -2398,16 +2398,16 @@ function OwnerDashboard() {
                             <p className="truncate text-sm font-black text-[#061A38] dark:text-white">
                               {c.doctorName ? doctorDisplayName(c.doctorName, isRtl) : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')}
                             </p>
-                            <p className="truncate text-[11px] text-slate-500">{c.clinicName}</p>
-                            {primaryPhone ? <p className="font-mono text-[10px] text-slate-400" dir="ltr" style={{ textAlign: isRtl ? 'right' : 'left' }}>{primaryPhone}</p> : null}
+                            <p className="truncate text-[0.6875rem] text-slate-500">{c.clinicName}</p>
+                            {primaryPhone ? <p className="font-mono text-[0.625rem] text-slate-400" dir="ltr" style={{ textAlign: isRtl ? 'right' : 'left' }}>{primaryPhone}</p> : null}
                           </td>
                           <td className="px-4 py-3">
                             <p className="font-bold text-[#061A38] dark:text-white">{tDynamic(c.packageName || 'الباقة الأساسية')}</p>
-                            <p className="text-[11px] tabular-nums text-slate-500">{resolveDoctorPackagePrice(c, packages, isRtl)}</p>
+                            <p className="text-[0.6875rem] tabular-nums text-slate-500">{resolveDoctorPackagePrice(c, packages, isRtl)}</p>
                           </td>
                           <td className="px-4 py-3">
-                            <span className={`inline-block rounded-lg border px-2 py-0.5 text-[11px] font-bold ${expInfo.badgeClass.replace('animate-pulse', '')}`}>{expInfo.text}</span>
-                            <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">
+                            <span className={`inline-block rounded-lg border px-2 py-0.5 text-[0.6875rem] font-bold ${expInfo.badgeClass.replace('animate-pulse', '')}`}>{expInfo.text}</span>
+                            <p className="mt-0.5 text-[0.6875rem] tabular-nums text-slate-500">
                               {c.expirationDate
                                 ? `${isRtl ? 'ينتهي' : 'Ends'} ${new Date(c.expirationDate).toLocaleDateString(numLocale, { timeZone: 'Africa/Cairo' })}`
                                 : (isRtl ? 'بدون تاريخ انتهاء' : 'No end date')}
@@ -2415,16 +2415,16 @@ function OwnerDashboard() {
                           </td>
                           <td className="px-4 py-3">
                             {isFullyPaid ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-black text-emerald-700 dark:text-emerald-300">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[0.6875rem] font-black text-emerald-700 dark:text-emerald-300">
                                 <CheckCircle2 className="size-3.5" />
                                 {isRtl ? 'مسدد بالكامل' : 'Paid in full'}
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/10 px-2.5 py-0.5 text-[11px] font-black tabular-nums text-rose-700 dark:text-rose-300">
+                              <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/10 px-2.5 py-0.5 text-[0.6875rem] font-black tabular-nums text-rose-700 dark:text-rose-300">
                                 {isRtl ? `متبقي ${remaining.toLocaleString(numLocale)} ${currency}` : `${remaining.toLocaleString(numLocale)} ${currency} due`}
                               </span>
                             )}
-                            <p className="mt-0.5 text-[11px] tabular-nums text-slate-500">
+                            <p className="mt-0.5 text-[0.6875rem] tabular-nums text-slate-500">
                               {isRtl ? `مدفوع ${paid.toLocaleString(numLocale)} من ${numericPrice.toLocaleString(numLocale)}` : `${paid.toLocaleString(numLocale)} of ${numericPrice.toLocaleString(numLocale)} paid`}
                             </p>
                           </td>
@@ -2576,15 +2576,15 @@ function OwnerDashboard() {
 
                       <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/60 text-center text-xs">
                         <div className="bg-white p-2 rounded-xl border border-slate-100 shadow-2xs">
-                          <span className="text-slate-400 block text-[10px] font-bold">{isRtl ? 'المبلغ المطلوب' : 'Amount due'}</span>
+                          <span className="text-slate-400 block text-[0.625rem] font-bold">{isRtl ? 'المبلغ المطلوب' : 'Amount due'}</span>
                           <span className="font-mono font-black text-slate-800">{numericPrice} {currency}</span>
                         </div>
                         <div className="bg-white p-2 rounded-xl border border-slate-100 shadow-2xs">
-                          <span className="text-slate-400 block text-[10px] font-bold">{isRtl ? 'المسدد حالياً' : 'Paid so far'}</span>
+                          <span className="text-slate-400 block text-[0.625rem] font-bold">{isRtl ? 'المسدد حالياً' : 'Paid so far'}</span>
                           <span className="font-mono font-black text-emerald-600">{currentPaid} {currency}</span>
                         </div>
                         <div className="bg-white p-2 rounded-xl border border-slate-100 shadow-2xs">
-                          <span className="text-slate-400 block text-[10px] font-bold">{isRtl ? 'المبلغ المتبقي' : 'Remaining'}</span>
+                          <span className="text-slate-400 block text-[0.625rem] font-bold">{isRtl ? 'المبلغ المتبقي' : 'Remaining'}</span>
                           <span className={`font-mono font-black ${remaining > 0 ? 'text-rose-600' : 'text-slate-400'}`}>
                             {remaining} {currency}
                           </span>
@@ -2601,7 +2601,7 @@ function OwnerDashboard() {
                         <button
                           type="button"
                           onClick={() => setSettleAmount(numericPrice)}
-                          className="text-[11px] font-bold text-emerald-600 hover:text-emerald-800 underline cursor-pointer"
+                          className="text-[0.6875rem] font-bold text-emerald-600 hover:text-emerald-800 underline cursor-pointer"
                         >
                           {isRtl ? 'تسديد المبلغ بالكامل' : 'Pay full amount'} ({numericPrice} {currency})
                         </button>
@@ -2685,7 +2685,7 @@ function OwnerDashboard() {
                           type="button"
                           onClick={handleResetSettlement}
                           disabled={isSubmittingPayment}
-                          className="text-[11px] font-bold text-rose-600 hover:text-rose-800 underline cursor-pointer"
+                          className="text-[0.6875rem] font-bold text-rose-600 hover:text-rose-800 underline cursor-pointer"
                         >
                           {isRtl ? 'إلغاء السداد وتعيين كغير مسدد' : 'Cancel payment and mark as unpaid'}
                         </button>
@@ -2720,11 +2720,11 @@ function OwnerDashboard() {
               <div className="min-w-0">
                 <p className="text-sm font-black text-[#061A38] dark:text-white">
                   {isRtl ? 'عرض الباقات وزر الترقية للأطباء' : 'Show plans and the upgrade button to doctors'}
-                  <span className={`ms-2 rounded-full px-2 py-0.5 text-[10px] font-black ${showPackagesInClinics ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>
+                  <span className={`ms-2 rounded-full px-2 py-0.5 text-[0.625rem] font-black ${showPackagesInClinics ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>
                     {showPackagesInClinics ? (isRtl ? 'ظاهرة' : 'Visible') : (isRtl ? 'مخفية' : 'Hidden')}
                   </span>
                 </p>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-[0.6875rem] text-slate-500">
                   {isRtl ? 'تظهر في القائمة الجانبية وتحت اسم الطبيب داخل لوحة العيادة.' : 'Shown in the sidebar and under the doctor name in the clinic dashboard.'}
                 </p>
               </div>
@@ -2760,7 +2760,7 @@ function OwnerDashboard() {
                   />
                 )}
                 <span>{isRtl ? '🗓️ الدفع الشهري' : '🗓️ Monthly billing'}</span>
-                <span className="text-[10px] font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-900/50 px-2 py-0.5 rounded-full">
+                <span className="text-[0.625rem] font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-900/50 px-2 py-0.5 rounded-full">
                   {isRtl ? 'شهرياً' : 'Monthly'}
                 </span>
               </button>
@@ -2782,7 +2782,7 @@ function OwnerDashboard() {
                   />
                 )}
                 <span>{isRtl ? '📦 6 شهور' : '📦 6 Months'}</span>
-                <span className="text-[10px] font-black text-purple-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-900/60 px-2 py-0.5 rounded-full">
+                <span className="text-[0.625rem] font-black text-purple-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-900/60 px-2 py-0.5 rounded-full">
                   {isRtl ? 'وفر 10% 🔥' : 'Save 10% 🔥'}
                 </span>
               </button>
@@ -2804,13 +2804,13 @@ function OwnerDashboard() {
                   />
                 )}
                 <span>{isRtl ? '👑 الدفع السنوي' : '👑 Annual billing'}</span>
-                <span className="text-[10px] font-black text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/60 px-2 py-0.5 rounded-full">
+                <span className="text-[0.625rem] font-black text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/60 px-2 py-0.5 rounded-full">
                   {isRtl ? 'وفر شهرين 🎁' : 'Save 2 months 🎁'}
                 </span>
               </button>
             </div>
 
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-[11px] font-bold text-slate-500">
+            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-[0.6875rem] font-bold text-slate-500">
               <span>{isRtl ? 'إجمالي الباقات النشطة:' : 'Total active packages:'}</span>
               <span className="font-mono text-primary font-black text-xs">{packages.length}</span>
             </div>
@@ -2857,7 +2857,7 @@ function OwnerDashboard() {
                   {/* Top Recommended / Custom Badge */}
                   {Boolean(pkg.badge && pkg.badge.trim()) && (
                     <div className="absolute -top-3.5 right-6 z-10">
-                      <span className={`px-3.5 py-1 rounded-full text-[11px] font-black shadow-md flex items-center gap-1.5 ${
+                      <span className={`px-3.5 py-1 rounded-full text-[0.6875rem] font-black shadow-md flex items-center gap-1.5 ${
                         isPop
                           ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-teal-500 text-white'
                           : 'bg-slate-800 text-white'
@@ -2877,7 +2877,7 @@ function OwnerDashboard() {
                           {tDynamic(pkg.name)}
                         </h3>
                         {pkg.subtitle && (
-                          <p className="text-[11px] text-muted-foreground font-medium leading-tight mt-0.5 line-clamp-2">
+                          <p className="text-[0.6875rem] text-muted-foreground font-medium leading-tight mt-0.5 line-clamp-2">
                             {tDynamic(pkg.subtitle)}
                           </p>
                         )}
@@ -2903,20 +2903,20 @@ function OwnerDashboard() {
                           </motion.div>
                         </AnimatePresence>
                         {activeBillingCycle !== 'monthly' && (
-                          <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-lg border border-emerald-200 dark:border-emerald-800">
+                          <span className="text-[0.6875rem] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-lg border border-emerald-200 dark:border-emerald-800">
                             {isRtl ? `(يعادل ${equivalentMonthly.toLocaleString()} ج.م/شهرياً)` : `(equals ${equivalentMonthly.toLocaleString()} EGP/month)`}
                           </span>
                         )}
                       </div>
 
                       {/* 3-Prices Comparative Row on Every Card */}
-                      <div className="pt-2.5 mt-1 border-t border-slate-200/60 dark:border-white/5 grid grid-cols-3 gap-1.5 text-center text-[10px]">
+                      <div className="pt-2.5 mt-1 border-t border-slate-200/60 dark:border-white/5 grid grid-cols-3 gap-1.5 text-center text-[0.625rem]">
                         <div className={`p-1.5 rounded-xl border transition-all ${
                           activeBillingCycle === 'monthly'
                             ? 'bg-teal-50 dark:bg-teal-950/60 border-teal-300 dark:border-teal-700 font-black text-teal-800 dark:text-teal-200'
                             : 'bg-white/60 dark:bg-slate-800/40 border-slate-200/60 dark:border-white/5 text-slate-500'
                         }`}>
-                          <span className="block text-[9px] opacity-75 font-bold">{isRtl ? '🗓️ شهري' : '🗓️ Monthly'}</span>
+                          <span className="block text-[0.5625rem] opacity-75 font-bold">{isRtl ? '🗓️ شهري' : '🗓️ Monthly'}</span>
                           <span className="font-mono font-bold">{monthly.toLocaleString()} {currency}</span>
                         </div>
                         <div className={`p-1.5 rounded-xl border transition-all ${
@@ -2924,7 +2924,7 @@ function OwnerDashboard() {
                             ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-300 dark:border-purple-700 font-black text-purple-800 dark:text-purple-200'
                             : 'bg-white/60 dark:bg-slate-800/40 border-slate-200/60 dark:border-white/5 text-slate-500'
                         }`}>
-                          <span className="block text-[9px] opacity-75 font-bold">{isRtl ? '📦 6 شهور' : '📦 6 Months'}</span>
+                          <span className="block text-[0.5625rem] opacity-75 font-bold">{isRtl ? '📦 6 شهور' : '📦 6 Months'}</span>
                           <span className="font-mono font-bold">{sixMonths.toLocaleString()} {currency}</span>
                         </div>
                         <div className={`p-1.5 rounded-xl border transition-all ${
@@ -2932,7 +2932,7 @@ function OwnerDashboard() {
                             ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-700 font-black text-amber-800 dark:text-amber-200'
                             : 'bg-white/60 dark:bg-slate-800/40 border-slate-200/60 dark:border-white/5 text-slate-500'
                         }`}>
-                          <span className="block text-[9px] opacity-75 font-bold">{isRtl ? '👑 سنوي' : '👑 Annual'}</span>
+                          <span className="block text-[0.5625rem] opacity-75 font-bold">{isRtl ? '👑 سنوي' : '👑 Annual'}</span>
                           <span className="font-mono font-bold">{yearly.toLocaleString()} {currency}</span>
                         </div>
                       </div>
@@ -2941,13 +2941,13 @@ function OwnerDashboard() {
                     {/* AI & Branches Highlights */}
                     <div className="grid grid-cols-2 gap-2 mb-3 p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/60 dark:border-white/5 text-center">
                       <div>
-                        <span className="text-[10px] text-muted-foreground block font-bold">{isRtl ? 'المساعد الذكي AI' : 'AI Assistant'}</span>
+                        <span className="text-[0.625rem] text-muted-foreground block font-bold">{isRtl ? 'المساعد الذكي AI' : 'AI Assistant'}</span>
                         <span className={`text-xs font-black font-mono ${pkg.allowAi === false ? 'text-rose-600' : 'text-purple-700 dark:text-purple-400'}`}>
                           {pkg.allowAi === false ? (isRtl ? '🚫 معطل تماماً' : '🚫 Completely disabled') : `${(pkg.aiResponsesLimit || 100).toLocaleString()} ${isRtl ? 'رد' : 'replies'}`}
                         </span>
                       </div>
                       <div>
-                        <span className="text-[10px] text-muted-foreground block font-bold">{isRtl ? 'عدد الفروع' : 'Branches'}</span>
+                        <span className="text-[0.625rem] text-muted-foreground block font-bold">{isRtl ? 'عدد الفروع' : 'Branches'}</span>
                         <span className={`text-xs font-black font-mono ${pkg.allowBranches === false ? 'text-slate-600' : 'text-blue-700 dark:text-blue-400'}`}>
                           {pkg.allowBranches === false ? (isRtl ? 'فرع رئيسي فقط' : 'Main branch only') : `${pkg.maxBranches || 1} ${pkg.maxBranches === 1 ? (isRtl ? 'فرع' : 'branch') : (isRtl ? 'فروع' : 'branches')}`}
                         </span>
@@ -2956,28 +2956,28 @@ function OwnerDashboard() {
 
                     {/* Feature Gating Pills Status */}
                     <div className="flex flex-wrap gap-1.5 mb-4">
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border ${
+                      <span className={`text-[0.625rem] font-bold px-2 py-0.5 rounded-lg border ${
                         pkg.allowFinance !== false
                           ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
                           : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800 line-through'
                       }`}>
                         {isRtl ? 'الحسابات' : 'Accounts'}
                       </span>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border ${
+                      <span className={`text-[0.625rem] font-bold px-2 py-0.5 rounded-lg border ${
                         pkg.allowDrugs !== false
                           ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
                           : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800 line-through'
                       }`}>
                         {isRtl ? 'الأدوية' : 'Drugs'}
                       </span>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border ${
+                      <span className={`text-[0.625rem] font-bold px-2 py-0.5 rounded-lg border ${
                         pkg.allowPrescriptions !== false
                           ? 'bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800'
                           : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800 line-through'
                       }`}>
                         {isRtl ? 'الروشتات' : 'Prescriptions'}
                       </span>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-lg border ${
+                      <span className={`text-[0.625rem] font-bold px-2 py-0.5 rounded-lg border ${
                         pkg.allowOnlineBooking !== false
                           ? 'bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800'
                           : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800 line-through'
@@ -2988,7 +2988,7 @@ function OwnerDashboard() {
 
                     {/* Features List */}
                     <div className="space-y-2 mb-6">
-                      <span className="text-[11px] font-black text-foreground block">{isRtl ? 'مميزات الباقة:' : 'Package features:'}</span>
+                      <span className="text-[0.6875rem] font-black text-foreground block">{isRtl ? 'مميزات الباقة:' : 'Package features:'}</span>
                       {Array.isArray(pkg.features) && pkg.features.map((feat: string, idx: number) => (
                         <div key={idx} className="flex items-start gap-2 text-xs text-muted-foreground">
                           <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
@@ -3092,7 +3092,7 @@ function OwnerDashboard() {
                           <button
                             type="button"
                             onClick={() => setPkgLogoUrl('')}
-                            className="text-[11px] font-bold text-rose-500 hover:text-rose-700 cursor-pointer"
+                            className="text-[0.6875rem] font-bold text-rose-500 hover:text-rose-700 cursor-pointer"
                           >
                             {isRtl ? 'إزالة اللوجو' : 'Remove logo'}
                           </button>
@@ -3111,9 +3111,9 @@ function OwnerDashboard() {
                     <div className="p-3 rounded-2xl bg-white border border-slate-200 flex items-center gap-3">
                       {renderPackageIcon({ logoUrl: pkgLogoUrl, icon: pkgIcon, color: pkgColor, name: pkgName }, 'lg')}
                       <div className="overflow-hidden">
-                        <span className="text-[10px] text-slate-400 block font-bold">{isRtl ? 'معاينة هوية الباقة:' : 'Package identity preview:'}</span>
+                        <span className="text-[0.625rem] text-slate-400 block font-bold">{isRtl ? 'معاينة هوية الباقة:' : 'Package identity preview:'}</span>
                         <h5 className="font-black text-sm text-[#182230] truncate">{pkgName || (isRtl ? 'اسم الباقة' : 'Package name')}</h5>
-                        <span className="text-[10px] font-mono font-bold" style={{ color: pkgColor }}>
+                        <span className="text-[0.625rem] font-mono font-bold" style={{ color: pkgColor }}>
                           {pkgColor}
                         </span>
                       </div>
@@ -3142,7 +3142,7 @@ function OwnerDashboard() {
                             title={ic.label}
                           >
                             <Icon className={`w-4 h-4 ${isSelected ? 'text-[#087CF4]' : 'text-slate-500'}`} />
-                            <span className="text-[9px] font-medium truncate max-w-[45px]">{ic.label}</span>
+                            <span className="text-[0.5625rem] font-medium truncate max-w-[45px]">{ic.label}</span>
                           </button>
                         )
                       })}
@@ -3190,7 +3190,7 @@ function OwnerDashboard() {
                         <Sparkles className="w-4 h-4 text-amber-500" />
                         <span>{isRtl ? 'تمييز الباقة بإطار متوهج (Recommended Card)' : 'Highlight package with a glowing frame (Recommended Card)'}</span>
                       </h4>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-[0.6875rem] text-slate-500 mt-0.5">
                         {isRtl ? 'تفعيل هذا الخيار يمنح كارت الباقة إطاراً متوهجاً ولوناً بارزاً لجذب انتباه الطبيب' : 'Enabling this gives the package card a glowing frame and a standout color to catch the doctor\'s attention'}
                       </p>
                     </div>
@@ -3208,7 +3208,7 @@ function OwnerDashboard() {
                         <button
                           type="button"
                           onClick={() => setPkgBadge('')}
-                          className="text-[11px] font-bold text-rose-600 hover:text-rose-800 cursor-pointer"
+                          className="text-[0.6875rem] font-bold text-rose-600 hover:text-rose-800 cursor-pointer"
                         >
                           {isRtl ? 'إزالة الشارة نهائياً (فارغ) ✕' : 'Remove badge (empty) ✕'}
                         </button>
@@ -3224,7 +3224,7 @@ function OwnerDashboard() {
 
                     {/* Quick Preset Badges */}
                     <div className="space-y-1 pt-1">
-                      <span className="text-[10px] font-bold text-slate-500 block">{isRtl ? 'نماذج ونصوص مقترحة للشارة (اضغط للاختيار السريع):' : 'Suggested badge texts (click to pick):'}</span>
+                      <span className="text-[0.625rem] font-bold text-slate-500 block">{isRtl ? 'نماذج ونصوص مقترحة للشارة (اضغط للاختيار السريع):' : 'Suggested badge texts (click to pick):'}</span>
                       <div className="flex flex-wrap gap-1.5">
                         {[
                           'الأكثر طلباً وموصى بها 🔥',
@@ -3239,7 +3239,7 @@ function OwnerDashboard() {
                             key={bIdx}
                             type="button"
                             onClick={() => setPkgBadge(txt)}
-                            className={`px-2.5 py-1 rounded-lg text-[10px] font-bold transition-all cursor-pointer border ${
+                            className={`px-2.5 py-1 rounded-lg text-[0.625rem] font-bold transition-all cursor-pointer border ${
                               pkgBadge === txt
                                 ? 'bg-amber-500 text-white border-amber-600 shadow-xs'
                                 : 'bg-white hover:bg-amber-100 text-slate-700 border-amber-200'
@@ -3261,7 +3261,7 @@ function OwnerDashboard() {
                         <Tag className="w-4 h-4 text-emerald-600" />
                         <span>{isRtl ? 'هيكلة أسعار الباقة (3 أسعار: شهري، 6 شهور، سنوي)' : 'Package Pricing (3 prices: monthly, 6 months, annual)'}</span>
                       </h4>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-[0.6875rem] text-slate-500 mt-0.5">
                         {isRtl ? 'تحدد هنا الأسعار الثلاثة المباشرة للباقة دون الحاجة لإنشاء باقات منفصلة لكل فترة' : 'Set the package\'s three direct prices here, without creating separate packages for each period'}
                       </p>
                     </div>
@@ -3280,7 +3280,7 @@ function OwnerDashboard() {
                           toast.error((isRtl ? 'يرجى إدخال السعر الشهري أولاً' : 'Please enter the monthly price first'))
                         }
                       }}
-                      className="h-8 px-3 rounded-xl text-[11px] font-bold text-blue-700 bg-white border-blue-200 hover:bg-blue-50 cursor-pointer flex items-center gap-1.5 shrink-0"
+                      className="h-8 px-3 rounded-xl text-[0.6875rem] font-bold text-blue-700 bg-white border-blue-200 hover:bg-blue-50 cursor-pointer flex items-center gap-1.5 shrink-0"
                     >
                       <Sparkles className="w-3.5 h-3.5 text-blue-500" />
                       <span>{isRtl ? 'احتساب تلقائي للـ 6 شهور والسنوي' : 'Auto-calculate 6-month and annual prices'}</span>
@@ -3306,7 +3306,7 @@ function OwnerDashboard() {
                         placeholder={(isRtl ? 'مثال: 600' : 'e.g. 600')}
                         className="h-10 text-xs font-mono font-bold rounded-xl bg-slate-50"
                       />
-                      <span className="text-[10px] text-teal-600 font-medium block">{isRtl ? 'لكل شهر' : 'per month'}</span>
+                      <span className="text-[0.625rem] text-teal-600 font-medium block">{isRtl ? 'لكل شهر' : 'per month'}</span>
                     </div>
 
                     {/* 6 Months Price */}
@@ -3323,7 +3323,7 @@ function OwnerDashboard() {
                         placeholder={(isRtl ? 'مثال: 3240' : 'e.g. 3240')}
                         className="h-10 text-xs font-mono font-bold rounded-xl bg-slate-50"
                       />
-                      <span className="text-[10px] text-purple-600 font-medium block">
+                      <span className="text-[0.625rem] text-purple-600 font-medium block">
                         {isRtl ? 'وفر 10% (يعادل' : 'Save 10% (equals'} {(Number(pkgPrice6Months) > 0 ? (Number(pkgPrice6Months) / 6).toFixed(0) : 0)} {isRtl ? 'ج.م/شهر)' : 'EGP/month)'}
                       </span>
                     </div>
@@ -3342,7 +3342,7 @@ function OwnerDashboard() {
                         placeholder={(isRtl ? 'مثال: 5760' : 'e.g. 5760')}
                         className="h-10 text-xs font-mono font-bold rounded-xl bg-slate-50"
                       />
-                      <span className="text-[10px] text-amber-600 font-medium block">
+                      <span className="text-[0.625rem] text-amber-600 font-medium block">
                         {isRtl ? 'وفر شهرين (يعادل' : 'Save 2 months (equals'} {(Number(pkgPriceYearly) > 0 ? (Number(pkgPriceYearly) / 12).toFixed(0) : 0)} {isRtl ? 'ج.م/شهر)' : 'EGP/month)'}
                       </span>
                     </div>
@@ -3360,7 +3360,7 @@ function OwnerDashboard() {
                         className="h-10 text-xs font-mono font-bold rounded-xl bg-white"
                         placeholder="100"
                       />
-                      <span className="text-[10px] text-slate-400">{isRtl ? 'عدد رسائل واستشارات الذكاء الاصطناعي المتاحة' : 'Number of AI messages and consultations available'}</span>
+                      <span className="text-[0.625rem] text-slate-400">{isRtl ? 'عدد رسائل واستشارات الذكاء الاصطناعي المتاحة' : 'Number of AI messages and consultations available'}</span>
                     </div>
                     <div className="space-y-1.5">
                       <Label className="text-xs font-bold text-slate-700">{isRtl ? 'الحد الأقصى للفروع' : 'Maximum branches'}</Label>
@@ -3373,7 +3373,7 @@ function OwnerDashboard() {
                         className="h-10 text-xs font-mono font-bold rounded-xl bg-white"
                         placeholder="1"
                       />
-                      <span className="text-[10px] text-slate-400">{isRtl ? 'كم فرع طبي مسموح للعيادة بإنشائه' : 'How many branches the clinic may create'}</span>
+                      <span className="text-[0.625rem] text-slate-400">{isRtl ? 'كم فرع طبي مسموح للعيادة بإنشائه' : 'How many branches the clinic may create'}</span>
                     </div>
                   </div>
                 </div>
@@ -3386,11 +3386,11 @@ function OwnerDashboard() {
                         <ShieldCheck className="w-4 h-4 text-amber-600" />
                         <span>{isRtl ? 'التحكم في تفعيل وقفل ميزات المنصة (Feature Permissions)' : 'Platform Feature Permissions'}</span>
                       </h4>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-[0.6875rem] text-slate-500 mt-0.5">
                         {isRtl ? 'أي ميزة يتم إغلاقها هنا تُقفل تماماً على الطبيب وتختفي من القائمة وتُمنع من الفتح' : 'Any feature locked here is fully locked for the doctor, hidden from the menu and blocked from opening'}
                       </p>
                     </div>
-                    <Badge variant="outline" className="text-[10px] font-bold text-amber-700 bg-white border-amber-300">
+                    <Badge variant="outline" className="text-[0.625rem] font-bold text-amber-700 bg-white border-amber-300">
                       {isRtl ? 'تحكم كامل للمالك' : 'Full owner control'}
                     </Badge>
                   </div>
@@ -3406,7 +3406,7 @@ function OwnerDashboard() {
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
                             {isRtl ? 'الحسابات والتقارير المالية' : 'Accounts & Financial Reports'}
                           </Label>
-                          <span className="text-[10px] text-slate-400 block">{isRtl ? 'المصروفات والإيرادات وأرباح العيادة' : 'Clinic expenses, revenue and profit'}</span>
+                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'المصروفات والإيرادات وأرباح العيادة' : 'Clinic expenses, revenue and profit'}</span>
                         </div>
                       </div>
                       <Switch checked={pkgAllowFinance} onCheckedChange={val => handleTogglePackageFeature('finance', val)} />
@@ -3422,7 +3422,7 @@ function OwnerDashboard() {
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
                             {isRtl ? 'دليل وأسعار الأدوية' : 'Drug Directory & Prices'}
                           </Label>
-                          <span className="text-[10px] text-slate-400 block">{isRtl ? 'البحث في الأدوية والأسعار اليومية والبدائل' : 'Search medicines, daily prices and alternatives'}</span>
+                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'البحث في الأدوية والأسعار اليومية والبدائل' : 'Search medicines, daily prices and alternatives'}</span>
                         </div>
                       </div>
                       <Switch checked={pkgAllowDrugs} onCheckedChange={val => handleTogglePackageFeature('drugs', val)} />
@@ -3438,7 +3438,7 @@ function OwnerDashboard() {
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
                             {isRtl ? 'الروشتات الطبية الذكية' : 'Smart Prescriptions'}
                           </Label>
-                          <span className="text-[10px] text-slate-400 block">{isRtl ? 'تحرير وطباعة ومشاركة الروشتة للمريض' : 'Write, print and share prescriptions with patients'}</span>
+                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'تحرير وطباعة ومشاركة الروشتة للمريض' : 'Write, print and share prescriptions with patients'}</span>
                         </div>
                       </div>
                       <Switch checked={pkgAllowPrescriptions} onCheckedChange={val => handleTogglePackageFeature('prescriptions', val)} />
@@ -3454,7 +3454,7 @@ function OwnerDashboard() {
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
                             {isRtl ? 'تصميم وقالب روشتة مخصص' : 'Custom Prescription Template'}
                           </Label>
-                          <span className="text-[10px] text-slate-400 block">{isRtl ? 'رفع تصميم مخصص للروشتة خاص بالعيادة' : 'Upload a clinic-specific prescription design'}</span>
+                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'رفع تصميم مخصص للروشتة خاص بالعيادة' : 'Upload a clinic-specific prescription design'}</span>
                         </div>
                       </div>
                       <Switch checked={pkgAllowCustomTemplate} onCheckedChange={val => handleTogglePackageFeature('customTemplate', val)} />
@@ -3470,7 +3470,7 @@ function OwnerDashboard() {
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
                             {isRtl ? 'تعديل هوية العيادة والألوان' : 'Edit Clinic Branding & Colors'}
                           </Label>
-                          <span className="text-[10px] text-slate-400 block">{isRtl ? 'سماح الطبيب بتغيير الشعار والألوان بنفسه' : 'Let the doctor change the logo and colors'}</span>
+                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'سماح الطبيب بتغيير الشعار والألوان بنفسه' : 'Let the doctor change the logo and colors'}</span>
                         </div>
                       </div>
                       <Switch checked={pkgAllowBranding} onCheckedChange={val => handleTogglePackageFeature('branding', val)} />
@@ -3486,7 +3486,7 @@ function OwnerDashboard() {
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
                             {isRtl ? 'تنبيهات المرضى وواتساب' : 'Patient Alerts & WhatsApp'}
                           </Label>
-                          <span className="text-[10px] text-slate-400 block">{isRtl ? 'إرسال رسائل تذكير الدور والمواعيد تلقائياً' : 'Send queue and appointment reminders automatically'}</span>
+                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'إرسال رسائل تذكير الدور والمواعيد تلقائياً' : 'Send queue and appointment reminders automatically'}</span>
                         </div>
                       </div>
                       <Switch checked={pkgAllowPatientAlerts} onCheckedChange={val => handleTogglePackageFeature('patientAlerts', val)} />
@@ -3502,7 +3502,7 @@ function OwnerDashboard() {
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
                             {isRtl ? 'المساعد الذكي (AI Chatbot)' : 'AI Assistant (AI Chatbot)'}
                           </Label>
-                          <span className="text-[10px] text-slate-400 block">{isRtl ? 'الشات بوت الطبي الذكي وتدريبه للعيادة' : 'The clinic\'s smart medical chatbot and its training'}</span>
+                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'الشات بوت الطبي الذكي وتدريبه للعيادة' : 'The clinic\'s smart medical chatbot and its training'}</span>
                         </div>
                       </div>
                       <Switch checked={pkgAllowAi} onCheckedChange={val => handleTogglePackageFeature('ai', val)} />
@@ -3518,7 +3518,7 @@ function OwnerDashboard() {
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
                             {isRtl ? 'إدارة الفروع المتعددة' : 'Multi-Branch Management'}
                           </Label>
-                          <span className="text-[10px] text-slate-400 block">{isRtl ? 'إمكانية فتح أكثر من فرع طبي للعيادة' : 'Allow the clinic to open more than one branch'}</span>
+                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'إمكانية فتح أكثر من فرع طبي للعيادة' : 'Allow the clinic to open more than one branch'}</span>
                         </div>
                       </div>
                       <Switch checked={pkgAllowBranches} onCheckedChange={val => handleTogglePackageFeature('branches', val)} />
@@ -3534,7 +3534,7 @@ function OwnerDashboard() {
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
                             {isRtl ? 'بوابة الحجز الذاتي للمرضى وتتبع الدور' : 'Patient Self-Booking Portal & Queue Tracking'}
                           </Label>
-                          <span className="text-[10px] text-slate-400 block">{isRtl ? 'تفعيل رابط الحجز الإلكتروني للمرضى وتتبع الطابور الحي' : 'Enable the online booking link and live queue tracking for patients'}</span>
+                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'تفعيل رابط الحجز الإلكتروني للمرضى وتتبع الطابور الحي' : 'Enable the online booking link and live queue tracking for patients'}</span>
                         </div>
                       </div>
                       <Switch checked={pkgAllowOnlineBooking} onCheckedChange={val => handleTogglePackageFeature('onlineBooking', val)} />
@@ -3550,7 +3550,7 @@ function OwnerDashboard() {
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
                             {isRtl ? 'شاشة التلفزيون الذكية والنداء الصوتي (Smart TV)' : 'Smart TV Screen & Voice Calling'}
                           </Label>
-                          <span className="text-[10px] text-slate-400 block">{isRtl ? 'شاشة الانتظار للعيادة مع النداء الصوتي والشريط الإخباري' : 'Clinic waiting screen with voice calls and news ticker'}</span>
+                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'شاشة الانتظار للعيادة مع النداء الصوتي والشريط الإخباري' : 'Clinic waiting screen with voice calls and news ticker'}</span>
                         </div>
                       </div>
                       <Switch checked={pkgAllowTvScreen} onCheckedChange={val => handleTogglePackageFeature('tvScreen', val)} />
@@ -3566,7 +3566,7 @@ function OwnerDashboard() {
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
                             {isRtl ? 'التحليلات والإحصائيات وتوزيع المرضى (Analytics)' : 'Analytics & Patient Distribution'}
                           </Label>
-                          <span className="text-[10px] text-slate-400 block">{isRtl ? 'رسوم بيانية، مؤشرات الأداء، وخريطة التوزيع الجغرافي للمرضى' : 'Charts, KPIs and the patient geography map'}</span>
+                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'رسوم بيانية، مؤشرات الأداء، وخريطة التوزيع الجغرافي للمرضى' : 'Charts, KPIs and the patient geography map'}</span>
                         </div>
                       </div>
                       <Switch checked={pkgAllowAnalytics} onCheckedChange={val => handleTogglePackageFeature('analytics', val)} />
@@ -3630,7 +3630,7 @@ function OwnerDashboard() {
 
                   {/* Direct Multi-line Textarea for Bulk Editing */}
                   <div className="space-y-1.5 pt-2 border-t border-slate-200">
-                    <Label className="text-[11px] font-bold text-slate-500">
+                    <Label className="text-[0.6875rem] font-bold text-slate-500">
                       {isRtl ? 'أو تعديل قائمة المميزات مباشرة (سطر واحد لكل ميزة للنسخ واللصق السريع):' : 'Or edit the feature list directly (one feature per line for quick copy and paste):'}
                     </Label>
                     <textarea
@@ -3732,7 +3732,7 @@ function OwnerDashboard() {
                       }`}
                     >
                       <span
-                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${
+                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[0.625rem] font-black shrink-0 ${
                           active
                             ? 'bg-white/20 text-white'
                             : item.done
@@ -3760,7 +3760,7 @@ function OwnerDashboard() {
                       {isRtl ? 'استيراد وتعبئة البيانات من طلب عيادة مسجل:' : 'Import and fill data from a registered clinic request:'}
                     </span>
                     {selectedRequestIdForCreation && (
-                      <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200">
+                      <span className="text-[0.6875rem] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200">
                         {isRtl ? '✓ تم ربط بيانات الطلب بنجاح' : '✓ Request data linked'}
                       </span>
                     )}
@@ -3813,7 +3813,7 @@ function OwnerDashboard() {
                   <div className="space-y-1.5">
                     <Label className="text-xs font-bold text-slate-600 flex items-center justify-between">
                       <span>{isRtl ? 'رابط العيادة الخاص (Subdomain) *' : 'Clinic subdomain link *'}</span>
-                      <span className="text-[10px] text-[#087CF4] font-mono" dir="ltr">.yalla-clinic.com</span>
+                      <span className="text-[0.625rem] text-[#087CF4] font-mono" dir="ltr">.yalla-clinic.com</span>
                     </Label>
                     <div className="flex items-center rounded-xl border border-slate-200 bg-white overflow-hidden shadow-2xs focus-within:border-[#087CF4] focus-within:ring-2 focus-within:ring-[#087CF4]/20" dir="ltr">
                       <span className="px-2.5 text-xs text-slate-400 select-none bg-slate-50 border-r border-slate-200 py-2">
@@ -3831,7 +3831,7 @@ function OwnerDashboard() {
                         .yalla-clinic.com
                       </span>
                     </div>
-                    <p className="text-[10px] text-slate-400 font-sans">
+                    <p className="text-[0.625rem] text-slate-400 font-sans">
                       {isRtl ? 'الرابط المباشر للعيادة:' : 'Clinic direct link:'} <strong className="text-[#087CF4] font-mono" dir="ltr">https://{slug || (isRtl ? 'اسم-الدكتور' : 'doctor-name')}.yalla-clinic.com</strong>
                     </p>
                   </div>
@@ -3888,7 +3888,7 @@ function OwnerDashboard() {
                       <MapPin className="w-3.5 h-3.5 text-[#087CF4]" />
                       {isRtl ? 'عنوان العيادة التفصيلي' : 'Full clinic address'}
                     </Label>
-                    <span className="text-[10px] text-slate-400 font-medium">
+                    <span className="text-[0.625rem] text-slate-400 font-medium">
                       {isRtl ? 'يظهر للمرضى على الخريطة وصفحة الحجز والروشتة' : 'Shown to patients on the map, booking page and prescriptions'}
                     </span>
                   </div>
@@ -3916,7 +3916,7 @@ function OwnerDashboard() {
                       <FileSignature className="w-5 h-5 text-[#087CF4]" />
                       <h4 className="font-bold text-xs">{isRtl ? 'صورة تصميم ورقة الروشتة المطبوعة (A4 Template)' : 'Printed prescription sheet design (A4 Template)'}</h4>
                     </div>
-                    <p className="text-[11px] text-slate-500">
+                    <p className="text-[0.6875rem] text-slate-500">
                       {isRtl ? 'ارفع صورة تصميم الروشتة الخاص بالعيادة مباشرة من الجهاز ليتم طباعة بيانات الكشف والأدوية عليها تلقائياً (الحد الأقصى 2 ميجابايت).' : 'Upload the clinic\'s prescription design image from your device so visit and medicine details print on it automatically (max 2 MB).'}
                     </p>
                     
@@ -3936,7 +3936,7 @@ function OwnerDashboard() {
                         <Bot className="w-5 h-5 text-purple-600" />
                         <h4 className="font-bold text-xs">{isRtl ? 'زر تشغيل / تعطيل المساعد الذكي (AI Chatbot) للعيادة' : 'Enable / disable the clinic\'s AI assistant (AI Chatbot)'}</h4>
                       </div>
-                      <p className="text-[11px] text-slate-500 mt-1 leading-relaxed">
+                      <p className="text-[0.6875rem] text-slate-500 mt-1 leading-relaxed">
                         {isRtl ? 'عند قفل هذه الميزة، تختفي خانة تدريب المساعد الذكي والفقاعة العائمة تماماً من لوحة تحكم الطبيب وصفحة المرضى، ولن تظهر كخانة بالعيادة.' : 'When this feature is locked, the AI training section and the floating chat bubble disappear completely from the doctor dashboard and patient page, and will not appear for the clinic.'}
                       </p>
                     </div>
@@ -3947,7 +3947,7 @@ function OwnerDashboard() {
                           <Label className="text-xs font-black text-slate-800 block">
                             {isRtl ? 'حالة الذكاء الاصطناعي لهذه العيادة:' : 'AI status for this clinic:'}
                           </Label>
-                          <span className={`text-[11px] font-bold ${aiEnabled ? 'text-purple-600' : 'text-slate-400'}`}>
+                          <span className={`text-[0.6875rem] font-bold ${aiEnabled ? 'text-purple-600' : 'text-slate-400'}`}>
                             {aiEnabled ? (isRtl ? '● مفعل ويعمل بالعيادة' : '● Enabled and running at the clinic') : (isRtl ? '○ معطل ومحذوف من القائمة' : '○ Disabled and removed from the menu')}
                           </span>
                         </div>
@@ -3958,7 +3958,7 @@ function OwnerDashboard() {
                       </div>
 
                       <div className="pt-2 border-t border-slate-100">
-                        <Label className="text-[11px] font-bold text-slate-500">{isRtl ? 'مفتاح API مخصص للعيادة (اختياري)' : 'Clinic-specific API key (optional)'}</Label>
+                        <Label className="text-[0.6875rem] font-bold text-slate-500">{isRtl ? 'مفتاح API مخصص للعيادة (اختياري)' : 'Clinic-specific API key (optional)'}</Label>
                         <PasswordInput
                           value={aiApiKey}
                           onChange={e => setAiApiKey(e.target.value)}
@@ -3971,14 +3971,14 @@ function OwnerDashboard() {
                       {/* AI Quota & Auto-Stop Controls */}
                       <div className="pt-3 border-t border-slate-100 space-y-2">
                         <div className="flex items-center justify-between">
-                          <Label className="text-[11px] font-bold text-slate-800">
+                          <Label className="text-[0.6875rem] font-bold text-slate-800">
                             {isRtl ? 'الحد الأقصى لعدد ردود المساعد الذكي (AI Responses Quota)' : 'Maximum AI assistant replies (AI Responses Quota)'}
                           </Label>
                           {editingId && (
                             <button
                               type="button"
                               onClick={() => handleResetAiCount(editingId)}
-                              className="text-[10px] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-lg cursor-pointer transition-colors"
+                              className="text-[0.625rem] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-lg cursor-pointer transition-colors"
                             >
                               {isRtl ? 'تصفير عداد الردود' : 'Reset reply counter'}
                             </button>
@@ -3994,16 +3994,16 @@ function OwnerDashboard() {
                               className="h-9 text-xs font-mono font-bold rounded-lg"
                               placeholder="100"
                             />
-                            <span className="text-[10px] text-slate-400">{isRtl ? 'الحد الأقصى المسموح للعيادة' : 'Maximum allowed for the clinic'}</span>
+                            <span className="text-[0.625rem] text-slate-400">{isRtl ? 'الحد الأقصى المسموح للعيادة' : 'Maximum allowed for the clinic'}</span>
                           </div>
                           <div className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-center">
-                            <span className="text-[10px] text-slate-500 block font-medium">{isRtl ? 'الردود المستهلكة:' : 'Replies used:'}</span>
+                            <span className="text-[0.625rem] text-slate-500 block font-medium">{isRtl ? 'الردود المستهلكة:' : 'Replies used:'}</span>
                             <span className="text-xs font-mono font-black text-purple-700">
                               {aiResponsesCount} / {aiResponsesLimit}
                             </span>
                           </div>
                         </div>
-                        <p className="text-[10px] text-slate-400 leading-normal">
+                        <p className="text-[0.625rem] text-slate-400 leading-normal">
                           {isRtl ? 'إذا وصل عدد ردود البوت إلى هذا الحد، سيتوقف المساعد الذكي تلقائياً عن الرد ويعتذر للمريض ويطلب منه التواصل هاتفياً، كما يتم إرسال إشعار فوري للطبيب في لوحة العيادة.' : 'When the bot reaches this limit, the AI assistant automatically stops replying, apologizes to the patient and asks them to call, and the doctor gets an instant notification in the clinic dashboard.'}
                         </p>
                       </div>
@@ -4027,12 +4027,12 @@ function OwnerDashboard() {
                         <Label className="text-xs font-black text-slate-800 block">
                           {isRtl ? 'تفعيل نظام الفروع المتعددة' : 'Enable multi-branch system'}
                         </Label>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
+                        <p className="text-[0.6875rem] text-slate-500 mt-0.5">
                           {isRtl ? 'إذا تم إيقافه، تعمل العيادة بنظام الفرع الواحد فقط' : 'If disabled, the clinic runs as a single branch only'}
                         </p>
                       </div>
                       <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                        <span className={`text-[11px] font-bold ${branchesEnabled ? 'text-blue-600' : 'text-slate-400'}`}>
+                        <span className={`text-[0.6875rem] font-bold ${branchesEnabled ? 'text-blue-600' : 'text-slate-400'}`}>
                           {branchesEnabled ? (isRtl ? '● باقة فروع متعددة' : '● Multi-branch package') : (isRtl ? '○ فرع رئيسي فقط' : '○ Main branch only')}
                         </span>
                         <Switch checked={branchesEnabled} onCheckedChange={setBranchesEnabled} />
@@ -4044,7 +4044,7 @@ function OwnerDashboard() {
                       <Label className="text-xs font-black text-slate-800 block">
                         {isRtl ? 'الحد الأقصى للفروع المسموحة (Branch Quota)' : 'Maximum allowed branches (Branch Quota)'}
                       </Label>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-[0.6875rem] text-slate-500">
                         {isRtl ? 'العدد الإجمالي للفروع المسموح للعيادة بإنشائها' : 'Total number of branches the clinic may create'}
                       </p>
                       <Input
@@ -4064,12 +4064,12 @@ function OwnerDashboard() {
                         <Label className="text-xs font-black text-slate-800 block">
                           {isRtl ? 'سماح الطبيب بإنشاء فروع' : 'Allow doctor to create branches'}
                         </Label>
-                        <p className="text-[11px] text-slate-500 mt-0.5">
+                        <p className="text-[0.6875rem] text-slate-500 mt-0.5">
                           {isRtl ? 'السماح للطبيب بإنشاء فروع بنفسه من لوحة العيادة' : 'Let the doctor create branches from the clinic dashboard'}
                         </p>
                       </div>
                       <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                        <span className={`text-[11px] font-bold ${branchCreationAllowed ? 'text-emerald-600' : 'text-amber-600'}`}>
+                        <span className={`text-[0.6875rem] font-bold ${branchCreationAllowed ? 'text-emerald-600' : 'text-amber-600'}`}>
                           {branchCreationAllowed ? (isRtl ? '● مسموح للطبيب' : '● Allowed for doctor') : (isRtl ? '○ محظور (بواسطة المالك فقط)' : '○ Blocked (owner only)')}
                         </span>
                         <Switch
@@ -4097,12 +4097,12 @@ function OwnerDashboard() {
                       <Label className="text-xs font-black text-slate-800 block">
                         {isRtl ? 'السماح للطبيب بتعديل الهوية والألوان والشعار' : 'Allow the doctor to edit branding, colors and logo'}
                       </Label>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-[0.6875rem] text-slate-500 mt-0.5">
                         {isRtl ? 'عند الإيقاف، يقفل قسم الهوية في إعدادات العيادة ولا يمكن للطبيب تغيير الألوان أو الشعار' : 'When disabled, the branding section in clinic settings is locked and the doctor cannot change colors or logo'}
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className={`text-[11px] font-bold ${allowDoctorEditBranding ? 'text-emerald-600' : 'text-amber-600'}`}>
+                      <span className={`text-[0.6875rem] font-bold ${allowDoctorEditBranding ? 'text-emerald-600' : 'text-amber-600'}`}>
                         {allowDoctorEditBranding ? (isRtl ? '● مسموح للطبيب التعديل' : '● Doctor may edit') : (isRtl ? '○ مغلق (تحكم المالك حصراً)' : '○ Locked (owner control only)')}
                       </span>
                       <Switch
@@ -4382,7 +4382,7 @@ function OwnerDashboard() {
                       <Label className="text-xs font-black text-slate-700 cursor-pointer block" onClick={() => setIsPaid(!isPaid)}>
                         {isRtl ? 'سداد الاشتراك' : 'Subscription payment'}
                       </Label>
-                      <span className={`text-[10px] font-bold block ${isPaid ? 'text-emerald-600' : 'text-rose-600'}`}>
+                      <span className={`text-[0.625rem] font-bold block ${isPaid ? 'text-emerald-600' : 'text-rose-600'}`}>
                         {isPaid ? (isRtl ? 'تم الدفع ✅' : 'Paid ✅') : (isRtl ? 'غير مسدد 🛑' : 'Unpaid 🛑')}
                       </span>
                     </div>
@@ -4408,11 +4408,11 @@ function OwnerDashboard() {
                         <ShieldCheck className="w-4 h-4 text-[#087CF4]" />
                         <span>{isRtl ? 'التحكم الدقيق في صلاحيات وميزات هذه العيادة (Custom Feature Overrides)' : 'Custom Feature Overrides for This Clinic'}</span>
                       </h4>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
+                      <p className="text-[0.6875rem] text-slate-500 mt-0.5">
                         {isRtl ? 'تم أخذ الصلاحيات تلقائياً من الباقة المختارة أعلاه، ويمكنك تفعيل أو قفل أي ميزة محددة حصرياً لهذه العيادة' : 'Permissions were taken from the package selected above; you can enable or lock any specific feature for this clinic only'}
                       </p>
                     </div>
-                    <Badge variant="outline" className="text-[10px] font-bold text-[#087CF4] bg-white border-[#087CF4]/20">
+                    <Badge variant="outline" className="text-[0.625rem] font-bold text-[#087CF4] bg-white border-[#087CF4]/20">
                       {isRtl ? 'تخصيص الصلاحيات للعيادة' : 'Customize clinic permissions'}
                     </Badge>
                   </div>
@@ -4424,7 +4424,7 @@ function OwnerDashboard() {
                         <Receipt className="w-4 h-4 text-emerald-600" />
                         <div>
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'الحسابات والمالية' : 'Accounts & Finance'}</Label>
-                          <span className="text-[9px] text-slate-400">{isRtl ? 'إيرادات ومصروفات' : 'Revenue & expenses'}</span>
+                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'إيرادات ومصروفات' : 'Revenue & expenses'}</span>
                         </div>
                       </div>
                       <Switch checked={allowFinance} onCheckedChange={setAllowFinance} />
@@ -4436,7 +4436,7 @@ function OwnerDashboard() {
                         <Pill className="w-4 h-4 text-blue-600" />
                         <div>
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'دليل وأسعار الأدوية' : 'Drug Directory & Prices'}</Label>
-                          <span className="text-[9px] text-slate-400">{isRtl ? 'قاعدة الأدوية والبدائل' : 'Drugs & alternatives database'}</span>
+                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'قاعدة الأدوية والبدائل' : 'Drugs & alternatives database'}</span>
                         </div>
                       </div>
                       <Switch checked={allowDrugs} onCheckedChange={setAllowDrugs} />
@@ -4448,7 +4448,7 @@ function OwnerDashboard() {
                         <FileSignature className="w-4 h-4 text-teal-600" />
                         <div>
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'الروشتة الذكية' : 'Smart prescription'}</Label>
-                          <span className="text-[9px] text-slate-400">{isRtl ? 'تحرير وطباعة ومشاركة' : 'Write, print and share'}</span>
+                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'تحرير وطباعة ومشاركة' : 'Write, print and share'}</span>
                         </div>
                       </div>
                       <Switch checked={allowPrescriptions} onCheckedChange={setAllowPrescriptions} />
@@ -4460,7 +4460,7 @@ function OwnerDashboard() {
                         <Sparkles className="w-4 h-4 text-purple-600" />
                         <div>
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'قالب روشتة مخصص' : 'Custom prescription template'}</Label>
-                          <span className="text-[9px] text-slate-400">{isRtl ? 'ورق مطبوع خاص بالعيادة' : 'Clinic-specific printed paper'}</span>
+                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'ورق مطبوع خاص بالعيادة' : 'Clinic-specific printed paper'}</span>
                         </div>
                       </div>
                       <Switch checked={allowCustomTemplate} onCheckedChange={setAllowCustomTemplate} />
@@ -4472,7 +4472,7 @@ function OwnerDashboard() {
                         <Palette className="w-4 h-4 text-amber-600" />
                         <div>
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'تعديل الطبيب للهوية' : 'Doctor edits branding'}</Label>
-                          <span className="text-[9px] text-slate-400">{isRtl ? 'تغيير اللوجو والألوان' : 'Change logo and colors'}</span>
+                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'تغيير اللوجو والألوان' : 'Change logo and colors'}</span>
                         </div>
                       </div>
                       <Switch checked={allowDoctorEditBranding} onCheckedChange={setAllowDoctorEditBranding} />
@@ -4484,7 +4484,7 @@ function OwnerDashboard() {
                         <Bell className="w-4 h-4 text-rose-600" />
                         <div>
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'تنبيهات المرضى وواتساب' : 'Patient Alerts & WhatsApp'}</Label>
-                          <span className="text-[9px] text-slate-400">{isRtl ? 'رسائل وتذكيرات الدور' : 'Queue messages & reminders'}</span>
+                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'رسائل وتذكيرات الدور' : 'Queue messages & reminders'}</span>
                         </div>
                       </div>
                       <Switch checked={allowPatientAlerts} onCheckedChange={setAllowPatientAlerts} />
@@ -4496,7 +4496,7 @@ function OwnerDashboard() {
                         <Bot className="w-4 h-4 text-purple-600" />
                         <div>
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'المساعد الذكي AI' : 'AI Assistant'}</Label>
-                          <span className="text-[9px] text-slate-400">{isRtl ? 'تشغيل الشات بوت الطبي' : 'Run the medical chatbot'}</span>
+                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'تشغيل الشات بوت الطبي' : 'Run the medical chatbot'}</span>
                         </div>
                       </div>
                       <Switch checked={aiEnabled} onCheckedChange={setAiEnabled} />
@@ -4508,7 +4508,7 @@ function OwnerDashboard() {
                         <Building2 className="w-4 h-4 text-cyan-600" />
                         <div>
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'الفروع المتعددة' : 'Multiple branches'}</Label>
-                          <span className="text-[9px] text-slate-400">{isRtl ? 'إدارة فروع العيادة' : 'Manage clinic branches'}</span>
+                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'إدارة فروع العيادة' : 'Manage clinic branches'}</span>
                         </div>
                       </div>
                       <Switch checked={branchesEnabled} onCheckedChange={setBranchesEnabled} />
@@ -4520,7 +4520,7 @@ function OwnerDashboard() {
                         <Calendar className="w-4 h-4 text-emerald-600" />
                         <div>
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'بوابة الحجز الذاتي للمرضى وتتبع الدور' : 'Patient Self-Booking Portal & Queue Tracking'}</Label>
-                          <span className="text-[9px] text-slate-400">{isRtl ? 'تفعيل رابط الحجز الإلكتروني للمرضى وتتبع الطابور الحي' : 'Enable the online booking link and live queue tracking for patients'}</span>
+                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'تفعيل رابط الحجز الإلكتروني للمرضى وتتبع الطابور الحي' : 'Enable the online booking link and live queue tracking for patients'}</span>
                         </div>
                       </div>
                       <Switch checked={allowOnlineBooking} onCheckedChange={setAllowOnlineBooking} />
@@ -4532,7 +4532,7 @@ function OwnerDashboard() {
                         <Tv className="w-4 h-4 text-indigo-600" />
                         <div>
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'شاشة التلفزيون الذكية والنداء الصوتي (Smart TV)' : 'Smart TV Screen & Voice Calling'}</Label>
-                          <span className="text-[9px] text-slate-400">{isRtl ? 'تشغيل أو قفل شاشة التلفزيون والنداء الصوتي الذكي على هذه العيادة' : 'Enable or lock the smart TV screen and voice calling for this clinic'}</span>
+                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'تشغيل أو قفل شاشة التلفزيون والنداء الصوتي الذكي على هذه العيادة' : 'Enable or lock the smart TV screen and voice calling for this clinic'}</span>
                         </div>
                       </div>
                       <Switch checked={allowTvScreen} onCheckedChange={setAllowTvScreen} />
@@ -4544,7 +4544,7 @@ function OwnerDashboard() {
                         <BarChart3 className="w-4 h-4 text-cyan-600" />
                         <div>
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'التحليلات والإحصائيات وتوزيع المرضى (Analytics)' : 'Analytics & Patient Distribution'}</Label>
-                          <span className="text-[9px] text-slate-400">{isRtl ? 'إظهار أو حجب تبويب التحليلات والإحصائيات والخريطة الجغرافية للعيادة' : 'Show or hide the analytics, statistics and geography map tab for the clinic'}</span>
+                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'إظهار أو حجب تبويب التحليلات والإحصائيات والخريطة الجغرافية للعيادة' : 'Show or hide the analytics, statistics and geography map tab for the clinic'}</span>
                         </div>
                       </div>
                       <Switch checked={allowAnalytics} onCheckedChange={setAllowAnalytics} />
@@ -4556,7 +4556,7 @@ function OwnerDashboard() {
                         <Receipt className="w-4 h-4 text-amber-600" />
                         <div>
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'المصروفات والتقارير المالية' : 'Expenses & Financial Reports'}</Label>
-                          <span className="text-[9px] text-slate-400">{isRtl ? 'تبويب المصروفات والتدفق النقدي' : 'Expenses and cash flow tab'}</span>
+                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'تبويب المصروفات والتدفق النقدي' : 'Expenses and cash flow tab'}</span>
                         </div>
                       </div>
                       <Switch checked={expensesEnabled} onCheckedChange={setExpensesEnabled} />
@@ -4567,7 +4567,7 @@ function OwnerDashboard() {
                         <Package className="w-4 h-4 text-emerald-600" />
                         <div>
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'المخزون والمستلزمات' : 'Inventory & Supplies'}</Label>
-                          <span className="text-[9px] text-slate-400">{isRtl ? 'إدارة الأصناف والكميات والصلاحية' : 'Manage items, quantities and expiry'}</span>
+                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'إدارة الأصناف والكميات والصلاحية' : 'Manage items, quantities and expiry'}</span>
                         </div>
                       </div>
                       <Switch checked={inventoryEnabled} onCheckedChange={setInventoryEnabled} />
@@ -4578,7 +4578,7 @@ function OwnerDashboard() {
                         <CreditCard className="w-4 h-4 text-teal-600" />
                         <div>
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'المشتريات والموردون' : 'Purchasing & Suppliers'}</Label>
-                          <span className="text-[9px] text-slate-400">{isRtl ? 'فواتير الشراء والربط بالمصروفات' : 'Purchase invoices linked to expenses'}</span>
+                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'فواتير الشراء والربط بالمصروفات' : 'Purchase invoices linked to expenses'}</span>
                         </div>
                       </div>
                       <Switch checked={purchasesEnabled} onCheckedChange={setPurchasesEnabled} />
@@ -4590,7 +4590,7 @@ function OwnerDashboard() {
                         <Sparkles className="w-4 h-4 text-teal-700" />
                         <div>
                           <Label className="text-xs font-bold text-teal-950 block cursor-pointer">{isRtl ? 'نظام المعمل والتحاليل' : 'Lab & Tests System'}</Label>
-                          <span className="text-[9px] text-teal-700">{isRtl ? 'تفعيل وحدة المعمل (مغلق افتراضياً)' : 'Enable the lab module (off by default)'}</span>
+                          <span className="text-[0.5625rem] text-teal-700">{isRtl ? 'تفعيل وحدة المعمل (مغلق افتراضياً)' : 'Enable the lab module (off by default)'}</span>
                         </div>
                       </div>
                       <Switch
@@ -4610,7 +4610,7 @@ function OwnerDashboard() {
                         <Calendar className="w-4 h-4 text-teal-600" />
                         <div>
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'حجز المعمل أونلاين' : 'Online Lab Booking'}</Label>
-                          <span className="text-[9px] text-slate-400">{isRtl ? 'اختيار المريض بين العيادة والمعمل' : 'Patient chooses between clinic and lab'}</span>
+                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'اختيار المريض بين العيادة والمعمل' : 'Patient chooses between clinic and lab'}</span>
                         </div>
                       </div>
                       <Switch
@@ -4625,7 +4625,7 @@ function OwnerDashboard() {
                         <Tv className="w-4 h-4 text-teal-600" />
                         <div>
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'الشاشة المزدوجة (عيادة + معمل)' : 'Dual Screen (Clinic + Lab)'}</Label>
-                          <span className="text-[9px] text-slate-400">{isRtl ? 'عرض طابور العيادة والمعمل معاً' : 'Show the clinic and lab queues together'}</span>
+                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'عرض طابور العيادة والمعمل معاً' : 'Show the clinic and lab queues together'}</span>
                         </div>
                       </div>
                       <Switch
@@ -4640,7 +4640,7 @@ function OwnerDashboard() {
                         <ShieldCheck className="w-4 h-4 text-slate-700" />
                         <div>
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'خصوصية بيانات المرضى للمساعدين' : 'Patient data privacy from assistants'}</Label>
-                          <span className="text-[9px] text-slate-400">{isRtl ? 'تمكين الطبيب من إخفاء بيانات المرضى' : 'Let the doctor hide patient data'}</span>
+                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'تمكين الطبيب من إخفاء بيانات المرضى' : 'Let the doctor hide patient data'}</span>
                         </div>
                       </div>
                       <Switch checked={patientPrivacyControlsEnabled} onCheckedChange={setPatientPrivacyControlsEnabled} />
@@ -4651,7 +4651,7 @@ function OwnerDashboard() {
                         <Tag className="w-4 h-4 text-blue-600" />
                         <div>
                           <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'إظهار كود المريض في الحجز' : 'Show patient code in booking'}</Label>
-                          <span className="text-[9px] text-slate-400">{isRtl ? 'عرض الكود الرقمي الدائم بعد الحجز' : 'Show the permanent numeric code after booking'}</span>
+                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'عرض الكود الرقمي الدائم بعد الحجز' : 'Show the permanent numeric code after booking'}</span>
                         </div>
                       </div>
                       <Switch checked={showPatientCodeInBooking} onCheckedChange={setShowPatientCodeInBooking} />
@@ -4666,12 +4666,12 @@ function OwnerDashboard() {
                             <h4 className="text-xs font-black text-slate-800">
                               {isRtl ? 'التحكم في ظهور تبويبات القائمة الجانبية (Sidebar Tabs Visibility)' : 'Sidebar Tabs Visibility'}
                             </h4>
-                            <p className="text-[10px] text-slate-500">
+                            <p className="text-[0.625rem] text-slate-500">
                               {isRtl ? 'إظهار أو إخفاء أي تبويب محدد عن هذه العيادة في لوحة التحكم' : 'Show or hide any specific tab for this clinic in the dashboard'}
                             </p>
                           </div>
                         </div>
-                        <span className="text-[10px] bg-slate-200/80 text-slate-700 px-2.5 py-0.5 rounded-full font-bold">
+                        <span className="text-[0.625rem] bg-slate-200/80 text-slate-700 px-2.5 py-0.5 rounded-full font-bold">
                           {11 - clinicHiddenTabs.length} {isRtl ? 'ظاهر' : 'visible'} / {clinicHiddenTabs.length} {isRtl ? 'مخفي' : 'hidden'}
                         </span>
                       </div>
@@ -4704,10 +4704,10 @@ function OwnerDashboard() {
                               <div className="flex items-center gap-2 min-w-0">
                                 <TabIcon className={`w-3.5 h-3.5 shrink-0 ${isHidden ? 'text-rose-500' : 'text-[#087CF4]'}`} />
                                 <div className="min-w-0">
-                                  <span className={`text-[11px] font-bold block truncate ${isHidden ? 'text-rose-700 line-through' : 'text-slate-800'}`}>
+                                  <span className={`text-[0.6875rem] font-bold block truncate ${isHidden ? 'text-rose-700 line-through' : 'text-slate-800'}`}>
                                     {tab.label}
                                   </span>
-                                  <span className="text-[9px] text-slate-400 block truncate">
+                                  <span className="text-[0.5625rem] text-slate-400 block truncate">
                                     {tab.desc}
                                   </span>
                                 </div>
@@ -4735,7 +4735,7 @@ function OwnerDashboard() {
                         <ShieldCheck className="w-4 h-4 text-primary" />
                         <div>
                           <h4 className="text-sm font-black text-slate-900">{isRtl ? 'إظهار وإخفاء أقسام الإعدادات من حساب الدكتور' : 'Show / hide settings sections for the doctor\'s account'}</h4>
-                          <p className="text-[11px] text-slate-500">
+                          <p className="text-[0.6875rem] text-slate-500">
                             {isRtl ? 'تقدر تخفي قسم كامل أو حقل داخله بشكل مستقل لكل عيادة. إخفاء القسم الأب يخفي العناصر التابعة له.' : 'You can hide a whole section or a single field inside it, per clinic. Hiding the parent section hides everything under it.'}
                           </p>
                         </div>
@@ -4748,7 +4748,7 @@ function OwnerDashboard() {
                             <div key={section.id} className={`flex items-center justify-between gap-3 rounded-xl border p-3 transition-colors ${isHidden ? 'bg-rose-50 border-rose-200' : 'bg-sky-50/50 border-sky-100 hover:border-primary/30'}`}>
                               <span className="min-w-0">
                                 <span className="block text-xs font-bold text-slate-800">{section.label}</span>
-                                <span className="text-[10px] font-mono text-slate-400">{isNested ? (isRtl ? 'عنصر داخل القسم' : 'Item inside section') : (isRtl ? 'تبويب إعدادات كامل' : 'Whole settings tab')}</span>
+                                <span className="text-[0.625rem] font-mono text-slate-400">{isNested ? (isRtl ? 'عنصر داخل القسم' : 'Item inside section') : (isRtl ? 'تبويب إعدادات كامل' : 'Whole settings tab')}</span>
                               </span>
                               <Switch
                                 checked={!isHidden}
@@ -4771,7 +4771,7 @@ function OwnerDashboard() {
                             <Label className="text-xs font-black text-slate-800 block cursor-pointer">
                               {isRtl ? 'نطاق وإتاحة مواعيد الحجز للمرضى (Booking Availability)' : 'Patient Booking Availability'}
                             </Label>
-                            <span className="text-[11px] text-slate-500">
+                            <span className="text-[0.6875rem] text-slate-500">
                               {isRtl ? 'حدد ما إذا كان مسموحاً للمرضى بالحجز في اليوم الحالي فقط، أو لليوم الحالي والأيام القادمة' : 'Choose whether patients can book for today only, or for today and upcoming days'}
                             </span>
                           </div>
@@ -4803,7 +4803,7 @@ function OwnerDashboard() {
                         </div>
                       </div>
 
-                      <div className="text-[11px] font-medium pt-1 border-t border-slate-100">
+                      <div className="text-[0.6875rem] font-medium pt-1 border-t border-slate-100">
                         {bookingAvailability === 'today_only' ? (
                           <span className="text-amber-700 bg-amber-50 border border-amber-200/60 px-2.5 py-1 rounded-lg inline-block">
                             {isRtl ? '⚡ تم تفعيل "اليوم الحالي فقط": يقتصر الحجز على اليوم الحالي حصراً، ولن يتمكن المرضى من اختيار أي تاريخ قادم.' : '⚡ "Today only" is enabled: booking is limited strictly to the current day, and patients cannot choose any future date.'}
@@ -4896,7 +4896,7 @@ function OwnerDashboard() {
                 placeholder={savedPlatformSecrets.ai ? (isRtl ? 'تم حفظ المفتاح — اتركه فارغًا للإبقاء عليه' : 'Key saved; leave empty to keep it') : (isRtl ? 'AIzaSy... أو sk-proj-...' : 'AIzaSy... or sk-proj-...')}
                 className="h-11 text-xs font-mono rounded-xl bg-slate-50 border-[#E5EAF0] focus:bg-white text-start"
               />
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[0.6875rem] text-slate-400">
                 {isRtl ? 'يتم حفظ المفتاح بأمان تام واستخدامه في الرد على استفسارات المرضى حول مواعيد وكشوفات العيادات المسموح لها.' : 'The key is stored securely and used to answer patient questions about appointments and visits for permitted clinics.'}
               </p>
             </div>
@@ -4910,7 +4910,7 @@ function OwnerDashboard() {
                 placeholder={savedPlatformSecrets.resend ? (isRtl ? 'تم حفظ المفتاح — اتركه فارغًا للإبقاء عليه' : 'Key saved; leave empty to keep it') : 're_...'}
                 className="h-11 text-xs font-mono rounded-xl bg-slate-50 border-[#E5EAF0] focus:bg-white text-start"
               />
-              <p className="text-[11px] text-slate-400">
+              <p className="text-[0.6875rem] text-slate-400">
                 {isRtl ? 'يُستخدم لإرسال كود الـ OTP إلى جيميل الطبيب مباشرة عند طلب استعادة كلمة المرور (احصل عليه مجاناً من resend.com).' : 'Used to send the OTP code to the doctor\'s Gmail when they request a password reset (get one free at resend.com).'}
               </p>
 
@@ -4982,7 +4982,7 @@ function OwnerDashboard() {
                   </option>
                 ))}
               </select>
-              <p className="text-[11px] text-slate-500 leading-relaxed">
+              <p className="text-[0.6875rem] text-slate-500 leading-relaxed">
                 {isRtl
                   ? 'لما دكتور يبعت طلب تجربة مجانية، الموقع يبعت رسالة تنبيه لأرقام الدعم المفعّلة فوق من رقم واتساب العيادة دي (لازم يكون رقمها مربوط بـ WP Sender).'
                   : 'When a doctor submits a free-trial request, an alert is sent to the active support numbers above from this clinic\'s WhatsApp number (it must be linked to WP Sender).'}

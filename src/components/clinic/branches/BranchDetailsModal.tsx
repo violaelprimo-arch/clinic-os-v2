@@ -46,7 +46,7 @@ export function BranchDetailsModal({ clinic, branch, location, onClose, onBook }
         title={name}
         description={[b.governorate, b.city].filter(Boolean).map((v: string) => tDynamic(v)).join(' • ') || undefined}
       >
-        <span className={`mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold border ${
+        <span className={`mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[0.6875rem] font-bold border ${
           openNow
             ? 'bg-emerald-50 text-emerald-600 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-400 dark:border-emerald-800'
             : 'bg-rose-50 text-rose-600 border-rose-200 dark:bg-rose-950/60 dark:text-rose-400 dark:border-rose-800'
@@ -64,7 +64,7 @@ export function BranchDetailsModal({ clinic, branch, location, onClose, onBook }
           {location?.embedUrl ? (
             <>
               {!location.exact && (
-                <div className="p-2 bg-amber-50 text-amber-800 text-[11px] text-center border-b border-amber-200">
+                <div className="p-2 bg-amber-50 text-amber-800 text-[0.6875rem] text-center border-b border-amber-200">
                   {isRtl ? 'معاينة بحث بالعنوان فقط، وليست دبوساً مؤكداً.' : 'Address-search preview only, not a confirmed pin.'}
                 </div>
               )}
@@ -97,7 +97,7 @@ export function BranchDetailsModal({ clinic, branch, location, onClose, onBook }
               <MapPin className="w-4 h-4" />
             </span>
             <div className="min-w-0 flex-1">
-              <span className="text-[11px] font-bold text-muted-foreground block">{isRtl ? 'العنوان بالتفصيل' : 'Full address'}</span>
+              <span className="text-[0.6875rem] font-bold text-muted-foreground block">{isRtl ? 'العنوان بالتفصيل' : 'Full address'}</span>
               <span className="text-sm font-bold text-foreground leading-relaxed block">{address}</span>
             </div>
             <button
@@ -121,7 +121,7 @@ export function BranchDetailsModal({ clinic, branch, location, onClose, onBook }
                   <Phone className="w-4 h-4" />
                 </span>
                 <span className="min-w-0">
-                  <span className="text-[11px] font-bold text-muted-foreground block">{isRtl ? 'رقم الفرع' : 'Branch phone'}</span>
+                  <span className="text-[0.6875rem] font-bold text-muted-foreground block">{isRtl ? 'رقم الفرع' : 'Branch phone'}</span>
                   <span className="text-sm font-extrabold text-foreground block" dir="ltr">{phone}</span>
                 </span>
               </a>
@@ -132,7 +132,7 @@ export function BranchDetailsModal({ clinic, branch, location, onClose, onBook }
                   <MessageCircle className="w-4 h-4" />
                 </span>
                 <span className="min-w-0">
-                  <span className="text-[11px] font-bold text-muted-foreground block">{isRtl ? 'واتساب الفرع' : 'Branch WhatsApp'}</span>
+                  <span className="text-[0.6875rem] font-bold text-muted-foreground block">{isRtl ? 'واتساب الفرع' : 'Branch WhatsApp'}</span>
                   <span className="text-sm font-extrabold text-emerald-700 dark:text-emerald-400 block" dir="ltr">+{whatsapp}</span>
                 </span>
               </a>

@@ -43,7 +43,7 @@ export function BranchComparisonCard({
             <h3 className="font-black text-sm text-foreground flex items-center gap-2">
               <span>{language === 'en' ? 'Branch-by-Branch Performance Comparison' : 'مقارنة الأداء والتشغيل بين الفروع'}</span>
             </h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-[0.6875rem] text-muted-foreground mt-0.5">
               {language === 'en'
                 ? 'Standardized comparison across permitted branches for the same time window'
                 : 'مقارنة موحدة تشمل الزيارات والمرضى والتحصيل ومعدل الانتظار لنفس الفترة'}
@@ -72,7 +72,7 @@ export function BranchComparisonCard({
                   <Building2 className="w-3.5 h-3.5 text-primary shrink-0" />
                   <span>{b.branchName}</span>
                   {b.isMain && (
-                    <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-bold shrink-0">
+                    <span className="text-[0.5625rem] px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-bold shrink-0">
                       {isRtl ? 'الرئيسي' : 'Main'}
                     </span>
                   )}
@@ -99,7 +99,7 @@ export function BranchComparisonCard({
       </div>
 
       {/* Footnote */}
-      <div className="pt-2 border-t border-border/60 text-[10px] text-muted-foreground">
+      <div className="pt-2 border-t border-border/60 text-[0.625rem] text-muted-foreground">
         ✓ {isRtl ? 'تُعرض فقط الفروع المسموح للمستخدم حالياً باستعراضها وفق قيود حسابه.' : 'Only branches this user is currently permitted to view are shown.'}
       </div>
     </div>

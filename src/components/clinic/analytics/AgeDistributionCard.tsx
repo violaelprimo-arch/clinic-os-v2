@@ -52,7 +52,7 @@ export function AgeDistributionCard({
             <h3 className="font-black text-sm text-foreground flex items-center gap-2">
               <span>{language === 'en' ? 'Age Distribution Analysis' : 'تحليل الفئات والأعمار للمرضى'}</span>
             </h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-[0.6875rem] text-muted-foreground mt-0.5">
               {language === 'en'
                 ? 'Non-overlapping age brackets calculated at first completed visit'
                 : 'فئات عمرية غير متداخلة محسوبة عند أول زيارة مكتملة'}
@@ -75,7 +75,7 @@ export function AgeDistributionCard({
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
         {/* Mean Age */}
         <div className="p-3 rounded-2xl bg-card border border-border/60 text-center">
-          <span className="text-[10px] font-bold text-muted-foreground block">
+          <span className="text-[0.625rem] font-bold text-muted-foreground block">
             {language === 'en' ? 'Mean Age:' : 'متوسط العمر:'}
           </span>
           <span className="text-lg font-black font-mono text-primary mt-0.5 block">
@@ -85,7 +85,7 @@ export function AgeDistributionCard({
 
         {/* Median Age */}
         <div className="p-3 rounded-2xl bg-card border border-border/60 text-center">
-          <span className="text-[10px] font-bold text-muted-foreground block">
+          <span className="text-[0.625rem] font-bold text-muted-foreground block">
             {language === 'en' ? 'Median Age:' : 'الوسيط العمري:'}
           </span>
           <span className="text-lg font-black font-mono text-cyan-600 dark:text-cyan-400 mt-0.5 block">
@@ -95,21 +95,21 @@ export function AgeDistributionCard({
 
         {/* Valid Records */}
         <div className="p-3 rounded-2xl bg-card border border-border/60 text-center">
-          <span className="text-[10px] font-bold text-muted-foreground block">
+          <span className="text-[0.625rem] font-bold text-muted-foreground block">
             {language === 'en' ? 'Valid Records:' : 'أعمار صالحة:'}
           </span>
           <span className="text-lg font-black font-mono text-emerald-600 dark:text-emerald-400 mt-0.5 block">
-            {validAgeCount} <span className="text-[10px] text-muted-foreground">{language === 'en' ? 'pts' : 'مريض'}</span>
+            {validAgeCount} <span className="text-[0.625rem] text-muted-foreground">{language === 'en' ? 'pts' : 'مريض'}</span>
           </span>
         </div>
 
         {/* Missing / Unrecorded */}
         <div className="p-3 rounded-2xl bg-card border border-border/60 text-center">
-          <span className="text-[10px] font-bold text-muted-foreground block">
+          <span className="text-[0.625rem] font-bold text-muted-foreground block">
             {language === 'en' ? 'Missing Age:' : 'ملفات بدون عمر:'}
           </span>
           <span className="text-lg font-black font-mono text-amber-600 dark:text-amber-400 mt-0.5 block">
-            {missingAgeCount} <span className="text-[10px] text-muted-foreground">({missingAgePercentage}%)</span>
+            {missingAgeCount} <span className="text-[0.625rem] text-muted-foreground">({missingAgePercentage}%)</span>
           </span>
         </div>
       </div>
@@ -166,17 +166,17 @@ export function AgeDistributionCard({
                   <span className="text-xs font-black" style={{ color: hoveredCategory.color }}>
                     {hoveredCategory.percentage}%
                   </span>
-                  <span className="text-[10px] font-bold text-foreground font-mono">
+                  <span className="text-[0.625rem] font-bold text-foreground font-mono">
                     {hoveredCategory.count} {language === 'en' ? 'pts' : 'مريض'}
                   </span>
-                  <span className="text-[9px] text-muted-foreground font-medium">
+                  <span className="text-[0.5625rem] text-muted-foreground font-medium">
                     {hoveredCategory.range} {language === 'en' ? 'yrs' : 'سنة'}
                   </span>
                 </>
               ) : (
                 <>
                   <span className="text-xl font-black font-mono text-foreground">{validAgeCount}</span>
-                  <span className="text-[10px] text-muted-foreground font-bold">{language === 'en' ? 'Patients' : 'مريض'}</span>
+                  <span className="text-[0.625rem] text-muted-foreground font-bold">{language === 'en' ? 'Patients' : 'مريض'}</span>
                 </>
               )}
             </div>
@@ -253,7 +253,7 @@ export function AgeDistributionCard({
       )}
 
       {/* Pediatric Infants & Excluded Footnote */}
-      <div className="pt-2 border-t border-border/60 flex flex-wrap items-center justify-between text-[11px] text-muted-foreground gap-2">
+      <div className="pt-2 border-t border-border/60 flex flex-wrap items-center justify-between text-[0.6875rem] text-muted-foreground gap-2">
         <span className="flex items-center gap-1.5">
           <Baby className="w-3.5 h-3.5 text-cyan-500" />
           <span>

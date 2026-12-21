@@ -218,9 +218,9 @@ export default function RealInteractiveMap({
             <div class="relative z-10 px-2.5 py-1 rounded-full ${badgeBg} border-2 ${badgeBorder} shadow-2xl flex items-center gap-1.5 backdrop-blur-md">
               <span class="w-2 h-2 rounded-full ${isHigh ? 'bg-purple-400' : isMid ? 'bg-blue-400' : 'bg-cyan-400'}"></span>
               <span class="text-xs font-black text-white font-mono tracking-tight">${count}</span>
-              <span class="text-[9px] font-bold text-slate-300">${language === 'en' ? 'pts' : 'مريض'}</span>
+              <span class="text-[0.5625rem] font-bold text-slate-300">${language === 'en' ? 'pts' : 'مريض'}</span>
             </div>
-            <div class="absolute -bottom-5.5 start-1/2 transform -translate-x-1/2 pointer-events-none whitespace-nowrap px-1.5 py-0.5 rounded-md bg-slate-950/90 text-[10px] font-bold text-slate-200 border border-slate-700 shadow-md">
+            <div class="absolute -bottom-5.5 start-1/2 transform -translate-x-1/2 pointer-events-none whitespace-nowrap px-1.5 py-0.5 rounded-md bg-slate-950/90 text-[0.625rem] font-bold text-slate-200 border border-slate-700 shadow-md">
               ${language === 'en' && area.nameEn ? area.nameEn : area.nameAr}
             </div>
           </div>
@@ -243,11 +243,11 @@ export default function RealInteractiveMap({
                 <span class="w-3 h-3 rounded-full ${isHigh ? 'bg-purple-600' : isMid ? 'bg-blue-600' : 'bg-cyan-600'}"></span>
                 <h4 class="font-black text-sm text-slate-900">${area.nameAr}</h4>
               </div>
-              <span class="text-[10px] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold">
+              <span class="text-[0.625rem] px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-bold">
                 ${area.governorateAr}
               </span>
             </div>
-            ${area.nameEn ? `<p class="text-[11px] text-slate-400 mb-2 font-mono">${area.nameEn}</p>` : ''}
+            ${area.nameEn ? `<p class="text-[0.6875rem] text-slate-400 mb-2 font-mono">${area.nameEn}</p>` : ''}
             
             <div class="space-y-1.5 bg-slate-50 p-2.5 rounded-xl border border-slate-200/80 mb-2">
               <div class="flex items-center justify-between text-xs">
@@ -286,7 +286,7 @@ export default function RealInteractiveMap({
           const html = `
             <div class="relative flex items-center justify-center opacity-85 group hover:opacity-100 cursor-pointer" style="transform: translate(-50%, -50%);">
               <div class="w-2.5 h-2.5 rounded-full bg-cyan-400 border border-white shadow-md"></div>
-              <div class="absolute -bottom-5 start-1/2 transform -translate-x-1/2 whitespace-nowrap px-1.5 py-0.5 rounded bg-slate-900/80 text-[9px] font-bold text-cyan-200 border border-cyan-500/20 shadow-xs pointer-events-none">
+              <div class="absolute -bottom-5 start-1/2 transform -translate-x-1/2 whitespace-nowrap px-1.5 py-0.5 rounded bg-slate-900/80 text-[0.5625rem] font-bold text-cyan-200 border border-cyan-500/20 shadow-xs pointer-events-none">
                 ${language === 'en' ? lm.nameEn : lm.nameAr}
               </div>
             </div>
@@ -301,8 +301,8 @@ export default function RealInteractiveMap({
           marker.bindPopup(`
             <div dir="${isRtl ? 'rtl' : 'ltr'}" class="p-2 font-sans text-xs text-right">
               <strong class="text-slate-900">${lm.nameAr}</strong>
-              <p class="text-[10px] text-slate-500 mt-0.5">${lm.nameEn}</p>
-              <p class="text-[10px] text-cyan-700 bg-cyan-50 px-2 py-1 rounded mt-1.5">
+              <p class="text-[0.625rem] text-slate-500 mt-0.5">${lm.nameEn}</p>
+              <p class="text-[0.625rem] text-cyan-700 bg-cyan-50 px-2 py-1 rounded mt-1.5">
                 ${language === 'en' ? 'Reference district ready for patient bookings' : 'منطقة مرجعية جاهزة لتسجيل حجوزات المرضى'}
               </p>
             </div>
@@ -457,13 +457,13 @@ export default function RealInteractiveMap({
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
-          <span className="text-[10px] font-mono text-cyan-400 font-bold px-1.5">
+          <span className="text-[0.625rem] font-mono text-cyan-400 font-bold px-1.5">
             Lv {currentZoom}
           </span>
         </div>
 
         {/* Live Indicator Badge */}
-        <div className="bg-slate-950/85 backdrop-blur-md px-2.5 py-1 rounded-xl border border-cyan-500/30 text-[10px] text-cyan-300 font-bold flex items-center gap-1.5 shadow-xl">
+        <div className="bg-slate-950/85 backdrop-blur-md px-2.5 py-1 rounded-xl border border-cyan-500/30 text-[0.625rem] text-cyan-300 font-bold flex items-center gap-1.5 shadow-xl">
           <span className="w-2 h-2 rounded-full bg-cyan-400 animate-pulse"></span>
           <span>{language === 'en' ? 'Live Interactive Tiles' : 'خرائط جوجل الحية • زوم الأحياء مفعّل'}</span>
         </div>
@@ -471,28 +471,28 @@ export default function RealInteractiveMap({
 
       {/* Bottom Floating Bar: Legend & Navigation Tip */}
       <div className="absolute bottom-3.5 start-3.5 end-3.5 z-20 flex flex-col sm:flex-row items-center justify-between gap-2 pointer-events-none">
-        <div className="pointer-events-auto bg-slate-950/90 backdrop-blur-md px-3.5 py-1.5 rounded-2xl border border-cyan-500/30 text-[11px] text-slate-300 flex items-center gap-3 shadow-xl">
+        <div className="pointer-events-auto bg-slate-950/90 backdrop-blur-md px-3.5 py-1.5 rounded-2xl border border-cyan-500/30 text-[0.6875rem] text-slate-300 flex items-center gap-3 shadow-xl">
           <span className="text-cyan-400 font-bold flex items-center gap-1">
             <Users className="w-3 h-3" />
             <span>{language === 'en' ? 'Patient Density:' : 'كثافة المرضى:'}</span>
           </span>
           <div className="flex items-center gap-2">
-            <span className="inline-flex items-center gap-1 text-[10px]">
+            <span className="inline-flex items-center gap-1 text-[0.625rem]">
               <span className="w-2.5 h-2.5 rounded-full bg-cyan-500"></span>
               <span>1 - 4</span>
             </span>
-            <span className="inline-flex items-center gap-1 text-[10px]">
+            <span className="inline-flex items-center gap-1 text-[0.625rem]">
               <span className="w-2.5 h-2.5 rounded-full bg-blue-500"></span>
               <span>5 - 14</span>
             </span>
-            <span className="inline-flex items-center gap-1 text-[10px]">
+            <span className="inline-flex items-center gap-1 text-[0.625rem]">
               <span className="w-2.5 h-2.5 rounded-full bg-purple-500"></span>
               <span>15+</span>
             </span>
           </div>
         </div>
 
-        <div className="pointer-events-auto bg-slate-950/90 backdrop-blur-md px-3 py-1.5 rounded-2xl border border-slate-700/60 text-[10px] text-slate-400 flex items-center gap-1.5 shadow-xl">
+        <div className="pointer-events-auto bg-slate-950/90 backdrop-blur-md px-3 py-1.5 rounded-2xl border border-slate-700/60 text-[0.625rem] text-slate-400 flex items-center gap-1.5 shadow-xl">
           <Navigation className="w-3 h-3 text-cyan-400" />
           <span>{language === 'en' ? 'Scroll wheel zooms map directly without moving page' : 'عجلة الماوس تعمل زوم مباشر بالخريطة بدون تحريك الصفحة'}</span>
         </div>

@@ -74,7 +74,7 @@ export function DeltaBadge({
   const label = isRtl ? 'عن الفترة السابقة' : 'vs previous period'
   if (pct === null) {
     return (
-      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-muted-foreground" title={label}>
+      <span className="inline-flex items-center gap-1 text-[0.625rem] font-bold text-muted-foreground" title={label}>
         <ArrowUpRight className="w-3 h-3" />
         {isRtl ? 'جديد' : 'New'}
       </span>
@@ -82,7 +82,7 @@ export function DeltaBadge({
   }
   if (pct === 0) {
     return (
-      <span className="inline-flex items-center gap-1 text-[10px] font-bold text-muted-foreground" title={label}>
+      <span className="inline-flex items-center gap-1 text-[0.625rem] font-bold text-muted-foreground" title={label}>
         <Minus className="w-3 h-3" />
         {isRtl ? 'بدون تغيير' : 'No change'}
       </span>
@@ -93,7 +93,7 @@ export function DeltaBadge({
   const Icon = up ? ArrowUpRight : ArrowDownRight
   return (
     <span
-      className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[10px] font-black tabular-nums ${
+      className={`inline-flex items-center gap-0.5 rounded-md px-1.5 py-0.5 text-[0.625rem] font-black tabular-nums ${
         good ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-rose-500/10 text-rose-700 dark:text-rose-300'
       }`}
       title={label}
@@ -139,7 +139,7 @@ export function KpiTile({
       }`}
     >
       <div className="flex items-start justify-between gap-2">
-        <p className="text-[11px] font-bold text-muted-foreground leading-snug">{label}</p>
+        <p className="text-[0.6875rem] font-bold text-muted-foreground leading-snug">{label}</p>
         {icon && <span className={`w-8 h-8 shrink-0 rounded-xl flex items-center justify-center ${TONE_ICON[tone]}`}>{icon}</span>}
       </div>
       <div className={`mt-1.5 text-xl sm:text-2xl font-black tabular-nums ${TONE_TEXT[tone]}`}>
@@ -148,13 +148,13 @@ export function KpiTile({
         ) : (
           <>
             <AnimatedNumber value={Number(value) || 0} />
-            {money && <span className="text-[11px] font-bold text-muted-foreground ms-1">{isRtl ? 'ج.م' : 'EGP'}</span>}
+            {money && <span className="text-[0.6875rem] font-bold text-muted-foreground ms-1">{isRtl ? 'ج.م' : 'EGP'}</span>}
           </>
         )}
       </div>
       <div className="mt-1.5 flex flex-wrap items-center gap-1.5 min-h-[18px]">
         {!loading && <DeltaBadge current={value} previous={previous} inverse={inverse} isRtl={isRtl} />}
-        {hint && <span className="text-[10px] font-semibold text-muted-foreground">{hint}</span>}
+        {hint && <span className="text-[0.625rem] font-semibold text-muted-foreground">{hint}</span>}
       </div>
     </Tag>
   )
@@ -182,7 +182,7 @@ export function SectionCard({
           {icon && <span className="w-8 h-8 shrink-0 rounded-xl bg-primary/10 text-primary flex items-center justify-center">{icon}</span>}
           <div className="min-w-0">
             <h3 className="text-sm font-black text-foreground leading-snug">{title}</h3>
-            {subtitle && <p className="text-[11px] text-muted-foreground mt-0.5">{subtitle}</p>}
+            {subtitle && <p className="text-[0.6875rem] text-muted-foreground mt-0.5">{subtitle}</p>}
           </div>
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
@@ -227,7 +227,7 @@ export function BarList({
               <span className="font-bold text-foreground truncate">{item.label}</span>
               <span className="shrink-0 font-black tabular-nums text-foreground">
                 {money ? formatMoney(item.value, isRtl) : formatCount(item.value, isRtl)}
-                <span className="ms-1.5 text-[10px] font-bold text-muted-foreground">{formatPercent(share, isRtl)}</span>
+                <span className="ms-1.5 text-[0.625rem] font-bold text-muted-foreground">{formatPercent(share, isRtl)}</span>
               </span>
             </div>
             <div className="h-2 rounded-full bg-secondary overflow-hidden">
@@ -236,7 +236,7 @@ export function BarList({
                 style={{ width: `${Math.max(3, (item.value / max) * 100)}%` }}
               />
             </div>
-            {item.meta && <p className="text-[10px] text-muted-foreground">{item.meta}</p>}
+            {item.meta && <p className="text-[0.625rem] text-muted-foreground">{item.meta}</p>}
           </li>
         )
       })}
@@ -266,7 +266,7 @@ export function StatementRow({
     <div className={`flex items-start justify-between gap-3 py-2 ${strong ? 'border-t border-border mt-1 pt-3' : ''}`}>
       <div className="min-w-0">
         <p className={`text-xs ${strong ? 'font-black text-foreground' : 'font-semibold text-muted-foreground'}`}>{label}</p>
-        {note && <p className="text-[10px] text-muted-foreground mt-0.5">{note}</p>}
+        {note && <p className="text-[0.625rem] text-muted-foreground mt-0.5">{note}</p>}
       </div>
       <p className={`shrink-0 tabular-nums ${strong ? 'text-base font-black' : 'text-xs font-bold'} ${tone ? TONE_TEXT[tone] : 'text-foreground'}`}>
         {sign && <span className="me-1 text-muted-foreground">{sign}</span>}

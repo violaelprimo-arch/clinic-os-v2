@@ -63,7 +63,7 @@ export function LinearBarcodeSvg({
         ))}
       </svg>
       {showText && (
-        <span className="text-[10px] font-mono font-black tracking-[0.18em] text-slate-800 mt-0.5" dir="ltr">
+        <span className="text-[0.625rem] font-mono font-black tracking-[0.18em] text-slate-800 mt-0.5" dir="ltr">
           #{clean}
         </span>
       )}
@@ -127,13 +127,13 @@ export function PatientQrCode({
       ) : (
         <div
           style={{ width: size, height: size }}
-          className="bg-slate-100 rounded-md flex items-center justify-center text-[9px] font-mono text-slate-500"
+          className="bg-slate-100 rounded-md flex items-center justify-center text-[0.5625rem] font-mono text-slate-500"
         >
           QR
         </div>
       )}
       {showText && !isLink && (
-        <span className="text-[11px] font-mono font-black tracking-wider text-slate-800 mt-1" dir="ltr">
+        <span className="text-[0.6875rem] font-mono font-black tracking-wider text-slate-800 mt-1" dir="ltr">
           #{clean}
         </span>
       )}

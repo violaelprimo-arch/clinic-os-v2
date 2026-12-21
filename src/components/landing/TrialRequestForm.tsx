@@ -110,7 +110,7 @@ const labelClass = 'block text-xs font-bold text-slate-700 dark:text-slate-300 m
 function FieldError({ message }: { message?: string }) {
   if (!message) return null
   return (
-    <p className="text-[11px] font-bold text-rose-500 mt-1 flex items-center gap-1">
+    <p className="text-[0.6875rem] font-bold text-rose-500 mt-1 flex items-center gap-1">
       <AlertCircle className="w-3.5 h-3.5 shrink-0" />
       <span>{message}</span>
     </p>
@@ -262,13 +262,13 @@ export function TrialRequestForm({
                 className={`w-full h-full ${slot === 'doctor' ? 'object-cover object-top' : 'object-cover'}`}
               />
               {photo.uploading && (
-                <div className="absolute inset-0 bg-white/70 dark:bg-slate-900/70 flex items-center justify-center gap-1.5 text-[11px] font-bold text-sky-700 dark:text-sky-300">
+                <div className="absolute inset-0 bg-white/70 dark:bg-slate-900/70 flex items-center justify-center gap-1.5 text-[0.6875rem] font-bold text-sky-700 dark:text-sky-300">
                   <Loader2 className="w-4 h-4 animate-spin" />
                   <span>{isRtl ? 'جاري ضغط ورفع الصورة...' : 'Compressing and uploading...'}</span>
                 </div>
               )}
               {photo.url && !photo.uploading && (
-                <span className="absolute bottom-1.5 start-1.5 px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-bold flex items-center gap-1 shadow">
+                <span className="absolute bottom-1.5 start-1.5 px-2 py-0.5 rounded-full bg-emerald-500 text-white text-[0.625rem] font-bold flex items-center gap-1 shadow">
                   <CheckCircle2 className="w-3 h-3" />
                   {isRtl ? 'تم الرفع' : 'Uploaded'}
                 </span>
@@ -278,7 +278,7 @@ export function TrialRequestForm({
                   type="button"
                   onClick={() => inputRef.current?.click()}
                   disabled={photo.uploading}
-                  className="px-2 py-1 rounded-lg bg-white/90 dark:bg-slate-900/90 text-[10px] font-bold text-slate-700 dark:text-slate-200 shadow disabled:opacity-50"
+                  className="px-2 py-1 rounded-lg bg-white/90 dark:bg-slate-900/90 text-[0.625rem] font-bold text-slate-700 dark:text-slate-200 shadow disabled:opacity-50"
                 >
                   {isRtl ? 'تغيير' : 'Change'}
                 </button>
@@ -300,8 +300,8 @@ export function TrialRequestForm({
               className="w-full h-full flex flex-col items-center justify-center gap-1 text-slate-500 dark:text-slate-400 cursor-pointer"
             >
               <Icon className="w-6 h-6 text-sky-500" />
-              <span className="text-[11px] font-bold">{isRtl ? 'اضغط لاختيار صورة' : 'Tap to choose a photo'}</span>
-              <span className="text-[10px]">{hint}</span>
+              <span className="text-[0.6875rem] font-bold">{isRtl ? 'اضغط لاختيار صورة' : 'Tap to choose a photo'}</span>
+              <span className="text-[0.625rem]">{hint}</span>
             </button>
           )}
         </div>
@@ -522,7 +522,7 @@ export function TrialRequestForm({
             <button
               type="button"
               onClick={onClearPlan}
-              className="text-[10px] text-slate-400 hover:text-rose-500 underline"
+              className="text-[0.625rem] text-slate-400 hover:text-rose-500 underline"
             >
               {isRtl ? 'تغيير' : 'Change'}
             </button>
@@ -659,7 +659,7 @@ export function TrialRequestForm({
             </span>
           </button>
         </div>
-        <p className="text-[10px] text-slate-500 dark:text-slate-400 -mt-1">
+        <p className="text-[0.625rem] text-slate-500 dark:text-slate-400 -mt-1">
           {isRtl
             ? 'اضغط الزرار وأنت موجود في العيادة عشان يتحدد مكانها بالظبط، أو الصق رابط اللوكيشن من جوجل ماب.'
             : 'Press the button while you are at the clinic to pin it exactly, or paste the Google Maps link.'}
@@ -667,7 +667,7 @@ export function TrialRequestForm({
 
         {locationNotice && (
           <p
-            className={`text-[11px] font-bold flex items-start gap-1 ${
+            className={`text-[0.6875rem] font-bold flex items-start gap-1 ${
               locationNotice.tone === 'ok' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'
             }`}
             role="status"

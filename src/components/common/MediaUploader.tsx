@@ -183,7 +183,7 @@ export function MediaUploader({
               <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block truncate" dir="ltr">
                 {value.split('/').pop()?.slice(0, 35) || 'image'}
               </span>
-              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
+              <span className="text-[0.625rem] text-emerald-600 dark:text-emerald-400 font-bold flex items-center gap-1">
                 <CheckCircle2 className="w-3 h-3" />
                 <span>{L('تم حفظ الصورة على السيرفر', 'Saved to the server')}</span>
               </span>
@@ -248,7 +248,7 @@ export function MediaUploader({
                 <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
                   {L('اضغط لاختيار صورة من جهازك، أو اسحب الملف هنا', 'Click to choose an image, or drag it here')}
                 </p>
-                <p className="text-[11px] text-slate-400 mt-0.5">
+                <p className="text-[0.6875rem] text-slate-400 mt-0.5">
                   {L('JPEG أو PNG أو WebP أو صور iPhone، وبتتحول تلقائيًا لـ WebP أخف', 'JPEG, PNG, WebP or iPhone photos, automatically converted to lighter WebP')}
                 </p>
               </div>
@@ -258,7 +258,7 @@ export function MediaUploader({
       )}
 
       {hint && (
-        <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-normal">
+        <p className="text-[0.6875rem] text-slate-500 dark:text-slate-400 leading-normal">
           {hint}
         </p>
       )}

@@ -609,7 +609,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
 
         {/* Quick Date Presets Bar */}
         <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-border/60">
-          <span className="text-[11px] font-bold text-muted-foreground ml-1 flex items-center gap-1">
+          <span className="text-[0.6875rem] font-bold text-muted-foreground ml-1 flex items-center gap-1">
             <Calendar className="w-3.5 h-3.5 text-primary" />
             {language === 'en' ? 'Quick Range:' : 'فترات سريعة:'}
           </span>
@@ -625,7 +625,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
               key={p.id}
               type="button"
               onClick={() => handlePreset(p.id as any)}
-              className="px-2.5 py-1 text-[11px] font-bold rounded-xl bg-secondary/80 hover:bg-primary/15 hover:text-primary border border-border/60 transition-all cursor-pointer active:scale-95"
+              className="px-2.5 py-1 text-[0.6875rem] font-bold rounded-xl bg-secondary/80 hover:bg-primary/15 hover:text-primary border border-border/60 transition-all cursor-pointer active:scale-95"
             >
               {p.label}
             </button>
@@ -671,7 +671,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                 <tab.icon className="w-3.5 h-3.5" />
                 {tab.label}
                 {tab.badge !== undefined && tab.badge > 0 && (
-                  <span className={`rounded-md px-1.5 text-[10px] tabular-nums ${active ? 'bg-white/20' : 'bg-secondary text-muted-foreground'}`}>{tab.badge}</span>
+                  <span className={`rounded-md px-1.5 text-[0.625rem] tabular-nums ${active ? 'bg-white/20' : 'bg-secondary text-muted-foreground'}`}>{tab.badge}</span>
                 )}
               </button>
             )
@@ -702,7 +702,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                         <h3 className="font-black text-sm text-foreground flex items-center gap-2">
                           {t('daily_breakdown', 'منحنى الإيرادات والتحصيل')}
                         </h3>
-                        <p className="text-[10px] text-muted-foreground">
+                        <p className="text-[0.625rem] text-muted-foreground">
                           {chartViewMode === 'weekly'
                             ? (language === 'en' ? 'Weekly distribution (Sat - Fri)' : 'توزيع أيام الأسبوع (السبت - الجمعة)')
                             : (language === 'en' ? 'Daily chronological trajectory' : 'المسار الزمني اليومي بالتاريخ')}
@@ -712,13 +712,13 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
 
                     <div className="flex items-center gap-2 flex-wrap">
                       {chartStats.peakDay && (
-                        <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20 flex items-center gap-1 shadow-xs">
+                        <span className="text-[0.6875rem] font-bold px-2.5 py-1 rounded-xl bg-cyan-500/10 text-cyan-600 dark:text-cyan-400 border border-cyan-500/20 flex items-center gap-1 shadow-xs">
                           <ArrowUpRight className="w-3.5 h-3.5" />
                           {language === 'en' ? 'Peak:' : 'أعلى يوم:'} {language === 'en' ? ((chartStats.peakDay as any).enDay || chartStats.peakDay.day) : chartStats.peakDay.day} ({chartStats.peakDay.val.toLocaleString()} {t('currency_egp', 'ج.م')})
                         </span>
                       )}
 
-                      <span className="text-[11px] font-bold px-2.5 py-1 rounded-xl bg-primary/10 text-primary border border-primary/20 shadow-xs">
+                      <span className="text-[0.6875rem] font-bold px-2.5 py-1 rounded-xl bg-primary/10 text-primary border border-primary/20 shadow-xs">
                         {language === 'en' ? 'Daily Avg:' : `${chartStats.avgLabel}:`} {chartStats.average.toLocaleString()} {t('currency_egp', 'ج.م')}
                       </span>
 
@@ -726,7 +726,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                         <button
                           type="button"
                           onClick={() => setChartViewMode('weekly')}
-                          className={`px-2 py-0.5 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
+                          className={`px-2 py-0.5 text-[0.625rem] font-bold rounded-lg transition-all cursor-pointer ${
                             chartViewMode === 'weekly'
                               ? 'bg-primary text-primary-foreground shadow-xs'
                               : 'text-muted-foreground hover:text-foreground'
@@ -737,7 +737,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                         <button
                           type="button"
                           onClick={() => setChartViewMode('timeline')}
-                          className={`px-2 py-0.5 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
+                          className={`px-2 py-0.5 text-[0.625rem] font-bold rounded-lg transition-all cursor-pointer ${
                             chartViewMode === 'timeline'
                               ? 'bg-primary text-primary-foreground shadow-xs'
                               : 'text-muted-foreground hover:text-foreground'
@@ -751,7 +751,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                         <button
                           type="button"
                           onClick={() => setChartMetric('collected')}
-                          className={`px-2 py-0.5 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
+                          className={`px-2 py-0.5 text-[0.625rem] font-bold rounded-lg transition-all cursor-pointer ${
                             chartMetric === 'collected'
                               ? 'bg-emerald-600 text-white shadow-xs'
                               : 'text-muted-foreground hover:text-foreground'
@@ -762,7 +762,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                         <button
                           type="button"
                           onClick={() => setChartMetric('revenue')}
-                          className={`px-2 py-0.5 text-[10px] font-bold rounded-lg transition-all cursor-pointer ${
+                          className={`px-2 py-0.5 text-[0.625rem] font-bold rounded-lg transition-all cursor-pointer ${
                             chartMetric === 'revenue'
                               ? 'bg-cyan-600 text-white shadow-xs'
                               : 'text-muted-foreground hover:text-foreground'
@@ -824,14 +824,14 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                               className="absolute -translate-x-1/2 -translate-y-full pointer-events-none z-30 transition-all duration-150"
                             >
                               <div className="bg-slate-900/95 dark:bg-slate-950/95 backdrop-blur-2xl border border-cyan-400/50 shadow-[0_12px_32px_rgba(0,240,255,0.3)] rounded-2xl px-3.5 py-2 text-white text-center min-w-[140px]">
-                                <div className="text-[11px] font-black text-cyan-400 flex items-center justify-center gap-1">
+                                <div className="text-[0.6875rem] font-black text-cyan-400 flex items-center justify-center gap-1">
                                   <Calendar className="w-3 h-3" />
                                   {hoveredNode.day}
                                 </div>
                                 <div className="text-base font-black font-mono mt-0.5 text-white">
-                                  {(hoveredNode.val || 0).toLocaleString()} <span className="text-[10px] font-bold text-slate-300">{currency}</span>
+                                  {(hoveredNode.val || 0).toLocaleString()} <span className="text-[0.625rem] font-bold text-slate-300">{currency}</span>
                                 </div>
-                                <div className="text-[10px] text-slate-300 mt-0.5 flex items-center justify-center gap-1.5 font-bold">
+                                <div className="text-[0.625rem] text-slate-300 mt-0.5 flex items-center justify-center gap-1.5 font-bold">
                                   <span>{hoveredNode.count || 0} {isRtl ? 'كشف' : 'consultations'}</span>
                                   <span>•</span>
                                   <span>{isRtl ? 'محصل:' : 'Collected:'} {(hoveredNode.collected || 0).toLocaleString()} {currency}</span>
@@ -876,7 +876,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                                     x={isRtl ? 15 : width - 15}
                                     y={gridY - 4}
                                     textAnchor={isRtl ? 'start' : 'end'}
-                                    className="fill-muted-foreground/60 text-[9px] font-mono font-bold"
+                                    className="fill-muted-foreground/60 text-[0.5625rem] font-mono font-bold"
                                   >
                                     {gridVal.toLocaleString()} {t('currency_egp', 'ج.م')}
                                   </text>
@@ -955,13 +955,13 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
                                       : 'bg-background/40 hover:bg-background/80 border-transparent'
                                   }`}
                                 >
-                                  <span className="text-[11px] font-bold text-muted-foreground block truncate">
+                                  <span className="text-[0.6875rem] font-bold text-muted-foreground block truncate">
                                     {tDynamic(item.day)}
                                   </span>
-                                  <span className="text-[11px] font-mono font-black text-foreground block mt-0.5">
+                                  <span className="text-[0.6875rem] font-mono font-black text-foreground block mt-0.5">
                                     {item.val ? item.val.toLocaleString() : '0'}
                                   </span>
-                                  <span className="text-[9px] font-bold text-muted-foreground/80 block mt-0.5">
+                                  <span className="text-[0.5625rem] font-bold text-muted-foreground/80 block mt-0.5">
                                     {item.count ? `${item.count} ${isRtl ? 'كشف' : 'consultations'}` : '-'}
                                   </span>
                                 </div>

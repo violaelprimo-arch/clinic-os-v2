@@ -1010,7 +1010,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                   dir="ltr"
                 />
                 {newDoctorPassword && newDoctorPasswordConfirm && newDoctorPassword !== newDoctorPasswordConfirm && (
-                  <p className="text-[11px] font-bold text-rose-500">{t('passwords_not_matching', (isRtl ? 'كلمتا المرور غير متطابقتين' : 'The passwords don\'t match'))}</p>
+                  <p className="text-[0.6875rem] font-bold text-rose-500">{t('passwords_not_matching', (isRtl ? 'كلمتا المرور غير متطابقتين' : 'The passwords don\'t match'))}</p>
                 )}
               </div>
               <Button
@@ -1276,7 +1276,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                   <Printer className="w-4 h-4 text-muted-foreground" />
                   {t('thermal_preview_title', 'معاينة الفاتورة الحرارية (80mm Thermal Preview)')}
                 </h4>
-                <Badge variant="outline" className="text-[10px] font-mono">80mm ESC/POS</Badge>
+                <Badge variant="outline" className="text-[0.625rem] font-mono">80mm ESC/POS</Badge>
               </div>
 
               {/* Thermal Paper Simulation */}
@@ -1288,23 +1288,23 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                     className="w-14 h-14 object-contain mx-auto filter grayscale contrast-200"
                   />
                 ) : (
-                  <div className="w-12 h-12 rounded-full border-2 border-dashed border-slate-400 flex items-center justify-center mx-auto text-[10px] font-bold">
+                  <div className="w-12 h-12 rounded-full border-2 border-dashed border-slate-400 flex items-center justify-center mx-auto text-[0.625rem] font-bold">
                     LOGO
                   </div>
                 )}
                 <div>
                   <h5 className="font-black text-sm text-[#182230]">{clinicName || t('clinic_name', 'العيادة')}</h5>
-                  <p className="text-[10px] text-slate-600 font-bold">{receiptHeaderNote || `${doctorTitle} ${doctorName || t('doctor', 'الطبيب')}`}</p>
+                  <p className="text-[0.625rem] text-slate-600 font-bold">{receiptHeaderNote || `${doctorTitle} ${doctorName || t('doctor', 'الطبيب')}`}</p>
                 </div>
 
                 {/* Prominent Large Queue Number At Top */}
                 <div className="bg-slate-900 text-white rounded-xl py-2 px-3 text-center my-2 shadow-xs">
-                  <div className="text-[9.5px] font-bold text-slate-300">{t('queue_ticket_label', 'رقم الدور في الكشف')}</div>
+                  <div className="text-[0.59375rem] font-bold text-slate-300">{t('queue_ticket_label', 'رقم الدور في الكشف')}</div>
                   <div className="text-3xl font-black tracking-wider font-mono"># 3</div>
                 </div>
 
                 <div className="border-t border-dashed border-slate-400 my-2"></div>
-                <div className={`text-[11px] space-y-1.5 ${isRtl ? 'text-right' : 'text-left'}`}>
+                <div className={`text-[0.6875rem] space-y-1.5 ${isRtl ? 'text-right' : 'text-left'}`}>
                   <div className="flex justify-between">
                     <span className="text-slate-500">{t('receipt_number', 'رقم الإيصال:')}</span>
                     <span className="font-bold font-mono">#INV-2026-0042</span>
@@ -1325,13 +1325,13 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                     <span>{t('amount_due', 'المبلغ المطلوب:')}</span>
                     <span className="text-sm font-black text-[#087CF4]">300 {t('currency_egp', 'ج.م')}</span>
                   </div>
-                  <div className="flex justify-between text-[10px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-bold">
+                  <div className="flex justify-between text-[0.625rem] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded font-bold">
                     <span>{t('payment_status', 'حالة الدفع:')}</span>
                     <span>{t('paid_in_full_check', 'تم السداد بالكامل ✓')}</span>
                   </div>
                 </div>
                 <div className="border-t border-dashed border-slate-400 my-2"></div>
-                <p className="text-[10px] text-slate-500 leading-tight">
+                <p className="text-[0.625rem] text-slate-500 leading-tight">
                   {receiptFooterNote || t('receipt_footer_placeholder', 'يرجى الاحتفاظ بالإيصال للاستشارة - نتمنى لكم الشفاء العاجل')}
                 </p>
               </div>
@@ -1356,7 +1356,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 <div className="pt-2 flex justify-center gap-2">
                   <span
                     style={{ backgroundColor: secondaryColor }}
-                    className="text-[10px] font-bold px-3 py-1 rounded-full text-white"
+                    className="text-[0.625rem] font-bold px-3 py-1 rounded-full text-white"
                   >
                     {doctorTitle} {doctorName || t('doctor', 'الطبيب')}
                   </span>
@@ -1518,7 +1518,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                     <MapPin className="w-3.5 h-3.5 text-primary" />
                     <span>{t('detailed_clinic_address', 'عنوان العيادة التفصيلي')}</span>
                   </Label>
-                  <span className="text-[10px] text-muted-foreground font-medium">{isRtl ? 'يظهر للمرضى على الخريطة وصفحة الحجز والروشتة' : 'Shown to patients on the map, booking page, and prescription'}</span>
+                  <span className="text-[0.625rem] text-muted-foreground font-medium">{isRtl ? 'يظهر للمرضى على الخريطة وصفحة الحجز والروشتة' : 'Shown to patients on the map, booking page, and prescription'}</span>
                 </div>
                 <Input
                   value={address}
@@ -1575,7 +1575,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 <div className="space-y-1.5 col-span-2">
                   <div className="flex items-center justify-between">
                     <Label className="text-xs font-bold text-muted-foreground">{t('google_maps_link', 'رابط موقع العيادة (Google Maps)')}</Label>
-                    <span className="text-[10px] text-sky-500 font-bold">{isRtl ? 'استخراج تلقائي للإحداثيات 📍' : 'Auto-extract coordinates 📍'}</span>
+                    <span className="text-[0.625rem] text-sky-500 font-bold">{isRtl ? 'استخراج تلقائي للإحداثيات 📍' : 'Auto-extract coordinates 📍'}</span>
                   </div>
                   <Input
                     value={mapsLink}
@@ -1607,7 +1607,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
 
                 <div className="grid grid-cols-2 gap-2 col-span-2">
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'Latitude (خط العرض)' : 'Latitude'}</Label>
+                    <Label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'Latitude (خط العرض)' : 'Latitude'}</Label>
                     <Input
                       value={latitude}
                       onChange={(e) => setLatitude(e.target.value)}
@@ -1617,7 +1617,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'Longitude (خط الطول)' : 'Longitude'}</Label>
+                    <Label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'Longitude (خط الطول)' : 'Longitude'}</Label>
                     <Input
                       value={longitude}
                       onChange={(e) => setLongitude(e.target.value)}
@@ -1670,7 +1670,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 min={3}
                 max={60}
               />
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[0.6875rem] text-muted-foreground">
                 {t('avg_visit_time_hint', 'يُستخدم لحساب الوقت التقريبي المتبقي لشاشة تتبع دور المريض الذكية تلقائياً.')}
               </p>
             </div>
@@ -1681,7 +1681,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 <Label className="text-xs font-bold text-foreground block">
                   {t('booking_availability_label', 'نطاق وإتاحة مواعيد الحجز للمرضى')}
                 </Label>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
+                <p className="text-[0.6875rem] text-muted-foreground mt-0.5">
                   {t('booking_availability_desc', 'حدد ما إذا كان الحجز متاحاً لليوم الحالي فقط أو اليوم الحالي والأيام القادمة')}
                 </p>
               </div>
@@ -1705,7 +1705,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                       {bookingAvailability === 'all_days' && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
                     </span>
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[0.6875rem] text-muted-foreground">
                     {t('booking_all_days_desc', 'إتاحة الحجز لليوم وللأيام القادمة حتى أسبوع وفقاً لجدول العمل المعتمد')}
                   </p>
                 </div>
@@ -1728,7 +1728,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                       {bookingAvailability === 'today_only' && <span className="w-1.5 h-1.5 rounded-full bg-white" />}
                     </span>
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[0.6875rem] text-muted-foreground">
                     {t('booking_today_only_desc', 'حصر الحجز لليوم الحالي فقط ومنع المرضى من حجز أي تواريخ مستقبلية')}
                   </p>
                 </div>
@@ -1748,7 +1748,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 min={0}
                 max={500}
               />
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[0.6875rem] text-muted-foreground">
                 {t('max_daily_bookings_hint', 'عند اكتمال هذا العدد من الحجوزات في أي يوم، يتم إغلاق الحجز لذلك اليوم تلقائياً وإتاحة اليوم التالي للمرضى.')}
               </p>
             </div>
@@ -1886,12 +1886,12 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                             <div className="flex items-center gap-2">
                               <span className="text-xs font-black text-foreground">{displayName}</span>
                               {matchedService?.price !== undefined && (
-                                <span className="text-[10px] text-muted-foreground font-bold font-mono">
+                                <span className="text-[0.625rem] text-muted-foreground font-bold font-mono">
                                   ({matchedService.price} {isRtl ? 'ج.م' : 'EGP'})
                                 </span>
                               )}
                             </div>
-                            <span className={`text-[10px] font-bold inline-flex items-center gap-1 mt-0.5 ${
+                            <span className={`text-[0.625rem] font-bold inline-flex items-center gap-1 mt-0.5 ${
                               isImmediate ? 'text-rose-600 dark:text-rose-400' : 'text-primary'
                             }`}>
                               {isImmediate ? (
@@ -1912,7 +1912,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                         {/* Quota Setting & Reorder Controls */}
                         <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
                           <div className="flex items-center gap-1.5 bg-muted/50 px-2 py-1 rounded-xl border border-border">
-                            <Label className="text-[10px] font-bold text-muted-foreground whitespace-nowrap">
+                            <Label className="text-[0.625rem] font-bold text-muted-foreground whitespace-nowrap">
                               {isRtl ? 'عدد الحالات:' : 'Cases:'}
                             </Label>
                             <Input
@@ -1932,7 +1932,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                                   : 'bg-background font-mono'
                               }`}
                             />
-                            <span className="text-[10px] text-muted-foreground">
+                            <span className="text-[0.625rem] text-muted-foreground">
                               {isImmediate ? (isRtl ? '(0=فوري)' : '(0=immediate)') : (isRtl ? 'حالات' : 'cases')}
                             </span>
                           </div>
@@ -2058,7 +2058,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                     })()}
                   </div>
 
-                  <p className="text-[11px] text-muted-foreground pt-1">
+                  <p className="text-[0.6875rem] text-muted-foreground pt-1">
                     * ملاحظة: يتم تجاوز أي خدمة فارغة تلقائياً بدون إيقاف الطابور، مع الحفاظ الكامل على أرقام التذاكر الثابتة للمرضى.
                   </p>
                 </div>
@@ -2188,7 +2188,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                       onChange={e => setInternalServices(prev => prev.map(x => x.id === svc.id ? { ...x, price: Math.max(0, Number(e.target.value) || 0) } : x))}
                       className="h-9 w-24 text-xs font-black rounded-xl tabular-nums"
                     />
-                    <span className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'ج.م' : 'EGP'}</span>
+                    <span className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'ج.م' : 'EGP'}</span>
                   </div>
                   <Button
                     size="icon"
@@ -2323,7 +2323,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h4 className="text-xs font-black text-foreground">{isRtl ? 'الصلاحيات العامة للمساعدين' : 'Default assistant permissions'}</h4>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
+                <p className="text-[0.6875rem] text-muted-foreground mt-0.5">
                   {isRtl
                     ? 'بتتطبق على كل مساعد مالوش صلاحيات خاصة. تقدر تدي أي مساعد صلاحيات مختلفة من زر التعديل جنب اسمه. من غير "الحسابات" مفيش أي مبلغ فلوس هيظهر.'
                     : 'Apply to every assistant without custom permissions. Give one assistant different access from the edit button next to their name. Without "Accounts" no money amount is shown.'}
@@ -2333,14 +2333,14 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 <button
                   type="button"
                   onClick={() => setAssistantPermissions(['appointments', 'patients', 'accounts'])}
-                  className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 cursor-pointer"
+                  className="text-[0.6875rem] font-bold px-2.5 py-1 rounded-lg bg-primary/10 text-primary hover:bg-primary/20 cursor-pointer"
                 >
                   صلاحية استقبال قياسية
                 </button>
                 <button
                   type="button"
                   onClick={() => setAssistantPermissions(['appointments', 'patients', 'prescriptions', 'drugs', 'lab', 'inventory', 'accounts', 'finance'])}
-                  className="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 cursor-pointer"
+                  className="text-[0.6875rem] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 cursor-pointer"
                 >
                   تحديد الكل
                 </button>
@@ -2366,7 +2366,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
             <div className="p-4 rounded-xl bg-amber-50/40 dark:bg-amber-950/20 border border-amber-500/30 space-y-3">
               <div>
                 <h4 className="text-xs font-black text-foreground">{isRtl ? 'خصوصية بيانات المرضى للمساعدين' : 'Patient data privacy for assistants'}</h4>
-                <p className="text-[11px] text-muted-foreground mt-0.5">
+                <p className="text-[0.6875rem] text-muted-foreground mt-0.5">
                   {isRtl ? 'عند إيقاف أي صلاحية، يتم حجب البيانات عن واجهة المساعد والبحث والتصدير واستجابات الخادم تلقائيًا.' : 'When a permission is off, the data is hidden from the assistant\'s screens, search, exports, and server responses.'}
                 </p>
               </div>
@@ -2375,7 +2375,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                   <div key={item.key} className="flex items-center justify-between gap-3 p-3 rounded-xl bg-card border border-border">
                     <div>
                       <div className="text-xs font-bold text-foreground">{isRtl ? item.label : item.labelEn}</div>
-                      <div className="text-[10px] text-muted-foreground">{isRtl ? item.desc : item.descEn}</div>
+                      <div className="text-[0.625rem] text-muted-foreground">{isRtl ? item.desc : item.descEn}</div>
                     </div>
                     <Switch
                       checked={patientPrivacy[item.key]}
@@ -2463,19 +2463,19 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="font-bold text-xs text-foreground">{ass.name ? `${ass.name} (${login})` : login}</p>
-                    <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20">
+                    <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20">
                       {isRtl ? 'فرع:' : 'Branch:'} {ass.branchName ? tDynamic(ass.branchName) : (isRtl ? 'الفرع الرئيسي' : 'Main Branch')}
                     </span>
                     {ass.isActive === false && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-600 border border-rose-500/20">
+                      <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-md bg-rose-500/10 text-rose-600 border border-rose-500/20">
                         {isRtl ? 'موقوف' : 'Disabled'}
                       </span>
                     )}
-                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-md border ${custom ? 'bg-amber-500/10 text-amber-700 border-amber-500/20' : 'bg-muted text-muted-foreground border-border'}`}>
+                    <span className={`text-[0.625rem] font-bold px-2 py-0.5 rounded-md border ${custom ? 'bg-amber-500/10 text-amber-700 border-amber-500/20' : 'bg-muted text-muted-foreground border-border'}`}>
                       {custom ? (isRtl ? 'صلاحيات خاصة' : 'Custom permissions') : (isRtl ? 'الصلاحيات العامة' : 'Default permissions')}
                     </span>
                   </div>
-                  <span className="text-[10px] text-muted-foreground mt-0.5 block truncate">
+                  <span className="text-[0.625rem] text-muted-foreground mt-0.5 block truncate">
                     {sectionLabels.length ? sectionLabels.join(isRtl ? '، ' : ', ') : (isRtl ? 'مفيش أقسام مسموحة' : 'No sections allowed')}
                   </span>
                 </div>
@@ -2543,7 +2543,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
 
             <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-teal-500/5 p-4 rounded-xl border border-teal-500/20">
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold">اسم مسؤول المعمل</Label>
+                <Label className="text-[0.6875rem] font-bold">اسم مسؤول المعمل</Label>
                 <Input
                   placeholder="مثال: د. سارة (المعمل)"
                   value={newLabName}
@@ -2552,7 +2552,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold">اسم المستخدم أو البريد</Label>
+                <Label className="text-[0.6875rem] font-bold">اسم المستخدم أو البريد</Label>
                 <Input
                   placeholder="lab_main أو lab@clinic.com"
                   value={newLabIdentifier}
@@ -2562,7 +2562,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold">كلمة المرور</Label>
+                <Label className="text-[0.6875rem] font-bold">كلمة المرور</Label>
                 <Input
                   type="password"
                   placeholder="6 أحرف على الأقل"
@@ -2573,7 +2573,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 />
               </div>
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold">الفرع المخصص</Label>
+                <Label className="text-[0.6875rem] font-bold">الفرع المخصص</Label>
                 <select
                   value={newLabBranchId}
                   onChange={(e) => setNewLabBranchId(e.target.value)}
@@ -2611,11 +2611,11 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                         <p className="font-bold text-xs text-foreground">
                           {labAcc.name || 'مسؤول المعمل'} ({labAcc.username || labAcc.email})
                         </p>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/20">
+                        <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-md bg-teal-500/10 text-teal-700 dark:text-teal-300 border border-teal-500/20">
                           فرع: {labAcc.branchName || 'الفرع الرئيسي'}
                         </span>
                       </div>
-                      <span className="text-[10px] text-muted-foreground mt-0.5 block">
+                      <span className="text-[0.625rem] text-muted-foreground mt-0.5 block">
                         صلاحية: بوابة المعمل والأشعة المستقلة (/clinic/{slug}/lab)
                       </span>
                     </div>
@@ -2637,7 +2637,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
             <div className="pt-5 mt-5 border-t border-border space-y-4">
               <div>
                 <h5 className="font-black text-xs text-foreground">صلاحيات فريق المعمل والأشعة (تحكم كامل مثل المساعد)</h5>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[0.6875rem] text-muted-foreground">
                   حدد الأقسام والبيانات المسموح لحسابات المعمل بالوصول إليها (بما في ذلك إظهار أو إخفاء اسم المريض ورقم هاتفه).
                 </p>
               </div>
@@ -2683,7 +2683,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                   return (
                     <label
                       key={mod.id}
-                      className={`flex items-center gap-2 p-2 rounded-xl border text-[11px] font-bold cursor-pointer transition ${
+                      className={`flex items-center gap-2 p-2 rounded-xl border text-[0.6875rem] font-bold cursor-pointer transition ${
                         checked
                           ? 'border-primary/40 bg-primary/10 text-primary'
                           : 'border-border bg-background text-muted-foreground'
@@ -2712,7 +2712,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
             <div className="pt-5 mt-5 border-t border-border grid sm:grid-cols-12 gap-4 items-center">
               <div className="sm:col-span-7 space-y-2">
                 <h5 className="font-black text-xs text-foreground">نظام كود المرضى (العيادة والمعمل)</h5>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[0.6875rem] text-muted-foreground">
                   كل مريض في العيادة أو المعمل يحصل على كود رقمي فريد. اختر طريقة عرض وطباعة الكود على الملفات والتقارير والملصقات.
                 </p>
                 <div className="flex gap-2 pt-1">
@@ -2741,7 +2741,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 </div>
               </div>
               <div className="sm:col-span-5 rounded-2xl border border-border bg-muted/30 p-3 flex flex-col items-center justify-center gap-1.5">
-                <span className="text-[10px] font-bold text-muted-foreground">معاينة مباشرة لكود المريض:</span>
+                <span className="text-[0.625rem] font-bold text-muted-foreground">معاينة مباشرة لكود المريض:</span>
                 <BarcodeSvg value="10005" mode={patientCodeType} height={42} />
               </div>
             </div>

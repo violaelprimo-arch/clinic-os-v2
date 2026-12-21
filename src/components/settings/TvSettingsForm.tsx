@@ -59,7 +59,7 @@ export function TvSegmented<T extends string | number>({
             aria-checked={active}
             onClick={() => onChange(o.value)}
             title={o.hint}
-            className={`motion-press flex min-h-9 items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-center text-[11px] font-black leading-tight transition-colors ${
+            className={`motion-press flex min-h-9 items-center justify-center gap-1.5 rounded-xl px-2 py-1.5 text-center text-[0.6875rem] font-black leading-tight transition-colors ${
               active
                 ? 'bg-[#087CF4] text-white shadow-sm shadow-[#087CF4]/30'
                 : dark
@@ -104,7 +104,7 @@ export function TvToggle({
       {icon && <span className={`shrink-0 ${checked ? 'text-[#087CF4]' : dark ? 'text-slate-400' : 'text-muted-foreground'}`}>{icon}</span>}
       <span className="min-w-0 flex-1">
         <span className="block text-xs font-black">{label}</span>
-        {hint && <span className={`block text-[11px] font-semibold ${dark ? 'text-slate-400' : 'text-muted-foreground'}`}>{hint}</span>}
+        {hint && <span className={`block text-[0.6875rem] font-semibold ${dark ? 'text-slate-400' : 'text-muted-foreground'}`}>{hint}</span>}
       </span>
       <span
         aria-hidden
@@ -136,7 +136,7 @@ function Group({ title, icon, children, dark, action }: { title: string; icon: R
 function Field({ label, children, dark }: { label: string; children: React.ReactNode; dark?: boolean }) {
   return (
     <div className="space-y-1.5">
-      <span className={`block text-[11px] font-bold ${dark ? 'text-slate-400' : 'text-muted-foreground'}`}>{label}</span>
+      <span className={`block text-[0.6875rem] font-bold ${dark ? 'text-slate-400' : 'text-muted-foreground'}`}>{label}</span>
       {children}
     </div>
   )
@@ -323,7 +323,7 @@ export function TvSettingsForm({
             ]}
           />
         </Field>
-        <p className={`text-[11px] font-semibold ${dark ? 'text-slate-400' : 'text-muted-foreground'}`}>
+        <p className={`text-[0.6875rem] font-semibold ${dark ? 'text-slate-400' : 'text-muted-foreground'}`}>
           {privacy === 'turn_only'
             ? L('أعلى خصوصية: رقم الدور بس.', 'Most private: turn number only.')
             : privacy === 'patient_code'
@@ -343,7 +343,7 @@ export function TvSettingsForm({
               type="button"
               disabled={testingVoice}
               onClick={() => onTestVoice(config.voiceGender)}
-              className="motion-press inline-flex h-8 items-center gap-1 rounded-xl border border-[#087CF4]/40 px-2.5 text-[11px] font-black text-[#087CF4] hover:bg-[#087CF4]/10 disabled:opacity-50"
+              className="motion-press inline-flex h-8 items-center gap-1 rounded-xl border border-[#087CF4]/40 px-2.5 text-[0.6875rem] font-black text-[#087CF4] hover:bg-[#087CF4]/10 disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5" />
               {testingVoice ? L('بيشتغل...', 'Playing...') : L('جرّب', 'Test')}
@@ -447,7 +447,7 @@ export function TvSettingsForm({
                     setContent({ [chip.key]: next })
                   }
                 }}
-                className={`motion-press rounded-full border px-3 py-1.5 text-[11px] font-black transition-colors ${
+                className={`motion-press rounded-full border px-3 py-1.5 text-[0.6875rem] font-black transition-colors ${
                   chip.on
                     ? 'border-[#087CF4] bg-[#087CF4]/10 text-[#087CF4]'
                     : dark
@@ -460,12 +460,12 @@ export function TvSettingsForm({
             ))}
           </div>
           {Boolean(content.includePatientName || config.announceName) && privacy !== 'patient_name' && (
-            <p className={`mt-1.5 text-[11px] font-semibold ${dark ? 'text-amber-300' : 'text-amber-600'}`}>
+            <p className={`mt-1.5 text-[0.6875rem] font-semibold ${dark ? 'text-amber-300' : 'text-amber-600'}`}>
               {L('الاسم مش هيتقال غير لما تختار «اسم المريض» في الخصوصية فوق.', 'The name is only spoken when privacy is set to "Patient name" above.')}
             </p>
           )}
           {Boolean(content.includePatientCode) && privacy === 'turn_only' && (
-            <p className={`mt-1.5 text-[11px] font-semibold ${dark ? 'text-amber-300' : 'text-amber-600'}`}>
+            <p className={`mt-1.5 text-[0.6875rem] font-semibold ${dark ? 'text-amber-300' : 'text-amber-600'}`}>
               {L('الكود مش هيتقال لما الخصوصية «رقم الدور بس».', 'The code is not spoken when privacy is "Turn only".')}
             </p>
           )}

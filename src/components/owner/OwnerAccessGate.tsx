@@ -167,7 +167,7 @@ export function OwnerAccessGate({ children }: { children: ReactNode }) {
               {isRtl ? 'العيادات، الاشتراكات، الواجهة الرئيسية وواتساب من مكان واحد.' : 'Clinics, subscriptions, the landing page and WhatsApp in one place.'}
             </p>
           </div>
-          <p className="relative text-[11px] font-semibold text-white/45">{isRtl ? 'دخول مؤمّن للمالك فقط' : 'Secure owner-only access'}</p>
+          <p className="relative text-[0.6875rem] font-semibold text-white/45">{isRtl ? 'دخول مؤمّن للمالك فقط' : 'Secure owner-only access'}</p>
         </aside>
         <div className="p-6 sm:p-10 lg:col-span-7">
           <div className="mb-6 flex justify-center lg:hidden"><ClinicLogo size="md" /></div>

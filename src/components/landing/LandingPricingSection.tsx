@@ -49,7 +49,7 @@ export function LandingPricingSection({ plans, onSelectPlan }: LandingPricingSec
               }`}
             >
               {isPop && (
-                <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-gradient-to-r from-sky-600 to-indigo-600 text-white text-[11px] font-black shadow-md flex items-center gap-1.5 animate-pulse">
+                <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-gradient-to-r from-sky-600 to-indigo-600 text-white text-[0.6875rem] font-black shadow-md flex items-center gap-1.5 animate-pulse">
                   <Sparkles className="w-3 h-3 text-amber-300" />
                   <span>{(plan.badge && tDynamic(plan.badge)) || (isRtl ? 'الباقة الأكثر طلباً' : 'Most Popular')}</span>
                 </div>

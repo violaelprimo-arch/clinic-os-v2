@@ -239,7 +239,7 @@ export function SystemGalleryCarousel({
 
             {/* Play/Pause & Counter Controls in Header */}
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-mono font-bold text-slate-400">
+              <span className="text-[0.6875rem] font-mono font-bold text-slate-400">
                 {safeIndex + 1} / {count}
               </span>
 
@@ -345,7 +345,7 @@ export function SystemGalleryCarousel({
                   {currentHighlights.map((tag, idx) => (
                     <span
                       key={idx}
-                      className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[11px] font-bold"
+                      className="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-[0.6875rem] font-bold"
                     >
                       ✓ {tag}
                     </span>

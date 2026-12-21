@@ -181,7 +181,7 @@ export function MedicineSyncMonitorWidget() {
           <div>
             <h2 className="text-xl font-black text-foreground flex items-center gap-2">
               <span>{isRtl ? 'مزامنة دليل الأدوية والأسعار الرسمية' : 'Medicine Catalog & Price Sync'}</span>
-              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+              <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                 DawaaGate.com
               </span>
             </h2>
@@ -227,7 +227,7 @@ export function MedicineSyncMonitorWidget() {
             <span>{isRtl ? 'الموعد المجدول القادم' : 'Next Scheduled Sync'}</span>
           </div>
           <p className="text-base font-black text-foreground">{isRtl ? '06:00 ص بتوقيت مصر' : '06:00 AM Egypt time'}</p>
-          <p className="text-[11px] text-muted-foreground">Cloudflare Scheduled Handler (0 3 / 0 4 UTC)</p>
+          <p className="text-[0.6875rem] text-muted-foreground">Cloudflare Scheduled Handler (0 3 / 0 4 UTC)</p>
         </div>
 
         {/* Latest Sync Date */}
@@ -239,7 +239,7 @@ export function MedicineSyncMonitorWidget() {
           <p className="text-base font-black text-foreground">
             {lastSuccess?.cairoDate || (isRtl ? 'لم تتم مزامنة بعد' : 'No sync recorded')}
           </p>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[0.6875rem] text-muted-foreground">
             {lastSuccess?.timestamp
               ? new Date(lastSuccess.timestamp).toLocaleTimeString(isRtl ? 'ar-EG' : 'en-US', { timeZone: 'Africa/Cairo' }) + (isRtl ? ' بتوقيت القاهرة' : ' Cairo time')
               : (isRtl ? 'بتوقيت القاهرة' : 'Cairo time')}
@@ -257,7 +257,7 @@ export function MedicineSyncMonitorWidget() {
               ? (isRtl ? `+${lastSuccess.addedCount || 0} جديد | ${lastSuccess.priceChangedCount || 0} سعر محدث` : `+${lastSuccess.addedCount || 0} new | ${lastSuccess.priceChangedCount || 0} price updates`)
               : (isRtl ? 'في انتظار البيانات' : 'Awaiting data')}
           </p>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[0.6875rem] text-muted-foreground">
             {lastSuccess
               ? (isRtl ? `${lastSuccess.verifiedCount || 0} دواء مطابق للسعر` : `${lastSuccess.verifiedCount || 0} medicines with matching prices`)
               : (isRtl ? 'من بوابة الدواء المصرية' : 'From DawaaGate')}
@@ -276,7 +276,7 @@ export function MedicineSyncMonitorWidget() {
               {health.label}
             </p>
           </div>
-          <p className="text-[11px] text-muted-foreground">{health.desc}</p>
+          <p className="text-[0.6875rem] text-muted-foreground">{health.desc}</p>
         </div>
       </div>
 
@@ -312,7 +312,7 @@ export function MedicineSyncMonitorWidget() {
                       {log.cairoDate || (log.timestamp ? log.timestamp.split('T')[0] : '-')}
                     </td>
                     <td className="py-2.5 px-2 text-muted-foreground">
-                      <span className="px-2 py-0.5 rounded-full bg-secondary text-[11px] font-bold">
+                      <span className="px-2 py-0.5 rounded-full bg-secondary text-[0.6875rem] font-bold">
                         {log.triggeredBy === 'cron'
                           ? (isRtl ? 'تلقائي (Cron)' : 'Cron')
                           : (isRtl ? 'يدوي' : 'Manual')}

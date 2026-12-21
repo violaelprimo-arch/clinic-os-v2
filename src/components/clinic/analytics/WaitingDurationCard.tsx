@@ -49,7 +49,7 @@ export function WaitingDurationCard({
             <h3 className="font-black text-sm text-foreground flex items-center gap-2">
               <span>{language === 'en' ? 'Waiting & Consultation Durations' : 'الانتظار ومدة الكشف الفعلي'}</span>
             </h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-[0.6875rem] text-muted-foreground mt-0.5">
               {language === 'en'
                 ? 'Calculated from actual recorded check-in, start, and completion timestamps'
                 : 'محسوبة من التوقيتات الفعلية المسجلة من الحضور للدخول ثم إنهاء الكشف'}
@@ -59,7 +59,7 @@ export function WaitingDurationCard({
 
         {/* Excluded Outliers Callout */}
         {(excludedWaitingOutliersCount > 0 || excludedConsultationOutliersCount > 0) && (
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[0.6875rem] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
             <AlertCircle className="w-3.5 h-3.5" />
             <span>
               {isRtl ? `تم استبعاد ${excludedWaitingOutliersCount + excludedConsultationOutliersCount} سجل غير مكتمل التوقيتات` : `${excludedWaitingOutliersCount + excludedConsultationOutliersCount} records with incomplete timestamps excluded`}
@@ -81,14 +81,14 @@ export function WaitingDurationCard({
                 {language === 'en' ? 'Patient Waiting Time' : 'زمن انتظار المريض بالعيادة'}
               </span>
             </div>
-            <span className="text-[10px] text-muted-foreground font-mono font-bold">
+            <span className="text-[0.625rem] text-muted-foreground font-mono font-bold">
               {validWaitingCount} {language === 'en' ? 'valid visits' : 'كشف موثق'}
             </span>
           </div>
 
           <div className="grid grid-cols-2 gap-3 pt-1">
             <div className="p-3 rounded-2xl bg-card border border-border/60 text-center">
-              <span className="text-[10px] font-bold text-muted-foreground block">
+              <span className="text-[0.625rem] font-bold text-muted-foreground block">
                 {language === 'en' ? 'Mean (Average)' : 'المتوسط الحسابي'}
               </span>
               <span className="text-xl font-black font-mono text-cyan-600 dark:text-cyan-400 mt-1 block">
@@ -97,7 +97,7 @@ export function WaitingDurationCard({
             </div>
 
             <div className="p-3 rounded-2xl bg-card border border-border/60 text-center">
-              <span className="text-[10px] font-bold text-muted-foreground block">
+              <span className="text-[0.625rem] font-bold text-muted-foreground block">
                 {language === 'en' ? 'Median (Middle)' : 'الوسيط الإحصائي'}
               </span>
               <span className="text-xl font-black font-mono text-cyan-600 dark:text-cyan-400 mt-1 block">
@@ -106,7 +106,7 @@ export function WaitingDurationCard({
             </div>
           </div>
 
-          <p className="text-[10px] text-muted-foreground leading-relaxed">
+          <p className="text-[0.625rem] text-muted-foreground leading-relaxed">
             {isRtl ? 'محسوب من لحظة تسجيل وصول المريض للعيادة وحتى لحظة النداء والدخول لغرفة الكشف.' : 'Measured from the patient\'s check-in until they are called into the exam room.'}
           </p>
         </div>
@@ -122,14 +122,14 @@ export function WaitingDurationCard({
                 {language === 'en' ? 'Consultation Duration' : 'مدة الكشف الفعلي مع الطبيب'}
               </span>
             </div>
-            <span className="text-[10px] text-muted-foreground font-mono font-bold">
+            <span className="text-[0.625rem] text-muted-foreground font-mono font-bold">
               {validConsultationCount} {language === 'en' ? 'valid visits' : 'كشف موثق'}
             </span>
           </div>
 
           <div className="grid grid-cols-2 gap-3 pt-1">
             <div className="p-3 rounded-2xl bg-card border border-border/60 text-center">
-              <span className="text-[10px] font-bold text-muted-foreground block">
+              <span className="text-[0.625rem] font-bold text-muted-foreground block">
                 {language === 'en' ? 'Mean (Average)' : 'المتوسط الحسابي'}
               </span>
               <span className="text-xl font-black font-mono text-primary mt-1 block">
@@ -138,7 +138,7 @@ export function WaitingDurationCard({
             </div>
 
             <div className="p-3 rounded-2xl bg-card border border-border/60 text-center">
-              <span className="text-[10px] font-bold text-muted-foreground block">
+              <span className="text-[0.625rem] font-bold text-muted-foreground block">
                 {language === 'en' ? 'Median (Middle)' : 'الوسيط الإحصائي'}
               </span>
               <span className="text-xl font-black font-mono text-primary mt-1 block">
@@ -147,7 +147,7 @@ export function WaitingDurationCard({
             </div>
           </div>
 
-          <p className="text-[10px] text-muted-foreground leading-relaxed">
+          <p className="text-[0.625rem] text-muted-foreground leading-relaxed">
             {isRtl ? 'محسوب من لحظة بدء الكشف بالداخل وحتى تسجيل إنهاء الكشف وإصدار الروشتة.' : 'Measured from the start of the consultation until it is completed and the prescription issued.'}
           </p>
         </div>

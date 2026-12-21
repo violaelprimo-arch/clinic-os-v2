@@ -426,7 +426,7 @@ export default function PublicPrescriptionPage({
 
         {/* Prescription Sheet Container */}
         <div className="bg-card rounded-3xl p-2 sm:p-6 border border-border shadow-sm overflow-x-auto flex justify-center">
-          <div ref={printSheetRef} className="w-full max-w-[210mm] bg-white text-slate-900 rounded-2xl overflow-hidden shadow-xs">
+          <div ref={printSheetRef} className="yc-paper w-full max-w-[210mm] bg-white text-slate-900 rounded-2xl overflow-hidden shadow-xs">
             <A4Prescription
               clinic={clinic}
               patientName={patientName}

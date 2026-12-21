@@ -322,12 +322,12 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
             <p className="text-xs text-muted-foreground">
               {t('drugs_db_subtitle', 'قاعدة بيانات الأدوية المصرية المصنفة بالمواد الفعالة والأسعار المعتمدة')}
             </p>
-            <span className="text-[11px] font-bold text-primary bg-primary/10 border border-primary/20 px-2.5 py-0.5 rounded-full flex items-center gap-1">
+            <span className="text-[0.6875rem] font-bold text-primary bg-primary/10 border border-primary/20 px-2.5 py-0.5 rounded-full flex items-center gap-1">
               <Sparkles className="w-3 h-3 text-cyan-500" />
               {lastSyncDate ? `${t('last_updated_on', 'تم التحديث بتاريخ')}: ${lastSyncDate}` : (isRtl ? 'لم يتم التحقق من آخر تحديث بعد' : 'Last update not checked yet')}
             </span>
             {syncStats && (
-              <span className="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
+              <span className="text-[0.6875rem] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full">
                 {isRtl ? `+${syncStats.added} جديد | ${syncStats.updated} محدث | ${syncStats.unchanged} مطابق` : `+${syncStats.added} new | ${syncStats.updated} updated | ${syncStats.unchanged} unchanged`}
               </span>
             )}
@@ -470,7 +470,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
             <Pill className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[11px] text-muted-foreground font-semibold">{t('loaded_drugs', 'دليل الأدوية الفوري')}</div>
+            <div className="text-[0.6875rem] text-muted-foreground font-semibold">{t('loaded_drugs', 'دليل الأدوية الفوري')}</div>
             <div className="text-base font-black text-foreground"><AnimatedNumber value={allDrugs.length} /> {t('medication', 'دواء')}</div>
           </div>
         </div>
@@ -480,7 +480,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
             <Building2 className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[11px] text-muted-foreground font-semibold">{t('national_drugs_coverage', 'سجل الأدوية المعتمدة')}</div>
+            <div className="text-[0.6875rem] text-muted-foreground font-semibold">{t('national_drugs_coverage', 'سجل الأدوية المعتمدة')}</div>
             <div className="text-base font-black text-foreground"><AnimatedNumber value={27600} suffix="+" /> {t('medication', 'دواء')}</div>
           </div>
         </div>
@@ -490,7 +490,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
             <Sparkles className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[11px] text-muted-foreground font-semibold">{t('price_tracking', 'تسعيرة الدواء')}</div>
+            <div className="text-[0.6875rem] text-muted-foreground font-semibold">{t('price_tracking', 'تسعيرة الدواء')}</div>
             <div className="text-base font-black text-emerald-600 dark:text-emerald-400">{t('daily_market_update', 'محدث يومياً')}</div>
           </div>
         </div>
@@ -500,7 +500,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
             <FileSignature className="w-5 h-5" />
           </div>
           <div>
-            <div className="text-[11px] text-muted-foreground font-semibold">{t('bilingual_search', 'لغات البحث')}</div>
+            <div className="text-[0.6875rem] text-muted-foreground font-semibold">{t('bilingual_search', 'لغات البحث')}</div>
             <div className="text-base font-black text-foreground">{isRtl ? 'عربي / English' : 'Arabic / English'}</div>
           </div>
         </div>
@@ -639,7 +639,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
                             {isRtl ? (drug.nameAr || drug.commercial_name_ar || drug.name) : (drug.commercial_name_en || drug.name)}
                           </span>
                           {(drug.nameAr || drug.commercial_name_ar) && (
-                            <span className="text-[11px] text-muted-foreground font-mono">
+                            <span className="text-[0.6875rem] text-muted-foreground font-mono">
                               {isRtl ? (drug.commercial_name_en || drug.name) : (drug.nameAr || drug.commercial_name_ar)}
                             </span>
                           )}
@@ -658,7 +658,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
 
                       {/* Form */}
                       <td className="py-3.5 px-4">
-                        <span className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md bg-primary/10 text-primary">
+                        <span className="inline-block text-[0.6875rem] font-semibold px-2 py-0.5 rounded-md bg-primary/10 text-primary">
                           {drugFormLabel(drug.form, isRtl) || tDynamic(drug.form)}
                         </span>
                       </td>
@@ -672,18 +672,18 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
                                 {drug.price} {t('currency_egp', 'ج.م')}
                               </span>
                             ) : (
-                              <span className="text-muted-foreground text-[11px]">
+                              <span className="text-muted-foreground text-[0.6875rem]">
                                 {t('price_not_available', 'السعر غير متوفر')}
                               </span>
                             )}
                             {drug.oldPrice && Number(drug.oldPrice) !== Number(drug.price) && (
-                              <span className="line-through text-muted-foreground/60 text-[10px]" title={language === 'en' ? 'Previous Price' : 'السعر السابق'}>
+                              <span className="line-through text-muted-foreground/60 text-[0.625rem]" title={language === 'en' ? 'Previous Price' : 'السعر السابق'}>
                                 {drug.oldPrice} {t('currency_egp', 'ج.م')}
                               </span>
                             )}
                           </div>
                           {drug.lastMarketUpdate && (
-                            <span className="text-[9px] font-medium text-muted-foreground mt-0.5">
+                            <span className="text-[0.5625rem] font-medium text-muted-foreground mt-0.5">
                               {drug.lastMarketUpdate}
                             </span>
                           )}
@@ -697,7 +697,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
                             <Button
                               size="sm"
                               variant="outline"
-                              className="h-8 px-2.5 text-[11px] font-bold text-primary border-border hover:bg-primary/10 rounded-xl cursor-pointer gap-1.5"
+                              className="h-8 px-2.5 text-[0.6875rem] font-bold text-primary border-border hover:bg-primary/10 rounded-xl cursor-pointer gap-1.5"
                             >
                               <FileSignature className="w-3.5 h-3.5" />
                               {t('add_to_prescription', 'إضافة للروشتة')}
@@ -795,11 +795,11 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
                       {isRtl ? (drug.nameAr || drug.commercial_name_ar || drug.name) : (drug.commercial_name_en || drug.name)}
                     </h3>
                     {(drug.nameAr || drug.commercial_name_ar) && (
-                      <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
+                      <p className="text-[0.6875rem] text-muted-foreground font-mono mt-0.5">
                         {isRtl ? (drug.commercial_name_en || drug.name) : (drug.nameAr || drug.commercial_name_ar)}
                       </p>
                     )}
-                    <p className="text-[11px] text-primary/80 font-mono mt-0.5">
+                    <p className="text-[0.6875rem] text-primary/80 font-mono mt-0.5">
                       {isRtl ? 'المادة:' : 'Ingredient:'} {drug.activeIngredient}
                     </p>
                   </div>
@@ -812,14 +812,14 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
                 </div>
 
                 <div className="flex items-center justify-between text-xs pt-1 border-t border-border">
-                  <span className="text-muted-foreground text-[11px]">{drugCompanyLabel(drug.company, isRtl)} • {drugFormLabel(drug.form, isRtl) || tDynamic(drug.form)}</span>
+                  <span className="text-muted-foreground text-[0.6875rem]">{drugCompanyLabel(drug.company, isRtl)} • {drugFormLabel(drug.form, isRtl) || tDynamic(drug.form)}</span>
                   <div>
                     {drug.price && Number(drug.price) > 0 ? (
                       <span className="font-black text-emerald-600 dark:text-emerald-400">
                         {drug.price} {t('currency_egp', 'ج.م')}
                       </span>
                     ) : (
-                      <span className="text-[10px] text-muted-foreground">{t('price_not_available', 'السعر غير متوفر')}</span>
+                      <span className="text-[0.625rem] text-muted-foreground">{t('price_not_available', 'السعر غير متوفر')}</span>
                     )}
                   </div>
                 </div>
@@ -831,7 +831,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
                   >
                     <Button
                       size="sm"
-                      className="w-full h-8 text-[11px] font-bold yalla-gradient-btn rounded-xl gap-1.5"
+                      className="w-full h-8 text-[0.6875rem] font-bold yalla-gradient-btn rounded-xl gap-1.5"
                     >
                       <FileSignature className="w-3.5 h-3.5" />
                       {t('add_to_prescription', 'إضافة للروشتة')}
@@ -841,7 +841,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
                     size="sm"
                     variant="outline"
                     onClick={() => setSelectedDrug(drug)}
-                    className="h-8 px-2.5 text-[11px] rounded-xl border-border"
+                    className="h-8 px-2.5 text-[0.6875rem] rounded-xl border-border"
                   >
                     <Info className="w-3.5 h-3.5 text-primary" />
                   </Button>
@@ -910,7 +910,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
                   </span>
                 </div>
                 {selectedDrug.lastMarketUpdate && (
-                  <div className="flex justify-between text-[11px] text-muted-foreground pt-1">
+                  <div className="flex justify-between text-[0.6875rem] text-muted-foreground pt-1">
                     <span>{t('last_updated_on', 'تاريخ آخر تحديث')}:</span>
                     <span>{selectedDrug.lastMarketUpdate}</span>
                   </div>

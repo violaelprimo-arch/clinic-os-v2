@@ -242,17 +242,17 @@ export default function LabPortalLayout({
               <h2 className="text-sm font-black text-white truncate">Yalla Lab</h2>
               <span className="w-2 h-2 rounded-full bg-[#06B6D4] animate-pulse shrink-0" />
             </div>
-            <p className="text-[10px] font-bold text-cyan-200/80 truncate">
+            <p className="text-[0.625rem] font-bold text-cyan-200/80 truncate">
               {clinic?.clinicName || 'Yalla Clinic'}
             </p>
           </div>
         </div>
 
-        <div className="rounded-xl bg-white/10 border border-white/10 px-3 py-2 text-[11px] flex items-center justify-between gap-2">
+        <div className="rounded-xl bg-white/10 border border-white/10 px-3 py-2 text-[0.6875rem] flex items-center justify-between gap-2">
           <span className="font-bold text-white truncate">
             {user?.name || (clinic?.doctorName ? doctorDisplayName(clinic.doctorName, language !== 'en') : (language === 'en' ? 'Lab manager' : 'مسؤول المعمل'))}
           </span>
-          <span className="text-[10px] font-bold text-[#06B6D4] shrink-0">
+          <span className="text-[0.625rem] font-bold text-[#06B6D4] shrink-0">
             {user?.branchName || (user?.role === 'doctor' ? (language === 'en' ? 'All branches' : 'كل الفروع') : (language === 'en' ? 'Main branch' : 'الفرع الرئيسي'))}
           </span>
         </div>
@@ -274,7 +274,7 @@ export default function LabPortalLayout({
               <Icon />
               <span className="flex-1 truncate">{item.name}</span>
               {item.badge && (
-                <span className="shrink-0 rounded-full border border-[#02CFF3]/25 bg-[#02CFF3]/10 px-2 py-0.5 text-[10px] font-bold text-[#77E7FF]">
+                <span className="shrink-0 rounded-full border border-[#02CFF3]/25 bg-[#02CFF3]/10 px-2 py-0.5 text-[0.625rem] font-bold text-[#77E7FF]">
                   {item.badge}
                 </span>
               )}
@@ -302,7 +302,7 @@ export default function LabPortalLayout({
           <LogOut className="w-4 h-4" />
           <span>{language === 'en' ? 'Sign Out' : 'تسجيل الخروج'}</span>
         </button>
-        <div className="pt-1 text-center text-[10px] text-slate-400 font-medium">
+        <div className="pt-1 text-center text-[0.625rem] text-slate-400 font-medium">
           Yalla Lab • Yalla Clinic 2026
         </div>
       </div>

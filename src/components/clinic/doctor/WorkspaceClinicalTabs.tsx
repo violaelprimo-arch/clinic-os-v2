@@ -520,13 +520,13 @@ export function WorkspaceClinicalTabs({
 
             <div className="grid sm:grid-cols-2 gap-3 text-xs">
               <div className="p-3.5 rounded-2xl bg-secondary/40 border border-border/80 space-y-1">
-                <span className="text-[11px] font-bold text-muted-foreground block">{isRtl ? 'الشكوى الرئيسية' : 'Chief complaint'}</span>
+                <span className="text-[0.6875rem] font-bold text-muted-foreground block">{isRtl ? 'الشكوى الرئيسية' : 'Chief complaint'}</span>
                 <p className="font-bold text-foreground">
                   {liveSummary.chiefComplaint || selectedPatient?.chiefComplaint || (isRtl ? 'لم تُسجل بعد — أضفها من تبويب الروشتة' : 'Not recorded yet — add it from the Prescription tab')}
                 </p>
               </div>
               <div className="p-3.5 rounded-2xl bg-secondary/40 border border-border/80 space-y-1">
-                <span className="text-[11px] font-bold text-muted-foreground block">{isRtl ? 'التشخيص السريري' : 'Clinical diagnosis'}</span>
+                <span className="text-[0.6875rem] font-bold text-muted-foreground block">{isRtl ? 'التشخيص السريري' : 'Clinical diagnosis'}</span>
                 <p className="font-bold text-foreground">
                   {liveSummary.diagnosis || selectedPatient?.diagnosis || (isRtl ? 'قيد التشخيص' : 'Pending diagnosis')}
                 </p>
@@ -689,16 +689,16 @@ export function WorkspaceClinicalTabs({
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono font-black text-xs text-[#086BFA]">{visit.date}</span>
-                      <Badge variant="outline" className="text-[10px]">
+                      <Badge variant="outline" className="text-[0.625rem]">
                         {tDynamic(visit.serviceName) || (isRtl ? 'كشف' : 'Consultation')}
                       </Badge>
                       {visit.id === apptId && (
-                        <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[10px]">
+                        <Badge className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-[0.625rem]">
                           {isRtl ? 'الزيارة الحالية' : 'Current visit'}
                         </Badge>
                       )}
                       {visit.status && (
-                        <span className="text-[10px] text-muted-foreground">
+                        <span className="text-[0.625rem] text-muted-foreground">
                           ({visit.status === 'completed' ? (isRtl ? 'مكتملة' : 'Completed') : visit.status === 'in_progress' ? (isRtl ? 'جارية' : 'In progress') : visit.status})
                         </span>
                       )}
@@ -710,7 +710,7 @@ export function WorkspaceClinicalTabs({
                       </p>
                     )}
                     {Array.isArray(visit.drugs) && visit.drugs.length > 0 && (
-                      <p className="text-[11px] text-muted-foreground truncate">
+                      <p className="text-[0.6875rem] text-muted-foreground truncate">
                         {isRtl ? 'الأدوية:' : 'Medications:'} {visit.drugs.map((d: any) => d.name).filter(Boolean).join('، ')}
                       </p>
                     )}
@@ -836,7 +836,7 @@ export function WorkspaceClinicalTabs({
                               {tradeEn} {tradeAr ? `• ${tradeAr}` : ''}
                             </p>
                             {(d.scientific_name || d.activeIngredient || d.price_egp) && (
-                              <p className="text-[11px] text-muted-foreground truncate">
+                              <p className="text-[0.6875rem] text-muted-foreground truncate">
                                 {d.scientific_name || d.activeIngredient || ''}
                                 {d.price_egp ? ` • ${d.price_egp} ${currency}` : ''}
                               </p>
@@ -849,7 +849,7 @@ export function WorkspaceClinicalTabs({
                               handleQuickAddDrugToRx(d)
                               onTabChange('prescription')
                             }}
-                            className="h-8 text-[11px] font-black bg-[#086BFA] hover:bg-[#087CF4] text-white rounded-xl cursor-pointer shrink-0 gap-1"
+                            className="h-8 text-[0.6875rem] font-black bg-[#086BFA] hover:bg-[#087CF4] text-white rounded-xl cursor-pointer shrink-0 gap-1"
                           >
                             <Plus className="w-3.5 h-3.5" />
                             <span>{isRtl ? 'إضافة للروشتة' : 'Add to prescription'}</span>
@@ -920,7 +920,7 @@ export function WorkspaceClinicalTabs({
               <span>{isRtl ? 'العلامات والقياسات الحيوية للمريض' : 'Patient\'s vital signs'}</span>
             </h3>
             {previousVitalsRecord?.vitalSigns && (
-              <Badge variant="outline" className="text-[11px] font-mono">
+              <Badge variant="outline" className="text-[0.6875rem] font-mono">
                 {isRtl ? 'آخر قياس مسجل' : 'Last recorded'} ({previousVitalsRecord.date}):
                 {previousVitalsRecord.vitalSigns.bloodPressureSystolic
                   ? ` BP ${previousVitalsRecord.vitalSigns.bloodPressureSystolic}/${previousVitalsRecord.vitalSigns.bloodPressureDiastolic || '--'}`
@@ -933,7 +933,7 @@ export function WorkspaceClinicalTabs({
 
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'ضغط الدم الانقباضي (Sys)' : 'Systolic BP (Sys)'}</Label>
+              <Label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'ضغط الدم الانقباضي (Sys)' : 'Systolic BP (Sys)'}</Label>
               <Input
                 type="number"
                 value={vitalsDraft.bloodPressureSystolic}
@@ -943,7 +943,7 @@ export function WorkspaceClinicalTabs({
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'ضغط الدم الانبساطي (Dia)' : 'Diastolic BP (Dia)'}</Label>
+              <Label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'ضغط الدم الانبساطي (Dia)' : 'Diastolic BP (Dia)'}</Label>
               <Input
                 type="number"
                 value={vitalsDraft.bloodPressureDiastolic}
@@ -953,7 +953,7 @@ export function WorkspaceClinicalTabs({
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'نبض القلب (bpm)' : 'Heart rate (bpm)'}</Label>
+              <Label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'نبض القلب (bpm)' : 'Heart rate (bpm)'}</Label>
               <Input
                 type="number"
                 value={vitalsDraft.heartRate}
@@ -963,7 +963,7 @@ export function WorkspaceClinicalTabs({
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'الحرارة (°C)' : 'Temperature (°C)'}</Label>
+              <Label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'الحرارة (°C)' : 'Temperature (°C)'}</Label>
               <Input
                 type="number"
                 step="0.1"
@@ -974,7 +974,7 @@ export function WorkspaceClinicalTabs({
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'السكر العشوائي (mg/dL)' : 'Random blood sugar (mg/dL)'}</Label>
+              <Label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'السكر العشوائي (mg/dL)' : 'Random blood sugar (mg/dL)'}</Label>
               <Input
                 type="number"
                 value={vitalsDraft.glucoseLevel}
@@ -984,7 +984,7 @@ export function WorkspaceClinicalTabs({
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'الوزن (kg)' : 'Weight (kg)'}</Label>
+              <Label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'الوزن (kg)' : 'Weight (kg)'}</Label>
               <Input
                 type="number"
                 step="0.5"

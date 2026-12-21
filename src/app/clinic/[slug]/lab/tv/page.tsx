@@ -165,7 +165,7 @@ export default function LabWaitingTvPage({ params }: { params: Promise<{ slug: s
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <p className="text-xs font-black text-foreground">غرفة الكشف الطبي (العيادة)</p>
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600 dark:text-emerald-400">
+                <span className="inline-flex items-center gap-1 text-[0.625rem] font-bold text-emerald-600 dark:text-emerald-400">
                   <Activity className="w-3 h-3 animate-pulse" />
                   مباشر
                 </span>
@@ -177,7 +177,7 @@ export default function LabWaitingTvPage({ params }: { params: Promise<{ slug: s
               </p>
             </div>
           </div>
-          <Badge variant="outline" className="shrink-0 font-bold text-[11px] gap-1">
+          <Badge variant="outline" className="shrink-0 font-bold text-[0.6875rem] gap-1">
             <Users className="w-3 h-3" />
             {clinicQueue.waitingCount} بالانتظار
           </Badge>
@@ -191,7 +191,7 @@ export default function LabWaitingTvPage({ params }: { params: Promise<{ slug: s
             <div className="min-w-0">
               <div className="flex items-center gap-2">
                 <p className="text-xs font-black text-foreground">غرفة المعمل والأشعة</p>
-                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-primary">
+                <span className="inline-flex items-center gap-1 text-[0.625rem] font-bold text-primary">
                   <Activity className="w-3 h-3 animate-pulse" />
                   متصل
                 </span>
@@ -203,7 +203,7 @@ export default function LabWaitingTvPage({ params }: { params: Promise<{ slug: s
               </p>
             </div>
           </div>
-          <Badge variant="outline" className="shrink-0 font-bold text-[11px] gap-1">
+          <Badge variant="outline" className="shrink-0 font-bold text-[0.6875rem] gap-1">
             <Users className="w-3 h-3" />
             {waitingLabOrders.length} بالانتظار
           </Badge>

@@ -163,7 +163,7 @@ export function SubscriptionBar({ slug, clinic, language, isRtl, onRenew }: Subs
       }}
       className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 font-black text-white shadow-sm transition-colors ${
         tone === 'warning' ? 'bg-amber-600 hover:bg-amber-700' : 'bg-rose-600 hover:bg-rose-700'
-      } ${collapsed ? 'h-6 text-[11px]' : 'h-8 text-xs'}`}
+      } ${collapsed ? 'h-6 text-[0.6875rem]' : 'h-8 text-xs'}`}
     >
       <RefreshCw className="h-3.5 w-3.5" aria-hidden />
       {copy.renew}
@@ -190,7 +190,7 @@ export function SubscriptionBar({ slug, clinic, language, isRtl, onRenew }: Subs
         aria-label={copy.region}
         data-subscription-bar="collapsed"
         data-tone={tone}
-        className={`yc-subscription-bar flex h-8 shrink-0 items-center gap-2 border-b px-4 text-[11px] font-bold md:px-6 print:hidden ${shell}`}
+        className={`yc-subscription-bar flex h-8 shrink-0 items-center gap-2 border-b px-4 text-[0.6875rem] font-bold md:px-6 print:hidden ${shell}`}
       >
         <Crown className="h-3.5 w-3.5 shrink-0 text-[#087CF4]" aria-hidden />
         <span className="truncate">{planLabel}</span>
@@ -219,7 +219,7 @@ export function SubscriptionBar({ slug, clinic, language, isRtl, onRenew }: Subs
           </span>
           <span className="truncate text-sm font-black">{planLabel}</span>
           {state.vip && (
-            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#061A38] px-2 py-0.5 text-[10px] font-black text-[#77E7FF]">
+            <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#061A38] px-2 py-0.5 text-[0.625rem] font-black text-[#77E7FF]">
               <Crown className="h-3 w-3" aria-hidden /> {copy.vipBadge}
             </span>
           )}
@@ -242,7 +242,7 @@ export function SubscriptionBar({ slug, clinic, language, isRtl, onRenew }: Subs
                 onClick={() => setBonusOpen((v) => !v)}
                 aria-expanded={bonusOpen}
                 aria-controls={bonusPanelId}
-                className="inline-flex h-7 items-center gap-1 rounded-full border border-cyan-300 bg-cyan-50 px-2.5 text-[11px] font-black text-cyan-800 hover:bg-cyan-100 dark:border-cyan-400/40 dark:bg-cyan-400/10 dark:text-[#77E7FF]"
+                className="inline-flex h-7 items-center gap-1 rounded-full border border-cyan-300 bg-cyan-50 px-2.5 text-[0.6875rem] font-black text-cyan-800 hover:bg-cyan-100 dark:border-cyan-400/40 dark:bg-cyan-400/10 dark:text-[#77E7FF]"
               >
                 <Gift className="h-3.5 w-3.5" aria-hidden />
                 {copy.bonusBadge(state.remainingBonusDays)}
@@ -273,7 +273,7 @@ export function SubscriptionBar({ slug, clinic, language, isRtl, onRenew }: Subs
             </div>
           )}
           {state.vip && state.remainingBonusDays === 0 && (
-            <span className="text-[11px] font-bold text-muted-foreground">
+            <span className="text-[0.6875rem] font-bold text-muted-foreground">
               {copy.vipBack(fmtDate(state.vip.untilDate), state.vip.originalPackageName)}
             </span>
           )}
