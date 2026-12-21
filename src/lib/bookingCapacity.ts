@@ -534,7 +534,7 @@ export function evaluateDayAvailability(options: {
     }
   }
 
-  // 5b. Reception pressed "اكتفيت حجز اليوم" (or closed the cash drawer):
+  // 5b. Reception pressed "إغلاق الحجز اليوم" (or closed the cash drawer):
   // no more bookings for that day, patients get the next open day.
   if (isBookingClosedForDate(dateStr, clinic, branch)) {
     return {

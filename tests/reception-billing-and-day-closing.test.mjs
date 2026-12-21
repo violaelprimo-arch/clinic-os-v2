@@ -48,7 +48,7 @@ test('plain visits keep their old financial result', () => {
   assert.equal(hasExtendedBill(base), false)
 })
 
-test('"اكتفيت حجز اليوم" closes that date and sends patients to the next day', () => {
+test('"إغلاق الحجز اليوم" closes that date and sends patients to the next day', () => {
   const today = getCairoDateString()
   const branch = { id: 'b1', bookingClosedDates: [today] }
   assert.equal(isBookingClosedForDate(today, null, branch), true)
