@@ -523,7 +523,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
       </div>
 
       {(labEnabled || scopeCounts.lab > 0) && (
-        <div className="inline-flex items-center gap-1 rounded-2xl border border-border bg-card p-1 shadow-xs" role="tablist" aria-label={isRtl ? 'نوع المخزون' : 'Stock book'}>
+        <div data-tour="inv-book" className="inline-flex items-center gap-1 rounded-2xl border border-border bg-card p-1 shadow-xs" role="tablist" aria-label={isRtl ? 'نوع المخزون' : 'Stock book'}>
           {([
             { id: 'clinic', label: isRtl ? 'مخزون العيادة' : 'Clinic stock', icon: Stethoscope, count: scopeCounts.clinic, tone: 'bg-[#087CF4]' },
             { id: 'lab', label: isRtl ? 'مخزون المعمل' : 'Lab stock', icon: FlaskConical, count: scopeCounts.lab, tone: 'bg-[#0D9488]' },
@@ -558,7 +558,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
       )}
 
       {/* 6 Sub-tabs */}
-      <div className="flex flex-wrap gap-1.5 rounded-2xl bg-muted/50 p-1.5 border border-border">
+      <div data-tour="inv-tabs" className="flex flex-wrap gap-1.5 rounded-2xl bg-muted/50 p-1.5 border border-border">
         {[
           { id: 'overview', label: (isRtl ? 'نظرة عامة' : 'Overview'), icon: Package },
           { id: 'items', label: (isRtl ? 'الأصناف والمستلزمات' : 'Items & Supplies'), icon: Package },

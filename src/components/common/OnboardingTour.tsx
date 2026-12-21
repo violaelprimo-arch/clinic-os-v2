@@ -21,7 +21,7 @@ interface OnboardingTourProps {
 const PAD = 6
 const CARD_W = 340
 
-function visibleTarget(selector?: string): HTMLElement | null {
+export function visibleTarget(selector?: string): HTMLElement | null {
   if (!selector) return null
   const nodes = Array.from(document.querySelectorAll<HTMLElement>(selector))
   return nodes.find((el) => {

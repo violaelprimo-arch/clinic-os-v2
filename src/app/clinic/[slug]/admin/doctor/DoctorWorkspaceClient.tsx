@@ -713,7 +713,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
     <div className="yc-dx-page mx-auto max-w-[1600px] space-y-4 p-3 sm:p-5 lg:p-6" dir={dir}>
       {/* Compact Focus Mode Bar OR Full Medical Hero Banner */}
       {focusMode ? (
-        <div className="yc-rx-bar motion-enter justify-between !top-0">
+        <div data-tour="dw-hero" className="yc-rx-bar motion-enter justify-between !top-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <Badge className="bg-[#086BFA] text-white font-black text-[0.6875rem]">{isRtl ? 'وضع التركيز' : 'Focus mode'}</Badge>
             <span className="text-xs sm:text-sm font-black text-foreground truncate">
@@ -810,7 +810,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
       />
 
       {/* Main Split Workspace: Clinical Tabs + Collapsible Real-Time Queue */}
-      <div className={`grid gap-4 items-start ${queueCollapsed ? 'lg:grid-cols-1' : 'lg:grid-cols-12'}`}>
+      <div data-tour="dw-workspace" className={`grid gap-4 items-start ${queueCollapsed ? 'lg:grid-cols-1' : 'lg:grid-cols-12'}`}>
         <div className={queueCollapsed ? 'lg:col-span-1' : 'lg:col-span-9 order-2 lg:order-1 min-w-0'}>
           <WorkspaceClinicalTabs
             slug={slug}

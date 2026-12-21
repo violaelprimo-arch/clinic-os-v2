@@ -920,7 +920,7 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
   return (
     <div className="space-y-6 pb-16 max-w-7xl mx-auto" dir={dir}>
       {/* 1. Page Title & Action Bar */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div data-tour="an-header" className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-black mb-1.5">
             <BarChart3 className="w-3.5 h-3.5" />
@@ -1012,7 +1012,7 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
       />
 
       {/* 5. Age Distribution & Diagnosis Trends Grid (2 cols) */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
+      <div data-tour="an-charts" className="grid grid-cols-1 lg:grid-cols-2 gap-6 items-start">
         {/* Age Distribution Card */}
         <AgeDistributionCard
           ageAnalysis={ageAnalysis}

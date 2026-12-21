@@ -1,13 +1,14 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
+import { execSync } from 'node:child_process'
 import {
   canNudge, canReplace, countRealPatients, effectiveStatus, isValidToken, meetsConfirmation,
   placeReward, refundRevokesConfirmation, rewardId, rewardsDue, trialDayNumber, whatsappUrl,
 } from '../src/lib/referrals/engine.ts'
 import { DEFAULT_REFERRAL_SETTINGS as S } from '../src/lib/referrals/settings.ts'
 import { applyTourAction, shouldShowTour, MAX_TOUR_SKIPS } from '../src/lib/onboarding/tour-state.ts'
-import { availableSteps, mainTourFor, pageTourFor, TOURS } from '../src/lib/onboarding/tours.ts'
+import { allTourStepIds, availableSteps, mainTourFor, pageTourFor, TOURS } from '../src/lib/onboarding/tours.ts'
 import { REFERRAL_COPY } from '../src/lib/copy/referrals.ts'
 
 const at = (iso) => new Date(iso)
@@ -133,11 +134,11 @@ test('onboarding: role tours and steps auto-skip hidden features', () => {
   const owner = mainTourFor('doctor')
   const reception = mainTourFor('assistant')
   assert.equal(owner.key, 'owner-main')
-  assert.equal(owner.steps.length, 8)
+  assert.equal(owner.steps.length, 9)
   assert.equal(reception.key, 'reception-main')
   assert.ok(reception.steps.length < owner.steps.length)
   const allNav = new Set(owner.steps.map((s) => s.navId).filter(Boolean))
-  assert.equal(availableSteps(owner, 'doctor', allNav).length, 8)
+  assert.equal(availableSteps(owner, 'doctor', allNav).length, 9)
   const noFinance = new Set([...allNav].filter((id) => id !== 'finance' && id !== 'referrals'))
   const steps = availableSteps(owner, 'doctor', noFinance).map((s) => s.id)
   assert.ok(!steps.includes('owner.finance') && !steps.includes('owner.referrals') && steps.includes('owner.welcome'))
@@ -195,4 +196,32 @@ test('server-only guarantees: referral writes and payments go through owner/doct
   assert.match(service, /existing && existing\.status !== 'revoked'\) return/, 'reward grant must be idempotent')
   const rules = readFileSync(new URL('../firestore.rules', import.meta.url), 'utf8')
   for (const c of ['referral_profiles', 'referral_events', 'user_onboarding']) assert.ok(!rules.includes(`match /${c}/`))
+})
+
+test('every clinic page has a tour behind the top "?", with texts in both languages', async () => {
+  const pages = ['', '/doctor', '/prescriptions', '/patients', '/patients/abc123', '/drugs', '/lab', '/inventory',
+    '/accounts', '/finance', '/analytics', '/ai-training', '/branches', '/whatsapp', '/settings']
+  for (const p of pages) assert.ok(pageTourFor('doctor', p), `doctor ${p}`)
+  assert.ok(pageTourFor('doctor', '/referrals'))
+  assert.equal(pageTourFor('assistant', '/referrals'), undefined)
+  assert.equal(pageTourFor('doctor', '/patients/abc/extra'), undefined)
+  for (const id of allTourStepIds()) {
+    for (const lang of ['ar', 'en']) assert.ok(REFERRAL_COPY[lang].tours.steps[id]?.body, `${lang} ${id}`)
+  }
+})
+
+test('settings tour explains every settings tab', async () => {
+  const src = readFileSync(new URL('../src/app/clinic/[slug]/admin/settings/page.tsx', import.meta.url), 'utf8')
+  const tabIds = [...src.matchAll(/\{ id: '([a-z_]+)', label: t\('tab_/g)].map((m) => m[1])
+  assert.ok(tabIds.length >= 8)
+  const selectors = pageTourFor('doctor', '/settings').steps.map((s) => s.selector || '')
+  for (const id of tabIds) assert.ok(selectors.includes(`[data-tour="settings-tab-${id}"]`), id)
+})
+
+test('tour selectors point at elements that exist in the code', () => {
+  const tours = readFileSync(new URL('../src/lib/onboarding/tours.ts', import.meta.url), 'utf8')
+  const ids = [...tours.matchAll(/data-tour="([a-z0-9-]+)"/g)].map((m) => m[1]).filter((id) => !id.startsWith('settings-tab-'))
+  const files = execSync('git ls-files src', { cwd: new URL('..', import.meta.url) }).toString().split('\n').filter((f) => f.endsWith('.tsx'))
+  const all = files.map((f) => readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')).join('\n')
+  for (const id of ids) assert.ok(all.includes(`data-tour="${id}"`), id)
 })

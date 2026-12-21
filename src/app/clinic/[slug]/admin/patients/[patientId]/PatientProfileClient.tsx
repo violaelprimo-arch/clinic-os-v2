@@ -526,7 +526,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
   return (
     <div className="mx-auto max-w-6xl space-y-5 p-3 sm:p-5 lg:p-6 print:hidden" dir={dir}>
       {/* Patient header */}
-      <section className="yc-dx-hero motion-enter">
+      <section data-tour="pf-header" className="yc-dx-hero motion-enter">
         <div className="yc-dx-band p-4 sm:p-6">
           <div className="flex flex-col gap-5 lg:flex-row lg:items-center">
             <div className="flex min-w-0 flex-1 items-center gap-4">
@@ -588,7 +588,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
         </div>
 
         {/* Safety strip: what a doctor must see before prescribing */}
-        <div className="yc-dx-summary">
+        <div data-tour="pf-safety" className="yc-dx-summary">
           <div className="yc-dx-cell yc-dx-complaint" data-empty={latestComplaint ? undefined : ''}>
             <div className="yc-dx-cell-head">
               <Stethoscope />
@@ -613,7 +613,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
       </section>
 
       {/* Tabs */}
-      <div className="yc-dx-tabs" role="tablist" aria-label={isRtl ? 'أقسام الملف' : 'File sections'}>
+      <div data-tour="pf-tabs" className="yc-dx-tabs" role="tablist" aria-label={isRtl ? 'أقسام الملف' : 'File sections'}>
         {PROFILE_TABS.map((tabItem) => {
           const Icon = tabItem.icon
           const active = profileTab === tabItem.id

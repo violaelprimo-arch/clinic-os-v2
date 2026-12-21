@@ -361,7 +361,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
   return (
     <div className="p-4 md:p-8 space-y-6 max-w-7xl mx-auto" dir={dir}>
       {/* Header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div data-tour="br-header" className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-black text-foreground flex items-center gap-2.5">
             <Building2 className="w-7 h-7 text-primary" />
@@ -442,7 +442,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
           <p className="text-xs text-muted-foreground">{language === 'en' ? 'Ask Platform Owner to register the first branch location' : 'تواصل مع مالك المنصة لإضافة موقع أول فرع، وبعدها يمكنك ضبط المواعيد وتشغيل الحجز.'}</p>
         </div>
       ) : (
-        <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
+        <div data-tour="br-grid" className="grid md:grid-cols-2 lg:grid-cols-3 gap-5">
           {branches.map((b) => (
             <div
               key={b.id}
