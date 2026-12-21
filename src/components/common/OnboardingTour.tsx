@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { X } from 'lucide-react'
+import { Sparkles, X } from 'lucide-react'
 import { useLanguage } from '@/context/LanguageContext'
 import { referralCopy } from '@/lib/copy/referrals'
 
@@ -120,12 +120,12 @@ export function OnboardingTour({ steps, onClose }: OnboardingTourProps) {
     const vh = window.innerHeight
     if (rect) {
       const below = rect.bottom + PAD + 12
-      const fitsBelow = below + 220 < vh
-      const top = fitsBelow ? below : Math.max(12, rect.top - PAD - 12 - 220)
+      const fitsBelow = below + 270 < vh
+      const top = fitsBelow ? below : Math.max(12, rect.top - PAD - 12 - 270)
       const sideBySide = rect.height > vh * 0.5
       if (sideBySide) {
         const left = isRtl ? Math.max(12, rect.left - CARD_W - 16) : Math.min(vw - CARD_W - 12, rect.right + 16)
-        cardStyle = { top: Math.max(12, Math.min(vh - 240, rect.top)), left }
+        cardStyle = { top: Math.max(12, Math.min(vh - 290, rect.top)), left }
       } else {
         const left = Math.min(Math.max(12, rect.left + rect.width / 2 - CARD_W / 2), vw - CARD_W - 12)
         cardStyle = { top, left }
@@ -142,12 +142,14 @@ export function OnboardingTour({ steps, onClose }: OnboardingTourProps) {
       {rect && (
         <div
           aria-hidden
-          className="pointer-events-none absolute rounded-xl ring-2 ring-[#77E7FF] transition-all duration-300 ease-out motion-reduce:transition-none"
+          className="pointer-events-none absolute rounded-2xl ring-2 ring-white/90 transition-all duration-300 ease-out motion-reduce:transition-none"
           style={{
             top: rect.top - PAD, left: rect.left - PAD, width: rect.width + PAD * 2, height: rect.height + PAD * 2,
-            boxShadow: '0 0 0 9999px rgba(6, 26, 56, 0.6)',
+            boxShadow: '0 0 0 4px rgba(8, 124, 244, 0.55), 0 0 0 9999px rgba(6, 26, 56, 0.62)',
           }}
-        />
+        >
+          <span className="absolute -inset-1 rounded-[1.1rem] border-2 border-[#77E7FF] opacity-70 motion-safe:animate-ping motion-reduce:hidden" style={{ animationDuration: '1.8s' }} />
+        </div>
       )}
       <div
         ref={cardRef}
@@ -156,21 +158,32 @@ export function OnboardingTour({ steps, onClose }: OnboardingTourProps) {
         aria-label={copy.dialogLabel}
         aria-labelledby={titleId}
         aria-describedby={bodyId}
-        className={`yc-tour-card absolute bg-card text-card-foreground shadow-2xl motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 ${
-          isMobile ? 'inset-x-0 bottom-0 rounded-t-2xl border-t border-border p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]' : 'w-[340px] rounded-2xl border border-border p-5'
+        className={`yc-tour-card absolute overflow-hidden bg-card text-card-foreground shadow-[0_24px_70px_-15px_rgba(6,26,56,0.55)] motion-safe:animate-in motion-safe:fade-in motion-safe:zoom-in-95 ${
+          isMobile ? 'inset-x-0 bottom-0 rounded-t-3xl border-t border-border p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom,0px))]' : 'w-[340px] rounded-3xl border border-border p-5'
         }`}
         style={cardStyle}
       >
-        <div className="mb-2 flex items-center justify-between gap-2">
-          <span className="rounded-full bg-[#087CF4]/10 px-2 py-0.5 text-[11px] font-black tabular-nums text-[#087CF4]">
-            {copy.stepOf(index + 1, steps.length)}
-          </span>
+        <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-[#087CF4] via-[#20C4E8] to-[#77E7FF] rtl:bg-gradient-to-l" />
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#087CF4] to-[#20C4E8] text-white shadow-md shadow-[#087CF4]/30" aria-hidden>
+              <Sparkles className="h-4 w-4" />
+            </span>
+            <span className="text-[11px] font-black tabular-nums text-muted-foreground">
+              {copy.stepOf(index + 1, steps.length)}
+            </span>
+          </div>
           <button type="button" onClick={skip} aria-label={copy.skip} className="rounded-md p-1 text-muted-foreground hover:bg-muted hover:text-foreground">
             <X className="h-4 w-4" aria-hidden />
           </button>
         </div>
-        <h2 id={titleId} className="text-base font-black text-foreground">{step.title}</h2>
-        <p id={bodyId} className="mt-1 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
+        <h2 id={titleId} className="text-[17px] font-black leading-snug text-foreground">{step.title}</h2>
+        <p id={bodyId} className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
+        <div className="mt-4 flex gap-1" aria-hidden>
+          {steps.map((s, i) => (
+            <span key={s.id} className={`h-1.5 flex-1 rounded-full transition-colors duration-300 ${i <= index ? 'bg-[#087CF4]' : 'bg-muted'}`} />
+          ))}
+        </div>
         <label className="mt-3 flex cursor-pointer items-center gap-2 text-xs font-bold text-muted-foreground">
           <input type="checkbox" checked={dontShow} onChange={(e) => setDontShow(e.target.checked)} className="h-4 w-4 rounded border-border accent-[#087CF4]" />
           {copy.dontShow}
@@ -179,9 +192,9 @@ export function OnboardingTour({ steps, onClose }: OnboardingTourProps) {
           <button type="button" onClick={skip} className="text-xs font-bold text-muted-foreground hover:text-foreground">{copy.skip}</button>
           <div className="flex gap-2">
             {index > 0 && (
-              <button type="button" onClick={prev} className="h-9 rounded-lg border border-border px-3 text-xs font-bold hover:bg-muted">{copy.prev}</button>
+              <button type="button" onClick={prev} className="h-9 rounded-xl border border-border px-3 text-xs font-bold hover:bg-muted">{copy.prev}</button>
             )}
-            <button ref={primaryRef} type="button" onClick={next} className="h-9 rounded-lg bg-[#087CF4] px-4 text-xs font-black text-white hover:bg-[#0769D1]">
+            <button ref={primaryRef} type="button" onClick={next} className="h-9 rounded-xl bg-gradient-to-br from-[#087CF4] to-[#0769D1] px-5 text-xs font-black text-white shadow-md shadow-[#087CF4]/30 transition hover:brightness-110 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087CF4]/40 focus-visible:ring-offset-2">
               {last ? copy.finish : copy.next}
             </button>
           </div>

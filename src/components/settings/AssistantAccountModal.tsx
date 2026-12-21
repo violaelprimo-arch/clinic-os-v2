@@ -196,7 +196,6 @@ function AssistantAccountForm({
 
           <div className="space-y-3 p-3 rounded-xl border border-border">
             <div className="flex flex-wrap items-center gap-2">
-              <HelpTip helpKey="help.permissions.sections" />
               <button
                 type="button"
                 onClick={() => setCustom(false)}
@@ -211,6 +210,7 @@ function AssistantAccountForm({
               >
                 {isRtl ? 'صلاحيات خاصة بالحساب ده' : 'Custom for this account'}
               </button>
+              <HelpTip helpKey="help.permissions.sections" className="ms-auto" />
             </div>
             {!custom ? (
               <p className="text-[11px] text-muted-foreground">
@@ -241,7 +241,12 @@ function AssistantAccountForm({
                   </p>
                 )}
                 {privacyEnabled && (
-                  <div className="grid sm:grid-cols-2 gap-2 pt-2 border-t border-border">
+                  <div className="pt-2 border-t border-border">
+                  <div className="mb-2 flex items-center justify-between gap-2">
+                    <span className="text-[11px] font-black text-foreground">{isRtl ? 'خصوصية بيانات المرضى' : 'Patient data privacy'}</span>
+                    <HelpTip helpKey="help.permissions.privacy" />
+                  </div>
+                  <div className="grid sm:grid-cols-2 gap-2">
                     {PATIENT_PRIVACY_OPTIONS.map((item) => (
                       <div key={item.key} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-card border border-border">
                         <span className="text-[11px] font-bold text-foreground">{isRtl ? item.ar : item.en}</span>
@@ -251,6 +256,7 @@ function AssistantAccountForm({
                         />
                       </div>
                     ))}
+                  </div>
                   </div>
                 )}
               </>

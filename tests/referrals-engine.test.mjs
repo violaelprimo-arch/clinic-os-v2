@@ -157,10 +157,30 @@ test('help texts exist for every HelpTip key used in components', () => {
   for (const f of files) {
     const src = readFileSync(new URL(`../${f}`, import.meta.url), 'utf8')
     for (const m of src.matchAll(/helpKey="([^"]+)"/g)) {
-      assert.ok(REFERRAL_COPY.ar.help.texts[m[1]], `ar ${m[1]}`)
-      assert.ok(REFERRAL_COPY.en.help.texts[m[1]], `en ${m[1]}`)
+      for (const lang of ['ar', 'en']) {
+        const tip = REFERRAL_COPY[lang].help.texts[m[1]]
+        assert.ok(tip && tip.title && tip.body, `${lang} ${m[1]}`)
+      }
     }
   }
+})
+
+test('help tips: same keys in both languages, examples paired, kept to details that need explaining', () => {
+  const ar = REFERRAL_COPY.ar.help.texts
+  const en = REFERRAL_COPY.en.help.texts
+  assert.deepEqual(Object.keys(ar).sort(), Object.keys(en).sort())
+  assert.ok(Object.keys(ar).length <= 8, 'help icons should stay few')
+  for (const k of Object.keys(ar)) assert.equal(Boolean(ar[k].example), Boolean(en[k].example), k)
+  // Obvious fields (name, phone, price) no longer get a "?".
+  for (const k of ['help.booking.phone', 'help.booking.patientName', 'help.services.price', 'help.referrals.phone']) {
+    assert.equal(ar[k], undefined, k)
+  }
+})
+
+test('help "?" sits outside the field, never inside an input', () => {
+  const src = readFileSync(new URL('../src/components/clinic/PrescriptionEditor.tsx', import.meta.url), 'utf8')
+  const line = src.split('\n').find((l) => l.includes('helpKey="help.prescription.drug"'))
+  assert.ok(line && !/absolute/.test(line), 'drug-search tip must not be positioned inside the input')
 })
 
 test('server-only guarantees: referral writes and payments go through owner/doctor APIs', () => {
