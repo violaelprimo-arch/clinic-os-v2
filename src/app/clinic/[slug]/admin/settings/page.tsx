@@ -304,7 +304,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           setInstapayHandle(data.instapayHandle || '')
           setIsCashEnabled(data.isCashEnabled !== false) // default true
           setIsClinicOpen(data.isClinicOpen !== false) // default true
-          setShowPrices(data.showPrices !== false) // default true
+          setShowPrices(data.showPrices !== false && data.hidePrices !== true) // default true
           setIsWalletEnabled(data.isWalletEnabled || false)
           setIsInstapayEnabled(data.isInstapayEnabled || false)
           setQueueNormal(data.queueNormal ?? 3)
@@ -430,7 +430,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
         bookingAvailability,
         allowFutureBookings: bookingAvailability !== 'today_only',
         allowPatientMedicalView,
-        hidePrices,
+        hidePrices: !showPrices,
         weeklySchedule,
         workingHours: formatWeeklyScheduleSummary(weeklySchedule, isRtl),
         clinicAddress: address || '',
@@ -891,7 +891,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
     loadPhoneEntries(clinic)
     setMapsLink(clinic.mapsLink || '')
     setIsClinicOpen(clinic.isClinicOpen !== false)
-    setShowPrices(clinic.showPrices !== false)
+    setShowPrices(clinic.showPrices !== false && clinic.hidePrices !== true)
     setHidePrices(clinic.hidePrices === true)
     if (Array.isArray(clinic.weeklySchedule)) setWeeklySchedule(clinic.weeklySchedule)
     if (Array.isArray(clinic.services)) setServices(clinic.services)
