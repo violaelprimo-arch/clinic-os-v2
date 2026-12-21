@@ -1,6 +1,5 @@
 'use client'
 
-import { HelpTip } from '@/components/common/HelpTip'
 import { canProfileViewFinancials } from '@/lib/staff-permissions'
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react'
 import { db } from '@/lib/firebase'
@@ -704,7 +703,6 @@ export function InClinicBookingView({
                 <div className="space-y-1.5 sm:col-span-2">
                   <Label className="flex items-center gap-1.5 text-xs font-bold text-foreground">
                     {isRtl ? 'رقم موبايل المريض (للبحث والواتساب)' : 'Mobile Number (Search & WhatsApp)'} *
-                    <HelpTip helpKey="help.booking.phone" />
                   </Label>
                   <PhoneInputWithCountry
                     value={phone}
@@ -781,7 +779,6 @@ export function InClinicBookingView({
                 <div className="space-y-1.5">
                   <Label htmlFor="booking-patient-name" className="flex items-center gap-1.5 text-xs font-bold text-foreground">
                     {isRtl ? 'اسم المريض بالكامل' : 'Patient Full Name'} *
-                    <HelpTip helpKey="help.booking.patientName" fieldId="booking-patient-name" />
                   </Label>
                   <Input
                     id="booking-patient-name"

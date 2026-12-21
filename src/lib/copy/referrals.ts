@@ -8,6 +8,8 @@ import type { ReferralSettings } from '@/lib/referrals/settings'
 
 type Lang = 'ar' | 'en'
 
+export interface HelpTipText { title: string; body: string; example?: string }
+
 const AR = {
   referrals: {
     navLabel: 'دعوات الزمالة',
@@ -122,25 +124,33 @@ const AR = {
     restartTour: 'إعادة الجولة التعليمية',
     restartPageTour: 'شرح الصفحة دي',
     showIcons: 'إظهار أيقونات المساعدة',
-    showIconsHint: 'أيقونة ؟ صغيرة جنب الحقول المهمة بتشرح بتعمل إيه.',
+    showIconsHint: 'علامة ؟ صغيرة جنب التفاصيل اللي محتاجة شرح.',
+    example: 'مثال',
     texts: {
-      'help.booking.patientName': 'اكتب اسم المريض زي ما هو في البطاقة، عشان يظهر صح في الروشتة والفاتورة.',
-      'help.booking.phone': 'رقم موبايل المريض، وعليه بتوصله رسايل الحجز والدور. اكتبه كده: 01012345678',
-      'help.booking.service': 'نوع الزيارة (كشف، استشارة...)، وسعرها بيتحسب تلقائيًا من الخدمات والأسعار.',
-      'help.booking.date': 'يوم الحجز. الأيام المقفولة أو المكتملة مش هتظهر.',
-      'help.patient.search': 'دوّر باسم المريض أو رقم موبايله أو كود الملف (4 أرقام).',
-      'help.prescription.drug': 'اكتب أول حروف الدوا بالإنجليزي أو العربي، واختاره من القايمة عشان تظهر تنبيهات التعارض والحساسية.',
-      'help.prescription.dose': 'الجرعة وطريقة الاستخدام، مثلًا: قرص كل 12 ساعة بعد الأكل.',
-      'help.prescription.duration': 'مدة العلاج، مثلًا: 5 أيام أو أسبوعين.',
-      'help.services.price': 'السعر اللي بيتحسب على المريض للخدمة دي. تقدر تعمل خصم وقت الحجز.',
-      'help.services.name': 'اسم الخدمة زي ما هيظهر للمريض في الحجز والفاتورة، مثلًا: كشف أو استشارة.',
-      'help.branches.schedule': 'مواعيد شغل الفرع في كل يوم. الحجز الأونلاين بيتقفل برّه المواعيد دي.',
-      'help.permissions.sections': 'الأقسام اللي المساعد يقدر يفتحها. أي قسم مش متعلّم مش هيظهر له.',
-      'help.permissions.money': 'لو اتقفلت، المساعد مش هيشوف أي مبالغ أو حسابات.',
-      'help.referrals.name': 'اسم زميلك الدكتور زي ما هيظهر في رسالة الدعوة.',
-      'help.referrals.phone': 'رقم موبايل زميلك على واتساب. اكتبه كده: 01012345678',
-      'help.referrals.note': 'جملة قصيرة منك بتظهر لزميلك في صفحة الدعوة، بتفرق كتير في قراره.',
-    } as Record<string, string>,
+      'help.prescription.drug': {
+        title: 'ليه تختار الدوا من القايمة؟',
+        body: 'لما تختار الدوا من القايمة بدل ما تكتبه بإيدك، السيستم بيعرف المادة الفعالة وبينبهك لو فيه تعارض مع دوا تاني في الروشتة أو حساسية عند المريض.',
+        example: 'اكتب "panad" واختار Panadol 500mg من القايمة',
+      },
+      'help.permissions.sections': {
+        title: 'عامة ولا خاصة؟',
+        body: 'الصلاحيات العامة بتتطبق على كل المساعدين، وأي تغيير فيها بيوصلهم كلهم. لو اخترت "خاصة"، الحساب ده بس هيشوف الأقسام اللي هتعلّم عليها، والباقي هيختفي من عنده.',
+        example: 'لو شلت "الحسابات" و"التقارير المالية"، المساعد مش هيشوف أي مبلغ فلوس.',
+      },
+      'help.permissions.privacy': {
+        title: 'خصوصية بيانات المرضى',
+        body: 'بتتحكم هنا المساعد يشوف إيه من ملف المريض. اللي تقفله هيظهر له مستخبي، حتى لو فتح ملف المريض.',
+      },
+      'help.referrals.note': {
+        title: 'ليه الجملة دي مهمة؟',
+        body: 'زميلك بيشوف الجملة دي تحت صورتك واسمك أول ما يفتح الدعوة. الكلام الشخصي منك بيفرق كتير عن رسالة عامة.',
+        example: 'أنا بستخدمه في عيادتي من سنة، ووفر عليّا وقت الاستقبال.',
+      },
+      'help.referrals.ladder': {
+        title: 'إمتى الدعوة تتحسب مؤكدة؟',
+        body: 'الدعوة بتتأكد لما زميلك يدفع أول اشتراك ويكون سجّل عدد المرضى المطلوب (مرضى حضروا فعلًا). المكافآت بتتجمع: كل ما توصل لمستوى بتاخد مكافأته.',
+      },
+    } as Record<string, HelpTipText>,
   },
   tours: {
     stepOf: (n: number, total: number) => `${n} من ${total}`,
@@ -349,25 +359,33 @@ const EN: typeof AR = {
     restartTour: 'Replay the guided tour',
     restartPageTour: 'Explain this page',
     showIcons: 'Show help icons',
-    showIconsHint: 'A small ? next to important fields explains what they do.',
+    showIconsHint: 'A small ? next to details that need explaining.',
+    example: 'Example',
     texts: {
-      'help.booking.patientName': 'Enter the patient name as on their ID so it prints correctly on prescriptions and invoices.',
-      'help.booking.phone': 'Patient mobile; booking and queue messages go here. Format: 01012345678',
-      'help.booking.service': 'Visit type (consultation, follow-up...). Its price comes from Services and prices.',
-      'help.booking.date': 'Booking day. Closed or full days are not shown.',
-      'help.patient.search': 'Search by patient name, mobile number or 4-digit file code.',
-      'help.prescription.drug': 'Type the first letters of the drug and pick it from the list to get interaction and allergy alerts.',
-      'help.prescription.dose': 'Dose and how to take it, e.g. 1 tablet every 12 hours after meals.',
-      'help.prescription.duration': 'Treatment length, e.g. 5 days or 2 weeks.',
-      'help.services.price': 'What the patient is charged for this service. You can add a discount when booking.',
-      'help.services.name': 'Service name as patients see it in booking and invoices, e.g. Consultation.',
-      'help.branches.schedule': 'Working hours per day. Online booking closes outside these hours.',
-      'help.permissions.sections': 'Sections this assistant can open. Unchecked sections are hidden.',
-      'help.permissions.money': 'When off, the assistant sees no amounts or accounts.',
-      'help.referrals.name': 'Your colleague\'s name as it appears in the invite message.',
-      'help.referrals.phone': 'Your colleague\'s WhatsApp mobile. Format: 01012345678',
-      'help.referrals.note': 'A short line from you shown on the invite page; it helps a lot.',
-    },
+      'help.prescription.drug': {
+        title: 'Why pick the drug from the list?',
+        body: 'When you pick a drug from the list instead of typing it, the system knows its active ingredient and warns you about interactions with other drugs on the prescription or the patient\'s allergies.',
+        example: 'Type "panad" and pick Panadol 500mg',
+      },
+      'help.permissions.sections': {
+        title: 'Clinic defaults or custom?',
+        body: 'Clinic defaults apply to every assistant, and changes there reach all of them. With "Custom", this account sees only the sections you tick; the rest are hidden.',
+        example: 'Untick "Accounts" and "Financial reports" and the assistant sees no money amounts.',
+      },
+      'help.permissions.privacy': {
+        title: 'Patient data privacy',
+        body: 'Choose what this assistant can see in a patient file. Anything you switch off stays hidden, even when the file is open.',
+      },
+      'help.referrals.note': {
+        title: 'Why this line matters',
+        body: 'Your colleague sees this line under your photo and name when they open the invite. A personal word works much better than a generic message.',
+        example: 'I have used it in my clinic for a year and it saved our front desk a lot of time.',
+      },
+      'help.referrals.ladder': {
+        title: 'When does an invite count?',
+        body: 'An invite is confirmed when your colleague pays their first subscription and has the required number of real patients (patients who actually attended). Rewards add up: each level you reach gives its reward.',
+      },
+    } as Record<string, HelpTipText>,
   },
   tours: {
     stepOf: (n, total) => `${n} of ${total}`,

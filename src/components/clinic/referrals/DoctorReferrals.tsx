@@ -284,7 +284,10 @@ export function DoctorReferrals({ slug }: { slug: string }) {
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1.3fr_1fr]">
         {/* Ladder */}
         <section className="yalla-card rounded-2xl border border-border/70 bg-card p-5" data-tour="referrals-ladder">
-          <h2 className="mb-3 text-sm font-black text-foreground">{copy.ladderTitle}</h2>
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <h2 className="text-sm font-black text-foreground">{copy.ladderTitle}</h2>
+            <HelpTip helpKey="help.referrals.ladder" />
+          </div>
           <ol className="space-y-2">
             {state.ladder.map((tier) => {
               const reached = state.confirmedInCycle >= tier.confirmed
@@ -313,7 +316,7 @@ export function DoctorReferrals({ slug }: { slug: string }) {
         <div className="space-y-5">
           {/* Personal line */}
           <section className="yalla-card rounded-2xl border border-border/70 bg-card p-5">
-            <div className="mb-1 flex items-center gap-1.5">
+            <div className="mb-1 flex items-center justify-between gap-2">
               <Label htmlFor="referral-note" className="text-sm font-black">{copy.noteTitle}</Label>
               <HelpTip helpKey="help.referrals.note" />
             </div>
@@ -414,19 +417,13 @@ function InviteModal({ slug, slotNo, inviterName, trialDays, onClose, onSent, is
         <ModalHeader icon={<MessageCircle className="h-5 w-5" aria-hidden />} title={copy.modalTitle} description={copy.modalDescription} />
         <ModalBody className="space-y-3">
           <div className="space-y-1">
-            <div className="flex items-center gap-1.5">
-              <Label htmlFor="invite-name" className="text-xs font-bold">{copy.nameLabel}</Label>
-              <HelpTip helpKey="help.referrals.name" />
-            </div>
+            <Label htmlFor="invite-name" className="text-xs font-bold">{copy.nameLabel}</Label>
             <Input id="invite-name" value={name} onChange={(e) => setName(e.target.value)} placeholder={copy.namePlaceholder}
               autoComplete="off" aria-invalid={Boolean(errors.name)} aria-describedby={errors.name ? 'invite-name-error' : undefined} className="h-11 rounded-xl" />
             {errors.name && <p id="invite-name-error" className="text-[11px] font-bold text-rose-600">{errors.name}</p>}
           </div>
           <div className="space-y-1">
-            <div className="flex items-center gap-1.5">
-              <Label htmlFor="invite-phone" className="text-xs font-bold">{copy.phoneLabel}</Label>
-              <HelpTip helpKey="help.referrals.phone" />
-            </div>
+            <Label htmlFor="invite-phone" className="text-xs font-bold">{copy.phoneLabel}</Label>
             <Input id="invite-phone" value={phone} onChange={(e) => setPhone(e.target.value)} placeholder={copy.phonePlaceholder}
               inputMode="tel" dir="ltr" autoComplete="tel" aria-invalid={Boolean(errors.phone)} aria-describedby={errors.phone ? 'invite-phone-error' : undefined} className="h-11 rounded-xl text-start" />
             {errors.phone && <p id="invite-phone-error" className="text-[11px] font-bold text-rose-600">{errors.phone}</p>}
