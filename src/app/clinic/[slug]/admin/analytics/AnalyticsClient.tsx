@@ -1,5 +1,6 @@
 'use client'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
+import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
 
 import React, { use, useState, useEffect, useMemo, useRef } from 'react'
 import {
@@ -60,6 +61,8 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
 
   // State: Clinic & Permissions
   const [clinic, setClinic] = useState<any>(null)
+  // Lab closed for this clinic -> hide every lab figure / label (owner or package switch).
+  const labEnabled = isClinicFeatureEnabled(clinic, 'lab')
   const [branches, setBranches] = useState<any[]>([])
   const [role, setRole] = useState<string>('doctor')
   const [assistantPermissions, setAssistantPermissions] = useState<string[]>([])
@@ -967,7 +970,9 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
         <div className="p-4 rounded-2xl bg-destructive/10 border border-destructive/30 text-destructive flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs font-bold">
             <AlertCircle className="w-4 h-4 shrink-0" />
-            <span>{financeError} — {isRtl ? 'الأرقام المعروضة قد لا تشمل كل المصروفات والمعمل.' : 'The figures shown may not include all expenses and lab data.'}</span>
+            <span>{financeError} — {labEnabled
+              ? (isRtl ? 'الأرقام المعروضة قد لا تشمل كل المصروفات والمعمل.' : 'The figures shown may not include all expenses and lab data.')
+              : (isRtl ? 'الأرقام المعروضة قد لا تشمل كل المصروفات.' : 'The figures shown may not include all expenses.')}</span>
           </div>
           <button
             type="button"
@@ -1068,7 +1073,9 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
                 {isRtl ? 'التدفقات المالية الموحدة عبر الزمن (مطابقة لتقرير المالية)' : 'Unified Cash Flows Over Time (matches the finance report)'}
               </h3>
               <p className="text-[0.6875rem] text-muted-foreground">
-                {isRtl ? 'الإيرادات، المقبوضات، المصروفات التشغيلية، مدفوعات المشتريات، المعمل مقابل العيادة، ومقارنة الفروع' : 'Revenue, collections, operating expenses, purchase payments, lab vs clinic, and branch comparison'}
+                {labEnabled
+                  ? (isRtl ? 'الإيرادات، المقبوضات، المصروفات التشغيلية، مدفوعات المشتريات، المعمل مقابل العيادة، ومقارنة الفروع' : 'Revenue, collections, operating expenses, purchase payments, lab vs clinic, and branch comparison')
+                  : (isRtl ? 'الإيرادات، المقبوضات، المصروفات التشغيلية، مدفوعات المشتريات، ومقارنة الفروع' : 'Revenue, collections, operating expenses, purchase payments, and branch comparison')}
               </p>
             </div>
             <span className="text-xs font-black px-3 py-1 rounded-full bg-primary/10 text-primary">
@@ -1088,6 +1095,7 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+            {labEnabled && (
             <div className="p-4 rounded-2xl bg-secondary/40 border border-border/60 space-y-2">
               <div className="font-black text-foreground">{isRtl ? 'العيادة مقابل المعمل' : 'Clinic vs Lab'}</div>
               <div className="flex justify-between"><span>{isRtl ? 'إيراد العيادة:' : 'Clinic revenue:'}</span><strong className="font-mono">{unifiedFinanceReport.departmentComparison.clinicRevenue.toLocaleString(numLocale)} {currency}</strong></div>
@@ -1095,6 +1103,7 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
               <div className="flex justify-between"><span>{isRtl ? 'إيراد المعمل:' : 'Lab revenue:'}</span><strong className="font-mono">{unifiedFinanceReport.departmentComparison.labRevenue.toLocaleString(numLocale)} {currency}</strong></div>
               <div className="flex justify-between"><span>{isRtl ? 'تحصيل المعمل:' : 'Lab collected:'}</span><strong className="font-mono text-teal-600">{unifiedFinanceReport.departmentComparison.labCollected.toLocaleString(numLocale)} {currency}</strong></div>
             </div>
+            )}
 
             <div className="p-4 rounded-2xl bg-secondary/40 border border-border/60 space-y-2">
               <div className="font-black text-foreground">{isRtl ? 'توزيع المصروفات حسب التصنيف' : 'Expenses by Category'}</div>
