@@ -16,6 +16,7 @@ import {
 import { normalizeAssistantAccounts } from '@/lib/server/assistant-credentials'
 import { normalizeAssistantSections } from '@/lib/staff-permissions'
 import { normalizePatientPrivacySettings } from '@/lib/clinic-erp'
+import { normalizeTvMedia } from '@/lib/tv-media'
 import { createSessionToken } from '@/lib/auth-crypto'
 import { pickNormalClinicSettings } from '@/lib/clinic-credential-policy'
 import { isClinicSuspended } from '@/lib/clinicAccessPolicy'
@@ -261,6 +262,14 @@ export async function POST(
     }
     if (Object.hasOwn(cleanedPayload, 'patientPrivacy')) {
       cleanedPayload.patientPrivacy = normalizePatientPrivacySettings(cleanedPayload.patientPrivacy)
+    }
+    if (cleanedPayload.tvSettings && typeof cleanedPayload.tvSettings === 'object') {
+      // A screen still running an older build sends no media: keep what is saved.
+      const saved = normalizeTvMedia((account.clinic.tvSettings as { media?: unknown } | undefined)?.media)
+      cleanedPayload.tvSettings = {
+        ...cleanedPayload.tvSettings,
+        media: normalizeTvMedia(cleanedPayload.tvSettings.media, saved),
+      }
     }
     if (Object.hasOwn(cleanedPayload, 'clinicPhoneEntries')) {
       // [{ phone, note }] e.g. note "للطوارئ فقط". Bounded, plain text only.

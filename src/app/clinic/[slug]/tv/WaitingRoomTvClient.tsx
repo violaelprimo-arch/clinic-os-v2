@@ -44,6 +44,7 @@ import {
 } from '@/components/tv/SmartHospitalTvDisplay'
 import { Modal, ModalHeader } from '@/components/ui/modal'
 import { TvSettingsForm } from '@/components/settings/TvSettingsForm'
+import { getTvTicket, spokenTvTicket } from '@/lib/tv-ticket'
 
 // Capped/LRU In-memory cache for decoded audio buffers (max 25 entries)
 const MAX_AUDIO_CACHE_SIZE = 25
@@ -135,7 +136,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
   const isFirstDataLoadRef = useRef<boolean>(true)
 
   // Light / Dark Mode State
-  const [themeMode, setThemeMode] = useState<'dark' | 'light'>('dark')
+  const [themeMode, setThemeMode] = useState<'dark' | 'light'>('light')
 
   // Screen Settings Modal State
   const [isSettingsOpen, setIsSettingsOpen] = useState(false)
@@ -148,10 +149,6 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
       ? `أهلاً بكم في ${cName} • نرجو من السادة المرضى الكرام الالتزام بأرقام الدور الموضحة بالشاشة • نعتذر عن أي انتظار ونتمنى لكم الشفاء العاجل ودوام الصحة والعافية • للاستفسارات والحجز يرجى مراجعة موظف الاستقبال.`
       : `Welcome to ${cName} • Dear patients, please follow the queue numbers shown on the screen • We apologize for any wait and wish you a speedy recovery and good health • For inquiries and bookings, please see reception.`
   }, [clinic?.clinicName, isRtl])
-
-  const defaultInstructionsText = isRtl
-    ? 'يُرجى الالتزام بالهدوء داخل صالة الانتظار وتجهيز كارت الكشف أو رسالة الواتساب. سيتم إطلاق تنبيه صوتي والنداء التلقائي على المريض عند استدعاء كل دور.'
-    : 'Please keep the waiting area quiet and have your booking card or WhatsApp message ready. A chime and an automatic voice call will sound each time a turn is called.'
 
   // TV Screen Config
   const [tvConfig, setTvConfig] = useState<TvConfig>(DEFAULT_TV_CONFIG)
@@ -272,7 +269,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
   useEffect(() => {
     if (typeof window === 'undefined') return
     queueMicrotask(() => {
-      const savedTheme = localStorage.getItem(`clinic_${slug}_tv_theme`) as 'dark' | 'light'
+      const savedTheme = localStorage.getItem(`clinic_${slug}_tv_theme_v2`) as 'dark' | 'light'
       if (savedTheme) {
         setThemeMode(savedTheme)
       }
@@ -298,10 +295,9 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
       if (savedConfig) {
         try {
           const parsed = JSON.parse(savedConfig)
-          setTvConfig(prev => mergeTvConfig(prev, parsed))
-          if (parsed?.themeMode === 'light' || parsed?.themeMode === 'dark') {
-            setThemeMode(parsed.themeMode)
-          }
+          const merged = mergeTvConfig(DEFAULT_TV_CONFIG, parsed)
+          setTvConfig(merged)
+          setThemeMode(savedTheme || merged.themeMode)
           if (parsed?.branchId) {
             setSelectedBranchId(parsed.branchId)
           }
@@ -336,9 +332,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
         ...clinic.tvSettings,
         updatedAt: serverUpdatedAt || prev.updatedAt,
       }))
-      if (clinic.tvSettings.themeMode === 'light' || clinic.tvSettings.themeMode === 'dark') {
-        setThemeMode(clinic.tvSettings.themeMode)
-      }
+      setThemeMode(mergeTvConfig(DEFAULT_TV_CONFIG, clinic.tvSettings).themeMode)
       if (clinic.tvSettings.branchId && !branchFromUrl) {
         setSelectedBranchId(clinic.tvSettings.branchId)
       }
@@ -368,19 +362,17 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
   useEffect(() => {
     const updateClock = () => {
       const now = new Date()
-      const timeStr = new Intl.DateTimeFormat(isRtl ? 'ar-EG' : 'en-US', {
-        hour: '2-digit',
+      const timeStr = new Intl.DateTimeFormat(isRtl ? 'ar-EG-u-nu-latn' : 'en-US', {
+        hour: 'numeric',
         minute: '2-digit',
-        second: '2-digit',
         hour12: true,
         timeZone: 'Africa/Cairo'
       }).format(now)
 
-      const dateText = new Intl.DateTimeFormat(isRtl ? 'ar-EG' : 'en-US', {
+      const dateText = new Intl.DateTimeFormat(isRtl ? 'ar-EG-u-nu-latn' : 'en-US', {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
-        year: 'numeric',
         timeZone: 'Africa/Cairo'
       }).format(now)
 
@@ -510,18 +502,19 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
     const liveCfg = tvConfigRef.current || tvConfig
     const contentCfg = liveCfg.announcementContent || DEFAULT_TV_ANNOUNCEMENT_CONTENT
     const allowedName = (callName || contentCfg.includePatientName) ? patientName?.trim() : ''
+    const destination = options?.destination || 'clinic'
+    const screenTicket = getTvTicket({ patientCode: options?.patientCode, turnNumber }, destination, liveCfg.displayPrivacyMode)!
     const ticket = buildVoiceAnnouncementText(
       {
         ...contentCfg,
         includePatientName: Boolean(allowedName),
       },
       {
-        turnNumber: numberToArabicWords(turnNumber),
+        // Say exactly what the screen shows.
+        turnNumber: screenTicket.isPatientCode ? spokenTvTicket(screenTicket, destination) : numberToArabicWords(turnNumber),
         turnPhrase: phraseType === 'patient_number' ? 'مريض رقم' : 'دور رقم',
         patientName: allowedName || undefined,
-        // A masked code ('••••') must never be read out loud.
-        patientCode: options?.patientCode !== undefined && /\d/.test(String(options.patientCode)) ? String(options.patientCode) : undefined,
-        destination: options?.destination || 'clinic',
+        destination,
       },
     )
     const rate = tone === 'calm' ? 0.96 : tone === 'quick' ? 1.05 : 1
@@ -954,7 +947,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
 
   // Next Waiting Patients (use unified sortQueue clinical engine to match doctor's order)
   const nextWaitingPatients = useMemo(() => {
-    return sortQueue(branchAppointments, clinic).slice(0, 5)
+    return sortQueue(branchAppointments, clinic).slice(0, 10)
   }, [branchAppointments, clinic])
 
   // Trigger Voice + Cinematic Call when serving patient changes, enters, or is recalled
@@ -979,7 +972,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
     const nextMode = themeMode === 'dark' ? 'light' : 'dark'
     setThemeMode(nextMode)
     if (typeof window !== 'undefined') {
-      localStorage.setItem(`clinic_${slug}_tv_theme`, nextMode)
+      localStorage.setItem(`clinic_${slug}_tv_theme_v2`, nextMode)
     }
   }
 
@@ -1000,7 +993,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
       setThemeMode(before.theme)
       try {
         localStorage.setItem(`clinic_${slug}_tv_settings`, JSON.stringify(before.config))
-        localStorage.setItem(`clinic_${slug}_tv_theme`, before.theme)
+        localStorage.setItem(`clinic_${slug}_tv_theme_v2`, before.theme)
       } catch {}
     }
     tvConfigBeforeEditRef.current = null
@@ -1016,7 +1009,7 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
       if (typeof window !== 'undefined') {
         localStorage.setItem(`clinic_${slug}_tv_settings`, JSON.stringify(nextConfig))
         if (nextConfig.themeMode === 'dark' || nextConfig.themeMode === 'light') {
-          localStorage.setItem(`clinic_${slug}_tv_theme`, nextConfig.themeMode)
+          localStorage.setItem(`clinic_${slug}_tv_theme_v2`, nextConfig.themeMode)
         }
       }
 
@@ -1060,13 +1053,6 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
     }
     return clinic?.branchName ? tDynamic(clinic.branchName) : (isRtl ? 'الفرع الرئيسي' : 'Main Branch')
   }, [selectedBranchId, branches, clinic, isRtl, tDynamic])
-
-  // Computed display texts
-  const activeTickerText = tvConfig.tickerText && tvConfig.tickerText.trim() ? tvConfig.tickerText.trim() : defaultTickerText
-  const activeInstructionsText = tvConfig.instructionsText && tvConfig.instructionsText.trim() ? tvConfig.instructionsText.trim() : defaultInstructionsText
-
-  const marqueeDuration = tvConfig.tickerSpeed === 'fast' ? '18s' : tvConfig.tickerSpeed === 'slow' ? '40s' : '28s'
-  const marqueeAnimationClass = tvConfig.tickerDirection === 'ltr' ? 'animate-marquee-ltr' : 'animate-marquee-rtl'
 
   const isDark = themeMode === 'dark'
 
@@ -1121,6 +1107,8 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
         audioBlockedWarning={audioBlockedWarning}
         isFullscreen={isFullscreen}
         activeAnnouncement={activeAnnouncement}
+        isRtl={isRtl}
+        tDynamic={tDynamic}
         onToggleAudio={() => toggleTvAudio(!isAudioEnabled)}
         onToggleTheme={toggleTheme}
         onOpenSettings={() => {
@@ -1144,12 +1132,13 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
             <ModalHeader
               icon={<Settings />}
               title={isRtl ? 'إعدادات الشاشة' : 'Screen settings'}
-              description={isRtl ? 'المظهر والخصوصية والنداء الصوتي والشريط' : 'Theme, privacy, voice call and ticker'}
+              description={isRtl ? 'المحتوى والموسيقى والنداء وشكل الشاشة' : 'Content, music, calling and look'}
             />
 
             {/* Modal Body: same controls as Settings > Waiting-room screen */}
             <div className="yc-body text-start">
               <TvSettingsForm
+                slug={slug}
                 config={tvConfig}
                 onChange={(patch) => {
                   setTvConfig((prev) => ({ ...prev, ...patch }))
@@ -1159,7 +1148,6 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
                 variant="screen"
                 dark={isDark}
                 defaultTickerText={defaultTickerText}
-                defaultInstructionsText={defaultInstructionsText}
                 onTestChime={(sound) => playChimeSound(sound)}
                 onTestVoice={(gender) => {
                   setAudioState(true)
@@ -1212,24 +1200,6 @@ export default function WaitingRoomTvClient({ slug }: { slug: string }) {
             </div>
 
           </Modal>
-
-      {/* Marquee Keyframes for RTL and LTR */}
-      <style jsx global>{`
-        @keyframes marquee-rtl {
-          0% { transform: translateX(100%); }
-          100% { transform: translateX(-100%); }
-        }
-        @keyframes marquee-ltr {
-          0% { transform: translateX(-100%); }
-          100% { transform: translateX(100%); }
-        }
-        .animate-marquee-rtl {
-          animation: marquee-rtl 28s linear infinite;
-        }
-        .animate-marquee-ltr {
-          animation: marquee-ltr 28s linear infinite;
-        }
-      `}</style>
     </>
   )
 }

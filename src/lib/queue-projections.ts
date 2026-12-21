@@ -5,6 +5,7 @@ import {
 import { computeQueueWatermark, type QueueWatermark } from './queueSync'
 import { isClinicFeatureEnabled } from './feature-flags'
 import { isLabOrderAwaitingCheckIn } from './clinic-erp'
+import { resolveTvPrivacyMode } from './tv-ticket'
 
 export type QueueProjectionRole = 'staff' | 'tv' | 'patient'
 
@@ -151,7 +152,7 @@ export function buildLabQueueProjection(params: {
     clinicData?.tvSettings?.showPatientName === false ||
     clinicData?.patientPrivacy?.showPatientName === false
   const hideTvPatientCode =
-    clinicData?.tvSettings?.displayPrivacyMode === 'turn_only' ||
+    resolveTvPrivacyMode(clinicData?.tvSettings) === 'turn_only' ||
     clinicData?.patientPrivacy?.showPatientCode === false
 
   const activeDayOrders = filterLabOrdersForBranch(
@@ -285,7 +286,7 @@ export function buildTvQueuePayload(params: {
     params.clinic?.tvSettings?.showPatientName === false ||
     params.clinic?.patientPrivacy?.showPatientName === false
   const hideTvPatientCode =
-    params.clinic?.tvSettings?.displayPrivacyMode === 'turn_only' ||
+    resolveTvPrivacyMode(params.clinic?.tvSettings) === 'turn_only' ||
     params.clinic?.patientPrivacy?.showPatientCode === false
 
   const labQueue =
