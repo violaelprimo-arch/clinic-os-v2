@@ -1205,7 +1205,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
     return { queued: false as const, data }
   }
 
-  /** "حضر" marks the patient as here; "محضرش" moves the turn back 3 places. */
+  /** "حضر" marks the patient as here; "لم يحضر" moves the turn back 3 places. */
   const handleAttendance = async (patient: any, attendance: 'present' | 'absent') => {
     if (transitionLockRef.current || isProcessing) return
     transitionLockRef.current = true
@@ -1233,8 +1233,8 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
         const moved = Number(data.movedBy || 0)
         toast.warning(
           moved > 0
-            ? (isRtl ? `${patient.patientName} محضرش، دوره اتأجل ${moved} ${moved === 1 ? 'دور' : 'أدوار'}` : `${patient.patientName} not here; turn moved back ${moved}`)
-            : (isRtl ? `${patient.patientName} محضرش، وهو آخر واحد في الدور` : `${patient.patientName} not here; already last in line`),
+            ? (isRtl ? `${patient.patientName} لم يحضر، دوره اتأجل ${moved} ${moved === 1 ? 'دور' : 'أدوار'}` : `${patient.patientName} not here; turn moved back ${moved}`)
+            : (isRtl ? `${patient.patientName} لم يحضر، وهو آخر واحد في الدور` : `${patient.patientName} not here; already last in line`),
         )
       }
     } catch {
@@ -1396,7 +1396,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
           )}
         </div>
 
-        {/* "اكتفيت حجز اليوم" + cash drawer shortcut */}
+        {/* "إغلاق الحجز اليوم" + cash drawer shortcut */}
         <DayControlBar
           slug={clinic.slug}
           branchId={selectedBranchId}
@@ -1831,10 +1831,10 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                   className="h-9 px-2.5 text-xs font-bold text-rose-600 dark:text-rose-400 border-rose-500/30 hover:bg-rose-500/10 rounded-xl"
                                   onClick={() => handleAttendance(b, 'absent')}
                                   disabled={isProcessing}
-                                  title={isRtl ? 'محضرش: دوره يتأجل 3 أدوار' : 'Not here: move the turn back 3 places'}
+                                  title={isRtl ? 'لم يحضر: دوره يتأجل 3 أدوار' : 'Not here: move the turn back 3 places'}
                                 >
                                   <UserX className="w-3.5 h-3.5" />
-                                  <span className="ms-1">{isRtl ? 'محضرش' : 'Absent'}</span>
+                                  <span className="ms-1">{isRtl ? 'لم يحضر' : 'Absent'}</span>
                                 </Button>
                               </div>
                             )}
@@ -2060,7 +2060,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                   </span>
                                 )}
                                 {b.status === 'waiting' && b.attendance === 'absent' && (
-                                  <span className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-[0.625rem] font-black text-amber-700 dark:text-amber-400" title={isRtl ? 'محضرش ودوره اتأجل' : 'Was not here; turn postponed'}>
+                                  <span className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-[0.625rem] font-black text-amber-700 dark:text-amber-400" title={isRtl ? 'لم يحضر ودوره اتأجل' : 'Was not here; turn postponed'}>
                                     {isRtl ? `اتأجل${Number(b.postponedCount) > 1 ? ` ×${b.postponedCount}` : ''}` : `Postponed${Number(b.postponedCount) > 1 ? ` ×${b.postponedCount}` : ''}`}
                                   </span>
                                 )}
@@ -2174,9 +2174,9 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                   onClick={() => handleAttendance(b, 'absent')}
                                   disabled={isProcessing}
                                   className="motion-press inline-flex items-center gap-1 px-2.5 text-xs font-black text-rose-600 hover:bg-rose-500/10 disabled:opacity-40 dark:text-rose-400"
-                                  title={isRtl ? 'محضرش: دوره يتأجل 3 أدوار' : 'Not here: move the turn back 3 places'}
+                                  title={isRtl ? 'لم يحضر: دوره يتأجل 3 أدوار' : 'Not here: move the turn back 3 places'}
                                 >
-                                  <UserX className="h-3.5 w-3.5" /> {isRtl ? 'محضرش' : 'Absent'}
+                                  <UserX className="h-3.5 w-3.5" /> {isRtl ? 'لم يحضر' : 'Absent'}
                                 </button>
                               </div>
                             )}

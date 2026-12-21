@@ -92,7 +92,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
 
 /**
  * POST actions:
- * - close_booking / reopen_booking: "اكتفيت حجز اليوم" — no more bookings for
+ * - close_booking / reopen_booking: "إغلاق الحجز اليوم" — no more bookings for
  *   the date; patients are offered the next open day.
  * - close_shift: save the cash-drawer closing, close booking for the day and
  *   send the report on WhatsApp to the doctor's personal number from the

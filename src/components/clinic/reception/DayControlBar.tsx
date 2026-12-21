@@ -6,7 +6,7 @@ import { toast } from 'sonner'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 
 /**
- * "اكتفيت حجز اليوم": stop new bookings for the selected day (patients are
+ * "إغلاق الحجز اليوم": stop new bookings for the selected day (patients are
  * offered the next open day), and reopen it if pressed by mistake.
  * Also shows when the cash drawer was already closed for the day.
  */
@@ -51,7 +51,7 @@ export function DayControlBar({
     const closing = !state.bookingClosed
     if (closing) {
       const ok = await confirmDialog({
-        title: L('اكتفيت حجز اليوم؟', 'Stop bookings for today?'),
+        title: L('إغلاق الحجز اليوم؟', 'Stop bookings for today?'),
         description: L(
           'مفيش حجوزات جديدة هتدخل على اليوم ده، لا أونلاين ولا من الاستقبال. المريض اللي هيحجز هيتحجزله في اليوم اللي بعده. المرضى المحجوزين بالفعل مش هيتأثروا.',
           'No new bookings will be added for this day, online or at reception. New patients are booked on the next open day. Existing bookings are not affected.',
@@ -101,7 +101,7 @@ export function DayControlBar({
         title={closed ? L('اضغط لفتح الحجز تاني', 'Press to reopen bookings') : undefined}
       >
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : closed ? <CalendarOff className="h-4 w-4" /> : <CalendarCheck2 className="h-4 w-4 text-amber-600" />}
-        {closed ? L('الحجز مقفول النهارده', 'Booking closed') : L('اكتفيت حجز اليوم', 'Stop bookings today')}
+        {closed ? L('الحجز مقفول النهارده', 'Booking closed') : L('إغلاق الحجز اليوم', 'Stop bookings today')}
         {closed ? <LockOpen className="h-3.5 w-3.5 opacity-70" /> : <Lock className="h-3.5 w-3.5 opacity-50" />}
       </button>
       {showShiftButton && onOpenShiftClosing && (
