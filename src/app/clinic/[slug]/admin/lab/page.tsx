@@ -413,7 +413,7 @@ export default function LabPage({ params }: { params: Promise<{ slug: string }> 
       </div>
 
       {/* 6 Sub-tabs */}
-      <div className="flex flex-wrap gap-1.5 rounded-2xl bg-muted/50 p-1.5 border border-border">
+      <div data-tour="lab-tabs" className="flex flex-wrap gap-1.5 rounded-2xl bg-muted/50 p-1.5 border border-border">
         {[
           { id: 'overview', label: (isRtl ? 'لوحة المعمل الرئيسية' : 'Lab Dashboard'), icon: FlaskConical },
           { id: 'tests', label: (isRtl ? 'التحاليل والخدمات' : 'Tests & Services'), icon: TestTube2 },

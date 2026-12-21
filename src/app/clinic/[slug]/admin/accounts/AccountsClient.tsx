@@ -606,7 +606,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
 
       {/* Sub-Tabs: Premium Interactive Navigation Cards (Revenues vs Expenses) */}
       {(isClinicFeatureEnabled(clinic, 'expenses') || isClinicFeatureEnabled(clinic, 'finance')) && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <div data-tour="acc-tabs" className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
           <motion.button
             type="button"
             whileHover={prefersReducedMotion ? undefined : { y: -2, scale: 1.006 }}
@@ -738,7 +738,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
         </div>
       )}
       {/* Date Range Filter Bar */}
-      <div className="yalla-card p-4 space-y-3 border border-border">
+      <div data-tour="acc-dates" className="yalla-card p-4 space-y-3 border border-border">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 text-xs font-bold text-foreground">
             <Calendar className="w-4 h-4 text-primary" />
@@ -822,7 +822,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
       </div>
 
       {/* 2. KPI tiles for the selected period */}
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
+      <div data-tour="acc-kpis" className="grid grid-cols-2 lg:grid-cols-5 gap-3">
         <KpiTile label={isRtl ? 'المحصّل فعلاً' : 'Collected'} value={metrics.collected} tone="emerald" icon={<Banknote className="w-4 h-4" />} isRtl={isRtl} loading={loading} hint={isRtl ? 'فلوس دخلت الخزنة' : 'Cash received'} />
         <KpiTile label={isRtl ? 'لسه متحصلش' : 'Awaiting collection'} value={metrics.pending} tone="amber" icon={<Clock3 className="w-4 h-4" />} isRtl={isRtl} loading={loading} onClick={() => setStatusFilter('pending')} hint={isRtl ? 'اضغط لعرضهم' : 'Tap to list them'} />
         <KpiTile label={fromDate || toDate ? (isRtl ? 'إيراد الفترة' : 'Period revenue') : (isRtl ? 'إجمالي الإيراد' : 'Total revenue')} value={metrics.periodTotal} tone="primary" icon={<TrendingUp className="w-4 h-4" />} isRtl={isRtl} loading={loading} hint={isRtl ? `${metrics.transactionsCount} معاملة` : `${metrics.transactionsCount} transactions`} />
@@ -890,7 +890,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
       </div>
 
       {/* 5. Transactions Table */}
-      <div className="yalla-card overflow-hidden border border-border">
+      <div data-tour="acc-table" className="yalla-card overflow-hidden border border-border">
         <div className="overflow-x-auto">
           <table className={`w-full ${isRtl ? 'text-right' : 'text-left'} text-sm`}>
             <thead className="bg-secondary/60 border-b border-border text-muted-foreground text-xs font-bold select-none">

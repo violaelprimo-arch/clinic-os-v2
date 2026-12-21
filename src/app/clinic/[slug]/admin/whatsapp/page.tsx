@@ -570,7 +570,7 @@ export default function ClinicWhatsAppSettingsPage({
   return (
     <div className="p-4 md:p-8 space-y-6 max-w-7xl mx-auto" dir={dir}>
       {/* 1. SaaS Header Banner */}
-      <div className="yalla-card p-5 md:p-6 border border-border space-y-4">
+      <div data-tour="wa-header" className="yalla-card p-5 md:p-6 border border-border space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -670,7 +670,7 @@ export default function ClinicWhatsAppSettingsPage({
 
 {SHOW_TEMPLATE_EDITOR && (<>
       {/* 2. Message Type Selector Tabs (Modern SaaS Pill Cards) */}
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+      <div data-tour="wa-types" className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
         {visibleTemplateKeys.map((key) => {
           const item = TEMPLATE_CATALOG[key]
           const Icon = TEMPLATE_ICONS[key]
@@ -717,7 +717,7 @@ export default function ClinicWhatsAppSettingsPage({
 
 </>)}
       {/* 3. Main Split Workspace: Wide Editor + Live WhatsApp Preview */}
-      <div className="grid lg:grid-cols-12 gap-6 items-start">
+      <div data-tour="wa-editor" className="grid lg:grid-cols-12 gap-6 items-start">
 {SHOW_TEMPLATE_EDITOR && (<>
         {/* Editor Column */}
         <div className="lg:col-span-7 yalla-card p-5 md:p-6 border border-border space-y-5">
@@ -1083,7 +1083,7 @@ export default function ClinicWhatsAppSettingsPage({
 
       {/* 4. Recent Queue Jobs Table */}
       {recentJobs.length > 0 && (
-        <div className="yalla-card p-5 border border-border space-y-3">
+        <div data-tour="wa-jobs" className="yalla-card p-5 border border-border space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-black text-foreground">{tDynamic("أحدث حالات الإرسال لهذه العيادة")}</h3>
             <span className="text-[0.6875rem] text-muted-foreground">{tDynamic("الحالات الفعلية من طابور الخادم")}</span>

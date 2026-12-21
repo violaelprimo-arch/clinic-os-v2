@@ -1364,7 +1364,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
           Platform Owner remains responsible for subscription suspension. */}
 
       {/* Date Filter & Dynamic Consultation Average Duration Bar */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div data-tour="home-day" className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
             <Calendar className="w-4 h-4 text-primary" />
@@ -1454,7 +1454,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
       )}
 
       {/* TOP STATS CARDS */}
-      <div className={`motion-stagger grid grid-cols-2 ${isFinanceEnabled ? 'xl:grid-cols-4' : 'xl:grid-cols-3'} gap-3 sm:gap-4`}>
+      <div data-tour="home-stats" className={`motion-stagger grid grid-cols-2 ${isFinanceEnabled ? 'xl:grid-cols-4' : 'xl:grid-cols-3'} gap-3 sm:gap-4`}>
         {[
           {
             key: 'bookings',
@@ -1535,7 +1535,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
       />
 
       {/* LIVE PANEL + QUEUE TABLE */}
-      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[360px_minmax(0,1fr)] 2xl:grid-cols-[400px_minmax(0,1fr)]">
+      <div data-tour="home-live" className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[360px_minmax(0,1fr)] 2xl:grid-cols-[400px_minmax(0,1fr)]">
         <div className="xl:sticky xl:top-20">
           <ReceptionLivePanel
             currentPatient={currentPatient}
@@ -1561,7 +1561,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
       <div className="motion-enter min-w-0 overflow-visible rounded-[28px] border border-border/70 bg-card shadow-sm">
         
         {/* Table Top Header Strip with Search & Pill Tabs */}
-        <div className="flex flex-col items-stretch justify-between gap-3 rounded-t-[28px] border-b border-border/70 p-4 2xl:flex-row 2xl:items-center">
+        <div data-tour="home-queue-tools" className="flex flex-col items-stretch justify-between gap-3 rounded-t-[28px] border-b border-border/70 p-4 2xl:flex-row 2xl:items-center">
           
           {/* Search Box on start */}
           <div className="relative w-full lg:w-72">

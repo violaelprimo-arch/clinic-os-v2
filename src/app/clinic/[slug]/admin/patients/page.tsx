@@ -548,7 +548,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
     <div className="p-4 md:p-8 space-y-6 max-w-7xl mx-auto" dir={dir}>
       
       {/* 1. Header with Title and Add Patient CTA */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+      <div data-tour="patients-header" className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
           <h1 className="text-2xl font-black text-foreground flex items-center gap-2">
             <User className="w-6 h-6 text-primary" />
@@ -741,7 +741,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
       </div>
 
       {/* 1.5 KPI Stat Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div data-tour="patients-kpis" className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="yalla-card p-4 border border-[#087BFF]/20 bg-gradient-to-br from-[#087BFF]/8 to-transparent">
           <div className="flex items-center justify-between">
             <span className="text-[0.6875rem] font-bold text-muted-foreground">إجمالي المرضى</span>
@@ -865,7 +865,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
       </div>
 
       {/* 2. Search & Filters Bar */}
-      <div className="yalla-card p-4 flex flex-col sm:flex-row items-center justify-between gap-3 border border-border">
+      <div data-tour="patients-search" className="yalla-card p-4 flex flex-col sm:flex-row items-center justify-between gap-3 border border-border">
         <div className="relative w-full sm:w-96">
           <Search className={`w-4 h-4 absolute ${isRtl ? 'right-3.5' : 'left-3.5'} top-1/2 -translate-y-1/2 text-muted-foreground`} />
           <Input
@@ -902,7 +902,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
       </div>
 
       {/* 3. Patients Data Table */}
-      <div className="yalla-card overflow-hidden border border-border">
+      <div data-tour="patients-table" className="yalla-card overflow-hidden border border-border">
         <div className="overflow-x-auto">
           <table className={`w-full ${isRtl ? 'text-right' : 'text-left'} text-sm`}>
             <thead className="bg-secondary/60 border-b border-border text-muted-foreground text-xs font-bold select-none">

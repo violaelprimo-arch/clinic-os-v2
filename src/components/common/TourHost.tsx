@@ -5,7 +5,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { referralCopy } from '@/lib/copy/referrals'
 import { shouldShowTour, type TourRecord } from '@/lib/onboarding/tour-state'
 import { availableSteps, mainTourFor, pageTourFor, TOURS, type TourDefinition, type TourRole } from '@/lib/onboarding/tours'
-import { OnboardingTour, type ResolvedTourStep } from './OnboardingTour'
+import { OnboardingTour, visibleTarget, type ResolvedTourStep } from './OnboardingTour'
 
 export const TOUR_EVENT = 'yc:tour'
 
@@ -34,7 +34,7 @@ export function TourHost({ slug, role, displayName, visibleNavIds, pathname }: T
   const { language } = useLanguage()
   const copy = referralCopy(language).tours
   const [records, setRecords] = useState<Record<string, TourRecord> | null>(null)
-  const [active, setActive] = useState<TourDefinition | null>(null)
+  const [active, setActive] = useState<{ tour: TourDefinition; steps: ResolvedTourStep[] } | null>(null)
   const startTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const navSet = useMemo(() => new Set(visibleNavIds), [visibleNavIds])
   const base = `/clinic/${slug}/admin`
@@ -71,9 +71,11 @@ export function TourHost({ slug, role, displayName, visibleNavIds, pathname }: T
     if (startTimer.current) clearTimeout(startTimer.current)
     let tries = 0
     const attempt = () => {
-      const steps = resolve(tour)
-      const ready = !requireTarget || steps.some((s) => s.selector && document.querySelector(s.selector))
-      if (steps.length && ready) { setActive(tour); return }
+      const all = resolve(tour)
+      const ready = !requireTarget || all.some((s) => s.selector && visibleTarget(s.selector))
+      // Steps whose element is not on this screen (hidden feature, phone layout) are left out.
+      const steps = ready ? all.filter((s) => !s.selector || visibleTarget(s.selector)) : []
+      if (steps.length && ready) { setActive({ tour, steps }); return }
       if (++tries < 12) startTimer.current = setTimeout(attempt, 500)
     }
     startTimer.current = setTimeout(attempt, 700)
@@ -83,10 +85,11 @@ export function TourHost({ slug, role, displayName, visibleNavIds, pathname }: T
   useEffect(() => {
     if (!records || active) return
     let seen = false
+    // Home: the main tour. Other pages: only page tours marked auto; the rest open from the "?".
     const pick = (): TourDefinition | undefined => {
+      if (subPath === '' || subPath === '/') return mainTourFor(role)
       const page = pageTourFor(role, subPath)
-      if (page) return page
-      return subPath === '' || subPath === '/' ? mainTourFor(role) : undefined
+      return page?.auto ? page : undefined
     }
     const tour = pick()
     if (!tour) return
@@ -100,7 +103,7 @@ export function TourHost({ slug, role, displayName, visibleNavIds, pathname }: T
   useEffect(() => {
     const onReplay = (e: Event) => {
       const kind = (e as CustomEvent).detail?.kind
-      const tour = kind === 'page' ? pageTourFor(role, subPath) : mainTourFor(role)
+      const tour = (kind === 'page' ? pageTourFor(role, subPath) : undefined) || mainTourFor(role)
       if (!tour) return
       save(tour.key, 'reset')
       setActive(null)
@@ -111,15 +114,14 @@ export function TourHost({ slug, role, displayName, visibleNavIds, pathname }: T
   }, [role, subPath, save, startWhenReady])
 
   if (!active) return null
-  const steps = resolve(active)
-  if (!steps.length) return null
+  const { tour, steps } = active
   return (
     <OnboardingTour
-      key={active.key}
+      key={tour.key}
       steps={steps}
       onClose={(result, dontShow) => {
-        try { sessionStorage.setItem(sessionKey(active.key), '1') } catch { /* ignore */ }
-        save(active.key, dontShow ? 'dismiss' : result === 'complete' ? 'complete' : 'skip')
+        try { sessionStorage.setItem(sessionKey(tour.key), '1') } catch { /* ignore */ }
+        save(tour.key, dontShow ? 'dismiss' : result === 'complete' ? 'complete' : 'skip')
         setActive(null)
       }}
     />

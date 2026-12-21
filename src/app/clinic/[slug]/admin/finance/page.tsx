@@ -560,7 +560,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
       </div>
 
       {/* 2. Date & Branch Filter Bar (iOS Frosted Glass) */}
-      <div className="ios-glass-card p-4 sm:p-5 border border-border/80 rounded-2xl shadow-xs space-y-3">
+      <div data-tour="fin-filters" className="ios-glass-card p-4 sm:p-5 border border-border/80 rounded-2xl shadow-xs space-y-3">
         <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 items-end">
           <div className="space-y-1">
             <Label className="text-xs font-bold text-muted-foreground">{t('from_date', 'من تاريخ')}</Label>
@@ -651,7 +651,7 @@ export default function FinancePage({ params }: { params: Promise<{ slug: string
       )}
 
       {/* 3. Section tabs */}
-      <div className="sticky top-0 z-10 -mx-4 md:-mx-8 px-4 md:px-8 py-2 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
+      <div data-tour="fin-tabs" className="sticky top-0 z-10 -mx-4 md:-mx-8 px-4 md:px-8 py-2 bg-background/85 backdrop-blur supports-[backdrop-filter]:bg-background/70">
         <div role="tablist" aria-label={isRtl ? 'أقسام التقارير المالية' : 'Financial report sections'} className="flex gap-1.5 overflow-x-auto no-scrollbar">
           {financeTabs.map((tab) => {
             const active = effectiveFinanceTab === tab.id

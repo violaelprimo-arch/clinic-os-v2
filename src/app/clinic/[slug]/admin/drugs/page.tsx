@@ -335,7 +335,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
         </div>
 
         {/* Header Actions */}
-        <div className="flex flex-wrap items-center gap-2">
+        <div data-tour="drugs-actions" className="flex flex-wrap items-center gap-2">
           {/* Manual Sync Button */}
           <Button
             onClick={() => handleManualSync()}
@@ -507,7 +507,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
       </div>
 
       {/* 2. Search & Multi-Filters Bar */}
-      <div className="yalla-card p-4 space-y-3 bg-card border border-border">
+      <div data-tour="drugs-search" className="yalla-card p-4 space-y-3 bg-card border border-border">
         <div className="grid sm:grid-cols-12 gap-3 items-center">
           {/* Universal Search Input */}
           <div className="sm:col-span-5 relative">
@@ -568,7 +568,7 @@ export default function DrugDirectoryPage({ params }: { params: Promise<{ slug: 
       </div>
 
       {/* 3. Drug Directory Desktop Table */}
-      <div className="yalla-card overflow-hidden relative min-h-[400px] hidden md:block border border-border">
+      <div data-tour="drugs-table" className="yalla-card overflow-hidden relative min-h-[400px] hidden md:block border border-border">
         {isApiLoading ? (
           <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-background/80 backdrop-blur-xs">
             <Loader2 className="w-8 h-8 text-primary animate-spin" />

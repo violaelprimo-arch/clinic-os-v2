@@ -135,7 +135,7 @@ export default function AITrainingPage({ params }: { params: Promise<{ slug: str
       </div>
 
       {/* AI Usage Quota Card */}
-      <div className="yalla-card p-5 space-y-3">
+      <div data-tour="ai-quota" className="yalla-card p-5 space-y-3">
         <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-10 h-10 rounded-xl bg-purple-500/10 text-purple-600 dark:text-purple-400 flex items-center justify-center shrink-0">
@@ -218,7 +218,7 @@ export default function AITrainingPage({ params }: { params: Promise<{ slug: str
       )}
 
       {/* Chat Container */}
-      <div className="yalla-card overflow-hidden h-[580px] flex flex-col">
+      <div data-tour="ai-chat" className="yalla-card overflow-hidden h-[580px] flex flex-col">
         
         {/* Chat Messages Body */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 space-y-4 bg-muted/20">

@@ -924,6 +924,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           </Button>
 
           <Button
+            data-tour="settings-save"
             onClick={handleSave}
             disabled={isSaving}
             className="h-10 px-6 font-bold yalla-gradient-btn text-white rounded-xl text-xs shadow-md cursor-pointer"
@@ -945,6 +946,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           return (
             <button
               key={tab.id}
+              data-tour={`settings-tab-${tab.id}`}
               onClick={() => setActiveTab(tab.id as any)}
               className={`flex items-center gap-2 py-2.5 px-3.5 border-b-2 font-bold text-xs transition-colors cursor-pointer ${
                 isActive
