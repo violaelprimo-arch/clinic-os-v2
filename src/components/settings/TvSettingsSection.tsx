@@ -1,41 +1,31 @@
 'use client'
 
 import React, { useEffect, useRef, useState } from 'react'
-import { Tv, Eye, Save, ExternalLink } from 'lucide-react'
+import { Tv, FlaskConical, Save, ExternalLink, Stethoscope } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/context/LanguageContext'
 import { TvSettingsForm } from '@/components/settings/TvSettingsForm'
 import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
 import type { TvConfig } from '@/lib/tv-config'
-import { SmartHospitalTvDisplay } from '@/components/tv/SmartHospitalTvDisplay'
+import { SmartHospitalTvDisplay, type CinematicCallPayload } from '@/components/tv/SmartHospitalTvDisplay'
 import { buildVoiceAnnouncementText, DEFAULT_TV_ANNOUNCEMENT_CONTENT } from '@/lib/clinic-erp'
+import { getTvTicket, spokenTvTicket, type TvDestination } from '@/lib/tv-ticket'
 import { toast } from 'sonner'
 
-/** Renders the real TV layout at 1600x900 and scales it into a 16:9 frame. */
-const TV_W = 1600
-const TV_H = 900
-function ScaledTvFrame({ children }: { children: React.ReactNode }) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [scale, setScale] = useState(0.5)
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const ro = new ResizeObserver(([entry]) => setScale(entry.contentRect.width / TV_W))
-    ro.observe(el)
-    return () => ro.disconnect()
-  }, [])
-  return (
-    <div ref={ref} className="relative w-full overflow-hidden rounded-[1.1rem] ring-1 ring-white/10" style={{ aspectRatio: '16 / 9' }} dir="rtl">
-      <div
-        className="pointer-events-none absolute top-0 left-0 origin-top-left [&>*]:!min-h-[900px] [&>*]:!rounded-none [&>*]:!border-0"
-        style={{ width: TV_W, height: TV_H, transform: `scale(${scale})` }}
-        aria-hidden
-      >
-        {children}
-      </div>
-    </div>
-  )
-}
+// Sample people for the preview only; nothing here is saved.
+const PREVIEW_PATIENT = { id: 'preview-1', queueNumber: 12, turnNumber: 12, patientName: 'محمد أحمد علي', patientCode: '1001', status: 'in_progress' }
+const PREVIEW_NEXT = [
+  { id: 'p2', queueNumber: 13, patientName: 'سارة محمود', patientCode: '1002' },
+  { id: 'p3', queueNumber: 14, patientName: 'خالد حسن', patientCode: '1003' },
+  { id: 'p4', queueNumber: 15, patientName: 'منى إبراهيم', patientCode: '1004' },
+  { id: 'p5', queueNumber: 16, patientName: 'علي سمير', patientCode: '1007' },
+  { id: 'p6', queueNumber: 17, patientName: 'هدى كمال', patientCode: '1008' },
+]
+const PREVIEW_LAB = { id: 'lab-1', labQueueNumber: 4, turnNumber: 4, patientName: 'يوسف طارق', patientCode: '1005', status: 'sample_collected' }
+const PREVIEW_LAB_NEXT = [
+  { id: 'l2', labQueueNumber: 5, patientName: 'نور الهدى', patientCode: '1006' },
+  { id: 'l3', labQueueNumber: 6, patientName: 'عمر خالد', patientCode: '1009' },
+]
 
 interface TvSettingsSectionProps {
   slug: string
@@ -57,8 +47,11 @@ export function TvSettingsSection({
   isSaving,
 }: TvSettingsSectionProps) {
   const { isRtl, dir, tDynamic } = useLanguage()
+  const L = (ar: string, en: string) => (isRtl ? ar : en)
   const [testingVoice, setTestingVoice] = useState(false)
-  const [showPreview, setShowPreview] = useState(true)
+  const [previewCall, setPreviewCall] = useState<CinematicCallPayload | null>(null)
+  const callTimer = useRef(0)
+  useEffect(() => () => window.clearTimeout(callTimer.current), [])
 
   const canUseTv = !clinic || isClinicFeatureEnabled(clinic, 'tvScreen')
   const canUseLab = Boolean(
@@ -76,7 +69,13 @@ export function TvSettingsSection({
     })
   }
 
-  const handleTestVoice = async () => {
+  /** Plays the whole call: the animation in the preview and the voice. */
+  const testCall = async (destination: TvDestination = 'clinic') => {
+    const sample = destination === 'lab' ? PREVIEW_LAB : PREVIEW_PATIENT
+    window.clearTimeout(callTimer.current)
+    setPreviewCall({ ...sample, id: `test-${Date.now()}`, turnNumber: sample.turnNumber, destination })
+    callTimer.current = window.setTimeout(() => setPreviewCall(null), (tvConfig.callOverlayDurationSec + 1.5) * 1000)
+    const ticket = getTvTicket(sample, destination, tvConfig.displayPrivacyMode)!
     setTestingVoice(true)
     try {
       const sampleText = buildVoiceAnnouncementText(
@@ -85,11 +84,10 @@ export function TvSettingsSection({
           includePatientName: tvConfig.announceName || tvConfig.displayPrivacyMode === 'patient_name',
         },
         {
-          turnNumber: 'خمسة',
+          turnNumber: ticket.isPatientCode ? spokenTvTicket(ticket, destination) : ticket.number,
           turnPhrase: tvConfig.announcementPhrase === 'turn_number' ? 'دور رقم' : 'مريض رقم',
-          patientName: 'أحمد محمود',
-          patientCode: '10045',
-          destination: 'clinic',
+          patientName: sample.patientName,
+          destination,
         },
       )
       const rateParam =
@@ -141,15 +139,6 @@ export function TvSettingsSection({
             <ExternalLink />
             <span className="hidden sm:inline">{isRtl ? 'افتح الشاشة' : 'Open screen'}</span>
           </a>
-          <button
-            type="button"
-            onClick={() => setShowPreview((v) => !v)}
-            aria-pressed={showPreview}
-            className="yc-dx-tool motion-press !h-9"
-          >
-            <Eye />
-            <span className="hidden sm:inline">{isRtl ? 'المعاينة' : 'Preview'}</span>
-          </button>
           <Button
             type="button"
             onClick={onSave}
@@ -162,75 +151,63 @@ export function TvSettingsSection({
         </div>
       </div>
 
-      {/* Live preview inside a TV frame */}
-      {showPreview && (
-        <div className="motion-enter mx-auto max-w-4xl">
-          <div className="rounded-[1.75rem] bg-gradient-to-b from-[#1b2740] to-[#0b1220] p-2.5 shadow-2xl shadow-[#061A38]/30 sm:p-3">
-            <ScaledTvFrame>
-              <SmartHospitalTvDisplay
-                slug={slug}
-                clinic={clinic}
-                tvConfig={tvConfig}
-                themeMode={tvConfig.themeMode || 'dark'}
-                activeBranchName={previewBranchName}
-                currentTime="02:35 م"
-                currentDateStr="الأحد، 6 ديسمبر 2026"
-                currentPatient={{
-                  id: 'preview-1',
-                  queueNumber: 12,
-                  patientName: 'محمد أحمد علي',
-                  patientCode: '10042',
-                  serviceName: 'كشف باطنة',
-                  status: 'in_progress',
-                }}
-                nextWaitingPatients={[
-                  { id: 'p2', queueNumber: 13, patientName: 'سارة محمود', patientCode: '10043', serviceName: 'كشف' },
-                  { id: 'p3', queueNumber: 14, patientName: 'خالد حسن', patientCode: '10044', serviceName: 'استشارة' },
-                  { id: 'p4', queueNumber: 15, patientName: 'منى إبراهيم', patientCode: '10045', serviceName: 'كشف' },
-                ]}
-                totalWaitingCount={3}
-                labQueue={
-                  canUseLab && tvConfig.showLabSection !== false
-                    ? {
-                        currentLabOrder: {
-                          id: 'lab-1',
-                          labQueueNumber: 4,
-                          orderNumber: 'LAB-1004',
-                          patientName: 'يوسف طارق',
-                          patientCode: '10048',
-                          status: 'sample_collected',
-                        },
-                        nextWaitingLabOrders: [
-                          { id: 'l2', labQueueNumber: 5, orderNumber: 'LAB-1005', patientName: 'نور الهدى' },
-                          { id: 'l3', labQueueNumber: 6, orderNumber: 'LAB-1006', patientName: 'عمر خالد' },
-                        ],
-                        totalWaitingLab: 2,
-                      }
-                    : null
-                }
-                wsConnected={true}
-                isAudioEnabled={true}
-                isFullscreen={false}
-                activeAnnouncement={null}
-                previewMode={true}
-              />
-            </ScaledTvFrame>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
+        {/* Preview first on small screens, beside the controls and always in view on wide ones */}
+        <div className="motion-enter space-y-3 xl:sticky xl:top-24 xl:order-2">
+          <div className="rounded-[1.5rem] bg-[#0b1220] p-2.5 sm:p-3">
+            <div className="relative w-full overflow-hidden rounded-[0.9rem]" style={{ aspectRatio: '16 / 9' }}>
+              <div className="pointer-events-none absolute inset-0" aria-hidden>
+                <SmartHospitalTvDisplay
+                  slug={slug}
+                  clinic={clinic}
+                  tvConfig={tvConfig}
+                  themeMode={tvConfig.themeMode}
+                  activeBranchName={tDynamic(previewBranchName)}
+                  currentTime={L('2:35 م', '2:35 PM')}
+                  currentDateStr={L('الأحد، 6 ديسمبر', 'Sunday, December 6')}
+                  currentPatient={PREVIEW_PATIENT}
+                  nextWaitingPatients={PREVIEW_NEXT}
+                  totalWaitingCount={PREVIEW_NEXT.length}
+                  labQueue={canUseLab ? { currentLabOrder: PREVIEW_LAB, nextWaitingLabOrders: PREVIEW_LAB_NEXT, totalWaitingLab: PREVIEW_LAB_NEXT.length } : null}
+                  wsConnected
+                  isAudioEnabled={false}
+                  isFullscreen={false}
+                  activeAnnouncement={previewCall}
+                  isRtl={isRtl}
+                  tDynamic={tDynamic}
+                  previewMode
+                />
+              </div>
+            </div>
           </div>
-          <div className="mx-auto h-3 w-40 rounded-b-2xl bg-gradient-to-b from-[#1b2740] to-transparent" aria-hidden />
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            <button type="button" disabled={testingVoice} onClick={() => void testCall('clinic')} className="yc-dx-tool motion-press !h-11 disabled:opacity-50">
+              <Stethoscope />{L('جرّب نداء العيادة', 'Test a clinic call')}
+            </button>
+            {canUseLab && (
+              <button type="button" disabled={testingVoice} onClick={() => void testCall('lab')} className="yc-dx-tool motion-press !h-11 disabled:opacity-50">
+                <FlaskConical />{L('جرّب نداء المعمل', 'Test a lab call')}
+              </button>
+            )}
+          </div>
+          <p className="text-center text-[0.6875rem] font-semibold text-muted-foreground">
+            {L('الأكواد هنا أمثلة. الفيديو في المعاينة من غير صوت.', 'The codes here are examples. Videos are silent in the preview.')}
+          </p>
         </div>
-      )}
 
-      <TvSettingsForm
-        config={tvConfig}
-        onChange={update}
-        isRtl={isRtl}
-        canUseLab={canUseLab}
-        branches={branches}
-        tDynamic={tDynamic}
-        accentFallback={clinic?.primaryColor || '#087CF4'}
-        onTestVoice={() => void handleTestVoice()}
-        testingVoice={testingVoice}
-      />
+        <TvSettingsForm
+          slug={slug}
+          config={tvConfig}
+          onChange={update}
+          isRtl={isRtl}
+          canUseLab={canUseLab}
+          branches={branches}
+          tDynamic={tDynamic}
+          accentFallback={clinic?.primaryColor || '#087CF4'}
+          onTestVoice={() => void testCall()}
+          testingVoice={testingVoice}
+        />
+      </div>
     </div>
   )
 }

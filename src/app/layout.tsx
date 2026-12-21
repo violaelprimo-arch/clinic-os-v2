@@ -3,6 +3,7 @@ import "./globals.css"
 import "@/styles/overlays.css"
 import "@/styles/shell.css"
 import "@/styles/doctor.css"
+import "@/styles/tv.css"
 import { Toaster } from 'sonner'
 import { ConfirmHost } from '@/components/ui/confirm-dialog'
 import { PwaRegistrar } from '@/components/pwa/PwaRegistrar'

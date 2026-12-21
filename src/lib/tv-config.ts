@@ -2,6 +2,8 @@ import {
   DEFAULT_TV_ANNOUNCEMENT_CONTENT,
   type TvAnnouncementContentConfig,
 } from './clinic-erp'
+import { DEFAULT_TV_MEDIA, normalizeTvMedia, type TvMediaConfig } from './tv-media'
+import { resolveTvPrivacyMode, TV_LAYOUT_VERSION } from './tv-ticket'
 
 export type TvDisplayMode = 'auto' | 'dual' | 'clinic_only' | 'lab_only'
 export type TvPrivacyDisplayMode = 'turn_only' | 'patient_code' | 'patient_name'
@@ -19,6 +21,8 @@ export interface TvConfig {
   themeMode: 'dark' | 'light'
   motionLevel: TvMotionLevel
   callOverlayDurationSec: number
+  /** 'full': a call opens over the whole screen first. 'panel': it stays in its third. */
+  callEffect: 'full' | 'panel'
   nextCount: number
   showBookingQr: boolean
   clinicAccentColor?: string
@@ -32,6 +36,10 @@ export interface TvConfig {
   voiceVolume: number
   voiceRepeatCount: number
   announcementContent?: TvAnnouncementContentConfig
+  media: TvMediaConfig
+  /** Scrolling ticker above the phone numbers. */
+  showTicker: boolean
+  layoutVersion: number
   updatedAt?: number
 }
 
@@ -40,17 +48,18 @@ export const DEFAULT_TV_CONFIG: TvConfig = {
   instructionsText: '',
   showPatientName: false,
   announceName: false,
-  displayPrivacyMode: 'turn_only',
+  displayPrivacyMode: 'patient_code',
   displayMode: 'auto',
   showLabSection: true,
   branchId: 'all',
-  themeMode: 'dark',
+  themeMode: 'light',
   motionLevel: 'full',
   callOverlayDurationSec: 6,
+  callEffect: 'full',
   nextCount: 5,
   showBookingQr: true,
   clinicAccentColor: '',
-  labAccentColor: '#14B8A6',
+  labAccentColor: '',
   tickerSpeed: 'normal',
   tickerDirection: 'rtl',
   voiceGender: 'female',
@@ -60,13 +69,32 @@ export const DEFAULT_TV_CONFIG: TvConfig = {
   voiceVolume: 1,
   voiceRepeatCount: 1,
   announcementContent: DEFAULT_TV_ANNOUNCEMENT_CONTENT,
+  media: DEFAULT_TV_MEDIA,
+  showTicker: false,
+  layoutVersion: TV_LAYOUT_VERSION,
+}
+
+/**
+ * Settings saved for the old screen store its defaults (dark theme, turn number
+ * only, teal lab) as if the doctor had picked them. Move those to the new look
+ * once; everything the doctor really typed or chose stays.
+ */
+function upgradeLegacyTvSettings(saved: Record<string, any>): Record<string, any> {
+  if (saved.layoutVersion === TV_LAYOUT_VERSION) return saved
+  const next: Record<string, any> = { ...saved, layoutVersion: TV_LAYOUT_VERSION }
+  if (saved.displayPrivacyMode !== undefined) next.displayPrivacyMode = resolveTvPrivacyMode(saved)
+  if (saved.themeMode !== undefined) next.themeMode = 'light'
+  if (String(saved.labAccentColor || '').toUpperCase() === '#14B8A6') next.labAccentColor = ''
+  if (saved.showTicker === undefined && String(saved.tickerText || '').trim()) next.showTicker = true
+  return next
 }
 
 export function mergeTvConfig(
   base: TvConfig,
-  incoming?: Partial<TvConfig> | Record<string, any> | null,
+  saved?: Partial<TvConfig> | Record<string, any> | null,
 ): TvConfig {
-  if (!incoming || typeof incoming !== 'object') return base
+  if (!saved || typeof saved !== 'object') return base
+  const incoming: Record<string, any> = upgradeLegacyTvSettings(saved)
   const showName =
     incoming.showPatientName !== undefined
       ? Boolean(incoming.showPatientName)
@@ -108,6 +136,7 @@ export function mergeTvConfig(
       15,
       Math.max(3, Number(incoming.callOverlayDurationSec ?? base.callOverlayDurationSec) || 6),
     ),
+    callEffect: incoming.callEffect === 'panel' || incoming.callEffect === 'full' ? incoming.callEffect : base.callEffect,
     nextCount: Math.min(10, Math.max(3, Number(incoming.nextCount ?? base.nextCount) || 5)),
     showBookingQr:
       incoming.showBookingQr !== undefined ? Boolean(incoming.showBookingQr) : base.showBookingQr,
@@ -145,6 +174,9 @@ export function mergeTvConfig(
       ...(base.announcementContent || {}),
       ...(incoming.announcementContent || {}),
     },
+    media: normalizeTvMedia(incoming.media, base.media),
+    showTicker: incoming.showTicker !== undefined ? Boolean(incoming.showTicker) : base.showTicker,
+    layoutVersion: TV_LAYOUT_VERSION,
   }
 }
 
