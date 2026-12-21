@@ -382,7 +382,7 @@ export function OwnerBranchManager({
           <div className="flex items-center gap-2">
             <Building2 className="w-5 h-5 text-primary" />
             <h2 className="text-lg font-black text-foreground">{isRtl ? 'إدارة الفروع المركزية (Platform Owner Branches Manager)' : 'Central Branch Management (Platform Owner)'}</h2>
-            <Badge variant="outline" className="text-[10px] bg-primary/10 text-primary border-primary/20">{isRtl ? 'تحكم كامل' : 'Full control'}</Badge>
+            <Badge variant="outline" className="text-[0.625rem] bg-primary/10 text-primary border-primary/20">{isRtl ? 'تحكم كامل' : 'Full control'}</Badge>
           </div>
           <p className="text-xs text-muted-foreground">
             {isRtl ? 'تسجيل مواقع الفروع وبياناتها وتحديد الحد المسموح به؛ الطبيب مسؤول عن التشغيل والمواعيد.' : 'Register branch locations and details and set the allowed limit; the doctor handles operations and schedules.'}
@@ -422,7 +422,7 @@ export function OwnerBranchManager({
                 <ShieldCheck className="w-4 h-4 text-emerald-500" />
                 {isRtl ? 'صلاحيات وسياسة فروع العيادة:' : 'Clinic branch permissions & policy:'} <span className="text-primary font-bold">{selectedClinic.clinicName}</span>
               </h3>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[0.6875rem] text-muted-foreground">
                 {isRtl ? 'المالك ينشئ الفروع ويحدد حصتها وبيانات مواقعها؛ الطبيب يتحكم في تشغيل كل فرع.' : 'The owner creates branches and sets their quota and locations; the doctor controls how each branch operates.'}
               </p>
             </div>
@@ -444,7 +444,7 @@ export function OwnerBranchManager({
             <div className="p-3.5 rounded-2xl bg-card border border-border flex items-center justify-between">
               <div className="space-y-0.5">
                 <Label className="text-xs font-bold text-foreground cursor-pointer">{isRtl ? 'تفعيل نظام الفروع' : 'Enable branch system'}</Label>
-                <p className="text-[10px] text-muted-foreground">{isRtl ? 'السماح بتعدد الفروع للعيادة' : 'Allow multiple branches for the clinic'}</p>
+                <p className="text-[0.625rem] text-muted-foreground">{isRtl ? 'السماح بتعدد الفروع للعيادة' : 'Allow multiple branches for the clinic'}</p>
               </div>
               <Switch checked={branchesEnabled} onCheckedChange={setBranchesEnabled} />
             </div>
@@ -453,7 +453,7 @@ export function OwnerBranchManager({
             <div className="p-3.5 rounded-2xl bg-card border border-border flex items-center justify-between">
               <div className="space-y-0.5">
                 <Label className="text-xs font-bold text-foreground">{isRtl ? 'حد الفروع (Quota)' : 'Branch limit (Quota)'}</Label>
-                <p className="text-[10px] text-muted-foreground">{isRtl ? 'الحد الأقصى للفروع النشطة' : 'Maximum active branches'}</p>
+                <p className="text-[0.625rem] text-muted-foreground">{isRtl ? 'الحد الأقصى للفروع النشطة' : 'Maximum active branches'}</p>
               </div>
               <Input
                 type="number"
@@ -483,7 +483,7 @@ export function OwnerBranchManager({
             <button
               type="button"
               onClick={() => setShowArchived(!showArchived)}
-              className="text-[11px] text-muted-foreground hover:text-foreground font-bold flex items-center gap-1 cursor-pointer"
+              className="text-[0.6875rem] text-muted-foreground hover:text-foreground font-bold flex items-center gap-1 cursor-pointer"
             >
               {showArchived ? <EyeOff className="w-3 h-3" /> : <Eye className="w-3 h-3" />}
               <span>{showArchived ? (isRtl ? 'إخفاء المؤرشفة' : 'Hide archived') : `${isRtl ? 'عرض المؤرشفة' : 'Show archived'} (${branches.length - activeBranches.length})`}</span>
@@ -539,17 +539,17 @@ export function OwnerBranchManager({
                       <div className="flex items-center gap-1.5">
                         <h4 className="font-black text-sm text-foreground">{tDynamic(b.name)}</h4>
                         {b.isMain && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-primary/10 text-primary font-bold">
+                          <span className="text-[0.625rem] px-1.5 py-0.5 rounded-md bg-primary/10 text-primary font-bold">
                             {isRtl ? 'رئيسي' : 'Main'}
                           </span>
                         )}
                         {isDuplicateMain && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-700 font-bold">
+                          <span className="text-[0.625rem] px-1.5 py-0.5 rounded-md bg-amber-100 text-amber-700 font-bold">
                             {isRtl ? 'فرع رئيسي مكرر' : 'Duplicate main branch'}
                           </span>
                         )}
                         {b.isArchived && (
-                          <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-600 font-bold">
+                          <span className="text-[0.625rem] px-1.5 py-0.5 rounded-md bg-amber-500/10 text-amber-600 font-bold">
                             {isRtl ? 'مؤرشف' : 'Archived'}
                           </span>
                         )}
@@ -561,7 +561,7 @@ export function OwnerBranchManager({
 
                     {/* Status switch */}
                     <span
-                      className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                      className={`text-[0.625rem] font-bold px-2 py-0.5 rounded-full border ${
                         b.isOpen !== false
                           ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/30'
                           : 'bg-rose-500/10 text-rose-600 border-rose-500/30'
@@ -580,7 +580,7 @@ export function OwnerBranchManager({
                     </div>
 
                     {/* Maps & Coordinates status */}
-                    <div className="flex items-center justify-between text-[11px] pt-1 border-t border-border/60">
+                    <div className="flex items-center justify-between text-[0.6875rem] pt-1 border-t border-border/60">
                       {hasExactLocation ? (
                         <span className="inline-flex items-center gap-1 text-emerald-600 font-bold">
                           <CheckCircle2 className="w-3 h-3" />
@@ -741,7 +741,7 @@ export function OwnerBranchManager({
                     variant="outline"
                     onClick={handleResolveMapsLink}
                     disabled={isResolvingCoords}
-                    className="h-7 px-2.5 text-[11px] font-bold rounded-lg border-primary/30 text-primary hover:bg-primary/10 cursor-pointer"
+                    className="h-7 px-2.5 text-[0.6875rem] font-bold rounded-lg border-primary/30 text-primary hover:bg-primary/10 cursor-pointer"
                   >
                     <Compass className="w-3 h-3 ml-1" />
                     {isResolvingCoords ? (isRtl ? 'جاري التحقق...' : 'Verifying...') : (isRtl ? 'التحقق واستخراج الإحداثيات' : 'Verify & extract coordinates')}
@@ -761,7 +761,7 @@ export function OwnerBranchManager({
                 />
 
                 {verifiedAddress && (
-                  <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-bold flex items-center gap-1.5">
+                  <div className="p-2.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[0.6875rem] font-bold flex items-center gap-1.5">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                     <span>{isRtl ? 'تم التحقق وتثبيت الإحداثيات:' : 'Coordinates verified and pinned:'} {verifiedAddress}</span>
                   </div>
@@ -769,7 +769,7 @@ export function OwnerBranchManager({
 
                 <div className="grid grid-cols-2 gap-3 pt-1">
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'خط العرض (Latitude)' : 'Latitude'}</Label>
+                    <Label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'خط العرض (Latitude)' : 'Latitude'}</Label>
                     <Input
                       value={latitude}
                       onChange={(e) => { setLatitude(e.target.value); setLocationVerified(false) }}
@@ -779,7 +779,7 @@ export function OwnerBranchManager({
                     />
                   </div>
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'خط الطول (Longitude)' : 'Longitude'}</Label>
+                    <Label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'خط الطول (Longitude)' : 'Longitude'}</Label>
                     <Input
                       value={longitude}
                       onChange={(e) => { setLongitude(e.target.value); setLocationVerified(false) }}
@@ -792,7 +792,7 @@ export function OwnerBranchManager({
                 <div className="flex items-start justify-between gap-3 p-3 rounded-xl bg-amber-50 border border-amber-200 text-slate-900">
                   <div className="space-y-1">
                     <Label className="text-xs font-bold">{isRtl ? 'أؤكد أن الدبوس في مكان الفرع بالضبط' : 'I confirm the pin is exactly at the branch location'}</Label>
-                    <p className="text-[11px] text-slate-600">{isRtl ? 'بعد التأكد من الرابط والإحداثيات سيظهر الدبوس على صفحة المريض. لا تعتمد على البحث بالاسم وحده.' : 'After the link and coordinates are confirmed, the pin appears on the patient page. Do not rely on name search alone.'}</p>
+                    <p className="text-[0.6875rem] text-slate-600">{isRtl ? 'بعد التأكد من الرابط والإحداثيات سيظهر الدبوس على صفحة المريض. لا تعتمد على البحث بالاسم وحده.' : 'After the link and coordinates are confirmed, the pin appears on the patient page. Do not rely on name search alone.'}</p>
                   </div>
                   <Switch checked={locationVerified} onCheckedChange={setLocationVerified} />
                 </div>

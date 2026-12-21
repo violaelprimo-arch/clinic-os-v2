@@ -124,7 +124,7 @@ export function A4LabReport({
       `}</style>
       <div
         dir="rtl"
-        className={`bg-white text-slate-900 mx-auto relative overflow-hidden flex flex-col justify-between shadow-xl border border-slate-200 print:shadow-none print:border-0 print:break-inside-avoid print:w-full print:max-w-none print:min-h-0 ${
+        className={`yc-paper bg-white text-slate-900 mx-auto relative overflow-hidden flex flex-col justify-between shadow-xl border border-slate-200 print:shadow-none print:border-0 print:break-inside-avoid print:w-full print:max-w-none print:min-h-0 ${
           isA5 ? 'max-w-[148mm] min-h-[200mm]' : 'max-w-[210mm] min-h-[282mm]'
         }`}
         style={{

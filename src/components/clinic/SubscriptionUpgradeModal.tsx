@@ -406,7 +406,7 @@ Please provide available payment methods to confirm activation. Thank you!`
                 </Badge>
               )}
             </div>
-            <p className="text-[11px] text-slate-400 font-medium">
+            <p className="text-[0.6875rem] text-slate-400 font-medium">
               {isRtl ? 'تاريخ انتهاء الاشتراك الحالي: ' : 'Current expiry date: '}{' '}
               <span className="text-white font-mono font-bold" dir="ltr">{clinic?.expirationDate || (isRtl ? 'غير محدد' : 'Unspecified')}</span>
             </p>
@@ -420,7 +420,7 @@ Please provide available payment methods to confirm activation. Thank you!`
                   <Bot className="w-3.5 h-3.5 text-cyan-400" />
                   {isRtl ? 'استهلاك الذكاء الاصطناعي:' : 'AI Usage:'}
                 </span>
-                <span className="font-mono font-bold text-cyan-300 text-[11px]" dir="ltr">
+                <span className="font-mono font-bold text-cyan-300 text-[0.6875rem]" dir="ltr">
                   {aiCount} / {aiLimit}
                 </span>
               </div>
@@ -437,7 +437,7 @@ Please provide available payment methods to confirm activation. Thank you!`
                 />
               </div>
               {aiCount >= aiLimit && (
-                <span className="text-[10px] text-rose-300 font-bold block">
+                <span className="text-[0.625rem] text-rose-300 font-bold block">
                   {isRtl ? '⚠️ انتهى رصيد الردود! المساعد معطل حالياً.' : '⚠️ Quota reached! AI assistant paused.'}
                 </span>
               )}
@@ -449,11 +449,11 @@ Please provide available payment methods to confirm activation. Thank you!`
                   <Bot className="w-3.5 h-3.5 text-rose-400" />
                   {isRtl ? 'المساعد الذكي AI:' : 'AI Assistant:'}
                 </span>
-                <span className="text-[10px] font-black text-rose-300 bg-rose-500/20 border border-rose-500/40 px-2.5 py-0.5 rounded-full">
+                <span className="text-[0.625rem] font-black text-rose-300 bg-rose-500/20 border border-rose-500/40 px-2.5 py-0.5 rounded-full">
                   {isRtl ? '🚫 معطل في باقتك' : '🚫 Disabled in plan'}
                 </span>
               </div>
-              <p className="text-[10px] text-slate-400 leading-tight">
+              <p className="text-[0.625rem] text-slate-400 leading-tight">
                 {isRtl
                   ? 'باقتك الحالية لا تتضمن ميزة المساعد الذكي. يمكنك ترقية الباقة لتفعيله.'
                   : 'Your current plan does not include the AI assistant. Upgrade to activate.'}
@@ -501,7 +501,7 @@ Please provide available payment methods to confirm activation. Thank you!`
                 />
               )}
               <span>📦 {isRtl ? '6 شهور' : '6 Months'}</span>
-              <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300">
+              <span className="px-2 py-0.5 rounded-full text-[0.5625rem] font-black bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300">
                 {isRtl ? 'وفر 10% 🔥' : 'Save 10%'}
               </span>
             </button>
@@ -523,7 +523,7 @@ Please provide available payment methods to confirm activation. Thank you!`
                 />
               )}
               <span>👑 {isRtl ? 'سنوياً' : 'Annual'}</span>
-              <span className="px-2 py-0.5 rounded-full text-[9px] font-black bg-amber-400 text-slate-900 shadow-2xs">
+              <span className="px-2 py-0.5 rounded-full text-[0.5625rem] font-black bg-amber-400 text-slate-900 shadow-2xs">
                 {isRtl ? 'وفر شهرين مجاناً 🎁' : 'Save 2 Mo'}
               </span>
             </button>
@@ -588,7 +588,7 @@ Please provide available payment methods to confirm activation. Thank you!`
                   </div>
                 ) : (pkg.badge && pkg.badge.trim()) ? (
                   <div className="absolute -top-3.5 left-1/2 -translate-x-1/2 z-10 whitespace-nowrap">
-                    <span className={`px-3.5 py-1 rounded-full text-[11px] font-black shadow-md flex items-center gap-1.5 ${
+                    <span className={`px-3.5 py-1 rounded-full text-[0.6875rem] font-black shadow-md flex items-center gap-1.5 ${
                       isPop
                         ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-primary text-white ring-2 ring-background'
                         : 'bg-slate-800 text-white'
@@ -605,7 +605,7 @@ Please provide available payment methods to confirm activation. Thank you!`
                     {renderPackageLogo(pkg)}
                     <h4 className="text-lg font-black text-foreground">{tDynamic(pkg.name)}</h4>
                     {pkg.subtitle && (
-                      <p className="text-[11px] text-muted-foreground font-medium mt-1 leading-normal max-w-xs mx-auto">
+                      <p className="text-[0.6875rem] text-muted-foreground font-medium mt-1 leading-normal max-w-xs mx-auto">
                         {tDynamic(pkg.subtitle)}
                       </p>
                     )}
@@ -630,13 +630,13 @@ Please provide available payment methods to confirm activation. Thank you!`
                         </motion.div>
                       </AnimatePresence>
                       {activeCycle !== 'monthly' && (
-                        <span className="inline-block text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-lg border border-emerald-200 dark:border-emerald-800">
+                        <span className="inline-block text-[0.625rem] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2.5 py-0.5 rounded-lg border border-emerald-200 dark:border-emerald-800">
                           ({isRtl ? `يعادل ${equivalentMonthly.toLocaleString()} ج.م شهرياً` : `${equivalentMonthly.toLocaleString()} EGP/month`})
                         </span>
                       )}
 
                       {/* 3 Comparative Prices Pills */}
-                      <div className="pt-2 mt-2 border-t border-border grid grid-cols-3 gap-1 text-[9px] text-center">
+                      <div className="pt-2 mt-2 border-t border-border grid grid-cols-3 gap-1 text-[0.5625rem] text-center">
                         <div className={`p-1 rounded-lg border ${
                           activeCycle === 'monthly' ? 'bg-teal-50 dark:bg-teal-950 border-teal-300 font-bold text-teal-800 dark:text-teal-200' : 'bg-background/80 border-border text-muted-foreground'
                         }`}>

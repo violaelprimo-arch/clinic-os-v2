@@ -274,12 +274,12 @@ function LivePreview({
           </div>
 
           {isDirty ? (
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[11px] font-bold">
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[0.6875rem] font-bold">
               <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
               <span>{isRtl ? 'مسودة غير محفوظة' : 'Unsaved draft'}</span>
             </span>
           ) : (
-            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[11px] font-bold">
+            <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[0.6875rem] font-bold">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
               <span>{isRtl ? 'منشور ومحدث' : 'Published & up to date'}</span>
             </span>
@@ -344,11 +344,11 @@ function LivePreview({
                 <span>{isRtl ? 'معاينة حية بملء الشاشة' : 'Full-screen live preview'}</span>
               </h3>
               {isDirty ? (
-                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[11px] font-bold">
+                <span className="px-2.5 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30 text-[0.6875rem] font-bold">
                   {isRtl ? 'مسودة لحظية' : 'Live draft'}
                 </span>
               ) : (
-                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[11px] font-bold">
+                <span className="px-2.5 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-[0.6875rem] font-bold">
                   {isRtl ? 'منشور' : 'Published'}
                 </span>
               )}
@@ -922,7 +922,7 @@ export function LandingPageManager() {
                   <option value="subtle">{isRtl ? 'حركة هادئة وانسيابية (subtle) — الافتراضي المتوازن' : 'Calm, smooth motion (subtle) — balanced default'}</option>
                   <option value="advanced">{isRtl ? 'حركة متقدمة وتفاعل أعمق (advanced)' : 'Advanced motion and deeper interaction (advanced)'}</option>
                 </select>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[0.6875rem] text-slate-400">
                   {isRtl ? 'يراعي النظام تلقائيًا تفضيلات المستخدم (prefers-reduced-motion) ويخفض التأثيرات على الموبايل.' : 'The system respects the user preference (prefers-reduced-motion) and reduces effects on mobile automatically.'}
                 </p>
               </div>
@@ -958,7 +958,7 @@ export function LandingPageManager() {
                 </label>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <span className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'اللون الأساسي المخصص' : 'Custom primary color'}</span>
+                    <span className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'اللون الأساسي المخصص' : 'Custom primary color'}</span>
                     <div className="flex items-center gap-2">
                       <input
                         type="color"
@@ -988,7 +988,7 @@ export function LandingPageManager() {
                   </div>
 
                   <div>
-                    <span className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'لون التوهج والإضاءة' : 'Glow color'}</span>
+                    <span className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'لون التوهج والإضاءة' : 'Glow color'}</span>
                     <div className="flex items-center gap-2">
                       <input
                         type="color"
@@ -1069,7 +1069,7 @@ export function LandingPageManager() {
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
                     {isRtl ? 'تفعيل التفاعل ثلاثي الأبعاد مع الماوس (3D Tilt)' : 'Enable 3D mouse tilt'}
                   </h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[0.6875rem] text-slate-500 dark:text-slate-400">
                     {isRtl ? 'انحناء البطاقات وشاشات النظام بزاوية 3D وإضاءة لمعان ديناميكية عند تحريك المؤشر' : 'Cards and screenshots tilt in 3D with dynamic shine as the pointer moves'}
                   </p>
                 </div>
@@ -1090,7 +1090,7 @@ export function LandingPageManager() {
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
                     {isRtl ? 'تفعيل حركة الخلفية المتدرجة (Animated Background)' : 'Enable animated gradient background'}
                   </h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[0.6875rem] text-slate-500 dark:text-slate-400">
                     {isRtl ? 'طبقات إضاءة ناعمة بألوان الأزرق والسيان والشبكة الهندسية تتحرك في الخلفية' : 'Soft blue and cyan light layers and a geometric grid move in the background'}
                   </p>
                 </div>
@@ -1111,7 +1111,7 @@ export function LandingPageManager() {
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
                     {isRtl ? 'تشغيل المشهد ثلاثي الأبعاد 3D (Clinic Pillars 3D Scene)' : 'Enable the 3D scene (Clinic Pillars)'}
                   </h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[0.6875rem] text-slate-500 dark:text-slate-400">
                     {isRtl ? 'عرض مجسم 3D متفاعل في الواجهة يعبر عن اتصال وظائف العيادة الخمس ومسارات التدفق' : 'An interactive 3D model showing how the five clinic functions and workflows connect'}
                   </p>
                 </div>
@@ -1132,7 +1132,7 @@ export function LandingPageManager() {
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
                     {isRtl ? 'تأثيرات توهج البطاقات والعمق (Card Glow & Depth)' : 'Card glow & depth effects'}
                   </h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[0.6875rem] text-slate-500 dark:text-slate-400">
                     {isRtl ? 'إضاءة حواف البطاقات وانعكاسات زجاجية ناعمة عند تحريك المؤشر' : 'Card edge lighting and soft glass reflections as the pointer moves'}
                   </p>
                 </div>
@@ -1175,7 +1175,7 @@ export function LandingPageManager() {
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
                     {isRtl ? 'تفعيل الحركة على أجهزة الموبايل' : 'Enable motion on mobile devices'}
                   </h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[0.6875rem] text-slate-500 dark:text-slate-400">
                     {isRtl ? 'تشغيل تأثيرات الحركة المتوازنة لشاشات الهواتف والتابلت مع ترشيد البطارية' : 'Run balanced motion effects on phones and tablets while saving battery'}
                   </p>
                 </div>
@@ -1196,7 +1196,7 @@ export function LandingPageManager() {
                   <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200">
                     {isRtl ? 'حركة الظهور التتابعي للأقسام (Section Scroll-Reveal)' : 'Section scroll-reveal'}
                   </h4>
-                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="text-[0.6875rem] text-slate-500 dark:text-slate-400">
                     {isRtl ? 'ظهور ناعم متتابع للبطاقات والعناصر أثناء تمرير الصفحة مع الحفاظ الدائم على وضوح المحتوى' : 'Cards and elements fade in one after another while scrolling, keeping content always readable'}
                   </p>
                 </div>
@@ -1431,7 +1431,7 @@ export function LandingPageManager() {
                           {card.title || (isRtl ? 'بدون عنوان' : 'Untitled')}
                         </strong>
                         {card.isDefaultActive && (
-                          <span className="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[10px] font-black">
+                          <span className="px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-950/70 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 text-[0.625rem] font-black">
                             {isRtl ? '★ النشطة افتراضياً' : '★ Default active'}
                           </span>
                         )}
@@ -1522,7 +1522,7 @@ export function LandingPageManager() {
                               setConfigField('orbitCards', cards)
                             }}
                           />
-                          <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
+                          <span className="text-[0.6875rem] font-bold text-slate-600 dark:text-slate-400">
                             {card.visible !== false ? (isRtl ? 'مفعلة' : 'Enabled') : (isRtl ? 'معطلة' : 'Disabled')}
                           </span>
                         </div>
@@ -1532,7 +1532,7 @@ export function LandingPageManager() {
                     {/* Fields Form */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                        <label className="block text-[0.6875rem] font-bold text-slate-600 dark:text-slate-400 mb-1">
                           {isRtl ? 'العنوان بالعربية' : 'Arabic title'}
                         </label>
                         <input
@@ -1548,7 +1548,7 @@ export function LandingPageManager() {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                        <label className="block text-[0.6875rem] font-bold text-slate-600 dark:text-slate-400 mb-1">
                           {isRtl ? 'العنوان بالإنجليزية (EN)' : 'English title (EN)'}
                         </label>
                         <input
@@ -1565,7 +1565,7 @@ export function LandingPageManager() {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                        <label className="block text-[0.6875rem] font-bold text-slate-600 dark:text-slate-400 mb-1">
                           {isRtl ? 'العنوان الفرعي (AR)' : 'Subtitle (AR)'}
                         </label>
                         <input
@@ -1581,7 +1581,7 @@ export function LandingPageManager() {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                        <label className="block text-[0.6875rem] font-bold text-slate-600 dark:text-slate-400 mb-1">
                           {isRtl ? 'العنوان الفرعي (EN)' : 'Subtitle (EN)'}
                         </label>
                         <input
@@ -1600,7 +1600,7 @@ export function LandingPageManager() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                        <label className="block text-[0.6875rem] font-bold text-slate-600 dark:text-slate-400 mb-1">
                           {isRtl ? 'الوصف المختصر (AR)' : 'Short description (AR)'}
                         </label>
                         <textarea
@@ -1616,7 +1616,7 @@ export function LandingPageManager() {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                        <label className="block text-[0.6875rem] font-bold text-slate-600 dark:text-slate-400 mb-1">
                           {isRtl ? 'الوصف المختصر (EN)' : 'Short description (EN)'}
                         </label>
                         <textarea
@@ -1636,7 +1636,7 @@ export function LandingPageManager() {
                     {/* Icon, Colors, Action Link */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                        <label className="block text-[0.6875rem] font-bold text-slate-600 dark:text-slate-400 mb-1">
                           {isRtl ? 'الأيقونة' : 'Icon'}
                         </label>
                         <select
@@ -1664,7 +1664,7 @@ export function LandingPageManager() {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                        <label className="block text-[0.6875rem] font-bold text-slate-600 dark:text-slate-400 mb-1">
                           {isRtl ? 'لون البطاقة الأساسي' : 'Card base color'}
                         </label>
                         <div className="flex items-center gap-2">
@@ -1693,7 +1693,7 @@ export function LandingPageManager() {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                        <label className="block text-[0.6875rem] font-bold text-slate-600 dark:text-slate-400 mb-1">
                           {isRtl ? 'لون التوهج والنيون' : 'Glow & neon color'}
                         </label>
                         <div className="flex items-center gap-2">
@@ -1722,7 +1722,7 @@ export function LandingPageManager() {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
+                        <label className="block text-[0.6875rem] font-bold text-slate-600 dark:text-slate-400 mb-1">
                           {isRtl ? 'رابط زر الإجراء' : 'Action button link'}
                         </label>
                         <input
@@ -1865,7 +1865,7 @@ export function LandingPageManager() {
                             setConfigField('screenshots', arr)
                           }}
                         />
-                        <span className="text-[11px] font-bold text-slate-500">
+                        <span className="text-[0.6875rem] font-bold text-slate-500">
                           {shot.visible !== false ? (isRtl ? 'ظاهرة بالمعرض' : 'Shown in carousel') : (isRtl ? 'مخفية' : 'Hidden')}
                         </span>
                       </div>
@@ -2045,7 +2045,7 @@ export function LandingPageManager() {
                             setConfigField('features', arr)
                           }}
                         />
-                        <span className="text-[11px] font-bold text-slate-500">
+                        <span className="text-[0.6875rem] font-bold text-slate-500">
                           {feat.visible !== false ? (isRtl ? 'ظاهرة' : 'Visible') : (isRtl ? 'مخفية' : 'Hidden')}
                         </span>
                       </div>
@@ -2063,7 +2063,7 @@ export function LandingPageManager() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                      <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">
                         {isRtl ? 'عنوان الميزة' : 'Feature title'}
                       </label>
                       <input
@@ -2079,7 +2079,7 @@ export function LandingPageManager() {
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                      <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">
                         {isRtl ? 'الشارة الفرعية (Badge)' : 'Sub-badge'}
                       </label>
                       <input
@@ -2095,7 +2095,7 @@ export function LandingPageManager() {
                     </div>
 
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                      <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">
                         {isRtl ? 'الفئة المستهدفة' : 'Target audience'}
                       </label>
                       <select
@@ -2115,7 +2115,7 @@ export function LandingPageManager() {
                     </div>
 
                     <div className="sm:col-span-2">
-                      <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                      <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">
                         {isRtl ? 'الفائدة العملية المباشرة للميزة (Practical Benefit)' : 'Direct practical benefit'}
                       </label>
                       <input
@@ -2132,7 +2132,7 @@ export function LandingPageManager() {
                     </div>
 
                     <div className="sm:col-span-2">
-                      <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                      <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">
                         {isRtl ? 'الوصف' : 'Description'}
                       </label>
                       <textarea
@@ -2290,7 +2290,7 @@ export function LandingPageManager() {
                               setConfigField('steps', steps)
                             }}
                           />
-                          <span className="text-[11px] font-bold text-slate-500">
+                          <span className="text-[0.6875rem] font-bold text-slate-500">
                             {st.visible !== false ? (isRtl ? 'مفعلة' : 'Enabled') : (isRtl ? 'معطلة' : 'Disabled')}
                           </span>
                         </div>
@@ -2299,7 +2299,7 @@ export function LandingPageManager() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'العنوان بالعربية' : 'Arabic title'}</label>
+                        <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'العنوان بالعربية' : 'Arabic title'}</label>
                         <input
                           type="text"
                           value={st.title}
@@ -2312,7 +2312,7 @@ export function LandingPageManager() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'العنوان بالإنجليزية (EN)' : 'English title (EN)'}</label>
+                        <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'العنوان بالإنجليزية (EN)' : 'English title (EN)'}</label>
                         <input
                           type="text"
                           dir="ltr"
@@ -2329,7 +2329,7 @@ export function LandingPageManager() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'الوصف بالعربية' : 'Arabic description'}</label>
+                        <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'الوصف بالعربية' : 'Arabic description'}</label>
                         <textarea
                           rows={2}
                           value={st.description}
@@ -2342,7 +2342,7 @@ export function LandingPageManager() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'الوصف بالإنجليزية (EN)' : 'English description (EN)'}</label>
+                        <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'الوصف بالإنجليزية (EN)' : 'English description (EN)'}</label>
                         <textarea
                           rows={2}
                           dir="ltr"
@@ -2359,7 +2359,7 @@ export function LandingPageManager() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'الأيقونة' : 'Icon'}</label>
+                        <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'الأيقونة' : 'Icon'}</label>
                         <select
                           value={st.iconName || 'CheckCircle2'}
                           onChange={(e) => {
@@ -2383,7 +2383,7 @@ export function LandingPageManager() {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'لون الأيقونة' : 'Icon color'}</label>
+                        <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'لون الأيقونة' : 'Icon color'}</label>
                         <div className="flex items-center gap-2">
                           <input
                             type="color"
@@ -2531,7 +2531,7 @@ export function LandingPageManager() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'اسم الباقة' : 'Plan name'}</label>
+                      <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'اسم الباقة' : 'Plan name'}</label>
                       <input
                         type="text"
                         value={plan.name}
@@ -2544,7 +2544,7 @@ export function LandingPageManager() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'السعر (ج.م)' : 'Price (EGP)'}</label>
+                      <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'السعر (ج.م)' : 'Price (EGP)'}</label>
                       <input
                         type="text"
                         value={plan.price}
@@ -2557,7 +2557,7 @@ export function LandingPageManager() {
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'الدورية (مثال: شهرياً)' : 'Billing period (e.g. monthly)'}</label>
+                      <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'الدورية (مثال: شهرياً)' : 'Billing period (e.g. monthly)'}</label>
                       <input
                         type="text"
                         value={plan.period}
@@ -2572,7 +2572,7 @@ export function LandingPageManager() {
                   </div>
 
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                    <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">
                       {isRtl ? 'المزايا (اكتب كل ميزة في سطر منفصل)' : 'Features (one per line)'}
                     </label>
                     <textarea
@@ -2643,7 +2643,7 @@ export function LandingPageManager() {
                     </button>
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'السؤال' : 'Question'}</label>
+                    <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'السؤال' : 'Question'}</label>
                     <input
                       type="text"
                       value={faq.question}
@@ -2656,7 +2656,7 @@ export function LandingPageManager() {
                     />
                   </div>
                   <div>
-                    <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'الإجابة' : 'Answer'}</label>
+                    <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'الإجابة' : 'Answer'}</label>
                     <textarea
                       rows={2}
                       value={faq.answer}
@@ -2739,7 +2739,7 @@ export function LandingPageManager() {
                   >
                     <span>{label}</span>
                     {count > 0 && (
-                      <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-slate-600 font-mono">
+                      <span className="text-[0.625rem] px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-slate-600 font-mono">
                         {count}
                       </span>
                     )}
@@ -2781,7 +2781,7 @@ export function LandingPageManager() {
                       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                         <div className="flex items-center gap-2 flex-wrap">
                           <span
-                            className={`px-2.5 py-0.5 rounded-full text-[10px] font-black ${
+                            className={`px-2.5 py-0.5 rounded-full text-[0.625rem] font-black ${
                               inq.type === 'complaint'
                                 ? 'bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300'
                                 : inq.type === 'suggestion'
@@ -2797,13 +2797,13 @@ export function LandingPageManager() {
                           </span>
 
                           {inq.isArchived && (
-                            <span className="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-[0.625rem] font-bold">
                               {isRtl ? 'مؤرشفة' : 'Archived'}
                             </span>
                           )}
 
                           {inq.isDeleted && (
-                            <span className="px-2 py-0.5 rounded-full bg-rose-200 dark:bg-rose-950 text-rose-700 dark:text-rose-300 text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded-full bg-rose-200 dark:bg-rose-950 text-rose-700 dark:text-rose-300 text-[0.625rem] font-bold">
                               {isRtl ? 'في سلة المهملات' : 'In trash'}
                             </span>
                           )}
@@ -2908,7 +2908,7 @@ export function LandingPageManager() {
                             </div>
                           )}
 
-                          <span className="text-[11px] text-slate-400 font-mono">
+                          <span className="text-[0.6875rem] text-slate-400 font-mono">
                             {new Date(inq.createdAt || Date.now()).toLocaleDateString('ar-EG')}
                           </span>
                         </div>
@@ -2936,7 +2936,7 @@ export function LandingPageManager() {
                             placeholder={(isRtl ? 'ملاحظات داخلية للمالك...' : 'Internal owner notes...')}
                             defaultValue={inq.internalNotes || ''}
                             onBlur={(e) => handleInquiryNotesChange(inq.id, e.target.value)}
-                            className="w-full px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 border text-[11px]"
+                            className="w-full px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 border text-[0.6875rem]"
                           />
                         </div>
                       </div>
@@ -2980,7 +2980,7 @@ export function LandingPageManager() {
                 >
                   <span>{isRtl ? 'آراء بانتظار المراجعة' : 'Pending reviews'}</span>
                   {pendingFeedbackCount > 0 && (
-                    <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[10px] font-mono font-bold">
+                    <span className="px-1.5 py-0.2 rounded-full bg-rose-500 text-white text-[0.625rem] font-mono font-bold">
                       {pendingFeedbackCount}
                     </span>
                   )}
@@ -2996,7 +2996,7 @@ export function LandingPageManager() {
                   }`}
                 >
                   <span>{isRtl ? 'الآراء المنشورة' : 'Published reviews'}</span>
-                  <span className="px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-700 dark:text-slate-300 text-[10px] font-mono">
+                  <span className="px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-700 dark:text-slate-300 text-[0.625rem] font-mono">
                     {config.feedbacks.filter((f) => f.approved).length}
                   </span>
                 </button>
@@ -3011,7 +3011,7 @@ export function LandingPageManager() {
                   }`}
                 >
                   <span>{isRtl ? 'شعارات العيادات' : 'Clinic logos'}</span>
-                  <span className="px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-700 dark:text-slate-300 text-[10px] font-mono">
+                  <span className="px-1.5 py-0.2 rounded-full bg-slate-200 dark:bg-slate-600 text-slate-700 dark:text-slate-300 text-[0.625rem] font-mono">
                     {config.clients.length}
                   </span>
                 </button>
@@ -3074,7 +3074,7 @@ export function LandingPageManager() {
                                     />
                                   ))}
                                 </div>
-                                <span className="text-[11px] text-slate-400 font-mono">
+                                <span className="text-[0.6875rem] text-slate-400 font-mono">
                                   {fb.createdAt ? new Date(fb.createdAt).toLocaleDateString('ar-EG') : (isRtl ? 'الآن' : 'Now')}
                                 </span>
                               </div>
@@ -3132,7 +3132,7 @@ export function LandingPageManager() {
                             <div className="p-4 rounded-xl bg-white dark:bg-slate-900 border space-y-3">
                               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                                 <div>
-                                  <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'اسم الطبيب' : 'Doctor name'}</label>
+                                  <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'اسم الطبيب' : 'Doctor name'}</label>
                                   <input
                                     type="text"
                                     value={curAuthor}
@@ -3141,7 +3141,7 @@ export function LandingPageManager() {
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'اسم العيادة' : 'Clinic name'}</label>
+                                  <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'اسم العيادة' : 'Clinic name'}</label>
                                   <input
                                     type="text"
                                     value={curClinic}
@@ -3150,7 +3150,7 @@ export function LandingPageManager() {
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'التخصص' : 'Specialty'}</label>
+                                  <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'التخصص' : 'Specialty'}</label>
                                   <input
                                     type="text"
                                     value={curSpecialty}
@@ -3159,7 +3159,7 @@ export function LandingPageManager() {
                                   />
                                 </div>
                                 <div>
-                                  <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'التقييم (1-5)' : 'Rating (1-5)'}</label>
+                                  <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'التقييم (1-5)' : 'Rating (1-5)'}</label>
                                   <input
                                     type="number"
                                     min={1}
@@ -3171,7 +3171,7 @@ export function LandingPageManager() {
                                 </div>
                               </div>
                               <div>
-                                <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'نص الرأي' : 'Review text'}</label>
+                                <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'نص الرأي' : 'Review text'}</label>
                                 <textarea
                                   rows={3}
                                   value={curComment}
@@ -3297,7 +3297,7 @@ export function LandingPageManager() {
 
                       <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'اسم الطبيب' : 'Doctor name'}</label>
+                          <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'اسم الطبيب' : 'Doctor name'}</label>
                           <input
                             type="text"
                             value={fb.authorName}
@@ -3310,7 +3310,7 @@ export function LandingPageManager() {
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'اسم العيادة' : 'Clinic name'}</label>
+                          <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'اسم العيادة' : 'Clinic name'}</label>
                           <input
                             type="text"
                             value={fb.clinicName}
@@ -3323,7 +3323,7 @@ export function LandingPageManager() {
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'التخصص' : 'Specialty'}</label>
+                          <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'التخصص' : 'Specialty'}</label>
                           <input
                             type="text"
                             value={fb.specialty || ''}
@@ -3337,7 +3337,7 @@ export function LandingPageManager() {
                           />
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'التقييم (1-5)' : 'Rating (1-5)'}</label>
+                          <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'التقييم (1-5)' : 'Rating (1-5)'}</label>
                           <input
                             type="number"
                             min={1}
@@ -3354,7 +3354,7 @@ export function LandingPageManager() {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'نص الرأي' : 'Review text'}</label>
+                        <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'نص الرأي' : 'Review text'}</label>
                         <textarea
                           rows={2}
                           value={fb.comment}
@@ -3432,7 +3432,7 @@ export function LandingPageManager() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'اسم العيادة / المركز' : 'Clinic / center name'}</label>
+                        <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'اسم العيادة / المركز' : 'Clinic / center name'}</label>
                         <input
                           type="text"
                           value={cli.name}
@@ -3445,7 +3445,7 @@ export function LandingPageManager() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-1">{isRtl ? 'التخصص أو المدينة' : 'Specialty or city'}</label>
+                        <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">{isRtl ? 'التخصص أو المدينة' : 'Specialty or city'}</label>
                         <input
                           type="text"
                           value={cli.specialty || ''}
@@ -3489,7 +3489,7 @@ export function LandingPageManager() {
                   <h3 className="text-base sm:text-lg font-black text-slate-900 dark:text-white">
                     {isRtl ? 'الإحصائيات والأرقام (Stats)' : 'Statistics'}
                   </h3>
-                  <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-100 dark:bg-sky-950/80 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                  <span className="px-2.5 py-0.5 rounded-full text-[0.6875rem] font-bold bg-sky-100 dark:bg-sky-950/80 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
                     {isRtl ? 'تحكم يدوي مخصص' : 'Custom manual control'}
                   </span>
                 </div>
@@ -3731,7 +3731,7 @@ export function LandingPageManager() {
                             arr.splice(idx + 1, 0, copyItem)
                             setConfigField('stats', arr)
                           }}
-                          className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-sky-600 text-[11px] font-bold flex items-center gap-1"
+                          className="px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-sky-600 text-[0.6875rem] font-bold flex items-center gap-1"
                         >
                           <Copy className="w-3 h-3" />
                           <span>{isRtl ? 'نسخ' : 'Duplicate'}</span>
@@ -3739,7 +3739,7 @@ export function LandingPageManager() {
                         <button
                           type="button"
                           onClick={() => setConfigField('stats', config.stats.filter((_, i) => i !== idx))}
-                          className="px-2 py-1 rounded-lg border border-rose-200 dark:border-rose-900/50 bg-rose-50/50 dark:bg-rose-950/30 text-rose-600 hover:bg-rose-100 text-[11px] font-bold flex items-center gap-1"
+                          className="px-2 py-1 rounded-lg border border-rose-200 dark:border-rose-900/50 bg-rose-50/50 dark:bg-rose-950/30 text-rose-600 hover:bg-rose-100 text-[0.6875rem] font-bold flex items-center gap-1"
                         >
                           <Trash2 className="w-3 h-3" />
                           <span>{isRtl ? 'حذف' : 'Delete'}</span>
@@ -3797,7 +3797,7 @@ export function LandingPageManager() {
                           <span>{isRtl ? 'وضع الحساب التلقائي: يتم جلب القيمة تلقائياً من المنظومة في الوقت الحقيقي.' : 'Automatic mode: the value is fetched from the system in real time.'}</span>
                         </div>
                         <div>
-                          <label className="block text-[11px] font-bold text-indigo-900 dark:text-indigo-200 mb-1">
+                          <label className="block text-[0.6875rem] font-bold text-indigo-900 dark:text-indigo-200 mb-1">
                             {isRtl ? 'اختر المقياس البرمجي من قاعدة البيانات' : 'Choose the database metric'}
                           </label>
                           <select
@@ -3826,7 +3826,7 @@ export function LandingPageManager() {
                     {/* Inputs Grid: Value, Unit, Arabic Title, Icon */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        <label className="block text-[0.6875rem] font-bold text-slate-700 dark:text-slate-300 mb-1">
                           {isAuto ? (isRtl ? 'قيمة احتياطية' : 'Fallback value') : (isRtl ? 'القيمة الرقمية (الرقم الظاهر يدويًا)' : 'Numeric value (shown as entered)')}
                         </label>
                         <input
@@ -3844,7 +3844,7 @@ export function LandingPageManager() {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        <label className="block text-[0.6875rem] font-bold text-slate-700 dark:text-slate-300 mb-1">
                           {isRtl ? 'الوحدة أو الرمز (مثال: + أو % أو عيادة)' : 'Unit or symbol (e.g. +, % or clinic)'}
                         </label>
                         <input
@@ -3861,7 +3861,7 @@ export function LandingPageManager() {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        <label className="block text-[0.6875rem] font-bold text-slate-700 dark:text-slate-300 mb-1">
                           {isRtl ? 'العنوان بالعربية' : 'Arabic title'}
                         </label>
                         <input
@@ -3878,7 +3878,7 @@ export function LandingPageManager() {
                       </div>
 
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        <label className="block text-[0.6875rem] font-bold text-slate-700 dark:text-slate-300 mb-1">
                           {isRtl ? 'الأيقونة المعروضة' : 'Displayed icon'}
                         </label>
                         <select
@@ -3907,7 +3907,7 @@ export function LandingPageManager() {
                     {/* Secondary Row: Descriptions (Arabic & English) */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        <label className="block text-[0.6875rem] font-bold text-slate-700 dark:text-slate-300 mb-1">
                           {isRtl ? 'الوصف المختصر للبطاقة بالعربية (اختياري)' : 'Arabic short description (optional)'}
                         </label>
                         <input
@@ -3924,7 +3924,7 @@ export function LandingPageManager() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-700 dark:text-slate-300 mb-1">
+                        <label className="block text-[0.6875rem] font-bold text-slate-700 dark:text-slate-300 mb-1">
                           {isRtl ? 'الوصف المختصر بالإنجليزية (English Description)' : 'English short description'}
                         </label>
                         <input
@@ -3944,7 +3944,7 @@ export function LandingPageManager() {
                     {/* Third Row: English Title & English Value */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                        <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">
                           {isRtl ? 'العنوان بالإنجليزية (English Title)' : 'English title'}
                         </label>
                         <input
@@ -3960,7 +3960,7 @@ export function LandingPageManager() {
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] font-bold text-slate-500 mb-1">
+                        <label className="block text-[0.6875rem] font-bold text-slate-500 mb-1">
                           {isRtl ? 'الرقم المعروض بالإنجليزية إن اختلف (اختياري)' : 'English display number, if different (optional)'}
                         </label>
                         <input
@@ -3996,17 +3996,17 @@ export function LandingPageManager() {
                           </div>
                           <p className="text-xs font-bold text-slate-800 dark:text-slate-200">
                             {st.label || (isRtl ? 'عنوان الإحصائية' : 'Statistic title')}
-                            {st.labelEn ? <span className="text-slate-400 text-[10px] ml-1.5 font-normal">({st.labelEn})</span> : null}
+                            {st.labelEn ? <span className="text-slate-400 text-[0.625rem] ml-1.5 font-normal">({st.labelEn})</span> : null}
                           </p>
                           {(st.description || st.sourceNote) ? (
-                            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            <p className="text-[0.6875rem] text-slate-500 dark:text-slate-400">
                               {st.description || st.sourceNote}
                             </p>
                           ) : null}
                         </div>
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        <span className={`text-[11px] font-bold px-2.5 py-1 rounded-lg border ${
+                        <span className={`text-[0.6875rem] font-bold px-2.5 py-1 rounded-lg border ${
                           isAuto
                             ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800'
                             : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
@@ -4112,12 +4112,12 @@ export function LandingPageManager() {
                       <span className="font-bold text-slate-800 dark:text-slate-200 text-xs block">
                         {isRtl ? 'حالة الرقم الرئيسي: غير محدد (اختياري)' : 'Primary number: not set (optional)'}
                       </span>
-                      <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5">
+                      <span className="text-[0.6875rem] text-slate-500 dark:text-slate-400 block mt-0.5">
                         {isRtl ? 'ستظهر جميع أرقام التواصل بشكل متساوٍ في الفوتر وقسم التواصل دون تمييز أي رقم كرئيسي.' : 'All contact numbers will appear equally in the footer and contact section, with none marked as primary.'}
                       </span>
                     </div>
                   </div>
-                  <span className="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 text-[11px] font-bold">
+                  <span className="px-2.5 py-1 rounded-xl bg-slate-100 dark:bg-slate-700 text-slate-500 dark:text-slate-400 text-[0.6875rem] font-bold">
                     {isRtl ? 'عرض متكافئ بدون شارة رئيسي' : 'Equal display without a primary badge'}
                   </span>
                 </div>
@@ -4200,18 +4200,18 @@ export function LandingPageManager() {
                             {(isRtl ? c.roleTitle : c.roleTitleEn || c.roleTitle) || (isRtl ? 'رقم تواصل' : 'Contact number')}
                           </span>
                           {c.isPrimary && (
-                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[10px] font-bold flex items-center gap-1 shadow-xs">
+                            <span className="px-2.5 py-0.5 rounded-full bg-emerald-500 text-white text-[0.625rem] font-bold flex items-center gap-1 shadow-xs">
                               <Star className="w-3 h-3 fill-white" />
                               <span>{isRtl ? 'الرقم الرئيسي للواتساب' : 'Primary WhatsApp number'}</span>
                             </span>
                           )}
                           {!c.visible && (
-                            <span className="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 text-[0.625rem] font-bold">
                               {isRtl ? 'مخفي من الموقع' : 'Hidden from site'}
                             </span>
                           )}
                           {isDuplicate && (
-                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200 text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200 text-[0.625rem] font-bold">
                               {isRtl ? '⚠️ رقم مكرر' : '⚠️ Duplicate number'}
                             </span>
                           )}
@@ -4267,7 +4267,7 @@ export function LandingPageManager() {
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                         {/* Title Arabic */}
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+                          <label className="block text-[0.6875rem] font-bold text-slate-500 dark:text-slate-400 mb-1">
                             {isRtl ? 'عنوان الرقم بالعربية (مثل: المبيعات)' : 'Arabic label (e.g. Sales)'}
                           </label>
                           <input
@@ -4285,7 +4285,7 @@ export function LandingPageManager() {
 
                         {/* Title English */}
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+                          <label className="block text-[0.6875rem] font-bold text-slate-500 dark:text-slate-400 mb-1">
                             {isRtl ? 'العنوان بالإنجليزية (Title En)' : 'English label'}
                           </label>
                           <input
@@ -4304,7 +4304,7 @@ export function LandingPageManager() {
 
                         {/* Country Code */}
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+                          <label className="block text-[0.6875rem] font-bold text-slate-500 dark:text-slate-400 mb-1">
                             {isRtl ? 'كود الدولة' : 'Country code'}
                           </label>
                           <select
@@ -4334,7 +4334,7 @@ export function LandingPageManager() {
 
                         {/* Phone Number with Normalization */}
                         <div>
-                          <label className="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1">
+                          <label className="block text-[0.6875rem] font-bold text-slate-500 dark:text-slate-400 mb-1">
                             {isRtl ? 'رقم الهاتف (محلي أو دولي)' : 'Phone number (local or international)'}
                           </label>
                           <input
@@ -4395,7 +4395,7 @@ export function LandingPageManager() {
                         <div className="flex items-center gap-2">
                           <a
                             href={`tel:${c.number.replace(/\s+/g, '')}`}
-                            className="px-2 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 hover:bg-sky-100 text-[11px] font-bold flex items-center gap-1"
+                            className="px-2 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 hover:bg-sky-100 text-[0.6875rem] font-bold flex items-center gap-1"
                             title={(isRtl ? 'تجربة الاتصال' : 'Test call')}
                           >
                             <Phone className="w-3 h-3" />
@@ -4407,7 +4407,7 @@ export function LandingPageManager() {
                               href={`https://wa.me/${c.whatsappNumber}`}
                               target="_blank"
                               rel="noreferrer"
-                              className="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 text-[11px] font-bold flex items-center gap-1"
+                              className="px-2 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-100 text-[0.6875rem] font-bold flex items-center gap-1"
                               title={(isRtl ? 'تجربة الواتساب' : 'Test WhatsApp')}
                             >
                               <MessageCircle className="w-3 h-3" />

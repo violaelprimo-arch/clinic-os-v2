@@ -635,7 +635,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
                     {language === 'en' ? 'Revenues, Invoices & Collections' : 'الإيرادات والفواتير والتحصيل'}
                   </p>
                   <p
-                    className={`text-[11px] sm:text-xs mt-0.5 line-clamp-1 ${
+                    className={`text-[0.6875rem] sm:text-xs mt-0.5 line-clamp-1 ${
                       effectiveAccountsSubTab === 'revenues' ? 'text-white/85' : 'text-muted-foreground'
                     }`}
                   >
@@ -647,7 +647,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
               </div>
               <div className="text-end shrink-0">
                 <span
-                  className={`inline-flex items-center px-2.5 py-1 rounded-xl text-[11px] font-black ${
+                  className={`inline-flex items-center px-2.5 py-1 rounded-xl text-[0.6875rem] font-black ${
                     effectiveAccountsSubTab === 'revenues'
                       ? 'bg-white/20 text-white'
                       : 'bg-[#086BFA]/10 text-[#086BFA]'
@@ -690,7 +690,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
                       {language === 'en' ? 'Clinic & Lab Expenses' : 'المصروفات'}
                     </p>
                     <p
-                      className={`text-[11px] sm:text-xs mt-0.5 line-clamp-1 ${
+                      className={`text-[0.6875rem] sm:text-xs mt-0.5 line-clamp-1 ${
                         effectiveAccountsSubTab === 'expenses' ? 'text-white/85' : 'text-muted-foreground'
                       }`}
                     >
@@ -702,7 +702,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
                 </div>
                 <div className="text-end shrink-0">
                   <span
-                    className={`inline-flex items-center px-2.5 py-1 rounded-xl text-[11px] font-black ${
+                    className={`inline-flex items-center px-2.5 py-1 rounded-xl text-[0.6875rem] font-black ${
                       effectiveAccountsSubTab === 'expenses'
                         ? 'bg-white/20 text-white'
                         : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
@@ -932,13 +932,13 @@ export default function AccountsClient({ slug }: { slug: string }) {
                       <td className="py-3.5 px-4 font-bold text-xs text-foreground">
                         {item.patientName || (language === 'en' ? 'Patient' : 'مريض')}
                         {item.branchName && (
-                          <span className="block text-[10px] text-muted-foreground font-normal">
+                          <span className="block text-[0.625rem] text-muted-foreground font-normal">
                             {language === 'en' ? `Branch: ${tDynamic(item.branchName)}` : `فرع ${item.branchName}`}
                           </span>
                         )}
                       </td>
                       <td className="py-3.5 px-4">
-                        <span className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20">
+                        <span className="text-[0.6875rem] font-semibold px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20">
                           {tDynamic(item.serviceName || 'كشف')}
                         </span>
                       </td>
@@ -957,19 +957,19 @@ export default function AccountsClient({ slug }: { slug: string }) {
                       <td className="py-3.5 px-4 text-center font-bold text-xs text-foreground">
                         <div>{fin.netPrice} {t('currency_egp', 'ج.م')}</div>
                         {fin.discount > 0 && (
-                          <span className="text-[10px] text-rose-500 block">
+                          <span className="text-[0.625rem] text-rose-500 block">
                             ({language === 'en' ? 'Disc. -' : 'خصم -'}{fin.discount})
                           </span>
                         )}
                         {isPartial && (
-                          <span className="text-[10px] text-amber-600 block">
+                          <span className="text-[0.625rem] text-amber-600 block">
                             {isRtl ? 'مدفوع' : 'Paid'} {fin.paidAmt} • {isRtl ? 'متبقي' : 'Due'} {fin.dueAmt}
                           </span>
                         )}
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         <Badge
-                          className={`text-[10px] font-bold px-2.5 py-0.5 border-none ${
+                          className={`text-[0.625rem] font-bold px-2.5 py-0.5 border-none ${
                             isPaid
                               ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                               : isRefunded
@@ -1015,7 +1015,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
                                 queueNumber: item.queue_number
                               })
                             }}
-                            className="h-7 px-2 text-[11px] text-muted-foreground hover:text-primary gap-1"
+                            className="h-7 px-2 text-[0.6875rem] text-muted-foreground hover:text-primary gap-1"
                             title={language === 'en' ? 'View & Print Invoice' : 'عرض وطباعة الفاتورة'}
                           >
                             <Eye className="w-3.5 h-3.5" />
@@ -1028,7 +1028,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
                                 size="sm"
                                 disabled={isProcessing}
                                 onClick={() => handleConfirmPayment(item)}
-                                className="h-7 text-[11px] yalla-gradient-btn text-white px-2.5 rounded-lg shadow-2xs"
+                                className="h-7 text-[0.6875rem] yalla-gradient-btn text-white px-2.5 rounded-lg shadow-2xs"
                               >
                                 {t('confirm', 'تأكيد')}
                               </Button>
@@ -1037,7 +1037,7 @@ export default function AccountsClient({ slug }: { slug: string }) {
                                 variant="outline"
                                 disabled={isProcessing}
                                 onClick={() => { setDiscountValue(''); setDiscountTarget(item) }}
-                                className="h-7 text-[11px] px-2 text-rose-600 dark:text-rose-400 border-rose-500/20 hover:bg-rose-500/10 rounded-lg"
+                                className="h-7 text-[0.6875rem] px-2 text-rose-600 dark:text-rose-400 border-rose-500/20 hover:bg-rose-500/10 rounded-lg"
                               >
                                 {language === 'en' ? 'Discount' : 'خصم'}
                               </Button>

@@ -98,7 +98,7 @@ export function WhatsAppShareButton({
         )}
         <span>{defaultLabel}</span>
         {showPhoneBadge && phone && (
-          <span className="text-[10px] bg-black/15 px-1.5 py-0.5 rounded-md font-mono font-normal" dir="ltr">
+          <span className="text-[0.625rem] bg-black/15 px-1.5 py-0.5 rounded-md font-mono font-normal" dir="ltr">
             {formatEgyptianPhoneForWhatsApp(phone).slice(-8)}
           </span>
         )}
@@ -120,7 +120,7 @@ export function WhatsAppShareButton({
         <div
           className={`absolute top-full ${isRtl ? 'end-0' : 'start-0'} mt-1.5 w-60 bg-card text-card-foreground border border-border rounded-2xl shadow-2xl p-1.5 z-50 space-y-1 animate-in fade-in-50 zoom-in-95`}
         >
-          <div className="px-2.5 py-1 text-[10px] font-bold text-muted-foreground border-b border-border">
+          <div className="px-2.5 py-1 text-[0.625rem] font-bold text-muted-foreground border-b border-border">
             {isRtl ? 'اختر طريقة فتح واتساب:' : 'Select WhatsApp Mode:'}
           </div>
 

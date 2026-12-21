@@ -287,7 +287,7 @@ export function SmartHospitalTvDisplay({
                 {activeBranchName}
               </span>
               <span
-                className={`inline-flex items-center gap-1 text-[11px] font-black px-2.5 py-0.5 rounded-full border ${
+                className={`inline-flex items-center gap-1 text-[0.6875rem] font-black px-2.5 py-0.5 rounded-full border ${
                   isClinicOpen
                     ? isDark
                       ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35'
@@ -335,7 +335,7 @@ export function SmartHospitalTvDisplay({
         {/* Digital Clock, Live Connection & Controls */}
         <div className="flex items-center gap-4 lg:gap-6">
           <div
-            className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[11px] font-black ${
+            className={`hidden sm:flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-[0.6875rem] font-black ${
               wsConnected
                 ? isDark
                   ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-300'
@@ -356,7 +356,7 @@ export function SmartHospitalTvDisplay({
             >
               {currentTime || '--:--'}
             </div>
-            <div className={`text-[11px] font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
+            <div className={`text-[0.6875rem] font-bold ${isDark ? 'text-slate-400' : 'text-slate-500'}`}>
               {currentDateStr}
             </div>
           </div>
@@ -638,7 +638,7 @@ export function SmartHospitalTvDisplay({
                     {nextWaitingLab.slice(0, 4).map((ord: any) => (
                       <span
                         key={ord.id}
-                        className={`px-2 py-0.5 rounded-lg font-mono text-[11px] font-black border ${
+                        className={`px-2 py-0.5 rounded-lg font-mono text-[0.6875rem] font-black border ${
                           isDark
                             ? 'bg-teal-500/15 border-teal-500/30 text-teal-200'
                             : 'bg-teal-50 border-teal-200 text-teal-700'
@@ -691,7 +691,7 @@ export function SmartHospitalTvDisplay({
                           }`}
                         >
                           <div className="text-2xl font-black font-mono">#{turn}</div>
-                          <div className="text-[11px] font-bold truncate mt-0.5 opacity-85">
+                          <div className="text-[0.6875rem] font-bold truncate mt-0.5 opacity-85">
                             {formatPatientIdentity(p, tvConfig, 'دور', turn)}
                           </div>
                         </motion.div>
@@ -716,7 +716,7 @@ export function SmartHospitalTvDisplay({
                 {tvConfig.showBookingQr && (
                   <div className="shrink-0 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm text-center">
                     <img src={qrImageUrl} alt="QR Booking" loading="lazy" decoding="async" className="w-16 h-16 object-contain" />
-                    <span className="block text-[9px] font-black text-slate-700 mt-0.5">احجز وتابع دورك</span>
+                    <span className="block text-[0.5625rem] font-black text-slate-700 mt-0.5">احجز وتابع دورك</span>
                   </div>
                 )}
               </div>
@@ -866,7 +866,7 @@ export function SmartHospitalTvDisplay({
                               {formatPatientIdentity(item, tvConfig, 'دور', turn)}
                             </span>
                           </div>
-                          <span className="text-[11px] font-black px-2.5 py-1 rounded-full bg-white/10">
+                          <span className="text-[0.6875rem] font-black px-2.5 py-1 rounded-full bg-white/10">
                             {idx === 0 ? 'التالي مباشرة' : 'بالانتظار'}
                           </span>
                         </motion.div>
@@ -891,7 +891,7 @@ export function SmartHospitalTvDisplay({
                 {tvConfig.showBookingQr && (
                   <div className="shrink-0 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm text-center">
                     <img src={qrImageUrl} alt="QR Booking" loading="lazy" decoding="async" className="w-16 h-16 object-contain" />
-                    <span className="block text-[9px] font-black text-slate-700 mt-0.5">احجز الآن</span>
+                    <span className="block text-[0.5625rem] font-black text-slate-700 mt-0.5">احجز الآن</span>
                   </div>
                 )}
               </div>

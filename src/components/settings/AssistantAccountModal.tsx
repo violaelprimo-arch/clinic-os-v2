@@ -187,7 +187,7 @@ function AssistantAccountForm({
           <div className="flex items-center justify-between gap-3 p-3 rounded-xl bg-muted/40 border border-border">
             <div>
               <div className="text-xs font-bold text-foreground">{isRtl ? 'الحساب شغال' : 'Account active'}</div>
-              <div className="text-[11px] text-muted-foreground">
+              <div className="text-[0.6875rem] text-muted-foreground">
                 {isRtl ? 'لو وقفته، المساعد مش هيقدر يدخل لحد ما تشغله تاني' : 'When off, the assistant cannot sign in'}
               </div>
             </div>
@@ -199,21 +199,21 @@ function AssistantAccountForm({
               <button
                 type="button"
                 onClick={() => setCustom(false)}
-                className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border ${!custom ? 'bg-primary text-primary-foreground border-primary' : 'bg-background border-border text-muted-foreground'}`}
+                className={`px-3 py-1.5 rounded-lg text-[0.6875rem] font-bold border ${!custom ? 'bg-primary text-primary-foreground border-primary' : 'bg-background border-border text-muted-foreground'}`}
               >
                 {isRtl ? 'نفس الصلاحيات العامة' : 'Use clinic defaults'}
               </button>
               <button
                 type="button"
                 onClick={() => setCustom(true)}
-                className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border ${custom ? 'bg-primary text-primary-foreground border-primary' : 'bg-background border-border text-muted-foreground'}`}
+                className={`px-3 py-1.5 rounded-lg text-[0.6875rem] font-bold border ${custom ? 'bg-primary text-primary-foreground border-primary' : 'bg-background border-border text-muted-foreground'}`}
               >
                 {isRtl ? 'صلاحيات خاصة بالحساب ده' : 'Custom for this account'}
               </button>
               <HelpTip helpKey="help.permissions.sections" className="ms-auto" />
             </div>
             {!custom ? (
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[0.6875rem] text-muted-foreground">
                 {isRtl
                   ? 'الحساب ده هيتبع الصلاحيات العامة اللي فوق في الصفحة، وأي تغيير فيها هيطبق عليه.'
                   : 'This account follows the clinic-wide permissions above; changes there apply to it.'}
@@ -234,7 +234,7 @@ function AssistantAccountForm({
                   ))}
                 </div>
                 {!sections.includes('accounts') && !sections.includes('finance') && (
-                  <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">
+                  <p className="text-[0.6875rem] font-bold text-amber-700 dark:text-amber-400">
                     {isRtl
                       ? 'من غير "الحسابات" أو "التقارير المالية" مش هيظهر للحساب ده أي مبلغ فلوس.'
                       : 'Without "Accounts" or "Financial reports" this account sees no money amounts.'}
@@ -243,13 +243,13 @@ function AssistantAccountForm({
                 {privacyEnabled && (
                   <div className="pt-2 border-t border-border">
                   <div className="mb-2 flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-black text-foreground">{isRtl ? 'خصوصية بيانات المرضى' : 'Patient data privacy'}</span>
+                    <span className="text-[0.6875rem] font-black text-foreground">{isRtl ? 'خصوصية بيانات المرضى' : 'Patient data privacy'}</span>
                     <HelpTip helpKey="help.permissions.privacy" />
                   </div>
                   <div className="grid sm:grid-cols-2 gap-2">
                     {PATIENT_PRIVACY_OPTIONS.map((item) => (
                       <div key={item.key} className="flex items-center justify-between gap-2 p-2 rounded-lg bg-card border border-border">
-                        <span className="text-[11px] font-bold text-foreground">{isRtl ? item.ar : item.en}</span>
+                        <span className="text-[0.6875rem] font-bold text-foreground">{isRtl ? item.ar : item.en}</span>
                         <Switch
                           checked={privacy[item.key]}
                           onCheckedChange={(val) => setPrivacy((prev) => ({ ...prev, [item.key]: val }))}

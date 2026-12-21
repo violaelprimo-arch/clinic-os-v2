@@ -715,7 +715,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
       {focusMode ? (
         <div className="yc-rx-bar motion-enter justify-between !top-0">
           <div className="flex items-center gap-2.5 min-w-0">
-            <Badge className="bg-[#086BFA] text-white font-black text-[11px]">{isRtl ? 'وضع التركيز' : 'Focus mode'}</Badge>
+            <Badge className="bg-[#086BFA] text-white font-black text-[0.6875rem]">{isRtl ? 'وضع التركيز' : 'Focus mode'}</Badge>
             <span className="text-xs sm:text-sm font-black text-foreground truncate">
               {currentPatient
                 ? `#${currentPatient.queue_number} — ${currentPatient.patientName}`
@@ -751,7 +751,7 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
 
       {/* Live-queue problems are the only thing shown above the patient */}
       {!focusMode && queueError && (
-        <Badge variant="destructive" className="text-[11px] font-bold gap-1">
+        <Badge variant="destructive" className="text-[0.6875rem] font-bold gap-1">
           <AlertTriangle className="w-3 h-3" />
           <span>{queueError}</span>
         </Badge>
@@ -977,12 +977,12 @@ export default function DoctorWorkspaceClient({ slug }: { slug: string }) {
             ].map((item) => (
               <div key={item.keys} className="flex items-center justify-between p-2.5 rounded-xl bg-secondary/40 border border-border">
                 <span className="font-bold text-foreground">{item.desc}</span>
-                <kbd className="px-2 py-1 rounded-lg bg-background border border-border font-mono font-black text-[11px]" dir="ltr">
+                <kbd className="px-2 py-1 rounded-lg bg-background border border-border font-mono font-black text-[0.6875rem]" dir="ltr">
                   {item.keys}
                 </kbd>
               </div>
             ))}
-            <p className="text-[11px] text-muted-foreground pt-1">
+            <p className="text-[0.6875rem] text-muted-foreground pt-1">
               {isRtl ? 'يتم تعطيل الاختصارات تلقائياً أثناء الكتابة داخل الحقول الطبية ولا تقوم أبداً باعتماد أو إرسال روشتة تلقائياً.' : 'Shortcuts are disabled while typing in medical fields and never approve or send a prescription automatically.'}
             </p>
           </div>

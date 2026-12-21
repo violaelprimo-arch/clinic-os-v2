@@ -42,7 +42,7 @@ export function ServicesPerformanceCard({
             <h3 className="font-black text-sm text-foreground flex items-center gap-2">
               <span>{language === 'en' ? 'Clinical Services Performance' : 'أداء الخدمات الطبية والإيرادات'}</span>
             </h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-[0.6875rem] text-muted-foreground mt-0.5">
               {language === 'en'
                 ? 'Completed visits, unique patients, and revenue contribution per service'
                 : 'الزيارات المكتملة، عدد المرضى الفريدين، ومساهمة كل خدمة في الدخل'}
@@ -70,12 +70,12 @@ export function ServicesPerformanceCard({
               return (
                 <tr key={s.id || idx} className="hover:bg-muted/30 font-medium">
                   <td className="py-2.5 px-3 font-bold text-foreground flex items-center gap-2">
-                    <span className="w-6 h-6 rounded-lg bg-secondary text-muted-foreground text-[10px] font-black font-mono flex items-center justify-center shrink-0">
+                    <span className="w-6 h-6 rounded-lg bg-secondary text-muted-foreground text-[0.625rem] font-black font-mono flex items-center justify-center shrink-0">
                       {idx + 1}
                     </span>
                     <span className="truncate">{tDynamic(s.name)}</span>
                     {s.isArchived && (
-                      <span className="text-[9px] px-1.5 py-0.2 rounded bg-muted text-muted-foreground font-bold shrink-0">
+                      <span className="text-[0.5625rem] px-1.5 py-0.2 rounded bg-muted text-muted-foreground font-bold shrink-0">
                         {language === 'en' ? 'Archived' : 'مؤرشفة'}
                       </span>
                     )}
@@ -103,7 +103,7 @@ export function ServicesPerformanceCard({
       </div>
 
       {/* Footnote */}
-      <div className="pt-2 border-t border-border/60 text-[10px] text-muted-foreground">
+      <div className="pt-2 border-t border-border/60 text-[0.625rem] text-muted-foreground">
         💡 {isRtl ? 'تم التمييز بين عدد مرات تقديم الخدمة وعدد المرضى الفريدين لضمان دقة نسب الإقبال وتكرار الجلسات.' : 'Service count and unique patients are tracked separately for accurate demand and repeat-visit rates.'}
       </div>
     </div>

@@ -153,7 +153,7 @@ export function PlatformWhatsAppPanel({ onChange }: { onChange?: () => void }) {
               <p className="flex items-center gap-1.5 text-xs font-bold text-emerald-700">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 {isRtl ? 'متصل' : 'Connected'} · <span dir="ltr">{displayCampaignPhone(status?.senderNumber || '') || '—'}</span>
-                {status?.mode === 'mock' && <span className="rounded bg-muted px-1.5 text-[10px] text-muted-foreground">mock</span>}
+                {status?.mode === 'mock' && <span className="rounded bg-muted px-1.5 text-[0.625rem] text-muted-foreground">mock</span>}
               </p>
             ) : (
               <p className="text-xs leading-relaxed text-muted-foreground">

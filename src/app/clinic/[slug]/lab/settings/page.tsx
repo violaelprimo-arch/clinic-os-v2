@@ -306,7 +306,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
 
         <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="space-y-1 sm:col-span-2">
-            <Label className="text-[11px] font-bold">اسم التحليل أو فحص الأشعة</Label>
+            <Label className="text-[0.6875rem] font-bold">اسم التحليل أو فحص الأشعة</Label>
             <Input
               value={name}
               onChange={(e) => setName(e.target.value)}
@@ -316,7 +316,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
             />
           </div>
           <div className="space-y-1">
-            <Label className="text-[11px] font-bold">التصنيف</Label>
+            <Label className="text-[0.6875rem] font-bold">التصنيف</Label>
             <select
               value={category}
               onChange={(e) => {
@@ -332,7 +332,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
             </select>
           </div>
           <div className="space-y-1">
-            <Label className="text-[11px] font-bold">السعر (ج.م)</Label>
+            <Label className="text-[0.6875rem] font-bold">السعر (ج.م)</Label>
             <Input
               type="number"
               min="0"
@@ -345,7 +345,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
           </div>
 
           <div className="space-y-1">
-            <Label className="text-[11px] font-bold">الكود المختصر</Label>
+            <Label className="text-[0.6875rem] font-bold">الكود المختصر</Label>
             <Input
               value={code}
               onChange={(e) => setCode(e.target.value)}
@@ -357,7 +357,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
 
           {category === 'radiology' ? (
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold">نوع الأشعة (Modality)</Label>
+              <Label className="text-[0.6875rem] font-bold">نوع الأشعة (Modality)</Label>
               <select
                 value={modality}
                 onChange={(e) => setModality(e.target.value)}
@@ -374,7 +374,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
             </div>
           ) : (
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold">نوع العينة</Label>
+              <Label className="text-[0.6875rem] font-bold">نوع العينة</Label>
               <Input
                 value={sampleType}
                 onChange={(e) => setSampleType(e.target.value)}
@@ -385,7 +385,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
           )}
 
           <div className="space-y-1">
-            <Label className="text-[11px] font-bold">مدة ظهور النتيجة</Label>
+            <Label className="text-[0.6875rem] font-bold">مدة ظهور النتيجة</Label>
             <Input
               value={expectedDuration}
               onChange={(e) => setExpectedDuration(e.target.value)}
@@ -433,7 +433,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
                   <span className="text-lg">{preset.icon}</span>
                   <h3 className="text-xs font-black text-foreground">{preset.name}</h3>
                 </div>
-                <p className="text-[11px] text-muted-foreground leading-relaxed">{preset.description}</p>
+                <p className="text-[0.6875rem] text-muted-foreground leading-relaxed">{preset.description}</p>
               </div>
               <Button
                 type="button"
@@ -441,7 +441,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
                 variant="outline"
                 disabled={importingId !== null}
                 onClick={() => handleImportSpecialty(preset.id)}
-                className="w-full h-8 rounded-xl text-[11px] font-bold border-primary/30 text-primary hover:bg-primary hover:text-primary-foreground cursor-pointer"
+                className="w-full h-8 rounded-xl text-[0.6875rem] font-bold border-primary/30 text-primary hover:bg-primary hover:text-primary-foreground cursor-pointer"
               >
                 {importingId === preset.id ? 'جاري الإضافة...' : '+ إضافة باقة التخصص'}
               </Button>
@@ -460,7 +460,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
                 key={tab}
                 type="button"
                 onClick={() => setCategoryFilter(tab)}
-                className={`px-3 py-1 rounded-full text-[11px] font-bold transition cursor-pointer ${
+                className={`px-3 py-1 rounded-full text-[0.6875rem] font-bold transition cursor-pointer ${
                   categoryFilter === tab
                     ? 'bg-primary text-primary-foreground shadow-xs'
                     : 'bg-muted text-muted-foreground hover:text-foreground'
@@ -509,7 +509,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
                       )}
                       <p className="text-xs font-black truncate">{t.name}</p>
                     </div>
-                    <div className="flex items-center gap-2 mt-1 text-[11px] text-muted-foreground">
+                    <div className="flex items-center gap-2 mt-1 text-[0.6875rem] text-muted-foreground">
                       <span className="font-mono font-bold text-primary">{t.price} ج.م</span>
                       <span>• {t.sampleType || (t.category === 'radiology' ? t.modality : 'دم')}</span>
                       {t.code && <span className="font-mono opacity-75">({t.code})</span>}
@@ -562,7 +562,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
                 >
                   <div className="min-w-0">
                     <p className="text-xs font-bold truncate">{item.name}</p>
-                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                    <p className="text-[0.625rem] text-muted-foreground mt-0.5">
                       {item.price} ج.م • {item.category === 'radiology' ? item.modality : item.sampleType}
                     </p>
                   </div>
@@ -570,7 +570,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
                     type="button"
                     size="sm"
                     onClick={() => handleQuickAddMasterItem(item)}
-                    className="h-7 px-2.5 rounded-lg text-[11px] font-bold shrink-0 cursor-pointer"
+                    className="h-7 px-2.5 rounded-lg text-[0.6875rem] font-bold shrink-0 cursor-pointer"
                   >
                     + إضافة
                   </Button>
@@ -587,7 +587,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
             <form onSubmit={handleSaveEditModal} className="yc-body space-y-4">
               <div className="grid sm:grid-cols-2 gap-3">
                 <div className="space-y-1 sm:col-span-2">
-                  <Label className="text-[11px] font-bold">اسم التحليل أو فحص الأشعة</Label>
+                  <Label className="text-[0.6875rem] font-bold">اسم التحليل أو فحص الأشعة</Label>
                   <Input
                     value={editName}
                     onChange={(e) => setEditName(e.target.value)}
@@ -596,7 +596,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold">التصنيف</Label>
+                  <Label className="text-[0.6875rem] font-bold">التصنيف</Label>
                   <select
                     value={editCategory}
                     onChange={(e) => {
@@ -610,7 +610,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
                   </select>
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold">السعر (ج.م)</Label>
+                  <Label className="text-[0.6875rem] font-bold">السعر (ج.م)</Label>
                   <Input
                     type="number"
                     min="0"
@@ -622,7 +622,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold">الكود المختصر</Label>
+                  <Label className="text-[0.6875rem] font-bold">الكود المختصر</Label>
                   <Input
                     value={editCode}
                     onChange={(e) => setEditCode(e.target.value)}
@@ -632,7 +632,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
                 </div>
                 {editCategory === 'radiology' ? (
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold">نوع الأشعة (Modality)</Label>
+                    <Label className="text-[0.6875rem] font-bold">نوع الأشعة (Modality)</Label>
                     <select
                       value={editModality}
                       onChange={(e) => setEditModality(e.target.value)}
@@ -649,7 +649,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
                   </div>
                 ) : (
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold">نوع العينة</Label>
+                    <Label className="text-[0.6875rem] font-bold">نوع العينة</Label>
                     <Input
                       value={editSampleType}
                       onChange={(e) => setEditSampleType(e.target.value)}
@@ -658,7 +658,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
                   </div>
                 )}
                 <div className="space-y-1">
-                  <Label className="text-[11px] font-bold">مدة ظهور النتيجة</Label>
+                  <Label className="text-[0.6875rem] font-bold">مدة ظهور النتيجة</Label>
                   <Input
                     value={editDuration}
                     onChange={(e) => setEditDuration(e.target.value)}

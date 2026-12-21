@@ -214,7 +214,7 @@ export function CommandPalette({ slug, isRtl, navItems, open, onOpenChange }: Co
             aria-controls="command-palette-list"
             aria-activedescendant={results[active] ? `cp-${results[active].key}` : undefined}
           />
-          <kbd className="shrink-0 rounded-md border border-border bg-secondary px-1.5 py-0.5 font-mono text-[10px] font-bold text-muted-foreground">Esc</kbd>
+          <kbd className="shrink-0 rounded-md border border-border bg-secondary px-1.5 py-0.5 font-mono text-[0.625rem] font-bold text-muted-foreground">Esc</kbd>
         </div>
 
         <div ref={listRef} id="command-palette-list" role="listbox" className="max-h-[50vh] overflow-y-auto p-2">
@@ -231,7 +231,7 @@ export function CommandPalette({ slug, isRtl, navItems, open, onOpenChange }: Co
               return (
                 <React.Fragment key={r.key}>
                   {showGroup && (
-                    <p className="px-3 pb-1 pt-3 text-[11px] font-black uppercase tracking-wide text-muted-foreground first:pt-1">
+                    <p className="px-3 pb-1 pt-3 text-[0.6875rem] font-black uppercase tracking-wide text-muted-foreground first:pt-1">
                       {groupTitle[r.group]}
                     </p>
                   )}
@@ -252,7 +252,7 @@ export function CommandPalette({ slug, isRtl, navItems, open, onOpenChange }: Co
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-bold">{r.label}</span>
-                      {r.hint && <span className="block truncate font-mono text-[11px] text-muted-foreground" dir="ltr">{r.hint}</span>}
+                      {r.hint && <span className="block truncate font-mono text-[0.6875rem] text-muted-foreground" dir="ltr">{r.hint}</span>}
                     </span>
                     {isActive ? (
                       <CornerDownLeft className="h-4 w-4 shrink-0 text-primary" />
@@ -266,7 +266,7 @@ export function CommandPalette({ slug, isRtl, navItems, open, onOpenChange }: Co
           )}
         </div>
 
-        <div className="flex items-center gap-4 border-t border-border bg-secondary/40 px-4 py-2 text-[11px] font-bold text-muted-foreground">
+        <div className="flex items-center gap-4 border-t border-border bg-secondary/40 px-4 py-2 text-[0.6875rem] font-bold text-muted-foreground">
           <span><kbd className="font-mono">↑↓</kbd> {isRtl ? 'تنقّل' : 'navigate'}</span>
           <span><kbd className="font-mono">Enter</kbd> {isRtl ? 'فتح' : 'open'}</span>
           <span className="ms-auto"><kbd className="font-mono" dir="ltr">Ctrl K</kbd></span>

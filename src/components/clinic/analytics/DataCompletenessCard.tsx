@@ -81,7 +81,7 @@ export function DataCompletenessCard({
             <div>
               <h3 className="font-black text-sm text-foreground flex items-center gap-2">
                 <span>{language === 'en' ? 'Data Quality & Completeness Audit' : 'مؤشر جودة واكتمال السجلات الطبية'}</span>
-                <span className={`text-[11px] font-black font-mono px-2 py-0.5 rounded-full ${
+                <span className={`text-[0.6875rem] font-black font-mono px-2 py-0.5 rounded-full ${
                   overallPercentage >= 80
                     ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
                     : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
@@ -89,7 +89,7 @@ export function DataCompletenessCard({
                   {overallPercentage}%
                 </span>
               </h3>
-              <p className="text-[11px] text-muted-foreground mt-0.5">
+              <p className="text-[0.6875rem] text-muted-foreground mt-0.5">
                 {language === 'en'
                   ? 'Audit of essential clinical, demographic, and operational data fields'
                   : 'تدقيق اكتمال الحقول الأساسية لضمان دقة التقارير وسلامة المتابعة'}
@@ -118,7 +118,7 @@ export function DataCompletenessCard({
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-1.5">
                     <Icon className="w-3.5 h-3.5 text-primary" />
-                    <span className="text-[11px] font-bold text-foreground truncate">
+                    <span className="text-[0.6875rem] font-bold text-foreground truncate">
                       {language === 'en' ? m.labelEn : m.labelAr}
                     </span>
                   </div>
@@ -142,7 +142,7 @@ export function DataCompletenessCard({
         </div>
 
         {/* Source of Referral Note */}
-        <div className="pt-2 border-t border-border/60 text-[10px] text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+        <div className="pt-2 border-t border-border/60 text-[0.625rem] text-muted-foreground flex flex-wrap items-center justify-between gap-2">
           <span>
             💡 <strong>{isRtl ? 'مصدر معرفة المريض بالعيادة:' : 'Referral source:'}</strong> {isRtl ? 'يتم تسجيله كحقل اختياري عند إنشاء الملف دون نسب المرضى القدامى إلى أي مصدر بالتخمين.' : 'Recorded as an optional field when a record is created; existing patients are never assigned a source by guesswork.'}
           </span>
@@ -208,12 +208,12 @@ export function DataCompletenessCard({
                   >
                     <div>
                       <span className="font-black text-foreground block">{p.name || (isRtl ? 'بدون اسم' : 'Unnamed')}</span>
-                      <span className="text-[11px] text-muted-foreground font-mono font-bold block" dir="ltr">{formatPhoneForDisplay(p.phone)}</span>
+                      <span className="text-[0.6875rem] text-muted-foreground font-mono font-bold block" dir="ltr">{formatPhoneForDisplay(p.phone)}</span>
                       <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                         {p.missingFields.map((f, i) => (
                           <span
                             key={i}
-                            className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-bold"
+                            className="text-[0.5625rem] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-bold"
                           >
                             {isRtl ? 'ينقص:' : 'Missing:'} {f}
                           </span>
@@ -246,12 +246,12 @@ export function DataCompletenessCard({
                   >
                     <div>
                       <span className="font-black text-foreground block">{v.patientName}</span>
-                      <span className="text-[11px] text-muted-foreground font-mono font-bold block">{isRtl ? 'التاريخ:' : 'Date:'} {v.date}</span>
+                      <span className="text-[0.6875rem] text-muted-foreground font-mono font-bold block">{isRtl ? 'التاريخ:' : 'Date:'} {v.date}</span>
                       <div className="flex items-center gap-1.5 mt-1 flex-wrap">
                         {v.missingFields.map((f, i) => (
                           <span
                             key={i}
-                            className="text-[9px] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-bold"
+                            className="text-[0.5625rem] px-1.5 py-0.5 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-bold"
                           >
                             {isRtl ? 'ينقص:' : 'Missing:'} {f}
                           </span>

@@ -48,7 +48,7 @@ export function NewVsReturningCard({
             <h3 className="font-black text-sm text-foreground flex items-center gap-2">
               <span>{language === 'en' ? 'New vs. Returning Patients' : 'المرضى الجدد والعائدون'}</span>
             </h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-[0.6875rem] text-muted-foreground mt-0.5">
               {language === 'en'
                 ? 'Retention and acquisition: first-ever visit vs repeat visits'
                 : 'اكتساب المرضى الجدد ومعدل ولاء وعودة المرضى السابقين'}
@@ -107,7 +107,7 @@ export function NewVsReturningCard({
           {/* Center Callout */}
           <div className="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
             <span className="text-xl font-black font-mono text-foreground">{totalPatients}</span>
-            <span className="text-[10px] text-muted-foreground font-bold">{language === 'en' ? 'Patients' : 'مريض'}</span>
+            <span className="text-[0.625rem] text-muted-foreground font-bold">{language === 'en' ? 'Patients' : 'مريض'}</span>
           </div>
         </div>
 
@@ -123,7 +123,7 @@ export function NewVsReturningCard({
                 <span className="text-xs font-black text-foreground block">
                   {language === 'en' ? 'New Patients' : 'مرضى جدد'}
                 </span>
-                <span className="text-[10px] text-muted-foreground font-medium block">
+                <span className="text-[0.625rem] text-muted-foreground font-medium block">
                   {language === 'en' ? 'First visit in this period' : 'أول زيارة لهم في العيادة'}
                 </span>
               </div>
@@ -145,7 +145,7 @@ export function NewVsReturningCard({
                 <span className="text-xs font-black text-foreground block">
                   {language === 'en' ? 'Returning Patients' : 'مرضى عائدون'}
                 </span>
-                <span className="text-[10px] text-muted-foreground font-medium block">
+                <span className="text-[0.625rem] text-muted-foreground font-medium block">
                   {language === 'en' ? 'Had prior completed visits' : 'لديهم كشف سابق مسجل'}
                 </span>
               </div>
@@ -160,7 +160,7 @@ export function NewVsReturningCard({
       </div>
 
       {/* Footnote */}
-      <div className="pt-2 border-t border-border/60 text-[10px] text-muted-foreground flex items-center justify-between">
+      <div className="pt-2 border-t border-border/60 text-[0.625rem] text-muted-foreground flex items-center justify-between">
         <span>✓ {isRtl ? 'الفئتان مانعتان للجمع تماماً (100% بدون تكرار المريض).' : 'The two groups are mutually exclusive (100%, no patient counted twice).'}</span>
         <span className="font-bold text-foreground">
           {newPatientsPercentage > returningPatientsPercentage

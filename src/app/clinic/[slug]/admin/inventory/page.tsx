@@ -549,7 +549,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                 <span className={`relative flex items-center gap-1.5 ${active ? 'text-white' : 'text-muted-foreground'}`}>
                   <Icon className="w-3.5 h-3.5" />
                   <span>{opt.label}</span>
-                  <span className={`rounded-full px-1.5 text-[10px] font-mono ${active ? 'bg-white/20' : 'bg-muted'}`}>{opt.count}</span>
+                  <span className={`rounded-full px-1.5 text-[0.625rem] font-mono ${active ? 'bg-white/20' : 'bg-muted'}`}>{opt.count}</span>
                 </span>
               </button>
             )
@@ -604,7 +604,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                   className="yalla-card p-4 border border-border flex items-start justify-between gap-3"
                 >
                   <div className="min-w-0">
-                    <span className="text-[11px] font-bold text-muted-foreground block">{kpi.label}</span>
+                    <span className="text-[0.6875rem] font-bold text-muted-foreground block">{kpi.label}</span>
                     <span className="text-2xl font-black text-foreground mt-1 block font-mono">
                       {kpi.money && !canViewMoney ? '—' : <AnimatedNumber value={kpi.value} suffix={kpi.money ? ` ${currency}` : ''} />}
                     </span>
@@ -706,7 +706,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
               <tbody className="divide-y divide-border">
                 {filteredItems.map((item) => (
                   <tr key={item.id} className="hover:bg-muted/30">
-                    <td className="py-3 px-4 font-mono text-[11px]">{item.internalCode}</td>
+                    <td className="py-3 px-4 font-mono text-[0.6875rem]">{item.internalCode}</td>
                     <td className="py-3 px-4 font-bold">{item.name}</td>
                     <td className="py-3 px-4 text-muted-foreground">{item.category}</td>
                     <td className="py-3 px-4 min-w-[140px]">
@@ -723,7 +723,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                       </div>
                     </td>
                     <td className="py-3 px-4 font-mono">{canViewMoney ? `${item.lastPurchasePrice} ${currency}` : '—'}</td>
-                    <td className="py-3 px-4 font-mono text-[11px]">{item.expiryDate || '—'}</td>
+                    <td className="py-3 px-4 font-mono text-[0.6875rem]">{item.expiryDate || '—'}</td>
                     <td className="py-3 px-4 text-center">
                       <Button
                         type="button"
@@ -745,7 +745,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                           })
                           setItemDrawerOpen(true)
                         }}
-                        className="h-7 px-2.5 text-[11px]"
+                        className="h-7 px-2.5 text-[0.6875rem]"
                       >
                         {isRtl ? 'تعديل' : 'Edit'}
                       </Button>
@@ -797,12 +797,12 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                     >
                       <div>
                         <div className="font-bold">{sug.name}</div>
-                        <div className="text-[10px] text-muted-foreground">
+                        <div className="text-[0.625rem] text-muted-foreground">
                           {sug.category} • {unitLabels[sug.unit] || sug.unit}
                           {sug.supplierName ? ` • ${sug.supplierName}` : ''}
                         </div>
                       </div>
-                      <Badge variant="outline" className="font-mono text-[10px]">
+                      <Badge variant="outline" className="font-mono text-[0.625rem]">
                         {isRtl ? 'آخر سعر:' : 'Last price:'} {sug.lastPurchasePrice} {currency}
                       </Badge>
                     </button>
@@ -826,11 +826,11 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
               {purchaseLines.map((line, idx) => (
                 <div key={idx} className="rounded-xl border border-border p-3 bg-muted/20 grid grid-cols-1 sm:grid-cols-12 gap-2 items-end">
                   <div className="sm:col-span-4">
-                    <Label className="text-[10px] text-muted-foreground">{isRtl ? 'الصنف' : 'Item'}</Label>
+                    <Label className="text-[0.625rem] text-muted-foreground">{isRtl ? 'الصنف' : 'Item'}</Label>
                     <div className="font-bold text-xs">{line.itemName}</div>
                   </div>
                   <div className="sm:col-span-2">
-                    <Label className="text-[10px] text-muted-foreground">{isRtl ? 'الوحدة' : 'Unit'}</Label>
+                    <Label className="text-[0.625rem] text-muted-foreground">{isRtl ? 'الوحدة' : 'Unit'}</Label>
                     <select
                       value={line.unit}
                       onChange={(e) => {
@@ -846,7 +846,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                     </select>
                   </div>
                   <div className="sm:col-span-2">
-                    <Label className="text-[10px] text-muted-foreground">{isRtl ? 'الكمية' : 'Quantity'}</Label>
+                    <Label className="text-[0.625rem] text-muted-foreground">{isRtl ? 'الكمية' : 'Quantity'}</Label>
                     <Input
                       type="number"
                       min="1"
@@ -860,7 +860,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                     />
                   </div>
                   <div className="sm:col-span-3">
-                    <Label className="text-[10px] text-muted-foreground">{isRtl ? 'سعر الوحدة الحالي' : 'Current Unit Price'}</Label>
+                    <Label className="text-[0.625rem] text-muted-foreground">{isRtl ? 'سعر الوحدة الحالي' : 'Current Unit Price'}</Label>
                     <Input
                       type="number"
                       min="0"
@@ -976,7 +976,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                       {p.status === 'returned' ? (isRtl ? 'مرتجع / ملغى' : 'Returned / Cancelled') : p.paymentStatus === 'paid' ? (isRtl ? 'مدفوعة' : 'Paid') : p.paymentStatus === 'on_credit' ? (isRtl ? 'آجل' : 'On credit') : (isRtl ? 'جزئي' : 'Partial')}
                     </Badge>
                   </div>
-                  {canViewMoney && <div className="text-[11px] text-muted-foreground">
+                  {canViewMoney && <div className="text-[0.6875rem] text-muted-foreground">
                     {isRtl ? 'الإجمالي:' : 'Total:'} <strong className="font-mono">{p.totalAmount} {currency}</strong> • {isRtl ? 'المدفوع:' : 'Paid:'} <strong className="font-mono">{p.paidAmount} {currency}</strong>
                     {(Number(p.dueAmount) > 0) && (
                       <> • {isRtl ? 'المتبقي:' : 'Remaining:'} <strong className="font-mono text-amber-600">{p.dueAmount} {currency}</strong></>
@@ -997,7 +997,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                             setPayMethod(p.paymentMethod || 'cash')
                             setPayNotes('')
                           }}
-                          className="h-7 px-2 text-[11px] text-emerald-700 border-emerald-300"
+                          className="h-7 px-2 text-[0.6875rem] text-emerald-700 border-emerald-300"
                         >
                           {isRtl ? 'سداد دفعة للمورد' : 'Pay Supplier'}
                         </Button>
@@ -1007,7 +1007,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                         size="sm"
                         variant="ghost"
                         onClick={() => handleReversePurchase(p.id)}
-                        className="h-7 px-2 text-[11px] text-rose-600 gap-1"
+                        className="h-7 px-2 text-[0.6875rem] text-rose-600 gap-1"
                       >
                         <RotateCcw className="w-3 h-3" />
                         <span>{isRtl ? 'إلغاء / مرتجع بحركة عكسية' : 'Cancel / Return via Reversal'}</span>
@@ -1040,7 +1040,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                 <tr key={m.id}>
                   <td className="py-3 px-4 font-bold">{m.itemName}</td>
                   <td className="py-3 px-4">
-                    <Badge variant="outline" className="text-[10px]">
+                    <Badge variant="outline" className="text-[0.625rem]">
                       {m.type === 'purchase_in' ? (isRtl ? 'وارد مشتريات' : 'Purchase In') : m.type === 'lab_consume' ? (isRtl ? 'صرف معمل' : 'Lab Usage') : m.type === 'purchase_return' ? (isRtl ? 'مرتجع شراء' : 'Purchase Return') : (isRtl ? 'تسوية' : 'Adjustment')}
                     </Badge>
                   </td>
@@ -1049,7 +1049,7 @@ export default function InventoryPage({ params }: { params: Promise<{ slug: stri
                   </td>
                   <td className="py-3 px-4 font-mono text-muted-foreground">{m.previousQty} → {m.newQty}</td>
                   <td className="py-3 px-4 font-mono">{canViewMoney ? `${m.totalCost} ${currency}` : '—'}</td>
-                  <td className="py-3 px-4 font-mono text-[11px]">{new Date(m.createdAt).toLocaleString(numLocale, { timeZone: 'Africa/Cairo' })}</td>
+                  <td className="py-3 px-4 font-mono text-[0.6875rem]">{new Date(m.createdAt).toLocaleString(numLocale, { timeZone: 'Africa/Cairo' })}</td>
                 </tr>
               ))}
             </tbody>

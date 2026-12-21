@@ -92,7 +92,7 @@ export function OwnerReferralsAdmin() {
           <button key={id} role="tab" aria-selected={tab === id} type="button" onClick={() => setTab(id)}
             className={`h-9 rounded-lg px-4 text-xs font-black transition-colors ${tab === id ? 'bg-[#087CF4] text-white' : 'text-muted-foreground hover:text-foreground'}`}>
             {t.tabs[id]}
-            {id === 'invites' && report?.pendingReview ? <span className="ms-1.5 rounded-full bg-amber-500 px-1.5 text-[10px] text-white">{report.pendingReview}</span> : null}
+            {id === 'invites' && report?.pendingReview ? <span className="ms-1.5 rounded-full bg-amber-500 px-1.5 text-[0.625rem] text-white">{report.pendingReview}</span> : null}
           </button>
         ))}
       </div>
@@ -113,7 +113,7 @@ export function OwnerReferralsAdmin() {
                 [t.report.pending, String(report.pendingReview)],
               ].map(([label, value]) => (
                 <div key={label} className="yalla-card rounded-2xl border border-border/70 bg-card p-4">
-                  <span className="block text-[11px] font-bold text-muted-foreground">{label}</span>
+                  <span className="block text-[0.6875rem] font-bold text-muted-foreground">{label}</span>
                   <span className="text-2xl font-black tabular-nums text-foreground">{value}</span>
                 </div>
               ))}
@@ -141,7 +141,7 @@ export function OwnerReferralsAdmin() {
           </div>
           <div className="overflow-x-auto rounded-2xl border border-border/70 bg-card">
             <table className="w-full min-w-[760px] text-start text-xs">
-              <thead className="bg-muted/40 text-[11px] font-black text-muted-foreground">
+              <thead className="bg-muted/40 text-[0.6875rem] font-black text-muted-foreground">
                 <tr>
                   {[t.columns.inviter, t.columns.invitee, t.columns.status, t.columns.created, t.columns.review].map((h) => (
                     <th key={h} className="px-3 py-2.5 text-start">{h}</th>
@@ -166,13 +166,13 @@ export function OwnerReferralsAdmin() {
                       {!r.flagged ? <span className="text-muted-foreground">—</span>
                         : r.reviewStatus === 'pending' ? (
                           <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[10px] font-black text-amber-800">
+                            <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-2 py-0.5 text-[0.625rem] font-black text-amber-800">
                               <ShieldAlert className="h-3 w-3" aria-hidden />{r.flagReasons.map((x) => t.flagReasons[x] || x).join('، ')}
                             </span>
-                            <Button size="sm" className="h-7 rounded-lg bg-emerald-600 px-2 text-[11px] text-white hover:bg-emerald-700" disabled={busy !== ''} onClick={() => review(r.token, true)}>
+                            <Button size="sm" className="h-7 rounded-lg bg-emerald-600 px-2 text-[0.6875rem] text-white hover:bg-emerald-700" disabled={busy !== ''} onClick={() => review(r.token, true)}>
                               <Check className="me-1 h-3 w-3" aria-hidden />{t.approve}
                             </Button>
-                            <Button size="sm" variant="outline" className="h-7 rounded-lg px-2 text-[11px] text-rose-700" disabled={busy !== ''} onClick={() => review(r.token, false)}>
+                            <Button size="sm" variant="outline" className="h-7 rounded-lg px-2 text-[0.6875rem] text-rose-700" disabled={busy !== ''} onClick={() => review(r.token, false)}>
                               <X className="me-1 h-3 w-3" aria-hidden />{t.reject}
                             </Button>
                           </div>

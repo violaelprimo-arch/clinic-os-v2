@@ -648,7 +648,7 @@ export default function AdminLayout({
         {/* Sticky Topbar */}
         <header className="yc-topbar h-[72px] bg-background/85 backdrop-blur-md border-b border-border/60 px-4 md:px-6 2xl:px-8 flex items-center justify-between gap-3 z-20 shrink-0 print:hidden">
           {/* Start side: Mobile Menu Button & Search */}
-          <div className="flex items-center gap-3 flex-1 max-w-lg">
+          <div className="flex min-w-0 items-center gap-2 sm:gap-3 flex-1 max-w-lg">
             <button
               type="button"
               onClick={() => setMobileDrawerOpen(true)}
@@ -664,17 +664,17 @@ export default function AdminLayout({
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="motion-press relative hidden h-11 w-full min-w-[240px] max-w-md items-center gap-2.5 rounded-2xl border border-border/70 bg-card px-3.5 text-start text-sm text-muted-foreground shadow-2xs transition-colors hover:border-primary/40 sm:flex"
+              className="motion-press relative hidden h-11 w-full min-w-0 max-w-md items-center gap-2.5 rounded-2xl border border-border/70 bg-card px-3.5 text-start text-sm text-muted-foreground shadow-2xs transition-colors hover:border-primary/40 xl:flex"
               aria-label={isRtl ? 'بحث سريع' : 'Quick search'}
             >
               <Search className="h-4 w-4 shrink-0" />
               <span className="flex-1 truncate">{isRtl ? 'ابحث باسم المريض أو التليفون أو الشاشة' : 'Search patients, phones or screens'}</span>
-              <kbd className="shrink-0 rounded-md border border-border bg-secondary/60 px-1.5 py-0.5 font-mono text-[10px] font-bold" dir="ltr">Ctrl K</kbd>
+              <kbd className="shrink-0 rounded-md border border-border bg-secondary/60 px-1.5 py-0.5 font-mono text-[0.625rem] font-bold" dir="ltr">Ctrl K</kbd>
             </button>
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="sm:hidden p-2 rounded-xl border border-border text-foreground hover:bg-secondary"
+              className="xl:hidden grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border text-foreground hover:bg-secondary"
               aria-label={isRtl ? 'بحث سريع' : 'Quick search'}
             >
               <Search className="h-5 w-5" />
@@ -682,7 +682,7 @@ export default function AdminLayout({
           </div>
 
           {/* End side: Date, Branch, Language, Theme, Notifications, Profile */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 xl:gap-3">
             {/* Branch Selector */}
             {isBranchesEnabled && (
               <BranchSelector
@@ -705,11 +705,12 @@ export default function AdminLayout({
               <HelpMenu slug={slug} hasPageTour={hasPageTour(role, pathname.slice(`/clinic/${slug}/admin`.length))} />
             )}
 
-            {/* Language Toggle (AR / EN) */}
-            <LanguageToggle />
-
-            {/* Theme Toggle (Dark / Light) */}
-            <ThemeToggle />
+            {/* Language + theme toggles. Below xl they live in the sidebar /
+                mobile drawer ("Theme & language"), so the bar never overflows. */}
+            <div className="hidden xl:flex items-center gap-3">
+              <LanguageToggle />
+              <ThemeToggle />
+            </div>
 
             {/* Link to Patient Page */}
             {sessionVerified && role !== 'doctor' && <Link
@@ -746,7 +747,7 @@ export default function AdminLayout({
             />
 
             {/* User Avatar & Info */}
-            <div className="flex items-center gap-2.5 ps-1">
+            <div className="hidden sm:flex items-center gap-2.5 ps-1">
               <Avatar className="w-9 h-9 border border-border">
                 <AvatarImage src={clinic?.heroImage} alt="User" className="object-cover" />
                 <AvatarFallback className="bg-primary/10 text-primary font-bold text-xs">
@@ -757,7 +758,7 @@ export default function AdminLayout({
                 <p className="text-xs font-bold text-foreground leading-tight">
                   {clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : 'الطبيب المسجل'}
                 </p>
-                <p className="text-[10px] text-muted-foreground font-mono">/clinic/{slug}</p>
+                <p className="text-[0.625rem] text-muted-foreground font-mono">/clinic/{slug}</p>
               </div>
             </div>
           </div>
@@ -900,7 +901,7 @@ export default function AdminLayout({
                   className="flex-1 flex flex-col items-center justify-center py-1 text-muted-foreground hover:text-primary font-medium transition-colors"
                 >
                   <Icon className="w-5 h-5 mb-0.5" />
-                  <span className="text-[10px] font-bold">{item.name}</span>
+                  <span className="text-[0.625rem] font-bold">{item.name}</span>
                 </button>
               )
             }
@@ -913,7 +914,7 @@ export default function AdminLayout({
                   }`}
                 >
                   <Icon className={`w-5 h-5 mb-0.5 ${isActive ? 'scale-110' : ''}`} />
-                  <span className="text-[10px]">{item.name}</span>
+                  <span className="text-[0.625rem]">{item.name}</span>
                 </div>
               </Link>
             )

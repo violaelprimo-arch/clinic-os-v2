@@ -882,7 +882,7 @@ export function BookingModal({
                   <Stethoscope className="w-7 h-7" />
                 </div>
                 <div className="text-sm font-black text-slate-900 dark:text-white">{isRtl ? 'حجز كشف بالعيادة' : 'Clinic Consultation'}</div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="text-[0.6875rem] text-slate-500 dark:text-slate-400">
                   {isRtl ? 'حجز موعد كشف طبي مع الطبيب ومتابعة دور العيادة' : 'Book a consultation with the doctor and follow the clinic queue'}
                 </div>
               </button>
@@ -895,7 +895,7 @@ export function BookingModal({
                   <FlaskConical className="w-7 h-7" />
                 </div>
                 <div className="text-sm font-black text-slate-900 dark:text-white">{isRtl ? 'حجز تحليل بالمعمل' : 'Lab Test Booking'}</div>
-                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                <div className="text-[0.6875rem] text-slate-500 dark:text-slate-400">
                   {isRtl ? 'حجز تحاليل طبية بطابور مستقل للمعمل وإرشادات التحضير' : 'Book lab tests with a separate lab queue and preparation instructions'}
                 </div>
               </button>
@@ -951,7 +951,7 @@ export function BookingModal({
                         <div>
                           <div className="text-xs font-bold text-slate-900 dark:text-white">{t.name}</div>
                           {t.prepInstructions && (
-                            <div className="text-[10px] text-amber-700 dark:text-amber-400">
+                            <div className="text-[0.625rem] text-amber-700 dark:text-amber-400">
                               {isRtl ? 'تحضير:' : 'Preparation:'} {t.prepInstructions}
                             </div>
                           )}
@@ -970,7 +970,7 @@ export function BookingModal({
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">{isRtl ? 'اسم المريض' : 'Patient name'}</label>
+                <label className="text-[0.6875rem] font-bold text-slate-700 dark:text-slate-300 block mb-1">{isRtl ? 'اسم المريض' : 'Patient name'}</label>
                 <input
                   type="text"
                   value={patientName}
@@ -980,7 +980,7 @@ export function BookingModal({
                 />
               </div>
               <div>
-                <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">{isRtl ? 'رقم الهاتف' : 'Phone number'}</label>
+                <label className="text-[0.6875rem] font-bold text-slate-700 dark:text-slate-300 block mb-1">{isRtl ? 'رقم الهاتف' : 'Phone number'}</label>
                 <input
                   type="tel"
                   value={patientPhone}
@@ -992,7 +992,7 @@ export function BookingModal({
             </div>
 
             <div>
-              <label className="text-[11px] font-bold text-slate-700 dark:text-slate-300 block mb-1">{isRtl ? 'التاريخ (بتوقيت القاهرة)' : 'Date (Cairo time)'}</label>
+              <label className="text-[0.6875rem] font-bold text-slate-700 dark:text-slate-300 block mb-1">{isRtl ? 'التاريخ (بتوقيت القاهرة)' : 'Date (Cairo time)'}</label>
               <input
                 type="date"
                 value={labDate}
@@ -1148,7 +1148,7 @@ export function BookingModal({
               </div>
               <dl className="grid grid-cols-2 gap-x-4 gap-y-3 p-5 text-sm">
                 <div className="min-w-0">
-                  <dt className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{isRtl ? 'نوع الحجز' : 'Booking type'}</dt>
+                  <dt className="text-[0.6875rem] font-bold text-slate-500 dark:text-slate-400">{isRtl ? 'نوع الحجز' : 'Booking type'}</dt>
                   <dd className="mt-0.5 font-black text-slate-900 dark:text-white">
                     {bookingSuccess.bookingType === 'lab'
                       ? (isRtl ? 'معمل تحاليل' : 'Lab tests')
@@ -1156,14 +1156,14 @@ export function BookingModal({
                   </dd>
                 </div>
                 <div className="min-w-0">
-                  <dt className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{isRtl ? 'طريقة الدفع' : 'Payment'}</dt>
+                  <dt className="text-[0.6875rem] font-bold text-slate-500 dark:text-slate-400">{isRtl ? 'طريقة الدفع' : 'Payment'}</dt>
                   <dd className="mt-0.5 font-black text-slate-900 dark:text-white">
                     {bookingSuccess.paymentMethod === 'cash' ? paymentMethodLabel('cash') : bookingSuccess.paymentMethod}
                   </dd>
                 </div>
                 {bookingSuccess.estimatedEntranceTime12H && (
                   <div className="min-w-0">
-                    <dt className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{isRtl ? 'الدخول المتوقع' : 'Estimated entry'}</dt>
+                    <dt className="text-[0.6875rem] font-bold text-slate-500 dark:text-slate-400">{isRtl ? 'الدخول المتوقع' : 'Estimated entry'}</dt>
                     <dd className="mt-0.5 inline-flex items-center gap-1 font-black text-[#0D9488] tabular-nums">
                       <Clock className="size-3.5" />{bookingSuccess.estimatedEntranceTime12H}
                     </dd>
@@ -1171,7 +1171,7 @@ export function BookingModal({
                 )}
                 {bookingSuccess.patientCode && clinic?.showPatientCodeInBooking !== false && (
                   <div className="min-w-0">
-                    <dt className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{isRtl ? 'كود المريض' : 'Patient code'}</dt>
+                    <dt className="text-[0.6875rem] font-bold text-slate-500 dark:text-slate-400">{isRtl ? 'كود المريض' : 'Patient code'}</dt>
                     <dd className="mt-0.5 font-mono font-black text-slate-900 dark:text-white" dir="ltr">{bookingSuccess.patientCode}</dd>
                   </div>
                 )}
@@ -1195,7 +1195,7 @@ export function BookingModal({
                     <dd className="mt-0.5 font-black text-slate-900 dark:text-white">{isRtl ? 'رقم موبايلك' : 'Your mobile number'}</dd>
                   </div>
                 </dl>
-                <p className="mt-2 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+                <p className="mt-2 text-[0.6875rem] font-bold text-slate-500 dark:text-slate-400">
                   {isRtl ? 'امسح الـ QR أو دوس الزرار تحت عشان تفتح ملفك. متشاركش الكود مع حد.' : 'Scan the QR or tap the button below to open your file. Keep the code private.'}
                 </p>
               </div>
@@ -1323,9 +1323,9 @@ export function BookingModal({
                             </div>
                           )}
                         </div>
-                        <div className="font-black text-slate-900 dark:text-white text-[11px] leading-tight">{tDynamic(b.name)}</div>
-                        <div className="text-[10px] text-slate-400 mt-0.5">{b.sub || b.address}</div>
-                        <span className={`mt-2 px-2 py-0.5 rounded-full text-[9px] font-extrabold border ${
+                        <div className="font-black text-slate-900 dark:text-white text-[0.6875rem] leading-tight">{tDynamic(b.name)}</div>
+                        <div className="text-[0.625rem] text-slate-400 mt-0.5">{b.sub || b.address}</div>
+                        <span className={`mt-2 px-2 py-0.5 rounded-full text-[0.5625rem] font-extrabold border ${
                           isBranchOpen
                             ? 'bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
                             : 'bg-rose-50 dark:bg-rose-950 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800'
@@ -1333,7 +1333,7 @@ export function BookingModal({
                           {isBranchOpen ? (isRtl ? 'متاح للحجز' : 'Open for booking') : (isRtl ? 'مغلق مؤقتاً' : 'Temporarily closed')}
                         </span>
                         {isSelected && isBranchOpen && (
-                          <span className="absolute -bottom-2 -end-2 w-5 h-5 rounded-full bg-sky-600 text-white flex items-center justify-center text-[10px] shadow">
+                          <span className="absolute -bottom-2 -end-2 w-5 h-5 rounded-full bg-sky-600 text-white flex items-center justify-center text-[0.625rem] shadow">
                             <Check className="w-3 h-3" />
                           </span>
                         )}
@@ -1373,7 +1373,7 @@ export function BookingModal({
                             {tDynamic(s.name)}
                             {s.isUrgent && <span className="text-rose-600 font-black ms-1">{isRtl ? '(أولوية قصوى)' : '(Top priority)'}</span>}
                           </div>
-                          {s.duration && <div className="text-[10px] text-slate-400">{isRtl ? 'المدة:' : 'Duration:'} {tDynamic(s.duration)}</div>}
+                          {s.duration && <div className="text-[0.625rem] text-slate-400">{isRtl ? 'المدة:' : 'Duration:'} {tDynamic(s.duration)}</div>}
                         </div>
                         {showPrices && (
                           <span className="shrink-0 font-black text-base text-slate-900 dark:text-white">
@@ -1399,7 +1399,7 @@ export function BookingModal({
                       {isRtl ? 'أيام الحجز المتاحة' : 'Available booking days'}
                     </label>
                     {maxLimit > 0 && (
-                      <span className="text-[10px] text-slate-400 font-bold">
+                      <span className="text-[0.625rem] text-slate-400 font-bold">
                         {isRtl ? `الحد اليومي: ${maxLimit} كشوفات` : `Daily limit: ${maxLimit} consultations`}
                       </span>
                     )}
@@ -1417,7 +1417,7 @@ export function BookingModal({
                       <p className="text-xs sm:text-sm font-black text-rose-700 dark:text-rose-300">
                         {isRtl ? 'لا توجد مواعيد متاحة حاليًا' : 'No appointments are available right now'}
                       </p>
-                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      <p className="text-[0.6875rem] text-slate-500 dark:text-slate-400">
                         {isRtl ? 'اكتمل عدد الحجوزات المتاحة لجميع الأيام في فترة الحجز المسموحة. يرجى المتابعة لاحقاً أو التواصل مع العيادة.' : 'All days in the booking window are fully booked. Please check back later or contact the clinic.'}
                       </p>
                     </div>
@@ -1449,7 +1449,7 @@ export function BookingModal({
                               <span className={`text-xs font-black ${isSelected ? 'text-sky-600 dark:text-sky-400' : 'text-slate-900 dark:text-white'}`}>
                                 {d.label}
                               </span>
-                              <span className={`text-[9px] font-black px-1.5 py-0.5 rounded-full border ${
+                              <span className={`text-[0.5625rem] font-black px-1.5 py-0.5 rounded-full border ${
                                 d.status === 'available'
                                   ? isSelected
                                     ? 'bg-sky-500/20 text-sky-700 dark:text-sky-300 border-sky-500/30'
@@ -1463,7 +1463,7 @@ export function BookingModal({
                                 {d.statusLabel}
                               </span>
                             </div>
-                            <span className="text-[10px] font-bold text-slate-400 mt-1 font-mono">
+                            <span className="text-[0.625rem] font-bold text-slate-400 mt-1 font-mono">
                               {d.subLabel}
                             </span>
                           </button>
@@ -1472,7 +1472,7 @@ export function BookingModal({
                     </div>
                   )}
                   {isTodayOnly && (
-                    <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-center text-[10.5px] font-bold text-amber-700 dark:text-amber-400">
+                    <div className="p-2 rounded-xl bg-amber-500/10 border border-amber-500/20 text-center text-[0.65625rem] font-bold text-amber-700 dark:text-amber-400">
                       ⚡ {isRtl ? 'تنبيه: الحجز متاح لليوم الحالي فقط بتعليمات العيادة' : 'Note: per clinic policy, booking is available for today only'}
                     </div>
                   )}
@@ -1486,7 +1486,7 @@ export function BookingModal({
                         <Clock className="w-4 h-4" />
                       </div>
                       <div>
-                        <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                        <div className="text-[0.625rem] font-bold text-slate-500 dark:text-slate-400">
                           {selectedDate > getCairoDateString()
                             ? (isRtl ? `دورك المتوقع لتاريخ ${selectedDate}` : `Your expected turn on ${selectedDate}`)
                             : (isRtl ? 'دورك المتوقع لهذا اليوم' : 'Your expected turn today')}
@@ -1497,7 +1497,7 @@ export function BookingModal({
                       </div>
                     </div>
                     <div className="text-end">
-                      <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400">
+                      <div className="text-[0.625rem] font-bold text-slate-500 dark:text-slate-400">
                         {selectedDate > getCairoDateString() ? (isRtl ? 'حالة الحجز' : 'Booking status') : (isRtl ? 'الوقت التقريبي للدخول' : 'Estimated entry time')}
                       </div>
                       <div className="text-xs font-black text-sky-600 dark:text-sky-400">
@@ -1509,7 +1509,7 @@ export function BookingModal({
                       </div>
                     </div>
                   </div>
-                  <p className="text-[10px] text-slate-500 dark:text-slate-400 border-t border-sky-100 dark:border-slate-800 pt-1.5">
+                  <p className="text-[0.625rem] text-slate-500 dark:text-slate-400 border-t border-sky-100 dark:border-slate-800 pt-1.5">
                     * {isRtl ? 'يتم حساب رقم الدور والوقت فورياً وبشكل تسلسلي وفقاً للحجوزات المسجلة.' : 'Queue number and time are calculated instantly and in sequence based on existing bookings.'}
                   </p>
                 </div>
@@ -1599,7 +1599,7 @@ export function BookingModal({
                 <div>
                   <label htmlFor="booking-complaint" className="flex items-center justify-between text-xs font-extrabold text-slate-700 dark:text-slate-200 mb-1">
                     <span>{isRtl ? 'الشكوى أو سبب الزيارة' : 'Complaint or reason for visit'}</span>
-                    <span className="text-[10px] font-bold text-slate-400">{isRtl ? 'اختياري' : 'Optional'}</span>
+                    <span className="text-[0.625rem] font-bold text-slate-400">{isRtl ? 'اختياري' : 'Optional'}</span>
                   </label>
                   <textarea
                     id="booking-complaint"
@@ -1610,7 +1610,7 @@ export function BookingModal({
                     placeholder={isRtl ? 'مثال: صداع ودوخة من يومين' : 'e.g. Headache and dizziness for two days'}
                     className="w-full resize-none px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:border-sky-500 focus:bg-white dark:focus:bg-slate-800 outline-none text-sm font-semibold leading-relaxed text-slate-900 dark:text-white"
                   />
-                  <p className="mt-1 text-[11px] font-semibold text-slate-400">{isRtl ? 'بتوصل للدكتور بس، عشان يكون عارف حالتك قبل ما تدخل.' : 'Only the doctor and reception see it, so the doctor knows your case before you go in.'}</p>
+                  <p className="mt-1 text-[0.6875rem] font-semibold text-slate-400">{isRtl ? 'بتوصل للدكتور بس، عشان يكون عارف حالتك قبل ما تدخل.' : 'Only the doctor and reception see it, so the doctor knows your case before you go in.'}</p>
                 </div>
 
                 {/* Optional Residential Area */}
@@ -1631,7 +1631,7 @@ export function BookingModal({
               <div className="space-y-4">
                 <div className="text-center">
                   <h4 className="font-extrabold text-slate-800 dark:text-slate-100 text-sm">{isRtl ? 'اختر طريقة الدفع' : 'Choose a payment method'}</h4>
-                  <p className="text-[11px] text-slate-400 mt-0.5">
+                  <p className="text-[0.6875rem] text-slate-400 mt-0.5">
                     {effectiveAllowCash && (allowInstapay || allowWallet)
                       ? (isRtl ? 'يمكنك الدفع كاش في العيادة أو إلكترونياً' : 'You can pay cash at the clinic or online')
                       : effectiveAllowCash
@@ -1674,7 +1674,7 @@ export function BookingModal({
                           <Icon className="h-5 w-5" />
                         </span>
                         <span className="text-xs font-black text-slate-900 dark:text-white">{title}</span>
-                        <span className="text-[10px] font-bold text-slate-400">{sub}</span>
+                        <span className="text-[0.625rem] font-bold text-slate-400">{sub}</span>
                       </button>
                     )
                   })}
@@ -1829,7 +1829,7 @@ function OnlineTransferCard({
           <AlertCircle className="h-4 w-4 shrink-0" />
           {isInsta ? L('InstaPay مش متاح للفرع ده', 'InstaPay is not available for this branch') : L('المحفظة الإلكترونية مش متاحة للفرع ده', 'E-wallet is not available for this branch')}
         </p>
-        <p className="mt-1 text-[11px] font-medium">{L('اختار الدفع كاش في العيادة أو كلّم الاستقبال.', 'Choose cash at the clinic or contact reception.')}</p>
+        <p className="mt-1 text-[0.6875rem] font-medium">{L('اختار الدفع كاش في العيادة أو كلّم الاستقبال.', 'Choose cash at the clinic or contact reception.')}</p>
       </div>
     )
   }
@@ -1837,15 +1837,15 @@ function OnlineTransferCard({
     <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm dark:border-slate-700 dark:bg-slate-900">
       <div className={`bg-gradient-to-br ${accent} px-4 py-4 text-white`}>
         <div className="flex items-center justify-between">
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-black">
+          <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-2.5 py-1 text-[0.6875rem] font-black">
             {isInsta ? <CreditCard className="h-3.5 w-3.5" /> : <Wallet className="h-3.5 w-3.5" />}
             {isInsta ? 'InstaPay' : L('محفظة إلكترونية', 'E-wallet')}
           </span>
-          <span className="text-[11px] font-bold text-white/80">{L('المبلغ المطلوب', 'Amount')}</span>
+          <span className="text-[0.6875rem] font-bold text-white/80">{L('المبلغ المطلوب', 'Amount')}</span>
         </div>
         <div className="mt-2 flex items-end justify-between gap-3">
           <div className="min-w-0">
-            <p className="text-[11px] font-bold text-white/75">{isInsta && target.includes('@') ? L('حوّل على الحساب', 'Send to account') : L('حوّل على الرقم', 'Send to number')}</p>
+            <p className="text-[0.6875rem] font-bold text-white/75">{isInsta && target.includes('@') ? L('حوّل على الحساب', 'Send to account') : L('حوّل على الرقم', 'Send to number')}</p>
             <p className="truncate font-mono text-lg font-black tracking-wide select-all" dir="ltr">{target}</p>
           </div>
           <p className="shrink-0 font-mono text-2xl font-black">{amount}<span className="ms-1 text-xs font-bold">{L('ج.م', 'EGP')}</span></p>
@@ -1870,13 +1870,13 @@ function OnlineTransferCard({
         </button>
       </div>
       <div className="space-y-3 p-4">
-        <ol className="space-y-1.5 text-[11px] font-bold text-slate-600 dark:text-slate-300">
-          <li className="flex gap-2"><span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#087CF4] text-[9px] text-white">1</span>{isInsta ? L('افتح تطبيق InstaPay وحوّل المبلغ بالظبط.', 'Open the InstaPay app and send the exact amount.') : L('افتح المحفظة وحوّل المبلغ بالظبط.', 'Open your wallet app and send the exact amount.')}</li>
-          <li className="flex gap-2"><span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#087CF4] text-[9px] text-white">2</span>{L('اكتب تحت الرقم أو الاسم اللي حوّلت منه.', 'Enter the number or name you sent from below.')}</li>
-          <li className="flex gap-2"><span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#087CF4] text-[9px] text-white">3</span>{L('الحجز بيبقى «في انتظار التأكيد» لحد ما العيادة تأكد التحويل.', 'The booking stays "pending" until the clinic confirms the transfer.')}</li>
+        <ol className="space-y-1.5 text-[0.6875rem] font-bold text-slate-600 dark:text-slate-300">
+          <li className="flex gap-2"><span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#087CF4] text-[0.5625rem] text-white">1</span>{isInsta ? L('افتح تطبيق InstaPay وحوّل المبلغ بالظبط.', 'Open the InstaPay app and send the exact amount.') : L('افتح المحفظة وحوّل المبلغ بالظبط.', 'Open your wallet app and send the exact amount.')}</li>
+          <li className="flex gap-2"><span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#087CF4] text-[0.5625rem] text-white">2</span>{L('اكتب تحت الرقم أو الاسم اللي حوّلت منه.', 'Enter the number or name you sent from below.')}</li>
+          <li className="flex gap-2"><span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#087CF4] text-[0.5625rem] text-white">3</span>{L('الحجز بيبقى «في انتظار التأكيد» لحد ما العيادة تأكد التحويل.', 'The booking stays "pending" until the clinic confirms the transfer.')}</li>
         </ol>
         <label className="block">
-          <span className="mb-1 block text-[11px] font-black text-slate-700 dark:text-slate-200">
+          <span className="mb-1 block text-[0.6875rem] font-black text-slate-700 dark:text-slate-200">
             {isInsta ? L('حوّلت من أنهي حساب أو رقم؟', 'Which account or number did you send from?') : L('حوّلت من أنهي رقم محفظة؟', 'Which wallet number did you send from?')} <span className="text-rose-500">*</span>
           </span>
           {isInsta ? (

@@ -161,7 +161,7 @@ function NavList({
                 >
                   <Icon />
                   <span className="yc-sb-label flex-1 text-start font-bold">{item.name}</span>
-                  <span className="yc-sb-x shrink-0 rounded-full border border-amber-500/25 bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold">
+                  <span className="yc-sb-x shrink-0 rounded-full border border-amber-500/25 bg-amber-500/15 px-2 py-0.5 text-[0.625rem] font-bold">
                     {packageLabel}
                   </span>
                 </button>
@@ -187,7 +187,7 @@ function NavList({
                 <Icon />
                 <span className="yc-sb-label flex-1">{item.name}</span>
                 {item.badge && !isActive ? (
-                  <span className="yc-sb-x shrink-0 rounded-full border border-[#02CFF3]/25 bg-[#02CFF3]/10 px-2 py-0.5 text-[10px] font-bold text-[#77E7FF]">
+                  <span className="yc-sb-x shrink-0 rounded-full border border-[#02CFF3]/25 bg-[#02CFF3]/10 px-2 py-0.5 text-[0.625rem] font-bold text-[#77E7FF]">
                     {item.badge}
                   </span>
                 ) : null}
@@ -215,7 +215,7 @@ function ProfileCard(props: SidebarProps & { compactAware: boolean }) {
           <h3 className="truncate text-xs font-bold text-white">{displayName}</h3>
           <div className="mt-0.5 flex items-center gap-1.5">
             <span className="h-2 w-2 shrink-0 rounded-full bg-emerald-400 motion-safe:animate-pulse" />
-            <span className="truncate text-[10px] font-medium text-white/55">{roleLabel}</span>
+            <span className="truncate text-[0.625rem] font-medium text-white/55">{roleLabel}</span>
           </div>
         </div>
       </div>
@@ -229,7 +229,7 @@ function ProfileCard(props: SidebarProps & { compactAware: boolean }) {
             <Sparkles className="h-3.5 w-3.5" />
             {upgradeLabel}
           </span>
-          <span className="rounded bg-white/10 px-1.5 py-0.5 text-[10px]">{packageLabel}</span>
+          <span className="rounded bg-white/10 px-1.5 py-0.5 text-[0.625rem]">{packageLabel}</span>
         </button>
       )}
     </div>
@@ -302,19 +302,19 @@ export function ClinicSidebar(props: SidebarProps) {
                 <PanelRightClose className={props.isRtl ? '' : 'rotate-180'} />
               )}
               <span className="yc-sb-label flex-1 text-start text-xs font-bold">{en ? 'Hide menu' : 'إخفاء القائمة'}</span>
-              <kbd className="yc-sb-x rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white/70" dir="ltr">Ctrl B</kbd>
+              <kbd className="yc-sb-x rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[0.625rem] text-white/70" dir="ltr">Ctrl B</kbd>
             </button>
           </NavTip>
           <NavTip enabled={compact} label={en ? 'Quick search (Ctrl K)' : 'بحث سريع (Ctrl K)'} side={tipSide}>
             <button type="button" onClick={props.onOpenPalette} className="yc-sb-item motion-press w-full border border-[#02CFF3]/20 bg-[#02CFF3]/[0.06]" aria-label={en ? 'Quick search' : 'بحث سريع'}>
               <Search />
               <span className="yc-sb-label flex-1 text-start font-black text-white">{en ? 'Quick search' : 'بحث سريع'}</span>
-              <kbd className="yc-sb-x rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[10px] text-white/80" dir="ltr">Ctrl K</kbd>
+              <kbd className="yc-sb-x rounded-md bg-white/10 px-1.5 py-0.5 font-mono text-[0.625rem] text-white/80" dir="ltr">Ctrl K</kbd>
             </button>
           </NavTip>
 
           <div className="yc-sb-xhide flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.05] px-2 py-1.5">
-            <span className="text-[10px] font-bold text-white/55">{en ? 'Theme & language' : 'المظهر واللغة'}</span>
+            <span className="text-[0.625rem] font-bold text-white/55">{en ? 'Theme & language' : 'المظهر واللغة'}</span>
             <div className="flex items-center gap-1.5">
               <LanguageToggle variant="icon" />
               <ThemeToggle />
@@ -341,7 +341,7 @@ export function ClinicSidebar(props: SidebarProps) {
             </button>
           </NavTip>
 
-          <p className="yc-sb-xhide pt-1 text-center text-[10px] font-medium text-white/30">{props.copyright}</p>
+          <p className="yc-sb-xhide pt-1 text-center text-[0.625rem] font-medium text-white/30">{props.copyright}</p>
         </div>
       </aside>
     </Tooltip.Provider>

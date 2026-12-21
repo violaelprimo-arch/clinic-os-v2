@@ -116,13 +116,13 @@ export function PaymentCheckRequests({ slug, requests, isRtl, currencyLabel, onP
       <div className="mb-3 flex items-center gap-2">
         <span className="relative flex h-9 w-9 items-center justify-center rounded-xl bg-amber-500 text-white">
           <BellRing className="h-4.5 w-4.5" aria-hidden="true" />
-          <span className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[10px] font-black">{requests.length}</span>
+          <span className="absolute -top-1 -end-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-600 px-1 text-[0.625rem] font-black">{requests.length}</span>
         </span>
         <div className="min-w-0">
           <h3 className="text-sm font-black text-amber-950 dark:text-amber-100">
             {isRtl ? 'الدكتور بيسأل: المريض ده دفع؟' : 'The doctor asks: did this patient pay?'}
           </h3>
-          <p className="text-[11px] font-semibold text-amber-800/80 dark:text-amber-200/80">
+          <p className="text-[0.6875rem] font-semibold text-amber-800/80 dark:text-amber-200/80">
             {isRtl ? 'لو دفع هيدخل الكشف على طول، ولو مدفعش هيتخطّى دوره.' : 'Paid: they go in right away. Not paid: their turn is skipped.'}
           </p>
         </div>
@@ -137,7 +137,7 @@ export function PaymentCheckRequests({ slug, requests, isRtl, currencyLabel, onP
               <span className="flex h-9 min-w-9 items-center justify-center rounded-xl bg-[#087CF4]/10 px-2 text-sm font-black text-[#087CF4]">#{r.queue_number}</span>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-black text-foreground">{r.patientName}</p>
-                <p className="text-[11px] font-semibold text-muted-foreground">
+                <p className="text-[0.6875rem] font-semibold text-muted-foreground">
                   {r.serviceName || (isRtl ? 'كشف' : 'Visit')} · {appointmentFee(r)} {currencyLabel}
                 </p>
               </div>
@@ -149,7 +149,7 @@ export function PaymentCheckRequests({ slug, requests, isRtl, currencyLabel, onP
                     role="radio"
                     aria-checked={method === m.key}
                     onClick={() => setMethods((prev) => ({ ...prev, [r.id]: m.key }))}
-                    className={`h-8 rounded-lg px-2.5 text-[11px] font-black transition-colors ${
+                    className={`h-8 rounded-lg px-2.5 text-[0.6875rem] font-black transition-colors ${
                       method === m.key ? 'bg-foreground text-background' : 'bg-secondary text-muted-foreground hover:text-foreground'
                     }`}
                   >

@@ -61,7 +61,7 @@ export function FinanceOverview({
   return (
     <div className="space-y-5">
       {previous && (
-        <p className="text-[11px] text-muted-foreground">
+        <p className="text-[0.6875rem] text-muted-foreground">
           {ar('النسب بتقارن الفترة دي بالفترة اللي قبلها بنفس عدد الأيام', 'Changes compare this period with the one before it of the same length')}
           {' '}(<span dir="ltr" className="font-mono">{previous.period.from} → {previous.period.to}</span>)
         </p>
@@ -246,7 +246,7 @@ export function FinanceOverview({
           subtitle={ar('اضغط للتفاصيل والتعديل', 'Open for details and edits')}
           icon={<Receipt className="w-4 h-4" />}
           actions={
-            <button type="button" onClick={() => onOpenTab('expenses')} className="text-[11px] font-bold text-primary hover:underline cursor-pointer">
+            <button type="button" onClick={() => onOpenTab('expenses')} className="text-[0.6875rem] font-bold text-primary hover:underline cursor-pointer">
               {ar('فتح المصروفات', 'Open expenses')}
             </button>
           }
@@ -271,12 +271,12 @@ export function FinanceOverview({
 function RatioTile({ icon, label, value, prev, note, isRtl }: { icon: React.ReactNode; label: string; value: string; prev: string | null; note?: string; isRtl: boolean }) {
   return (
     <div className="rounded-2xl border border-border/80 bg-secondary/30 px-3.5 py-3">
-      <p className="flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground">
+      <p className="flex items-center gap-1.5 text-[0.6875rem] font-bold text-muted-foreground">
         <span className="text-primary">{icon}</span>
         {label}
       </p>
       <p className="mt-1 text-base font-black text-foreground tabular-nums">{value}</p>
-      <p className="text-[10px] text-muted-foreground mt-0.5 truncate">
+      <p className="text-[0.625rem] text-muted-foreground mt-0.5 truncate">
         {note || (prev !== null ? `${isRtl ? 'الفترة السابقة:' : 'Previous:'} ${prev}` : '\u00a0')}
       </p>
     </div>
@@ -286,7 +286,7 @@ function RatioTile({ icon, label, value, prev, note, isRtl }: { icon: React.Reac
 function MiniStat({ label, value, tone }: { label: string; value: string; tone: string }) {
   return (
     <div className="rounded-xl bg-secondary/50 px-3 py-2">
-      <p className="text-[10px] font-bold text-muted-foreground">{label}</p>
+      <p className="text-[0.625rem] font-bold text-muted-foreground">{label}</p>
       <p className={`text-sm font-black tabular-nums ${tone}`}>{value}</p>
     </div>
   )

@@ -66,7 +66,7 @@ export function LabResultQueueList(props: {
               role="tab"
               aria-selected={active}
               onClick={() => onTabChange(t.id)}
-              className="relative flex-1 rounded-lg px-2 py-1.5 text-[11px] font-black cursor-pointer"
+              className="relative flex-1 rounded-lg px-2 py-1.5 text-[0.6875rem] font-black cursor-pointer"
             >
               {active && (
                 <motion.span
@@ -78,7 +78,7 @@ export function LabResultQueueList(props: {
               <span className={`relative flex items-center justify-center gap-1 ${active ? 'text-white' : 'text-muted-foreground'}`}>
                 <Icon className="w-3.5 h-3.5" />
                 <span>{t.label}</span>
-                <span className={`rounded-full px-1.5 font-mono text-[10px] ${active ? 'bg-white/20' : 'bg-background'}`}>{t.count}</span>
+                <span className={`rounded-full px-1.5 font-mono text-[0.625rem] ${active ? 'bg-white/20' : 'bg-background'}`}>{t.count}</span>
               </span>
             </button>
           )
@@ -90,7 +90,7 @@ export function LabResultQueueList(props: {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="بحث بالاسم أو الكود أو رقم الطلب..."
-          className="w-full h-8 rounded-lg border border-border bg-background px-2.5 text-[11px]"
+          className="w-full h-8 rounded-lg border border-border bg-background px-2.5 text-[0.6875rem]"
         />
       )}
 
@@ -139,7 +139,7 @@ export function LabResultQueueList(props: {
                       {tab === 'final' ? (
                         <span className="inline-flex items-center gap-1">
                           <span
-                            className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[10px] font-bold ${
+                            className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[0.625rem] font-bold ${
                               delivered ? 'bg-muted text-muted-foreground' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                             }`}
                           >
@@ -161,12 +161,12 @@ export function LabResultQueueList(props: {
                           )}
                         </span>
                       ) : (
-                        <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold text-amber-700 dark:text-amber-300">
+                        <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[0.625rem] font-bold text-amber-700 dark:text-amber-300">
                           {ord.status === 'ready_for_review' ? 'مسودة' : 'جديد'}
                         </span>
                       )}
                     </div>
-                    <p className="text-[11px] text-muted-foreground mt-1 truncate">
+                    <p className="text-[0.6875rem] text-muted-foreground mt-1 truncate">
                       {(ord.tests || []).map((t) => t.testName).join('، ')}
                     </p>
                   </div>

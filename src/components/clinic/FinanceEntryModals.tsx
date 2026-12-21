@@ -110,7 +110,7 @@ function RevenueEditForm({ slug, entry, isRtl, onClose, onSaved }: EntryModalPro
               {Object.entries(labels).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
             </select>
           </div>
-          <p className="text-[11px] text-muted-foreground">
+          <p className="text-[0.6875rem] text-muted-foreground">
             {isRtl ? 'المتبقي بيتحسب لوحده: الصافي ناقص المدفوع. التعديل بيتسجل في سجل الحجز.' : 'Outstanding is worked out as net minus paid. The change is logged on the booking.'}
           </p>
         </div>

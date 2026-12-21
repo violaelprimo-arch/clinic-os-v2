@@ -102,7 +102,7 @@ export function DoctorStatsGrid({
             className="yalla-card p-3.5 border border-border/80 flex items-center justify-between gap-2.5"
           >
             <div className="min-w-0">
-              <span className="text-[11px] font-bold text-muted-foreground block truncate">
+              <span className="text-[0.6875rem] font-bold text-muted-foreground block truncate">
                 {card.label}
               </span>
               <span className="text-lg sm:text-xl font-black text-foreground font-mono mt-0.5 block">

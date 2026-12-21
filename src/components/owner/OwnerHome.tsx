@@ -184,7 +184,7 @@ export function OwnerHome(props: OwnerHomeProps) {
               <span className="text-2xl font-black tabular-nums text-[#061A38] dark:text-white sm:text-3xl">{s.value}</span>
               {s.unit && <span className="text-xs font-bold text-slate-500">{s.unit}</span>}
             </div>
-            <span className="flex items-center justify-between gap-2 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <span className="flex items-center justify-between gap-2 text-[0.6875rem] font-medium text-slate-500 dark:text-slate-400">
               <span className="truncate">{s.sub}</span>
               <ArrowLeft className="size-3.5 shrink-0 opacity-0 transition-opacity group-hover:opacity-100 ltr:rotate-180" />
             </span>
@@ -200,7 +200,7 @@ export function OwnerHome(props: OwnerHomeProps) {
               {isRtl ? 'يحتاج انتباهك' : 'Needs your attention'}
             </h2>
             {todo.length > 0 && (
-              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-black tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">
+              <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[0.6875rem] font-black tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">
                 {fmt(todo.length)}
               </span>
             )}
@@ -222,7 +222,7 @@ export function OwnerHome(props: OwnerHomeProps) {
                   <span className={`grid size-9 shrink-0 place-items-center rounded-xl [&_svg]:size-4 ${toneRing[t.tone]}`}>{t.icon}</span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-bold text-[#061A38] dark:text-white">{t.title}</p>
-                    {t.sub && <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{t.sub}</p>}
+                    {t.sub && <p className="truncate text-[0.6875rem] text-slate-500 dark:text-slate-400">{t.sub}</p>}
                   </div>
                   <button
                     type="button"
@@ -281,7 +281,7 @@ export function OwnerHome(props: OwnerHomeProps) {
                       <span className={`size-2 shrink-0 rounded-full ${c.isActive !== false ? 'bg-emerald-500' : 'bg-slate-300'}`} />
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-xs font-bold text-[#061A38] dark:text-white">{c.clinicName || c.slug}</span>
-                        <span className="block truncate text-[11px] text-slate-500">
+                        <span className="block truncate text-[0.6875rem] text-slate-500">
                           {c.doctorName ? doctorDisplayName(c.doctorName, isRtl) : c.slug}
                         </span>
                       </span>

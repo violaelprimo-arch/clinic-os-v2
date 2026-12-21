@@ -152,7 +152,7 @@ export default function LabWhatsAppPage({ params }: { params: Promise<{ slug: st
           onChange={(e) => setTemplate(e.target.value)}
           className="w-full rounded-xl border border-border bg-background p-3 text-xs font-medium"
         />
-        <p className="text-[10px] text-muted-foreground font-mono" dir="ltr">
+        <p className="text-[0.625rem] text-muted-foreground font-mono" dir="ltr">
           {'Variables: {patientName}, {orderNumber}, {orderType}, {clinicName}'}
         </p>
       </div>
@@ -164,7 +164,7 @@ export default function LabWhatsAppPage({ params }: { params: Promise<{ slug: st
               <div key={ord.id} className="p-3 rounded-2xl border border-border flex items-center justify-between gap-2 text-xs">
                 <div>
                   <span className="font-bold">{getLabDisplayPatientName(ord, clinic?.labPermissions)}</span>
-                  <span className="text-[11px] text-muted-foreground block">
+                  <span className="text-[0.6875rem] text-muted-foreground block">
                     {(ord.tests || []).map((t) => t.testName).join('، ')} • {ord.patientPhone || 'بدون هاتف'}
                   </span>
                 </div>
@@ -186,9 +186,9 @@ export default function LabWhatsAppPage({ params }: { params: Promise<{ slug: st
             <div className="pt-4 border-t border-border space-y-2">
               <h4 className="text-xs font-black text-muted-foreground">سجل الإرسال الآلي الأخير</h4>
               {waLogs.slice(0, 5).map((log, i) => (
-                <div key={log.id || i} className="flex items-center justify-between text-[11px] py-1 border-b border-border/50 last:border-0">
+                <div key={log.id || i} className="flex items-center justify-between text-[0.6875rem] py-1 border-b border-border/50 last:border-0">
                   <span className="font-mono">{log.phone || log.to || '-'}</span>
-                  <Badge variant="outline" className="text-[10px] gap-1">
+                  <Badge variant="outline" className="text-[0.625rem] gap-1">
                     {log.status === 'sent' ? <CheckCircle2 className="w-3 h-3 text-emerald-600" /> : <Clock className="w-3 h-3" />}
                     {log.status || 'queued'}
                   </Badge>

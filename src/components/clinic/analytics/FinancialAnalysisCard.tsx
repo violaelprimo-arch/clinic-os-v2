@@ -123,7 +123,7 @@ export function FinancialAnalysisCard({
             <h3 className="font-black text-sm text-foreground flex items-center gap-2">
               <span>{language === 'en' ? 'Comprehensive Financial Analysis' : 'التحليل المالي والتدفقات النقدية'}</span>
             </h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-[0.6875rem] text-muted-foreground mt-0.5">
               {language === 'en'
                 ? 'Operational cashflow, receivables, verified expenses, and operating surplus'
                 : 'التدفقات النقدية، المديونيات، المصروفات المعتمدة، والفائض التشغيلي المسجل'}
@@ -155,7 +155,7 @@ export function FinancialAnalysisCard({
               <span className="text-xs font-bold text-muted-foreground ms-1">{isRtl ? 'ج.م' : 'EGP'}</span>
             </div>
 
-            <p className="text-[10px] text-muted-foreground mt-1 line-clamp-1 font-medium">
+            <p className="text-[0.625rem] text-muted-foreground mt-1 line-clamp-1 font-medium">
               {language === 'en' ? (it as any).subtextEn || it.subtextAr : it.subtextAr}
             </p>
           </div>
@@ -163,7 +163,7 @@ export function FinancialAnalysisCard({
       </div>
 
       {/* Accounting Footnote */}
-      <div className="pt-2 border-t border-border/60 text-[10px] text-muted-foreground leading-relaxed flex items-start gap-1.5">
+      <div className="pt-2 border-t border-border/60 text-[0.625rem] text-muted-foreground leading-relaxed flex items-start gap-1.5">
         <AlertCircle className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
         <span>
           📌 <strong>{isRtl ? 'تنويه محاسبي:' : 'Accounting note:'}</strong> {isRtl ? 'يمثل "الفائض التشغيلي" الفرق بين التحصيل الفعلي المحصل والمصروفات المسجلة بنظام العيادة فقط خلال الفترة، ولا يمثل ميزانية أرباح عمومية شاملة في حال وجود التزامات أو إهلاكات خارج النظام.' : '"Operating surplus" is the difference between actual collections and the expenses recorded in the clinic system for the period only. It is not a full profit statement if there are liabilities or depreciation outside the system.'}

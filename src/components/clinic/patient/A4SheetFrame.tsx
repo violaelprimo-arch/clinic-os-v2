@@ -38,7 +38,7 @@ export function A4SheetFrame({ children, maxScale = 1 }: { children: ReactNode; 
         <div
           ref={innerRef}
           dir="ltr"
-          className="absolute top-0 left-0 origin-top-left bg-white shadow-sm"
+          className="yc-paper absolute top-0 left-0 origin-top-left bg-white shadow-sm"
           style={{ width: SHEET_WIDTH, transform: `scale(${scale})` }}
         >
           {children}

@@ -143,7 +143,7 @@ export function OwnerNotificationsDropdown({
       >
         <Bell className="w-4 h-4" />
         {unreadCount > 0 && (
-          <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-rose-500 text-white font-black text-[10px] flex items-center justify-center animate-pulse shadow-sm">
+          <span className="absolute -top-1 -right-1 min-w-[20px] h-5 px-1 rounded-full bg-rose-500 text-white font-black text-[0.625rem] flex items-center justify-center animate-pulse shadow-sm">
             {unreadCount > 99 ? '99+' : unreadCount}
           </span>
         )}
@@ -162,7 +162,7 @@ export function OwnerNotificationsDropdown({
                 {isRtl ? 'إشعارات المنصة' : 'Platform notifications'}
               </span>
               {unreadCount > 0 && (
-                <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 text-[10px] font-black">
+                <span className="px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 dark:bg-rose-950/40 dark:text-rose-400 text-[0.625rem] font-black">
                   {unreadCount} {isRtl ? 'غير مقروء' : 'unread'}
                 </span>
               )}
@@ -172,7 +172,7 @@ export function OwnerNotificationsDropdown({
               <button
                 type="button"
                 onClick={handleMarkAllAsRead}
-                className="text-[11px] text-sky-600 hover:text-sky-700 font-bold transition-colors cursor-pointer flex items-center gap-1"
+                className="text-[0.6875rem] text-sky-600 hover:text-sky-700 font-bold transition-colors cursor-pointer flex items-center gap-1"
               >
                 <CheckCheck className="w-3.5 h-3.5" />
                 <span>{isRtl ? 'تعليم الكل كمقروء' : 'Mark all as read'}</span>
@@ -186,7 +186,7 @@ export function OwnerNotificationsDropdown({
               <div className="p-8 text-center space-y-2">
                 <Inbox className="w-8 h-8 text-slate-300 dark:text-slate-700 mx-auto" />
                 <p className="text-xs text-slate-500 font-bold">{isRtl ? 'لا توجد إشعارات حتى الآن' : 'No notifications yet'}</p>
-                <p className="text-[11px] text-slate-400">
+                <p className="text-[0.6875rem] text-slate-400">
                   {isRtl ? 'عند وصول أي طلب عيادة جديد سيظهر التنبيه هنا فوراً.' : 'New clinic requests will show up here instantly.'}
                 </p>
               </div>
@@ -220,7 +220,7 @@ export function OwnerNotificationsDropdown({
                       >
                         {n.title}
                       </h4>
-                      <span className="text-[10px] text-slate-400 shrink-0 font-medium">
+                      <span className="text-[0.625rem] text-slate-400 shrink-0 font-medium">
                         {n.createdAt
                           ? new Date(n.createdAt).toLocaleTimeString(isRtl ? 'ar-EG' : 'en-US', {
                               hour: '2-digit',
@@ -230,12 +230,12 @@ export function OwnerNotificationsDropdown({
                       </span>
                     </div>
 
-                    <p className="text-[11px] text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed">
+                    <p className="text-[0.6875rem] text-slate-600 dark:text-slate-400 line-clamp-2 leading-relaxed">
                       {n.body}
                     </p>
 
                     <div className="pt-1 flex items-center justify-between gap-2">
-                      <span className="text-[10px] font-bold text-sky-600 flex items-center gap-1">
+                      <span className="text-[0.625rem] font-bold text-sky-600 flex items-center gap-1">
                         <span>{isRtl ? 'عرض تفاصيل الطلب' : 'View request details'}</span>
                         <ExternalLink className="w-2.5 h-2.5" />
                       </span>
@@ -244,7 +244,7 @@ export function OwnerNotificationsDropdown({
                         <button
                           type="button"
                           onClick={(e) => handleMarkAsRead(n.id, e)}
-                          className="text-[10px] text-slate-400 hover:text-slate-600 font-bold"
+                          className="text-[0.625rem] text-slate-400 hover:text-slate-600 font-bold"
                           title={(isRtl ? 'تعليم كمقروء' : 'Mark as read')}
                         >
                           {isRtl ? 'تم القراءة' : 'Mark read'}

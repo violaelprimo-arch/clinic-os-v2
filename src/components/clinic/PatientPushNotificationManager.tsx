@@ -234,7 +234,7 @@ export function PatientPushNotificationManager({
         title={
           <span className="inline-flex flex-wrap items-center gap-1.5">
             {isRtl ? 'التنبيهات شغالة على الجهاز ده' : 'Alerts are on for this device'}
-            <span className="rounded-full bg-emerald-600/15 px-2 py-0.5 text-[11px] font-black text-emerald-700 dark:text-emerald-300">
+            <span className="rounded-full bg-emerald-600/15 px-2 py-0.5 text-[0.6875rem] font-black text-emerald-700 dark:text-emerald-300">
               {isRtl ? 'مفعّلة' : 'Enabled'}
             </span>
           </span>

@@ -316,7 +316,7 @@ export default function PatientDashboardPage() {
               <h1 className="text-sm font-black text-slate-900 dark:text-white leading-tight">
                 {clinic?.clinicName || (isRtl ? 'بوابة المريض الذكية' : 'Smart Patient Portal')}
               </h1>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+              <p className="text-[0.6875rem] text-slate-500 dark:text-slate-400 font-medium">
                 {clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : (isRtl ? 'لوحة تحكم المريض الرسمية' : 'Official Patient Dashboard')}
               </p>
             </div>
@@ -379,7 +379,7 @@ export default function PatientDashboardPage() {
                     <h2 className="font-black text-slate-900 dark:text-white text-base truncate">
                       {patientName}
                     </h2>
-                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 text-[10px] font-extrabold border border-emerald-200 dark:border-emerald-800 shrink-0 flex items-center gap-0.5">
+                    <span className="px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 text-[0.625rem] font-extrabold border border-emerald-200 dark:border-emerald-800 shrink-0 flex items-center gap-0.5">
                       <ShieldCheck className="w-3 h-3" />
                       <span>{isRtl ? 'موثق' : 'Verified'}</span>
                     </span>
@@ -389,13 +389,13 @@ export default function PatientDashboardPage() {
                     <span>{patientPhone}</span>
                   </p>
                   {patient?.patientCode && (
-                    <span className="inline-flex items-center gap-1 mt-1 me-1 text-[11px] font-black text-[#087CF4] bg-[#087CF4]/10 px-2 py-0.5 rounded-md">
+                    <span className="inline-flex items-center gap-1 mt-1 me-1 text-[0.6875rem] font-black text-[#087CF4] bg-[#087CF4]/10 px-2 py-0.5 rounded-md">
                       <span>{isRtl ? 'كود المريض' : 'Patient code'}</span>
                       <span className="font-mono tabular-nums" dir="ltr">{patient.patientCode}</span>
                     </span>
                   )}
                   {patientAge && (
-                    <span className="inline-block mt-1 text-[11px] text-slate-600 dark:text-slate-300 font-bold bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
+                    <span className="inline-block mt-1 text-[0.6875rem] text-slate-600 dark:text-slate-300 font-bold bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md">
                       {patientAge} {isRtl ? 'سنة' : 'years'}
                     </span>
                   )}
@@ -433,7 +433,7 @@ export default function PatientDashboardPage() {
                       <span>{label}</span>
                     </div>
                     {typeof count === 'number' && count > 0 && (
-                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-black font-mono ${
+                      <span className={`px-2 py-0.5 rounded-full text-[0.625rem] font-black font-mono ${
                         active
                           ? 'bg-sky-600 text-white'
                           : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
@@ -463,13 +463,13 @@ export default function PatientDashboardPage() {
                   <Building2 className="w-4 h-4" />
                   <span>{isRtl ? 'معلومات العيادة' : 'Clinic Information'}</span>
                 </div>
-                <p className="text-[11px] text-slate-600 dark:text-slate-300 font-medium">
+                <p className="text-[0.6875rem] text-slate-600 dark:text-slate-300 font-medium">
                   {clinic?.clinicAddress || (isRtl ? 'العنوان متاح عبر صفحة الخريطة والفروع' : 'The address is available on the Map & Branches page')}
                 </p>
                 <button
                   type="button"
                   onClick={() => setActiveTab('location')}
-                  className="text-[11px] font-bold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1"
+                  className="text-[0.6875rem] font-bold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1"
                 >
                   <MapPin className="w-3 h-3" />
                   <span>{isRtl ? 'عرض الفروع ومواعيد العمل' : 'View branches & working hours'}</span>
@@ -500,7 +500,7 @@ export default function PatientDashboardPage() {
                     <Icon className="w-3.5 h-3.5" />
                     <span>{label}</span>
                     {typeof count === 'number' && count > 0 && (
-                      <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-mono ${
+                      <span className={`px-1.5 py-0.2 rounded-full text-[0.5625rem] font-mono ${
                         active ? 'bg-sky-600 text-white font-black' : 'bg-slate-100 dark:bg-slate-700 text-slate-600 dark:text-slate-300'
                       }`}>
                         {count}
@@ -521,7 +521,7 @@ export default function PatientDashboardPage() {
                   <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-mono block leading-none">
                     {upcomingAppointments.length}
                   </span>
-                  <span className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-bold">
+                  <span className="text-[0.625rem] sm:text-[0.6875rem] text-slate-500 dark:text-slate-400 font-bold">
                     {isRtl ? 'مواعيد قادمة' : 'Upcoming appointments'}
                   </span>
                 </div>
@@ -535,7 +535,7 @@ export default function PatientDashboardPage() {
                   <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-mono block leading-none">
                     {completedVisits.length}
                   </span>
-                  <span className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-bold">
+                  <span className="text-[0.625rem] sm:text-[0.6875rem] text-slate-500 dark:text-slate-400 font-bold">
                     {isRtl ? 'زيارات مسجلة' : 'Recorded visits'}
                   </span>
                 </div>
@@ -549,7 +549,7 @@ export default function PatientDashboardPage() {
                   <span className="text-xl sm:text-2xl font-black text-slate-900 dark:text-white font-mono block leading-none">
                     {prescriptions.length}
                   </span>
-                  <span className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-bold">
+                  <span className="text-[0.625rem] sm:text-[0.6875rem] text-slate-500 dark:text-slate-400 font-bold">
                     {isRtl ? 'روشتات معتمدة' : 'Issued prescriptions'}
                   </span>
                 </div>
@@ -563,7 +563,7 @@ export default function PatientDashboardPage() {
                   <span className="text-base sm:text-lg font-black text-slate-900 dark:text-white font-mono block leading-none truncate">
                     {financialMetrics.totalPaid} {currency}
                   </span>
-                  <span className="text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 font-bold">
+                  <span className="text-[0.625rem] sm:text-[0.6875rem] text-slate-500 dark:text-slate-400 font-bold">
                     {isRtl ? 'إجمالي المسدد' : 'Total paid'}
                   </span>
                 </div>
@@ -593,7 +593,7 @@ export default function PatientDashboardPage() {
 
                   <div className="flex flex-col sm:items-end gap-1 shrink-0">
                     <div className="text-start sm:text-end">
-                      <span className="text-[11px] text-sky-200 block">{isRtl ? 'رقم الدور' : 'Queue No.'}</span>
+                      <span className="text-[0.6875rem] text-sky-200 block">{isRtl ? 'رقم الدور' : 'Queue No.'}</span>
                       <span className="text-2xl font-black font-mono">
                         #{nextAppt.queue_number || '—'}
                       </span>
@@ -691,7 +691,7 @@ export default function PatientDashboardPage() {
                         </span>
                         <span>
                           <span className={`block text-sm font-black ${primary ? 'text-white' : 'text-slate-900 dark:text-white'}`}>{title}</span>
-                          <span className={`mt-0.5 block text-[11px] ${primary ? 'text-white/60' : 'text-muted-foreground'}`}>{sub}</span>
+                          <span className={`mt-0.5 block text-[0.6875rem] ${primary ? 'text-white/60' : 'text-muted-foreground'}`}>{sub}</span>
                         </span>
                       </button>
                     ))}
@@ -723,18 +723,18 @@ export default function PatientDashboardPage() {
                               <span className="text-xs font-black text-slate-900 dark:text-white block">
                                 {tDynamic(lastVisit.serviceName) || (isRtl ? 'كشف طبي' : 'Medical Consultation')}
                               </span>
-                              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                              <span className="text-[0.6875rem] text-slate-500 dark:text-slate-400">
                                 {lastVisit.date} • {(lastVisit.doctorName || clinic?.doctorName) ? doctorDisplayName(lastVisit.doctorName || clinic?.doctorName, isRtl) : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')}
                               </span>
                             </div>
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
+                            <span className="px-2.5 py-0.5 rounded-full text-[0.625rem] font-black bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
                               {isRtl ? 'تم الكشف' : 'Completed'}
                             </span>
                           </div>
 
                           {lastVisit.diagnosis && (
                             <div className="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-xs">
-                              <span className="text-[10px] text-slate-400 font-bold block">{isRtl ? 'التشخيص:' : 'Diagnosis:'}</span>
+                              <span className="text-[0.625rem] text-slate-400 font-bold block">{isRtl ? 'التشخيص:' : 'Diagnosis:'}</span>
                               <span className="font-bold text-slate-800 dark:text-slate-200">{lastVisit.diagnosis}</span>
                             </div>
                           )}
@@ -780,7 +780,7 @@ export default function PatientDashboardPage() {
                               <span className="text-xs font-black text-slate-900 dark:text-white block">
                                 {isRtl ? `روشتة علاجية (${lastRx.drugs?.length || 0} أدوية)` : `Prescription (${lastRx.drugs?.length || 0} medications)`}
                               </span>
-                              <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                              <span className="text-[0.6875rem] text-slate-500 dark:text-slate-400">
                                 {lastRx.date} • {lastRx.doctorName ? doctorDisplayName(lastRx.doctorName, isRtl) : clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : (isRtl ? 'الطبيب المعالج' : 'Treating physician')}
                               </span>
                             </div>
@@ -794,13 +794,13 @@ export default function PatientDashboardPage() {
                               {lastRx.drugs.slice(0, 3).map((d: any, idx: number) => (
                                 <span
                                   key={idx}
-                                  className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-300"
+                                  className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[0.625rem] font-bold text-slate-700 dark:text-slate-300"
                                 >
                                   {d.name || d}
                                 </span>
                               ))}
                               {lastRx.drugs.length > 3 && (
-                                <span className="text-[10px] text-slate-400 font-bold self-center">
+                                <span className="text-[0.625rem] text-slate-400 font-bold self-center">
                                   +{lastRx.drugs.length - 3} {isRtl ? 'المزيد' : 'more'}
                                 </span>
                               )}
@@ -844,19 +844,19 @@ export default function PatientDashboardPage() {
 
                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                       <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60">
-                        <span className="text-[11px] text-slate-400 block font-bold">{isRtl ? 'إجمالي المطالبات' : 'Total billed'}</span>
+                        <span className="text-[0.6875rem] text-slate-400 block font-bold">{isRtl ? 'إجمالي المطالبات' : 'Total billed'}</span>
                         <span className="text-lg font-black text-slate-900 dark:text-white font-mono mt-1 block">
                           {financialMetrics.totalBilled} {currency}
                         </span>
                       </div>
                       <div className="p-4 rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-100 dark:border-emerald-800/40">
-                        <span className="text-[11px] text-emerald-600 dark:text-emerald-400 block font-bold">{isRtl ? 'المبالغ المسددة' : 'Amount paid'}</span>
+                        <span className="text-[0.6875rem] text-emerald-600 dark:text-emerald-400 block font-bold">{isRtl ? 'المبالغ المسددة' : 'Amount paid'}</span>
                         <span className="text-lg font-black text-emerald-700 dark:text-emerald-300 font-mono mt-1 block">
                           {financialMetrics.totalPaid} {currency}
                         </span>
                       </div>
                       <div className="p-4 rounded-2xl bg-amber-50/60 dark:bg-amber-950/30 border border-amber-100 dark:border-amber-800/40">
-                        <span className="text-[11px] text-amber-600 dark:text-amber-400 block font-bold">{isRtl ? 'بانتظار التأكيد / متبقي' : 'Pending / outstanding'}</span>
+                        <span className="text-[0.6875rem] text-amber-600 dark:text-amber-400 block font-bold">{isRtl ? 'بانتظار التأكيد / متبقي' : 'Pending / outstanding'}</span>
                         <span className="text-lg font-black text-amber-700 dark:text-amber-300 font-mono mt-1 block">
                           {financialMetrics.totalPending} {currency}
                         </span>
@@ -932,13 +932,13 @@ export default function PatientDashboardPage() {
                                     <Calendar className="w-3.5 h-3.5 text-sky-500" />
                                     <span>{appt.date} {appt.time ? `• ${appt.time}` : ''}</span>
                                   </div>
-                                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
+                                  <div className="text-[0.6875rem] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center gap-1.5">
                                     <Building2 className="w-3.5 h-3.5 text-slate-400" />
                                     <span>{tDynamic(appt.branchName) || (isRtl ? 'الفرع الرئيسي' : 'Main Branch')}</span>
                                   </div>
                                 </div>
                                 <div className="text-end shrink-0">
-                                  <span className="text-[10px] text-slate-400 block">{isRtl ? 'رقم الدور' : 'Queue No.'}</span>
+                                  <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'رقم الدور' : 'Queue No.'}</span>
                                   <span className="text-xl font-black text-sky-600 dark:text-sky-400 font-mono">
                                     #{appt.queue_number || '—'}
                                   </span>
@@ -1114,7 +1114,7 @@ export default function PatientDashboardPage() {
                                   <h4 className="font-black text-slate-900 dark:text-white text-sm">
                                     {tDynamic(visit.serviceName) || (isRtl ? 'كشف طبي' : 'Medical Consultation')}
                                   </h4>
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
+                                  <span className="px-2 py-0.5 rounded-full text-[0.625rem] font-black bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300">
                                     {isRtl ? 'تم الكشف' : 'Completed'}
                                   </span>
                                 </div>
@@ -1212,21 +1212,21 @@ export default function PatientDashboardPage() {
 
                             {rx.diagnosis && (
                               <div className="bg-sky-50 dark:bg-sky-950/40 p-2.5 rounded-xl text-xs">
-                                <span className="font-bold text-slate-500 dark:text-slate-400 block text-[10px]">{isRtl ? 'التشخيص:' : 'Diagnosis:'}</span>
+                                <span className="font-bold text-slate-500 dark:text-slate-400 block text-[0.625rem]">{isRtl ? 'التشخيص:' : 'Diagnosis:'}</span>
                                 <span className="font-bold text-slate-800 dark:text-slate-200">{rx.diagnosis}</span>
                               </div>
                             )}
 
                             {rx.drugs && rx.drugs.length > 0 && (
                               <div className="space-y-1 text-xs">
-                                <span className="text-[10px] text-slate-400 font-bold block">
+                                <span className="text-[0.625rem] text-slate-400 font-bold block">
                                   {isRtl ? 'الأدوية الموصوفة' : 'Prescribed medications'} ({rx.drugs.length}):
                                 </span>
                                 <div className="flex flex-wrap gap-1">
                                   {rx.drugs.map((d: any, idx: number) => (
                                     <span
                                       key={idx}
-                                      className="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md text-[10px] font-bold text-slate-700 dark:text-slate-300"
+                                      className="bg-slate-100 dark:bg-slate-800 px-2 py-0.5 rounded-md text-[0.625rem] font-bold text-slate-700 dark:text-slate-300"
                                     >
                                       {d.name || d}
                                     </span>
@@ -1338,7 +1338,7 @@ export default function PatientDashboardPage() {
                                   </td>
                                   <td className="py-3.5 px-4">
                                     <span
-                                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-black inline-block ${
+                                      className={`px-2.5 py-0.5 rounded-full text-[0.625rem] font-black inline-block ${
                                         isPaid
                                           ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
                                           : isPending
@@ -1396,7 +1396,7 @@ export default function PatientDashboardPage() {
                                     {net} {currency}
                                   </span>
                                   <span
-                                    className={`px-2 py-0.5 rounded-full text-[10px] font-black inline-block mt-1 ${
+                                    className={`px-2 py-0.5 rounded-full text-[0.625rem] font-black inline-block mt-1 ${
                                       isPaid
                                         ? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300'
                                         : isPending
@@ -1457,24 +1457,24 @@ export default function PatientDashboardPage() {
                     {/* Detailed info grid */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
                       <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60">
-                        <span className="text-[11px] text-slate-400 block font-bold">{isRtl ? 'الاسم المسجل' : 'Registered name'}</span>
+                        <span className="text-[0.6875rem] text-slate-400 block font-bold">{isRtl ? 'الاسم المسجل' : 'Registered name'}</span>
                         <strong className="text-slate-900 dark:text-white mt-1 block">{patientName}</strong>
                       </div>
 
                       <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60">
-                        <span className="text-[11px] text-slate-400 block font-bold">{isRtl ? 'رقم الهاتف المعتمد' : 'Verified phone number'}</span>
+                        <span className="text-[0.6875rem] text-slate-400 block font-bold">{isRtl ? 'رقم الهاتف المعتمد' : 'Verified phone number'}</span>
                         <strong className="text-slate-900 dark:text-white font-mono mt-1 block" dir="ltr">{patientPhone}</strong>
                       </div>
 
                       <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60">
-                        <span className="text-[11px] text-slate-400 block font-bold">{isRtl ? 'العمر / السن' : 'Age'}</span>
+                        <span className="text-[0.6875rem] text-slate-400 block font-bold">{isRtl ? 'العمر / السن' : 'Age'}</span>
                         <strong className="text-slate-900 dark:text-white mt-1 block">
                           {patientAge ? `${patientAge} ${isRtl ? 'سنة' : 'years'}` : (isRtl ? 'غير محدد' : 'Not specified')}
                         </strong>
                       </div>
 
                       <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60">
-                        <span className="text-[11px] text-slate-400 block font-bold">{isRtl ? 'العيادة التابع لها' : 'Clinic'}</span>
+                        <span className="text-[0.6875rem] text-slate-400 block font-bold">{isRtl ? 'العيادة التابع لها' : 'Clinic'}</span>
                         <strong className="text-sky-600 dark:text-sky-400 mt-1 block">
                           {clinic?.clinicName || (isRtl ? 'العيادة التخصصية' : 'Specialty Clinic')}
                         </strong>
@@ -1483,7 +1483,7 @@ export default function PatientDashboardPage() {
                       {/* Residential area if present in latest appointment */}
                       {appointments[0]?.residentialArea && (
                         <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60 sm:col-span-2">
-                          <span className="text-[11px] text-slate-400 block font-bold flex items-center gap-1">
+                          <span className="text-[0.6875rem] text-slate-400 block font-bold flex items-center gap-1">
                             <MapPin className="w-3.5 h-3.5 text-sky-500" />
                             <span>{isRtl ? 'منطقة السكن المسجلة' : 'Registered residential area'}</span>
                           </span>
@@ -1506,19 +1506,19 @@ export default function PatientDashboardPage() {
                         <span className="text-xl font-black text-sky-600 font-mono block">
                           {appointments.length}
                         </span>
-                        <span className="text-[10px] text-slate-500 font-bold">{isRtl ? 'إجمالي الحجوزات' : 'Total bookings'}</span>
+                        <span className="text-[0.625rem] text-slate-500 font-bold">{isRtl ? 'إجمالي الحجوزات' : 'Total bookings'}</span>
                       </div>
                       <div className="p-3 rounded-2xl bg-emerald-50 dark:bg-emerald-950/40">
                         <span className="text-xl font-black text-emerald-600 font-mono block">
                           {prescriptions.length}
                         </span>
-                        <span className="text-[10px] text-slate-500 font-bold">{isRtl ? 'الروشتات المصروفة' : 'Prescriptions issued'}</span>
+                        <span className="text-[0.625rem] text-slate-500 font-bold">{isRtl ? 'الروشتات المصروفة' : 'Prescriptions issued'}</span>
                       </div>
                       <div className="p-3 rounded-2xl bg-indigo-50 dark:bg-indigo-950/40">
                         <span className="text-xl font-black text-indigo-600 font-mono block">
                           {completedVisits.length}
                         </span>
-                        <span className="text-[10px] text-slate-500 font-bold">{isRtl ? 'زيارات مكتملة' : 'Completed visits'}</span>
+                        <span className="text-[0.625rem] text-slate-500 font-bold">{isRtl ? 'زيارات مكتملة' : 'Completed visits'}</span>
                       </div>
                     </div>
                   </div>
@@ -1568,7 +1568,7 @@ export default function PatientDashboardPage() {
             key={`mob-nav-${id}`}
             type="button"
             onClick={() => setActiveTab(id as TabType)}
-            className={`flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer ${
+            className={`flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-xl text-[0.6875rem] font-bold cursor-pointer ${
               activeTab === id ? 'text-[#087BFF] bg-[#087BFF]/10' : 'text-slate-500 dark:text-slate-400'
             }`}
           >
@@ -1594,7 +1594,7 @@ export default function PatientDashboardPage() {
             key={`mob-nav-${id}`}
             type="button"
             onClick={() => setActiveTab(id as TabType)}
-            className={`flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-xl text-[11px] font-bold cursor-pointer ${
+            className={`flex flex-col items-center justify-center gap-0.5 px-3 py-1.5 rounded-xl text-[0.6875rem] font-bold cursor-pointer ${
               activeTab === id ? 'text-[#0D9488] bg-[#0D9488]/10' : 'text-slate-500 dark:text-slate-400'
             }`}
           >

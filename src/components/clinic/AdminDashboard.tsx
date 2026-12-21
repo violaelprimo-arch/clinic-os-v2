@@ -1390,7 +1390,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
             className="h-8.5 px-3 text-xs font-bold font-mono rounded-xl bg-card border border-border text-foreground"
           />
           {selectedDashboardDate !== getCairoTodayDate() && (
-            <span className="text-[11px] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-2 py-0.5 rounded-md">
+            <span className="text-[0.6875rem] font-bold text-amber-700 dark:text-amber-300 bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 px-2 py-0.5 rounded-md">
               {t('viewing_date', 'تستعرض تاريخ')}: {selectedDashboardDate}
             </span>
           )}
@@ -1416,11 +1416,11 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
           }`}>
             <Users className="w-4 h-4 shrink-0" />
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-bold">{isRtl ? 'الحجوزات اليوم:' : 'Today\'s bookings:'}</span>
+              <span className="text-[0.6875rem] font-bold">{isRtl ? 'الحجوزات اليوم:' : 'Today\'s bookings:'}</span>
               <span className="text-xs font-black font-mono px-2 py-0.5 rounded-md bg-white/70 dark:bg-black/40 border border-current/20">
                 {activeBookingsCount} / {effectiveMaxDailyBookings}
               </span>
-              <span className={`text-[10px] font-black px-2 py-0.5 rounded-md ${
+              <span className={`text-[0.625rem] font-black px-2 py-0.5 rounded-md ${
                 isCapacityFull ? 'bg-rose-600 text-white' : 'bg-emerald-600 text-white'
               }`}>
                 {isRtl ? 'الحالة:' : 'Status:'} {isCapacityFull ? (isRtl ? 'مكتمل' : 'Full') : (isRtl ? 'متاح' : 'Available')}
@@ -1434,12 +1434,12 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
           <Clock className="w-4 h-4 text-primary shrink-0" />
           <div className="text-start">
             <div className="flex items-center gap-1.5">
-              <span className="text-[11px] font-bold text-muted-foreground">{t('average_exam_time', 'متوسط وقت الكشف التقديري')}:</span>
+              <span className="text-[0.6875rem] font-bold text-muted-foreground">{t('average_exam_time', 'متوسط وقت الكشف التقديري')}:</span>
               <span className="text-xs font-black text-primary font-mono bg-primary/10 px-2 py-0.5 rounded-md border border-primary/20">
                 ~ {dynamicAverageVisitTime} {t('min', 'دقيقة')}
               </span>
             </div>
-            <p className="text-[9.5px] text-muted-foreground font-medium">
+            <p className="text-[0.59375rem] text-muted-foreground font-medium">
               {t('avg_calculated_desc', 'محسوب تلقائياً وتراكمياً من الكشوفات المكتملة')}
             </p>
           </div>
@@ -1511,9 +1511,9 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
               {card.unit && <span className="text-sm font-bold text-muted-foreground">{card.unit}</span>}
             </div>
             <div className="mt-3 flex items-center justify-between gap-2">
-              <p className="truncate text-[11px] font-semibold text-muted-foreground sm:text-xs">{card.sub}</p>
+              <p className="truncate text-[0.6875rem] font-semibold text-muted-foreground sm:text-xs">{card.sub}</p>
               {card.chip && (
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black sm:text-[11px] ${card.chipClass}`}>{card.chip}</span>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[0.625rem] font-black sm:text-[0.6875rem] ${card.chipClass}`}>{card.chip}</span>
               )}
             </div>
             {typeof card.progress === 'number' && (
@@ -1595,7 +1595,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                 }`}
               >
                 <span>{tab.label}</span>
-                <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-mono ${
+                <span className={`text-[0.625rem] px-1.5 py-0.2 rounded-full font-mono ${
                   statusTabFilter === tab.id ? 'bg-white/20 text-current' : 'bg-secondary text-muted-foreground'
                 }`}>
                   {tab.count}
@@ -1678,7 +1678,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                 </div>
               ) : (
                 <div className="divide-y divide-border/70">
-                  <div className="hidden sm:grid grid-cols-[72px_minmax(0,1.6fr)_minmax(0,0.9fr)_72px_minmax(0,0.9fr)_auto] gap-3 bg-secondary/30 px-4 py-2.5 text-[11px] font-black text-muted-foreground">
+                  <div className="hidden sm:grid grid-cols-[72px_minmax(0,1.6fr)_minmax(0,0.9fr)_72px_minmax(0,0.9fr)_auto] gap-3 bg-secondary/30 px-4 py-2.5 text-[0.6875rem] font-black text-muted-foreground">
                     <span>{isRtl ? 'الدور' : 'No.'}</span>
                     <span>{isRtl ? 'المريض' : 'Patient'}</span>
                     <span>{isRtl ? 'الخدمة' : 'Service'}</span>
@@ -1719,7 +1719,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                     : 'bg-secondary text-foreground border border-border'
                                 }`}
                               >
-                                <span className="text-[9px] font-bold opacity-80 leading-none">#</span>
+                                <span className="text-[0.5625rem] font-bold opacity-80 leading-none">#</span>
                                 <span className="text-sm leading-tight font-black">{b.queue_number || '--'}</span>
                               </div>
                               <div className="min-w-0">
@@ -1731,11 +1731,11 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                   {b.patientName}
                                 </Link>
                                 <div className="flex items-center gap-1.5 mt-0.5">
-                                  <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20">
+                                  <span className="text-[0.625rem] font-semibold px-2 py-0.5 rounded-md bg-primary/10 text-primary border border-primary/20">
                                     {tDynamic(b.serviceName) || t('consultation', 'كشف')}
                                   </span>
                                   {canViewMoney && b.servicePrice !== undefined && (
-                                    <span className="text-[10px] font-bold text-muted-foreground">
+                                    <span className="text-[0.625rem] font-bold text-muted-foreground">
                                       {b.servicePrice} {t('egp', 'ج.م')}
                                     </span>
                                   )}
@@ -1749,7 +1749,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                             <button
                               type="button"
                               onClick={() => handleOpenComplaintModal(b)}
-                              className="flex w-full items-start gap-1.5 rounded-lg bg-primary/5 px-2.5 py-1.5 text-start text-[11px] font-bold text-foreground/80"
+                              className="flex w-full items-start gap-1.5 rounded-lg bg-primary/5 px-2.5 py-1.5 text-start text-[0.6875rem] font-bold text-foreground/80"
                             >
                               <ClipboardList className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary" />
                               <span className="line-clamp-2">{b.chiefComplaint}</span>
@@ -1761,23 +1761,23 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                             <div className="flex items-center gap-2">
                               <span className="font-mono text-foreground/80" dir="ltr">{formatPhoneForDisplay(b.phone)}</span>
                               {b.createdAt && (
-                                <span className="text-[10px] text-muted-foreground">
+                                <span className="text-[0.625rem] text-muted-foreground">
                                   {new Date(b.createdAt).toLocaleTimeString(language === 'ar' ? 'ar-EG' : 'en-US', { hour: '2-digit', minute: '2-digit' })}
                                 </span>
                               )}
                             </div>
                             <div className="flex items-center gap-1.5">
                               {b.paymentStatus === 'paid' ? (
-                                <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
+                                <span className="text-[0.625rem] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">
                                   {t('paid', 'مدفوع ✓')}
                                 </span>
                               ) : (
-                                <span className="text-[10px] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
+                                <span className="text-[0.625rem] font-bold text-amber-600 dark:text-amber-400 bg-amber-500/10 px-2 py-0.5 rounded border border-amber-500/20">
                                   {t('unpaid', 'غير مدفوع')}
                                 </span>
                               )}
                               {canViewMoney && b.discount && (
-                                <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                                <span className="text-[0.625rem] font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                                   {t('discount_label', 'خصم')} {b.discount.amount || b.discount.value} {b.discount.type === 'percentage' ? '%' : t('egp', 'ج.م')}
                                 </span>
                               )}
@@ -1895,7 +1895,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                           {/* Expandable Section for Secondary Actions */}
                           {isExpanded && (
                             <div className="p-3 bg-secondary/60 rounded-xl border border-border space-y-2 animate-in fade-in slide-in-from-top-1 duration-150">
-                              <p className="text-[10px] font-bold text-muted-foreground">{t('additional_actions', 'إجراءات إضافية:')}</p>
+                              <p className="text-[0.625rem] font-bold text-muted-foreground">{t('additional_actions', 'إجراءات إضافية:')}</p>
                               <div className="grid grid-cols-2 gap-2">
                                 <Button
                                   size="sm"
@@ -2050,22 +2050,22 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                   {b.patientName}
                                 </Link>
                                 {b.status === 'waiting' && b.priorityNext && (
-                                  <span className="shrink-0 rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-black text-rose-600 dark:text-rose-400">
+                                  <span className="shrink-0 rounded-full bg-rose-500/10 px-2 py-0.5 text-[0.625rem] font-black text-rose-600 dark:text-rose-400">
                                     {isRtl ? 'عاجل' : 'Priority'}
                                   </span>
                                 )}
                                 {b.status === 'waiting' && b.attendance === 'present' && (
-                                  <span className="motion-pop shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-black text-emerald-600 dark:text-emerald-400">
+                                  <span className="motion-pop shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[0.625rem] font-black text-emerald-600 dark:text-emerald-400">
                                     {isRtl ? 'حاضر' : 'Here'}
                                   </span>
                                 )}
                                 {b.status === 'waiting' && b.attendance === 'absent' && (
-                                  <span className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-[10px] font-black text-amber-700 dark:text-amber-400" title={isRtl ? 'محضرش ودوره اتأجل' : 'Was not here; turn postponed'}>
+                                  <span className="shrink-0 rounded-full bg-amber-500/10 px-2 py-0.5 text-[0.625rem] font-black text-amber-700 dark:text-amber-400" title={isRtl ? 'محضرش ودوره اتأجل' : 'Was not here; turn postponed'}>
                                     {isRtl ? `اتأجل${Number(b.postponedCount) > 1 ? ` ×${b.postponedCount}` : ''}` : `Postponed${Number(b.postponedCount) > 1 ? ` ×${b.postponedCount}` : ''}`}
                                   </span>
                                 )}
                                 {canViewMoney && b.discount && (
-                                  <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[10px] font-black text-emerald-600 dark:text-emerald-400">
+                                  <span className="shrink-0 rounded-full bg-emerald-500/10 px-2 py-0.5 text-[0.625rem] font-black text-emerald-600 dark:text-emerald-400">
                                     {t('discount_label', 'خصم:')} {b.discount.amount || b.discount.value}{b.discount.type === 'percentage' ? '%' : ''}
                                   </span>
                                 )}
@@ -2075,7 +2075,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                                 <button
                                   type="button"
                                   onClick={() => handleOpenComplaintModal(b)}
-                                  className="mt-0.5 flex max-w-full items-center gap-1 truncate text-start text-[11px] font-bold text-primary/90 hover:underline"
+                                  className="mt-0.5 flex max-w-full items-center gap-1 truncate text-start text-[0.6875rem] font-bold text-primary/90 hover:underline"
                                   title={b.chiefComplaint}
                                 >
                                   <ClipboardList className="h-3 w-3 shrink-0" />
@@ -2089,7 +2089,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                           <div className="min-w-0">
                             <p className="truncate text-sm font-bold text-foreground">{tDynamic(b.serviceName) || t('consultation', 'كشف')}</p>
                             {canViewMoney && b.servicePrice !== undefined && (
-                              <p className="text-[11px] font-semibold text-muted-foreground">
+                              <p className="text-[0.6875rem] font-semibold text-muted-foreground">
                                 {hasExtendedBill(b) ? resolveAppointmentFinancials(b).netPrice : b.servicePrice} {t('egp', 'ج.م')}
                                 {Array.isArray(b.extraServices) && b.extraServices.length > 0 && (
                                   <span className="ms-1 text-primary">+{b.extraServices.length} {isRtl ? 'خدمة' : 'svc'}</span>
@@ -2106,19 +2106,19 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                           {/* Payment / status */}
                           <div className="flex min-w-0 flex-col items-start gap-1">
                             {b.paymentStatus === 'partial' && b.status !== 'cancelled' ? (
-                              <span className="rounded-full bg-amber-500/10 px-3 py-1 text-[11px] font-black text-amber-700 dark:text-amber-400">
+                              <span className="rounded-full bg-amber-500/10 px-3 py-1 text-[0.6875rem] font-black text-amber-700 dark:text-amber-400">
                                 {canViewMoney
                                   ? (isRtl ? `باقي ${resolveAppointmentFinancials(b).dueAmt} ج.م وهو خارج` : `${resolveAppointmentFinancials(b).dueAmt} EGP due on exit`)
                                   : (isRtl ? 'عليه باقي وهو خارج' : 'Balance due on exit')}
                               </span>
                             ) : b.status === 'cancelled' && b.refundStatus === 'pending' ? (
-                              <span className="rounded-full bg-rose-500/10 px-3 py-1 text-[11px] font-black text-rose-600 dark:text-rose-400">
+                              <span className="rounded-full bg-rose-500/10 px-3 py-1 text-[0.6875rem] font-black text-rose-600 dark:text-rose-400">
                                 {canViewMoney
                                   ? (isRtl ? `ملغي • يسترد ${Number(b.refundDueAmount || 0)} ج.م` : `Cancelled • refund ${Number(b.refundDueAmount || 0)} EGP`)
                                   : (isRtl ? 'ملغي • له استرداد' : 'Cancelled • refund due')}
                               </span>
                             ) : b.status === 'waiting' || b.status === 'in_progress' ? (
-                              <span className={`rounded-full px-3 py-1 text-[11px] font-black ${
+                              <span className={`rounded-full px-3 py-1 text-[0.6875rem] font-black ${
                                 b.paymentStatus === 'paid'
                                   ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
                                   : Number(b.servicePrice) === 0
@@ -2135,7 +2135,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                               getStatusBadge(b.status)
                             )}
                             {b.paymentMethod && b.paymentMethod !== 'cash' && b.paymentStatus !== 'paid' && (
-                              <span className="max-w-full truncate rounded-md bg-sky-500/10 px-2 py-0.5 font-mono text-[10px] font-bold text-sky-700 dark:text-sky-300">
+                              <span className="max-w-full truncate rounded-md bg-sky-500/10 px-2 py-0.5 font-mono text-[0.625rem] font-bold text-sky-700 dark:text-sky-300">
                                 {b.paymentMethod === 'instapay' ? 'InstaPay' : tDynamic('محفظة')}: {b.transferNumber || t('waiting_confirmation', 'بانتظار التأكيد')}
                               </span>
                             )}
@@ -2287,7 +2287,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
               <div className="bg-rose-500/10 border border-rose-500/20 rounded-xl p-3 flex items-center justify-between">
                 <div>
                   <p className="text-xs font-bold text-rose-600 dark:text-rose-400">{t('urgent_priority', 'أولوية عاجلة فورية')}</p>
-                  <p className="text-[11px] text-muted-foreground">{t('urgent_desc', 'تحويل الحالة لمستعجل ليدخل المريض التالي فوراً')}</p>
+                  <p className="text-[0.6875rem] text-muted-foreground">{t('urgent_desc', 'تحويل الحالة لمستعجل ليدخل المريض التالي فوراً')}</p>
                 </div>
                 <Button
                   size="sm"
@@ -2308,7 +2308,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                   className={`w-full h-11 px-3.5 rounded-xl bg-background border border-input text-foreground font-mono font-black text-base focus:outline-none focus:ring-2 focus:ring-primary ${isRtl ? 'text-right' : 'text-left'}`}
                   dir="ltr"
                 />
-                <p className="text-[11px] text-muted-foreground">{t('edit_turn_hint', 'يمكنك تعديل رقم الدور ليأخذ المريض الترتيب المطلوب يدوياً.')}</p>
+                <p className="text-[0.6875rem] text-muted-foreground">{t('edit_turn_hint', 'يمكنك تعديل رقم الدور ليأخذ المريض الترتيب المطلوب يدوياً.')}</p>
               </div>
 
               {showRescheduleAction && (
@@ -2418,7 +2418,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
                 placeholder={isRtl ? 'مثال: ألم في البطن من 3 أيام مع ترجيع' : 'e.g. Abdominal pain for 3 days with vomiting'}
                 className="w-full resize-none rounded-xl border border-input bg-background p-3 text-sm font-semibold leading-relaxed text-foreground focus:outline-none focus:ring-2 focus:ring-primary"
               />
-              <div className="flex items-center justify-between text-[11px] font-semibold text-muted-foreground">
+              <div className="flex items-center justify-between text-[0.6875rem] font-semibold text-muted-foreground">
                 <span>{isRtl ? 'هتظهر للدكتور في ملخص الحالة لما المريض يدخل.' : 'The doctor sees it in the case summary when the patient goes in.'}</span>
                 <span className="tabular-nums" dir="ltr">{complaintText.length}/500</span>
               </div>

@@ -116,7 +116,7 @@ function MiniChart({ spec, points, isRtl }: { spec: ChartSpec; points: VitalsPoi
       <div className="flex items-start justify-between gap-2">
         <div>
           <h4 className="text-xs font-black text-foreground">{spec.title}</h4>
-          <p className="mt-0.5 text-[11px] font-semibold text-muted-foreground">
+          <p className="mt-0.5 text-[0.6875rem] font-semibold text-muted-foreground">
             {isRtl ? 'آخر قراءة' : 'Latest'}{' '}
             <bdi className="font-mono font-black text-foreground">
               {spec.series.map((s) => latest[s.key] ?? '—').join('/')}
@@ -127,7 +127,7 @@ function MiniChart({ spec, points, isRtl }: { spec: ChartSpec; points: VitalsPoi
         <button
           type="button"
           onClick={() => setShowTable((v) => !v)}
-          className="rounded-lg px-2 py-1 text-[11px] font-bold text-primary hover:bg-primary/10"
+          className="rounded-lg px-2 py-1 text-[0.6875rem] font-bold text-primary hover:bg-primary/10"
           aria-expanded={showTable}
           aria-controls={`${uid}-table`}
         >
@@ -136,7 +136,7 @@ function MiniChart({ spec, points, isRtl }: { spec: ChartSpec; points: VitalsPoi
       </div>
 
       {spec.series.length > 1 && (
-        <div className="mt-2 flex items-center gap-3 text-[11px] font-bold text-muted-foreground">
+        <div className="mt-2 flex items-center gap-3 text-[0.6875rem] font-bold text-muted-foreground">
           {spec.series.map((s) => (
             <span key={s.key} className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full" style={{ background: s.color }} aria-hidden />
@@ -149,7 +149,7 @@ function MiniChart({ spec, points, isRtl }: { spec: ChartSpec; points: VitalsPoi
       {showTable ? (
         <table id={`${uid}-table`} className="mt-3 w-full text-start text-xs">
           <thead>
-            <tr className="text-[11px] text-muted-foreground">
+            <tr className="text-[0.6875rem] text-muted-foreground">
               <th className="py-1 text-start font-bold">{isRtl ? 'التاريخ' : 'Date'}</th>
               {spec.series.map((s) => (
                 <th key={s.key} className="py-1 text-start font-bold">{s.label}</th>
@@ -236,7 +236,7 @@ function MiniChart({ spec, points, isRtl }: { spec: ChartSpec; points: VitalsPoi
           </svg>
           {active && hover !== null && (
             <div
-              className="pointer-events-none absolute top-0 z-10 rounded-xl border border-border bg-popover px-2.5 py-1.5 text-[11px] shadow-lg"
+              className="pointer-events-none absolute top-0 z-10 rounded-xl border border-border bg-popover px-2.5 py-1.5 text-[0.6875rem] shadow-lg"
               style={{ insetInlineStart: `${Math.min(70, Math.max(0, ((isRtl ? W - xPos(hover) : xPos(hover)) / W) * 100 - 15))}%` }}
               role="status"
             >

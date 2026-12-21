@@ -39,7 +39,7 @@ export function AttendanceNoShowCard({
             <h3 className="font-black text-sm text-foreground flex items-center gap-2">
               <span>{language === 'en' ? 'Attendance, Cancellation & No-Show' : 'نسب الحضور والإلغاء وعدم الحضور'}</span>
             </h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-[0.6875rem] text-muted-foreground mt-0.5">
               {language === 'en'
                 ? 'Rate of completed appointments vs cancellations & no-shows'
                 : 'معدل الحضور الفعلي للمواعيد المحسومة واستبعاد الحجوزات القادمة'}
@@ -49,7 +49,7 @@ export function AttendanceNoShowCard({
 
         {/* Undecided Notice */}
         {totalUndecided > 0 && (
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[11px] font-bold bg-secondary text-muted-foreground border border-border/70">
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-[0.6875rem] font-bold bg-secondary text-muted-foreground border border-border/70">
             <HelpCircle className="w-3.5 h-3.5" />
             <span>{totalUndecided} {language === 'en' ? 'Upcoming / Undecided' : 'حجز قادم / غير محسوم'}</span>
           </div>
@@ -141,7 +141,7 @@ export function AttendanceNoShowCard({
       </div>
 
       {/* Explanatory Footnote & Denominator Callout */}
-      <div className="pt-2 border-t border-border/60 text-[10px] text-muted-foreground flex flex-wrap items-center justify-between gap-2">
+      <div className="pt-2 border-t border-border/60 text-[0.625rem] text-muted-foreground flex flex-wrap items-center justify-between gap-2">
         <span>
           📌 <strong>{isRtl ? 'المقام المعتمد في الحساب:' : 'Calculation base:'}</strong> {isRtl ? `إجمالي الحجوزات المحسومة داخل الفترة (${totalResolved} حجز).` : `Total resolved bookings in the period (${totalResolved} bookings).`}
         </span>

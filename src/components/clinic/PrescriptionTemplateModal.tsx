@@ -383,7 +383,7 @@ export function PrescriptionTemplateModal({
           : (isRtl ? 'جهّز بروتوكول علاج تطبّقه على الروشتة بضغطة واحدة' : 'Prepare a treatment protocol you can apply to prescriptions in one click')}
       >
         {templateToEdit?.isBuiltin && (
-          <span className="mt-2 inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[10px] font-bold text-primary">
+          <span className="mt-2 inline-flex rounded-full bg-primary/10 px-2 py-0.5 text-[0.625rem] font-bold text-primary">
             {isRtl ? 'تخصيص للعيادة' : 'Clinic customization'}
           </span>
         )}
@@ -399,7 +399,7 @@ export function PrescriptionTemplateModal({
                   <span className="text-rose-500 font-black">*</span>
                 </span>
                 {nameError && (
-                  <span className="text-[11px] font-bold text-rose-500 animate-pulse">
+                  <span className="text-[0.6875rem] font-bold text-rose-500 animate-pulse">
                     {nameError}
                   </span>
                 )}
@@ -489,8 +489,8 @@ export function PrescriptionTemplateModal({
                   className="p-3.5 rounded-2xl bg-secondary/30 border border-border/80 space-y-2.5 relative group"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-black text-muted-foreground flex items-center gap-1.5">
-                      <span className="w-5 h-5 rounded-md bg-secondary text-foreground text-[10px] font-mono flex items-center justify-center">
+                    <span className="text-[0.6875rem] font-black text-muted-foreground flex items-center gap-1.5">
+                      <span className="w-5 h-5 rounded-md bg-secondary text-foreground text-[0.625rem] font-mono flex items-center justify-center">
                         {index + 1}
                       </span>
                       <span>{isRtl ? 'دواء' : 'Medicine'} #{index + 1}</span>
@@ -520,7 +520,7 @@ export function PrescriptionTemplateModal({
                       {/* Autocomplete Dropdown */}
                       {activeSearchIndex === index && drugSearchResults.length > 0 && (
                         <div className="absolute top-full start-0 w-full mt-1 bg-card border border-border shadow-2xl rounded-2xl z-50 overflow-hidden divide-y divide-border">
-                          <div className="p-1.5 bg-secondary/50 text-[10px] font-bold text-muted-foreground flex items-center justify-between">
+                          <div className="p-1.5 bg-secondary/50 text-[0.625rem] font-bold text-muted-foreground flex items-center justify-between">
                             <span className="flex items-center gap-1">
                               <Sparkles className="w-3 h-3 text-primary" />
                               <span>{isRtl ? 'دليل الأدوية' : 'Drug directory'}</span>
@@ -545,7 +545,7 @@ export function PrescriptionTemplateModal({
                                 >
                                   <span className="font-bold text-foreground block truncate">{trade}</span>
                                   {m.form && (
-                                    <span className="text-[10px] text-muted-foreground">{m.form}</span>
+                                    <span className="text-[0.625rem] text-muted-foreground">{m.form}</span>
                                   )}
                                 </button>
                               )
@@ -582,7 +582,7 @@ export function PrescriptionTemplateModal({
                       value={drug.notes || ''}
                       onChange={e => handleUpdateDrug(index, 'notes', e.target.value)}
                       placeholder={isRtl ? 'ملاحظات أو طريقة الاستخدام (مثال: بعد الأكل بساعة، قبل النوم...)' : 'Notes or usage (e.g. one hour after meals, at bedtime...)'}
-                      className="h-8 text-[11px] rounded-lg bg-background/60 border-border text-foreground placeholder:text-muted-foreground/70"
+                      className="h-8 text-[0.6875rem] rounded-lg bg-background/60 border-border text-foreground placeholder:text-muted-foreground/70"
                     />
                   </div>
                 </div>

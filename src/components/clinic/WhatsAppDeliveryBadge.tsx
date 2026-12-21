@@ -135,7 +135,7 @@ export function WhatsAppDeliveryBadge({
     <span
       title={tooltip}
       className={`inline-flex items-center gap-1.5 rounded-xl border font-bold ${
-        compact ? 'px-2.5 py-1 text-[11px]' : 'px-3 py-1.5 text-xs'
+        compact ? 'px-2.5 py-1 text-[0.6875rem]' : 'px-3 py-1.5 text-xs'
       } ${meta.classes}`}
     >
       <Icon className={`w-3.5 h-3.5 shrink-0 ${status === 'processing' ? 'animate-spin' : ''}`} />

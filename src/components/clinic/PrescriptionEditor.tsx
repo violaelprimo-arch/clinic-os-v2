@@ -2034,7 +2034,7 @@ export function PrescriptionEditor({
             <h1 className={`truncate font-black text-foreground ${embeddedInWorkspace ? 'text-base' : 'text-lg sm:text-xl'}`}>
               {embeddedInWorkspace ? (isRtl ? 'الروشتة' : 'Prescription') : t('issue_rx_title', 'إصدار روشتة طبية (A4 Premium)')}
             </h1>
-            <div className="flex items-center gap-1.5 text-[11px] font-bold" aria-live="polite">
+            <div className="flex items-center gap-1.5 text-[0.6875rem] font-bold" aria-live="polite">
               {draftSyncStatus === 'saving' && (
                 <span className="inline-flex items-center gap-1 text-sky-600 dark:text-sky-300"><Loader2 className="h-3 w-3 animate-spin" />{isRtl ? 'جاري الحفظ...' : 'Saving...'}</span>
               )}
@@ -2157,7 +2157,7 @@ export function PrescriptionEditor({
           {/* Patient Details Card */}
           <div className="yc-sec motion-enter p-5 space-y-4">
             <div className="flex items-center justify-between flex-wrap gap-2">
-              <h3 className="flex items-center gap-2.5 text-[15px] font-black text-foreground">
+              <h3 className="flex items-center gap-2.5 text-[0.9375rem] font-black text-foreground">
                 <span className="yc-sec-step">1</span>
                 {isRtl ? 'الكشف' : 'Consultation'}
               </h3>
@@ -2184,7 +2184,7 @@ export function PrescriptionEditor({
                   >
                     <ExternalLink className="w-3.5 h-3.5" />
                     <span>{t('open_patient_profile', 'فتح ملف المريض')}</span>
-                    <span className="text-[10px] font-normal opacity-80">({t('select_patient_first', 'اختر المريض أولًا')})</span>
+                    <span className="text-[0.625rem] font-normal opacity-80">({t('select_patient_first', 'اختر المريض أولًا')})</span>
                   </button>
                 )}
 
@@ -2322,7 +2322,7 @@ export function PrescriptionEditor({
               {showAllergiesInput && (
                 <div className="motion-fade grid sm:grid-cols-2 gap-3 p-3 rounded-xl bg-secondary/40 border border-border">
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1">
+                    <Label className="text-[0.6875rem] font-bold text-rose-600 dark:text-rose-400 flex items-center gap-1">
                       <AlertTriangle className="w-3 h-3" />
                       <span>{isRtl ? 'حساسية الأدوية (مثال: بنسلين، سلفا، أسبرين)' : 'Drug allergies (e.g. penicillin, sulfa, aspirin)'}</span>
                     </Label>
@@ -2335,7 +2335,7 @@ export function PrescriptionEditor({
                   </div>
 
                   <div className="space-y-1">
-                    <Label className="text-[11px] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                    <Label className="text-[0.6875rem] font-bold text-amber-600 dark:text-amber-400 flex items-center gap-1">
                       <Activity className="w-3 h-3" />
                       <span>{isRtl ? 'أمراض مزمنة (مثال: ضغط، سكر، ربو، كلى)' : 'Chronic diseases (e.g. hypertension, diabetes, asthma, kidney)'}</span>
                     </Label>
@@ -2456,7 +2456,7 @@ export function PrescriptionEditor({
                   <Label className="text-xs font-bold text-foreground block">
                     {language === 'en' ? 'Follow-up Date' : 'موعد المتابعة القادم'}
                   </Label>
-                  <p className="text-[10.5px] text-muted-foreground">
+                  <p className="text-[0.65625rem] text-muted-foreground">
                     {language === 'en' ? 'Optional return visit date shown on prescription' : 'اختياري — يظهر على الروشتة وملف المريض'}
                   </p>
                 </div>
@@ -2475,7 +2475,7 @@ export function PrescriptionEditor({
                       d.setDate(d.getDate() + opt.days)
                       setFollowUpDate(new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(d))
                     }}
-                    className="px-2 py-1 text-[10.5px] font-bold rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 cursor-pointer"
+                    className="px-2 py-1 text-[0.65625rem] font-bold rounded-lg bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 cursor-pointer"
                   >
                     {opt.label}
                   </button>
@@ -2537,7 +2537,7 @@ export function PrescriptionEditor({
           {/* Medicines Prescription Section */}
           <div className={`yc-sec motion-enter p-5 space-y-4 ${drugSearch.trim() ? "relative z-30" : ""}`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="flex items-center gap-2.5 text-[15px] font-black text-foreground">
+              <h3 className="flex items-center gap-2.5 text-[0.9375rem] font-black text-foreground">
                 <span className="yc-sec-step">2</span>
                 {isRtl ? 'الأدوية' : 'Medicines'}
                 {drugs.length > 0 && <span className="yc-dx-tab-count">{drugs.length}</span>}
@@ -2545,7 +2545,7 @@ export function PrescriptionEditor({
               <div className="flex items-center gap-2">
                 {/* Global Prescription Dictation Language Pill */}
                 <div
-                  className="flex items-center gap-1 bg-secondary/80 px-2 py-1 rounded-xl border border-border text-[11px]"
+                  className="flex items-center gap-1 bg-secondary/80 px-2 py-1 rounded-xl border border-border text-[0.6875rem]"
                   title={(isRtl ? 'تغيير لغة الإملاء الصوتي لكافة الحقول (عربي / إنجليزي)' : 'Change voice dictation language for all fields (Arabic / English)')}
                 >
                   <span className="text-muted-foreground font-medium">{isRtl ? 'الإملاء:' : 'Dictation:'}</span>
@@ -2597,7 +2597,7 @@ export function PrescriptionEditor({
                   <RotateCcw className="h-4 w-4 shrink-0 text-[#087CF4]" />
                   <span className="min-w-0">
                     <span className="block text-sm font-black text-foreground">{isRtl ? 'كرر روشتة الزيارة اللي فاتت' : 'Repeat last visit\'s prescription'}</span>
-                    <span className="block truncate text-[11px] font-semibold text-muted-foreground" dir="auto">
+                    <span className="block truncate text-[0.6875rem] font-semibold text-muted-foreground" dir="auto">
                       {lastRxCandidate.date} · {lastRxCandidate.drugs.map((d: any) => d?.name).filter(Boolean).slice(0, 3).join(' · ')}
                     </span>
                   </span>
@@ -2609,7 +2609,7 @@ export function PrescriptionEditor({
             {/* One tap: the clinic's most-written drugs with their usual dose */}
             {frequentDrugs.length > 0 && (
               <div className="space-y-1.5">
-                <span className="flex items-center gap-1.5 text-[11px] font-black text-muted-foreground">
+                <span className="flex items-center gap-1.5 text-[0.6875rem] font-black text-muted-foreground">
                   <Zap className="h-3.5 w-3.5 text-[#087CF4]" />
                   {isRtl ? 'أكتر أدوية بتكتبها' : 'Your most-written drugs'}
                 </span>
@@ -2625,7 +2625,7 @@ export function PrescriptionEditor({
                         type="button"
                         disabled={already}
                         onClick={() => addDrug(fd.name, fd.dosage, fd.duration)}
-                        className={`motion-press inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-bold text-foreground disabled:opacity-40 ${
+                        className={`motion-press inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[0.6875rem] font-bold text-foreground disabled:opacity-40 ${
                           chipAllergy?.severity === 'major'
                             ? 'border-rose-400 bg-rose-50 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/30 dark:text-rose-300'
                             : 'border-[#087CF4]/20 bg-[#087CF4]/5 hover:border-[#087CF4]/45 hover:bg-[#087CF4]/10'
@@ -2647,18 +2647,18 @@ export function PrescriptionEditor({
               <>
                 {favoriteDrugs.length > 0 && (<div className="space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="text-[11px] font-bold text-foreground flex items-center gap-1.5">
+                    <span className="text-[0.6875rem] font-bold text-foreground flex items-center gap-1.5">
                       <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-500" />
                       {t('favorite_drugs', 'الأدوية المفضلة (دليل الأدوية):')}
                       {favoriteDrugs.length > 0 && (
-                        <span className="text-[10px] bg-amber-500/10 text-amber-600 dark:text-amber-400 px-1.5 py-0.2 rounded-md font-bold">
+                        <span className="text-[0.625rem] bg-amber-500/10 text-amber-600 dark:text-amber-400 px-1.5 py-0.2 rounded-md font-bold">
                           {favoriteDrugs.length}
                         </span>
                       )}
                     </span>
                     <Link
                       href={`/clinic/${slug}/admin/drugs`}
-                      className="text-[11px] text-primary hover:underline font-bold flex items-center gap-1"
+                      className="text-[0.6875rem] text-primary hover:underline font-bold flex items-center gap-1"
                       title={language === 'en' ? 'Manage favorite drugs in Directory' : 'إدارة وتحديد الأدوية المفضلة من دليل الأدوية'}
                     >
                       <span>{language === 'en' ? 'Drug Directory' : 'دليل الأدوية'}</span>
@@ -2673,7 +2673,7 @@ export function PrescriptionEditor({
                           key={i}
                           type="button"
                           onClick={() => addDrug(fav, language === 'en' ? '1 tablet q12h' : 'قرص كل 12 ساعة', language === 'en' ? 'for 5 days' : 'لمدة 5 أيام')}
-                          className="px-2.5 py-1 text-[11px] font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/20 hover:border-amber-500/40 rounded-lg transition-colors cursor-pointer flex items-center gap-1 active:scale-95"
+                          className="px-2.5 py-1 text-[0.6875rem] font-bold bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 border border-amber-500/20 hover:border-amber-500/40 rounded-lg transition-colors cursor-pointer flex items-center gap-1 active:scale-95"
                           title={language === 'en' ? `Add ${fav} to prescription` : `إضافة ${fav} إلى الروشتة`}
                         >
                           <Plus className="w-3 h-3 text-amber-600 dark:text-amber-400" />
@@ -2718,17 +2718,17 @@ export function PrescriptionEditor({
                     <div className="absolute top-full start-0 w-full mt-1 bg-card border border-border shadow-2xl rounded-2xl z-50 overflow-hidden divide-y divide-border">
                       {filteredSearchDrugs.length > 0 ? (
                         <>
-                          <div className="p-2 bg-secondary/50 text-[11px] font-bold text-muted-foreground flex items-center justify-between">
+                          <div className="p-2 bg-secondary/50 text-[0.6875rem] font-bold text-muted-foreground flex items-center justify-between">
                             <span className="flex items-center gap-1.5">
                               <Sparkles className="w-3.5 h-3.5 text-primary" />
                               {language === 'en' ? 'Egyptian Drug Database Matches' : 'الأدوية المطابقة (دليل دواء مصر)'}
                             </span>
-                            <span className="text-[10px] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-black">
+                            <span className="text-[0.625rem] bg-primary/10 text-primary px-2 py-0.5 rounded-full font-black">
                               {filteredSearchDrugs.length} {language === 'en' ? 'results' : 'نتائج'}
                             </span>
                           </div>
                           {searchSafety.alternatives.length > 0 && (
-                            <div className="flex flex-wrap items-center gap-1.5 bg-rose-50 px-2.5 py-2 text-[11px] dark:bg-rose-950/30" role="status">
+                            <div className="flex flex-wrap items-center gap-1.5 bg-rose-50 px-2.5 py-2 text-[0.6875rem] dark:bg-rose-950/30" role="status">
                               <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-rose-600" />
                               <span className="font-black text-rose-700 dark:text-rose-300">
                                 {isRtl ? `${searchSafety.flagged} من النتايج فيها حساسية للمريض. بدائل ممكن تفكر فيها:` : `${searchSafety.flagged} results conflict with the patient's allergy. Options to consider:`}
@@ -2777,14 +2777,14 @@ export function PrescriptionEditor({
                                         {tradeAr || tradeEn}
                                       </span>
                                       {tradeAr && tradeEn && (
-                                        <span className="text-[11px] font-mono text-muted-foreground">
+                                        <span className="text-[0.6875rem] font-mono text-muted-foreground">
                                           ({tradeEn})
                                         </span>
                                       )}
                                     </div>
-                                    <div className="flex items-center gap-2 mt-0.5 text-[10px] text-muted-foreground flex-wrap">
+                                    <div className="flex items-center gap-2 mt-0.5 text-[0.625rem] text-muted-foreground flex-wrap">
                                       {d.form && (
-                                        <span className="bg-secondary px-1.5 py-0.5 rounded text-[10px] font-semibold text-foreground/80">
+                                        <span className="bg-secondary px-1.5 py-0.5 rounded text-[0.625rem] font-semibold text-foreground/80">
                                           {tDynamic(d.form)}
                                         </span>
                                       )}
@@ -2800,7 +2800,7 @@ export function PrescriptionEditor({
                                       )}
                                     </div>
                                     {(allergyAlert || firstInteraction) && (
-                                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[10px] font-black">
+                                      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[0.625rem] font-black">
                                         {allergyAlert && (
                                           <span className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 ${allergyAlert.severity === 'major' ? 'bg-rose-600 text-white' : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'}`}>
                                             <AlertTriangle className="h-3 w-3" />
@@ -2819,15 +2819,15 @@ export function PrescriptionEditor({
 
                                   <div className="shrink-0 flex flex-col items-end gap-1">
                                     {priceVal > 0 ? (
-                                      <span className="px-2 py-0.5 rounded-lg text-[11px] font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                                      <span className="px-2 py-0.5 rounded-lg text-[0.6875rem] font-black bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                                         {priceVal} {language === 'en' ? 'EGP' : 'ج.م'}
                                       </span>
                                     ) : (
-                                      <span className="text-[10px] text-muted-foreground">
+                                      <span className="text-[0.625rem] text-muted-foreground">
                                         {language === 'en' ? 'Official' : 'تسعيرة معتمدة'}
                                       </span>
                                     )}
-                                    <span className="text-[9px] font-bold text-primary opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <span className="text-[0.5625rem] font-bold text-primary opacity-0 group-hover:opacity-100 transition-opacity">
                                       + {language === 'en' ? 'Add' : 'إضافة للروشتة'}
                                     </span>
                                   </div>
@@ -2838,7 +2838,7 @@ export function PrescriptionEditor({
 
                           {/* National Directory Direct Live Query Option */}
                           <div className="p-2 bg-secondary/30 flex items-center justify-between gap-2 border-t border-border">
-                            <span className="text-[10px] text-muted-foreground flex items-center gap-1">
+                            <span className="text-[0.625rem] text-muted-foreground flex items-center gap-1">
                               <Globe className="w-3 h-3 text-primary shrink-0" />
                               <span>{language === 'en' ? 'Official Drug Directory Search (27,600+ drugs)' : 'بحث مباشر في دليل الأدوية المصرية (27,600+ دواء)'}</span>
                             </span>
@@ -2858,7 +2858,7 @@ export function PrescriptionEditor({
                                   setIsLiveSyncing(false)
                                 }
                               }}
-                              className="h-6 text-[10px] font-black px-2 bg-primary/10 hover:bg-primary text-primary hover:text-white border-primary/20 rounded-lg cursor-pointer"
+                              className="h-6 text-[0.625rem] font-black px-2 bg-primary/10 hover:bg-primary text-primary hover:text-white border-primary/20 rounded-lg cursor-pointer"
                             >
                               {isLiveSyncing ? (
                                 <>
@@ -2940,7 +2940,7 @@ export function PrescriptionEditor({
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
                     <div className="min-w-0">
                       <p className="font-black">
-                        <span className="me-1.5 rounded-md bg-current/10 px-1.5 py-0.5 text-[10px]">
+                        <span className="me-1.5 rounded-md bg-current/10 px-1.5 py-0.5 text-[0.625rem]">
                           {it.severity === 'major' ? (isRtl ? 'تداخل خطير' : 'Major') : isRtl ? 'تداخل متوسط' : 'Moderate'}
                         </span>
                         <bdi>{it.drugA}</bdi> + <bdi>{it.drugB}</bdi>
@@ -2949,7 +2949,7 @@ export function PrescriptionEditor({
                     </div>
                   </div>
                 ))}
-                <p className="text-[10px] font-semibold text-muted-foreground">
+                <p className="text-[0.625rem] font-semibold text-muted-foreground">
                   {isRtl ? 'تنبيه مساعد لأشهر التداخلات بس — مش بديل عن مراجعتك.' : 'Assistant check for common interactions only — not a substitute for your review.'}
                 </p>
               </div>
@@ -3078,7 +3078,7 @@ export function PrescriptionEditor({
             </div>
 
             {/* Review reminder: one quiet line */}
-            <p className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+            <p className="flex items-center gap-1.5 text-[0.6875rem] font-semibold text-muted-foreground">
               <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-amber-500" />
               {isRtl ? 'راجع أسماء الأدوية والجرعات قبل الحفظ — الإملاء الصوتي بيكتب زي ما اتقال بالظبط.' : 'Review drug names and doses before saving — dictation writes exactly what was said.'}
             </p>
@@ -3087,7 +3087,7 @@ export function PrescriptionEditor({
           {/* Unified Lab Tests & Radiology Orders Section (الأشعة والتحاليل المطلوبة) */}
           <div className="yc-sec motion-enter p-5 space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h3 className="flex items-center gap-2.5 text-[15px] font-black text-foreground">
+              <h3 className="flex items-center gap-2.5 text-[0.9375rem] font-black text-foreground">
                 <span className="yc-sec-step">3</span>
                 <span>{language === 'en' ? 'Labs & imaging' : 'التحاليل والأشعة'}</span>
               </h3>
@@ -3113,7 +3113,7 @@ export function PrescriptionEditor({
                       className="w-full text-right px-3 py-2 rounded-lg text-xs font-bold hover:bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 flex items-center justify-between cursor-pointer"
                     >
                       <span>+ إضافة أشعة</span>
-                      <span className="text-[10px] opacity-75">Radiology</span>
+                      <span className="text-[0.625rem] opacity-75">Radiology</span>
                     </button>
                     <button
                       type="button"
@@ -3124,7 +3124,7 @@ export function PrescriptionEditor({
                       className="w-full text-right px-3 py-2 rounded-lg text-xs font-bold hover:bg-primary/10 text-primary flex items-center justify-between cursor-pointer"
                     >
                       <span>+ إضافة تحليل</span>
-                      <span className="text-[10px] opacity-75">Lab</span>
+                      <span className="text-[0.625rem] opacity-75">Lab</span>
                     </button>
                   </div>
                 )}
@@ -3146,7 +3146,7 @@ export function PrescriptionEditor({
               {labRadSearch.trim() ? (
                 <div className="flex flex-wrap gap-1.5 max-h-40 overflow-y-auto p-2 rounded-xl bg-muted/40 border border-border">
                   {searchedLabAndRad.length === 0 ? (
-                    <span className="text-[11px] text-muted-foreground px-1">
+                    <span className="text-[0.6875rem] text-muted-foreground px-1">
                       لا توجد نتائج مطابقة — يمكنك الضغط على «إضافة أشعة أو تحليل» لكتابته يدوياً.
                     </span>
                   ) : (
@@ -3158,14 +3158,14 @@ export function PrescriptionEditor({
                           addRadiologyOrder(item)
                           setLabRadSearch('')
                         }}
-                        className={`px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-colors cursor-pointer flex items-center gap-1.5 ${
+                        className={`px-2.5 py-1 text-[0.6875rem] font-bold rounded-lg border transition-colors cursor-pointer flex items-center gap-1.5 ${
                           item.type === 'lab'
                             ? 'bg-primary/10 hover:bg-primary/20 text-primary border-primary/20'
                             : 'bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border-indigo-500/20'
                         }`}
                       >
                         <span>+ {item.name}</span>
-                        <span className="text-[9px] opacity-75 px-1 rounded bg-background/60">
+                        <span className="text-[0.5625rem] opacity-75 px-1 rounded bg-background/60">
                           {item.type === 'lab' ? (isRtl ? 'تحليل' : 'Lab') : (isRtl ? 'أشعة' : 'Radiology')}
                         </span>
                       </button>
@@ -3174,7 +3174,7 @@ export function PrescriptionEditor({
                 </div>
               ) : (
                 <div className="space-y-1.5">
-                  <span className="text-[10px] font-bold text-muted-foreground block">
+                  <span className="text-[0.625rem] font-bold text-muted-foreground block">
                     {isRtl ? 'الأكثر استخداماً في العيادة:' : 'Most used in this clinic:'}
                   </span>
                   <div className="flex flex-wrap gap-1.5">
@@ -3183,14 +3183,14 @@ export function PrescriptionEditor({
                         key={preset.name}
                         type="button"
                         onClick={() => addRadiologyOrder(preset)}
-                        className={`px-2.5 py-1 text-[11px] font-bold rounded-lg border transition-colors cursor-pointer flex items-center gap-1.5 ${
+                        className={`px-2.5 py-1 text-[0.6875rem] font-bold rounded-lg border transition-colors cursor-pointer flex items-center gap-1.5 ${
                           preset.type === 'lab'
                             ? 'bg-primary/10 hover:bg-primary/20 text-primary border-primary/20'
                             : 'bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 border-indigo-500/20'
                         }`}
                       >
                         <span>+ {preset.name}</span>
-                        <span className="text-[9px] opacity-75 px-1 rounded bg-background/60">
+                        <span className="text-[0.5625rem] opacity-75 px-1 rounded bg-background/60">
                           {preset.type === 'lab' ? (isRtl ? 'تحليل' : 'Lab') : (isRtl ? 'أشعة' : 'Radiology')}
                         </span>
                       </button>
@@ -3216,14 +3216,14 @@ export function PrescriptionEditor({
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2">
                           <span
-                            className={`text-[11px] font-black ${
+                            className={`text-[0.6875rem] font-black ${
                               isLabItem ? 'text-primary' : 'text-indigo-700 dark:text-indigo-300'
                             }`}
                           >
                             {isLabItem ? (isRtl ? `تحليل #${rIdx + 1}` : `Lab test #${rIdx + 1}`) : (isRtl ? `أشعة #${rIdx + 1}` : `Radiology #${rIdx + 1}`)}
                           </span>
                           <span
-                            className={`px-1.5 py-0.5 rounded text-[9px] font-bold ${
+                            className={`px-1.5 py-0.5 rounded text-[0.5625rem] font-bold ${
                               isLabItem
                                 ? 'bg-primary/15 text-primary'
                                 : 'bg-indigo-500/15 text-indigo-700 dark:text-indigo-300'
@@ -3242,7 +3242,7 @@ export function PrescriptionEditor({
                                 rad.urgency === 'urgent' ? 'routine' : 'urgent',
                               )
                             }
-                            className={`px-2 py-0.5 rounded-md text-[10px] font-bold cursor-pointer border ${
+                            className={`px-2 py-0.5 rounded-md text-[0.625rem] font-bold cursor-pointer border ${
                               rad.urgency === 'urgent'
                                 ? 'bg-rose-500 text-white border-rose-500'
                                 : 'bg-background text-muted-foreground border-border'
@@ -3366,7 +3366,7 @@ export function PrescriptionEditor({
                   >
                     <span>{p.icon}</span>
                     <span className="truncate max-w-[120px] sm:max-w-[180px]">{p.name.split('(')[0].trim()}</span>
-                    <span className="text-[10px] text-muted-foreground font-normal shrink-0">({p.drugs.length})</span>
+                    <span className="text-[0.625rem] text-muted-foreground font-normal shrink-0">({p.drugs.length})</span>
                   </button>
 
                   <div className="flex items-center pe-1 ps-0.5 border-s border-border/60 gap-0.5 shrink-0 bg-background/50 opacity-80 group-hover/tmpl:opacity-100 transition-opacity">
@@ -3413,7 +3413,7 @@ export function PrescriptionEditor({
                   >
                     <Star className="w-3 h-3 fill-amber-400 text-amber-500 shrink-0" />
                     <span className="truncate max-w-[120px] sm:max-w-[180px]">{cp.name}</span>
-                    <span className="text-[10px] opacity-75 shrink-0">({cp.drugs?.length || 0})</span>
+                    <span className="text-[0.625rem] opacity-75 shrink-0">({cp.drugs?.length || 0})</span>
                   </button>
 
                   <div className="flex items-center pe-1 ps-0.5 border-s border-amber-500/20 gap-0.5 shrink-0 bg-background/50 opacity-80 group-hover/tmpl:opacity-100 transition-opacity">
@@ -3526,7 +3526,7 @@ export function PrescriptionEditor({
                 >
                   <ZoomOut className="w-3.5 h-3.5" />
                 </button>
-                <span className="font-mono text-[11px] font-bold text-foreground px-1.5 min-w-[42px] text-center">
+                <span className="font-mono text-[0.6875rem] font-bold text-foreground px-1.5 min-w-[42px] text-center">
                   {Math.round(currentScale * 100)}%
                 </span>
                 <button
@@ -3673,9 +3673,9 @@ export function PrescriptionEditor({
                 <div>
                   <h4 className="font-black text-xs text-foreground flex items-center gap-1.5">
                     <span>{isRtl ? 'العلامات الحيوية (Vital Signs)' : 'Vital Signs'}</span>
-                    <Badge variant="secondary" className="text-[10px] bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20">{isRtl ? 'فحص سريري' : 'Clinical exam'}</Badge>
+                    <Badge variant="secondary" className="text-[0.625rem] bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20">{isRtl ? 'فحص سريري' : 'Clinical exam'}</Badge>
                   </h4>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-[0.6875rem] text-muted-foreground">
                     {isRtl ? 'ضغط الدم، النبض، الحرارة، السكر العشوائي، والوزن' : 'Blood pressure, pulse, temperature, random sugar, and weight'}
                   </p>
                 </div>
@@ -3688,7 +3688,7 @@ export function PrescriptionEditor({
                   variant="outline"
                   onClick={handleSaveVitalsOnly}
                   disabled={isSavingVitals}
-                  className="h-7 text-[11px] font-bold border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 rounded-xl gap-1 cursor-pointer"
+                  className="h-7 text-[0.6875rem] font-bold border-rose-500/30 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 rounded-xl gap-1 cursor-pointer"
                   title={(isRtl ? 'حفظ وتحديث العلامات الحيوية للكشف' : 'Save vital signs for this consultation')}
                 >
                   <Save className="w-3 h-3" />
@@ -3701,9 +3701,9 @@ export function PrescriptionEditor({
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
               {/* BP Systolic */}
               <div className="space-y-1">
-                <label className="text-[10.5px] font-bold text-muted-foreground flex items-center justify-between">
+                <label className="text-[0.65625rem] font-bold text-muted-foreground flex items-center justify-between">
                   <span>{isRtl ? 'ضغط انقباضي (SYS)' : 'Systolic (SYS)'}</span>
-                  <span className="text-[9.5px] text-slate-400">mmHg</span>
+                  <span className="text-[0.59375rem] text-slate-400">mmHg</span>
                 </label>
                 <Input
                   type="number"
@@ -3716,9 +3716,9 @@ export function PrescriptionEditor({
 
               {/* BP Diastolic */}
               <div className="space-y-1">
-                <label className="text-[10.5px] font-bold text-muted-foreground flex items-center justify-between">
+                <label className="text-[0.65625rem] font-bold text-muted-foreground flex items-center justify-between">
                   <span>{isRtl ? 'ضغط انبساطي (DIA)' : 'Diastolic (DIA)'}</span>
-                  <span className="text-[9.5px] text-slate-400">mmHg</span>
+                  <span className="text-[0.59375rem] text-slate-400">mmHg</span>
                 </label>
                 <Input
                   type="number"
@@ -3731,9 +3731,9 @@ export function PrescriptionEditor({
 
               {/* Heart Rate / Pulse */}
               <div className="space-y-1">
-                <label className="text-[10.5px] font-bold text-muted-foreground flex items-center justify-between">
+                <label className="text-[0.65625rem] font-bold text-muted-foreground flex items-center justify-between">
                   <span>{isRtl ? 'نبض القلب (HR)' : 'Heart rate (HR)'}</span>
-                  <span className="text-[9.5px] text-slate-400">bpm</span>
+                  <span className="text-[0.59375rem] text-slate-400">bpm</span>
                 </label>
                 <Input
                   type="number"
@@ -3746,9 +3746,9 @@ export function PrescriptionEditor({
 
               {/* Temperature */}
               <div className="space-y-1">
-                <label className="text-[10.5px] font-bold text-muted-foreground flex items-center justify-between">
+                <label className="text-[0.65625rem] font-bold text-muted-foreground flex items-center justify-between">
                   <span>{isRtl ? 'حرارة الجسم (Temp)' : 'Temperature'}</span>
-                  <span className="text-[9.5px] text-slate-400">°C</span>
+                  <span className="text-[0.59375rem] text-slate-400">°C</span>
                 </label>
                 <Input
                   type="number"
@@ -3762,9 +3762,9 @@ export function PrescriptionEditor({
 
               {/* Glucose Level */}
               <div className="space-y-1">
-                <label className="text-[10.5px] font-bold text-muted-foreground flex items-center justify-between">
+                <label className="text-[0.65625rem] font-bold text-muted-foreground flex items-center justify-between">
                   <span>{isRtl ? 'السكر العشوائي' : 'Random blood sugar'}</span>
-                  <span className="text-[9.5px] text-slate-400">mg/dL</span>
+                  <span className="text-[0.59375rem] text-slate-400">mg/dL</span>
                 </label>
                 <Input
                   type="number"
@@ -3777,9 +3777,9 @@ export function PrescriptionEditor({
 
               {/* Weight */}
               <div className="space-y-1">
-                <label className="text-[10.5px] font-bold text-muted-foreground flex items-center justify-between">
+                <label className="text-[0.65625rem] font-bold text-muted-foreground flex items-center justify-between">
                   <span>{isRtl ? 'الوزن (Weight)' : 'Weight'}</span>
-                  <span className="text-[9.5px] text-slate-400">kg</span>
+                  <span className="text-[0.59375rem] text-slate-400">kg</span>
                 </label>
                 <Input
                   type="number"
@@ -3794,8 +3794,8 @@ export function PrescriptionEditor({
 
             {/* Quick Summary Strip if any vital is entered */}
             {(vitalsBpSys || vitalsBpDia || vitalsPulse || vitalsTemp || vitalsGlucose || vitalsWeight) && (
-              <div className="pt-2 border-t border-border/70 flex flex-wrap items-center gap-1.5 text-[11px]">
-                <span className="text-[10px] font-bold text-muted-foreground">{isRtl ? 'القياسات المسجلة:' : 'Recorded vitals:'}</span>
+              <div className="pt-2 border-t border-border/70 flex flex-wrap items-center gap-1.5 text-[0.6875rem]">
+                <span className="text-[0.625rem] font-bold text-muted-foreground">{isRtl ? 'القياسات المسجلة:' : 'Recorded vitals:'}</span>
                 {(vitalsBpSys || vitalsBpDia) && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-500/10 text-blue-700 dark:text-blue-400 border border-blue-500/20 font-bold font-mono">
                     BP {vitalsBpSys || '--'}/{vitalsBpDia || '--'}
@@ -3874,7 +3874,7 @@ export function PrescriptionEditor({
                     {templateMode === 'custom' ? (
                       <Check className="w-3.5 h-3.5 text-primary" />
                     ) : clinic?.prescriptionTemplateUrl ? (
-                      <span className="text-[10px] px-1.5 py-0.2 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-md font-normal">
+                      <span className="text-[0.625rem] px-1.5 py-0.2 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 rounded-md font-normal">
                         {language === 'en' ? 'Available' : 'متاح'}
                       </span>
                     ) : null}
@@ -3952,7 +3952,7 @@ export function PrescriptionEditor({
             {/* Custom Template Top Offset Slider */}
             {templateMode === 'custom' && clinic?.prescriptionTemplateUrl && (
               <div className="pt-2 border-t border-border flex items-center justify-between text-xs text-muted-foreground">
-                <span className="font-medium text-[11px]">{t('top_offset', 'إزاحة البداية من أعلى:')}</span>
+                <span className="font-medium text-[0.6875rem]">{t('top_offset', 'إزاحة البداية من أعلى:')}</span>
                 <div className="flex items-center gap-2">
                   <input
                     type="range"
@@ -3963,7 +3963,7 @@ export function PrescriptionEditor({
                     onChange={e => setTopOffset(Number(e.target.value))}
                     className="w-28 accent-primary"
                   />
-                  <span className="font-mono text-[11px] text-primary font-bold">{topOffset}%</span>
+                  <span className="font-mono text-[0.6875rem] text-primary font-bold">{topOffset}%</span>
                 </div>
               </div>
             )}

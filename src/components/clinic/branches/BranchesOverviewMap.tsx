@@ -185,13 +185,13 @@ export function BranchesOverviewMap({ clinic, branches, locations, onOpenBranch,
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1.5 flex-wrap">
                       <span className="font-black text-sm text-foreground">{branchName(b)}</span>
-                      <span className={`text-[10px] font-bold px-1.5 py-0.5 rounded-md ${open ? 'bg-emerald-500/10 text-emerald-600' : 'bg-rose-500/10 text-rose-600'}`}>
+                      <span className={`text-[0.625rem] font-bold px-1.5 py-0.5 rounded-md ${open ? 'bg-emerald-500/10 text-emerald-600' : 'bg-rose-500/10 text-rose-600'}`}>
                         {open ? (isRtl ? 'مفتوح الآن' : 'Open now') : (isRtl ? 'مغلق الآن' : 'Closed now')}
                       </span>
                     </span>
                     {loc?.address && <span className="block text-xs text-muted-foreground font-semibold mt-0.5 leading-relaxed">{loc.address}</span>}
                     {loc && !loc.exact && (
-                      <span className="block text-[10px] text-amber-600 font-bold mt-1">
+                      <span className="block text-[0.625rem] text-amber-600 font-bold mt-1">
                         {loc.resolving ? (isRtl ? 'جارٍ تحديد الموقع...' : 'Locating...') : (isRtl ? 'غير محدد على الخريطة' : 'Not pinned on the map')}
                       </span>
                     )}

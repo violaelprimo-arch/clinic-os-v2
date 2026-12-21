@@ -43,7 +43,7 @@ export function DiagnosisTrendsCard({
             <h3 className="font-black text-sm text-foreground flex items-center gap-2">
               <span>{isRtl ? '«أكثر التشخيصات تسجيلًا في العيادة»' : '“Most recorded diagnoses at the clinic”'}</span>
             </h3>
-            <p className="text-[11px] text-muted-foreground mt-0.5">
+            <p className="text-[0.6875rem] text-muted-foreground mt-0.5">
               {language === 'en'
                 ? 'Clinical diagnoses recorded by doctor in patient visits'
                 : 'التشخيصات الطبية المعتمدة الموثقة بملفات الكشف والروشتات'}
@@ -102,12 +102,12 @@ export function DiagnosisTrendsCard({
               <div key={d.normalizedKey + idx} className="space-y-1">
                 <div className="flex items-center justify-between text-xs font-bold">
                   <span className="flex items-center gap-1.5 truncate">
-                    <span className="w-5 h-5 rounded-md bg-secondary text-muted-foreground text-[10px] flex items-center justify-center shrink-0 font-mono">
+                    <span className="w-5 h-5 rounded-md bg-secondary text-muted-foreground text-[0.625rem] flex items-center justify-center shrink-0 font-mono">
                       {idx + 1}
                     </span>
                     <span className="text-foreground truncate">{d.isUnclassified && language === 'en' ? 'Unclassified / general consultation' : d.name}</span>
                     {d.isUnclassified && (
-                      <span className="text-[9px] px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-bold shrink-0">
+                      <span className="text-[0.5625rem] px-1.5 py-0.2 rounded bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20 font-bold shrink-0">
                         {language === 'en' ? 'Unclassified' : 'غير مصنف'}
                       </span>
                     )}
@@ -132,7 +132,7 @@ export function DiagnosisTrendsCard({
       )}
 
       {/* Clarification Footnote */}
-      <div className="pt-2 border-t border-border/60 text-[10px] text-muted-foreground leading-relaxed flex items-start gap-1.5">
+      <div className="pt-2 border-t border-border/60 text-[0.625rem] text-muted-foreground leading-relaxed flex items-start gap-1.5">
         <AlertCircle className="w-3.5 h-3.5 text-primary shrink-0 mt-0.5" />
         <span>
           {language === 'en'

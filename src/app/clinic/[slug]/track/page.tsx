@@ -404,7 +404,7 @@ export default function TrackQueuePage({
               <h1 className="text-sm font-black text-foreground line-clamp-1">
                 {clinic?.clinicName || (isRtl ? 'يلا كلينيك' : 'Yalla Clinic')}
               </h1>
-              <p className="text-[11px] text-muted-foreground line-clamp-1">
+              <p className="text-[0.6875rem] text-muted-foreground line-clamp-1">
                 {clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : ''} {clinic?.specialty ? `• ${clinic.specialty}` : ''}
               </p>
             </div>
@@ -513,7 +513,7 @@ export default function TrackQueuePage({
                         </span>
                         <Badge
                           variant="outline"
-                          className={`text-[10px] py-0 px-1.5 font-bold ${
+                          className={`text-[0.625rem] py-0 px-1.5 font-bold ${
                             appt.bookingType === 'lab'
                               ? 'border-teal-500/40 bg-teal-500/10 text-teal-700 dark:text-teal-300'
                               : 'border-sky-500/40 bg-sky-500/10 text-sky-700 dark:text-sky-300'
@@ -521,11 +521,11 @@ export default function TrackQueuePage({
                         >
                           {appt.bookingType === 'lab' ? 'معمل التحاليل' : 'غرفة الكشف'}
                         </Badge>
-                        <Badge variant="outline" className="text-[10px] py-0 px-1.5 font-bold">
+                        <Badge variant="outline" className="text-[0.625rem] py-0 px-1.5 font-bold">
                           {appt.serviceName}
                         </Badge>
                       </div>
-                      <p className="text-[11px] text-muted-foreground flex items-center gap-2">
+                      <p className="text-[0.6875rem] text-muted-foreground flex items-center gap-2">
                         <span>{appt.branchName}</span>
                         <span>•</span>
                         <span>{appt.date}</span>
@@ -536,7 +536,7 @@ export default function TrackQueuePage({
                       <span className="block text-xs font-mono font-black text-primary">
                         #{appt.queueNumber || '--'}
                       </span>
-                      <span className="text-[10px] text-muted-foreground">
+                      <span className="text-[0.625rem] text-muted-foreground">
                         {appt.isToday ? (isRtl ? 'اليوم' : 'Today') : appt.isFuture ? (isRtl ? 'قادم' : 'Upcoming') : (isRtl ? 'سابق' : 'Past')}
                       </span>
                     </div>
@@ -625,7 +625,7 @@ export default function TrackQueuePage({
                 <div className="grid grid-cols-3 gap-3 text-center">
                   {/* Position in Waiting Line */}
                   <div className="p-3.5 rounded-2xl bg-secondary/50 border border-border space-y-1">
-                    <span className="text-[11px] font-bold text-muted-foreground block">
+                    <span className="text-[0.6875rem] font-bold text-muted-foreground block">
                       {isRtl ? 'موضعك بالدور' : 'Your Position'}
                     </span>
                     <strong className="text-xl sm:text-2xl font-black text-foreground block">
@@ -641,7 +641,7 @@ export default function TrackQueuePage({
 
                   {/* Patients Ahead */}
                   <div className="p-3.5 rounded-2xl bg-secondary/50 border border-border space-y-1">
-                    <span className="text-[11px] font-bold text-muted-foreground block">
+                    <span className="text-[0.6875rem] font-bold text-muted-foreground block">
                       {isRtl ? 'المرضى أمامك' : 'Ahead of You'}
                     </span>
                     <strong className="text-xl sm:text-2xl font-black text-foreground block">
@@ -655,7 +655,7 @@ export default function TrackQueuePage({
 
                   {/* Estimated Wait Time */}
                   <div className="p-3.5 rounded-2xl bg-secondary/50 border border-border space-y-1">
-                    <span className="text-[11px] font-bold text-muted-foreground block">
+                    <span className="text-[0.6875rem] font-bold text-muted-foreground block">
                       {isRtl ? 'الوقت التقديري' : 'Est. Wait'}
                     </span>
                     <strong className="text-sm sm:text-base font-black text-primary block truncate pt-1">

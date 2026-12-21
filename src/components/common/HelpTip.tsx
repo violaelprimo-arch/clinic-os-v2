@@ -156,18 +156,18 @@ export function HelpTip({ helpKey, fieldId, learnMoreHref, className = '' }: Hel
             <Lightbulb className="h-3.5 w-3.5" />
           </span>
           <div className="min-w-0">
-            <p className="text-[13px] font-black leading-snug text-[#061A38] dark:text-white">{tip.title}</p>
+            <p className="text-[0.8125rem] font-black leading-snug text-[#061A38] dark:text-white">{tip.title}</p>
             <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{tip.body}</p>
           </div>
         </div>
         {tip.example && (
-          <div className="mt-3 rounded-xl border border-dashed border-[#087CF4]/30 bg-[#087CF4]/[0.06] px-3 py-2 text-[11px] leading-relaxed text-slate-700 dark:border-sky-400/30 dark:bg-sky-400/10 dark:text-slate-200">
+          <div className="mt-3 rounded-xl border border-dashed border-[#087CF4]/30 bg-[#087CF4]/[0.06] px-3 py-2 text-[0.6875rem] leading-relaxed text-slate-700 dark:border-sky-400/30 dark:bg-sky-400/10 dark:text-slate-200">
             <span className="me-1 font-black text-[#087CF4] dark:text-sky-300">{copy.example}:</span>
             {tip.example}
           </div>
         )}
         {learnMoreHref && (
-          <a href={learnMoreHref} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-[11px] font-black text-[#087CF4] underline-offset-2 hover:underline">
+          <a href={learnMoreHref} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-[0.6875rem] font-black text-[#087CF4] underline-offset-2 hover:underline">
             {copy.learnMore}
           </a>
         )}
@@ -191,7 +191,7 @@ export function HelpTip({ helpKey, fieldId, learnMoreHref, className = '' }: Hel
         onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) show() }}
         onBlur={(e) => { if (!cardRef.current?.contains(e.relatedTarget as Node)) hideSoon() }}
         onClick={(e) => { e.preventDefault(); clear(); setOpen((v) => !v) }}
-        className={`inline-flex h-5 w-5 items-center justify-center rounded-full border text-[11px] font-black leading-none transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087CF4]/40 ${
+        className={`inline-flex h-5 w-5 items-center justify-center rounded-full border text-[0.6875rem] font-black leading-none transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#087CF4]/40 ${
           open
             ? 'border-[#087CF4] bg-[#087CF4] text-white shadow-[0_0_0_4px_rgba(8,124,244,0.15)]'
             : 'border-[#087CF4]/30 bg-[#087CF4]/[0.07] text-[#087CF4] hover:border-[#087CF4] hover:bg-[#087CF4] hover:text-white dark:border-sky-400/40 dark:bg-sky-400/10 dark:text-sky-300'

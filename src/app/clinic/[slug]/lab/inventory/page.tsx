@@ -192,7 +192,7 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
           </div>
           <div className="flex flex-wrap gap-2">
             {alerts.map((al, i) => (
-              <Badge key={i} variant="outline" className="border-amber-500/40 text-amber-800 dark:text-amber-200 text-[11px]">
+              <Badge key={i} variant="outline" className="border-amber-500/40 text-amber-800 dark:text-amber-200 text-[0.6875rem]">
                 {al.messageAr || al.itemName || al.name}
               </Badge>
             ))}
@@ -269,15 +269,15 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold">الرصيد</Label>
+                <Label className="text-[0.6875rem] font-bold">الرصيد</Label>
                 <Input type="number" value={itemQty} onChange={(e) => setItemQty(e.target.value)} className="h-9 text-xs font-mono" />
               </div>
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold">حد التنبيه</Label>
+                <Label className="text-[0.6875rem] font-bold">حد التنبيه</Label>
                 <Input type="number" value={itemReorder} onChange={(e) => setItemReorder(e.target.value)} className="h-9 text-xs font-mono" />
               </div>
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold">التكلفة</Label>
+                <Label className="text-[0.6875rem] font-bold">التكلفة</Label>
                 <Input type="number" value={itemCost} onChange={(e) => setItemCost(e.target.value)} className="h-9 text-xs font-mono" />
               </div>
             </div>
@@ -298,7 +298,7 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
                     <div key={it.id} className="p-3 rounded-2xl border border-border flex items-center justify-between gap-2 text-xs">
                       <div>
                         <span className="font-bold">{it.name}</span>
-                        <span className="text-[11px] text-muted-foreground block">
+                        <span className="text-[0.6875rem] text-muted-foreground block">
                           {canViewMoney ? `التكلفة: ${it.lastPurchasePrice} ج.م • ` : ''}حد التنبيه: {it.minQuantity}
                         </span>
                       </div>
@@ -332,15 +332,15 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
             </div>
             <div className="grid grid-cols-3 gap-2">
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold">الكمية</Label>
+                <Label className="text-[0.6875rem] font-bold">الكمية</Label>
                 <Input type="number" value={purQty} onChange={(e) => setPurQty(e.target.value)} className="h-9 text-xs font-mono" />
               </div>
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold">سعر الوحدة</Label>
+                <Label className="text-[0.6875rem] font-bold">سعر الوحدة</Label>
                 <Input type="number" value={purUnitCost} onChange={(e) => setPurUnitCost(e.target.value)} className="h-9 text-xs font-mono" />
               </div>
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold">المدفوع</Label>
+                <Label className="text-[0.6875rem] font-bold">المدفوع</Label>
                 <Input type="number" value={purPaid} onChange={(e) => setPurPaid(e.target.value)} className="h-9 text-xs font-mono" />
               </div>
             </div>
@@ -355,7 +355,7 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
               <div key={p.id} className="p-3 rounded-2xl border border-border flex items-center justify-between text-xs">
                 <div>
                   <span className="font-bold">{p.supplierName}</span>
-                  <span className="text-[11px] text-muted-foreground block">{p.purchaseDate || p.createdAt?.slice(0, 10)} • {p.invoiceNumber}</span>
+                  <span className="text-[0.6875rem] text-muted-foreground block">{p.purchaseDate || p.createdAt?.slice(0, 10)} • {p.invoiceNumber}</span>
                 </div>
                 <span className="font-mono font-black text-teal-700">{p.totalAmount} ج.م</span>
               </div>
@@ -392,7 +392,7 @@ export default function LabInventoryPage({ params }: { params: Promise<{ slug: s
               <div key={ex.id} className="p-3 rounded-2xl border border-border flex items-center justify-between text-xs">
                 <div>
                   <span className="font-bold">{ex.description || (ex as any).title}</span>
-                  <span className="text-[11px] text-muted-foreground block">{ex.expenseDate}</span>
+                  <span className="text-[0.6875rem] text-muted-foreground block">{ex.expenseDate}</span>
                 </div>
                 <span className="font-mono font-black text-rose-600">{ex.amount} ج.م</span>
               </div>

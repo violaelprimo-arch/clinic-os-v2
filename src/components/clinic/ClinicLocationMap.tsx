@@ -230,7 +230,7 @@ export function ClinicLocationMap({
       <div className="relative overflow-hidden rounded-[28px] bg-gradient-to-b from-[#0B1E45] to-[#06132E] text-white p-5 sm:p-6 shadow-xl shadow-[#061A38]/20">
         <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
           <div className="space-y-1">
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-[11px] font-bold">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-md text-[0.6875rem] font-bold">
               <span className="relative flex h-2 w-2">
                 <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-300 opacity-75"></span>
                 <span className="relative inline-flex rounded-full h-2 w-2 bg-emerald-400"></span>
@@ -287,12 +287,12 @@ export function ClinicLocationMap({
               >
                 <span>{b.name}</span>
                 {b.isMain && (
-                  <span className={`text-[10px] px-1.5 py-0.5 rounded-md font-medium ${isSelected ? 'bg-white/20 text-white' : 'bg-primary/10 text-primary'}`}>
+                  <span className={`text-[0.625rem] px-1.5 py-0.5 rounded-md font-medium ${isSelected ? 'bg-white/20 text-white' : 'bg-primary/10 text-primary'}`}>
                     {isRtl ? 'رئيسي' : 'Main'}
                   </span>
                 )}
                 {b.isOpen === false && (
-                  <span className="text-[10px] px-1.5 py-0.5 rounded-md bg-rose-500/20 text-rose-500 font-bold">
+                  <span className="text-[0.625rem] px-1.5 py-0.5 rounded-md bg-rose-500/20 text-rose-500 font-bold">
                     {isRtl ? 'مغلق' : 'Closed'}
                   </span>
                 )}
@@ -309,7 +309,7 @@ export function ClinicLocationMap({
           {iframeEmbedUrl ? (
             <>
             {!hasExactCoords && (
-              <div className="p-2 bg-amber-50 text-amber-800 text-[11px] text-center border-b border-amber-200">
+              <div className="p-2 bg-amber-50 text-amber-800 text-[0.6875rem] text-center border-b border-amber-200">
                 {isRtl ? 'معاينة بحث بالعنوان فقط، وليست دبوساً مؤكداً. يرجى من المالك تأكيد إحداثيات الفرع.' : 'Address-search preview only, not a confirmed pin. The owner should confirm the branch coordinates.'}
               </div>
             )}
@@ -355,7 +355,7 @@ export function ClinicLocationMap({
               </span>
             </div>
             {hasExactCoords && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold text-[10px] shrink-0 border border-emerald-500/20">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold text-[0.625rem] shrink-0 border border-emerald-500/20">
                 <CheckCircle2 className="w-3 h-3" />
                 {isRtl ? 'إحداثيات موقع محددة' : 'Pinned coordinates'}
               </span>
@@ -372,7 +372,7 @@ export function ClinicLocationMap({
                 <h4 className="font-black text-base text-foreground">
                   {current?.name ? tDynamic(current.name) : (isRtl ? 'الفرع الرئيسي' : 'Main Branch')}
                 </h4>
-                <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
+                <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[0.6875rem] font-bold ${
                   current?.isOpen !== false && isClinicOpenNow(current?.weeklySchedule || clinic?.weeklySchedule)
                     ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800'
                     : 'bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 border border-rose-200 dark:border-rose-800'
@@ -396,7 +396,7 @@ export function ClinicLocationMap({
                 <div className="flex items-start gap-2.5">
                   <MapPin className="w-4 h-4 text-primary shrink-0 mt-0.5" />
                   <div className="space-y-0.5">
-                    <span className="text-[11px] font-bold text-muted-foreground block">{isRtl ? 'العنوان بالتفصيل:' : 'Full address:'}</span>
+                    <span className="text-[0.6875rem] font-bold text-muted-foreground block">{isRtl ? 'العنوان بالتفصيل:' : 'Full address:'}</span>
                     <span className="text-xs font-bold text-foreground leading-relaxed block">
                       {effectiveAddress}
                     </span>
@@ -418,7 +418,7 @@ export function ClinicLocationMap({
               <div className="p-3.5 rounded-2xl bg-muted/40 border border-border flex items-start gap-2.5">
                 <Clock className="w-4 h-4 text-sky-500 shrink-0 mt-0.5" />
                 <div className="space-y-0.5">
-                  <span className="text-[11px] font-bold text-muted-foreground block">{isRtl ? 'مواعيد العمل الأسبوعية:' : 'Weekly working hours:'}</span>
+                  <span className="text-[0.6875rem] font-bold text-muted-foreground block">{isRtl ? 'مواعيد العمل الأسبوعية:' : 'Weekly working hours:'}</span>
                   <span className="text-xs font-bold text-foreground leading-relaxed block">
                     {!isRtl && current.weeklySchedule ? formatWeeklyScheduleSummary(current.weeklySchedule, false) : current.workingHours}
                   </span>

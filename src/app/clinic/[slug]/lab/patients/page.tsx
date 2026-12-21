@@ -220,19 +220,19 @@ export default function LabPatientsPage({ params }: { params: Promise<{ slug: st
       {/* Lab Registry KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 print:hidden">
         <div className="yalla-card p-4 border border-[#0D9488]/25 bg-gradient-to-br from-[#0D9488]/10 to-transparent">
-          <span className="text-[11px] font-bold text-muted-foreground block">مرضى المعمل</span>
+          <span className="text-[0.6875rem] font-bold text-muted-foreground block">مرضى المعمل</span>
           <p className="text-2xl font-black text-[#0D9488] mt-1"><AnimatedNumber value={labOnlyPatients.length} /></p>
         </div>
         <div className="yalla-card p-4 border border-[#087BFF]/20 bg-gradient-to-br from-[#087BFF]/8 to-transparent">
-          <span className="text-[11px] font-bold text-muted-foreground block">طلبات التحاليل</span>
+          <span className="text-[0.6875rem] font-bold text-muted-foreground block">طلبات التحاليل</span>
           <p className="text-2xl font-black text-[#087BFF] mt-1"><AnimatedNumber value={orders.filter((o) => o.orderType !== 'radiology').length} /></p>
         </div>
         <div className="yalla-card p-4 border border-[#06B6D4]/25 bg-gradient-to-br from-[#06B6D4]/10 to-transparent">
-          <span className="text-[11px] font-bold text-muted-foreground block">طلبات الأشعة</span>
+          <span className="text-[0.6875rem] font-bold text-muted-foreground block">طلبات الأشعة</span>
           <p className="text-2xl font-black text-[#06B6D4] mt-1"><AnimatedNumber value={orders.filter((o) => o.orderType === 'radiology').length} /></p>
         </div>
         <div className="yalla-card p-4 border border-border bg-gradient-to-br from-emerald-500/8 to-transparent">
-          <span className="text-[11px] font-bold text-muted-foreground block">نتائج معتمدة</span>
+          <span className="text-[0.6875rem] font-bold text-muted-foreground block">نتائج معتمدة</span>
           <p className="text-2xl font-black text-emerald-600 mt-1"><AnimatedNumber value={orders.filter((o) => o.status === 'approved' || o.status === 'delivered').length} /></p>
         </div>
       </div>
@@ -278,7 +278,7 @@ export default function LabPatientsPage({ params }: { params: Promise<{ slug: st
                         {getLabDisplayPatientName(p, clinic?.labPermissions)}
                       </td>
                       <td className="py-3.5 px-4">
-                        <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 font-mono text-[11px]">
+                        <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 font-mono text-[0.6875rem]">
                           #{barcodeVal}
                         </Badge>
                       </td>
@@ -295,8 +295,8 @@ export default function LabPatientsPage({ params }: { params: Promise<{ slug: st
                       </td>
                       <td className="py-3.5 px-4 text-center">
                         <div className="inline-flex items-center gap-1">
-                          {hasLab && <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 text-[10px]">تحاليل</Badge>}
-                          {hasRad && <Badge className="bg-[#06B6D4]/15 text-[#06B6D4] border-0 text-[10px]">أشعة</Badge>}
+                          {hasLab && <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 text-[0.625rem]">تحاليل</Badge>}
+                          {hasRad && <Badge className="bg-[#06B6D4]/15 text-[#06B6D4] border-0 text-[0.625rem]">أشعة</Badge>}
                         </div>
                       </td>
                       <td className="py-3.5 px-4 text-center" onClick={(e) => e.stopPropagation()}>
@@ -340,7 +340,7 @@ export default function LabPatientsPage({ params }: { params: Promise<{ slug: st
                       <span>{p.phone || '—'}</span>
                     </p>
                   </div>
-                  <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 font-mono text-[11px]">
+                  <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 font-mono text-[0.6875rem]">
                     #{barcodeVal}
                   </Badge>
                 </div>
@@ -350,7 +350,7 @@ export default function LabPatientsPage({ params }: { params: Promise<{ slug: st
                 </div>
 
                 <div className="flex items-center justify-between pt-2 border-t border-border text-xs">
-                  <span className="text-[11px] text-muted-foreground font-bold">
+                  <span className="text-[0.6875rem] text-muted-foreground font-bold">
                     {countOrders} فحوصات مسجلة
                   </span>
                   <Button
@@ -404,7 +404,7 @@ export default function LabPatientsPage({ params }: { params: Promise<{ slug: st
                   <Barcode className="w-4 h-4" />
                   <span>باركود المريض وملصقات العينات</span>
                 </span>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[0.6875rem] text-muted-foreground">
                   يُستخدم لربط أنابيب العينات وتقارير الأشعة والبحث السريع بالماسح الضوئي.
                 </p>
               </div>
@@ -446,7 +446,7 @@ export default function LabPatientsPage({ params }: { params: Promise<{ slug: st
                         <span className="font-bold text-xs">
                           {(order.tests || []).map((t) => t.testName).join('، ')}
                         </span>
-                        <span className="text-[11px] font-mono text-muted-foreground">
+                        <span className="text-[0.6875rem] font-mono text-muted-foreground">
                           {order.orderDate} • {order.orderNumber}
                         </span>
                       </div>
@@ -454,7 +454,7 @@ export default function LabPatientsPage({ params }: { params: Promise<{ slug: st
                         <div className="overflow-x-auto">
                           <table className="w-full text-xs border-t border-border mt-2">
                             <thead>
-                              <tr className="text-muted-foreground text-[11px]">
+                              <tr className="text-muted-foreground text-[0.6875rem]">
                                 <th className="py-1.5 text-right">المؤشر</th>
                                 <th className="py-1.5 text-right">النتيجة</th>
                                 <th className="py-1.5 text-right">الوحدة</th>
@@ -476,7 +476,7 @@ export default function LabPatientsPage({ params }: { params: Promise<{ slug: st
                           </table>
                         </div>
                       ) : (
-                        <p className="text-[11px] text-muted-foreground">لم يتم إدخال نتيجة لهذا الطلب بعد.</p>
+                        <p className="text-[0.6875rem] text-muted-foreground">لم يتم إدخال نتيجة لهذا الطلب بعد.</p>
                       )}
                     </div>
                   ))}
@@ -492,7 +492,7 @@ export default function LabPatientsPage({ params }: { params: Promise<{ slug: st
                       <span className="font-bold text-xs">
                         {(order.tests || []).map((t) => t.testName).join('، ')} ({order.radiologyModality || 'أشعة'})
                       </span>
-                      <span className="text-[11px] font-mono text-muted-foreground">
+                      <span className="text-[0.6875rem] font-mono text-muted-foreground">
                         {order.orderDate} • {order.orderNumber}
                       </span>
                     </div>
@@ -515,7 +515,7 @@ export default function LabPatientsPage({ params }: { params: Promise<{ slug: st
                         )}
                       </div>
                     ) : (
-                      <p className="text-[11px] text-muted-foreground">لم يتم إصدار تقرير الأشعة بعد.</p>
+                      <p className="text-[0.6875rem] text-muted-foreground">لم يتم إصدار تقرير الأشعة بعد.</p>
                     )}
                   </div>
                 ))}

@@ -354,7 +354,7 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
         >
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <span className="text-[11px] font-black text-[#0D9488] block">مراحل تنفيذ العينة المحددة</span>
+              <span className="text-[0.6875rem] font-black text-[#0D9488] block">مراحل تنفيذ العينة المحددة</span>
               <h2 className="text-base font-black">
                 {selectedOrder.orderNumber} — {getLabDisplayPatientName(selectedOrder, clinic?.labPermissions)}
               </h2>
@@ -474,7 +474,7 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
                         </td>
                         <td className="py-2.5 px-2 text-center">
                           <Badge
-                            className={`border-0 text-[10px] ${
+                            className={`border-0 text-[0.625rem] ${
                               needsReview
                                 ? 'bg-amber-500/15 text-amber-700'
                                 : delivered
@@ -494,12 +494,12 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
                               variant="outline"
                               disabled={transitioning}
                               onClick={() => void handleStageAction(ord)}
-                              className="h-7 px-2.5 rounded-lg text-[10px] font-bold cursor-pointer"
+                              className="h-7 px-2.5 rounded-lg text-[0.625rem] font-bold cursor-pointer"
                             >
                               {next.label}
                             </Button>
                           ) : (
-                            <span className="text-[10px] text-emerald-600 font-bold">مكتمل ✓</span>
+                            <span className="text-[0.625rem] text-emerald-600 font-bold">مكتمل ✓</span>
                           )}
                         </td>
                       </motion.tr>
@@ -535,13 +535,13 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
           <div className="space-y-2 print:hidden">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-black">ملصقات العينات</h3>
-              <span className="text-[11px] text-muted-foreground">{stickerItems.length} ملصق</span>
+              <span className="text-[0.6875rem] text-muted-foreground">{stickerItems.length} ملصق</span>
             </div>
             <div className="flex gap-1 bg-muted p-1 rounded-xl">
               <button
                 type="button"
                 onClick={() => setStickerSize('thermal80')}
-                className={`flex-1 py-1 rounded-lg text-[10px] font-bold cursor-pointer transition ${
+                className={`flex-1 py-1 rounded-lg text-[0.625rem] font-bold cursor-pointer transition ${
                   stickerSize === 'thermal80' ? 'bg-[#0D9488] text-white' : 'text-muted-foreground'
                 }`}
               >
@@ -550,7 +550,7 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
               <button
                 type="button"
                 onClick={() => setStickerSize('label50x30')}
-                className={`flex-1 py-1 rounded-lg text-[10px] font-bold cursor-pointer transition ${
+                className={`flex-1 py-1 rounded-lg text-[0.625rem] font-bold cursor-pointer transition ${
                   stickerSize === 'label50x30' ? 'bg-[#0D9488] text-white' : 'text-muted-foreground'
                 }`}
               >
@@ -562,7 +562,7 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
                 <button
                   type="button"
                   onClick={() => setLabelMode('name_and_code')}
-                  className={`flex-1 py-1 rounded-lg text-[10px] font-bold cursor-pointer transition ${
+                  className={`flex-1 py-1 rounded-lg text-[0.625rem] font-bold cursor-pointer transition ${
                     labelMode === 'name_and_code' ? 'bg-[#087BFF] text-white' : 'text-muted-foreground'
                   }`}
                 >
@@ -571,7 +571,7 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
                 <button
                   type="button"
                   onClick={() => setLabelMode('code_only')}
-                  className={`flex-1 py-1 rounded-lg text-[10px] font-bold cursor-pointer transition ${
+                  className={`flex-1 py-1 rounded-lg text-[0.625rem] font-bold cursor-pointer transition ${
                     labelMode === 'code_only' ? 'bg-[#087BFF] text-white' : 'text-muted-foreground'
                   }`}
                 >
@@ -579,7 +579,7 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
                 </button>
               </div>
             ) : (
-              <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-2.5 py-1.5 text-[10px] font-bold text-amber-800 dark:text-amber-200">
+              <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-2.5 py-1.5 text-[0.625rem] font-bold text-amber-800 dark:text-amber-200">
                 الطباعة بالكود فقط (إخفاء اسم المريض مفعّل من العيادة)
               </div>
             )}
@@ -597,15 +597,15 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
                   className="yalla-lab-sticker rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-3 flex items-center justify-between gap-2 bg-[#F1F7FC]/60 dark:bg-muted/20"
                 >
                   <div className="min-w-0 space-y-0.5 text-xs">
-                    <p className="font-mono font-black text-[#087BFF] text-[11px]">{ord.orderNumber}</p>
-                    <p className="font-black text-foreground truncate text-[11px]">{item.testName}</p>
+                    <p className="font-mono font-black text-[#087BFF] text-[0.6875rem]">{ord.orderNumber}</p>
+                    <p className="font-black text-foreground truncate text-[0.6875rem]">{item.testName}</p>
                     {showNameOnSticker && (
-                      <p className="font-bold text-muted-foreground truncate text-[10px]">{ord.patientName}</p>
+                      <p className="font-bold text-muted-foreground truncate text-[0.625rem]">{ord.patientName}</p>
                     )}
-                    <p className="text-[10px] font-mono font-black text-slate-700 dark:text-slate-300">
+                    <p className="text-[0.625rem] font-mono font-black text-slate-700 dark:text-slate-300">
                       #{codeVal}
                     </p>
-                    <p className="text-[9px] text-muted-foreground truncate">
+                    <p className="text-[0.5625rem] text-muted-foreground truncate">
                       {item.sampleType} • {ord.orderDate}
                     </p>
                   </div>

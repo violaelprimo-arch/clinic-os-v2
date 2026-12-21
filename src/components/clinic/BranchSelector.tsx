@@ -52,15 +52,15 @@ export function BranchSelector({
     const branchName = assignedBranch?.name || lockedName || t('main_branch', 'الفرع الرئيسي')
 
     return (
-      <div className="h-10 px-3.5 rounded-xl bg-card border border-primary/20 text-foreground flex items-center gap-2.5 shadow-2xs font-bold text-xs" dir={dir}>
+      <div className="h-10 px-2.5 sm:px-3.5 rounded-xl bg-card border border-primary/20 text-foreground flex items-center gap-1.5 sm:gap-2.5 shadow-2xs font-bold text-xs" dir={dir}>
         <div className="w-6 h-6 rounded-lg bg-primary/10 text-primary flex items-center justify-center shrink-0">
           <Building2 className="w-3.5 h-3.5" />
         </div>
         <div className="text-start">
-          <span className="text-[10px] text-muted-foreground block leading-tight font-medium">
+          <span className="text-[0.625rem] text-muted-foreground hidden sm:block leading-tight font-medium">
             {t('assigned_branch', 'الفرع المخصص')}
           </span>
-          <span className="text-xs text-primary font-black truncate max-w-[150px] block">
+          <span className="text-xs text-primary font-black truncate max-w-[90px] sm:max-w-[150px] block">
             {branchName}
           </span>
         </div>
@@ -76,13 +76,14 @@ export function BranchSelector({
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="h-10 px-3.5 rounded-xl bg-card border border-border text-foreground hover:border-primary flex items-center gap-2.5 shadow-2xs transition-all cursor-pointer font-bold text-xs"
+        aria-label={t('select_branch', 'الفرع المحدد')}
+        className="h-10 px-2.5 sm:px-3.5 rounded-xl bg-card border border-border text-foreground hover:border-primary flex items-center gap-1.5 sm:gap-2.5 shadow-2xs transition-all cursor-pointer font-bold text-xs"
       >
         <div className="w-6 h-6 rounded-lg bg-blue-500/10 text-primary flex items-center justify-center shrink-0">
           <Building2 className="w-3.5 h-3.5" />
         </div>
-        <div className="text-start">
-          <span className="text-[10px] text-muted-foreground block leading-tight font-medium">
+        <div className="hidden sm:block text-start">
+          <span className="text-[0.625rem] text-muted-foreground block leading-tight font-medium">
             {t('select_branch', 'الفرع المحدد')}
           </span>
           <span className="text-xs text-foreground font-black truncate max-w-[130px] block">
@@ -99,7 +100,7 @@ export function BranchSelector({
         <>
           <div className="fixed inset-0 z-40 bg-transparent" onClick={() => setIsOpen(false)} />
           <div className={`absolute ${isRtl ? 'right-0' : 'left-0'} mt-2 w-64 bg-card border border-border rounded-2xl shadow-xl z-50 p-2 space-y-1 animate-in fade-in-50 text-foreground`}>
-            <div className="px-3 py-2 text-[10px] font-bold text-muted-foreground border-b border-border uppercase tracking-wider text-start">
+            <div className="px-3 py-2 text-[0.625rem] font-bold text-muted-foreground border-b border-border uppercase tracking-wider text-start">
               {t('select_branch', 'تبديل نطاق عرض الفروع')}
             </div>
 
@@ -142,7 +143,7 @@ export function BranchSelector({
                   <span className={`w-2 h-2 rounded-full shrink-0 ${b.isOpen ? 'bg-emerald-500' : 'bg-rose-400'}`} />
                   <div className="truncate">
                     <p className="truncate">{b.name}</p>
-                    <p className="text-[10px] text-muted-foreground font-normal truncate">{sanitizeAddress(b.address || clinic?.clinicAddress || b.city || '')}</p>
+                    <p className="text-[0.625rem] text-muted-foreground font-normal truncate">{sanitizeAddress(b.address || clinic?.clinicAddress || b.city || '')}</p>
                   </div>
                 </div>
                 {selectedBranchId === b.id && <Check className="w-4 h-4 text-primary shrink-0" />}

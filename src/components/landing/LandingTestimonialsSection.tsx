@@ -128,7 +128,7 @@ export function LandingTestimonialsSection({
                     {isRtl ? c.name : c.nameEn || c.name}
                   </span>
                   {c.specialty && (
-                    <span className="text-[10px] text-slate-400">
+                    <span className="text-[0.625rem] text-slate-400">
                       {isRtl ? c.specialty : c.specialtyEn || c.specialty}
                     </span>
                   )}
@@ -211,7 +211,7 @@ export function LandingTestimonialsSection({
                         <h4 className="font-black text-xs text-slate-900 dark:text-white">
                           {f.authorName}
                         </h4>
-                        <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        <p className="text-[0.6875rem] text-slate-500 dark:text-slate-400">
                           {f.clinicName} {f.specialty ? `• ${f.specialty}` : ''}
                         </p>
                       </div>

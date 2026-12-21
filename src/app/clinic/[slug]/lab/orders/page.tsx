@@ -233,23 +233,23 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
                         <td className="py-3 px-3 font-bold text-foreground">
                           {ord.patientName}
                           {ord.patientCode && (
-                            <span className="text-[10px] font-mono text-muted-foreground mr-1.5">#{ord.patientCode}</span>
+                            <span className="text-[0.625rem] font-mono text-muted-foreground mr-1.5">#{ord.patientCode}</span>
                           )}
                         </td>
                         <td className="py-3 px-3 font-mono text-muted-foreground">{ord.orderDate}</td>
                         <td className="py-3 px-3 text-center font-bold">{(ord.tests || []).length}</td>
                         <td className="py-3 px-3 text-center">
-                          <Badge variant="outline" className="text-[10px]">
+                          <Badge variant="outline" className="text-[0.625rem]">
                             {ord.prescriptionId ? 'روشتة' : 'مباشر'}
                           </Badge>
                         </td>
                         <td className="py-3 px-3 text-center">
                           {isLabOrderAwaitingCheckIn(ord) ? (
-                            <Badge className="bg-[#7C3AED]/15 text-[#6D28D9] dark:text-[#C4B5FD] border-0 text-[10px]">
+                            <Badge className="bg-[#7C3AED]/15 text-[#6D28D9] dark:text-[#C4B5FD] border-0 text-[0.625rem]">
                               لسه ماتحجزش
                             </Badge>
                           ) : (
-                            <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 text-[10px]">
+                            <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 text-[0.625rem]">
                               {LAB_STATUS_LABELS[ord.status] || ord.status}
                             </Badge>
                           )}
@@ -281,7 +281,7 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
             >
               <div className="flex items-start justify-between gap-2 border-b border-border pb-3">
                 <div>
-                  <span className="text-[10px] font-black text-[#087BFF] block">تفاصيل طلب التحليل</span>
+                  <span className="text-[0.625rem] font-black text-[#087BFF] block">تفاصيل طلب التحليل</span>
                   <h3 className="text-base font-black font-mono">{selectedOrder.orderNumber}</h3>
                 </div>
                 <Button
@@ -312,7 +312,7 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">الحالة:</span>
-                  <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 text-[10px]">
+                  <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 text-[0.625rem]">
                     {LAB_STATUS_LABELS[selectedOrder.status] || selectedOrder.status}
                   </Badge>
                 </div>
@@ -353,7 +353,7 @@ export default function LabOrdersPage({ params }: { params: Promise<{ slug: stri
                     </Button>
                   </Link>
                 ) : (
-                  <p className="rounded-xl bg-muted/60 px-3 py-2 text-[11px] font-bold text-muted-foreground text-center">
+                  <p className="rounded-xl bg-muted/60 px-3 py-2 text-[0.6875rem] font-bold text-muted-foreground text-center">
                     {isLabOrderAwaitingCheckIn(selectedOrder)
                       ? 'طلب من الدكتور: احجزه من لوحة المعمل الأول'
                       : 'النتيجة هتفتح بعد تسجيل إن المريض عمل التحليل / الأشعة'}

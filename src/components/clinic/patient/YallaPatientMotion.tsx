@@ -127,7 +127,7 @@ export function MedicalTimelineNode({
       <div className="rounded-2xl border border-border bg-card/90 p-3.5 shadow-2xs space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <span className="text-[10px] font-mono font-bold text-muted-foreground block">{dateLabel}</span>
+            <span className="text-[0.625rem] font-mono font-bold text-muted-foreground block">{dateLabel}</span>
             <h4 className="text-sm font-black text-foreground">{title}</h4>
             {subtitle && <p className="text-xs text-muted-foreground mt-0.5">{subtitle}</p>}
           </div>

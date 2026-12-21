@@ -262,7 +262,7 @@ export default function PublicInvoicePage({
             <h1 className="font-bold text-sm tracking-tight text-foreground">
               {clinic?.clinicName || clinic?.name || 'العيادة الطبية'}
             </h1>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-[0.6875rem] text-muted-foreground">
               {clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : (isRtl ? 'منصة يلا كلينك للعيادات' : 'Yalla Clinic platform')}
             </p>
           </div>
@@ -294,7 +294,7 @@ export default function PublicInvoicePage({
         <p>
           {t('all_rights_reserved', isRtl ? 'جميع الحقوق محفوظة' : 'All rights reserved')} © {new Date().getFullYear()} {clinic?.clinicName || 'يلا كلينك'}
         </p>
-        <p className="text-[11px]">
+        <p className="text-[0.6875rem]">
           {isRtl ? 'فاتورة إلكترونية معتمدة' : 'Official Electronic Receipt'}
         </p>
       </footer>

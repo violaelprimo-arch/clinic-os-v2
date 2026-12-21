@@ -384,7 +384,7 @@ export default function PatientLoginPage() {
                 placeholder="1234"
                 className="w-full px-4 py-3 rounded-2xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center font-mono tracking-[0.35em] text-lg font-black text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-sky-500"
               />
-              <p className="mt-1 text-[11px] font-bold text-slate-500 dark:text-slate-400">
+              <p className="mt-1 text-[0.6875rem] font-bold text-slate-500 dark:text-slate-400">
                 {isRtl ? 'الكود اللي وصلك على واتساب أو ظهر لك بعد الحجز.' : 'The code you got on WhatsApp or after booking.'}
               </p>
             </div>
@@ -423,7 +423,7 @@ export default function PatientLoginPage() {
             <button
               type="button"
               onClick={() => setLoginWith(loginWith === 'code' ? 'password' : 'code')}
-              className="text-[11px] font-bold text-[#087BFF] hover:underline cursor-pointer"
+              className="text-[0.6875rem] font-bold text-[#087BFF] hover:underline cursor-pointer"
             >
               {loginWith === 'code'
                 ? (isRtl ? 'عندك حساب بكلمة سر؟ ادخل برقمك وكلمة السر' : 'Have a password account? Sign in with phone and password')
@@ -439,7 +439,7 @@ export default function PatientLoginPage() {
                   <button
                     type="button"
                     onClick={() => { setMode('forgot'); setForgotStep('request') }}
-                    className="text-[11px] font-bold text-[#087BFF] hover:underline cursor-pointer"
+                    className="text-[0.6875rem] font-bold text-[#087BFF] hover:underline cursor-pointer"
                   >
                     {isRtl ? 'نسيت كلمة المرور؟ (OTP واتساب)' : 'Forgot password? (WhatsApp OTP)'}
                   </button>
@@ -540,7 +540,7 @@ export default function PatientLoginPage() {
             </Link>
           </div>
 
-          <div className="pt-3 text-center text-[11px] text-slate-400 dark:text-slate-500 font-bold border-t border-slate-100 dark:border-slate-800">
+          <div className="pt-3 text-center text-[0.6875rem] text-slate-400 dark:text-slate-500 font-bold border-t border-slate-100 dark:border-slate-800">
             <span>{isRtl ? 'جميع الحقوق محفوظة 2026 YallaCodex' : 'All rights reserved 2026 YallaCodex'}</span>
           </div>
         </form>

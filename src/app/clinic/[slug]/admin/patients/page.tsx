@@ -744,7 +744,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="yalla-card p-4 border border-[#087BFF]/20 bg-gradient-to-br from-[#087BFF]/8 to-transparent">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-muted-foreground">إجمالي المرضى</span>
+            <span className="text-[0.6875rem] font-bold text-muted-foreground">إجمالي المرضى</span>
             <Users className="w-4 h-4 text-[#087BFF]" />
           </div>
           <p className="text-2xl font-black text-[#082544] dark:text-white mt-1">
@@ -753,7 +753,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
         </div>
         <div className="yalla-card p-4 border border-[#0D9488]/20 bg-gradient-to-br from-[#0D9488]/8 to-transparent">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-muted-foreground">إجمالي الزيارات</span>
+            <span className="text-[0.6875rem] font-bold text-muted-foreground">إجمالي الزيارات</span>
             <Activity className="w-4 h-4 text-[#0D9488]" />
           </div>
           <p className="text-2xl font-black text-[#0D9488] mt-1">
@@ -762,7 +762,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
         </div>
         <div className="yalla-card p-4 border border-[#06B6D4]/20 bg-gradient-to-br from-[#06B6D4]/8 to-transparent">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-muted-foreground">نتائج البحث الحالية</span>
+            <span className="text-[0.6875rem] font-bold text-muted-foreground">نتائج البحث الحالية</span>
             <Filter className="w-4 h-4 text-[#06B6D4]" />
           </div>
           <p className="text-2xl font-black text-[#087BFF] mt-1">
@@ -771,7 +771,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
         </div>
         <div className="yalla-card p-4 border border-border bg-gradient-to-br from-slate-500/5 to-transparent">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-muted-foreground">مرضى نشطون</span>
+            <span className="text-[0.6875rem] font-bold text-muted-foreground">مرضى نشطون</span>
             <User className="w-4 h-4 text-emerald-600" />
           </div>
           <p className="text-2xl font-black text-emerald-600 mt-1">
@@ -962,12 +962,12 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                                   {displayName}
                                 </p>
                                 {patient.patientCode && (
-                                  <span className="text-[10px] font-black font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                                  <span className="text-[0.625rem] font-black font-mono px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                                     #{patient.patientCode}
                                   </span>
                                 )}
                               </div>
-                              <span dir="ltr" className="text-[10px] text-muted-foreground font-mono sm:hidden">
+                              <span dir="ltr" className="text-[0.625rem] text-muted-foreground font-mono sm:hidden">
                                 {displayPhone}
                               </span>
                               <div className="mt-1 flex items-center gap-1.5 flex-wrap">
@@ -980,7 +980,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                                       setEditingPatientResidence(patient)
                                       setEditResidenceValue(patient.residence)
                                     }}
-                                    className="inline-flex items-center gap-1 text-[10px] font-bold text-sky-600 dark:text-sky-400 bg-sky-500/10 hover:bg-sky-500/20 px-2 py-0.5 rounded-md border border-sky-500/20 cursor-pointer"
+                                    className="inline-flex items-center gap-1 text-[0.625rem] font-bold text-sky-600 dark:text-sky-400 bg-sky-500/10 hover:bg-sky-500/20 px-2 py-0.5 rounded-md border border-sky-500/20 cursor-pointer"
                                     title={(isRtl ? 'تعديل منطقة السكن' : 'Edit residential area')} disabled={isReadOnly}
                                   >
                                     <MapPin className="w-3 h-3 shrink-0" />
@@ -995,7 +995,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                                       setEditingPatientResidence(patient)
                                       setEditResidenceValue(null)
                                     }}
-                                    className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 px-2 py-0.5 rounded-md border border-amber-500/30 cursor-pointer"
+                                    className="inline-flex items-center gap-1 text-[0.625rem] font-bold text-amber-700 dark:text-amber-400 bg-amber-500/10 hover:bg-amber-500/20 px-2 py-0.5 rounded-md border border-amber-500/30 cursor-pointer"
                                     title={(isRtl ? 'استكمال منطقة السكن' : 'Complete residential area')} disabled={isReadOnly}
                                   >
                                     <AlertCircle className="w-3 h-3 shrink-0" />
@@ -1027,7 +1027,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
 
                       {/* Last Service */}
                       <td className="py-3.5 px-4">
-                        <span className="inline-block text-[11px] font-semibold px-2.5 py-0.5 rounded-md bg-[#087BFF]/10 text-[#087BFF] border border-[#087BFF]/20">
+                        <span className="inline-block text-[0.6875rem] font-semibold px-2.5 py-0.5 rounded-md bg-[#087BFF]/10 text-[#087BFF] border border-[#087BFF]/20">
                           {tDynamic(patient.lastService)}
                         </span>
                       </td>
@@ -1035,7 +1035,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                       {/* Status */}
                       <td className="py-3.5 px-4 text-center">
                         <Badge
-                          className={`text-[10px] font-bold px-2.5 py-0.5 border-none ${
+                          className={`text-[0.625rem] font-bold px-2.5 py-0.5 border-none ${
                             patient.status === 'مستعجل'
                               ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
                               : patient.status === 'خامل'
@@ -1207,15 +1207,15 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
             />
             <ModalBody reveal className="grid grid-cols-2 content-start gap-2.5 text-xs">
               <div className="rounded-xl bg-[#F1F7FC] p-3 dark:bg-muted/40">
-                <span className="block text-[10px] text-muted-foreground">{isRtl ? 'عدد الزيارات' : 'Visits'}</span>
+                <span className="block text-[0.625rem] text-muted-foreground">{isRtl ? 'عدد الزيارات' : 'Visits'}</span>
                 <strong className="text-base font-black text-[#087BFF] tabular-nums">{quickPreviewPatient.patient.visitsCount || 0}</strong>
               </div>
               <div className="rounded-xl bg-[#F1F7FC] p-3 dark:bg-muted/40">
-                <span className="block text-[10px] text-muted-foreground">{isRtl ? 'آخر زيارة' : 'Last visit'}</span>
+                <span className="block text-[0.625rem] text-muted-foreground">{isRtl ? 'آخر زيارة' : 'Last visit'}</span>
                 <strong className="font-mono text-xs font-black">{quickPreviewPatient.patient.lastVisit || '—'}</strong>
               </div>
               <div className="col-span-2 rounded-xl bg-[#F1F7FC] p-3 dark:bg-muted/40">
-                <span className="block text-[10px] text-muted-foreground">{isRtl ? 'آخر خدمة مسجلة' : 'Last recorded service'}</span>
+                <span className="block text-[0.625rem] text-muted-foreground">{isRtl ? 'آخر خدمة مسجلة' : 'Last recorded service'}</span>
                 <strong className="text-xs font-bold text-[#0D9488]">{tDynamic(quickPreviewPatient.patient.lastService || 'كشف')}</strong>
               </div>
             </ModalBody>

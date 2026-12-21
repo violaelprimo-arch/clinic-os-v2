@@ -147,7 +147,7 @@ function StatCard({ stat, index = 0 }: { stat: StatItem; index?: number }) {
             {title}
           </p>
           {description ? (
-            <p className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
+            <p className="text-[0.6875rem] text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">
               {description}
             </p>
           ) : null}
@@ -155,7 +155,7 @@ function StatCard({ stat, index = 0 }: { stat: StatItem; index?: number }) {
       </div>
 
       {/* Source Verification Badge */}
-      <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 font-medium">
+      <div className="pt-3 mt-3 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between text-[0.6875rem] text-slate-500 dark:text-slate-400 font-medium">
         {isAutomated ? (
           <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400 font-bold">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />

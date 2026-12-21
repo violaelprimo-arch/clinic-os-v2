@@ -441,13 +441,13 @@ export function ExpensesTab({
                         {exp.description}
                       </div>
                       {exp.isPaid === false && !isCancelled && (
-                        <Badge variant="outline" className="mt-1 text-[10px] border-amber-400 text-amber-700 bg-amber-50">
+                        <Badge variant="outline" className="mt-1 text-[0.625rem] border-amber-400 text-amber-700 bg-amber-50">
                           {isRtl ? 'مستحق الدفع (غير مسدد نقدياً بعد)' : 'Payable (not yet paid in cash)'}
                         </Badge>
                       )}
-                      {exp.notes && <div className="text-[11px] text-muted-foreground mt-0.5">{exp.notes}</div>}
+                      {exp.notes && <div className="text-[0.6875rem] text-muted-foreground mt-0.5">{exp.notes}</div>}
                       {isCancelled && (
-                        <Badge variant="destructive" className="mt-1 text-[10px]">
+                        <Badge variant="destructive" className="mt-1 text-[0.625rem]">
                           {isRtl ? 'ملغى محاسبيًا:' : 'Voided:'} {exp.cancelReason}
                         </Badge>
                       )}
@@ -456,24 +456,24 @@ export function ExpensesTab({
                       {Number(exp.amount).toLocaleString(numLocale)} {currency}
                     </td>
                     <td className="py-3 px-4">
-                      <Badge variant="outline" className="text-[10px]">
+                      <Badge variant="outline" className="text-[0.625rem]">
                         {categoryLabels[exp.category] || exp.category}
                       </Badge>
                     </td>
-                    <td className="py-3 px-4 font-mono text-[11px] text-muted-foreground">
+                    <td className="py-3 px-4 font-mono text-[0.6875rem] text-muted-foreground">
                       <div className="flex items-center gap-1"><Calendar className="w-3 h-3" /> {exp.expenseDate}</div>
                       <div className="flex items-center gap-1"><Clock className="w-3 h-3" /> {exp.recordedTimeCairo}</div>
                     </td>
-                    <td className="py-3 px-4 text-[11px]">
+                    <td className="py-3 px-4 text-[0.6875rem]">
                       <div>{exp.branchName ? tDynamic(exp.branchName) : (isRtl ? 'الفرع الرئيسي' : 'Main Branch')}</div>
                       <span className="text-muted-foreground">
                         {exp.department === 'lab' ? (isRtl ? 'المعمل' : 'Lab') : exp.department === 'general' ? (isRtl ? 'عام' : 'General') : (isRtl ? 'العيادة' : 'Clinic')}
                       </span>
                     </td>
-                    <td className="py-3 px-4 text-[11px] font-medium">
+                    <td className="py-3 px-4 text-[0.6875rem] font-medium">
                       {paymentLabels[exp.paymentMethod] || exp.paymentMethod}
                     </td>
-                    <td className="py-3 px-4 text-[11px] text-muted-foreground">
+                    <td className="py-3 px-4 text-[0.6875rem] text-muted-foreground">
                       {exp.recordedBy}
                     </td>
                     <td className="py-3 px-4 text-center">
@@ -679,7 +679,7 @@ export function ExpensesTab({
                 />
               </div>
 
-              <div className="rounded-xl bg-muted/40 border border-border p-3 text-[11px] text-muted-foreground flex items-center gap-2">
+              <div className="rounded-xl bg-muted/40 border border-border p-3 text-[0.6875rem] text-muted-foreground flex items-center gap-2">
                 <Clock className="w-4 h-4 text-primary shrink-0" />
                 <span>{isRtl ? 'يتم تسجيل تاريخ وساعة الإدخال تلقائيًا من ساعة السيرفر بتوقيت القاهرة.' : 'Entry date and time are recorded automatically from the server clock (Cairo time).'}</span>
               </div>
@@ -703,7 +703,7 @@ export function ExpensesTab({
               {(historyModalExpense.editHistory || []).map((h, i) => (
                 <div key={i} className="rounded-xl border border-border p-3 bg-muted/30 space-y-1">
                   <div className="font-bold">{isRtl ? 'المبلغ السابق:' : 'Previous amount:'} {h.previousAmount} {currency} — {h.previousDescription}</div>
-                  <div className="text-[11px] text-muted-foreground">
+                  <div className="text-[0.6875rem] text-muted-foreground">
                     {isRtl ? 'تعديل بواسطة:' : 'Edited by:'} {h.editedBy} • {new Date(h.editedAt).toLocaleString(numLocale, { timeZone: 'Africa/Cairo' })}
                   </div>
                 </div>

@@ -328,7 +328,7 @@ export function LandingPageTabsBar({
                 scrollActiveTabIntoView(id, true)
               }}
               onKeyDown={(e) => handleKeyDown(e, index)}
-              className={`shrink-0 min-h-[44px] py-2.5 px-3.5 sm:px-4 rounded-xl text-xs sm:text-[13px] font-bold flex items-center gap-2 transition-all cursor-pointer select-none whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#081526] ${
+              className={`shrink-0 min-h-[44px] py-2.5 px-3.5 sm:px-4 rounded-xl text-xs sm:text-[0.8125rem] font-bold flex items-center gap-2 transition-all cursor-pointer select-none whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 focus-visible:ring-offset-2 dark:focus-visible:ring-offset-[#081526] ${
                 active
                   ? 'bg-sky-50 dark:bg-sky-950/70 text-sky-600 dark:text-sky-400 font-black shadow-xs border border-sky-300 dark:border-sky-700 ring-1 ring-sky-300/40 dark:ring-sky-700/40'
                   : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/50 border border-transparent'
@@ -337,7 +337,7 @@ export function LandingPageTabsBar({
               <Icon className={`w-4 h-4 shrink-0 transition-transform ${active ? 'scale-110' : ''}`} />
               <span className="leading-none">{displayLabel}</span>
               {badgeCount > 0 && (
-                <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-rose-500 text-white text-[10px] font-mono font-bold leading-none shadow-xs shrink-0">
+                <span className="inline-flex items-center justify-center px-2 py-0.5 rounded-full bg-rose-500 text-white text-[0.625rem] font-mono font-bold leading-none shadow-xs shrink-0">
                   {badgeCount}
                 </span>
               )}

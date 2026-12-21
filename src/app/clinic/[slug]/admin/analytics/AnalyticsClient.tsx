@@ -1067,7 +1067,7 @@ export default function AnalyticsClient({ slug }: { slug: string }) {
               <h3 className="font-black text-sm text-foreground">
                 {isRtl ? 'التدفقات المالية الموحدة عبر الزمن (مطابقة لتقرير المالية)' : 'Unified Cash Flows Over Time (matches the finance report)'}
               </h3>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-[0.6875rem] text-muted-foreground">
                 {isRtl ? 'الإيرادات، المقبوضات، المصروفات التشغيلية، مدفوعات المشتريات، المعمل مقابل العيادة، ومقارنة الفروع' : 'Revenue, collections, operating expenses, purchase payments, lab vs clinic, and branch comparison'}
               </p>
             </div>

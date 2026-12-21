@@ -539,7 +539,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
               </Link>
               <div className="yc-dx-turn motion-pop !h-16 !w-16 text-2xl font-black">{initial}</div>
               <div className="min-w-0">
-                <p className="text-[11px] font-bold text-white/50">{isRtl ? 'الملف الطبي' : 'Medical file'}</p>
+                <p className="text-[0.6875rem] font-bold text-white/50">{isRtl ? 'الملف الطبي' : 'Medical file'}</p>
                 <h1 className="truncate text-xl font-black text-white sm:text-2xl">{patientData.name}</h1>
                 <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs font-bold text-white/65">
                   {patientData.phone && (
@@ -579,7 +579,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                 { label: isRtl ? 'المدفوع' : 'Paid', value: money(totalPaid) },
               ].map((kpi) => (
                 <div key={kpi.label} className="rounded-2xl border border-white/10 bg-white/[0.06] px-3 py-2.5">
-                  <p className="text-[10px] font-bold text-white/50">{kpi.label}</p>
+                  <p className="text-[0.625rem] font-bold text-white/50">{kpi.label}</p>
                   <p className={`mt-0.5 truncate text-base font-black text-white tabular-nums ${kpi.mono ? 'font-mono text-sm' : ''}`}>{kpi.value}</p>
                 </div>
               ))}
@@ -648,7 +648,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
         <div className="yc-sec p-5 space-y-4">
           <div className="flex items-center gap-2.5">
             <span className="yc-sec-icon"><Activity /></span>
-            <h3 className="text-[15px] font-black text-foreground">{isRtl ? 'الخط الزمني للزيارات' : 'Visit timeline'}</h3>
+            <h3 className="text-[0.9375rem] font-black text-foreground">{isRtl ? 'الخط الزمني للزيارات' : 'Visit timeline'}</h3>
             {imagingCount > 0 && (
               <span className="ms-auto text-xs font-bold text-muted-foreground">{isRtl ? `${imagingCount} طلب أشعة/تحليل` : `${imagingCount} imaging/lab requests`}</span>
             )}
@@ -679,13 +679,13 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                         setExpandedVisitId(appt.id)
                         setProfileTab('visits')
                       }}
-                      className="h-7 cursor-pointer rounded-lg border-[#087CF4]/30 px-2.5 text-[11px] font-bold text-[#087CF4]"
+                      className="h-7 cursor-pointer rounded-lg border-[#087CF4]/30 px-2.5 text-[0.6875rem] font-bold text-[#087CF4]"
                     >
                       {isRtl ? 'التفاصيل' : 'Details'}
                     </Button>
                   }
                 >
-                  <div className="flex flex-wrap gap-2 text-[11px]">
+                  <div className="flex flex-wrap gap-2 text-[0.6875rem]">
                     {Array.isArray(appt.drugs) && appt.drugs.length > 0 && (
                       <Badge className="border-0 bg-[#087CF4]/10 text-[#087CF4]">{isRtl ? `روشتة (${appt.drugs.length} أدوية)` : `Prescription (${appt.drugs.length} medicines)`}</Badge>
                     )}
@@ -774,7 +774,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                           <div className="bg-card p-4 rounded-xl border border-border space-y-3 shadow-2xs">
                             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                               <div className="space-y-1">
-                                <label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'ضغط الدم الانقباضي (SYS)' : 'Systolic BP (SYS)'}</label>
+                                <label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'ضغط الدم الانقباضي (SYS)' : 'Systolic BP (SYS)'}</label>
                                 <Input
                                   value={vitalsBpSys}
                                   onChange={e => setVitalsBpSys(e.target.value)}
@@ -783,7 +783,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                                 />
                               </div>
                               <div className="space-y-1">
-                                <label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'ضغط الدم الانبساطي (DIA)' : 'Diastolic BP (DIA)'}</label>
+                                <label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'ضغط الدم الانبساطي (DIA)' : 'Diastolic BP (DIA)'}</label>
                                 <Input
                                   value={vitalsBpDia}
                                   onChange={e => setVitalsBpDia(e.target.value)}
@@ -792,7 +792,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                                 />
                               </div>
                               <div className="space-y-1">
-                                <label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'النبض (HR bpm)' : 'Pulse (HR bpm)'}</label>
+                                <label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'النبض (HR bpm)' : 'Pulse (HR bpm)'}</label>
                                 <Input
                                   value={vitalsPulse}
                                   onChange={e => setVitalsPulse(e.target.value)}
@@ -801,7 +801,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                                 />
                               </div>
                               <div className="space-y-1">
-                                <label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'درجة الحرارة (°C)' : 'Temperature (°C)'}</label>
+                                <label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'درجة الحرارة (°C)' : 'Temperature (°C)'}</label>
                                 <Input
                                   value={vitalsTemp}
                                   onChange={e => setVitalsTemp(e.target.value)}
@@ -810,7 +810,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                                 />
                               </div>
                               <div className="space-y-1">
-                                <label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'مستوى السكر (mg/dL)' : 'Blood sugar (mg/dL)'}</label>
+                                <label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'مستوى السكر (mg/dL)' : 'Blood sugar (mg/dL)'}</label>
                                 <Input
                                   value={vitalsGlucose}
                                   onChange={e => setVitalsGlucose(e.target.value)}
@@ -819,7 +819,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                                 />
                               </div>
                               <div className="space-y-1">
-                                <label className="text-[11px] font-bold text-muted-foreground">{isRtl ? 'الوزن (kg)' : 'Weight (kg)'}</label>
+                                <label className="text-[0.6875rem] font-bold text-muted-foreground">{isRtl ? 'الوزن (kg)' : 'Weight (kg)'}</label>
                                 <Input
                                   value={vitalsWeight}
                                   onChange={e => setVitalsWeight(e.target.value)}
@@ -851,39 +851,39 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                               <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center">
                                 {(appt.vitalSigns.bloodPressureSystolic || appt.vitalSigns.bloodPressureDiastolic) && (
                                   <div className="p-2 rounded-lg bg-secondary/50 border border-border">
-                                    <span className="text-[10px] text-muted-foreground font-bold block">{isRtl ? 'ضغط الدم' : 'Blood Pressure'}</span>
+                                    <span className="text-[0.625rem] text-muted-foreground font-bold block">{isRtl ? 'ضغط الدم' : 'Blood Pressure'}</span>
                                     <span className="text-xs font-black text-foreground">
                                       {appt.vitalSigns.bloodPressureSystolic || '--'}/{appt.vitalSigns.bloodPressureDiastolic || '--'}
                                     </span>
-                                    <span className="text-[9px] text-muted-foreground block">mmHg</span>
+                                    <span className="text-[0.5625rem] text-muted-foreground block">mmHg</span>
                                   </div>
                                 )}
                                 {appt.vitalSigns.heartRate && (
                                   <div className="p-2 rounded-lg bg-rose-500/10 border border-rose-500/20">
-                                    <span className="text-[10px] text-rose-500 font-bold block">{isRtl ? 'النبض' : 'Pulse'}</span>
+                                    <span className="text-[0.625rem] text-rose-500 font-bold block">{isRtl ? 'النبض' : 'Pulse'}</span>
                                     <span className="text-xs font-black text-rose-700 dark:text-rose-400">{appt.vitalSigns.heartRate}</span>
-                                    <span className="text-[9px] text-rose-400 block">bpm</span>
+                                    <span className="text-[0.5625rem] text-rose-400 block">bpm</span>
                                   </div>
                                 )}
                                 {appt.vitalSigns.temperature && (
                                   <div className="p-2 rounded-lg bg-amber-500/10 border border-amber-500/20">
-                                    <span className="text-[10px] text-amber-500 font-bold block">{isRtl ? 'الحرارة' : 'Temperature'}</span>
+                                    <span className="text-[0.625rem] text-amber-500 font-bold block">{isRtl ? 'الحرارة' : 'Temperature'}</span>
                                     <span className="text-xs font-black text-amber-700 dark:text-amber-400">{appt.vitalSigns.temperature}</span>
-                                    <span className="text-[9px] text-amber-400 block">°C</span>
+                                    <span className="text-[0.5625rem] text-amber-400 block">°C</span>
                                   </div>
                                 )}
                                 {appt.vitalSigns.glucoseLevel && (
                                   <div className="p-2 rounded-lg bg-primary/10 border border-primary/20">
-                                    <span className="text-[10px] text-primary font-bold block">{isRtl ? 'السكر' : 'Blood Sugar'}</span>
+                                    <span className="text-[0.625rem] text-primary font-bold block">{isRtl ? 'السكر' : 'Blood Sugar'}</span>
                                     <span className="text-xs font-black text-primary">{appt.vitalSigns.glucoseLevel}</span>
-                                    <span className="text-[9px] text-primary/60 block">mg/dL</span>
+                                    <span className="text-[0.5625rem] text-primary/60 block">mg/dL</span>
                                   </div>
                                 )}
                                 {appt.vitalSigns.weightKg && (
                                   <div className="p-2 rounded-lg bg-teal-500/10 border border-teal-500/20">
-                                    <span className="text-[10px] text-teal-600 dark:text-teal-400 font-bold block">{isRtl ? 'الوزن' : 'Weight'}</span>
+                                    <span className="text-[0.625rem] text-teal-600 dark:text-teal-400 font-bold block">{isRtl ? 'الوزن' : 'Weight'}</span>
                                     <span className="text-xs font-black text-teal-800 dark:text-teal-300">{appt.vitalSigns.weightKg}</span>
-                                    <span className="text-[9px] text-teal-500 block">kg</span>
+                                    <span className="text-[0.5625rem] text-teal-500 block">kg</span>
                                   </div>
                                 )}
                               </div>
@@ -1036,7 +1036,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                             </span>
                             <Badge
                               variant="outline"
-                              className={`text-[10px] font-bold ${
+                              className={`text-[0.625rem] font-bold ${
                                 resolveAppointmentFinancials(appt).effectivePaymentStatus === 'paid'
                                   ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'
                                   : resolveAppointmentFinancials(appt).effectivePaymentStatus === 'refunded'
@@ -1110,7 +1110,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
                               href={`/clinic/${slug}/invoice/${appt.invoiceNumber || appt.id}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground hover:text-primary transition-colors cursor-pointer py-1"
+                              className="inline-flex items-center gap-1.5 text-[0.6875rem] font-bold text-muted-foreground hover:text-primary transition-colors cursor-pointer py-1"
                               title={(isRtl ? 'فتح الفاتورة الإلكترونية في صفحة مستقلة' : 'Open e-invoice in a separate page')}
                             >
                               <ExternalLink className="w-3.5 h-3.5" />
@@ -1175,7 +1175,7 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
       {/* Chronic Conditions & Allergies Tab */}
       {profileTab === 'chronic' && (
         <div className="yc-sec p-5 space-y-4">
-          <h3 className="flex items-center gap-2.5 text-[15px] font-black text-foreground">
+          <h3 className="flex items-center gap-2.5 text-[0.9375rem] font-black text-foreground">
             <span className="yc-sec-icon"><ShieldAlert /></span>
             <span>{isRtl ? 'الحساسية والأمراض المزمنة' : 'Allergies & chronic diseases'}</span>
           </h3>

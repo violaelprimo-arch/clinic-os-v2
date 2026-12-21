@@ -100,7 +100,7 @@ export function AnimatedProgressRing({
         />
       </svg>
       {label !== undefined && (
-        <span className="absolute text-[10px] font-black font-mono text-foreground">{label}</span>
+        <span className="absolute text-[0.625rem] font-black font-mono text-foreground">{label}</span>
       )}
     </div>
   )
@@ -166,7 +166,7 @@ export function LabKpiCard({
       className={`rounded-2xl border p-4 flex items-center justify-between gap-3 shadow-2xs transition-shadow hover:shadow-md ${t.card}`}
     >
       <div className="min-w-0">
-        <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300 block truncate">
+        <span className="text-[0.6875rem] font-bold text-slate-600 dark:text-slate-300 block truncate">
           {label}
         </span>
         <div className={`text-xl sm:text-2xl font-black font-mono mt-1 ${t.val}`}>
@@ -229,7 +229,7 @@ export function LabWorkflowStepper({
                 initial={{ scale: 0.85 }}
                 animate={{ scale: current ? 1.08 : 1 }}
                 transition={{ duration: 0.3 }}
-                className={`relative z-10 w-8 h-8 rounded-full flex items-center justify-center text-[11px] font-black border-2 transition-colors ${
+                className={`relative z-10 w-8 h-8 rounded-full flex items-center justify-center text-[0.6875rem] font-black border-2 transition-colors ${
                   done
                     ? 'bg-[#0D9488] border-[#0D9488] text-white'
                     : current
@@ -243,7 +243,7 @@ export function LabWorkflowStepper({
                 )}
               </motion.div>
               <span
-                className={`text-[10px] font-bold mt-1.5 whitespace-nowrap ${
+                className={`text-[0.625rem] font-bold mt-1.5 whitespace-nowrap ${
                   current
                     ? 'text-[#087BFF]'
                     : done
@@ -253,7 +253,7 @@ export function LabWorkflowStepper({
               >
                 {stage.label}
               </span>
-              <span className="text-[9px] font-mono text-muted-foreground h-3">
+              <span className="text-[0.5625rem] font-mono text-muted-foreground h-3">
                 {timeLabel || (current ? 'الآن' : '—')}
               </span>
             </div>
@@ -279,7 +279,7 @@ export function LabDailyBarChart({
           const compPct = b.total > 0 ? Math.round((b.completed / b.total) * 100) : 0
           return (
             <div key={b.label} className="flex-1 flex flex-col items-center gap-1.5 h-full justify-end group">
-              <span className="text-[10px] font-mono font-bold text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">
+              <span className="text-[0.625rem] font-mono font-bold text-muted-foreground opacity-0 group-hover:opacity-100 transition-opacity">
                 {b.total}
               </span>
               <div className="w-full max-w-[32px] h-full flex items-end justify-center">
@@ -297,12 +297,12 @@ export function LabDailyBarChart({
                   />
                 </motion.div>
               </div>
-              <span className="text-[10px] font-mono text-muted-foreground">{b.label}</span>
+              <span className="text-[0.625rem] font-mono text-muted-foreground">{b.label}</span>
             </div>
           )
         })}
       </div>
-      <div className="flex items-center justify-center gap-4 text-[10px] font-bold text-muted-foreground">
+      <div className="flex items-center justify-center gap-4 text-[0.625rem] font-bold text-muted-foreground">
         <span className="flex items-center gap-1.5">
           <span className="w-2.5 h-2.5 rounded-sm bg-gradient-to-t from-[#087BFF] to-[#0D9488]" />
           تحاليل مكتملة

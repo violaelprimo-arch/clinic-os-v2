@@ -154,7 +154,7 @@ function OwnerShell({ children }: { children: ReactNode }) {
       </Avatar>
       <div className="yc-sb-label min-w-0 flex-1">
         <p className="truncate text-xs font-bold text-white">{isRtl ? 'مالك المنصة' : 'Platform owner'}</p>
-        <p className="truncate text-[10px] text-white/55" dir="ltr">{ownerEmail}</p>
+        <p className="truncate text-[0.625rem] text-white/55" dir="ltr">{ownerEmail}</p>
       </div>
     </div>
   )
@@ -179,7 +179,7 @@ function OwnerShell({ children }: { children: ReactNode }) {
         <span className={`${inDrawer ? '' : 'yc-sb-label'} flex-1 text-start`}>{label}</span>
         {badge > 0 && (
           <span
-            className={`${inDrawer ? '' : 'yc-sb-x'} inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[10px] font-black text-white tabular-nums`}
+            className={`${inDrawer ? '' : 'yc-sb-x'} inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-rose-500 px-1.5 text-[0.625rem] font-black text-white tabular-nums`}
           >
             {badge}
           </span>
@@ -206,7 +206,7 @@ function OwnerShell({ children }: { children: ReactNode }) {
     OWNER_NAVIGATION_SECTIONS.map((section) => (
       <div key={section.id} className="space-y-1">
         <div
-          className={`${inDrawer ? '' : 'yc-sb-label'} px-3 pb-1 pt-2 text-[10px] font-black uppercase tracking-wider text-white/40`}
+          className={`${inDrawer ? '' : 'yc-sb-label'} px-3 pb-1 pt-2 text-[0.625rem] font-black uppercase tracking-wider text-white/40`}
         >
           {isRtl ? section.titleAr : section.titleEn}
         </div>
@@ -240,7 +240,7 @@ function OwnerShell({ children }: { children: ReactNode }) {
                 <span className="yc-sb-xhide"><ClinicLogo size="md" variant="dark" /></span>
                 <span className="yc-sb-c ms-1"><ClinicLogo iconOnly size="md" /></span>
               </button>
-              <span className="yc-sb-x ms-auto rounded-full border border-[#02CFF3]/25 bg-[#02CFF3]/10 px-2 py-0.5 text-[10px] font-bold text-[#77E7FF]">
+              <span className="yc-sb-x ms-auto rounded-full border border-[#02CFF3]/25 bg-[#02CFF3]/10 px-2 py-0.5 text-[0.625rem] font-bold text-[#77E7FF]">
                 {isRtl ? 'المالك' : 'Owner'}
               </span>
             </div>
@@ -251,7 +251,7 @@ function OwnerShell({ children }: { children: ReactNode }) {
 
             <div className="shrink-0 space-y-2 border-t border-white/10 px-3 py-3">
               <div className="yc-sb-xhide flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.05] px-2 py-1.5">
-                <span className="text-[10px] font-bold text-white/55">{isRtl ? 'المظهر واللغة' : 'Theme & language'}</span>
+                <span className="text-[0.625rem] font-bold text-white/55">{isRtl ? 'المظهر واللغة' : 'Theme & language'}</span>
                 <div className="flex items-center gap-1">
                   <LanguageToggle variant="icon" />
                   <ThemeToggle />
@@ -301,7 +301,7 @@ function OwnerShell({ children }: { children: ReactNode }) {
 
             <div className="min-w-0 flex-1">
               {activeTab === 'add' && parentPage ? (
-                <nav className="flex items-center gap-1 text-[11px] font-bold text-muted-foreground" aria-label={isRtl ? 'مسار الصفحة' : 'Breadcrumb'}>
+                <nav className="flex items-center gap-1 text-[0.6875rem] font-bold text-muted-foreground" aria-label={isRtl ? 'مسار الصفحة' : 'Breadcrumb'}>
                   <button type="button" onClick={() => selectTab(parentPage.id)} className="cursor-pointer hover:text-primary hover:underline">
                     {isRtl ? parentPage.labelAr : parentPage.labelEn}
                   </button>
@@ -312,7 +312,7 @@ function OwnerShell({ children }: { children: ReactNode }) {
               <h1 className="truncate text-base font-black text-[#061A38] dark:text-white sm:text-lg" key={activeTab}>
                 {title}
               </h1>
-              <p className="hidden truncate text-[11px] text-muted-foreground sm:block">{hint}</p>
+              <p className="hidden truncate text-[0.6875rem] text-muted-foreground sm:block">{hint}</p>
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
@@ -347,7 +347,7 @@ function OwnerShell({ children }: { children: ReactNode }) {
                 </div>
                 <div className="shrink-0 space-y-2 border-t border-white/10 pt-3">
                   <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/[0.05] px-2 py-1.5">
-                    <span className="text-[10px] font-bold text-white/55">{isRtl ? 'المظهر واللغة' : 'Theme & language'}</span>
+                    <span className="text-[0.625rem] font-bold text-white/55">{isRtl ? 'المظهر واللغة' : 'Theme & language'}</span>
                     <div className="flex items-center gap-1">
                       <LanguageToggle variant="icon" />
                       <ThemeToggle />

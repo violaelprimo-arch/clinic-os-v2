@@ -157,7 +157,7 @@ export function PatientRecordVerificationModal({
             {descText}
           </p>
           {maskedPhone && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-muted text-[11px] font-mono text-foreground font-bold">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-muted text-[0.6875rem] font-mono text-foreground font-bold">
               <Phone className="w-3.5 h-3.5 text-primary" />
               <span>{isRtl ? 'الرقم المسجل:' : 'Registered:'} {maskedPhone}</span>
             </div>
@@ -189,7 +189,7 @@ export function PatientRecordVerificationModal({
                   autoFocus
                 />
               </div>
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-[0.625rem] text-muted-foreground">
                 {isRtl ? 'أدخل رقم الموبايل الذي قمت بالحجز به في العيادة' : 'Enter the phone number used during booking'}
               </p>
             </div>
@@ -219,7 +219,7 @@ export function PatientRecordVerificationModal({
                 <button
                   type="button"
                   onClick={() => { setStep('phone'); setErrorMessage(''); }}
-                  className="text-[11px] text-primary hover:underline font-bold inline-flex items-center gap-1"
+                  className="text-[0.6875rem] text-primary hover:underline font-bold inline-flex items-center gap-1"
                 >
                   <ArrowRight className="w-3 h-3 rtl:rotate-0 ltr:rotate-180" />
                   <span>{isRtl ? 'تغيير الرقم' : 'Change Phone'}</span>
@@ -247,7 +247,7 @@ export function PatientRecordVerificationModal({
                   onClick={() => setCodeInput(demoCode)}
                   className="p-2 rounded-lg bg-emerald-500/10 border border-emerald-500/20 text-emerald-600 dark:text-emerald-400 text-xs flex items-center justify-between cursor-pointer hover:bg-emerald-500/20 transition-colors"
                 >
-                  <span className="text-[11px] font-bold">
+                  <span className="text-[0.6875rem] font-bold">
                     {isRtl ? 'رمز تجريبي للاختبار السريع (اضغط للتعبئة):' : 'Demo Test Code (click to autofill):'}
                   </span>
                   <span className="font-mono font-black text-sm bg-background px-2 py-0.5 rounded border border-emerald-500/30">

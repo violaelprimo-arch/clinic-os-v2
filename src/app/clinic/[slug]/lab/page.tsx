@@ -498,7 +498,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
               <h1 className="text-lg sm:text-xl font-black text-[#082544] dark:text-white">
                 لوحة المعمل وإدارة الدور
               </h1>
-              <span className="inline-flex items-center gap-1.5 text-[10px] font-black px-2.5 py-0.5 rounded-full bg-[#0D9488]/10 text-[#0D9488] border border-[#0D9488]/25">
+              <span className="inline-flex items-center gap-1.5 text-[0.625rem] font-black px-2.5 py-0.5 rounded-full bg-[#0D9488]/10 text-[#0D9488] border border-[#0D9488]/25">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#0D9488] animate-ping" />
                 متصل لحظياً
               </span>
@@ -578,7 +578,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
               <h2 className="text-sm font-black">طابور المعمل الحالي</h2>
             </div>
             {currentInRoom && (
-              <span className="inline-flex items-center gap-1.5 text-[11px] font-mono font-bold px-2.5 py-1 rounded-full bg-white/10 text-cyan-200 border border-white/15">
+              <span className="inline-flex items-center gap-1.5 text-[0.6875rem] font-mono font-bold px-2.5 py-1 rounded-full bg-white/10 text-cyan-200 border border-white/15">
                 <Clock className="w-3 h-3" />
                 {formatElapsed(elapsedSec)}
               </span>
@@ -588,7 +588,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
           <div className="relative z-10 grid sm:grid-cols-12 gap-4 items-center">
             {/* Glowing Current Turn Box */}
             <div className="sm:col-span-8 rounded-2xl border border-[#06B6D4]/40 bg-white/5 backdrop-blur-xs p-4 text-center shadow-inner">
-              <span className="text-[11px] font-bold text-cyan-200 block">الدور الحالي داخل غرفة المعمل</span>
+              <span className="text-[0.6875rem] font-bold text-cyan-200 block">الدور الحالي داخل غرفة المعمل</span>
               <AnimatePresence mode="wait">
                 <motion.div
                   key={currentInRoom ? currentInRoom.id : 'idle'}
@@ -607,7 +607,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                         {getLabDisplayPatientName(currentInRoom, clinic?.labPermissions)}
                         {currentInRoom.patientCode ? ` • #${currentInRoom.patientCode}` : ''}
                       </p>
-                      <p className="text-[11px] text-slate-300 truncate mt-0.5">
+                      <p className="text-[0.6875rem] text-slate-300 truncate mt-0.5">
                         {(currentInRoom.tests || []).map((t) => t.testName).join('، ')}
                       </p>
                     </>
@@ -622,11 +622,11 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
 
             {/* Next Turn Box */}
             <div className="sm:col-span-4 rounded-2xl border border-white/15 bg-white/5 p-3.5 text-center">
-              <span className="text-[10px] font-bold text-slate-300 block">التالي</span>
+              <span className="text-[0.625rem] font-bold text-slate-300 block">التالي</span>
               <div className="text-xl font-black font-mono text-[#06B6D4] mt-1">
                 {waitingQueue[0] ? `L-${String(waitingQueue[0].labQueueNumber || 1).padStart(3, '0')}` : '—'}
               </div>
-              <p className="text-[10px] text-slate-300 truncate mt-0.5">
+              <p className="text-[0.625rem] text-slate-300 truncate mt-0.5">
                 {waitingQueue[0] ? getLabDisplayPatientName(waitingQueue[0], clinic?.labPermissions) : 'لا يوجد منتظرون'}
               </p>
             </div>
@@ -700,7 +700,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                 <span>سير العمل للطلب الحالي</span>
               </h3>
               {workflowOrder && (
-                <span className="text-[11px] font-mono font-bold text-muted-foreground">
+                <span className="text-[0.6875rem] font-mono font-bold text-muted-foreground">
                   {workflowOrder.orderNumber} • {getLabDisplayPatientName(workflowOrder, clinic?.labPermissions)}
                 </span>
               )}
@@ -715,7 +715,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
           <div className="border-t border-border pt-3 space-y-2">
             <div className="flex items-center justify-between">
               <span className="text-xs font-black text-foreground">القادمون في طابور المعمل</span>
-              <Badge variant="outline" className="text-[10px] font-bold">
+              <Badge variant="outline" className="text-[0.625rem] font-bold">
                 {waitingQueue.length} بالانتظار
               </Badge>
             </div>
@@ -733,7 +733,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                         <span className="font-mono text-[#087BFF] ml-1.5">#{ord.labQueueNumber}</span>
                         {getLabDisplayPatientName(ord, clinic?.labPermissions)}
                       </span>
-                      <span className="text-[10px] text-muted-foreground truncate block">
+                      <span className="text-[0.625rem] text-muted-foreground truncate block">
                         {(ord.tests || []).map((t) => t.testName).join('، ')}
                       </span>
                     </div>
@@ -743,7 +743,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                         size="sm"
                         variant="outline"
                         onClick={() => handleQueueAction(ord.id, 'skip')}
-                        className="h-7 px-2 text-[10px] font-bold rounded-lg border-amber-500/30 text-amber-700 cursor-pointer"
+                        className="h-7 px-2 text-[0.625rem] font-bold rounded-lg border-amber-500/30 text-amber-700 cursor-pointer"
                       >
                         تخطي
                       </Button>
@@ -751,7 +751,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                         type="button"
                         size="sm"
                         onClick={() => handleQueueAction(ord.id, 'call')}
-                        className="h-7 px-2.5 text-[11px] font-bold rounded-lg bg-[#087BFF] hover:bg-[#087BFF]/90 text-white cursor-pointer"
+                        className="h-7 px-2.5 text-[0.6875rem] font-bold rounded-lg bg-[#087BFF] hover:bg-[#087BFF]/90 text-white cursor-pointer"
                       >
                         نداء
                       </Button>
@@ -767,7 +767,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                     key={ord.id}
                     type="button"
                     onClick={() => handleQueueAction(ord.id, 'requeue')}
-                    className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-1 rounded-lg bg-amber-500/10 text-amber-700 border border-amber-500/25 hover:bg-amber-500/20 cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[0.625rem] font-bold px-2 py-1 rounded-lg bg-amber-500/10 text-amber-700 border border-amber-500/25 hover:bg-amber-500/20 cursor-pointer"
                   >
                     <RotateCcw className="w-3 h-3" />
                     <span>إعادة #{ord.labQueueNumber} {getLabDisplayPatientName(ord, clinic?.labPermissions)}</span>
@@ -786,7 +786,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
           <div className="rounded-3xl bg-white dark:bg-card border border-border p-5 shadow-xs space-y-3">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-black text-[#082544] dark:text-white">الأداء اليومي للتحاليل والطلبات</h3>
-              <span className="text-[11px] font-bold text-muted-foreground">آخر 7 أيام مسجلة</span>
+              <span className="text-[0.6875rem] font-bold text-muted-foreground">آخر 7 أيام مسجلة</span>
             </div>
             <LabDailyBarChart bars={dailyChartBars} />
           </div>
@@ -801,7 +801,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                   <button
                     type="button"
                     onClick={() => setOrdersFilter('today')}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg text-[0.6875rem] font-bold transition cursor-pointer ${
                       effectiveOrdersTab === 'today'
                         ? 'bg-[#087BFF] text-white shadow-2xs'
                         : 'text-muted-foreground hover:text-foreground'
@@ -812,7 +812,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                   <button
                     type="button"
                     onClick={() => setOrdersFilter('all')}
-                    className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                    className={`px-2.5 py-1 rounded-lg text-[0.6875rem] font-bold transition cursor-pointer ${
                       effectiveOrdersTab === 'all'
                         ? 'bg-[#087BFF] text-white shadow-2xs'
                         : 'text-muted-foreground hover:text-foreground'
@@ -849,24 +849,24 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                             #{ord.labQueueNumber || '-'}
                           </span>
                           <span className="font-bold text-xs text-foreground">{getLabDisplayPatientName(ord, clinic?.labPermissions)}</span>
-                          <Badge variant="outline" className="text-[10px]">
+                          <Badge variant="outline" className="text-[0.625rem]">
                             {ord.orderType === 'radiology' ? `أشعة ${ord.radiologyModality || ''}` : 'تحاليل'}
                           </Badge>
                           {isLabOrderAwaitingCheckIn(ord) ? (
-                            <Badge className="bg-[#7C3AED]/15 text-[#6D28D9] dark:text-[#C4B5FD] border-0 text-[10px] gap-1">
+                            <Badge className="bg-[#7C3AED]/15 text-[#6D28D9] dark:text-[#C4B5FD] border-0 text-[0.625rem] gap-1">
                               <Stethoscope className="w-3 h-3" />
                               طلب دكتور • لسه ماتحجزش
                             </Badge>
                           ) : (
-                            <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 text-[10px]">
+                            <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 text-[0.625rem]">
                               {LAB_STATUS_LABELS[ord.status] || ord.status}
                             </Badge>
                           )}
                           {effectiveOrdersTab === 'all' && ord.orderDate && (
-                            <span className="text-[10px] font-mono text-muted-foreground">{ord.orderDate}</span>
+                            <span className="text-[0.625rem] font-mono text-muted-foreground">{ord.orderDate}</span>
                           )}
                         </div>
-                        <p className="text-[11px] text-muted-foreground mt-0.5 truncate">
+                        <p className="text-[0.6875rem] text-muted-foreground mt-0.5 truncate">
                           {(ord.tests || []).map((t) => t.testName).join('، ')}
                           {canViewMoney
                             ? <> • الإجمالي: {ord.totalPrice} ج.م{ord.dueAmount > 0 ? ` (متبقي ${ord.dueAmount} ج.م)` : ' (مدفوع)'}</>
@@ -881,7 +881,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                             size="sm"
                             variant="outline"
                             onClick={() => handleCollectPayment(ord)}
-                            className="h-8 text-[11px] font-bold rounded-xl border-emerald-500/40 text-emerald-700 gap-1 cursor-pointer"
+                            className="h-8 text-[0.6875rem] font-bold rounded-xl border-emerald-500/40 text-emerald-700 gap-1 cursor-pointer"
                           >
                             <Wallet className="w-3 h-3" />
                             <span>تحصيل</span>
@@ -892,7 +892,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                             type="button"
                             size="sm"
                             onClick={() => selectPatientFromRequest(ord)}
-                            className="h-8 text-[11px] font-bold rounded-xl bg-[#7C3AED] hover:bg-[#7C3AED]/90 text-white gap-1 cursor-pointer"
+                            className="h-8 text-[0.6875rem] font-bold rounded-xl bg-[#7C3AED] hover:bg-[#7C3AED]/90 text-white gap-1 cursor-pointer"
                           >
                             <Plus className="w-3 h-3" />
                             <span>حجز</span>
@@ -900,7 +900,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                         ) : isLabOrderPerformed(ord) ? (
                           // The result / report opens only after the lab records that the patient did it.
                           <Link href={`/clinic/${slug}/lab/${ord.orderType === 'radiology' ? 'radiology' : 'tests'}?orderId=${ord.id}`}>
-                            <Button type="button" size="sm" className="h-8 text-[11px] font-bold rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white cursor-pointer">
+                            <Button type="button" size="sm" className="h-8 text-[0.6875rem] font-bold rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white cursor-pointer">
                               {ord.orderType === 'radiology' ? 'تقرير الأشعة' : 'نتائج التحليل'}
                             </Button>
                           </Link>
@@ -965,7 +965,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
 
           <div className={labStep === 1 ? 'space-y-4 motion-enter' : 'hidden'}>
           <div className="space-y-1.5 relative">
-            <Label className="text-[11px] font-bold">بحث عن مريض (بالاسم / الهاتف / الكود / QR)</Label>
+            <Label className="text-[0.6875rem] font-bold">بحث عن مريض (بالاسم / الهاتف / الكود / QR)</Label>
             <div className="relative">
               <Search className="w-4 h-4 text-muted-foreground absolute right-3 top-2.5" />
               <Input
@@ -992,7 +992,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                     className="w-full text-right px-3 py-2 text-xs hover:bg-muted flex items-center justify-between cursor-pointer"
                   >
                     <span className="font-bold">{p.name}</span>
-                    <span className="text-[11px] text-muted-foreground font-mono">
+                    <span className="text-[0.6875rem] text-muted-foreground font-mono">
                       {p.patientCode ? `#${p.patientCode} • ` : ''}
                       {p.phone}
                     </span>
@@ -1005,11 +1005,11 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
           {!selectedPatient && doctorRequests.length > 0 && (
             <div className="rounded-2xl border border-[#7C3AED]/25 bg-[#7C3AED]/5 p-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="text-[11px] font-black text-[#6D28D9] dark:text-[#C4B5FD] flex items-center gap-1.5">
+                <span className="text-[0.6875rem] font-black text-[#6D28D9] dark:text-[#C4B5FD] flex items-center gap-1.5">
                   <Stethoscope className="w-3.5 h-3.5" />
                   طلبات من الدكتور مستنية حجز ({doctorRequests.length})
                 </span>
-                <span className="text-[10px] text-muted-foreground">ابحث بكود المريض أو اختار من هنا</span>
+                <span className="text-[0.625rem] text-muted-foreground">ابحث بكود المريض أو اختار من هنا</span>
               </div>
               <div className="space-y-1 max-h-32 overflow-y-auto">
                 {doctorRequests.slice(0, 20).map((req) => (
@@ -1017,13 +1017,13 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                     key={req.id}
                     type="button"
                     onClick={() => selectPatientFromRequest(req)}
-                    className="w-full text-right rounded-xl bg-background border border-border hover:border-[#7C3AED]/50 px-2.5 py-1.5 text-[11px] flex items-center justify-between gap-2 cursor-pointer transition"
+                    className="w-full text-right rounded-xl bg-background border border-border hover:border-[#7C3AED]/50 px-2.5 py-1.5 text-[0.6875rem] flex items-center justify-between gap-2 cursor-pointer transition"
                   >
                     <span className="font-bold truncate">
                       {getLabDisplayPatientName(req, clinic?.labPermissions)}
                       {req.patientCode ? <span className="font-mono text-muted-foreground"> • #{req.patientCode}</span> : null}
                     </span>
-                    <span className="text-[10px] text-muted-foreground truncate max-w-[45%]">
+                    <span className="text-[0.625rem] text-muted-foreground truncate max-w-[45%]">
                       {(req.tests || []).map((t) => t.testName).join('، ')}
                     </span>
                   </button>
@@ -1035,16 +1035,16 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
           {selectedPatient && selectedPatientRequests.length > 0 && (
             <div className="rounded-2xl border border-[#7C3AED]/30 bg-[#7C3AED]/5 p-3 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[11px] font-black text-[#6D28D9] dark:text-[#C4B5FD] flex items-center gap-1.5">
+                <span className="text-[0.6875rem] font-black text-[#6D28D9] dark:text-[#C4B5FD] flex items-center gap-1.5">
                   <Stethoscope className="w-3.5 h-3.5" />
                   اللي طلبه الدكتور للمريض ({selectedPatientRequests.length})
                 </span>
-                <span className="text-[10px] text-muted-foreground">شيل علامة أي تحليل مش هيتعمل النهارده</span>
+                <span className="text-[0.625rem] text-muted-foreground">شيل علامة أي تحليل مش هيتعمل النهارده</span>
               </div>
               <div className="space-y-1.5 max-h-44 overflow-y-auto">
                 {selectedPatientRequests.map((rxOrd) => (
                   <div key={rxOrd.id} className="rounded-xl bg-background border border-border p-2 space-y-1 text-xs">
-                    <div className="flex items-center justify-between text-[10px] text-muted-foreground font-mono">
+                    <div className="flex items-center justify-between text-[0.625rem] text-muted-foreground font-mono">
                       <span>{rxOrd.orderNumber} • {rxOrd.orderDate}</span>
                       <span>{rxOrd.orderType === 'radiology' ? 'أشعة' : 'تحاليل'}</span>
                     </div>
@@ -1053,7 +1053,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                       const checked = isRxItemChecked(rxOrd.id, ti)
                       return (
                         <div key={key} className="flex items-center justify-between gap-2">
-                          <label className="flex items-center gap-1.5 cursor-pointer font-bold text-[11px]">
+                          <label className="flex items-center gap-1.5 cursor-pointer font-bold text-[0.6875rem]">
                             <input
                               type="checkbox"
                               checked={checked}
@@ -1063,7 +1063,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                             />
                             <span className={checked ? '' : 'line-through text-muted-foreground'}>{t.testName}</span>
                           </label>
-                          {canViewMoney && <span className="text-[10px] font-mono text-[#0D9488]">{t.price} ج.م</span>}
+                          {canViewMoney && <span className="text-[0.625rem] font-mono text-[#0D9488]">{t.price} ج.م</span>}
                         </div>
                       )
                     })}
@@ -1076,11 +1076,11 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
           {!selectedPatient && (
             <div className="grid grid-cols-2 gap-2">
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold">اسم المريض</Label>
+                <Label className="text-[0.6875rem] font-bold">اسم المريض</Label>
                 <Input value={manualName} onChange={(e) => setManualName(e.target.value)} placeholder="الاسم بالكامل" className="h-9 text-xs" />
               </div>
               <div className="space-y-1">
-                <Label className="text-[11px] font-bold">رقم الهاتف</Label>
+                <Label className="text-[0.6875rem] font-bold">رقم الهاتف</Label>
                 <Input value={manualPhone} onChange={(e) => setManualPhone(e.target.value)} placeholder="010..." className="h-9 text-xs font-mono" dir="ltr" />
               </div>
             </div>
@@ -1096,7 +1096,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
           <div className={labStep === 2 ? 'space-y-4 motion-enter' : 'hidden'}>
           {orderType === 'radiology' && (
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold">نوع الأشعة (Modality)</Label>
+              <Label className="text-[0.6875rem] font-bold">نوع الأشعة (Modality)</Label>
               <select
                 value={radiologyModality}
                 onChange={(e) => setRadiologyModality(e.target.value)}
@@ -1117,10 +1117,10 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
           {tests.some((t) => (t.category || 'lab') === orderType && t.isActive !== false) && (
             <div className="space-y-1.5">
               <div className="flex items-center justify-between gap-2">
-                <Label className="text-[11px] font-bold">
+                <Label className="text-[0.6875rem] font-bold">
                   {orderType === 'radiology' ? 'اختر من قائمة الأشعة المسجلة' : 'اختر من قائمة التحاليل المسجلة'}
                 </Label>
-                <span className="text-[10px] text-muted-foreground font-mono">({filteredCatalog.length})</span>
+                <span className="text-[0.625rem] text-muted-foreground font-mono">({filteredCatalog.length})</span>
               </div>
               <div className="relative">
                 <Search className="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-2.5" />
@@ -1128,12 +1128,12 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                   value={catalogQuery}
                   onChange={(e) => setCatalogQuery(e.target.value)}
                   placeholder={orderType === 'radiology' ? 'ابحث في الأشعة المسجلة...' : 'ابحث في التحاليل المسجلة...'}
-                  className="h-8 pr-8 text-[11px]"
+                  className="h-8 pr-8 text-[0.6875rem]"
                 />
               </div>
               <div className="grid grid-cols-1 gap-1.5 max-h-36 overflow-y-auto">
                 {filteredCatalog.length === 0 ? (
-                  <p className="text-[11px] text-muted-foreground text-center py-3">لا توجد نتائج مطابقة للبحث.</p>
+                  <p className="text-[0.6875rem] text-muted-foreground text-center py-3">لا توجد نتائج مطابقة للبحث.</p>
                 ) : (
                   filteredCatalog.map((t) => {
                     const active = selectedTestIds.includes(t.id)
@@ -1163,7 +1163,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
           {/* Quick Custom Test/Study */}
           <div className="grid grid-cols-3 gap-2">
             <div className={`${canViewMoney ? 'col-span-2' : 'col-span-3'} space-y-1`}>
-              <Label className="text-[11px] font-bold">
+              <Label className="text-[0.6875rem] font-bold">
                 {orderType === 'radiology' ? 'أو اكتب اسم فحص الأشعة' : 'أو اكتب اسم التحليل مباشرة'}
               </Label>
               <Input
@@ -1175,7 +1175,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
             </div>
             {canViewMoney && (
             <div className="space-y-1">
-              <Label className="text-[11px] font-bold">السعر (ج.م)</Label>
+              <Label className="text-[0.6875rem] font-bold">السعر (ج.م)</Label>
               <Input
                 type="number"
                 value={customStudyPrice}
@@ -1187,7 +1187,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
           </div>
 
           {selectedTestIds.length > 0 && (
-            <div className="rounded-xl bg-[#F1F7FC] dark:bg-muted/40 border border-[#087BFF]/25 px-3 py-2 flex items-center justify-between text-[11px]">
+            <div className="rounded-xl bg-[#F1F7FC] dark:bg-muted/40 border border-[#087BFF]/25 px-3 py-2 flex items-center justify-between text-[0.6875rem]">
               <span className="font-bold text-[#082544] dark:text-white">
                 المختار للحجز سوياً: {tests.filter((t) => selectedTestIds.includes(t.id) && (t.category || 'lab') !== 'radiology').length} تحاليل +{' '}
                 {tests.filter((t) => selectedTestIds.includes(t.id) && t.category === 'radiology').length} أشعة
@@ -1205,7 +1205,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
           {/* Discounts: per test and on the whole invoice */}
           {selectedTestIds.length > 0 && (
             <div className="rounded-2xl border border-border p-3 space-y-2">
-              <p className="text-[11px] font-black text-[#082544] dark:text-white">الفاتورة والخصومات</p>
+              <p className="text-[0.6875rem] font-black text-[#082544] dark:text-white">الفاتورة والخصومات</p>
               <div className="divide-y divide-border">
                 {tests.filter((t) => selectedTestIds.includes(t.id)).map((t) => {
                   const disc = Math.min(Number(t.price) || 0, Math.max(0, Number(testDiscounts[t.id]) || 0))
@@ -1213,14 +1213,14 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                     <div key={t.id} className="flex items-center gap-2 py-1.5 text-xs">
                       <span className="min-w-0 flex-1 truncate font-bold">{t.name}</span>
                       <span className="font-mono text-muted-foreground">{t.price}</span>
-                      <label className="flex items-center gap-1 text-[10px] font-bold text-muted-foreground">
+                      <label className="flex items-center gap-1 text-[0.625rem] font-bold text-muted-foreground">
                         خصم
                         <Input
                           type="number"
                           min={0}
                           value={testDiscounts[t.id] || ''}
                           onChange={(e) => setTestDiscounts((prev) => ({ ...prev, [t.id]: e.target.value }))}
-                          className="h-7 w-16 px-1.5 text-[11px] font-mono"
+                          className="h-7 w-16 px-1.5 text-[0.6875rem] font-mono"
                         />
                       </label>
                       <span className="w-14 text-end font-mono font-black text-[#0D9488]">{Math.max(0, (Number(t.price) || 0) - disc)}</span>
@@ -1229,11 +1229,11 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                 })}
               </div>
               <div className="flex flex-wrap items-center gap-2 border-t border-border pt-2">
-                <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300">خصم على الفاتورة كلها</span>
+                <span className="text-[0.6875rem] font-bold text-emerald-700 dark:text-emerald-300">خصم على الفاتورة كلها</span>
                 <div className="ms-auto flex items-center gap-1.5">
                   <div className="flex rounded-lg bg-muted p-0.5">
                     {(['fixed', 'percentage'] as const).map((tp) => (
-                      <button key={tp} type="button" onClick={() => setInvDiscountType(tp)} className={`h-7 rounded-md px-2 text-[11px] font-black ${invDiscountType === tp ? 'bg-emerald-600 text-white' : 'text-muted-foreground'}`}>
+                      <button key={tp} type="button" onClick={() => setInvDiscountType(tp)} className={`h-7 rounded-md px-2 text-[0.6875rem] font-black ${invDiscountType === tp ? 'bg-emerald-600 text-white' : 'text-muted-foreground'}`}>
                         {tp === 'fixed' ? 'ج.م' : '%'}
                       </button>
                     ))}
@@ -1249,7 +1249,7 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
                 const net = Math.max(0, afterItems - (invDiscountType === 'percentage' ? afterItems * Math.min(100, inv) / 100 : Math.min(afterItems, inv)))
                 return (
                   <div className="flex items-center justify-between rounded-xl bg-[#082544] px-3 py-2 text-white">
-                    <span className="text-[11px] font-bold text-white/70">{gross !== net ? `قبل الخصم ${gross} ج.م` : 'الإجمالي'}</span>
+                    <span className="text-[0.6875rem] font-bold text-white/70">{gross !== net ? `قبل الخصم ${gross} ج.م` : 'الإجمالي'}</span>
                     <span className="font-mono text-sm font-black">{Math.round(net * 100) / 100} ج.م</span>
                   </div>
                 )

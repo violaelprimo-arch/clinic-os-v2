@@ -244,7 +244,7 @@ export default function UniversalClinicLogin() {
               </p>
             </div>
 
-            <div className="pt-2 flex flex-wrap justify-center gap-2 text-[11px] text-slate-300">
+            <div className="pt-2 flex flex-wrap justify-center gap-2 text-[0.6875rem] text-slate-300">
               <span className="flex items-center gap-1 bg-white/10 px-2.5 py-1 rounded-full">
                 <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400" />
                 <span>{isRtl ? 'تشفير كامل للبيانات' : 'End-to-end encrypted'}</span>
@@ -262,7 +262,7 @@ export default function UniversalClinicLogin() {
               <ShieldCheck className="w-4 h-4 text-primary" />
               {isRtl ? 'تسجيل دخول موحد وآمن' : 'Universal Secure Login'}
             </span>
-            <span className="font-mono text-[11px] text-slate-400">yalla-clinic.com</span>
+            <span className="font-mono text-[0.6875rem] text-slate-400">yalla-clinic.com</span>
           </div>
         </div>
 
@@ -405,7 +405,7 @@ export default function UniversalClinicLogin() {
                         setIsResetMode(true)
                         setError(null)
                       }}
-                      className="text-[11px] font-bold text-primary hover:underline cursor-pointer"
+                      className="text-[0.6875rem] font-bold text-primary hover:underline cursor-pointer"
                     >
                       {isRtl ? 'نسيت كلمة المرور؟' : 'Forgot password?'}
                     </button>

@@ -175,7 +175,7 @@ function formatDateTime(iso: string | undefined, isRtl: boolean) {
 function WhatsAppBubble({ text, isRtl }: { text: string; isRtl: boolean }) {
   return (
     <div className="rounded-2xl bg-[#E9F3EC] p-3 dark:bg-[#0B2A22]">
-      <div className="ms-auto max-w-[92%] rounded-xl rounded-se-sm bg-white px-3 py-2 text-[13px] leading-relaxed text-slate-800 shadow-sm dark:bg-[#123C30] dark:text-slate-100" dir="auto">
+      <div className="ms-auto max-w-[92%] rounded-xl rounded-se-sm bg-white px-3 py-2 text-[0.8125rem] leading-relaxed text-slate-800 shadow-sm dark:bg-[#123C30] dark:text-slate-100" dir="auto">
         {text.split('\n').map((line, i) => (
           <p key={i} className="min-h-[1em] whitespace-pre-wrap break-words">
             {parseWhatsAppPreviewLine(line).map((seg, j) =>
@@ -185,7 +185,7 @@ function WhatsAppBubble({ text, isRtl }: { text: string; isRtl: boolean }) {
             )}
           </p>
         ))}
-        <span className="mt-1 block text-end text-[10px] text-slate-400">{isRtl ? 'معاينة' : 'Preview'}</span>
+        <span className="mt-1 block text-end text-[0.625rem] text-slate-400">{isRtl ? 'معاينة' : 'Preview'}</span>
       </div>
     </div>
   )
@@ -648,7 +648,7 @@ export function OwnerCampaignsManager() {
           <div key={label} className="yalla-card flex items-center gap-3 rounded-2xl border border-border/70 bg-card p-4">
             <span className={`flex h-10 w-10 items-center justify-center rounded-xl ${tone}`}><Icon className="h-5 w-5" /></span>
             <div>
-              <span className="block text-[11px] font-bold text-muted-foreground">{label}</span>
+              <span className="block text-[0.6875rem] font-bold text-muted-foreground">{label}</span>
               <span className="text-2xl font-black tabular-nums text-foreground">{n(value)}</span>
             </div>
           </div>
@@ -704,23 +704,23 @@ export function OwnerCampaignsManager() {
                     <div className="min-w-0 flex-1 space-y-1.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="truncate text-sm font-black text-foreground">{c.name}</span>
-                        <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-black ${meta.cls}`}>
+                        <span className={`inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.625rem] font-black ${meta.cls}`}>
                           <meta.Icon className={`h-3 w-3 ${c.status === 'sending' ? 'motion-safe:animate-pulse' : ''}`} /> {meta.label}
                         </span>
                       </div>
-                      <p className="text-[11px] text-muted-foreground">
+                      <p className="text-[0.6875rem] text-muted-foreground">
                         {c.status === 'scheduled'
                           ? `${isRtl ? 'هتبدأ' : 'Starts'} ${formatDateTime(c.scheduledAt, isRtl)}`
                           : `${isRtl ? 'اتعملت' : 'Created'} ${formatDateTime(c.createdAt, isRtl)}`}
                         {sender ? ` • ${isRtl ? 'من' : 'from'} ${sender.clinicName}` : ''}
                       </p>
                       {c.status === 'paused' && c.pauseReason && (
-                        <p className="text-[11px] font-bold text-amber-700">{pauseReasonText(c.pauseReason, isRtl)}</p>
+                        <p className="text-[0.6875rem] font-bold text-amber-700">{pauseReasonText(c.pauseReason, isRtl)}</p>
                       )}
                     </div>
                     <div className="w-full space-y-1.5 md:w-72">
                       <ProgressBar counts={c.counts} />
-                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[11px] font-bold tabular-nums text-muted-foreground">
+                      <div className="flex flex-wrap gap-x-3 gap-y-1 text-[0.6875rem] font-bold tabular-nums text-muted-foreground">
                         <span className="text-emerald-700">{isRtl ? 'اتبعت' : 'Sent'} {n(c.counts.sent)}/{n(c.counts.total)}</span>
                         {c.counts.failed > 0 && <span className="text-rose-600">{isRtl ? 'فشل' : 'Failed'} {n(c.counts.failed)}</span>}
                         {c.counts.uncertain > 0 && <span className="text-amber-600">{isRtl ? 'غير مؤكد' : 'Unconfirmed'} {n(c.counts.uncertain)}</span>}
@@ -728,21 +728,21 @@ export function OwnerCampaignsManager() {
                       </div>
                     </div>
                     <div className="flex shrink-0 flex-wrap gap-1.5">
-                      <Button variant="outline" size="sm" onClick={() => openDetail(c.id)} disabled={detailLoading} className="h-8 rounded-lg text-[11px] font-bold">
+                      <Button variant="outline" size="sm" onClick={() => openDetail(c.id)} disabled={detailLoading} className="h-8 rounded-lg text-[0.6875rem] font-bold">
                         <Eye className="me-1 h-3.5 w-3.5" /> {isRtl ? 'التفاصيل' : 'Details'}
                       </Button>
                       {(c.status === 'sending' || c.status === 'scheduled') && (
-                        <Button variant="outline" size="sm" onClick={() => runAction(c.id, 'pause')} disabled={busy('pause')} className="h-8 rounded-lg text-[11px] font-bold text-amber-700">
+                        <Button variant="outline" size="sm" onClick={() => runAction(c.id, 'pause')} disabled={busy('pause')} className="h-8 rounded-lg text-[0.6875rem] font-bold text-amber-700">
                           <Pause className="me-1 h-3.5 w-3.5" /> {isRtl ? 'إيقاف مؤقت' : 'Pause'}
                         </Button>
                       )}
                       {c.status === 'paused' && (
-                        <Button variant="outline" size="sm" onClick={() => runAction(c.id, 'resume')} disabled={busy('resume')} className="h-8 rounded-lg text-[11px] font-bold text-emerald-700">
+                        <Button variant="outline" size="sm" onClick={() => runAction(c.id, 'resume')} disabled={busy('resume')} className="h-8 rounded-lg text-[0.6875rem] font-bold text-emerald-700">
                           <Play className="me-1 h-3.5 w-3.5" /> {isRtl ? 'كمّل' : 'Resume'}
                         </Button>
                       )}
                       {c.status !== 'completed' && c.status !== 'cancelled' && (
-                        <Button variant="ghost" size="sm" onClick={() => runAction(c.id, 'cancel')} disabled={busy('cancel')} className="h-8 rounded-lg text-[11px] font-bold text-rose-600 hover:bg-rose-50">
+                        <Button variant="ghost" size="sm" onClick={() => runAction(c.id, 'cancel')} disabled={busy('cancel')} className="h-8 rounded-lg text-[0.6875rem] font-bold text-rose-600 hover:bg-rose-50">
                           <X className="me-1 h-3.5 w-3.5" /> {isRtl ? 'إلغاء' : 'Cancel'}
                         </Button>
                       )}
@@ -753,7 +753,7 @@ export function OwnerCampaignsManager() {
             })}
           </ul>
         )}
-        <p className="flex items-center gap-1.5 px-1 text-[11px] text-muted-foreground">
+        <p className="flex items-center gap-1.5 px-1 text-[0.6875rem] text-muted-foreground">
           <Moon className="h-3.5 w-3.5" />
           {isRtl
             ? `الإرسال بيكمل لوحده حتى لو قفلت الصفحة، وبيقف بالليل (بيشتغل من ${CAMPAIGN_SEND_START_HOUR} الصبح لـ ${CAMPAIGN_SEND_END_HOUR - 12} بالليل بتوقيت القاهرة).`
@@ -788,7 +788,7 @@ export function OwnerCampaignsManager() {
                   key={s}
                   type="button"
                   onClick={() => { if (s < step || (s === 2 && stepReady[1]) || (s === 3 && stepReady[1] && stepReady[2])) goToStep(s) }}
-                  className={`flex-1 rounded-xl border px-2 py-2 text-[11px] font-black transition-colors ${step === s ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300' : s < step ? 'border-emerald-200 text-emerald-700' : 'border-border text-muted-foreground'}`}
+                  className={`flex-1 rounded-xl border px-2 py-2 text-[0.6875rem] font-black transition-colors ${step === s ? 'border-emerald-500 bg-emerald-50 text-emerald-800 dark:bg-emerald-500/10 dark:text-emerald-300' : s < step ? 'border-emerald-200 text-emerald-700' : 'border-border text-muted-foreground'}`}
                   aria-current={step === s ? 'step' : undefined}
                 >
                   {s}. {s === 1 ? (isRtl ? 'المستلمين' : 'Recipients') : s === 2 ? (isRtl ? 'الرسالة' : 'Message') : (isRtl ? 'الإرسال' : 'Send')}
@@ -896,16 +896,16 @@ export function OwnerCampaignsManager() {
                         onChange={(e) => { const f = e.target.files?.[0]; if (f) void importSheet(f) }}
                         aria-label={isRtl ? 'رفع شيت الأرقام' : 'Upload numbers sheet'}
                       />
-                      <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={importing} className="h-9 rounded-xl border-violet-300 text-[11px] font-black text-violet-700">
+                      <Button variant="outline" size="sm" onClick={() => fileRef.current?.click()} disabled={importing} className="h-9 rounded-xl border-violet-300 text-[0.6875rem] font-black text-violet-700">
                         {importing ? <Loader2 className="me-1 h-3.5 w-3.5 animate-spin" /> : <Upload className="me-1 h-3.5 w-3.5" />}
                         {importInfo ? (isRtl ? 'ضيف شيت تاني' : 'Add another sheet') : (isRtl ? 'رفع شيت' : 'Upload sheet')}
                       </Button>
                       {importInfo ? (
-                        <Button variant="ghost" size="sm" onClick={clearImported} className="h-9 rounded-xl text-[11px] font-bold text-rose-600" aria-label={isRtl ? 'شيل أرقام الشيت' : 'Remove sheet numbers'}>
+                        <Button variant="ghost" size="sm" onClick={clearImported} className="h-9 rounded-xl text-[0.6875rem] font-bold text-rose-600" aria-label={isRtl ? 'شيل أرقام الشيت' : 'Remove sheet numbers'}>
                           <X className="h-3.5 w-3.5" />
                         </Button>
                       ) : (
-                        <Button variant="ghost" size="sm" onClick={downloadTemplate} className="h-9 rounded-xl text-[11px] font-bold text-muted-foreground">
+                        <Button variant="ghost" size="sm" onClick={downloadTemplate} className="h-9 rounded-xl text-[0.6875rem] font-bold text-muted-foreground">
                           <Download className="me-1 h-3.5 w-3.5" /> {isRtl ? 'نموذج' : 'Template'}
                         </Button>
                       )}
@@ -922,7 +922,7 @@ export function OwnerCampaignsManager() {
                         className="h-9 rounded-xl ps-9 text-xs"
                       />
                     </div>
-                    <div className="flex items-center gap-2 text-[11px] font-bold">
+                    <div className="flex items-center gap-2 text-[0.6875rem] font-bold">
                       <button type="button" onClick={() => toggleAll(true)} className="rounded-lg px-2 py-1 text-emerald-700 hover:bg-emerald-50">{isRtl ? 'اختار الكل' : 'Select all'}</button>
                       <button type="button" onClick={() => toggleAll(false)} className="rounded-lg px-2 py-1 text-slate-600 hover:bg-slate-100">{isRtl ? 'شيل الكل' : 'Clear'}</button>
                       <span className="rounded-full bg-emerald-600 px-2.5 py-1 text-white tabular-nums">
@@ -937,7 +937,7 @@ export function OwnerCampaignsManager() {
                     ) : audienceError ? (
                       <div className="flex flex-col items-center gap-2 p-6 text-center text-xs text-rose-700">
                         <p>{audienceError}</p>
-                        <Button variant="outline" size="sm" onClick={() => loadAudience(filters, imported)} className="h-8 rounded-lg text-[11px]">{isRtl ? 'حاول تاني' : 'Try again'}</Button>
+                        <Button variant="outline" size="sm" onClick={() => loadAudience(filters, imported)} className="h-8 rounded-lg text-[0.6875rem]">{isRtl ? 'حاول تاني' : 'Try again'}</Button>
                       </div>
                     ) : visibleAudience.length === 0 ? (
                       <div className="flex flex-col items-center gap-2 p-8 text-center">
@@ -967,17 +967,17 @@ export function OwnerCampaignsManager() {
                                 <div className="min-w-0 flex-1">
                                   <div className="flex flex-wrap items-center gap-1.5">
                                     <span className="truncate text-xs font-black text-foreground">{doctorDisplayName(r.doctorName, isRtl) || (isRtl ? 'طبيب' : 'Doctor')}</span>
-                                    {r.source === 'import' && <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-[9px] font-black text-violet-700">{isRtl ? 'من الشيت' : 'From sheet'}</span>}
-                                    {r.source === 'trial_request' && <span className="rounded-full bg-sky-100 px-1.5 py-0.5 text-[9px] font-black text-sky-700">{isRtl ? 'طلب تجربة' : 'Trial request'}</span>}
-                                    {r.optedOut && <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[9px] font-black text-slate-700">{isRtl ? 'طلب ميوصلوش رسايل' : 'Opted out'}</span>}
-                                    {isSenderRow(r) && <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[9px] font-black text-emerald-800">{isRtl ? 'رقم الإرسال' : 'Sender number'}</span>}
-                                    {recent && !r.optedOut && <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9px] font-black text-amber-800">{isRtl ? `وصله حملة من قريب` : 'Messaged recently'}</span>}
+                                    {r.source === 'import' && <span className="rounded-full bg-violet-100 px-1.5 py-0.5 text-[0.5625rem] font-black text-violet-700">{isRtl ? 'من الشيت' : 'From sheet'}</span>}
+                                    {r.source === 'trial_request' && <span className="rounded-full bg-sky-100 px-1.5 py-0.5 text-[0.5625rem] font-black text-sky-700">{isRtl ? 'طلب تجربة' : 'Trial request'}</span>}
+                                    {r.optedOut && <span className="rounded-full bg-slate-200 px-1.5 py-0.5 text-[0.5625rem] font-black text-slate-700">{isRtl ? 'طلب ميوصلوش رسايل' : 'Opted out'}</span>}
+                                    {isSenderRow(r) && <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[0.5625rem] font-black text-emerald-800">{isRtl ? 'رقم الإرسال' : 'Sender number'}</span>}
+                                    {recent && !r.optedOut && <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[0.5625rem] font-black text-amber-800">{isRtl ? `وصله حملة من قريب` : 'Messaged recently'}</span>}
                                   </div>
-                                  <span className="block truncate text-[11px] text-muted-foreground">
+                                  <span className="block truncate text-[0.6875rem] text-muted-foreground">
                                     {[r.clinicName, r.specialty, r.packageName].filter(Boolean).join(' • ')}
                                   </span>
                                 </div>
-                                <span className="shrink-0 text-[11px] font-bold tabular-nums text-muted-foreground" dir="ltr">{displayCampaignPhone(r.phone)}</span>
+                                <span className="shrink-0 text-[0.6875rem] font-bold tabular-nums text-muted-foreground" dir="ltr">{displayCampaignPhone(r.phone)}</span>
                               </label>
                             </li>
                           )
@@ -1000,7 +1000,7 @@ export function OwnerCampaignsManager() {
                     </div>
                   </div>
                   {sendableCount > CAMPAIGN_MAX_RECIPIENTS && (
-                    <p className="text-[11px] font-bold text-amber-700">
+                    <p className="text-[0.6875rem] font-bold text-amber-700">
                       {isRtl ? `الحد الأقصى ${n(CAMPAIGN_MAX_RECIPIENTS)} طبيب في الحملة الواحدة. الباقي مش هيتبعتله.` : `A campaign can reach up to ${n(CAMPAIGN_MAX_RECIPIENTS)} doctors; the rest will be left out.`}
                     </p>
                   )}
@@ -1021,7 +1021,7 @@ export function OwnerCampaignsManager() {
                           <button
                             key={p.id} type="button"
                             onClick={() => { setMessage(p.body); if (!name.trim()) setName(isRtl ? p.titleAr : p.titleEn); setOptOutLanguage(p.id.endsWith('_en') ? 'en' : 'ar') }}
-                            className="rounded-full border border-border px-3 py-1.5 text-[11px] font-bold text-foreground hover:border-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10"
+                            className="rounded-full border border-border px-3 py-1.5 text-[0.6875rem] font-bold text-foreground hover:border-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-500/10"
                           >
                             {isRtl ? p.titleAr : p.titleEn}
                           </button>
@@ -1031,7 +1031,7 @@ export function OwnerCampaignsManager() {
                     <div className="space-y-1.5">
                       <div className="flex items-center justify-between">
                         <Label htmlFor="campaign-message" className="text-xs font-bold">{isRtl ? 'نص الرسالة' : 'Message'}</Label>
-                        <span className={`text-[10px] font-bold tabular-nums ${message.length > CAMPAIGN_MAX_MESSAGE_LENGTH ? 'text-rose-600' : 'text-muted-foreground'}`}>
+                        <span className={`text-[0.625rem] font-bold tabular-nums ${message.length > CAMPAIGN_MAX_MESSAGE_LENGTH ? 'text-rose-600' : 'text-muted-foreground'}`}>
                           {n(message.length)}/{n(CAMPAIGN_MAX_MESSAGE_LENGTH)}
                         </span>
                       </div>
@@ -1049,7 +1049,7 @@ export function OwnerCampaignsManager() {
                         {CAMPAIGN_VARIABLES.map((v) => (
                           <button
                             key={v.token} type="button" onClick={() => insertToken(v.token)}
-                            className="rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300"
+                            className="rounded-lg bg-emerald-50 px-2 py-1 text-[0.6875rem] font-bold text-emerald-800 hover:bg-emerald-100 dark:bg-emerald-500/10 dark:text-emerald-300"
                           >
                             + {isRtl ? v.labelAr : v.labelEn}
                           </button>
@@ -1057,32 +1057,32 @@ export function OwnerCampaignsManager() {
                       </div>
                       <div className="rounded-xl border border-sky-200 bg-sky-50/60 p-2.5 dark:border-sky-500/30 dark:bg-sky-500/5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="flex items-center gap-1 text-[11px] font-black text-sky-800 dark:text-sky-300">
+                          <span className="flex items-center gap-1 text-[0.6875rem] font-black text-sky-800 dark:text-sky-300">
                             <Shuffle className="h-3.5 w-3.5" /> {isRtl ? 'تنويع الرسالة:' : 'Vary the wording:'}
                           </span>
                           {CAMPAIGN_SPIN_SNIPPETS.map((snip) => (
                             <button
                               key={snip.labelEn} type="button" onClick={() => insertToken(snip.text)}
-                              className="rounded-lg bg-white px-2 py-1 text-[11px] font-bold text-sky-800 hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-200"
+                              className="rounded-lg bg-white px-2 py-1 text-[0.6875rem] font-bold text-sky-800 hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-200"
                             >
                               + {isRtl ? snip.labelAr : snip.labelEn}
                             </button>
                           ))}
                           <button
                             type="button" onClick={() => insertToken(isRtl ? '{اختيار 1|اختيار 2}' : '{option 1|option 2}')}
-                            className="rounded-lg bg-white px-2 py-1 text-[11px] font-bold text-sky-800 hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-200"
+                            className="rounded-lg bg-white px-2 py-1 text-[0.6875rem] font-bold text-sky-800 hover:bg-sky-100 dark:bg-sky-500/10 dark:text-sky-200"
                           >
                             + {isRtl ? 'اختيارات خاصة بيك' : 'Your own options'}
                           </button>
                         </div>
-                        <p className={`mt-1.5 text-[11px] leading-relaxed ${message.trim() && variantCount < 2 ? 'font-bold text-amber-700' : 'text-sky-900/80 dark:text-sky-200/80'}`}>
+                        <p className={`mt-1.5 text-[0.6875rem] leading-relaxed ${message.trim() && variantCount < 2 ? 'font-bold text-amber-700' : 'text-sky-900/80 dark:text-sky-200/80'}`}>
                           {message.trim() && variantCount < 2
                             ? (isRtl ? 'كل الرسايل هتطلع بنفس النص بالظبط، وده بيزود احتمال إن واتساب يحظر الرقم. حط كلمات بالشكل {أهلاً|مرحباً} وكل دكتور هيوصله شكل مختلف.' : 'Every message will be identical, which raises the risk of a WhatsApp ban. Write {Hi|Hello} and each doctor gets a different version.')
                             : (isRtl ? `كل دكتور هيوصله شكل مختلف من الرسالة (${n(variantCount)}${variantCount >= 100000 ? '+' : ''} شكل). اكتب الاختيارات بين {} ومفصولة بـ |` : `Each doctor gets a different version (${n(variantCount)}${variantCount >= 100000 ? '+' : ''} variants). Put options inside {} separated by |`)}
                         </p>
                       </div>
                       {badTokens.length > 0 && (
-                        <p className="text-[11px] font-bold text-amber-700">
+                        <p className="text-[0.6875rem] font-bold text-amber-700">
                           {isRtl ? 'المتغيرات دي مش معروفة وهتتبعت زي ما هي: ' : 'Unknown placeholders will be sent as typed: '}
                           <span dir="ltr">{badTokens.join(' ')}</span>
                         </p>
@@ -1094,7 +1094,7 @@ export function OwnerCampaignsManager() {
                         {isRtl ? 'أضيف سطر "للإلغاء رد بكلمة إلغاء"' : 'Add an opt-out line'}
                       </label>
                       {includeOptOut && (
-                        <select value={optOutLanguage} onChange={(e) => setOptOutLanguage(e.target.value === 'en' ? 'en' : 'ar')} className="h-8 rounded-lg border border-border bg-background px-2 text-[11px] font-bold">
+                        <select value={optOutLanguage} onChange={(e) => setOptOutLanguage(e.target.value === 'en' ? 'en' : 'ar')} className="h-8 rounded-lg border border-border bg-background px-2 text-[0.6875rem] font-bold">
                           <option value="ar">{isRtl ? 'بالعربي' : 'Arabic'}</option>
                           <option value="en">{isRtl ? 'بالإنجليزي' : 'English'}</option>
                         </select>
@@ -1108,7 +1108,7 @@ export function OwnerCampaignsManager() {
                     </span>
                     <WhatsAppBubble text={previewText} isRtl={isRtl} />
                     {variantCount > 1 && (
-                      <Button variant="outline" onClick={() => setPreviewSeed((v) => v + 1)} className="h-9 w-full rounded-xl text-[11px] font-bold">
+                      <Button variant="outline" onClick={() => setPreviewSeed((v) => v + 1)} className="h-9 w-full rounded-xl text-[0.6875rem] font-bold">
                         <Shuffle className="me-1.5 h-3.5 w-3.5" /> {isRtl ? 'شوف شكل تاني' : 'Show another version'}
                       </Button>
                     )}
@@ -1131,7 +1131,7 @@ export function OwnerCampaignsManager() {
                       ))}
                     </select>
                     {senderClinicId && (
-                      <div className={`flex items-center gap-2 rounded-xl px-3 py-2 text-[11px] font-bold ${senderHealth.loading ? 'bg-muted text-muted-foreground' : senderHealth.connected ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
+                      <div className={`flex items-center gap-2 rounded-xl px-3 py-2 text-[0.6875rem] font-bold ${senderHealth.loading ? 'bg-muted text-muted-foreground' : senderHealth.connected ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'}`}>
                         {senderHealth.loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : senderHealth.connected ? <Wifi className="h-3.5 w-3.5" /> : <WifiOff className="h-3.5 w-3.5" />}
                         {senderHealth.loading
                           ? (isRtl ? 'بنتأكد إن الرقم متصل…' : 'Checking the number…')
@@ -1240,7 +1240,7 @@ export function OwnerCampaignsManager() {
                     return (
                       <button
                         key={f} type="button" onClick={() => setDetailFilter(f)}
-                        className={`rounded-full border px-2.5 py-1 text-[11px] font-bold tabular-nums ${detailFilter === f ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : 'border-border text-muted-foreground'}`}
+                        className={`rounded-full border px-2.5 py-1 text-[0.6875rem] font-bold tabular-nums ${detailFilter === f ? 'border-emerald-500 bg-emerald-50 text-emerald-800' : 'border-border text-muted-foreground'}`}
                       >
                         {f === 'all' ? (isRtl ? 'الكل' : 'All') : recipientStatusMeta(f, isRtl).label} {n(count)}
                       </button>
@@ -1248,7 +1248,7 @@ export function OwnerCampaignsManager() {
                   })}
                 </div>
                 {d.counts.uncertain > 0 && (
-                  <p className="rounded-xl bg-amber-50 p-2.5 text-[11px] leading-relaxed text-amber-900">
+                  <p className="rounded-xl bg-amber-50 p-2.5 text-[0.6875rem] leading-relaxed text-amber-900">
                     {isRtl
                       ? '"غير مؤكدة" يعني WP Sender ما ردش في الوقت. ممكن تكون وصلت، فمش بنعيد إرسالها لوحدها عشان الدكتور ميستلمهاش مرتين.'
                       : '"Unconfirmed" means WP Sender did not answer in time. It may have arrived, so it is not resent automatically to avoid duplicates.'}
@@ -1262,12 +1262,12 @@ export function OwnerCampaignsManager() {
                         <li key={r.phone} className="flex items-center gap-3 px-3 py-2.5">
                           <div className="min-w-0 flex-1">
                             <span className="block truncate text-xs font-black text-foreground">{doctorDisplayName(r.doctorName, isRtl) || (isRtl ? 'طبيب' : 'Doctor')}</span>
-                            <span className="block truncate text-[11px] text-muted-foreground">
+                            <span className="block truncate text-[0.6875rem] text-muted-foreground">
                               {r.clinicName}{r.sentAt ? ` • ${formatDateTime(r.sentAt, isRtl)}` : ''}{r.error && r.status !== 'sent' ? ` • ${r.error}` : ''}
                             </span>
                           </div>
-                          <span className="shrink-0 text-[11px] font-bold tabular-nums text-muted-foreground" dir="ltr">{displayCampaignPhone(r.phone)}</span>
-                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-black ${m.cls}`}>{m.label}</span>
+                          <span className="shrink-0 text-[0.6875rem] font-bold tabular-nums text-muted-foreground" dir="ltr">{displayCampaignPhone(r.phone)}</span>
+                          <span className={`shrink-0 rounded-full px-2 py-0.5 text-[0.625rem] font-black ${m.cls}`}>{m.label}</span>
                           {r.error !== 'OPTED_OUT' && (
                             <button
                               type="button"
@@ -1285,7 +1285,7 @@ export function OwnerCampaignsManager() {
                     })}
                   </ul>
                 </div>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-[0.6875rem] text-muted-foreground">
                   <Ban className="me-1 inline h-3 w-3" />
                   {isRtl ? 'لو دكتور رد بـ "إلغاء"، دوس على علامة المنع جنبه ومش هيوصله أي حملة تانية.' : 'If a doctor replies STOP, press the block icon next to them and they will not get any future campaign.'}
                 </p>

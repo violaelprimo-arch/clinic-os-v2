@@ -372,7 +372,7 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
           <div className="flex items-center gap-3">
             <span className="w-3 h-3 rounded-full bg-primary animate-ping" />
             <div>
-              <span className="text-[11px] font-black text-primary block">
+              <span className="text-[0.6875rem] font-black text-primary block">
                 مريض داخل غرفة المعمل الآن (من لوحة الاستقبال):
               </span>
               <span className="text-sm font-black text-foreground">
@@ -448,7 +448,7 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
                       value={testSearch}
                       onChange={(e) => setTestSearch(e.target.value)}
                       placeholder="ابحث عن تحليل..."
-                      className="h-8 pr-8 text-[11px] bg-background"
+                      className="h-8 pr-8 text-[0.6875rem] bg-background"
                     />
                   </div>
                   <select
@@ -547,16 +547,16 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
                         </td>
                         <td className="py-2 text-center">
                           {r.flag === 'critical' ? (
-                            <Badge className="bg-rose-600 text-white text-[10px] gap-1">
+                            <Badge className="bg-rose-600 text-white text-[0.625rem] gap-1">
                               <AlertTriangle className="w-3 h-3" />
                               حرج
                             </Badge>
                           ) : r.flag === 'high' ? (
-                            <Badge className="bg-rose-500/15 text-rose-700 border-0 text-[10px]">مرتفع ↑</Badge>
+                            <Badge className="bg-rose-500/15 text-rose-700 border-0 text-[0.625rem]">مرتفع ↑</Badge>
                           ) : r.flag === 'low' ? (
-                            <Badge className="bg-amber-500/15 text-amber-700 border-0 text-[10px]">منخفض ↓</Badge>
+                            <Badge className="bg-amber-500/15 text-amber-700 border-0 text-[0.625rem]">منخفض ↓</Badge>
                           ) : (
-                            <Badge className="bg-emerald-500/15 text-emerald-700 border-0 text-[10px]">طبيعي</Badge>
+                            <Badge className="bg-emerald-500/15 text-emerald-700 border-0 text-[0.625rem]">طبيعي</Badge>
                           )}
                         </td>
                         <td className="py-2 print:hidden">

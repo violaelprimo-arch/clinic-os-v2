@@ -283,7 +283,7 @@ export function LandingPageContent({ config, isPreview = false }: LandingPageCon
         }
       >
         {isPreview && (
-          <div className="absolute top-2 left-2 z-30 opacity-0 group-hover:opacity-100 transition-opacity bg-sky-600 text-white text-[10px] font-bold px-2 py-0.5 rounded shadow pointer-events-none">
+          <div className="absolute top-2 left-2 z-30 opacity-0 group-hover:opacity-100 transition-opacity bg-sky-600 text-white text-[0.625rem] font-bold px-2 py-0.5 rounded shadow pointer-events-none">
             {isRtl ? 'انقر للتعديل:' : 'Click to edit:'} {sectionKey}
           </div>
         )}

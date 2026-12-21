@@ -117,7 +117,7 @@ export function TechnicalSupportButton({
                 <span className="block truncate text-xs font-bold text-foreground">
                   {num.label || num.department || (isRtl ? 'الدعم الفني للمنصة' : 'Platform support')}
                 </span>
-                <span className="block font-mono text-[11px] text-muted-foreground" dir="ltr">{num.phone}</span>
+                <span className="block font-mono text-[0.6875rem] text-muted-foreground" dir="ltr">{num.phone}</span>
               </div>
               <div className="flex shrink-0 items-center gap-1.5">
                 <a

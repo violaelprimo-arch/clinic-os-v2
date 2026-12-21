@@ -169,7 +169,7 @@ export function OnboardingTour({ steps, onClose }: OnboardingTourProps) {
             <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-gradient-to-br from-[#087CF4] to-[#20C4E8] text-white shadow-md shadow-[#087CF4]/30" aria-hidden>
               <Sparkles className="h-4 w-4" />
             </span>
-            <span className="text-[11px] font-black tabular-nums text-muted-foreground">
+            <span className="text-[0.6875rem] font-black tabular-nums text-muted-foreground">
               {copy.stepOf(index + 1, steps.length)}
             </span>
           </div>
@@ -177,7 +177,7 @@ export function OnboardingTour({ steps, onClose }: OnboardingTourProps) {
             <X className="h-4 w-4" aria-hidden />
           </button>
         </div>
-        <h2 id={titleId} className="text-[17px] font-black leading-snug text-foreground">{step.title}</h2>
+        <h2 id={titleId} className="text-[1.0625rem] font-black leading-snug text-foreground">{step.title}</h2>
         <p id={bodyId} className="mt-1.5 text-sm leading-relaxed text-muted-foreground">{step.body}</p>
         <div className="mt-4 flex gap-1" aria-hidden>
           {steps.map((s, i) => (
