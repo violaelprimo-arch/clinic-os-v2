@@ -1,6 +1,8 @@
 'use client'
 
 import { normalizeInternalServices, type InternalServiceDef } from '@/lib/appointment-billing'
+import { readClinicPhoneEntries } from '@/lib/clinic-phones'
+import { DayServicesPicker } from '@/components/settings/DayServicesPicker'
 import React, { use, useState, useEffect, useRef, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -161,6 +163,16 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
   const [latitude, setLatitude] = useState<string>('')
   const [longitude, setLongitude] = useState<string>('')
   const [phones, setPhones] = useState<string[]>([''])
+  // One note per number, same index as phones (e.g. "للطوارئ فقط").
+  const [phoneNotes, setPhoneNotes] = useState<string[]>([''])
+  const loadPhoneEntries = (src: any) => {
+    const entries = readClinicPhoneEntries(src)
+    setPhones(entries.length ? entries.map((e) => e.phone) : [''])
+    setPhoneNotes(entries.length ? entries.map((e) => e.note) : [''])
+  }
+  const phoneEntriesPayload = () => phones
+    .map((phone, i) => ({ phone: String(phone || '').trim(), note: String(phoneNotes[i] || '').trim() }))
+    .filter((e) => e.phone)
 
   // Services
   // No made-up default services: the clinic's own list only.
@@ -283,7 +295,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           setMapsLink(data.mapsLink || '')
           setLatitude(data.latitude ? String(data.latitude) : '')
           setLongitude(data.longitude ? String(data.longitude) : '')
-          setPhones(data.clinicPhones?.length ? data.clinicPhones : [data.clinicPhone || ''])
+          loadPhoneEntries(data)
           setAiEnabled(data.aiEnabled !== false)
           setAiLockedByOwner(data.aiLockedByOwner === true)
           setAiInstructions(data.aiInstructions || aiInstructions)
@@ -427,6 +439,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
         latitude: latitude ? parseFloat(latitude) : undefined,
         longitude: longitude ? parseFloat(longitude) : undefined,
         clinicPhones: phones.filter(p => typeof p === 'string' && p.trim() !== ''),
+        clinicPhoneEntries: phoneEntriesPayload(),
         onlinePaymentEnabled: Boolean(onlinePaymentEnabled),
         walletNumber: walletNumber || '',
         instapayHandle: instapayHandle || '',
@@ -744,6 +757,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
       secondaryColor: secondaryColor || '#02CFF3',
       clinicPhone: phones[0] || '',
       clinicPhones: phones.filter((p) => typeof p === 'string' && p.trim() !== ''),
+      clinicPhoneEntries: phoneEntriesPayload(),
       clinicAddress: address || '',
       mapsLink: mapsLink || '',
       latitude: latitude ? parseFloat(latitude) : undefined,
@@ -781,6 +795,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
     primaryColor,
     secondaryColor,
     phones,
+    phoneNotes,
     address,
     mapsLink,
     latitude,
@@ -871,7 +886,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
     }
     setAddress(clinic.clinicAddress || clinic.address || '')
     setClinicPhone(clinic.clinicPhone || (clinic.clinicPhones?.[0] || ''))
-    setPhones(clinic.clinicPhones?.length ? clinic.clinicPhones : [clinic.clinicPhone || ''])
+    loadPhoneEntries(clinic)
     setMapsLink(clinic.mapsLink || '')
     setIsClinicOpen(clinic.isClinicOpen !== false)
     setShowPrices(clinic.showPrices !== false)
@@ -1544,29 +1559,52 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                   <Label className="text-xs font-bold text-muted-foreground">{t('clinic_phone_numbers', 'أرقام هواتف العيادة (للحجز والواتساب)')}</Label>
                   <div className="space-y-2">
                     {phones.map((p, idx) => (
-                      <div key={idx} className="flex items-center gap-2">
-                        <PhoneInputWithCountry
-                          value={p}
-                          onChange={(fullNumber) => {
-                            const newPhones = [...phones]
-                            newPhones[idx] = fullNumber
-                            setPhones(newPhones)
+                      <div key={idx} className="flex flex-col sm:flex-row sm:items-center gap-2">
+                        <div className="flex-1 min-w-0">
+                          <PhoneInputWithCountry
+                            value={p}
+                            onChange={(fullNumber) => {
+                              const newPhones = [...phones]
+                              newPhones[idx] = fullNumber
+                              setPhones(newPhones)
+                            }}
+                            size="sm"
+                          />
+                        </div>
+                        <div className="flex items-center gap-2 sm:w-64">
+                        <Input
+                          value={phoneNotes[idx] || ''}
+                          maxLength={80}
+                          onChange={(e) => {
+                            const next = [...phoneNotes]
+                            while (next.length < phones.length) next.push('')
+                            next[idx] = e.target.value
+                            setPhoneNotes(next)
                           }}
-                          size="sm"
+                          placeholder={isRtl ? 'ملاحظة (مثال: للطوارئ فقط)' : 'Note (e.g. emergencies only)'}
+                          aria-label={isRtl ? 'ملاحظة على الرقم' : 'Note for this number'}
+                          className="h-10 text-xs rounded-xl flex-1"
                         />
                         <Button
                           variant="ghost"
                           size="icon"
-                          onClick={() => setPhones(phones.filter((_, i) => i !== idx))}
+                          onClick={() => {
+                            setPhones(phones.filter((_, i) => i !== idx))
+                            setPhoneNotes(phoneNotes.filter((_, i) => i !== idx))
+                          }}
                           className="text-rose-500 hover:text-rose-600 hover:bg-rose-500/10 shrink-0 cursor-pointer"
                         >
                           <Trash2 className="w-4 h-4" />
                         </Button>
+                        </div>
                       </div>
                     ))}
                     <Button
                       variant="outline"
-                      onClick={() => setPhones([...phones, ''])}
+                      onClick={() => {
+                        setPhoneNotes([...phones.map((_, i) => phoneNotes[i] || ''), ''])
+                        setPhones([...phones, ''])
+                      }}
                       className="w-full border-dashed h-10 text-xs font-bold text-primary border-primary/30 hover:bg-primary/5 cursor-pointer"
                     >
                       <Plus className={`w-4 h-4 ${isRtl ? 'ml-2' : 'mr-2'}`} /> {t('add_another_phone', 'إضافة رقم آخر')}
@@ -1758,9 +1796,13 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
             <div hidden={!isOwnerSectionVisible(clinic, 'settings.queue.schedule')} className="space-y-4 pt-4 border-t border-border">
               <h4 className="font-bold text-sm text-foreground">{t('weekly_operating_hours', 'مواعيد العمل الأسبوعية')}</h4>
               <p className="text-xs text-muted-foreground">{t('weekly_operating_desc', 'تحديد أيام العمل ومواعيد استقبال المرضى')}</p>
+              {services.length > 1 && (
+                <p className="text-[0.6875rem] text-muted-foreground">{isRtl ? 'اضغط على خدمة تحت أي يوم لتحديد الخدمات المتاحة فيه فقط (مثال: الجمعة للطوارئ فقط). "كل الخدمات" يعني أن اليوم مفتوح لكل الخدمات.' : 'Tap a service under any day to offer only the chosen services that day (e.g. Friday for emergencies only). "All services" keeps every service open.'}</p>
+              )}
               <div className="space-y-3">
                 {weeklySchedule.map((day, idx) => (
-                  <div key={day.id} className="flex items-center justify-between p-3 bg-muted/40 border border-border rounded-xl">
+                  <div key={day.id} className="p-3 bg-muted/40 border border-border rounded-xl space-y-2.5">
+                  <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3 w-32">
                       <Switch
                         checked={day.isOpen}
@@ -1797,6 +1839,14 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                         />
                       </div>
                     )}
+                  </div>
+                  {day.isOpen && (
+                    <DayServicesPicker
+                      services={services}
+                      value={(day as any).serviceIds}
+                      onChange={(ids) => setWeeklySchedule(weeklySchedule.map((d, i) => (i === idx ? { ...d, serviceIds: ids } : d)))}
+                    />
+                  )}
                   </div>
                 ))}
               </div>

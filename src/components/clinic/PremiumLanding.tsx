@@ -13,6 +13,7 @@ import { PatientHeroAura, EcgPulseLine, MedicalHeroIllustration3D } from '@/comp
 import { BranchesOverviewMap } from '@/components/clinic/branches/BranchesOverviewMap'
 import { BranchDetailsModal } from '@/components/clinic/branches/BranchDetailsModal'
 import { useBranchLocations, branchPhone, branchWhatsapp } from '@/components/clinic/branches/branchLocation'
+import { clinicPhoneNote } from '@/lib/clinic-phones'
 import { getClinicBranches, getWeeklyScheduleDisplayGroups, isClinicOpenNow } from '@/lib/branchService'
 import { sanitizeAddress, safeImageUrl } from '@/lib/mapsHelper'
 import { getClinicWebsiteUrl, getClinicTrackUrl, getClinicPatientPortalUrl } from '@/lib/clinicUrls'
@@ -630,6 +631,7 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
                     const openNow = isBranchOpen && isClinicOpenNow(b.weeklySchedule || clinic?.weeklySchedule)
                     const loc = branchLocations[String(b.id)]
                     const phone = branchPhone(b, clinic)
+                    const phoneNote = clinicPhoneNote(clinic, phone)
                     const whatsapp = branchWhatsapp(b, clinic)
                     const address = loc?.address || sanitizeAddress(b.address)
                     const hours = getWeeklyScheduleDisplayGroups(b.weeklySchedule || clinic?.weeklySchedule, isRtl)
@@ -686,6 +688,7 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
                               <li className="flex items-center gap-2">
                                 <Phone className="w-3.5 h-3.5 text-primary shrink-0" />
                                 <a href={`tel:${phone}`} onClick={stop} onKeyDown={stop} className="font-extrabold text-slate-800 dark:text-slate-100 hover:text-primary" dir="ltr">{phone}</a>
+                                {phoneNote && <span className="font-bold text-amber-600 dark:text-amber-400">({phoneNote})</span>}
                               </li>
                             )}
                             {whatsapp && (

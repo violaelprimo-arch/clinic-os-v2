@@ -9,6 +9,7 @@ import { getWeeklyScheduleDisplayGroups, isClinicOpenNow } from '@/lib/branchSer
 import { safeImageUrl } from '@/lib/mapsHelper'
 import type { BranchLocation } from './branchLocation'
 import { branchPhone, branchWhatsapp } from './branchLocation'
+import { clinicPhoneNote, readClinicPhoneEntries } from '@/lib/clinic-phones'
 
 export interface BranchDetailsModalProps {
   clinic: any
@@ -26,6 +27,10 @@ export function BranchDetailsModal({ clinic, branch, location, onClose, onBook }
   const name = b.name ? tDynamic(b.name) : (isRtl ? 'الفرع الرئيسي' : 'Main Branch')
   const phone = branchPhone(b, clinic)
   const whatsapp = branchWhatsapp(b, clinic)
+  const phoneNote = clinicPhoneNote(clinic, phone)
+  const phoneTail = (p: string) => p.replace(/\D/g, '').slice(-9)
+  // Other clinic numbers (with their notes, e.g. "للطوارئ فقط") besides this branch's own phone.
+  const otherPhones = readClinicPhoneEntries(clinic).filter((e) => !phone || phoneTail(e.phone) !== phoneTail(phone))
   const acceptsBookings = b.isOpen !== false
   const openNow = acceptsBookings && isClinicOpenNow(b.weeklySchedule || clinic?.weeklySchedule)
   const address = location?.address || b.address || ''
@@ -123,6 +128,7 @@ export function BranchDetailsModal({ clinic, branch, location, onClose, onBook }
                 <span className="min-w-0">
                   <span className="text-[0.6875rem] font-bold text-muted-foreground block">{isRtl ? 'رقم الفرع' : 'Branch phone'}</span>
                   <span className="text-sm font-extrabold text-foreground block" dir="ltr">{phone}</span>
+                  {phoneNote && <span className="text-[0.6875rem] font-bold text-amber-600 dark:text-amber-400 block">{phoneNote}</span>}
                 </span>
               </a>
             )}
@@ -137,6 +143,23 @@ export function BranchDetailsModal({ clinic, branch, location, onClose, onBook }
                 </span>
               </a>
             )}
+          </div>
+        )}
+
+        {otherPhones.length > 0 && (
+          <div className="rounded-2xl border border-border p-3.5">
+            <h4 className="text-sm font-black text-foreground mb-2 flex items-center gap-2">
+              <Phone className="w-4 h-4 text-primary" />
+              {isRtl ? 'أرقام تواصل أخرى' : 'Other contact numbers'}
+            </h4>
+            <ul className="space-y-1.5">
+              {otherPhones.map((e) => (
+                <li key={e.phone} className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <a href={`tel:${e.phone}`} className="font-extrabold text-foreground hover:text-primary" dir="ltr">{e.phone}</a>
+                  {e.note && <span className="font-bold text-amber-600 dark:text-amber-400">{e.note}</span>}
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 

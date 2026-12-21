@@ -126,6 +126,45 @@ export interface DayScheduleItem {
   start2?: string
   end2?: string
   shifts?: Array<{ start: string; end: string }>
+  /** Service ids bookable on this weekday. Empty or missing = every clinic service. */
+  serviceIds?: string[]
+}
+
+/** Services the doctor limited this weekday to ([] = no limit). */
+export function getDayServiceIds(daySched?: { serviceIds?: unknown } | null): string[] {
+  const ids = daySched?.serviceIds
+  return Array.isArray(ids) ? ids.map((id) => String(id)).filter(Boolean) : []
+}
+
+/** The appointment's clinic service id, or undefined for lab/other bookings that aren't clinic services. */
+export function clinicServiceIdOf(appointment: { serviceId?: unknown } | null | undefined, clinic: { services?: unknown } | null | undefined): string | undefined {
+  const id = appointment?.serviceId
+  if (id === undefined || id === null || id === '') return undefined
+  const services = Array.isArray(clinic?.services) ? clinic.services : []
+  return services.some((s: any) => String(s?.id) === String(id)) ? String(id) : undefined
+}
+
+/**
+ * Names of the open weekdays that offer serviceId, or '' when it is offered on
+ * every open day (nothing worth telling the patient).
+ */
+export function serviceDaysLabel(schedule: DayScheduleItem[] | null | undefined, serviceId: string | number | null | undefined, isRtl = true): string {
+  if (!Array.isArray(schedule) || serviceId === undefined || serviceId === null || serviceId === '') return ''
+  const open = schedule.filter((d) => d && d.isOpen !== false)
+  const allowed = open.filter((d) => isServiceAllowedOnDay(d, serviceId))
+  if (allowed.length === open.length) return ''
+  const names = allowed.map((d) => {
+    const idx = DAY_KEYS.indexOf(String(d.id || d.dayKey || '').toLowerCase())
+    return idx >= 0 ? (isRtl ? DAY_NAMES_AR[idx] : DAY_NAMES_EN[idx]) : String(d.day || '')
+  }).filter(Boolean)
+  return names.join(isRtl ? '، ' : ', ')
+}
+
+/** True when serviceId may be booked on that weekday (no serviceId or no limit = allowed). */
+export function isServiceAllowedOnDay(daySched: { serviceIds?: unknown } | null | undefined, serviceId?: string | number | null): boolean {
+  if (serviceId === undefined || serviceId === null || serviceId === '') return true
+  const ids = getDayServiceIds(daySched)
+  return ids.length === 0 || ids.includes(String(serviceId))
 }
 
 /**
@@ -249,6 +288,7 @@ export type DayStatus =
   | 'holiday'          // Day off or vacation
   | 'reception_ended'  // Today's operating hours passed
   | 'paused'           // Booking manually paused
+  | 'service_unavailable' // Open day, but the chosen service isn't offered that weekday
   | 'past'             // Date has already passed
 
 export interface DayAvailabilityInfo {
@@ -299,6 +339,8 @@ export function evaluateDayAvailability(options: {
   dailyCounts?: Record<string, number>
   customNowDate?: Date
   isRtl?: boolean
+  /** Chosen service: days that don't offer it become 'service_unavailable'. */
+  serviceId?: string | number | null
 }): DayAvailabilityInfo {
   const {
     dateStr,
@@ -307,7 +349,8 @@ export function evaluateDayAvailability(options: {
     limit,
     dailyCounts = {},
     customNowDate,
-    isRtl = true
+    isRtl = true,
+    serviceId
   } = options
 
   const cairoNow = getCairoNow(customNowDate)
@@ -446,6 +489,27 @@ export function evaluateDayAvailability(options: {
   const shifts = extractDayShifts(daySched)
   const workingHoursLabel = formatShiftsSummary(shifts, isRtl)
 
+  if (!isServiceAllowedOnDay(daySched, serviceId)) {
+    return {
+      iso: dateStr,
+      dateStr,
+      dayKey,
+      dayName,
+      label,
+      subLabel,
+      formattedDate,
+      status: 'service_unavailable',
+      statusLabel: isRtl ? 'الخدمة غير متاحة' : 'Service not offered',
+      isSelectable: false,
+      isFull,
+      bookedCount,
+      limit,
+      shifts,
+      workingHoursLabel,
+      reason: isRtl ? 'الخدمة المختارة غير متاحة في هذا اليوم' : 'The chosen service is not offered on this day'
+    }
+  }
+
   // 5. If booking for TODAY: check if all operating shifts have already concluded
   if (dateStr === cairoNow.dateStr && shifts.length > 0) {
     if (isDayReceptionEnded(shifts, cairoNow.totalMinutes)) {
@@ -551,6 +615,7 @@ export function filterAvailableDays(options: {
   isRtl?: boolean
   customNowDate?: Date
   includeNonSelectable?: boolean
+  serviceId?: string | number | null
 }): DayAvailabilityInfo[] {
   const {
     startDateStr,
@@ -563,7 +628,8 @@ export function filterAvailableDays(options: {
     branch,
     isRtl = true,
     customNowDate,
-    includeNonSelectable = false
+    includeNonSelectable = false,
+    serviceId
   } = options
 
   const cairoNow = getCairoNow(customNowDate)
@@ -589,7 +655,8 @@ export function filterAvailableDays(options: {
       limit,
       dailyCounts,
       customNowDate,
-      isRtl
+      isRtl,
+      serviceId
     })
 
     if (info.isSelectable) {
@@ -644,6 +711,7 @@ export function findNearestAvailableDate(options: {
   maxDaysToScan?: number
   isRtl?: boolean
   customNowDate?: Date
+  serviceId?: string | number | null
 }): NearestDateResult | null {
   const {
     requestedDateStr,
@@ -655,7 +723,8 @@ export function findNearestAvailableDate(options: {
     branch,
     maxDaysToScan = 30,
     isRtl = true,
-    customNowDate
+    customNowDate,
+    serviceId
   } = options
 
   const cairoNow = getCairoNow(customNowDate)
@@ -672,7 +741,8 @@ export function findNearestAvailableDate(options: {
     limit,
     dailyCounts,
     customNowDate,
-    isRtl
+    isRtl,
+    serviceId
   })
 
   // If initial requested date is available, return it directly
@@ -706,6 +776,10 @@ export function findNearestAvailableDate(options: {
     reasonMessage = isRtl
       ? `هذا اليوم إجازة رسمية، تم اختيار أقرب يوم متاح:`
       : `This day is a scheduled holiday. Nearest available date selected:`
+  } else if (requestedEval.status === 'service_unavailable') {
+    reasonMessage = isRtl
+      ? `الخدمة المختارة غير متاحة في هذا اليوم، تم اختيار أقرب يوم متاح:`
+      : `The chosen service isn't offered on this day. Nearest available date selected:`
   } else if (requestedEval.status === 'paused') {
     reasonMessage = isRtl
       ? `استقبال الحجوزات متوقف لهذا اليوم، تم اختيار أقرب يوم متاح:`
@@ -732,7 +806,8 @@ export function findNearestAvailableDate(options: {
       limit,
       dailyCounts,
       customNowDate,
-      isRtl
+      isRtl,
+      serviceId
     })
 
     if (candEval.isSelectable) {
@@ -766,6 +841,7 @@ export function validateBookingAvailability(options: {
   currentActiveBookings: number
   isRtl?: boolean
   customNowDate?: Date
+  serviceId?: string | number | null
 }): {
   isValid: boolean
   error?: string
@@ -782,7 +858,8 @@ export function validateBookingAvailability(options: {
     hasMultipleBranches = false,
     currentActiveBookings,
     isRtl = true,
-    customNowDate
+    customNowDate,
+    serviceId
   } = options
 
   const effectiveLimit = resolveEffectiveDailyLimit(clinic, branch, hasMultipleBranches)
@@ -795,7 +872,8 @@ export function validateBookingAvailability(options: {
     limit: effectiveLimit,
     dailyCounts,
     customNowDate,
-    isRtl
+    isRtl,
+    serviceId
   })
 
   if (evalResult.isSelectable) {
@@ -815,7 +893,8 @@ export function validateBookingAvailability(options: {
     clinic,
     branch,
     isRtl,
-    customNowDate
+    customNowDate,
+    serviceId
   })
 
   let localizedError = evalResult.reason || 'الموعد المحدد غير متاح للحجز حالياً'
@@ -831,6 +910,10 @@ export function validateBookingAvailability(options: {
     localizedError = isRtl
       ? 'العيادة مغلقة في هذا التاريخ (عطلة أو إجازة رسمية). برجاء اختيار موعد آخر.'
       : 'Clinic is closed on this date (Holiday or Day Off).'
+  } else if (evalResult.status === 'service_unavailable') {
+    localizedError = isRtl
+      ? 'الخدمة المختارة غير متاحة في هذا اليوم. برجاء اختيار يوم آخر أو خدمة أخرى.'
+      : 'The chosen service is not offered on this day. Please choose another day or service.'
   } else if (evalResult.status === 'paused') {
     localizedError = isRtl
       ? 'استقبال الحجوزات متوقف مؤقتاً في هذا الفرع. برجاء المحاولة لاحقاً.'

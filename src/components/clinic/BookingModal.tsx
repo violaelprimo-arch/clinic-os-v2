@@ -40,6 +40,7 @@ import {
   buildBookingCalendar,
   findNearestAvailableDate,
   validateBookingAvailability,
+  serviceDaysLabel,
   CAPACITY_FULL_MESSAGE
 } from '@/lib/bookingCapacity'
 import { toast } from 'sonner'
@@ -210,9 +211,10 @@ export function BookingModal({
       dailyCounts: dailyBookingCounts,
       clinic,
       branch: selectedBranch,
-      isRtl
+      isRtl,
+      serviceId: selectedService?.id
     })
-  }, [dailyBookingCounts, maxLimit, isTodayOnly, selectedBranch, clinic, isRtl])
+  }, [dailyBookingCounts, maxLimit, isTodayOnly, selectedBranch, clinic, isRtl, selectedService?.id])
 
   const availableDays = useMemo(() => {
     return calendarDays.filter((d) => d.isSelectable)
@@ -293,6 +295,8 @@ export function BookingModal({
           setAutoForwardedNotice((isRtl ? `انتهت مواعيد استقبال الحجوزات لهذا اليوم، تم اختيار أقرب يوم متاح: ${availableDays[0].label} (${availableDays[0].subLabel})` : `Booking hours have ended for today. The nearest available day was selected: ${availableDays[0].label} (${availableDays[0].subLabel})`))
         } else if (todayInfo.status === 'holiday') {
           setAutoForwardedNotice((isRtl ? `اليوم المحدد عطلة رسمية، تم اختيار أقرب يوم متاح: ${availableDays[0].label} (${availableDays[0].subLabel})` : `The selected day is a holiday. The nearest available day was selected: ${availableDays[0].label} (${availableDays[0].subLabel})`))
+        } else if (todayInfo.status === 'service_unavailable') {
+          setAutoForwardedNotice((isRtl ? `الخدمة المختارة غير متاحة اليوم، تم اختيار أقرب يوم متاح لها: ${availableDays[0].label} (${availableDays[0].subLabel})` : `The chosen service isn't offered today. The nearest day that offers it was selected: ${availableDays[0].label} (${availableDays[0].subLabel})`))
         } else if (todayInfo.status === 'paused') {
           setAutoForwardedNotice((isRtl ? `الحجز متوقف لهذا اليوم، تم اختيار أقرب يوم متاح: ${availableDays[0].label} (${availableDays[0].subLabel})` : `Booking is paused for today. The nearest available day was selected: ${availableDays[0].label} (${availableDays[0].subLabel})`))
         } else {
@@ -764,7 +768,8 @@ export function BookingModal({
           requestedDateStr: selectedDate,
           limit: maxLimit,
           dailyCounts: { [selectedDate]: maxLimit },
-          schedule: branchSchedule
+          schedule: branchSchedule,
+          serviceId: selectedService?.id
         })
         if (nearest && nearest.nearestDateStr) {
           setSelectedDate(nearest.nearestDateStr)
@@ -1351,6 +1356,7 @@ export function BookingModal({
                 <div className="space-y-2 max-h-64 overflow-y-auto">
                   {defaultServices.map((s: any) => {
                     const active = selectedService?.name === s.name || selectedService?.id === s.id
+                    const onlyDays = serviceDaysLabel(selectedBranch?.weeklySchedule?.length ? selectedBranch.weeklySchedule : clinic?.weeklySchedule, s.id, isRtl)
                     return (
                       <div
                         key={s.id || s.name}
@@ -1374,6 +1380,7 @@ export function BookingModal({
                             {s.isUrgent && <span className="text-rose-600 font-black ms-1">{isRtl ? '(أولوية قصوى)' : '(Top priority)'}</span>}
                           </div>
                           {s.duration && <div className="text-[0.625rem] text-slate-400">{isRtl ? 'المدة:' : 'Duration:'} {tDynamic(s.duration)}</div>}
+                          {onlyDays && <div className="text-[0.6875rem] font-bold text-amber-600 dark:text-amber-400">{isRtl ? `متاحة يوم: ${onlyDays}` : `Available on: ${onlyDays}`}</div>}
                         </div>
                         {showPrices && (
                           <span className="shrink-0 font-black text-base text-slate-900 dark:text-white">
