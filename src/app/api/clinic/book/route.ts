@@ -178,6 +178,7 @@ export async function POST(req: NextRequest) {
     // 3. Enforce server-side service price and reject client tampering (A05 - P1 Protection)
     let verifiedServicePrice = 0
     let verifiedServiceName = String(serviceName || 'كشف عيادة')
+    let verifiedServiceId = String(serviceId || '')
 
     if (Array.isArray(cData.services) && cData.services.length > 0) {
       const matched = cData.services.find(
@@ -186,6 +187,7 @@ export async function POST(req: NextRequest) {
       if (matched) {
         verifiedServicePrice = Number(matched.price) || 0
         verifiedServiceName = matched.name || verifiedServiceName
+        verifiedServiceId = String(matched.id ?? verifiedServiceId)
       } else {
         return NextResponse.json({ error: 'الخدمة المختارة غير مسجلة في العيادة' }, { status: 400 })
       }
@@ -215,7 +217,8 @@ export async function POST(req: NextRequest) {
       branch: bData,
       hasMultipleBranches: Boolean(cData.branchesEnabled),
       currentActiveBookings: activeScoped.length,
-      isRtl: true
+      isRtl: true,
+      serviceId: verifiedServiceId
     })
 
     if (!validation.isValid) {
@@ -363,7 +366,8 @@ export async function POST(req: NextRequest) {
           requestedDateStr: bookingDate,
           limit: effectiveLimit,
           dailyCounts: { [bookingDate]: effectiveLimit },
-          schedule: bData?.weeklySchedule || cData?.weeklySchedule || []
+          schedule: bData?.weeklySchedule || cData?.weeklySchedule || [],
+          serviceId: verifiedServiceId
         })
         return NextResponse.json(
           {

@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { Switch } from '@/components/ui/switch'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { toast } from 'sonner'
+import { DayServicesPicker } from '@/components/settings/DayServicesPicker'
 import { db } from '@/lib/firebase'
 import {
   collection,
@@ -623,7 +624,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
                   {weeklySchedule.map((d, index) => (
                     <div
                       key={d.id}
-                      className={`flex flex-col sm:flex-row items-start sm:items-center justify-between p-2.5 rounded-xl border gap-2 transition-all ${
+                      className={`flex flex-wrap items-start sm:items-center justify-between p-2.5 rounded-xl border gap-2 transition-all ${
                         d.isOpen ? 'bg-card border-border shadow-2xs' : 'bg-muted/30 border-border opacity-60'
                       }`}
                     >
@@ -654,6 +655,13 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
                         </div>
                       ) : (
                         <span className="text-[0.6875rem] font-bold text-muted-foreground">{language === 'en' ? 'Closed / Day Off' : 'مغلق / إجازة'}</span>
+                      )}
+                      {d.isOpen && (
+                        <DayServicesPicker
+                          services={Array.isArray(clinic?.services) ? clinic.services : []}
+                          value={d.serviceIds}
+                          onChange={(ids) => setWeeklySchedule((prev) => prev.map((x, i) => (i === index ? { ...x, serviceIds: ids } : x)))}
+                        />
                       )}
                     </div>
                   ))}

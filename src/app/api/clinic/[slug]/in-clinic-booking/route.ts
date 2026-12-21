@@ -176,7 +176,8 @@ async function handlePOST(
       branch: bData,
       hasMultipleBranches: Boolean(clinic.branchesEnabled),
       currentActiveBookings: activeScoped.length,
-      isRtl: true
+      isRtl: true,
+      serviceId: verifiedServiceId
     })
 
     if (!validation.isValid) {
@@ -304,7 +305,8 @@ async function handlePOST(
           requestedDateStr: bookingDate,
           limit: effectiveLimit,
           dailyCounts: { [bookingDate]: effectiveLimit },
-          schedule: clinic.weeklySchedule || []
+          schedule: clinic.weeklySchedule || [],
+          serviceId: verifiedServiceId
         })
         return NextResponse.json(
           {

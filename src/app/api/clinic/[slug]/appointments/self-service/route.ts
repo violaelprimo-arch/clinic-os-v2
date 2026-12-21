@@ -12,6 +12,7 @@ import {
 } from '@/lib/server/appointment-changes'
 import {
   buildBookingCalendar,
+  clinicServiceIdOf,
   getCairoDateString,
   isAppointmentActive,
   resolveEffectiveDailyLimit,
@@ -82,6 +83,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
       clinic,
       branch,
       isRtl: req.nextUrl.searchParams.get('lang') !== 'en',
+      serviceId: clinicServiceIdOf(appt, clinic),
     })
     return NextResponse.json({
       success: true,

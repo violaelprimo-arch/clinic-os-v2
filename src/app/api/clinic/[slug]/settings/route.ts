@@ -57,6 +57,7 @@ const PUBLIC_CLINIC_FIELDS = [
   'address',
   'clinicPhone',
   'clinicPhones',
+  'clinicPhoneEntries',
   'doctorPhone',
   'whatsappNumber',
   'mapsLink',
@@ -260,6 +261,17 @@ export async function POST(
     }
     if (Object.hasOwn(cleanedPayload, 'patientPrivacy')) {
       cleanedPayload.patientPrivacy = normalizePatientPrivacySettings(cleanedPayload.patientPrivacy)
+    }
+    if (Object.hasOwn(cleanedPayload, 'clinicPhoneEntries')) {
+      // [{ phone, note }] e.g. note "للطوارئ فقط". Bounded, plain text only.
+      const raw = Array.isArray(cleanedPayload.clinicPhoneEntries) ? cleanedPayload.clinicPhoneEntries : []
+      cleanedPayload.clinicPhoneEntries = raw
+        .map((e: any) => ({
+          phone: String(e?.phone ?? '').trim().slice(0, 30),
+          note: String(e?.note ?? '').replace(/[<>]/g, '').trim().slice(0, 80),
+        }))
+        .filter((e: { phone: string }) => e.phone)
+        .slice(0, 10)
     }
     if (Object.hasOwn(cleanedPayload, 'assistants')) {
       const normalized = await normalizeAssistantAccounts(cleanedPayload.assistants, account.clinic.assistants)

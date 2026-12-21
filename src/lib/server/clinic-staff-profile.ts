@@ -4,7 +4,7 @@ import { resolveStaffAccess } from '@/lib/staff-permissions'
 
 const STAFF_VIEW_FIELDS = [
   'slug', 'clinicName', 'name', 'doctorName', 'doctorTitle', 'specialty',
-  'doctorPhone', 'clinicPhone', 'clinicPhones', 'clinicAddress', 'address',
+  'doctorPhone', 'clinicPhone', 'clinicPhones', 'clinicPhoneEntries', 'clinicAddress', 'address',
   'mapsLink', 'latitude', 'longitude', 'primaryColor', 'secondaryColor',
   'logoUrl', 'thermalMonoLogoUrl', 'heroImage', 'heroTitle', 'heroSubtitle',
   'badge1Title', 'badge1Value', 'badge2Title', 'badge2Value',

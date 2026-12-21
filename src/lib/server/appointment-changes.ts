@@ -20,6 +20,7 @@ import {
   CAPACITY_FULL_MESSAGE,
   isAppointmentActive,
   validateBookingAvailability,
+  clinicServiceIdOf,
 } from '@/lib/bookingCapacity'
 import { resolveAppointmentFinancials } from '@/lib/financial-reporting'
 
@@ -155,6 +156,7 @@ export async function moveAppointmentToDate(params: {
       hasMultipleBranches: Boolean(clinic?.branchesEnabled),
       currentActiveBookings: active.length,
       isRtl: true,
+      serviceId: clinicServiceIdOf(appointment, clinic),
     })
     if (!validation.isValid) {
       return {

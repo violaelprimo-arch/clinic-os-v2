@@ -4,6 +4,8 @@ export interface BranchScheduleDay {
   isOpen: boolean
   start: string // '09:00'
   end: string // '22:00'
+  /** Service ids bookable on this day; empty or missing = every service. */
+  serviceIds?: string[]
 }
 
 export interface BranchService {
