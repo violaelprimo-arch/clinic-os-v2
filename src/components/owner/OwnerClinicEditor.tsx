@@ -19,6 +19,7 @@ import { TvSettingsForm } from '@/components/settings/TvSettingsForm'
 import { useLanguage } from '@/context/LanguageContext'
 import { doctorDisplayName } from '@/lib/utils'
 import { planFeatureValue } from '@/lib/feature-registry'
+import { isValidClinicSlug } from '@/lib/clinic-slug'
 import { randomPassword, suggestClinicSlug } from '@/lib/clinic-registration'
 import { applyPlanToForm, isFormDirty, withDefaultTexts, type ClinicForm } from '@/lib/owner-clinic-form'
 import { FeatureSwitchList } from './FeatureSwitchList'
@@ -78,12 +79,16 @@ export function OwnerClinicEditor(props: OwnerClinicEditorProps) {
     { id: 'design', label: L('الشكل والطباعة', 'Look & print'), hint: L('الهوية وصفحة الحجز والروشتة', 'Branding, booking page and prescription') },
   ]
 
-  const submit = (e: FormEvent) => {
+  /** The address that works right now; a typed one starts working after saving. */
+  const liveSlug = clinic ? initial.slug : form.slug
+
+  const submit = async (e: FormEvent) => {
     e.preventDefault()
     const missing: [boolean, Step, string][] = [
       [!form.doctorName.trim(), 'clinic', L('اكتب اسم الطبيب', "Enter the doctor's name")],
       [!form.clinicName.trim(), 'clinic', L('اكتب اسم العيادة', 'Enter the clinic name')],
       [!form.slug.trim(), 'clinic', L('اكتب رابط العيادة', 'Enter the clinic link')],
+      [(!clinic || form.slug !== initial.slug) && !isValidClinicSlug(form.slug), 'clinic', L('الرابط لازم يكون حروف إنجليزي وأرقام وشرطة، ومش من روابط المنصة', 'Use English letters, digits and dashes; platform links are not allowed')],
       [!form.phones.some((p) => p.phone.trim()), 'clinic', L('اكتب رقم العيادة', 'Enter the clinic number')],
       [!clinic && (!form.doctorPassword || (!form.doctorEmail.trim() && !form.doctorUsername.trim())), 'clinic', L('اكتب كلمة مرور الطبيب واسم مستخدم أو بريد', "Enter the doctor's password and a username or email")],
     ]
@@ -93,6 +98,15 @@ export function OwnerClinicEditor(props: OwnerClinicEditorProps) {
       toast.error(first[2])
       return
     }
+    if (clinic && form.slug !== initial.slug && !(await confirmDialog({
+      title: L('تغيّر رابط العيادة؟', 'Change the clinic link?'),
+      description: L(
+        `الرابط الجديد: ${form.slug}.yalla-clinic.com. الرابط القديم هيحوّل عليه، والطبيب والمساعدين هيسجلوا دخول من جديد.`,
+        `New link: ${form.slug}.yalla-clinic.com. The old link will redirect to it, and the doctor and assistants will sign in again.`,
+      ),
+      confirmLabel: L('تغيير الرابط', 'Change link'),
+      tone: 'warning',
+    }))) return
     props.onSave(form)
   }
 
@@ -270,12 +284,11 @@ export function OwnerClinicEditor(props: OwnerClinicEditorProps) {
                 </div>
               </OwnerField>
               {text('clinicName', L('اسم العيادة', 'Clinic name'))}
-              <OwnerField label={L('رابط العيادة', 'Clinic link')} hint={clinic ? L('الرابط ثابت بعد إنشاء العيادة', 'The link is fixed after the clinic is created') : L('بيتكتب لوحده من اسم الطبيب', "Filled in from the doctor's name")}>
+              <OwnerField label={L('رابط العيادة', 'Clinic link')} hint={clinic ? L('الرابط القديم هيفضل يوصّل للجديد', 'The old link keeps leading to the new one') : L('بيتكتب لوحده من اسم الطبيب', "Filled in from the doctor's name")}>
                 <div dir="ltr" className="flex h-10 items-center overflow-hidden rounded-xl border border-slate-200 dark:border-white/10">
                   <input
                     value={form.slug}
                     onChange={(e) => setSlug(e.target.value)}
-                    disabled={Boolean(clinic)}
                     aria-label={L('رابط العيادة', 'Clinic link')}
                     placeholder="dr-ahmed"
                     className="h-full min-w-0 flex-1 bg-transparent px-3 text-sm font-bold outline-none disabled:opacity-60"
@@ -448,7 +461,7 @@ export function OwnerClinicEditor(props: OwnerClinicEditorProps) {
             </OwnerSection>
             {form.features.tvScreen !== false && (
               <OwnerSection collapsible defaultOpen={false} title={L('شاشة الانتظار', 'Waiting-room screen')} hint={L('المحتوى والموسيقى والنداء والشكل', 'Content, music, calling and look')} icon={Tv}>
-                <TvSettingsForm slug={form.slug} config={form.tvSettings} onChange={(patch) => set('tvSettings', { ...form.tvSettings, ...patch })} isRtl={isRtl} canUseLab={form.features.lab === true} branches={branches} tDynamic={tDynamic} />
+                <TvSettingsForm slug={liveSlug} config={form.tvSettings} onChange={(patch) => set('tvSettings', { ...form.tvSettings, ...patch })} isRtl={isRtl} canUseLab={form.features.lab === true} branches={branches} tDynamic={tDynamic} />
               </OwnerSection>
             )}
           </div>
@@ -456,11 +469,11 @@ export function OwnerClinicEditor(props: OwnerClinicEditorProps) {
             <LiveViewportPreview
               title={L('معاينة صفحة الحجز', 'Booking page preview')}
               subtitle={L('بتتغير مع التعديل قبل الحفظ', 'Updates as you edit, before saving')}
-              src={`/clinic/${form.slug || 'demo'}?preview=1`}
+              src={`/clinic/${liveSlug || 'demo'}?preview=1`}
               publicUrl={`https://${form.slug || 'demo'}.yalla-clinic.com`}
               defaultDevice="mobile"
               draftPayload={preview}
-              localStorageKey={`clinic_live_preview_${form.slug || 'demo'}`}
+              localStorageKey={`clinic_live_preview_${liveSlug || 'demo'}`}
               minInlineHeight={560}
             />
           </aside>

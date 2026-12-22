@@ -28,6 +28,7 @@ import { ownerFeaturesRequest } from '@/lib/owner-api'
 import { OwnerClinicEditor } from '@/components/owner/OwnerClinicEditor'
 import { NewClinicLogin } from '@/components/owner/NewClinicLogin'
 import { suggestClinicSlug } from '@/lib/clinic-registration'
+import { isSlugTaken, normalizeSlug, previousSlugsOf } from '@/lib/clinic-slug'
 import { OwnerFeaturesManager } from '@/components/owner/OwnerFeaturesManager'
 import { OwnerField, ownerControl, ownerSelect } from '@/components/owner/OwnerFormParts'
 import { OwnerPackages } from '@/components/owner/OwnerPackages'
@@ -205,7 +206,7 @@ function OwnerDashboard() {
   }, [newRequestsCount, setNewRequestsCount])
 
   /** Links and usernames already used, so suggested ones are free. */
-  const takenSlugs = useMemo(() => clinics.flatMap((c) => [c.slug, c.doctorUsername, c.assistantUsername]).filter(Boolean).map(String), [clinics])
+  const takenSlugs = useMemo(() => clinics.flatMap((c) => [c.slug, ...previousSlugsOf(c), c.doctorUsername, c.assistantUsername]).filter(Boolean).map(String), [clinics])
 
   const handleCreateClinicFromRequest = (req: ClinicRegistrationRequest) => {
     if (req.status === 'clinic_created' || req.createdClinicId) {
@@ -742,7 +743,8 @@ function OwnerDashboard() {
     const slug = form.slug.trim().toLowerCase()
 
     try {
-      if (!editingId && clinics.some(c => c.slug === slug)) {
+      const slugChanged = Boolean(clinic) && slug !== normalizeSlug(clinic?.slug)
+      if ((!clinic || slugChanged) && isSlugTaken(slug, clinics, editingId)) {
         toast.error((isRtl ? 'رابط العيادة مستخدم بالفعل، اختار رابط تاني.' : 'This clinic link is already in use. Please choose another one.'))
         return
       }
@@ -777,6 +779,20 @@ function OwnerDashboard() {
       }
 
       if (editingId) {
+        if (slugChanged) {
+          const res = await fetch(`/api/owner/clinics/${encodeURIComponent(editingId)}/link`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ slug }),
+          })
+          if (!res.ok) {
+            toast.error(res.status === 409
+              ? (isRtl ? 'رابط العيادة مستخدم بالفعل، اختار رابط تاني.' : 'This clinic link is already in use. Please choose another one.')
+              : (isRtl ? 'الرابط ماتغيرش، حاول تاني.' : 'The link was not changed. Please try again.'))
+            return
+          }
+        }
         await updateDoc(doc(db, 'clinics', editingId), clinicData)
         await syncClinicScheduleToMainBranch(
           editingId,
@@ -818,6 +834,9 @@ function OwnerDashboard() {
         }
 
         const newDoc = await addDoc(collection(db, 'clinics'), { ...clinicData, createdAt: new Date().toISOString() })
+        // A deleted clinic may have left a redirect on this link; the new clinic owns it now.
+        await setDoc(doc(db, 'slug_directory', slug), { clinicId: newDoc.id, slug, status: 'active', updatedAt: new Date().toISOString() })
+          .catch((err) => console.warn('Could not register the clinic link:', err))
 
         if (selectedRequestIdForCreation) {
           try {
