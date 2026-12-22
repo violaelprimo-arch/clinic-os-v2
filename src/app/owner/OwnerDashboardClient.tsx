@@ -9,7 +9,7 @@ import { toast } from 'sonner'
 import {
   Plus, Trash2, Building, CheckCircle2, Edit, FileSignature, MessageSquare, Search, ExternalLink,
   Power, AlertCircle, Clock, Users, Copy, FileSpreadsheet, Stethoscope, Building2, CreditCard,
-  DollarSign, FileText,
+  DollarSign, FileText, MessageCircle,
 } from 'lucide-react'
 import { ClinicRequestsManager, type ClinicRegistrationRequest } from '@/components/owner/ClinicRequestsManager'
 import { OwnerWhatsAppManager } from '@/components/owner/OwnerWhatsAppManager'
@@ -735,6 +735,22 @@ function OwnerDashboard() {
       toast.warning(isRtl ? 'العيادة اتحفظت. ممكن التعديل ياخد دقايق لحد ما يظهر عندها.' : 'The clinic was saved. It may take a few minutes to show there.')
     })
 
+  const openWelcome = (c: any) => setNewLogin({
+    clinicId: c.id, existing: true, sentAt: c.welcomeSentAt || '',
+    clinicName: c.clinicName || c.slug || '', doctorName: c.doctorName || '', slug: c.slug || '',
+    specialty: c.specialty || '', packageName: c.packageName || '', expirationDate: c.expirationDate || '',
+    phone: c.doctorPhone || c.clinicPhone || '',
+    username: c.doctorUsername || c.doctorEmail || '', password: '',
+  })
+
+  const setDoctorPassword = async (clinicId: string, password: string) => {
+    await updateDoc(doc(db, 'clinics', clinicId), {
+      doctorPasswordHash: await hashPassword(password), doctorPassword: '',
+      credentialsVersion: Date.now(), updatedAt: new Date().toISOString(),
+    })
+    await syncClinicFeatures(clinicId)
+  }
+
   const handleSaveClinic = async (form: ClinicForm) => {
     setIsLoading(true)
     const clinic = editingClinic
@@ -1314,6 +1330,17 @@ function OwnerDashboard() {
                                 <Edit className="size-3.5" />
                                 {isRtl ? 'تعديل' : 'Edit'}
                               </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => openWelcome(c)}
+                                title={isRtl ? 'إرسال رسالة الترحيب للدكتور' : 'Send the doctor the welcome message'}
+                                className="h-8 cursor-pointer rounded-lg px-3 text-xs font-bold"
+                              >
+                                <MessageCircle className="size-3.5" />
+                                {isRtl ? 'رسالة الترحيب' : 'Welcome message'}
+                              </Button>
                               <ActionMenu
                                 label={isRtl ? 'إجراءات أخرى' : 'More actions'}
                                 items={[
@@ -1662,7 +1689,7 @@ function OwnerDashboard() {
         />
       )}
 
-      <NewClinicLogin login={newLogin} onClose={() => setNewLogin(null)} />
+      <NewClinicLogin login={newLogin} onClose={() => setNewLogin(null)} onNewPassword={setDoctorPassword} />
 
       {activeTab === 'features' && (
         <OwnerFeaturesManager
