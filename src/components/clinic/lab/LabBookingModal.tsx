@@ -14,6 +14,7 @@ import { Label } from '@/components/ui/label'
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '@/components/ui/modal'
 import { LAB_BOOKING_EVENT, LAB_CHANGED_EVENT, LabPill, LabTabs, labButton, labSelect, labTestNames, useLabText } from '@/components/clinic/lab/LabKit'
 import { getLabDisplayPatientName, isLabOrderAwaitingCheckIn, type LabOrder, type LabTestDefinition } from '@/lib/clinic-erp'
+import { isLabPackage } from '@/lib/lab-insights'
 import { publishClinicQueueSignal } from '@/lib/queueSync'
 import { fetchLabSnapshot, labMutation } from '@/lib/offline/lab-offline'
 import { isQueuedResponse } from '@/lib/offline/offline-fetch'
@@ -137,6 +138,7 @@ export function LabBookingModal({ slug, clinic }: { slug: string; clinic: any })
     const q = catalogQuery.trim().toLowerCase()
     return tests.filter((t) => (t.category || 'lab') === orderType && t.isActive !== false &&
       (!q || `${t.name} ${t.code || ''} ${t.sampleType || ''}`.toLowerCase().includes(q)))
+      .sort((a, b) => Number(isLabPackage(b)) - Number(isLabPackage(a)))
   }, [tests, orderType, catalogQuery])
   const picked = tests.filter((t) => selectedTestIds.includes(t.id))
   const discountOf = (t: LabTestDefinition) => Math.min(num(t.price), num(testDiscounts[t.id]))
@@ -391,7 +393,8 @@ export function LabBookingModal({ slug, clinic }: { slug: string; clinic: any })
                       return (
                         <button key={t.id} type="button" aria-pressed={on} onClick={() => setSelectedTestIds((prev) => on ? prev.filter((id) => id !== t.id) : [...prev, t.id])} className={`flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-start text-xs transition-colors ${on ? 'border-primary bg-primary/10 font-black' : 'border-border font-bold hover:bg-secondary/60'}`}>
                           <CheckCircle2 className={`h-4 w-4 shrink-0 ${on ? 'text-primary' : 'text-border'}`} />
-                          <span className="min-w-0 flex-1 truncate">{t.name}</span>
+                          <span className="min-w-0 flex-1 truncate" title={isLabPackage(t) ? t.packageTestIds!.map((id) => tests.find((x) => x.id === id)?.name).filter(Boolean).join('، ') : undefined}>{t.name}</span>
+                          {isLabPackage(t) && <LabPill className="bg-primary/10 text-primary">{L(`باقة ${t.packageTestIds!.length}`, `Pack of ${t.packageTestIds!.length}`)}</LabPill>}
                           {canViewMoney && <span className="shrink-0 tabular-nums text-muted-foreground">{t.price}</span>}
                         </button>
                       )

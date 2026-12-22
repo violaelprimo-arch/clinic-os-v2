@@ -9,6 +9,7 @@ import { LatchedModal, ModalHeader, ModalBody, ModalFooter } from '@/components/
 import { A4LabReport } from '@/components/clinic/lab/A4LabReport'
 import { A4SheetFrame, printSheetElement } from '@/components/clinic/patient/A4SheetFrame'
 import { useLanguage } from '@/context/LanguageContext'
+import { previousLabValues } from '@/lib/lab-insights'
 import { LAB_STATUS_LABELS, type LabOrder, type LabResultRecord } from '@/lib/clinic-erp'
 
 type ReportItem = { order: LabOrder; result: LabResultRecord; isRadiology: boolean }
@@ -245,6 +246,8 @@ export function PatientLabResultsSection({
                     radiologyRecommendations={item.result.radiologyRecommendations}
                     attachments={item.result.radiologyAttachments}
                     notes={item.result.notes}
+                    previous={item.isRadiology ? undefined : previousLabValues(item.order, item.result.rows || [], results, orders)}
+                    checkToken={item.result.checkToken}
                   />
                 </div>
               </A4SheetFrame>

@@ -9,6 +9,9 @@ import {
   labButton, labTestNames, useLabChanged, useLabText,
 } from '@/components/clinic/lab/LabKit'
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '@/components/ui/modal'
+import { LabPartnersPanel } from '@/components/clinic/lab/LabPartners'
+import type { LabPartner } from '@/lib/lab-insights'
+import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { labDisplayName, normalizeLabSettings } from '@/lib/lab-settings'
 import {
   generateThermalReceiptHtml,
@@ -27,6 +30,8 @@ export default function LabAccountsPage({ params }: { params: Promise<{ slug: st
   const [selectedOrder, setSelectedOrder] = useState<LabOrder | null>(null)
   const [filter, setFilter] = useState<'all' | 'due' | 'paid'>('all')
   const [loading, setLoading] = useState(true)
+  const [partners, setPartners] = useState<LabPartner[]>([])
+  const [view, setView] = useState<'invoices' | 'partners'>('invoices')
 
   const loadOrders = async () => {
     try {
@@ -40,6 +45,7 @@ export default function LabAccountsPage({ params }: { params: Promise<{ slug: st
         const data = await res.json()
         const list = ((data.orders || []) as LabOrder[]).filter((o) => o.status !== 'cancelled')
         setOrders(list)
+        setPartners(data.partners || [])
         setSelectedOrder((cur) => (cur ? list.find((o) => o.id === cur.id) || null : null))
       }
     } catch {
@@ -168,6 +174,10 @@ export default function LabAccountsPage({ params }: { params: Promise<{ slug: st
         <button type="button" onClick={handlePrintAccountsReport} disabled={!visibleOrders.length} className={labButton.outline}><Printer className="h-4 w-4" />{L('طباعة كشف الحساب', 'Print statement')}</button>
       </LabHeader>
       {failed && <LabError blocking={!orders.length} onRetry={() => void loadOrders()} />}
+      {isClinicFeatureEnabled(clinic, 'labExternal') && (
+        <LabTabs label={L('أقسام الحسابات', 'Accounts sections')} value={view} onChange={setView} options={[{ id: 'invoices', label: L('فواتير المرضى', 'Patient invoices') }, { id: 'partners', label: L('المعامل الخارجية', 'Outside labs') }]} />
+      )}
+      {view === 'partners' ? <LabPartnersPanel slug={slug} orders={orders} partners={partners} onDone={loadOrders} /> : <>
       <LabStats items={[
         { label: L('إجمالي الفواتير', 'Total invoiced'), value: metrics.total, unit: egp, tone: 'primary', sub: L(`${orders.length} فاتورة`, `${orders.length} invoices`) },
         { label: L('اتحصل', 'Collected'), value: metrics.collected, unit: egp, tone: 'emerald', progress: metrics.total ? metrics.collected / metrics.total : 0 },
@@ -205,6 +215,7 @@ export default function LabAccountsPage({ params }: { params: Promise<{ slug: st
           </LabTable>
         )}
       </LabCard>
+      </>}
 
       <Modal open={Boolean(selectedOrder)} onClose={() => setSelectedOrder(null)} presentation="drawer" size="sm" dir={dir}>
         {selectedOrder && (

@@ -28,6 +28,10 @@ export interface LabReportDesign {
   showFlags: boolean
   showImages: boolean
   showSignature: boolean
+  /** The patient's previous value beside each result. */
+  showPrevious: boolean
+  /** QR that opens the saved result, to check the paper was not changed. */
+  showVerify: boolean
   headerNote: string
   footerNote: string
   signerName: string
@@ -46,6 +50,8 @@ export interface LabSettings {
   stickerShowName: boolean
   /** Message the patient on WhatsApp as soon as a result is approved. */
   autoSendResults: boolean
+  /** Alert the doctor as soon as a critical result is approved. */
+  criticalAlerts: boolean
   report: LabReportDesign
 }
 
@@ -65,6 +71,8 @@ export const DEFAULT_LAB_REPORT_DESIGN: LabReportDesign = {
   showFlags: true,
   showImages: true,
   showSignature: true,
+  showPrevious: true,
+  showVerify: true,
   headerNote: '',
   footerNote: '',
   signerName: '',
@@ -82,6 +90,7 @@ export const DEFAULT_LAB_SETTINGS: LabSettings = {
   stickerSize: 'thermal80',
   stickerShowName: true,
   autoSendResults: true,
+  criticalAlerts: true,
   report: DEFAULT_LAB_REPORT_DESIGN,
 }
 
@@ -111,6 +120,8 @@ export function normalizeLabReportDesign(raw: unknown): LabReportDesign {
     showFlags: r.showFlags !== false,
     showImages: r.showImages !== false,
     showSignature: r.showSignature !== false,
+    showPrevious: r.showPrevious !== false,
+    showVerify: r.showVerify !== false,
     headerNote: text(r.headerNote),
     footerNote: text(r.footerNote),
     signerName: text(r.signerName, 100),
@@ -131,6 +142,7 @@ export function normalizeLabSettings(raw: unknown): LabSettings {
     stickerSize: one(r.stickerSize, ['thermal80', 'label50x30'], 'thermal80'),
     stickerShowName: r.stickerShowName !== false,
     autoSendResults: r.autoSendResults !== false,
+    criticalAlerts: r.criticalAlerts !== false,
     report: normalizeLabReportDesign(r.report),
   }
 }

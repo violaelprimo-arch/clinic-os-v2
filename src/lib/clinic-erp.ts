@@ -519,6 +519,8 @@ export interface LabTestDefinition {
   prepInstructions?: string
   requiresFasting?: boolean
   supplies?: LabTestSupplyItem[]
+  /** Set on a package: the tests sold together for this item's single price. */
+  packageTestIds?: string[]
   isActive: boolean
   createdAt: string
   updatedAt: string
@@ -553,6 +555,9 @@ export interface LabOrder {
     discountAmount?: number
     sampleType?: string
     prepInstructions?: string
+    /** The package this test was booked in. */
+    packageId?: string
+    packageName?: string
   }>
   /** Net amount due (after all discounts). */
   totalPrice: number
@@ -595,6 +600,21 @@ export interface LabOrder {
   suppliesConsumptionCost?: number
   resultId?: string
   resultPdfUrl?: string
+  /** The sample was sent to an outside lab. */
+  referral?: {
+    partnerId: string
+    partnerName: string
+    /** Hidden from staff who can't see money. */
+    cost?: number
+    note?: string
+    sentAt: string
+    sentBy: string
+    receivedAt?: string
+    paidAt?: string
+    expenseId?: string
+  } | null
+  /** Tests of the original request, kept when packages were opened into tests. */
+  testSignature?: string
   /** A doctor's request from the prescription that the lab has not booked yet. */
   awaitingCheckIn?: boolean
   idempotencyKey?: string
@@ -680,6 +700,10 @@ export interface LabResultRecord {
   pdfUrl?: string
   approvedBy: string
   approvedAt: string
+  /** Kept when an approved result is edited later. */
+  firstApprovedAt?: string
+  /** Signed code for the report's verification QR; added by the API, never stored. */
+  checkToken?: string
 }
 
 /* ============================================================================

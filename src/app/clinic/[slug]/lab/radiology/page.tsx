@@ -2,6 +2,7 @@
 
 import { useCanViewMoney } from '@/lib/use-can-view-money'
 import React, { use, useEffect, useMemo, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useSearchParams } from 'next/navigation'
 import { CheckCircle2, Image as ImageIcon, Plus, Printer, Save, ScanLine, Send, Trash2, Upload } from 'lucide-react'
 import { Input } from '@/components/ui/input'
@@ -44,6 +45,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
   const [tests, setTests] = useState<LabTestDefinition[]>([])
   const [selectedOrderId, setSelectedOrderId] = useState<string>('')
   const [modality, setModality] = useState('X-Ray')
+  const [printCheck, setPrintCheck] = useState<{ orderId: string; token: string } | null>(null)
   const [findings, setFindings] = useState('')
   const [impression, setImpression] = useState('')
   const [recommendations, setRecommendations] = useState('')
@@ -255,6 +257,8 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
       if (!isQueuedResponse(res)) {
         const data = await res.json().catch(() => ({}))
         if (!res.ok) return toast.error(data.error || 'تعذر حفظ تقرير الأشعة')
+        // The verification code exists only after approval: show it before printing.
+        if (print && data.checkToken) flushSync(() => setPrintCheck({ orderId: savedOrderId, token: data.checkToken }))
       }
       if (print) window.print()
       if (approvedNow && wasFinal) {
@@ -315,6 +319,7 @@ export default function LabRadiologyPage({ params }: { params: Promise<{ slug: s
     reportTitle: labTestNames(selectedOrder, ' • '),
     date: selectedOrder.orderDate,
     approvedBy: existingResult?.approvedBy,
+    checkToken: existingResult?.checkToken || (printCheck?.orderId === selectedOrder.id ? printCheck.token : undefined),
     radiologyModality: modality,
     radiologyFindings: findings,
     radiologyImpression: impression,

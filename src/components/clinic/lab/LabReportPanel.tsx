@@ -48,13 +48,15 @@ export function LabReportPanel({ report, emptyText }: { report: A4LabReportProps
   const design = { ...saved, ...changes }
   const set = (patch: Partial<LabReportDesign>) => setChanges((prev) => ({ ...prev, ...patch }))
   const hasSheet = Boolean(labSheetUrl(clinic, design))
-  const toggles: { key: 'showHeader' | 'showFooter' | 'showCode' | 'showFlags' | 'showImages' | 'showSignature'; label: string; show: boolean }[] = [
+  const toggles: { key: 'showHeader' | 'showFooter' | 'showCode' | 'showFlags' | 'showImages' | 'showSignature' | 'showPrevious' | 'showVerify'; label: string; show: boolean }[] = [
     { key: 'showHeader', label: L('الهيدر', 'Header'), show: design.mode === 'standard' },
     { key: 'showFooter', label: L('الفوتر', 'Footer'), show: design.mode === 'standard' },
     { key: 'showCode', label: L('كود المريض', 'Patient code'), show: true },
     { key: 'showFlags', label: L('التقييم', 'Flags'), show: report?.reportType === 'lab' },
     { key: 'showImages', label: L('الصور', 'Images'), show: report?.reportType === 'radiology' },
+    { key: 'showPrevious', label: L('النتيجة السابقة', 'Previous result'), show: Object.keys(report?.previous || {}).length > 0 },
     { key: 'showSignature', label: L('التوقيع', 'Signature'), show: true },
+    { key: 'showVerify', label: L('كود التأكد', 'Check code'), show: design.showSignature && Boolean(report?.checkToken) },
   ]
 
   return (

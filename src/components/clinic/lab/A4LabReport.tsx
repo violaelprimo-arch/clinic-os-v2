@@ -1,12 +1,14 @@
 'use client'
 
 import React from 'react'
+import QRCode from 'qrcode'
 import { MapPin, Phone, ShieldCheck } from 'lucide-react'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
 import { BarcodeSvg } from '@/components/clinic/lab/BarcodeSvg'
 import { formatPrescriptionDoctorName, prescriptionClinicDetails } from '@/lib/prescription-clinic'
 import { safeImageUrl } from '@/lib/mapsHelper'
 import type { LabResultRow, RadiologyAttachment } from '@/lib/clinic-erp'
+import { labParameterKey, type PreviousLabValue } from '@/lib/lab-insights'
 import {
   labSheetUrl, normalizeLabSettings, paginateReport, splitReportText, type LabReportDesign,
 } from '@/lib/lab-settings'
@@ -29,6 +31,10 @@ export interface A4LabReportProps {
   radiologyRecommendations?: string
   attachments?: RadiologyAttachment[]
   notes?: string
+  /** The patient's last value for each parameter (see previousLabValues). */
+  previous?: Record<string, PreviousLabValue>
+  /** Signed code of an approved result; prints the verification QR. */
+  checkToken?: string
   /** Changes on top of the design the owner saved for this clinic. */
   design?: Partial<LabReportDesign>
 }
@@ -45,6 +51,23 @@ const FLAGS = {
   normal: { ar: 'طبيعي', en: 'Normal', color: '#065f46', bg: '#d1fae5' },
 } as const
 
+/** Drawn in one pass as an inline SVG, so a print right after saving never misses it. */
+function ReportCheckQr({ value }: { value: string }) {
+  const { size, path } = React.useMemo(() => {
+    const { modules } = QRCode.create(value, { errorCorrectionLevel: 'M' })
+    let out = ''
+    for (let y = 0; y < modules.size; y++) {
+      for (let x = 0; x < modules.size; x++) if (modules.get(y, x)) out += `M${x} ${y}h1v1h-1z`
+    }
+    return { size: modules.size, path: out }
+  }, [value])
+  return (
+    <svg viewBox={`-1 -1 ${size + 2} ${size + 2}`} className="h-full w-full" shapeRendering="crispEdges" role="img" aria-label="QR">
+      <path d={path} fill="#0f172a" />
+    </svg>
+  )
+}
+
 /**
  * The printed lab / radiology report. The look comes from the owner's lab
  * settings (`clinic.labSettings.report`). Long results continue on further
@@ -54,7 +77,7 @@ export function A4LabReport(props: A4LabReportProps) {
   const {
     clinic, reportType, patientName, patientCode, age, gender, orderNumber, reportTitle, date, approvedBy,
     rows = [], radiologyModality, radiologyFindings, radiologyImpression, radiologyRecommendations,
-    attachments = [], notes, design,
+    attachments = [], notes, previous = {}, checkToken, design,
   } = props
   const lab = normalizeLabSettings(clinic?.labSettings)
   const d: LabReportDesign = { ...lab.report, ...design }
@@ -85,6 +108,9 @@ export function A4LabReport(props: A4LabReportProps) {
   const headerNote = d.headerNote || clinic?.reportHeaderNote || ''
   const footerNote = d.footerNote || clinic?.receiptFooterNote || ''
   const isRad = reportType === 'radiology'
+  // The column only shows when there is something to compare with.
+  const showPrevious = d.showPrevious && rows.some((r) => previous[labParameterKey(r.parameter)])
+  const checkUrl = d.showVerify && checkToken ? `https://yalla-clinic.com/lab-check/${checkToken}` : ''
 
   // Page geometry in millimetres.
   const pageH = a5 ? 210 : 297
@@ -215,8 +241,9 @@ export function A4LabReport(props: A4LabReportProps) {
     <table className={`w-full border-collapse ${a5 ? 'text-[10px]' : 'text-[11.5px]'}`} style={{ borderBottom: `0.3mm solid ${minimal ? '#94a3b8' : `${accent}55`}` }}>
       <thead>
         <tr style={{ height: '8mm', background: tableHead, color: tableHeadText, borderBlock: minimal ? '0.3mm solid #475569' : undefined }}>
-          <th className={`${cell} text-start font-black`} style={{ width: d.showFlags ? '34%' : '40%' }}>{T('التحليل', 'Test')}</th>
+          <th className={`${cell} text-start font-black`} style={{ width: showPrevious ? '29%' : d.showFlags ? '34%' : '40%' }}>{T('التحليل', 'Test')}</th>
           <th className={`${cell} text-center font-black`}>{T('النتيجة', 'Result')}</th>
+          {showPrevious && <th className={`${cell} text-center font-black`}>{T('السابقة', 'Previous')}</th>}
           <th className={`${cell} text-center font-black`}>{T('الوحدة', 'Unit')}</th>
           <th className={`${cell} text-center font-black`}>{T('المعدل الطبيعي', 'Range')}</th>
           {d.showFlags && <th className={`${cell} text-center font-black`}>{T('التقييم', 'Flag')}</th>}
@@ -226,11 +253,22 @@ export function A4LabReport(props: A4LabReportProps) {
         {list.map(({ row, index, height }) => {
           const filled = Boolean(String(row.value || '').trim())
           const flag = FLAGS[row.flag || 'normal'] || FLAGS.normal
+          const before = previous[labParameterKey(row.parameter)]
           const abnormal = filled && Boolean(row.flag) && row.flag !== 'normal'
           return (
             <tr key={index} style={{ height: `${height}mm`, borderTop: '0.2mm solid #e2e8f0', background: !minimal && index % 2 ? '#f8fafc' : undefined }}>
               <td className={`${cell} text-start font-bold text-slate-900`}><bdi>{row.parameter}</bdi></td>
               <td className={`${cell} text-center font-black tabular-nums`} style={{ color: abnormal ? '#be123c' : '#0f172a' }}><bdi dir="ltr">{row.value || '-'}</bdi></td>
+              {showPrevious && (
+                <td className={`${cell} text-center tabular-nums leading-[1.15] text-slate-600`}>
+                  {before ? (
+                    <bdi dir="ltr" className="font-bold">
+                      {before.value}{filled && before.trend === 'up' ? ' ↗' : filled && before.trend === 'down' ? ' ↘' : ''}
+                      {!a5 && <span className="block text-[8px] font-semibold text-slate-500">{before.date}</span>}
+                    </bdi>
+                  ) : '-'}
+                </td>
+              )}
               <td className={`${cell} text-center text-slate-600`}><bdi dir="ltr">{row.unit || '-'}</bdi></td>
               <td className={`${cell} text-center tabular-nums text-slate-600`}><bdi dir="ltr">{row.referenceRange || '-'}</bdi></td>
               {d.showFlags && (
@@ -290,7 +328,13 @@ export function A4LabReport(props: A4LabReportProps) {
 
   const signature = d.showSignature && (
     <div className="flex shrink-0 items-end justify-between gap-4 pt-2" style={{ height: `${signatureH - 3}mm`, marginTop: '3mm', borderTop: '0.25mm solid #cbd5e1' }}>
-      <div className="space-y-0.5 text-[10px] text-slate-600">
+      {checkUrl && (
+        <div className="flex shrink-0 items-center gap-2">
+          <div style={{ width: '18mm', height: '18mm' }}><ReportCheckQr value={checkUrl} /></div>
+          <p className="max-w-[26mm] text-[8.5px] font-bold leading-snug text-slate-600">{L('صوّر الكود واتأكد من النتيجة', 'Scan to check this result')}</p>
+        </div>
+      )}
+      <div className="min-w-0 flex-1 space-y-0.5 text-[10px] text-slate-600">
         {approvedBy && (
           <p className="flex items-center gap-1 font-bold text-slate-800">
             <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />

@@ -8,6 +8,7 @@ import { MediaUploader } from '@/components/common/MediaUploader'
 import { LabReportSheet } from '@/components/clinic/lab/LabReportPanel'
 import { useLanguage } from '@/context/LanguageContext'
 import { labSheetUrl, type LabReportDesign, type LabSettings } from '@/lib/lab-settings'
+import { labParameterKey, type PreviousLabValue } from '@/lib/lab-insights'
 import type { LabResultRow } from '@/lib/clinic-erp'
 import { OwnerField, OwnerSection, OwnerSegmented, OwnerToggle, ownerControl } from './OwnerFormParts'
 
@@ -19,6 +20,10 @@ const SAMPLE_ROWS: LabResultRow[] = [
   { parameter: 'Fasting Glucose (سكر صائم)', value: '128', unit: 'mg/dL', referenceRange: '70 - 100', flag: 'high' },
   { parameter: 'Creatinine (كرياتينين)', value: '0.9', unit: 'mg/dL', referenceRange: '0.6 - 1.2', flag: 'normal' },
 ]
+const SAMPLE_PREVIOUS: Record<string, PreviousLabValue> = {
+  [labParameterKey(SAMPLE_ROWS[0].parameter)]: { value: '10.1', unit: 'g/dL', date: '2025-10-10', trend: 'up' },
+  [labParameterKey(SAMPLE_ROWS[3].parameter)]: { value: '141', unit: 'mg/dL', date: '2025-10-10', trend: 'down' },
+}
 
 /**
  * Lab identity and report design of one clinic, edited by the platform owner.
@@ -126,6 +131,8 @@ export function OwnerLabSettings({ clinic, value, onChange }: {
             <OwnerToggle label={L('كود المريض', 'Patient code')} checked={report.showCode} onChange={(v) => setReport({ showCode: v })} />
             <OwnerToggle label={L('تقييم مرتفع ومنخفض', 'High and low flags')} checked={report.showFlags} onChange={(v) => setReport({ showFlags: v })} />
             <OwnerToggle label={L('صور الأشعة في التقرير', 'Images in radiology reports')} checked={report.showImages} onChange={(v) => setReport({ showImages: v })} />
+            <OwnerToggle label={L('النتيجة السابقة جنب الحالية', 'Previous result beside the new one')} checked={report.showPrevious} onChange={(v) => setReport({ showPrevious: v })} />
+            <OwnerToggle label={L('كود التأكد من التقرير', 'Report verification code')} hint={L('اللي يصوره يشوف النتيجة المسجلة عندنا', 'Scanning it shows the result saved in the system')} checked={report.showVerify} onChange={(v) => setReport({ showVerify: v })} />
           </div>
           {!usesOwnPaper && (
             <div className="grid gap-4 md:grid-cols-2">
@@ -153,6 +160,7 @@ export function OwnerLabSettings({ clinic, value, onChange }: {
           </OwnerField>
           <OwnerToggle label={L('اسم المريض على الملصق', 'Patient name on the label')} hint={L('لو العيادة مخفية الأسماء، الكود بس بيظهر', 'If the clinic hides names, only the code shows')} checked={value.stickerShowName} onChange={(v) => set('stickerShowName', v)} />
           <OwnerToggle label={L('ابعت النتيجة واتساب لوحدها', 'Send results on WhatsApp automatically')} hint={L('أول ما المعمل يعتمد النتيجة', 'As soon as the lab approves a result')} checked={value.autoSendResults} onChange={(v) => set('autoSendResults', v)} />
+          <OwnerToggle label={L('نبّه الدكتور بالنتيجة الحرجة', 'Alert the doctor about critical results')} hint={L('إشعار بصوت في لوحة العيادة', 'A notification with sound in the clinic panel')} checked={value.criticalAlerts} onChange={(v) => set('criticalAlerts', v)} />
         </OwnerSection>
       </div>
 
@@ -170,6 +178,8 @@ export function OwnerLabSettings({ clinic, value, onChange }: {
             date: '2026-01-15',
             reportTitle: kind === 'lab' ? L('صورة دم وكيمياء', 'Blood count and chemistry') : L('أشعة على الصدر', 'Chest X-ray'),
             rows: SAMPLE_ROWS,
+            previous: SAMPLE_PREVIOUS,
+            checkToken: 'sample',
             radiologyModality: 'X-Ray',
             radiologyFindings: 'Both lung fields are clear.\nNormal cardiothoracic ratio.\nNo pleural effusion.',
             radiologyImpression: 'Normal chest X-ray study.',

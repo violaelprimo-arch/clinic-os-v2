@@ -101,6 +101,8 @@ export const OWNER_FEATURES: OwnerFeature[] = [
   f('lab', 'labCatalog', ['دليل التحاليل والباقات', 'Tests & packages'], ['تبويب التحاليل وأسعارها', 'The tests and prices tab'], { parent: 'lab', notInPlan: true }),
   f('lab', 'labPatients', ['سجل مرضى المعمل', 'Lab patients'], ['تبويب مرضى المعمل', 'The lab patients tab'], { parent: 'lab', notInPlan: true }),
   f('lab', 'labAccounts', ['حسابات المعمل', 'Lab accounts'], ['تبويب فواتير وحسابات المعمل', 'The lab invoices and accounts tab'], { parent: 'lab', notInPlan: true }),
+  f('lab', 'labPackages', ['باقات التحاليل', 'Test packages'], ['كذا تحليل بسعر واحد', 'Several tests for one price'], { parent: 'lab', notInPlan: true }),
+  f('lab', 'labExternal', ['المعامل الخارجية', 'Outside labs'], ['إرسال عينات لمعمل تاني ومتابعة حسابه', 'Send samples to another lab and track what is owed'], { parent: 'lab', notInPlan: true }),
   f('lab', 'labRadiology', ['الأشعة والتصوير', 'Radiology & imaging'], ['قسم الأشعة داخل بوابة المعمل', 'The radiology section of the lab portal'], { parent: 'lab' }),
   f('lab', 'labBooking', ['حجز المعمل أونلاين', 'Online lab booking'], ['المريض يختار بين العيادة والمعمل', 'Patients choose between clinic and lab'], { parent: 'lab', clinicKeys: ['labBookingEnabled', 'allowLabBooking'], planKey: 'allowLabBooking', defaultOn: false }),
   f('lab', 'dualTvScreen', ['شاشة نداء مزدوجة', 'Dual calling screen'], ['طابور العيادة والمعمل على شاشة واحدة', 'Clinic and lab queues on one screen'], { parent: 'lab', clinicKeys: ['dualTvEnabled', 'allowDualTv'], planKey: 'allowDualTv', defaultOn: false }),

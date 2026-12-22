@@ -2,6 +2,7 @@
 
 import { useCanViewMoney } from '@/lib/use-can-view-money'
 import React, { use, useEffect, useMemo, useState } from 'react'
+import { flushSync } from 'react-dom'
 import { useSearchParams } from 'next/navigation'
 import { AlertTriangle, CheckCircle2, FlaskConical, Plus, Printer, Save, Send, Trash2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
@@ -12,6 +13,8 @@ import { BarcodeSvg } from '@/components/clinic/lab/BarcodeSvg'
 import {
   LabCard, LabEmpty, LabError, LabHeader, LabPill, labButton, labSelect, labTestNames, labTextarea, useLabChanged, useLabText, LabStatus
 } from '@/components/clinic/lab/LabKit'
+import { criticalLabRows, labParameterKey, previousLabValues } from '@/lib/lab-insights'
+import { normalizeLabSettings } from '@/lib/lab-settings'
 import { LabReportPanel } from '@/components/clinic/lab/LabReportPanel'
 import type { A4LabReportProps } from '@/components/clinic/lab/A4LabReport'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
@@ -49,6 +52,7 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
   const [sendingWa, setSendingWa] = useState(false)
   const [clinic, setClinic] = useState<any>(null)
   const [testSearch, setTestSearch] = useState('')
+  const [printCheck, setPrintCheck] = useState<{ orderId: string; token: string } | null>(null)
   const [listTab, setListTab] = useState<LabResultListTab>('pending')
 
   const loadData = async (): Promise<LabOrder[]> => {
@@ -114,25 +118,24 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
       setNotes(existingResult.notes || '')
       return
     }
-    const orderNames = (selectedOrder.tests || []).map((t) => t.testName.toLowerCase()).join(' ')
-    const matchedTpl =
-      LAB_REPORT_TEMPLATES.find(
-        (tpl) =>
-          orderNames.includes(tpl.code.toLowerCase()) ||
-          orderNames.includes(tpl.name.toLowerCase()) ||
-          orderNames.includes(tpl.id),
-      ) || LAB_REPORT_TEMPLATES[0]
-    setSelectedTemplateId(matchedTpl.id)
-    setRows(
-      matchedTpl.rows.map((r) => ({
-        parameter: r.parameter,
-        value: '',
-        unit: r.unit,
-        referenceRange: r.referenceRange,
-        flag: 'normal',
-        critical: false,
-      })),
-    )
+    // Every booked test brings its own rows, so a package opens complete.
+    const blank = { value: '', flag: 'normal' as const, critical: false }
+    const next: LabResultRow[] = []
+    let firstTemplate = ''
+    for (const t of selectedOrder.tests || []) {
+      const name = String(t.testName || '').toLowerCase()
+      const code = String(t.testCode || '').toLowerCase()
+      const tpl =
+        LAB_REPORT_TEMPLATES.find((x) => code && x.code.toLowerCase() === code) ||
+        LAB_REPORT_TEMPLATES.find((x) => name.includes(x.code.toLowerCase()) || name.includes(x.name.toLowerCase()) || name.includes(x.id))
+      if (tpl && !firstTemplate) firstTemplate = tpl.id
+      const fresh = tpl
+        ? tpl.rows.map((r) => ({ parameter: r.parameter, unit: r.unit, referenceRange: r.referenceRange, ...blank }))
+        : [{ parameter: t.testName, unit: '', referenceRange: '', ...blank }]
+      for (const row of fresh) if (!next.some((r) => labParameterKey(r.parameter) === labParameterKey(row.parameter))) next.push(row)
+    }
+    setSelectedTemplateId(firstTemplate || LAB_REPORT_TEMPLATES[0].id)
+    setRows(next)
     setNotes('')
   }, [selectedOrderId, existingResult?.id])
 
@@ -242,6 +245,7 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
       }
       let res = await labMutation(slug, body)
       let approvedNow = approve
+      let doctorAlerted = false
       // Staff who cannot approve can still save and print a draft.
       if (!isQueuedResponse(res) && res.status === 403 && approve && print) {
         res = await labMutation(slug, { ...body, approve: false })
@@ -250,11 +254,17 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
       if (!isQueuedResponse(res)) {
         const data = await res.json().catch(() => ({}))
         if (!res.ok) return toast.error(data.error || 'تعذر حفظ النتيجة')
+        doctorAlerted = Boolean(data.doctorAlerted)
+        if (print && data.checkToken) {
+          // The verification code exists only after approval: show it before printing.
+          flushSync(() => setPrintCheck({ orderId: savedOrderId, token: data.checkToken }))
+        }
       }
       if (print) {
         // Print now, while this patient's result is still on screen.
         window.print()
       }
+      if (doctorAlerted) toast.warning(L('النتيجة فيها قيمة حرجة، والدكتور اتبعتله تنبيه', 'A value is critical. The doctor was alerted.'), { duration: 8000 })
       if (approvedNow && wasFinal) {
         toast.success('تم حفظ التعديل على النتيجة المعتمدة')
         await loadData()
@@ -306,6 +316,8 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
   const setRow = (idx: number, patch: Partial<LabResultRow>) =>
     setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, ...patch } : x)))
   const abnormal = rows.filter((r) => r.value.trim() && r.flag !== 'normal').length
+  const criticalCount = criticalLabRows(rows).length
+  const previous = useMemo(() => previousLabValues(selectedOrder, rows, results, orders), [selectedOrder, rows, results, orders])
   const report: A4LabReportProps | null = selectedOrder && {
     clinic,
     reportType: 'lab',
@@ -317,6 +329,8 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
     approvedBy: existingResult?.approvedBy,
     rows,
     notes,
+    previous,
+    checkToken: existingResult?.checkToken || (printCheck?.orderId === selectedOrder.id ? printCheck.token : undefined),
   }
 
   return (
@@ -418,6 +432,11 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
                               className={`h-10 text-sm font-black tabular-nums ${has ? tone : ''}`}
                               dir="auto"
                             />
+                            {previous[labParameterKey(r.parameter)] && (
+                              <span className="mt-1 block text-[0.6875rem] font-semibold tabular-nums text-muted-foreground" title={previous[labParameterKey(r.parameter)].date}>
+                                {L('السابق', 'Last')} <bdi dir="ltr">{previous[labParameterKey(r.parameter)].value}{has && previous[labParameterKey(r.parameter)].trend === 'up' ? ' ↗' : has && previous[labParameterKey(r.parameter)].trend === 'down' ? ' ↘' : ''}</bdi>
+                              </span>
+                            )}
                           </td>
                           <td className="py-1.5 pe-2"><Input value={r.unit} aria-label={L('الوحدة', 'Unit')} onChange={(e) => setRow(idx, { unit: e.target.value })} className="h-10 text-xs" dir="ltr" /></td>
                           <td className="py-1.5 pe-2">
@@ -445,6 +464,14 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
                   </tbody>
                 </table>
               </div>
+              {criticalCount > 0 && (
+                <p role="alert" className="flex items-center gap-2 rounded-xl border border-rose-500/40 bg-rose-500/10 px-3 py-2.5 text-xs font-black text-rose-700 dark:text-rose-300">
+                  <AlertTriangle className="h-4 w-4 shrink-0" />
+                  {normalizeLabSettings(clinic?.labSettings).criticalAlerts
+                    ? L(`${criticalCount} قيمة حرجة. راجعها، وأول ما تعتمد النتيجة الدكتور هيوصله تنبيه.`, `${criticalCount} critical values. Check them; the doctor is alerted when you approve.`)
+                    : L(`${criticalCount} قيمة حرجة. راجعها قبل الاعتماد.`, `${criticalCount} critical values. Check them before approving.`)}
+                </p>
+              )}
               {abnormal > 0 && <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-800 dark:text-amber-200">{L(`${abnormal} نتيجة بره المعدل الطبيعي. راجعها قبل الاعتماد.`, `${abnormal} results are out of range. Check them before approving.`)}</p>}
 
               <div className="space-y-1.5">

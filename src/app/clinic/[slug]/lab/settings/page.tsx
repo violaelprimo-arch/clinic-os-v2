@@ -1,7 +1,7 @@
 'use client'
 
 import React, { use, useEffect, useMemo, useState } from 'react'
-import { Edit3, FlaskConical, PackagePlus, Plus, ScanLine, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { Edit3, FlaskConical, Layers, PackagePlus, Plus, ScanLine, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
@@ -12,6 +12,9 @@ import {
   type MasterCatalogItem,
 } from '@/lib/lab-templates'
 import type { LabTestDefinition } from '@/lib/clinic-erp'
+import { isLabPackage } from '@/lib/lab-insights'
+import { loadClinicProfile } from '@/lib/clinic-profile-client'
+import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { Modal, ModalBody, ModalFooter, ModalHeader } from '@/components/ui/modal'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import {
@@ -31,7 +34,11 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
   const [saving, setSaving] = useState(false)
   const [importingId, setImportingId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
-  const [categoryFilter, setCategoryFilter] = useState<'all' | 'lab' | 'radiology'>('all')
+  const [categoryFilter, setCategoryFilter] = useState<'all' | 'lab' | 'radiology' | 'package'>('all')
+  const [packagesOn, setPackagesOn] = useState(false)
+  // null = a normal test; a list = a package with these tests.
+  const [packageIds, setPackageIds] = useState<string[] | null>(null)
+  const [packageQuery, setPackageQuery] = useState('')
 
   // Add / Edit form
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -61,10 +68,13 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
 
   useEffect(() => {
     void loadTests()
+    void loadClinicProfile(slug).then((c) => setPackagesOn(isClinicFeatureEnabled(c, 'labPackages'))).catch(() => {})
   }, [slug])
 
   const resetForm = () => {
     setEditingId(null)
+    setPackageIds(null)
+    setPackageQuery('')
     setName('')
     setCode('')
     setCategory('lab')
@@ -78,6 +88,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
   const handleSaveItem = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!name.trim()) return toast.error('يرجى إدخال اسم التحليل أو الأشعة')
+    if (packageIds && packageIds.length < 2) return toast.error(L('اختار تحليلين أو أكتر للباقة', 'Pick two or more tests for the package'))
     setSaving(true)
     try {
       const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
@@ -93,7 +104,9 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
           sampleType: sampleType.trim() || (category === 'radiology' ? modality : 'دم'),
           price: Number(price) || 0,
           expectedDuration: expectedDuration.trim() || '24 ساعة',
-          requiresFasting,
+          requiresFasting: packageIds ? tests.some((t) => packageIds.includes(t.id) && t.requiresFasting) : requiresFasting,
+          packageTestIds: packageIds || [],
+          ...(editingId ? { prepInstructions: tests.find((t) => t.id === editingId)?.prepInstructions, supplies: tests.find((t) => t.id === editingId)?.supplies } : {}),
         }),
       })
       const data = await res.json().catch(() => ({}))
@@ -120,7 +133,14 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
       setPrice(String(t.price ?? 0))
       setExpectedDuration(t.expectedDuration || '24 ساعة')
       setRequiresFasting(Boolean(t.requiresFasting))
+      if (isLabPackage(t)) setPackageIds(t.packageTestIds!.filter((id) => tests.some((x) => x.id === id)))
     }
+    setFormOpen(true)
+  }
+  const openPackageForm = () => {
+    resetForm()
+    setPrice('')
+    setPackageIds([])
     setFormOpen(true)
   }
 
@@ -207,7 +227,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
   const filteredClinicTests = useMemo(() => {
     const q = query.trim().toLowerCase()
     return tests.filter((t) => {
-      if (categoryFilter !== 'all' && (t.category || 'lab') !== categoryFilter) return false
+      if (categoryFilter === 'package' ? !isLabPackage(t) : categoryFilter !== 'all' && ((t.category || 'lab') !== categoryFilter || isLabPackage(t))) return false
       if (!q) return true
       return (
         t.name.toLowerCase().includes(q) ||
@@ -218,6 +238,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
   }, [tests, query, categoryFilter])
 
   const masterSuggestions = useMemo(() => {
+    if (categoryFilter === 'package') return []
     const q = query.trim()
     const list = searchMasterCatalog(q, categoryFilter === 'all' ? undefined : categoryFilter)
     return list
@@ -228,32 +249,38 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
       .slice(0, q ? 18 : 6)
   }, [query, categoryFilter, existingKeys])
 
-  const labCount = tests.filter((t) => t.category !== 'radiology').length
+  const packageCount = tests.filter(isLabPackage).length
+  const labCount = tests.filter((t) => t.category !== 'radiology' && !isLabPackage(t)).length
+  const packageChoices = tests.filter((t) => t.category !== 'radiology' && !isLabPackage(t) && t.isActive !== false && (!packageQuery.trim() || `${t.name} ${t.code || ''}`.toLowerCase().includes(packageQuery.trim().toLowerCase())))
+  const separatePrice = (ids: string[]) => tests.filter((t) => ids.includes(t.id)).reduce((s, t) => s + (Number(t.price) || 0), 0)
+  const savedAmount = packageIds ? separatePrice(packageIds) - (Number(price) || 0) : 0
 
   return (
     <div className="space-y-5">
       <LabHeader icon={SlidersHorizontal} title={L('دليل التحاليل والأسعار', 'Tests and prices')} hint={L('اللي بيتحجز من المعمل وسعره. ضيف بند، أو نزّل باقة تخصص كاملة.', 'What can be booked and its price. Add one, or load a whole specialty.')}>
-        <button type="button" onClick={() => setImportOpen(true)} className={labButton.outline}><PackagePlus className="h-4 w-4" />{L('باقات جاهزة', 'Ready packages')}</button>
+        <button type="button" onClick={() => setImportOpen(true)} className={labButton.outline}><PackagePlus className="h-4 w-4" />{L('تحاليل جاهزة بالتخصص', 'Ready tests by specialty')}</button>
+        {packagesOn && <button type="button" onClick={openPackageForm} disabled={labCount < 2} className={labButton.outline}><Layers className="h-4 w-4" />{L('باقة بسعر واحد', 'Single-price package')}</button>}
         <button type="button" onClick={() => openForm()} className={labButton.primary}><Plus className="h-4 w-4" />{L('بند جديد', 'New item')}</button>
       </LabHeader>
       {failed && <LabError blocking={!tests.length} onRetry={() => void loadTests()} />}
       <LabStats items={[
         { label: L('كل البنود', 'All items'), value: tests.length, tone: 'primary' },
         { label: L('تحاليل', 'Lab tests'), value: labCount, tone: 'emerald' },
-        { label: L('أشعة', 'Radiology'), value: tests.length - labCount, tone: 'amber' },
+        { label: L('أشعة', 'Radiology'), value: tests.length - labCount - packageCount, tone: 'amber' },
+        ...(packagesOn ? [{ label: L('باقات', 'Packages'), value: packageCount, tone: 'ink' as const }] : []),
       ]} />
 
       <LabCard bodyClass="">
         <div className="flex flex-wrap items-center gap-3 border-b border-border/70 p-4">
-          <LabTabs label={L('النوع', 'Type')} value={categoryFilter} onChange={setCategoryFilter} options={[{ id: 'all', label: L('الكل', 'All') }, { id: 'lab', label: L('تحاليل', 'Lab tests') }, { id: 'radiology', label: L('أشعة', 'Radiology') }]} />
+          <LabTabs label={L('النوع', 'Type')} value={categoryFilter} onChange={setCategoryFilter} options={[{ id: 'all', label: L('الكل', 'All') }, { id: 'lab', label: L('تحاليل', 'Lab tests') }, { id: 'radiology', label: L('أشعة', 'Radiology') }, ...(packagesOn ? [{ id: 'package' as const, label: L('باقات', 'Packages') }] : [])]} />
           <LabSearch value={query} onChange={setQuery} placeholder={L('ابحث بالاسم أو الكود', 'Search name or code')} className="sm:ms-auto" />
         </div>
         {loading ? <LabSkeleton /> : !filteredClinicTests.length ? (
           <LabEmpty
             icon={FlaskConical}
             title={query ? L('مش موجود في دليلك', 'Not in your catalog') : L('الدليل فاضي', 'The catalog is empty')}
-            hint={query ? L('شوف الاقتراحات تحت أو ضيفه بنفسك.', 'See the suggestions below or add it yourself.') : L('نزّل باقة التخصص بتاعك وعدّل الأسعار بعدها.', 'Load your specialty package, then adjust prices.')}
-            action={<button type="button" onClick={() => (query ? openForm() : setImportOpen(true))} className={labButton.primary}>{query ? L('بند جديد', 'New item') : L('باقات جاهزة', 'Ready packages')}</button>}
+            hint={query ? L('شوف الاقتراحات تحت أو ضيفه بنفسك.', 'See the suggestions below or add it yourself.') : L('نزّل تحاليل تخصصك وعدّل الأسعار بعدها.', 'Load the tests of your specialty, then adjust prices.')}
+            action={<button type="button" onClick={() => (query ? openForm() : setImportOpen(true))} className={labButton.primary}>{query ? L('بند جديد', 'New item') : L('تحاليل جاهزة', 'Ready tests')}</button>}
           />
         ) : (
           <LabTable minWidth="42rem" head={[{ label: L('الاسم', 'Name') }, { label: L('الكود', 'Code') }, { label: L('العينة أو الجهاز', 'Sample or modality') }, { label: L('المدة', 'Time') }, { label: L('السعر', 'Price') }, { label: '', align: 'end' }]}>
@@ -261,13 +288,14 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
               <tr key={t.id} className="hover:bg-secondary/40">
                 <td className="py-3 pe-3 ps-5">
                   <span className="flex items-center gap-2.5 text-sm font-black">
-                    {t.category === 'radiology' ? <ScanLine className="h-4 w-4 shrink-0 text-primary" /> : <FlaskConical className="h-4 w-4 shrink-0 text-primary" />}{t.name}
+                    {isLabPackage(t) ? <Layers className="h-4 w-4 shrink-0 text-primary" /> : t.category === 'radiology' ? <ScanLine className="h-4 w-4 shrink-0 text-primary" /> : <FlaskConical className="h-4 w-4 shrink-0 text-primary" />}{t.name}
                     {t.requiresFasting && <LabPill className="bg-amber-500/12 text-amber-700 dark:text-amber-300">{L('صيام', 'Fasting')}</LabPill>}
                   </span>
+                  {isLabPackage(t) && <span className="mt-1 block max-w-md text-xs font-semibold leading-relaxed text-muted-foreground">{t.packageTestIds!.map((id) => tests.find((x) => x.id === id)?.name).filter(Boolean).join('، ')}</span>}
                 </td>
                 <td className="px-3 py-3 font-mono text-muted-foreground"><span dir="ltr">{t.code || '-'}</span></td>
-                <td className="px-3 py-3 text-muted-foreground">{t.category === 'radiology' ? t.modality || t.sampleType : t.sampleType || L('دم', 'Blood')}</td>
-                <td className="whitespace-nowrap px-3 py-3 text-muted-foreground">{t.expectedDuration || '-'}</td>
+                <td className="px-3 py-3 text-muted-foreground">{isLabPackage(t) ? L(`${t.packageTestIds!.length} تحاليل`, `${t.packageTestIds!.length} tests`) : t.category === 'radiology' ? t.modality || t.sampleType : t.sampleType || L('دم', 'Blood')}</td>
+                <td className="whitespace-nowrap px-3 py-3 text-muted-foreground">{isLabPackage(t) ? '-' : t.expectedDuration || '-'}</td>
                 <td className="whitespace-nowrap px-3 py-3 text-sm font-black tabular-nums">{money(t.price)}</td>
                 <td className="whitespace-nowrap py-3 pe-4 ps-3 text-end">
                   <button type="button" aria-label={L(`تعديل ${t.name}`, `Edit ${t.name}`)} onClick={() => openForm(t)} className="inline-grid h-10 w-10 cursor-pointer place-items-center rounded-xl text-muted-foreground hover:bg-secondary hover:text-primary"><Edit3 className="h-4 w-4" /></button>
@@ -296,28 +324,49 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
       )}
 
       <Modal open={formOpen} onClose={() => setFormOpen(false)} size="md" mobile="fullscreen" dir={dir}>
-        <ModalHeader icon={editingId ? <Edit3 /> : <Plus />} title={editingId ? L('تعديل البند', 'Edit item') : L('بند جديد في الدليل', 'New catalog item')} />
+        <ModalHeader icon={editingId ? <Edit3 /> : <Plus />} title={packageIds ? (editingId ? L('تعديل الباقة', 'Edit package') : L('باقة جديدة بسعر واحد', 'New single-price package')) : editingId ? L('تعديل البند', 'Edit item') : L('بند جديد في الدليل', 'New catalog item')} />
         <form onSubmit={handleSaveItem} className="contents">
           <ModalBody className="space-y-4">
-            <LabTabs
+            {!packageIds && <LabTabs
               label={L('النوع', 'Type')}
               value={category}
               onChange={(c) => { setCategory(c); setSampleType(c === 'radiology' ? 'أشعة' : 'دم') }}
               options={[{ id: 'lab', label: L('تحليل', 'Lab test') }, { id: 'radiology', label: L('أشعة', 'Radiology') }]}
-            />
+            />}
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="cat-name" className="text-xs font-bold">{L('الاسم', 'Name')}</Label>
-                <Input id="cat-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder={L('مثال: صورة دم كاملة', 'e.g. Complete blood count')} className="h-11 text-sm" />
+                <Input id="cat-name" required value={name} onChange={(e) => setName(e.target.value)} placeholder={packageIds ? L('مثال: باقة الفحص الشامل', 'e.g. Full check-up') : L('مثال: صورة دم كاملة', 'e.g. Complete blood count')} className="h-11 text-sm" />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="cat-price" className="text-xs font-bold">{L('السعر', 'Price')}</Label>
+                <Label htmlFor="cat-price" className="text-xs font-bold">{packageIds ? L('سعر الباقة كلها', 'Price of the whole package') : L('السعر', 'Price')}</Label>
                 <Input id="cat-price" type="number" min="0" step="any" required value={price} onChange={(e) => setPrice(e.target.value)} className="h-11 text-sm" dir="ltr" />
               </div>
               <div className="space-y-1.5">
                 <Label htmlFor="cat-code" className="text-xs font-bold">{L('الكود المختصر', 'Short code')}</Label>
-                <Input id="cat-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder="CBC" className="h-11 text-sm" dir="ltr" />
+                <Input id="cat-code" value={code} onChange={(e) => setCode(e.target.value)} placeholder={packageIds ? 'PKG' : 'CBC'} className="h-11 text-sm" dir="ltr" />
               </div>
+              {packageIds ? (
+                <fieldset className="space-y-2 sm:col-span-2">
+                  <legend className="mb-1.5 text-xs font-bold">{L(`تحاليل الباقة (${packageIds.length})`, `Tests in the package (${packageIds.length})`)}</legend>
+                  <LabSearch value={packageQuery} onChange={setPackageQuery} placeholder={L('ابحث في دليلك', 'Search your catalog')} className="w-full" />
+                  <div className="grid max-h-60 gap-1.5 overflow-y-auto sm:grid-cols-2">
+                    {packageChoices.map((t) => (
+                      <label key={t.id} className={`flex min-h-11 min-w-0 cursor-pointer items-center gap-2 rounded-xl border px-3 py-2 text-xs font-bold ${packageIds.includes(t.id) ? 'border-primary bg-primary/10' : 'border-border hover:bg-secondary/60'}`}>
+                        <input type="checkbox" className="h-4 w-4 accent-[var(--primary)]" checked={packageIds.includes(t.id)} onChange={(e) => setPackageIds((prev) => e.target.checked ? [...(prev || []), t.id] : (prev || []).filter((id) => id !== t.id))} />
+                        <span className="min-w-0 flex-1 truncate">{t.name}</span><span className="shrink-0 tabular-nums text-muted-foreground">{t.price}</span>
+                      </label>
+                    ))}
+                  </div>
+                  {packageIds.length > 1 && (
+                    <p className="rounded-xl bg-secondary/60 px-3 py-2.5 text-xs font-bold">
+                      {L(`سعرهم منفصلين ${money(separatePrice(packageIds))}`, `Separately ${money(separatePrice(packageIds))}`)}
+                      {price && savedAmount > 0 && <span className="text-emerald-700 dark:text-emerald-300">{L(`، المريض بيوفر ${money(savedAmount)}`, `, the patient saves ${money(savedAmount)}`)}</span>}
+                      {price && savedAmount < 0 && <span className="text-rose-600">{L('، والباقة أغلى منهم', ', and the package costs more')}</span>}
+                    </p>
+                  )}
+                </fieldset>
+              ) : <>
               <div className="space-y-1.5">
                 <Label htmlFor="cat-sample" className="text-xs font-bold">{category === 'radiology' ? L('نوع الجهاز', 'Modality') : L('نوع العينة', 'Sample type')}</Label>
                 {category === 'radiology' ? (
@@ -333,6 +382,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
               <label className="flex min-h-11 cursor-pointer items-center gap-2 text-sm font-bold">
                 <input type="checkbox" className="h-4 w-4 accent-[var(--primary)]" checked={requiresFasting} onChange={(e) => setRequiresFasting(e.target.checked)} />{L('محتاج صيام', 'Needs fasting')}
               </label>
+              </>}
             </div>
           </ModalBody>
           <ModalFooter>
@@ -343,7 +393,7 @@ export default function LabCatalogSettingsPage({ params }: { params: Promise<{ s
       </Modal>
 
       <Modal open={importOpen} onClose={() => setImportOpen(false)} size="lg" mobile="fullscreen" dir={dir}>
-        <ModalHeader icon={<PackagePlus />} title={L('باقات جاهزة حسب التخصص', 'Ready packages by specialty')} description={L('بتضيف الناقص بس، ومش بتغير أسعارك الحالية.', 'Adds only what is missing and keeps your current prices.')} />
+        <ModalHeader icon={<PackagePlus />} title={L('تحاليل جاهزة حسب التخصص', 'Ready tests by specialty')} description={L('بتضيف الناقص بس، ومش بتغير أسعارك الحالية.', 'Adds only what is missing and keeps your current prices.')} />
         <ModalBody>
           <ul className="grid gap-3 sm:grid-cols-2">
             {SPECIALTY_CATALOG_PRESETS.map((preset) => (

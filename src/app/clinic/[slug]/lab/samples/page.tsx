@@ -2,18 +2,22 @@
 
 import React, { use, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, Printer, TestTube2 } from 'lucide-react'
+import { AlarmClock, ArrowRight, Printer, Send, TestTube2 } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { toast } from 'sonner'
-import { getLabDisplayPatientName, isLabOrderAwaitingCheckIn, LAB_STATUS_LABELS, LAB_STATUS_LABELS_EN, normalizeLabPermissions, type LabOrder } from '@/lib/clinic-erp'
+import { getLabDisplayPatientName, isLabOrderAwaitingCheckIn, LAB_STATUS_LABELS, LAB_STATUS_LABELS_EN, normalizeLabPermissions, type LabOrder, type LabResultRecord, type LabTestDefinition } from '@/lib/clinic-erp'
 import { BarcodeSvg, generateCodeSvgMarkup } from '@/components/clinic/lab/BarcodeSvg'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
 import { printHtmlViaIframe } from '@/lib/printService'
 import { LabWorkflowStepper } from '@/components/clinic/lab/YallaLabMotion'
 import {
-  LabCard, LabEmpty, LabError, LabHeader, LabSearch, LabSkeleton, LabStatus, LabTable, LabTabs, LabTurn,
+  LabCard, LabEmpty, LabError, LabHeader, LabPill, LabSearch, LabSkeleton, LabStatus, LabTable, LabTabs, LabTurn,
   labButton, labTestNames, openLabBooking, useLabChanged, useLabText,
 } from '@/components/clinic/lab/LabKit'
+import { LabReferModal, LabReferralStrip } from '@/components/clinic/lab/LabPartners'
+import { averageLabTurnaround, formatLabMinutes, labOrderTiming, type LabPartner } from '@/lib/lab-insights'
+import { isClinicFeatureEnabled } from '@/lib/feature-flags'
+import { useCanViewMoney } from '@/lib/use-can-view-money'
 import { labDisplayName, normalizeLabSettings } from '@/lib/lab-settings'
 import { fetchLabSnapshot, labMutation, useLabOfflineReload } from '@/lib/offline/lab-offline'
 import { isQueuedResponse } from '@/lib/offline/offline-fetch'
@@ -33,6 +37,7 @@ const STAGES = [
   { id: 'collected', ar: 'اتسحبت', en: 'Collected', statuses: ['sample_collected'] },
   { id: 'analysis', ar: 'تحت التحليل', en: 'In analysis', statuses: ['in_analysis'] },
   { id: 'review', ar: 'محتاجة اعتماد', en: 'To approve', statuses: ['ready_for_review'] },
+  { id: 'late', ar: 'متأخرة', en: 'Late', statuses: [] as string[] },
   { id: 'approved', ar: 'جاهزة للتسليم', en: 'Ready to hand over', statuses: ['approved'] },
   { id: 'delivered', ar: 'اتسلمت', en: 'Delivered', statuses: ['delivered'] },
 ] as const
@@ -44,7 +49,13 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
   const { L, isRtl } = useLabText()
   const [failed, setFailed] = useState(false)
   const [stage, setStage] = useState<StageId>('all')
+  const canViewMoney = useCanViewMoney(slug)
   const [orders, setOrders] = useState<LabOrder[]>([])
+  const [tests, setTests] = useState<LabTestDefinition[]>([])
+  const [results, setResults] = useState<LabResultRecord[]>([])
+  const [partners, setPartners] = useState<LabPartner[]>([])
+  const [referOrder, setReferOrder] = useState<LabOrder | null>(null)
+  const [now, setNow] = useState(() => Date.now())
   const [clinic, setClinic] = useState<any>(null)
   const [loading, setLoading] = useState(true)
   const [query, setQuery] = useState('')
@@ -65,6 +76,11 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
     setLabelMode(saved.stickerShowName ? 'name_and_code' : 'code_only')
   }, [clinic?.labSettings?.stickerSize, clinic?.labSettings?.stickerShowName])
 
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => window.clearInterval(id)
+  }, [])
+
   const loadOrders = async () => {
     try {
       const [res, prof] = await Promise.all([
@@ -78,6 +94,10 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
         // A doctor's request is not a sample until the lab books the patient in.
         const list = ((data.orders || []) as LabOrder[]).filter((o) => !isLabOrderAwaitingCheckIn(o))
         setOrders(list)
+        setTests(data.tests || [])
+        setResults(data.results || [])
+        setPartners(data.partners || [])
+        setNow(Date.now())
         if (!selectedOrder && list[0]) setSelectedOrder(list[0])
         else if (selectedOrder) {
           const updated = list.find((o) => o.id === selectedOrder.id)
@@ -97,10 +117,14 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
     void loadOrders()
   }, [slug])
 
+  const timings = useMemo(() => new Map(orders.map((o) => [o.id, labOrderTiming(o, tests, now)])), [orders, tests, now])
+  const lateCount = orders.filter((o) => timings.get(o.id)?.late).length
+  const averageMinutes = useMemo(() => averageLabTurnaround(orders, results), [orders, results])
+
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
     const statuses: readonly string[] = STAGES.find((x) => x.id === stage)?.statuses || []
-    const inStage = statuses.length ? orders.filter((o) => statuses.includes(o.status)) : orders
+    const inStage = stage === 'late' ? orders.filter((o) => timings.get(o.id)?.late) : statuses.length ? orders.filter((o) => statuses.includes(o.status)) : orders
     const base = q
       ? inStage.filter((o) =>
           `${o.orderNumber || ''} ${o.patientName || ''} ${o.patientCode || ''}`.toLowerCase().includes(q),
@@ -111,7 +135,7 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
       .map((o, i) => ({ o, i }))
       .sort((a, b) => Number(a.o.status === 'delivered') - Number(b.o.status === 'delivered') || a.i - b.i)
       .map(({ o }) => o)
-  }, [orders, query, stage])
+  }, [orders, query, stage, timings])
 
   const handleTransition = async (orderId: string, toStatus: string) => {
     setTransitioning(true)
@@ -342,6 +366,17 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
 
   const canShowName = normalizeLabPermissions(clinic?.labPermissions).showPatientName
   const nameOf = (o: LabOrder) => getLabDisplayPatientName(o, clinic?.labPermissions)
+  const timingPill = (o: LabOrder) => {
+    const t = timings.get(o.id)
+    if (!t) return null
+    const time = formatLabMinutes(t.minutesLeft, isRtl)
+    return (
+      <LabPill className={t.late ? 'bg-rose-500/12 text-rose-700 dark:text-rose-300' : t.minutesLeft <= 30 ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300' : 'bg-secondary text-muted-foreground'}>
+        <AlarmClock className="h-3 w-3" />{t.late ? L(`متأخرة ${time}`, `${time} late`) : L(`فاضل ${time}`, `${time} left`)}
+      </LabPill>
+    )
+  }
+  const canRefer = isClinicFeatureEnabled(clinic, 'labExternal')
   const nextOf = selectedOrder ? NEXT_STAGE[selectedOrder.status] : undefined
   const allChecked = filtered.length > 0 && filtered.every((o) => checkedIds.includes(o.id))
 
@@ -364,13 +399,20 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
                 <p className="truncate text-xs text-muted-foreground"><span dir="ltr">{selectedOrder.orderNumber}</span> • {labTestNames(selectedOrder)}</p>
               </div>
             </div>
+            <div className="flex flex-wrap items-center gap-2">
+            {timingPill(selectedOrder)}
+            {canRefer && !selectedOrder.referral && ['sample_collected', 'in_analysis', 'ready_for_review'].includes(selectedOrder.status) && (
+              <button type="button" onClick={() => setReferOrder(selectedOrder)} className={`${labButton.outline} h-11`}><Send className="h-4 w-4 text-primary rtl:-scale-x-100" />{L('ابعتها لمعمل خارجي', 'Send to outside lab')}</button>
+            )}
             {nextOf && (
               <button type="button" disabled={transitioning} onClick={() => void handleStageAction(selectedOrder)} className={`${labButton.primary} h-11 px-5`}>
                 {isRtl ? nextOf.ar : nextOf.en}<ArrowRight className="h-4 w-4 rtl:rotate-180" />
               </button>
             )}
+            </div>
           </div>
           <LabWorkflowStepper status={selectedOrder.status} history={selectedOrder.transitionHistory} />
+          <LabReferralStrip slug={slug} order={selectedOrder} onEdit={() => setReferOrder(selectedOrder)} onDone={loadOrders} />
         </LabCard>
       )}
 
@@ -384,10 +426,11 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
               options={STAGES.map((x) => ({
                 id: x.id,
                 label: isRtl ? x.ar : x.en,
-                count: x.statuses.length ? orders.filter((o) => (x.statuses as readonly string[]).includes(o.status)).length : orders.length,
+                count: x.id === 'late' ? lateCount : x.statuses.length ? orders.filter((o) => (x.statuses as readonly string[]).includes(o.status)).length : orders.length,
               }))}
             />
             <LabSearch value={query} onChange={setQuery} placeholder={L('ابحث برقم الطلب أو المريض', 'Search order or patient')} className="sm:w-80" />
+            {averageMinutes !== null && <p className="text-xs font-bold text-muted-foreground">{L(`متوسط وقت النتيجة من السحب للاعتماد: ${formatLabMinutes(averageMinutes, true)}`, `Average time from sample to approval: ${formatLabMinutes(averageMinutes, false)}`)}</p>}
           </div>
           {loading ? <LabSkeleton /> : filtered.length === 0 ? (
             <LabEmpty icon={TestTube2} title={L('مفيش عينات هنا', 'No samples here')} hint={stage === 'all' && !query ? L('العينة بتظهر بعد حجز المريض.', 'A sample appears after the patient is booked.') : L('جرّب مرحلة تانية أو غيّر البحث.', 'Try another stage or change the search.')} action={stage === 'all' && !query ? <button type="button" onClick={() => openLabBooking()} className={labButton.primary}>{L('حجز جديد', 'New booking')}</button> : undefined} />
@@ -440,7 +483,7 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
                           </span>
                         </td>
                         <td className="px-3 py-3 text-muted-foreground">{(ord.tests || [])[0]?.sampleType || (ord.orderType === 'radiology' ? L('أشعة', 'Radiology') : L('دم', 'Blood'))}</td>
-                        <td className="px-3 py-3"><LabStatus order={ord} /></td>
+                        <td className="px-3 py-3"><span className="flex flex-wrap items-center gap-1.5"><LabStatus order={ord} />{timingPill(ord)}{ord.referral && !ord.referral.receivedAt && <LabPill className="bg-primary/10 text-primary">{ord.referral.partnerName}</LabPill>}</span></td>
                         <td className="py-3 pe-5 ps-3 text-end" onClick={(e) => e.stopPropagation()}>
                           {next ? (
                             <button type="button" disabled={transitioning} onClick={() => void handleStageAction(ord)} className={labButton.soft}>{isRtl ? next.ar : next.en}</button>
@@ -485,6 +528,7 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
           </div>
         </LabCard>
       </div>
+      <LabReferModal slug={slug} order={referOrder} partners={partners} canViewMoney={canViewMoney} onClose={() => setReferOrder(null)} onDone={loadOrders} />
     </div>
   )
 }

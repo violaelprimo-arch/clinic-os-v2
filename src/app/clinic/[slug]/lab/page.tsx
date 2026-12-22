@@ -4,7 +4,7 @@ import { useCanViewMoney } from '@/lib/use-can-view-money'
 import React, { use, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import {
-  Activity, BarChart3, CheckCircle2, ClipboardList, FlaskConical, Megaphone, Microscope, Package, RotateCcw,
+  Activity, AlarmClock, BarChart3, CalendarClock, CheckCircle2, ClipboardList, FlaskConical, Megaphone, Microscope, Package, RotateCcw,
   SkipForward, Stethoscope, TestTube2, Users, Wallet,
 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -14,7 +14,9 @@ import {
   isLabOrderPerformed,
   isLabOrderWaitingInQueue,
   type LabOrder,
+  type LabTestDefinition,
 } from '@/lib/clinic-erp'
+import { formatLabMinutes, labOrderTiming } from '@/lib/lab-insights'
 import { publishClinicQueueSignal } from '@/lib/queueSync'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
 import { LabDailyBarChart, LabWorkflowStepper } from '@/components/clinic/lab/YallaLabMotion'
@@ -38,6 +40,9 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
   const [clinic, setClinic] = useState<any>(null)
   const [summary, setSummary] = useState<any>({})
   const [stockAlertsCount, setStockAlertsCount] = useState(0)
+  const [expiryCount, setExpiryCount] = useState(0)
+  const [tests, setTests] = useState<LabTestDefinition[]>([])
+  const [now, setNow] = useState(() => Date.now())
   const [elapsedSec, setElapsedSec] = useState(0)
 
   const [ordersFilter, setOrdersFilter] = useState<'auto' | 'today' | 'all'>('auto')
@@ -55,12 +60,17 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
         setFailed(false)
         setOrders(data.orders || [])
         setSummary(data.summary || {})
+        setTests(data.tests || [])
+        setNow(Date.now())
       } else {
         setFailed(true)
       }
       if (invRes && invRes.ok) {
         const inv = await invRes.json().catch(() => ({}))
-        setStockAlertsCount(Array.isArray(inv.alerts) ? inv.alerts.length : 0)
+        const alerts: { type?: string }[] = Array.isArray(inv.alerts) ? inv.alerts : []
+        const expiry = alerts.filter((a) => a.type === 'expired' || a.type === 'expiring_soon').length
+        setExpiryCount(expiry)
+        setStockAlertsCount(alerts.length - expiry)
       }
     } catch {
       setFailed(true)
@@ -74,6 +84,18 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
   useEffect(() => {
     void loadData()
   }, [slug])
+
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => window.clearInterval(id)
+  }, [])
+  const lateOrders = useMemo(
+    () => orders
+      .map((order) => ({ order, timing: labOrderTiming(order, tests, now) }))
+      .filter((x) => x.timing?.late)
+      .sort((a, b) => a.timing!.minutesLeft - b.timing!.minutesLeft),
+    [orders, tests, now],
+  )
 
   const todayOrders = useMemo(() => {
     const today = summary?.todayDate
@@ -252,6 +274,11 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
   return (
     <div className="space-y-5">
       <LabHeader icon={Microscope} title={L('لوحة المعمل', 'Lab dashboard')} hint={L('الدور اللي جوه، والمستنيين، وكل طلب وصل لفين.', 'Who is inside, who is waiting, and where every order stands.')}>
+        {expiryCount > 0 && (
+          <Link href={`/clinic/${slug}/lab/inventory`} className={`${labButton.outline} !border-rose-500/40 !text-rose-700 dark:!text-rose-300`}>
+            <CalendarClock className="h-4 w-4" />{L(`راجع الصلاحية (${expiryCount})`, `Check expiry (${expiryCount})`)}
+          </Link>
+        )}
         {stockAlert && (
           <Link href={`/clinic/${slug}/lab/inventory`} className={`${labButton.outline} !border-amber-500/40 !text-amber-700 dark:!text-amber-300`}>
             <Package className="h-4 w-4" />{L(`مخزون ناقص (${stockAlertsCount})`, `Low stock (${stockAlertsCount})`)}
@@ -356,6 +383,22 @@ export default function LabReceptionPage({ params }: { params: Promise<{ slug: s
         </aside>
 
         <div className="min-w-0 space-y-5 xl:order-1">
+          {lateOrders.length > 0 && (
+            <LabCard icon={AlarmClock} title={L(`نتائج متأخرة عن ميعادها (${lateOrders.length})`, `Results past their time (${lateOrders.length})`)} bodyClass="p-3">
+              <ul className="grid max-h-60 gap-2 overflow-y-auto md:grid-cols-2">
+                {lateOrders.map(({ order: o, timing }) => (
+                  <li key={o.id} className="flex items-center gap-3 rounded-2xl border border-rose-500/30 bg-rose-500/5 p-3">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-black">{nameOf(o)}</p>
+                      <p className="truncate text-xs text-muted-foreground"><b className="text-rose-700 dark:text-rose-300">{L(`متأخرة ${formatLabMinutes(timing!.minutesLeft, true)}`, `${formatLabMinutes(timing!.minutesLeft, false)} late`)}</b> • {labTestNames(o)}{o.referral && !o.referral.receivedAt ? ` • ${o.referral.partnerName}` : ''}</p>
+                    </div>
+                    <Link href={`/clinic/${slug}/lab/${o.orderType === 'radiology' ? 'radiology' : 'tests'}?orderId=${o.id}`} className={`${labButton.soft} h-10`}>{L('النتيجة', 'Result')}</Link>
+                  </li>
+                ))}
+              </ul>
+            </LabCard>
+          )}
+
           {doctorRequests.length > 0 && (
             <LabCard icon={Stethoscope} title={L(`طلبات من الدكتور مستنية حجز (${doctorRequests.length})`, `Doctor's requests waiting for booking (${doctorRequests.length})`)} bodyClass="p-3">
               <ul className="grid max-h-60 gap-2 overflow-y-auto md:grid-cols-2">
