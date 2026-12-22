@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { apiFailure, assertSameOrigin, readJson, requireOwner } from '@/lib/server/owner-access'
+import { apiFailure, requireOwner } from '@/lib/server/owner-access'
 import { checkEdgeRateLimit, getClientIp } from '@/lib/server/edge-resilience'
 import { getContentTranslations } from '@/lib/server/content-translations'
 import type { ContentScope } from '@/lib/content-translation'
@@ -24,21 +24,6 @@ export async function GET(request: NextRequest) {
     const result = await getContentTranslations(scope)
     if (!result) return NextResponse.json({ error: 'NOT_FOUND' }, { status: 404, headers: NO_STORE })
     return NextResponse.json({ success: true, ...result }, { headers: NO_STORE })
-  } catch (error) {
-    return apiFailure(error)
-  }
-}
-
-/** "Translate now" in platform settings: tries again without waiting for the retry time. */
-export async function POST(request: NextRequest) {
-  try {
-    assertSameOrigin(request)
-    await requireOwner(request)
-    const body = (await readJson(request, 512)) as Record<string, unknown>
-    const scope = parseScope(body?.scope)
-    if (!scope) return NextResponse.json({ error: 'INVALID_SCOPE' }, { status: 400, headers: NO_STORE })
-    const result = await getContentTranslations(scope, { force: true })
-    return NextResponse.json({ success: true, pending: result?.pending || 0, total: result?.entries.length || 0, status: result?.status || 'ready' }, { headers: NO_STORE })
   } catch (error) {
     return apiFailure(error)
   }

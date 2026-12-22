@@ -26,7 +26,7 @@ import { exportDoctorsExcel, exportExpiringSubscriptionsExcel } from '@/lib/exce
 import { clinicToForm, formToClinicPatch, type ClinicForm } from '@/lib/owner-clinic-form'
 import { ownerFeaturesRequest } from '@/lib/owner-api'
 import { OwnerClinicEditor } from '@/components/owner/OwnerClinicEditor'
-import { NewClinicLogin } from '@/components/owner/NewClinicLogin'
+import { NewClinicLogin, type NewClinic } from '@/components/owner/NewClinicLogin'
 import { suggestClinicSlug } from '@/lib/clinic-registration'
 import { isSlugTaken, normalizeSlug, previousSlugsOf } from '@/lib/clinic-slug'
 import { OwnerFeaturesManager } from '@/components/owner/OwnerFeaturesManager'
@@ -255,7 +255,7 @@ function OwnerDashboard() {
   const [platformHidden, setPlatformHidden] = useState<string[]>([])
 
   /** Sign-in details of the clinic just created, shown once for the owner to send. */
-  const [newLogin, setNewLogin] = useState<{ clinicName: string; slug: string; username: string; password: string } | null>(null)
+  const [newLogin, setNewLogin] = useState<NewClinic | null>(null)
 
   /** The open clinic editor; `key` restarts it with fresh values. */
   const [editor, setEditor] = useState<{ key: number; form: ClinicForm } | null>(null)
@@ -936,7 +936,13 @@ function OwnerDashboard() {
           clinicId: newDoc.id,
           details: { clinicName, doctorName }
         })
-        setNewLogin({ clinicName, slug, username: form.doctorUsername.trim().toLowerCase() || form.doctorEmail.trim(), password: form.doctorPassword })
+        setNewLogin({
+          clinicId: newDoc.id, clinicName, doctorName, slug,
+          specialty: form.specialty, packageName: form.packageName, expirationDate: form.expirationDate,
+          phone: doctorPhone || clinicPhone,
+          username: form.doctorUsername.trim().toLowerCase() || form.doctorEmail.trim(),
+          password: form.doctorPassword,
+        })
       }
 
       setEditingId(null)

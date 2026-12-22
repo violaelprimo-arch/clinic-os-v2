@@ -140,7 +140,7 @@ export function displayCampaignPhone(phone: string): string {
 /** Same honorific pattern as doctorDisplayName(): messages already say "د." / "Dr.". */
 const DOCTOR_PREFIX = /^\s*(?:الدكتور(?:ة)?|دكتور(?:ة)?|د\s*[./]|د(?=\s)|dr\s*\.?|doctor)\s*/i
 
-function stripDoctorTitle(name: string): string {
+export function stripDoctorTitle(name: string): string {
   const raw = name.trim()
   return raw.replace(DOCTOR_PREFIX, '').trim() || raw
 }
