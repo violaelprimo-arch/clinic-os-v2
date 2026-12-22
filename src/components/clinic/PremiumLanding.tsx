@@ -53,6 +53,10 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
 
   // Parse booking page presentation config
   const cfg = normalizeBookingPageConfig(clinic?.bookingPageConfig)
+  // The owner's switches win over the clinic's own page design.
+  const canBook = isClinicFeatureEnabled(clinic, 'onlineBooking')
+  const canTrack = isClinicFeatureEnabled(clinic, 'liveTracking')
+  const portalOpen = isClinicFeatureEnabled(clinic, 'patientPortal')
 
   const [bookingOpen, setBookingOpen] = useState(false)
   const [liveTurnOpen, setLiveTurnOpen] = useState(false)
@@ -112,6 +116,10 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
   }
 
   const handleOpenBooking = (service?: any, branch?: any) => {
+    if (!canBook) {
+      toast.info(isRtl ? 'الحجز أونلاين غير متاح حالياً، كلم العيادة لتحديد ميعادك' : 'Online booking is unavailable right now. Please contact the clinic.')
+      return
+    }
     if (!branchesResolved) {
       toast.error(isRtl ? 'جارٍ التأكد من الفروع المتاحة؛ أعد المحاولة بعد لحظات' : 'Checking available branches, please try again in a moment')
       return
@@ -164,19 +172,21 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
       <header className="sticky top-0 z-40 bg-white/90 dark:bg-[#081526]/90 backdrop-blur-xl border-b border-sky-100 dark:border-slate-800">
         <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 h-16 sm:h-20 flex items-center justify-between gap-2 sm:gap-4">
           <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-            <motion.button
-              whileHover={{ scale: 1.04, y: -1 }}
-              whileTap={{ scale: 0.97 }}
-              onClick={() => handleOpenBooking()}
-              style={{ background: `linear-gradient(135deg, ${primaryCol}, ${secondaryCol})` }}
-              className="hover:shadow-lg text-white font-bold px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2 transition-all shrink-0 cursor-pointer shadow-md"
-            >
-              <CalendarCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              <span>{isRtl ? cfg.bookLabelAr : cfg.bookLabelEn}</span>
-            </motion.button>
+            {canBook && (
+              <motion.button
+                whileHover={{ scale: 1.04, y: -1 }}
+                whileTap={{ scale: 0.97 }}
+                onClick={() => handleOpenBooking()}
+                style={{ background: `linear-gradient(135deg, ${primaryCol}, ${secondaryCol})` }}
+                className="hover:shadow-lg text-white font-bold px-3 sm:px-5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2 transition-all shrink-0 cursor-pointer shadow-md"
+              >
+                <CalendarCheck className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+                <span>{isRtl ? cfg.bookLabelAr : cfg.bookLabelEn}</span>
+              </motion.button>
+            )}
 
             {/* Patient Login & Register Button */}
-            {cfg.showPatientPortal && (
+            {portalOpen && cfg.showPatientPortal && (
               <Link
                 href={patientPortalUrl}
                 className="bg-white/90 dark:bg-slate-800 text-slate-800 dark:text-slate-100 hover:text-primary dark:hover:text-primary border border-slate-200 dark:border-slate-700 hover:border-primary/50 font-bold px-2.5 sm:px-3.5 py-2 sm:py-2.5 rounded-xl text-xs sm:text-sm flex items-center gap-1 sm:gap-1.5 shadow-xs transition-all shrink-0 cursor-pointer"
@@ -366,18 +376,20 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
 
               {/* Action Buttons */}
               <div className="pt-2 flex flex-wrap items-center justify-center lg:justify-start gap-2.5 sm:gap-3.5">
-                <motion.button
-                  whileHover={{ scale: 1.03, y: -2 }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={() => handleOpenBooking()}
-                  className="bg-[#087BFF] hover:bg-[#087BFF]/90 text-white font-extrabold px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl text-xs sm:text-sm md:text-base flex items-center gap-2 shadow-xl shadow-black/20 border border-white/20 transition-all cursor-pointer"
-                >
-                  <CalendarCheck className="w-4 h-4" />
-                  <span>{isRtl ? cfg.bookLabelAr : cfg.bookLabelEn}</span>
-                  {isRtl ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
-                </motion.button>
+                {canBook && (
+                  <motion.button
+                    whileHover={{ scale: 1.03, y: -2 }}
+                    whileTap={{ scale: 0.97 }}
+                    onClick={() => handleOpenBooking()}
+                    className="bg-[#087BFF] hover:bg-[#087BFF]/90 text-white font-extrabold px-6 sm:px-8 py-3.5 sm:py-4 rounded-2xl text-xs sm:text-sm md:text-base flex items-center gap-2 shadow-xl shadow-black/20 border border-white/20 transition-all cursor-pointer"
+                  >
+                    <CalendarCheck className="w-4 h-4" />
+                    <span>{isRtl ? cfg.bookLabelAr : cfg.bookLabelEn}</span>
+                    {isRtl ? <ArrowLeft className="w-4 h-4" /> : <ArrowRight className="w-4 h-4" />}
+                  </motion.button>
+                )}
 
-                {cfg.showQueueButton && (
+                {canTrack && cfg.showQueueButton && (
                   <motion.button
                     whileHover={{ scale: 1.03, y: -2 }}
                     whileTap={{ scale: 0.97 }}
@@ -389,7 +401,7 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
                   </motion.button>
                 )}
 
-                {cfg.showPatientPortal && (
+                {portalOpen && cfg.showPatientPortal && (
                   <motion.div whileHover={{ scale: 1.03, y: -2 }} whileTap={{ scale: 0.97 }}>
                     <Link
                       href={patientPortalUrl}
@@ -434,42 +446,46 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
                   {isRtl ? 'كل ما تحتاجه لرعايتك الصحية في مكان واحد' : 'Everything you need for your healthcare in one place'}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => handleOpenBooking()}
-                className="px-4 py-2 rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-md"
-              >
-                <CalendarCheck className="w-3.5 h-3.5" />
-                <span>{isRtl ? 'احجز موعدك الآن' : 'Book Appointment'}</span>
-              </button>
+              {canBook && (
+                <button
+                  type="button"
+                  onClick={() => handleOpenBooking()}
+                  className="px-4 py-2 rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow-md"
+                >
+                  <CalendarCheck className="w-3.5 h-3.5" />
+                  <span>{isRtl ? 'احجز موعدك الآن' : 'Book Appointment'}</span>
+                </button>
+              )}
             </div>
 
             {/* Dual Feature Cards: Clinic vs Lab */}
             <div className="grid md:grid-cols-2 gap-4">
-              <motion.div
-                whileHover={{ y: -3 }}
-                onClick={() => handleOpenBooking()}
-                className="cursor-pointer rounded-2xl p-5 bg-gradient-to-br from-[#F1F7FC] to-white dark:from-slate-900 dark:to-slate-800/80 border border-[#087BFF]/25 flex items-center justify-between gap-4 shadow-xs hover:shadow-lg transition-all"
-              >
-                <div className="space-y-2">
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#087BFF] text-white text-[0.6875rem] font-black">
-                    <Stethoscope className="w-3.5 h-3.5" />
-                    <span>{isRtl ? 'كشف طبي بالعيادة' : 'Medical Consultation'}</span>
-                  </span>
-                  <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
-                    {isRtl ? 'احجز كشفك الطبي أو استشارتك في أقرب فرع بضغطة واحدة.' : 'Book your clinic consultation in seconds.'}
-                  </p>
-                  <span className="inline-flex items-center gap-1 text-xs font-black text-[#087BFF]">
-                    <span>{isRtl ? 'احجز كشف الآن' : 'Book Consultation'}</span>
-                    <ArrowLeft className="w-3.5 h-3.5" />
-                  </span>
-                </div>
-                <div className="w-14 h-14 rounded-2xl bg-[#087BFF]/10 text-[#087BFF] flex items-center justify-center shrink-0">
-                  <Stethoscope className="w-7 h-7" />
-                </div>
-              </motion.div>
+              {canBook && (
+                <motion.div
+                  whileHover={{ y: -3 }}
+                  onClick={() => handleOpenBooking()}
+                  className="cursor-pointer rounded-2xl p-5 bg-gradient-to-br from-[#F1F7FC] to-white dark:from-slate-900 dark:to-slate-800/80 border border-[#087BFF]/25 flex items-center justify-between gap-4 shadow-xs hover:shadow-lg transition-all"
+                >
+                  <div className="space-y-2">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#087BFF] text-white text-[0.6875rem] font-black">
+                      <Stethoscope className="w-3.5 h-3.5" />
+                      <span>{isRtl ? 'كشف طبي بالعيادة' : 'Medical Consultation'}</span>
+                    </span>
+                    <p className="text-xs text-slate-600 dark:text-slate-300 font-medium">
+                      {isRtl ? 'احجز كشفك الطبي أو استشارتك في أقرب فرع بضغطة واحدة.' : 'Book your clinic consultation in seconds.'}
+                    </p>
+                    <span className="inline-flex items-center gap-1 text-xs font-black text-[#087BFF]">
+                      <span>{isRtl ? 'احجز كشف الآن' : 'Book Consultation'}</span>
+                      <ArrowLeft className="w-3.5 h-3.5" />
+                    </span>
+                  </div>
+                  <div className="w-14 h-14 rounded-2xl bg-[#087BFF]/10 text-[#087BFF] flex items-center justify-center shrink-0">
+                    <Stethoscope className="w-7 h-7" />
+                  </div>
+                </motion.div>
+              )}
 
-              {isClinicFeatureEnabled(clinic, 'labBooking') && (
+              {canBook && isClinicFeatureEnabled(clinic, 'labBooking') && (
                 <motion.div
                   whileHover={{ y: -3 }}
                   onClick={() => handleOpenBooking()}
@@ -721,16 +737,16 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
                             <motion.button
                               type="button"
                               whileTap={{ scale: 0.96 }}
-                              disabled={!isBranchOpen}
+                              disabled={!isBranchOpen || !canBook}
                               onClick={(e) => { e.stopPropagation(); handleOpenBooking(undefined, b) }}
                               onKeyDown={stop}
                               className={`w-full py-2.5 px-3 rounded-xl font-bold text-xs transition-all shadow-xs ${
-                                isBranchOpen
+                                isBranchOpen && canBook
                                   ? 'bg-primary text-white hover:bg-primary/90 cursor-pointer'
                                   : 'bg-muted text-muted-foreground cursor-not-allowed border border-border opacity-70'
                               }`}
                             >
-                              {isBranchOpen ? (isRtl ? 'حجز في هذا الفرع' : 'Book This Branch') : (isRtl ? 'الفرع مغلق حالياً' : 'Branch Closed')}
+                              {!canBook ? (isRtl ? 'الحجز من العيادة فقط' : 'Book at the clinic') : isBranchOpen ? (isRtl ? 'حجز في هذا الفرع' : 'Book This Branch') : (isRtl ? 'الفرع مغلق حالياً' : 'Branch Closed')}
                             </motion.button>
                           </div>
                         </div>
@@ -758,13 +774,15 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
           <div className="flex flex-col sm:flex-row items-center gap-3 sm:gap-5 text-xs text-slate-400 text-center sm:text-right">
             <span>{isRtl ? `جميع الحقوق محفوظة ${new Date().getFullYear()} Yalla Clinic` : `© ${new Date().getFullYear()} Yalla Clinic. All rights reserved.`}</span>
             <span className="hidden sm:inline opacity-40">•</span>
-            <Link
-              href={patientPortalUrl}
-              className="text-sky-400 hover:text-sky-300 hover:underline font-bold transition-colors inline-flex items-center gap-1.5"
-            >
-              <User className="w-3.5 h-3.5" />
-              <span>{isRtl ? 'بوابة المريض (تسجيل الدخول / إنشاء حساب)' : 'Patient Portal (Login / Register)'}</span>
-            </Link>
+            {portalOpen && (
+              <Link
+                href={patientPortalUrl}
+                className="text-sky-400 hover:text-sky-300 hover:underline font-bold transition-colors inline-flex items-center gap-1.5"
+              >
+                <User className="w-3.5 h-3.5" />
+                <span>{isRtl ? 'بوابة المريض (تسجيل الدخول / إنشاء حساب)' : 'Patient Portal (Login / Register)'}</span>
+              </Link>
+            )}
           </div>
           <div dir="ltr" className="shrink-0">
             <ClinicLogo size="md" variant="dark" />

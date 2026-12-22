@@ -27,6 +27,7 @@ import { allocateOrGetClinicPatientServer } from '@/lib/server/erp-store'
 import { buildPatientFilePath, createPatientFileToken } from '@/lib/server/patient-portal-access'
 import { scheduleAppointmentNotifications } from '@/lib/server/whatsapp-scheduler'
 import { isClinicSuspended } from '@/lib/clinicAccessPolicy'
+import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { calculatePatientLivePosition } from '@/lib/queueCalculations'
 import {
   resolveEffectiveDailyLimit,
@@ -138,6 +139,14 @@ export async function POST(req: NextRequest) {
     if (isClinicSuspended(cData)) {
       return NextResponse.json(
         { error: 'عذراً، اشتراك العيادة منتهي أو تم إيقافها من إدارة المنصة' },
+        { status: 403 }
+      )
+    }
+
+    // The owner can close patient self-booking; staff keep booking from inside.
+    if (!isClinicFeatureEnabled(cData, 'onlineBooking')) {
+      return NextResponse.json(
+        { error: 'الحجز أونلاين غير متاح حالياً، برجاء التواصل مع العيادة' },
         { status: 403 }
       )
     }
@@ -440,7 +449,7 @@ export async function POST(req: NextRequest) {
     scheduleBackgroundTask(
       () =>
         Promise.allSettled([
-          dispatchPatientPushNotification({
+          isClinicFeatureEnabled(cData, 'patientAlerts') && dispatchPatientPushNotification({
             type: 'booking_confirmed', clinicId, appointmentId: docRef.id,
             title: 'تم تأكيد الحجز', body: `رقم دورك #${queueNumber}.`,
             url: `/clinic/${slug}/track/${docRef.id}`,
@@ -519,7 +528,7 @@ export async function POST(req: NextRequest) {
     })
 
     let patientFileUrl = ''
-    if (clinicPatient?.patientCode) {
+    if (clinicPatient?.patientCode && isClinicFeatureEnabled(cData, 'patientPortal')) {
       try {
         patientFileUrl = buildPatientFilePath(
           String(cData.slug || slug),

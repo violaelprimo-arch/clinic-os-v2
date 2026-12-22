@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { assertSameOrigin, readJson } from '@/lib/server/owner-access'
 import {
@@ -15,6 +16,7 @@ async function requireDoctor(req: NextRequest, slug: string) {
   const staff = await getCurrentClinicStaff(req, slug)
   if (!staff) throw new ReferralError(401, 'LOGIN_REQUIRED', 'سجّل الدخول الأول.')
   if (staff.user.role !== 'doctor') throw new ReferralError(403, 'DOCTOR_ONLY', 'دعوات الزمالة لصاحب العيادة بس.')
+  if (!isClinicFeatureEnabled(staff.clinic, 'referrals')) throw new ReferralError(403, 'FEATURE_DISABLED', 'دعوات الزمالة مش متاحة حالياً.')
   return staff
 }
 

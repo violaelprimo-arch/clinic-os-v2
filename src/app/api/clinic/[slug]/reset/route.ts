@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyPassword } from '@/lib/auth-crypto'
+import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { sameOriginMutation } from '@/lib/server/push-access'
 import { FirestoreQuotaError, readDocument, writeDocument } from '@/lib/server/firebase-rest'
@@ -27,6 +28,10 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
   if (!staff) return NextResponse.json({ error: 'STAFF_SESSION_REQUIRED' }, { status: 401, headers: noStore })
   if (staff.user.role !== 'doctor') {
     return NextResponse.json({ error: 'DOCTOR_ROLE_REQUIRED' }, { status: 403, headers: noStore })
+  }
+
+  if (!isClinicFeatureEnabled(staff.clinic, 'clinicReset')) {
+    return NextResponse.json({ error: 'FEATURE_DISABLED' }, { status: 403, headers: noStore })
   }
 
   const body = await req.json().catch(() => ({}))

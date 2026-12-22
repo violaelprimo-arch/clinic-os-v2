@@ -34,6 +34,8 @@ import { MotionShell } from '@/components/common/MotionShell'
 import { useLanguage } from '@/context/LanguageContext'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
 import { normalizeLabPermissions } from '@/lib/clinic-erp'
+import { isClinicFeatureEnabled } from '@/lib/feature-flags'
+import { LockedFeatureScreen } from '@/lib/featurePermissions'
 import { doctorDisplayName } from '@/lib/utils'
 import { OfflineSyncIndicator } from '@/components/offline/OfflineSyncIndicator'
 import { clearOfflineDataCache, clearOfflineSession, readOfflineSession, saveOfflineSession } from '@/lib/offline/session-cache'
@@ -202,10 +204,14 @@ export default function LabPortalLayout({
   ]
 
   const labPerms = normalizeLabPermissions(clinic?.labPermissions)
-  const visibleNavItems =
-    user?.role === 'lab'
-      ? navItems.filter((item) => item.id === 'reception' || labPerms.modules.includes(item.id))
-      : navItems
+  const labModuleFeature: Record<string, string> = { radiology: 'labRadiology', inventory: 'inventory', finance: 'finance', whatsapp: 'whatsapp', tv: 'tvScreen' }
+  const isModuleOpen = (id: string) =>
+    !clinic || !labModuleFeature[id] || isClinicFeatureEnabled(clinic, labModuleFeature[id])
+  const visibleNavItems = navItems.filter(
+    (item) =>
+      isModuleOpen(item.id) &&
+      (user?.role !== 'lab' || item.id === 'reception' || labPerms.modules.includes(item.id)),
+  )
 
   // Route guard: a lab account can only open the modules granted to it in
   // the doctor's lab permissions (typing the URL is not a way around it).
@@ -380,7 +386,11 @@ export default function LabPortalLayout({
 
         <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto print:p-0 print:max-w-none">
           <MotionShell motionKey={pathname}>
-            {moduleBlocked ? (
+            {clinic && !isClinicFeatureEnabled(clinic, 'lab') ? (
+              <LockedFeatureScreen featureKey="lab" clinic={clinic} />
+            ) : !isModuleOpen(currentModule) ? (
+              <LockedFeatureScreen featureKey={labModuleFeature[currentModule]} clinic={clinic} />
+            ) : moduleBlocked ? (
               <div className="max-w-lg mx-auto mt-12 p-8 rounded-3xl bg-card border border-rose-500/30 shadow-lg space-y-4 text-center" role="alert">
                 <h2 className="text-xl font-black text-foreground">
                   {language === 'en' ? 'This section is not enabled for your account' : 'القسم ده مش متاح لحسابك'}

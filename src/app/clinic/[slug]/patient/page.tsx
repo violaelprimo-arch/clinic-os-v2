@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { useParams, useRouter } from 'next/navigation'
 import { PatientLiveTurn } from '@/components/clinic/PatientLiveTurn'
 import { BookingModal } from '@/components/clinic/BookingModal'
+import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { useLanguage } from '@/context/LanguageContext'
 import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { A4Prescription } from '@/components/clinic/A4Prescription'
@@ -44,6 +45,7 @@ export default function PatientDashboardPage() {
   } | null>(null)
 
   const [clinic, setClinic] = useState<any>(null)
+  const canBook = !clinic || isClinicFeatureEnabled(clinic, 'onlineBooking')
   const [appointments, setAppointments] = useState<any[]>([])
   const [prescriptions, setPrescriptions] = useState<any[]>([])
   const [loading, setLoading] = useState<boolean>(true)
@@ -448,14 +450,16 @@ export default function PatientDashboardPage() {
 
             {/* Quick Action Button in Sidebar */}
             <div className="space-y-2">
-              <button
-                type="button"
-                onClick={() => setBookingModalOpen(true)}
-                className="w-full py-4 rounded-2xl bg-[#087CF4] hover:bg-[#0769D1] text-white font-black text-sm shadow-lg shadow-[#087CF4]/20 motion-press transition-all cursor-pointer flex items-center justify-center gap-2"
-              >
-                <Plus className="w-5 h-5" />
-                <span>{isRtl ? 'احجز موعدك الآن' : 'Book an appointment now'}</span>
-              </button>
+              {canBook && (
+                <button
+                  type="button"
+                  onClick={() => setBookingModalOpen(true)}
+                  className="w-full py-4 rounded-2xl bg-[#087CF4] hover:bg-[#0769D1] text-white font-black text-sm shadow-lg shadow-[#087CF4]/20 motion-press transition-all cursor-pointer flex items-center justify-center gap-2"
+                >
+                  <Plus className="w-5 h-5" />
+                  <span>{isRtl ? 'احجز موعدك الآن' : 'Book an appointment now'}</span>
+                </button>
+              )}
 
               {/* Clinic Fast Info Card */}
               <div className="bg-sky-50/60 dark:bg-sky-950/30 rounded-2xl p-4 border border-sky-100 dark:border-sky-800/50 space-y-2 text-xs">
@@ -651,14 +655,16 @@ export default function PatientDashboardPage() {
                     </p>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => setBookingModalOpen(true)}
-                  className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-white text-[#082544] hover:bg-sky-50 font-black text-sm shadow-lg transition-all cursor-pointer flex items-center justify-center gap-2 shrink-0"
-                >
-                  <Plus className="w-4 h-4 text-[#087BFF]" />
-                  <span>{isRtl ? 'احجز موعدك الآن' : 'Book an appointment now'}</span>
-                </button>
+                {canBook && (
+                  <button
+                    type="button"
+                    onClick={() => setBookingModalOpen(true)}
+                    className="w-full sm:w-auto px-6 py-3.5 rounded-2xl bg-white text-[#082544] hover:bg-sky-50 font-black text-sm shadow-lg transition-all cursor-pointer flex items-center justify-center gap-2 shrink-0"
+                  >
+                    <Plus className="w-4 h-4 text-[#087BFF]" />
+                    <span>{isRtl ? 'احجز موعدك الآن' : 'Book an appointment now'}</span>
+                  </button>
+                )}
               </div>
             )}
 
@@ -671,7 +677,7 @@ export default function PatientDashboardPage() {
                   {/* Large Senior-Friendly Quick Action Bento Tiles */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {[
-                      { key: 'book', onClick: () => setBookingModalOpen(true), icon: Plus, tone: 'bg-[#087CF4] text-white', title: isRtl ? 'حجز جديد' : 'New booking', sub: isRtl ? 'كشف أو تحاليل' : 'Visit or lab tests', primary: true },
+                      ...(canBook ? [{ key: 'book', onClick: () => setBookingModalOpen(true), icon: Plus, tone: 'bg-[#087CF4] text-white', title: isRtl ? 'حجز جديد' : 'New booking', sub: isRtl ? 'كشف أو تحاليل' : 'Visit or lab tests', primary: true }] : []),
                       { key: 'rx', onClick: () => setActiveTab('prescriptions'), icon: FileText, tone: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400', title: isRtl ? 'الروشتات والنتائج' : 'Prescriptions & results', sub: isRtl ? `${prescriptions.length} روشتة مسجلة` : `${prescriptions.length} on file` },
                       { key: 'visits', onClick: () => setActiveTab('visits'), icon: Stethoscope, tone: 'bg-[#02CFF3]/12 text-[#0789B0] dark:text-[#77E7FF]', title: isRtl ? 'الزيارات السابقة' : 'Past visits', sub: isRtl ? `${completedVisits.length} زيارة مكتملة` : `${completedVisits.length} completed` },
                       { key: 'invoices', onClick: () => setActiveTab('invoices'), icon: Receipt, tone: 'bg-slate-500/10 text-slate-700 dark:text-slate-300', title: isRtl ? 'الفواتير والمدفوعات' : 'Invoices & payments', sub: isRtl ? 'سجل المدفوعات' : 'Payment history' },
@@ -878,14 +884,16 @@ export default function PatientDashboardPage() {
                         {isRtl ? 'متابعة قائمة الانتظار، حجز كشف جديد، وإلغاء المواعيد' : 'Follow the queue, book a new consultation, or cancel appointments'}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() => setBookingModalOpen(true)}
-                      className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4" />
-                      <span>{isRtl ? 'حجز جديد' : 'New booking'}</span>
-                    </button>
+                    {canBook && (
+                      <button
+                        type="button"
+                        onClick={() => setBookingModalOpen(true)}
+                        className="px-4 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all cursor-pointer"
+                      >
+                        <Plus className="w-4 h-4" />
+                        <span>{isRtl ? 'حجز جديد' : 'New booking'}</span>
+                      </button>
+                    )}
                   </div>
 
                   {appointments.length === 0 ? (
@@ -897,13 +905,15 @@ export default function PatientDashboardPage() {
                       <p className="text-xs text-slate-400 max-w-sm mx-auto">
                         {isRtl ? 'احجز كشفك الآن بسهولة للاستفادة من المتابعة اللحظية للدور بدون انتظار طويل' : 'Book your consultation now and follow your turn live without a long wait'}
                       </p>
-                      <button
-                        type="button"
-                        onClick={() => setBookingModalOpen(true)}
-                        className="px-5 py-2.5 rounded-xl bg-sky-600 text-white font-black text-xs"
-                      >
-                        {isRtl ? 'احجز كشفك الآن' : 'Book your consultation now'}
-                      </button>
+                      {canBook && (
+                        <button
+                          type="button"
+                          onClick={() => setBookingModalOpen(true)}
+                          className="px-5 py-2.5 rounded-xl bg-sky-600 text-white font-black text-xs"
+                        >
+                          {isRtl ? 'احجز كشفك الآن' : 'Book your consultation now'}
+                        </button>
+                      )}
                     </div>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1577,14 +1587,16 @@ export default function PatientDashboardPage() {
           </button>
         ))}
 
-        <button
-          type="button"
-          onClick={() => setBookingModalOpen(true)}
-          className="-mt-5 px-4 py-2.5 rounded-2xl bg-[#087CF4] text-white font-black text-xs shadow-lg shadow-[#087CF4]/30 flex items-center gap-1.5 cursor-pointer"
-        >
-          <Plus className="w-4 h-4" />
-          <span>احجز</span>
-        </button>
+        {canBook && (
+          <button
+            type="button"
+            onClick={() => setBookingModalOpen(true)}
+            className="-mt-5 px-4 py-2.5 rounded-2xl bg-[#087CF4] text-white font-black text-xs shadow-lg shadow-[#087CF4]/30 flex items-center gap-1.5 cursor-pointer"
+          >
+            <Plus className="w-4 h-4" />
+            <span>احجز</span>
+          </button>
+        )}
 
         {[
           { id: 'prescriptions', label: 'الروشتات', Icon: navTabs[3]?.Icon },

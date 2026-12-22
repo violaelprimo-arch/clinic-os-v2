@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySessionToken } from '@/lib/auth-crypto'
-import { queryDocumentsByFields } from '@/lib/server/firebase-rest'
+import { queryDocumentsByFields, readDocument } from '@/lib/server/firebase-rest'
 import { getPhoneSearchVariants } from '@/lib/countryPhoneHelper'
+import { isClinicFeatureEnabled } from '@/lib/feature-flags'
+import { getClinicMetaFromRoom } from '@/lib/server/queue-room-client'
 import { normalizeSearchText } from '@/lib/clinic-erp'
 
 const noStore = { 'Cache-Control': 'no-store' }
@@ -28,6 +30,10 @@ export async function GET(req: NextRequest) {
   }
 
   const clinicId = String(p.clinicId)
+  const clinic = (await getClinicMetaFromRoom(clinicId).catch(() => null)) || (await readDocument(`clinics/${clinicId}`).catch(() => null))
+  if (clinic && !isClinicFeatureEnabled(clinic, 'patientPortal')) {
+    return NextResponse.json({ error: 'FEATURE_DISABLED' }, { status: 403, headers: noStore })
+  }
   const phones = getPhoneSearchVariants(String(p.phone)).slice(0, 6)
   if (phones.length === 0) phones.push(String(p.phone))
   // Sessions opened with a patient code belong to one clinic patient file.
