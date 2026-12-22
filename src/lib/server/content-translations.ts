@@ -80,12 +80,12 @@ async function run(scope: ContentScope, key: string, entries: TranslationEntry[]
   const known = new Map(entries.filter((e) => wanted.has(e.ar)).map((e) => [e.ar, e.en]))
   let failed = false
   try {
-    const client = new OpenAI({ apiKey: key, timeout: 40_000, maxRetries: 1 })
-    for (let b = 0; b < MAX_BATCHES && b * BATCH < missing.length; b++) {
-      const done = await translateBatch(client, missing.slice(b * BATCH, (b + 1) * BATCH))
-      if (done.length === 0) { failed = true; break }
-      for (const e of done) known.set(e.ar, e.en)
-    }
+    const client = new OpenAI({ apiKey: key, timeout: 25_000, maxRetries: 0 })
+    // Together, because the platform gives work after a response about 30 seconds.
+    const batches = Array.from({ length: Math.min(MAX_BATCHES, Math.ceil(missing.length / BATCH)) }, (_, b) => missing.slice(b * BATCH, (b + 1) * BATCH))
+    const results = await Promise.allSettled(batches.map((texts) => translateBatch(client, texts)))
+    for (const r of results) if (r.status === 'fulfilled') for (const e of r.value) known.set(e.ar, e.en)
+    failed = !results.some((r) => r.status === 'fulfilled' && r.value.length > 0)
   } catch (error) {
     failed = true
     console.warn('[content-translations]', error instanceof Error ? error.name : 'UNKNOWN')
