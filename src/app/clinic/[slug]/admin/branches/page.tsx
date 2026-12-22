@@ -38,8 +38,20 @@ import { sanitizeAddress, isPlaceholderAddress, extractCoordsFromLink } from '@/
 import { useLanguage } from '@/context/LanguageContext'
 import { PageSkeleton } from '@/components/common/PageSkeleton'
 import { serverMessage } from '@/lib/utils'
+import { canDoctorEditHours } from '@/lib/clinicAccessPolicy'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { LatchedModal, ModalHeader } from '@/components/ui/modal'
+
+const UNREGISTERED = 'main'
+
+function clinicAsBranch(c: any): Branch {
+  return {
+    id: UNREGISTERED, clinicId: c.id, name: 'الفرع الرئيسي', isMain: true, isOpen: true,
+    address: c.clinicAddress || c.address || '', phone: c.clinicPhone || '', mapsLink: c.mapsLink || '',
+    slotDuration: c.averageVisitTime || 15, maxDailyBookings: c.maxDailyBookings || 0,
+    weeklySchedule: c.weeklySchedule?.length ? c.weeklySchedule : DEFAULT_WEEKLY_SCHEDULE,
+  } as Branch
+}
 
 export default function BranchesPage({ params }: { params: Promise<{ slug: string }> }) {
   const resolvedParams = use(params)
@@ -102,7 +114,9 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
       if (res.ok) {
         const data = await res.json()
         if (Array.isArray(data.branches)) {
-          setBranches(data.branches)
+          // A clinic with no registered branch keeps its hours on the clinic
+          // itself; it is shown here as its main branch.
+          setBranches(data.branches.length > 0 ? data.branches : [clinicAsBranch(clinicData.clinic)])
           setIsLoading(false)
           return
         }
@@ -138,6 +152,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
   }, [weeklySchedule, isOpen, name, editingBranchId, branches, isModalOpen])
 
   const branchesEnabled = clinic?.branchesEnabled !== false
+  const canEditHours = currentRole === 'owner' || canDoctorEditHours(clinic)
   const allowDoctorCreateBranches = clinic?.allowDoctorCreateBranches !== false
   const maxBranches = typeof clinic?.maxBranches === 'number' ? clinic.maxBranches : 1
   const activeBranches = branches.filter((b) => !b.isArchived)
@@ -231,8 +246,8 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
           id: editingBranchId,
           slotDuration: Number(slotDuration) || 15,
           maxDailyBookings: Math.max(0, Number(maxDailyBookings) || 0),
-          isOpen,
-          weeklySchedule
+          ...(editingBranchId === UNREGISTERED ? {} : { isOpen }),
+          ...(canEditHours ? { weeklySchedule } : {}),
         })
       })
       const data = await response.json().catch(() => ({}))
@@ -366,7 +381,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
         <div>
           <h1 className="text-2xl font-black text-foreground flex items-center gap-2.5">
             <Building2 className="w-7 h-7 text-primary" />
-            {t('branches_management', 'إدارة فروع العيادة')}
+            {isRtl ? 'الفروع والمواعيد' : 'Branches & hours'}
           </h1>
           <p className="text-xs text-muted-foreground mt-1">
             {language === 'en' ? 'Set branch working hours, visit duration, booking limits and open/close status' : 'المالك يضيف الفروع ومواقعها؛ أنت تتحكم في المواعيد ومدة الكشف والحد اليومي وفتح أو إيقاف الحجز'}
@@ -527,13 +542,14 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
                   className="h-8 px-3 text-xs font-bold text-primary border-primary/20 hover:bg-primary/5 rounded-xl gap-1"
                 >
                   <Edit className="w-3.5 h-3.5" />
-                  {language === 'en' ? 'Operating settings' : 'إعدادات التشغيل'}
+                  {language === 'en' ? 'Hours & booking' : 'المواعيد والحجز'}
                 </Button>
 
                 <div className="flex items-center gap-1.5">
                   <Button
                     size="sm"
                     variant="ghost"
+                    hidden={b.id === UNREGISTERED}
                     onClick={() => handleToggleStatus(b.id, b.isOpen)}
                     className={`h-8 px-2 text-xs font-bold rounded-xl gap-1 ${
                       b.isOpen ? 'text-amber-600 hover:bg-amber-500/10' : 'text-emerald-600 hover:bg-emerald-500/10'
@@ -590,7 +606,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
                 {isRtl ? 'الفرع:' : 'Branch:'} <strong className="text-foreground">{tDynamic(name)}</strong> — {isRtl ? 'تعديل الاسم والعنوان والخريطة وأرقام التواصل من لوحة مالك المنصة.' : 'Name, address, map and contact numbers are edited from the platform owner dashboard.'}
               </div>
               <div className="space-y-3">
-                <div className="flex items-center justify-between rounded-xl border border-border p-3">
+                <div hidden={editingBranchId === UNREGISTERED} className="flex items-center justify-between rounded-xl border border-border p-3">
                   <div>
                     <h4 className="text-xs font-bold">{isRtl ? 'استقبال الحجوزات بالفرع' : 'Accept bookings at this branch'}</h4>
                     <p className="text-[0.6875rem] text-muted-foreground">{isOpen ? (isRtl ? 'الفرع متاح للحجز بعد الحفظ' : 'The branch will be bookable after saving') : (isRtl ? 'الفرع سيختفي من خيارات الحجز الجديدة بعد الحفظ' : 'The branch will be hidden from new booking options after saving')}</p>
@@ -614,7 +630,10 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
               </div>
 
               {/* Section 3: Independent Weekly Schedule */}
-              <div className="space-y-3 pt-2 border-t border-border">
+              {!canEditHours && (
+                <p className="rounded-xl border border-border bg-muted/40 p-3 text-xs font-bold text-muted-foreground">{isRtl ? 'تعديل المواعيد مقفول من إدارة المنصة.' : 'Editing hours is locked by the platform.'}</p>
+              )}
+              <fieldset disabled={!canEditHours} className="space-y-3 pt-2 border-t border-border">
                 <div className="flex items-center justify-between">
                   <h4 className="text-xs font-black text-foreground">{language === 'en' ? 'Branch Weekly Working Schedule' : 'مواعيد عمل الفرع الأسبوعية'}</h4>
                   <span className="text-[0.6875rem] text-muted-foreground">{language === 'en' ? 'Set active days and working hours' : 'حدد الأيام وساعات البداية والنهاية'}</span>
@@ -666,7 +685,7 @@ export default function BranchesPage({ params }: { params: Promise<{ slug: strin
                     </div>
                   ))}
                 </div>
-              </div>
+              </fieldset>
 
               {/* Submit Buttons */}
               <div className="yc-footer">

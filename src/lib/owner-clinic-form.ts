@@ -4,28 +4,20 @@ import {
 import { normalizeBookingPageConfig, type BookingPageConfig } from './booking-page-config'
 import { DEFAULT_TV_CONFIG, mergeTvConfig, type TvConfig } from './tv-config'
 import { readClinicPhoneEntries, type ClinicPhoneEntry } from './clinic-phones'
-import { normalizeInternalServices, type InternalServiceDef } from './appointment-billing'
-import { normalizePatientPrivacySettings, type PatientPrivacySettings } from './clinic-erp'
+import { normalizePatientPrivacySettings } from './clinic-erp'
+import { CLINIC_TEXT_DEFAULTS, NEW_CLINIC_SETTINGS } from './clinic-registration'
+import { DEFAULT_WEEKLY_SCHEDULE, formatWeeklyScheduleSummary } from './branchService'
 
 /**
  * The owner's clinic editor as plain data: a clinic document becomes a form,
  * and the form becomes the fields to write. Saving writes only what the owner
  * changed, so it never undoes a change the doctor made in the meantime.
+ *
+ * What belongs to the doctor (services, assistants, payment numbers, capacity)
+ * is not here, and working hours belong to the branches.
  */
-export const EDITOR_WEEK = [
-  { id: 'saturday', day: 'السبت', en: 'Saturday' },
-  { id: 'sunday', day: 'الأحد', en: 'Sunday' },
-  { id: 'monday', day: 'الاثنين', en: 'Monday' },
-  { id: 'tuesday', day: 'الثلاثاء', en: 'Tuesday' },
-  { id: 'wednesday', day: 'الأربعاء', en: 'Wednesday' },
-  { id: 'thursday', day: 'الخميس', en: 'Thursday' },
-  { id: 'friday', day: 'الجمعة', en: 'Friday' },
-] as const
 
 type Doc = Record<string, any>
-export type ScheduleDay = { id: string; day: string; isOpen: boolean; start: string; end: string } & Doc
-export type ServiceRow = { id: string; name: string; price: number } & Doc
-export type QueueRule = { serviceId: string; serviceName?: string; quota: number }
 
 export interface ClinicForm {
   clinicName: string
@@ -46,23 +38,6 @@ export interface ClinicForm {
   doctorEmail: string
   doctorUsername: string
   doctorPassword: string
-  assistantEmail: string
-  assistantUsername: string
-  assistantPassword: string
-  weeklySchedule: ScheduleDay[]
-  averageVisitTime: number
-  maxDailyBookings: number
-  bookingAvailability: 'all_days' | 'today_only'
-  queuePattern: QueueRule[]
-  services: ServiceRow[]
-  internalServices: InternalServiceDef[]
-  showPrices: boolean
-  isCashEnabled: boolean
-  isWalletEnabled: boolean
-  walletNumber: string
-  isInstapayEnabled: boolean
-  instapayHandle: string
-  onlinePaymentEnabled: boolean
   packageName: string
   activationDate: string
   expirationDate: string
@@ -74,10 +49,6 @@ export interface ClinicForm {
   branchCreationAllowed: boolean
   aiResponsesLimit: number
   aiApiKey: string
-  assistantPermissions: string[]
-  patientPrivacy: PatientPrivacySettings
-  allowPatientMedicalView: boolean
-  patientCodeType: 'qr' | 'barcode'
   logoUrl: string
   thermalMonoLogoUrl: string
   primaryColor: string
@@ -93,16 +64,6 @@ export interface ClinicForm {
 
 const str = (v: unknown, fallback = '') => (typeof v === 'string' ? v : v === undefined || v === null ? fallback : String(v))
 const num = (v: unknown, fallback: number) => (v !== undefined && v !== null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : fallback)
-
-export function defaultWeek(): ScheduleDay[] {
-  return EDITOR_WEEK.map(({ id, day }) => ({ id, day, isOpen: id !== 'friday', start: '09:00', end: '22:00' }))
-}
-
-/** The clinic's saved week; saved rows keep every extra field (day services). */
-function readWeek(raw: unknown): ScheduleDay[] {
-  if (!Array.isArray(raw) || raw.length === 0) return defaultWeek()
-  return raw.map((d: any) => ({ ...d, id: str(d?.id), day: str(d?.day), isOpen: d?.isOpen !== false, start: str(d?.start, '09:00'), end: str(d?.end, '22:00') }))
-}
 
 export const planPrice = (plan: Doc | null | undefined, packageName = '') =>
   Number(plan?.price) || (packageName.includes('ماس') ? 1800 : packageName.includes('احتراف') ? 950 : 450)
@@ -127,23 +88,6 @@ export function clinicToForm(c: Doc, today: string): ClinicForm {
     doctorEmail: str(c.doctorEmail),
     doctorUsername: str(c.doctorUsername),
     doctorPassword: '',
-    assistantEmail: str(c.assistantEmail),
-    assistantUsername: str(c.assistantUsername),
-    assistantPassword: '',
-    weeklySchedule: readWeek(c.weeklySchedule),
-    averageVisitTime: num(c.averageVisitTime, 15),
-    maxDailyBookings: num(c.maxDailyBookings, 0),
-    bookingAvailability: c.bookingAvailability === 'today_only' || (!c.bookingAvailability && c.allowFutureBookings === false) ? 'today_only' : 'all_days',
-    queuePattern: Array.isArray(c.queuePattern) ? c.queuePattern : [],
-    services: Array.isArray(c.services) ? c.services : [],
-    internalServices: normalizeInternalServices(c.internalServices),
-    showPrices: c.hidePrices !== true && c.showPrices !== false,
-    isCashEnabled: c.isCashEnabled !== false,
-    isWalletEnabled: c.isWalletEnabled === true,
-    walletNumber: str(c.walletNumber),
-    isInstapayEnabled: c.isInstapayEnabled === true,
-    instapayHandle: str(c.instapayHandle),
-    onlinePaymentEnabled: c.onlinePaymentEnabled === true,
     packageName: str(c.packageName, 'الباقة الأساسية'),
     activationDate: str(c.activationDate) || today,
     expirationDate: str(c.expirationDate),
@@ -155,10 +99,6 @@ export function clinicToForm(c: Doc, today: string): ClinicForm {
     branchCreationAllowed: c.branchCreationAllowed !== false,
     aiResponsesLimit: num(c.aiResponsesLimit, 100),
     aiApiKey: str(c.aiApiKey),
-    assistantPermissions: Array.isArray(c.assistantPermissions) ? c.assistantPermissions.map(String) : ['appointments'],
-    patientPrivacy: normalizePatientPrivacySettings(c.patientPrivacy),
-    allowPatientMedicalView: c.allowPatientMedicalView === true,
-    patientCodeType: c.patientCodeType === 'barcode' ? 'barcode' : 'qr',
     logoUrl: str(c.logoUrl),
     thermalMonoLogoUrl: str(c.thermalMonoLogoUrl),
     primaryColor: str(c.primaryColor, '#087CF4') || '#087CF4',
@@ -171,6 +111,12 @@ export function clinicToForm(c: Doc, today: string): ClinicForm {
     bookingPageConfig: normalizeBookingPageConfig(c.bookingPageConfig),
     tvSettings: mergeTvConfig(DEFAULT_TV_CONFIG, c.tvSettings || c.tvConfig),
   }
+}
+
+/** Fills the texts that are still empty with the platform's standard ones. */
+export function withDefaultTexts(form: ClinicForm): ClinicForm {
+  const empty = Object.entries(CLINIC_TEXT_DEFAULTS).filter(([key]) => !String(form[key as keyof ClinicForm] || '').trim())
+  return empty.length ? { ...form, ...Object.fromEntries(empty) } : form
 }
 
 /** Choosing a plan sets its features and limits; the owner may still change them. */
@@ -205,22 +151,6 @@ const WRITERS: { [K in keyof ClinicForm]?: (form: ClinicForm) => Doc } = {
   mapsLink: (f) => ({ mapsLink: f.mapsLink.trim() }),
   doctorEmail: (f) => ({ doctorEmail: f.doctorEmail.trim().toLowerCase() }),
   doctorUsername: (f) => ({ doctorUsername: f.doctorUsername.trim().toLowerCase() }),
-  assistantEmail: (f) => ({ assistantEmail: f.assistantEmail.trim().toLowerCase() }),
-  assistantUsername: (f) => ({ assistantUsername: f.assistantUsername.trim().toLowerCase() }),
-  weeklySchedule: (f) => ({ weeklySchedule: f.weeklySchedule }),
-  averageVisitTime: (f) => ({ averageVisitTime: Math.max(1, f.averageVisitTime || 15) }),
-  maxDailyBookings: (f) => ({ maxDailyBookings: Math.max(0, f.maxDailyBookings || 0) }),
-  bookingAvailability: (f) => ({ bookingAvailability: f.bookingAvailability, allowFutureBookings: f.bookingAvailability !== 'today_only' }),
-  queuePattern: (f) => ({ queuePattern: f.queuePattern.map((r) => ({ serviceId: String(r.serviceId), serviceName: r.serviceName || '', quota: Math.max(0, Number(r.quota) || 0) })) }),
-  services: (f) => ({ services: f.services.filter((s) => s.name.trim()).map((s) => ({ ...s, name: s.name.trim(), price: Math.max(0, Number(s.price) || 0) })) }),
-  internalServices: (f) => ({ internalServices: normalizeInternalServices(f.internalServices).map((s) => Object.fromEntries(Object.entries(s).filter(([, v]) => v !== undefined))) }),
-  showPrices: (f) => ({ showPrices: f.showPrices, hidePrices: !f.showPrices }),
-  isCashEnabled: (f) => ({ isCashEnabled: f.isCashEnabled }),
-  isWalletEnabled: (f) => ({ isWalletEnabled: f.isWalletEnabled }),
-  walletNumber: (f) => ({ walletNumber: f.walletNumber.trim() }),
-  isInstapayEnabled: (f) => ({ isInstapayEnabled: f.isInstapayEnabled }),
-  instapayHandle: (f) => ({ instapayHandle: f.instapayHandle.trim() }),
-  onlinePaymentEnabled: (f) => ({ onlinePaymentEnabled: f.onlinePaymentEnabled }),
   activationDate: (f) => ({ activationDate: f.activationDate }),
   expirationDate: (f) => ({ expirationDate: f.expirationDate }),
   isActive: (f) => ({ isActive: f.isActive }),
@@ -228,10 +158,6 @@ const WRITERS: { [K in keyof ClinicForm]?: (form: ClinicForm) => Doc } = {
   branchCreationAllowed: (f) => ({ branchCreationAllowed: f.branchCreationAllowed }),
   aiResponsesLimit: (f) => ({ aiResponsesLimit: Math.max(0, f.aiResponsesLimit || 0) }),
   aiApiKey: (f) => ({ aiApiKey: f.aiApiKey }),
-  assistantPermissions: (f) => ({ assistantPermissions: f.assistantPermissions }),
-  patientPrivacy: (f) => ({ patientPrivacy: f.patientPrivacy }),
-  allowPatientMedicalView: (f) => ({ allowPatientMedicalView: f.allowPatientMedicalView }),
-  patientCodeType: (f) => ({ patientCodeType: f.patientCodeType }),
   logoUrl: (f) => ({ logoUrl: f.logoUrl }),
   thermalMonoLogoUrl: (f) => ({ thermalMonoLogoUrl: f.thermalMonoLogoUrl }),
   primaryColor: (f) => ({ primaryColor: f.primaryColor }),
@@ -263,10 +189,11 @@ export function formToClinicPatch(form: ClinicForm, clinic: Doc | null, initial:
     if (changed(key)) Object.assign(out, WRITERS[key]!(form))
   }
   if (!clinic) {
-    // A new clinic starts without fake "saved" values for what was left empty.
-    if (form.services.length === 0) delete out.services
-    if (form.queuePattern.length === 0) delete out.queuePattern
-    if (!form.receiptFooterNote) delete out.receiptFooterNote
+    Object.assign(out, NEW_CLINIC_SETTINGS, {
+      patientPrivacy: normalizePatientPrivacySettings(undefined),
+      weeklySchedule: DEFAULT_WEEKLY_SCHEDULE,
+      workingHours: formatWeeklyScheduleSummary(DEFAULT_WEEKLY_SCHEDULE, true),
+    })
   }
 
   const planChanged = !clinic || form.packageName !== initial.packageName

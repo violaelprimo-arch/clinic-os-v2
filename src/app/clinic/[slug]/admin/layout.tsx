@@ -479,9 +479,11 @@ export default function AdminLayout({
   // Filter based on role, assistant permissions, and package feature locks
   const filteredNav = navItems.filter(item => {
     if (subscriptionSuspended) return ['patients', 'accounts', 'finance'].includes(item.id)
-    if (clinic?.hiddenTabs && Array.isArray(clinic.hiddenTabs) && clinic.hiddenTabs.includes(item.id)) return false
-    if (activePackage?.hiddenTabs && Array.isArray(activePackage.hiddenTabs) && activePackage.hiddenTabs.includes(item.id)) return false
     const feature = featureOfTab(item.id)
+    if (!feature?.ownChoiceOnly) {
+      if (clinic?.hiddenTabs && Array.isArray(clinic.hiddenTabs) && clinic.hiddenTabs.includes(item.id)) return false
+      if (activePackage?.hiddenTabs && Array.isArray(activePackage.hiddenTabs) && activePackage.hiddenTabs.includes(item.id)) return false
+    }
     if (feature && clinic && !isClinicFeatureEnabled(clinic, feature.id, activePackage)) return false
     if (item.id === 'doctor-workspace' && role !== 'doctor') return false
     if (item.id === 'analytics' && !isAnalyticsEnabled) return false
@@ -491,7 +493,6 @@ export default function AdminLayout({
     if (item.id === 'lab' && !isLabEnabled) return false
     if (item.id === 'prescriptions' && !isPrescriptionsEnabled) return false
     if (item.id === 'ai-training' && !isAiEnabled) return false
-    if (item.id === 'branches' && !isBranchesEnabled) return false
     if (item.id === 'whatsapp' && !waPolicy.sectionVisible) return false
     if (item.id === 'packages' && !navUpgradeOpen) return false
 

@@ -36,6 +36,8 @@ export interface OwnerFeature {
   planKey?: string
   /** State when neither the clinic nor its plan says anything. */
   defaultOn: boolean
+  /** Only the owner's own switch counts; an older hiddenTabs entry does not. */
+  ownChoiceOnly?: boolean
   /** Not part of a subscription plan (platform or settings-page choice). */
   notInPlan?: boolean
 }
@@ -77,6 +79,11 @@ export const OWNER_FEATURES: OwnerFeature[] = [
   f('online', 'onlineBooking', ['الحجز أونلاين', 'Online booking'], ['حجز المريض بنفسه من صفحة العيادة', "Patients book from the clinic's page"], { clinicKeys: ['allowOnlineBooking'], planKey: 'allowOnlineBooking' }),
   f('online', 'liveTracking', ['متابعة الدور', 'Live turn tracking'], ['المريض يتابع دوره من موبايله', 'Patients follow their turn on their phone']),
   f('online', 'patientPortal', ['بوابة المريض', 'Patient portal'], ['دخول المريض وملفه وروشتاته', "Patient sign-in, file and prescriptions"]),
+  f('online', 'portalVisits', ['سجل الزيارات في البوابة', 'Visit history in the portal'], ['تبويب الزيارات السابقة', 'The past visits tab'], { parent: 'patientPortal', notInPlan: true }),
+  f('online', 'portalPrescriptions', ['الروشتات في البوابة', 'Prescriptions in the portal'], ['تبويب روشتات المريض', "The patient's prescriptions tab"], { parent: 'patientPortal', notInPlan: true }),
+  f('online', 'portalInvoices', ['الفواتير في البوابة', 'Invoices in the portal'], ['تبويب فواتير المريض', "The patient's invoices tab"], { parent: 'patientPortal', notInPlan: true }),
+  f('online', 'portalMedical', ['الملف الطبي في البوابة', 'Medical file in the portal'], ['تبويب بيانات المريض الطبية', "The patient's medical details tab"], { parent: 'patientPortal', notInPlan: true }),
+  f('online', 'portalMap', ['الخريطة والفروع في البوابة', 'Map & branches in the portal'], ['تبويب مكان العيادة', 'The clinic location tab'], { parent: 'patientPortal', notInPlan: true }),
   f('online', 'showPatientCodeInBooking', ['كود المريض في تأكيد الحجز', 'Patient code after booking'], ['يظهر الكود الدائم بجانب رقم الدور', 'Shows the permanent code next to the queue number'], { clinicKeys: ['showPatientCodeInBooking'], planKey: 'showPatientCodeInBooking' }),
 
   // Visits and prescriptions
@@ -88,6 +95,12 @@ export const OWNER_FEATURES: OwnerFeature[] = [
 
   // Lab
   f('lab', 'lab', ['نظام المعمل', 'Lab system'], ['التحاليل والعينات والنتائج', 'Tests, samples and results'], { tabs: ['lab'], adminPath: 'lab', clinicKeys: ['labEnabled', 'allowLab'], planKey: 'allowLab', defaultOn: false }),
+  f('lab', 'labOrders', ['طلبات التحاليل', 'Lab orders'], ['تبويب الطلبات في المعمل', 'The orders tab of the lab'], { parent: 'lab', notInPlan: true }),
+  f('lab', 'labSamples', ['العينات ومراحل التنفيذ', 'Samples & workflow'], ['تبويب العينات في المعمل', 'The samples tab of the lab'], { parent: 'lab', notInPlan: true }),
+  f('lab', 'labResults', ['نتائج التحاليل', 'Lab results'], ['تبويب النتائج في المعمل', 'The results tab of the lab'], { parent: 'lab', notInPlan: true }),
+  f('lab', 'labCatalog', ['دليل التحاليل والباقات', 'Tests & packages'], ['تبويب التحاليل وأسعارها', 'The tests and prices tab'], { parent: 'lab', notInPlan: true }),
+  f('lab', 'labPatients', ['سجل مرضى المعمل', 'Lab patients'], ['تبويب مرضى المعمل', 'The lab patients tab'], { parent: 'lab', notInPlan: true }),
+  f('lab', 'labAccounts', ['حسابات المعمل', 'Lab accounts'], ['تبويب فواتير وحسابات المعمل', 'The lab invoices and accounts tab'], { parent: 'lab', notInPlan: true }),
   f('lab', 'labRadiology', ['الأشعة والتصوير', 'Radiology & imaging'], ['قسم الأشعة داخل بوابة المعمل', 'The radiology section of the lab portal'], { parent: 'lab' }),
   f('lab', 'labBooking', ['حجز المعمل أونلاين', 'Online lab booking'], ['المريض يختار بين العيادة والمعمل', 'Patients choose between clinic and lab'], { parent: 'lab', clinicKeys: ['labBookingEnabled', 'allowLabBooking'], planKey: 'allowLabBooking', defaultOn: false }),
   f('lab', 'dualTvScreen', ['شاشة نداء مزدوجة', 'Dual calling screen'], ['طابور العيادة والمعمل على شاشة واحدة', 'Clinic and lab queues on one screen'], { parent: 'lab', clinicKeys: ['dualTvEnabled', 'allowDualTv'], planKey: 'allowDualTv', defaultOn: false }),
@@ -107,7 +120,9 @@ export const OWNER_FEATURES: OwnerFeature[] = [
   f('messages', 'ai', ['المساعد الذكي', 'AI assistant'], ['الرد على المرضى وصفحة التدريب', 'Patient replies and the training page'], { tabs: ['ai-training'], adminPath: 'ai-training', clinicKeys: ['aiEnabled'], planKey: 'allowAi' }),
 
   // Clinic management
-  f('admin', 'branches', ['الفروع المتعددة', 'Multiple branches'], ['أكثر من فرع لنفس العيادة', 'More than one branch per clinic'], { tabs: ['branches'], adminPath: 'branches', clinicKeys: ['branchesEnabled'], planKey: 'allowBranches' }),
+  f('admin', 'branchPage', ['صفحة الفروع والمواعيد', 'Branches & hours page'], ['الدكتور يظبط منها مواعيد كل فرع', 'Where the doctor sets the hours of each branch'], { tabs: ['branches'], adminPath: 'branches', notInPlan: true, ownChoiceOnly: true }),
+  f('admin', 'settings.queue.schedule', ['تعديل مواعيد الفروع', 'Edit branch hours'], ['الدكتور يغيّر أيام وساعات العمل بنفسه', 'The doctor changes working days and hours'], { parent: 'branchPage', notInPlan: true }),
+  f('admin', 'branches', ['الفروع المتعددة', 'Multiple branches'], ['أكثر من فرع لنفس العيادة', 'More than one branch per clinic'], { clinicKeys: ['branchesEnabled'], planKey: 'allowBranches' }),
   f('admin', 'branding', ['تعديل هوية العيادة', 'Edit clinic branding'], ['الدكتور يغيّر الشعار والألوان بنفسه', 'The doctor changes the logo and colors'], { clinicKeys: ['allowDoctorEditBranding'], planKey: 'allowBranding' }),
   f('admin', 'patientPrivacyControls', ['إخفاء بيانات المرضى عن المساعدين', 'Hide patient data from assistants'], ['صلاحيات الاسم والتليفون والملف', 'Name, phone and file permissions'], { clinicKeys: ['patientPrivacyControlsEnabled', 'allowPatientPrivacyControls'], planKey: 'allowPatientPrivacyControls' }),
   f('admin', 'referrals', ['دعوات الزمالة', 'Doctor referrals'], ['دعوة زميل والمكافآت', 'Invite a colleague and rewards'], { tabs: ['referrals'], adminPath: 'referrals' }),
@@ -126,9 +141,9 @@ export const OWNER_FEATURES: OwnerFeature[] = [
   section('settings.branding.colors', 'ألوان العيادة', 'Clinic colors', 'اللون الأساسي والثانوي', 'Primary and secondary color'),
   section('settings.branding.texts', 'النصوص والعناوين', 'Texts & headings', 'الشعار النصي وملاحظات الإيصال', 'Slogan and receipt notes'),
   section('settings.booking_design', 'تصميم صفحة الحجز', 'Booking page design', 'محرر صفحة المريض', 'The patient page editor'),
-  section('settings.queue', 'المواعيد والدور', 'Hours & queue', 'المواعيد والسعة وترتيب الدور', 'Hours, capacity and queue order'),
-  section('settings.queue.schedule', 'جدول المواعيد', 'Weekly schedule', 'أيام وساعات العمل', 'Working days and hours'),
+  section('settings.queue', 'الحجز والدور', 'Booking & queue', 'السعة وترتيب الدور', 'Capacity and queue order'),
   section('settings.queue.capacity', 'مدة الكشف والحد الأقصى', 'Visit length & capacity', 'مدة الكشف وعدد الحجوزات', 'Visit length and booking limit'),
+  section('settings.tv', 'إعدادات شاشة النداء', 'Call screen settings', 'محتوى الشاشة والصوت', 'Screen content and voice'),
   section('settings.services', 'الخدمات والأسعار', 'Services & prices', 'كتالوج الخدمات', 'Service catalog'),
   section('settings.services.catalog', 'تعديل كتالوج الخدمات', 'Edit service catalog', 'إضافة وحذف الخدمات', 'Add and remove services'),
   section('settings.payment', 'طرق الدفع', 'Payment methods', 'الكاش والمحفظة وإنستاباي', 'Cash, wallet and InstaPay'),
@@ -219,10 +234,12 @@ export function clinicFeaturePatch(clinic: Doc | null | undefined, changes: Reco
     }
     overrides[id] = on
     // Older code hides by sidebar item or by feature id in hiddenTabs.
-    const sameTab = TAB_TO_FEATURE.get(id)
-    const own = [...(!sameTab || sameTab.id === id ? [id] : []), ...(feature.tabs || [])]
-    tabs = tabs.filter((x) => !own.includes(x))
-    if (!on) tabs.push(...(feature.tabs || []))
+    if (!feature.ownChoiceOnly) {
+      const sameTab = TAB_TO_FEATURE.get(id)
+      const own = [...(!sameTab || sameTab.id === id || sameTab.ownChoiceOnly ? [id] : []), ...(feature.tabs || [])]
+      tabs = tabs.filter((x) => !own.includes(x))
+      if (!on) tabs.push(...(feature.tabs || []))
+    }
     for (const key of feature.clinicKeys || []) patch[key] = on
     if (feature.planKey) plan[feature.planKey] = on
     delete planFlags[id]
@@ -260,6 +277,7 @@ export function clinicFeatureValue(clinic: Doc | null | undefined, id: string): 
   if (isSettingsSection(id)) return !list(c.hiddenSections).includes(id)
   const own = clinicOverride(c, id)
   if (own !== undefined) return own
+  if (feature.ownChoiceOnly) return feature.defaultOn
   const hiddenTabs = list(c.hiddenTabs)
   if (feature.tabs?.some((tab) => hiddenTabs.includes(tab)) || (id !== 'finance' && hiddenTabs.includes(id))) return false
   if (id === 'ai' && c.aiLockedByOwner === true) return false

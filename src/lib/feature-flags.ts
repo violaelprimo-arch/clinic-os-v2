@@ -45,6 +45,8 @@ export function isClinicFeatureEnabled(
   if (ancestors.some((id) => clinicOverride(clinic, id) === false)) return false
   const own = clinicOverride(clinic, feature)
   if (own === false) return false
+  const meta = getOwnerFeature(feature)
+  if (meta?.ownChoiceOnly) return meta.defaultOn && ancestors.every((id) => isClinicFeatureEnabled(clinic, id, clinicPackage))
 
   // 1. Direct Owner Hard Locks
   if (feature === 'ai' && clinic.aiLockedByOwner === true) {
@@ -59,7 +61,6 @@ export function isClinicFeatureEnabled(
   if (feature !== 'finance' && Array.isArray(clinic.hiddenTabs) && clinic.hiddenTabs.includes(feature)) {
     return false
   }
-  const meta = getOwnerFeature(feature)
   if (Array.isArray(clinic.hiddenTabs) && meta?.tabs?.some((tab) => clinic.hiddenTabs.includes(tab))) {
     return false
   }

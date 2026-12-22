@@ -2,7 +2,7 @@
 
 import { normalizeInternalServices, type InternalServiceDef } from '@/lib/appointment-billing'
 import { readClinicPhoneEntries } from '@/lib/clinic-phones'
-import { DayServicesPicker } from '@/components/settings/DayServicesPicker'
+import Link from 'next/link'
 import React, { use, useState, useEffect, useRef, useMemo } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -40,7 +40,7 @@ import { useSearchParams } from 'next/navigation'
 import { extractCoordsFromLink, safeImageUrl } from '@/lib/mapsHelper'
 import { PhoneInputWithCountry } from '@/components/ui/PhoneInputWithCountry'
 import { cleanPhoneForWhatsApp } from '@/lib/countryPhoneHelper'
-import { formatWeeklyScheduleSummary, syncClinicScheduleToMainBranch } from '@/lib/branchService'
+import { syncClinicScheduleToMainBranch } from '@/lib/branchService'
 import { getClinicWebsiteUrl } from '@/lib/clinicUrls'
 import { MediaUploader } from '@/components/common/MediaUploader'
 import { LiveViewportPreview } from '@/components/shared/LiveViewportPreview'
@@ -139,15 +139,6 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
   const [maxDailyBookings, setMaxDailyBookings] = useState<number>(0)
   const [allowPatientMedicalView, setAllowPatientMedicalView] = useState(false)
   const [hidePrices, setHidePrices] = useState(false)
-  const [weeklySchedule, setWeeklySchedule] = useState([
-    { day: 'السبت', isOpen: true, start: '09:00', end: '22:00', id: 'saturday' },
-    { day: 'الأحد', isOpen: true, start: '09:00', end: '22:00', id: 'sunday' },
-    { day: 'الاثنين', isOpen: true, start: '09:00', end: '22:00', id: 'monday' },
-    { day: 'الثلاثاء', isOpen: true, start: '09:00', end: '22:00', id: 'tuesday' },
-    { day: 'الأربعاء', isOpen: true, start: '09:00', end: '22:00', id: 'wednesday' },
-    { day: 'الخميس', isOpen: true, start: '09:00', end: '22:00', id: 'thursday' },
-    { day: 'الجمعة', isOpen: false, start: '09:00', end: '22:00', id: 'friday' }
-  ])
   const [queueNormal, setQueueNormal] = useState(2)
   const [queueConsult, setQueueConsult] = useState(1)
   const [queueUrgent, setQueueUrgent] = useState(0)
@@ -279,9 +270,6 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           setAssistantPermissions(data.assistantPermissions || ['appointments'])
           setAverageVisitTime(data.averageVisitTime || 15)
           setMaxDailyBookings(data.maxDailyBookings || 0)
-          if (data.weeklySchedule && Array.isArray(data.weeklySchedule)) {
-            setWeeklySchedule(data.weeklySchedule)
-          }
           setAllowPatientMedicalView(data.allowPatientMedicalView !== false)
           setHidePrices(data.hidePrices === true)
           setAllowDoctorEditBranding(data.allowDoctorEditBranding !== false)
@@ -431,8 +419,6 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
         allowFutureBookings: bookingAvailability !== 'today_only',
         allowPatientMedicalView,
         hidePrices: !showPrices,
-        weeklySchedule,
-        workingHours: formatWeeklyScheduleSummary(weeklySchedule, isRtl),
         clinicAddress: address || '',
         address: address || '',
         clinicPhone: phones[0] || '',
@@ -498,8 +484,8 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
 
       await syncClinicScheduleToMainBranch(
         clinicId,
-        weeklySchedule,
-        formatWeeklyScheduleSummary(weeklySchedule, isRtl),
+        undefined,
+        undefined,
         {
           address: address || '',
           mapsLink: mapsLink || '',
@@ -717,7 +703,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
       { id: 'branding', label: t('tab_branding', 'هوية العيادة والطباعة'), icon: Printer },
       { id: 'booking_design', label: t('tab_booking_design', 'تصميم صفحة الحجز'), icon: Palette }
     ] : []),
-    { id: 'queue', label: t('tab_queue', 'المواعيد والدور'), icon: Clock },
+    { id: 'queue', label: t('tab_queue', 'الحجز والدور'), icon: Clock },
     ...((!clinic || isClinicFeatureEnabled(clinic, 'tvScreen')) ? [
       { id: 'tv', label: t('tab_tv', 'إعدادات شاشة النداء'), icon: Tv }
     ] : []),
@@ -726,15 +712,19 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
     { id: 'staff', label: t('tab_staff', 'المساعدين والصلاحيات'), icon: Users }
   ]
   
+  // A tab whose whole content the owner closed is not shown empty.
+  const wholeTabSection: Record<string, string> = { payment: 'settings.payment.methods' }
+  const isSettingsTabOpen = (id: string) => isOwnerSectionVisible(clinic, wholeTabSection[id] || `settings.${id}`)
+
   const tabs = !canUseAi
     ? baseTabs
     : [...baseTabs, { id: 'ai', label: t('tab_ai', 'المساعد الذكي (AI Chatbot)'), icon: Bot }]
 
   useEffect(() => {
-    if (!clinic || isOwnerSectionVisible(clinic, `settings.${activeTab}`)) return
+    if (!clinic || isSettingsTabOpen(activeTab)) return
     const firstVisible = tabs.find((item) =>
       (item.id !== 'security' || currentRole === 'doctor') &&
-      isOwnerSectionVisible(clinic, `settings.${item.id}`)
+      isSettingsTabOpen(item.id)
     )
     if (firstVisible) setActiveTab(firstVisible.id as typeof activeTab)
   }, [clinic?.hiddenSections, activeTab, currentRole, canUseAi, canEditBranding])
@@ -767,7 +757,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
       isClinicOpen: isClinicOpen !== false,
       showPrices: showPrices !== false,
       hidePrices: !showPrices,
-      weeklySchedule: weeklySchedule || [],
+      weeklySchedule: clinic?.weeklySchedule || [],
       averageVisitTime: averageVisitTime || 15,
       services: services || [],
       aiEnabled: aiEnabled,
@@ -804,7 +794,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
     longitude,
     isClinicOpen,
     showPrices,
-    weeklySchedule,
+    clinic?.weeklySchedule,
     averageVisitTime,
     services,
     aiEnabled,
@@ -893,7 +883,6 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
     setIsClinicOpen(clinic.isClinicOpen !== false)
     setShowPrices(clinic.showPrices !== false && clinic.hidePrices !== true)
     setHidePrices(clinic.hidePrices === true)
-    if (Array.isArray(clinic.weeklySchedule)) setWeeklySchedule(clinic.weeklySchedule)
     if (Array.isArray(clinic.services)) setServices(clinic.services)
     if (Array.isArray(clinic.internalServices)) setInternalServices(normalizeInternalServices(clinic.internalServices))
     setAverageVisitTime(clinic.averageVisitTime || 15)
@@ -956,7 +945,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
       <div className="flex flex-wrap border-b border-border gap-1.5 sm:gap-2 pb-1">
         {tabs.filter(tab =>
           (tab.id !== 'security' || currentRole === 'doctor') &&
-          isOwnerSectionVisible(clinic, `settings.${tab.id}`)
+          isSettingsTabOpen(tab.id)
         ).map((tab) => {
           const Icon = tab.icon
           const isActive = activeTab === tab.id
@@ -1531,7 +1520,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 </div>
               </div>
 
-              <div className="space-y-1.5 pt-2">
+              <div hidden={!isOwnerSectionVisible(clinic, 'settings.profile.contact')} className="space-y-1.5 pt-2">
                 <div className="flex items-center justify-between">
                   <Label className="text-xs font-bold text-foreground flex items-center gap-1.5">
                     <MapPin className="w-3.5 h-3.5 text-primary" />
@@ -1547,7 +1536,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 />
               </div>
 
-              <div className="grid sm:grid-cols-2 gap-4">
+              <div className={isOwnerSectionVisible(clinic, 'settings.profile.contact') ? 'grid sm:grid-cols-2 gap-4' : 'hidden'}>
                 <div className="space-y-1.5 col-span-2">
                   <Label className="text-xs font-bold text-muted-foreground">{t('doctor_phone_label', 'رقم تليفون الطبيب (شخصي)')}</Label>
                   <PhoneInputWithCountry
@@ -1700,6 +1689,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           </div>
 
           <div className="space-y-4">
+            <div hidden={!isOwnerSectionVisible(clinic, 'settings.queue.capacity')} className="space-y-4">
             <div className="space-y-2 pb-4 border-b border-border">
               <Label className="text-xs font-bold text-muted-foreground">
                 {t('avg_visit_time_mins', 'متوسط وقت الكشف المتوقع لكل مريض (بالدقائق)')}
@@ -1794,67 +1784,19 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 {t('max_daily_bookings_hint', 'عند اكتمال هذا العدد من الحجوزات في أي يوم، يتم إغلاق الحجز لذلك اليوم تلقائياً وإتاحة اليوم التالي للمرضى.')}
               </p>
             </div>
-
-            <div hidden={!isOwnerSectionVisible(clinic, 'settings.queue.schedule')} className="space-y-4 pt-4 border-t border-border">
-              <h4 className="font-bold text-sm text-foreground">{t('weekly_operating_hours', 'مواعيد العمل الأسبوعية')}</h4>
-              <p className="text-xs text-muted-foreground">{t('weekly_operating_desc', 'تحديد أيام العمل ومواعيد استقبال المرضى')}</p>
-              {services.length > 1 && (
-                <p className="text-[0.6875rem] text-muted-foreground">{isRtl ? 'اضغط على خدمة تحت أي يوم لتحديد الخدمات المتاحة فيه فقط (مثال: الجمعة للطوارئ فقط). "كل الخدمات" يعني أن اليوم مفتوح لكل الخدمات.' : 'Tap a service under any day to offer only the chosen services that day (e.g. Friday for emergencies only). "All services" keeps every service open.'}</p>
-              )}
-              <div className="space-y-3">
-                {weeklySchedule.map((day, idx) => (
-                  <div key={day.id} className="p-3 bg-muted/40 border border-border rounded-xl space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3 w-32">
-                      <Switch
-                        checked={day.isOpen}
-                        onCheckedChange={(val) => {
-                          const newS = [...weeklySchedule];
-                          newS[idx].isOpen = val;
-                          setWeeklySchedule(newS);
-                        }}
-                      />
-                      <span className="text-xs font-bold text-foreground">{tDynamic(day.day)}</span>
-                    </div>
-                    {day.isOpen && (
-                      <div className="flex items-center gap-2">
-                        <Input
-                          type="time"
-                          value={day.start}
-                          onChange={(e) => {
-                            const newS = [...weeklySchedule];
-                            newS[idx].start = e.target.value;
-                            setWeeklySchedule(newS);
-                          }}
-                          className="h-9 text-xs w-28"
-                        />
-                        <span className="text-xs text-muted-foreground">{t('to_time', 'إلى')}</span>
-                        <Input
-                          type="time"
-                          value={day.end}
-                          onChange={(e) => {
-                            const newS = [...weeklySchedule];
-                            newS[idx].end = e.target.value;
-                            setWeeklySchedule(newS);
-                          }}
-                          className="h-9 text-xs w-28"
-                        />
-                      </div>
-                    )}
-                  </div>
-                  {day.isOpen && (
-                    <DayServicesPicker
-                      services={services}
-                      value={(day as any).serviceIds}
-                      onChange={(ids) => setWeeklySchedule(weeklySchedule.map((d, i) => (i === idx ? { ...d, serviceIds: ids } : d)))}
-                    />
-                  )}
-                  </div>
-                ))}
-              </div>
             </div>
 
-            <div className="space-y-4 pt-4 border-t border-border">
+            {(!clinic || isClinicFeatureEnabled(clinic, 'branchPage')) && (
+              <Link href={`/clinic/${slug}/admin/branches`} className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/40 p-3 text-xs hover:border-primary/50">
+                <span>
+                  <b className="block text-foreground">{isRtl ? 'مواعيد العمل' : 'Working hours'}</b>
+                  <span className="text-muted-foreground">{isRtl ? 'بتتحدد لكل فرع من صفحة الفروع' : 'Set for each branch on the Branches page'}</span>
+                </span>
+                <span className="shrink-0 font-bold text-primary">{isRtl ? 'فتح الفروع' : 'Open branches'}</span>
+              </Link>
+            )}
+
+            <div hidden={!isOwnerSectionVisible(clinic, 'settings.queue.capacity')} className="space-y-4 pt-4 border-t border-border">
               <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
                 <div>
                   <h4 className="font-bold text-sm text-foreground flex items-center gap-2">
@@ -2123,7 +2065,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
       )}
 
       {/* TAB 3: Services & Pricing */}
-      {activeTab === 'services' && isOwnerSectionVisible(clinic, 'settings.services') && (
+      {activeTab === 'services' && isOwnerSectionVisible(clinic, 'settings.services.catalog') && (
         <div className="yalla-card p-6 space-y-6">
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 pb-3 border-b border-border">
             <div>
@@ -2261,7 +2203,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
       )}
 
       {/* TAB 4: Payment Methods */}
-      {activeTab === 'payment' && isOwnerSectionVisible(clinic, 'settings.payment') && (
+      {activeTab === 'payment' && isOwnerSectionVisible(clinic, 'settings.payment.methods') && (
         <div className="yalla-card p-6 max-w-2xl space-y-6">
           <div className="pb-3 border-b border-border">
             <h3 className="font-bold text-base text-foreground">{t('payment_methods_title', 'طرق الدفع المتاحة للمرضى')}</h3>
@@ -2373,7 +2315,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           </div>
 
           {/* Permissions Toggle Matrix (Unified Assistant Access) */}
-          <div className="p-4 rounded-xl bg-muted/40 border border-border space-y-3">
+          <div hidden={!isOwnerSectionVisible(clinic, 'settings.staff.permissions')} className="p-4 rounded-xl bg-muted/40 border border-border space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <h4 className="text-xs font-black text-foreground">{isRtl ? 'الصلاحيات العامة للمساعدين' : 'Default assistant permissions'}</h4>
@@ -2416,7 +2358,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           </div>
 
           {/* Patient Privacy Controls for Assistants */}
-          {isClinicFeatureEnabled(clinic, 'patientPrivacyControls') && (
+          {isClinicFeatureEnabled(clinic, 'patientPrivacyControls') && isOwnerSectionVisible(clinic, 'settings.patient_privacy') && (
             <div className="p-4 rounded-xl bg-amber-50/40 dark:bg-amber-950/20 border border-amber-500/30 space-y-3">
               <div>
                 <h4 className="text-xs font-black text-foreground">{isRtl ? 'خصوصية بيانات المرضى للمساعدين' : 'Patient data privacy for assistants'}</h4>
@@ -2824,7 +2766,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
       )}
 
       {/* TAB 7: AI Assistant */}
-      {activeTab === 'tv' && (
+      {activeTab === 'tv' && isOwnerSectionVisible(clinic, 'settings.tv') && (
         <TvSettingsSection
           slug={slug}
           clinic={clinic}

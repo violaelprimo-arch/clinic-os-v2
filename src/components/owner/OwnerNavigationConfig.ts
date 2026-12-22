@@ -169,8 +169,8 @@ export const OWNER_EDITOR_PAGE = {
   parent: 'clinics' as OwnerTab,
   labelAr: 'محرر العيادة',
   labelEn: 'Clinic editor',
-  hintAr: 'كل إعدادات العيادة في أربع خطوات',
-  hintEn: 'Every clinic setting in four steps',
+  hintAr: 'بيانات العيادة وباقتها وشكلها',
+  hintEn: 'Clinic details, plan and look',
 }
 
 const LEGACY_TAB_ALIASES: Record<string, OwnerTab> = {

@@ -26,6 +26,8 @@ import { exportDoctorsExcel, exportExpiringSubscriptionsExcel } from '@/lib/exce
 import { clinicToForm, formToClinicPatch, type ClinicForm } from '@/lib/owner-clinic-form'
 import { ownerFeaturesRequest } from '@/lib/owner-api'
 import { OwnerClinicEditor } from '@/components/owner/OwnerClinicEditor'
+import { NewClinicLogin } from '@/components/owner/NewClinicLogin'
+import { suggestClinicSlug } from '@/lib/clinic-registration'
 import { OwnerFeaturesManager } from '@/components/owner/OwnerFeaturesManager'
 import { OwnerField, ownerControl, ownerSelect } from '@/components/owner/OwnerFormParts'
 import { OwnerPackages } from '@/components/owner/OwnerPackages'
@@ -33,7 +35,7 @@ import { OwnerClinicDeletion } from '@/components/owner/OwnerClinicDeletion'
 import { OwnerPlatformSettings } from '@/components/owner/OwnerPlatformSettings'
 import { useLanguage } from '@/context/LanguageContext'
 import { cleanPhoneForWhatsApp } from '@/lib/countryPhoneHelper'
-import { syncClinicScheduleToMainBranch, formatWeeklyScheduleSummary } from '@/lib/branchService'
+import { syncClinicScheduleToMainBranch } from '@/lib/branchService'
 import OwnerBranchManager from '@/components/owner/OwnerBranchManager'
 import { serverMessage, doctorDisplayName } from '@/lib/utils'
 import { findAreaById } from '@/data/egyptGeographicData'
@@ -41,43 +43,8 @@ import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { LatchedModal, Modal, ModalFooter, ModalHeader } from '@/components/ui/modal'
 import { ActionMenu } from '@/components/common/ActionMenu'
 
-function formatTime12(timeStr?: string, isRtl: boolean = true): string {
-  if (!timeStr) return ''
-  const [hStr, mStr] = timeStr.split(':')
-  let h = parseInt(hStr, 10)
-  const m = mStr || '00'
-  if (isNaN(h)) return timeStr
-  const period = h >= 12 ? (isRtl ? 'م' : 'PM') : (isRtl ? 'ص' : 'AM')
-  h = h % 12 || 12
-  return `${h}:${m} ${period}`
-}
-
 function getLocalDate(): string {
   return new Date(new Date().getTime() - new Date().getTimezoneOffset() * 60000).toISOString().split('T')[0]
-}
-
-function getDoctorScheduleSummary(weeklySchedule?: any[], isRtl: boolean = true): { summaryText: string; count: number } {
-  const defStart = isRtl ? '05:00 م' : '05:00 PM'
-  const defEnd = isRtl ? '10:00 م' : '10:00 PM'
-  if (!Array.isArray(weeklySchedule) || weeklySchedule.length === 0) {
-    return { summaryText: isRtl ? 'السبت - الخميس (05:00 م - 10:00 م)' : 'Sat - Thu (05:00 PM - 10:00 PM)', count: 6 }
-  }
-  const openDays = weeklySchedule.filter((s: any) => s.isOpen !== false)
-  if (openDays.length === 0) {
-    return { summaryText: isRtl ? 'مغلق طوال الأسبوع' : 'Closed all week', count: 0 }
-  }
-  const first = openDays[0]
-  const range = `${first?.start ? formatTime12(first.start, isRtl) : defStart} - ${first?.end ? formatTime12(first.end, isRtl) : defEnd}`
-  if (openDays.length === 7) {
-    return {
-      summaryText: isRtl ? `يومياً (${range})` : `Daily (${range})`,
-      count: 7
-    }
-  }
-  return {
-    summaryText: isRtl ? `${openDays.length} أيام (${range})` : `${openDays.length} days (${range})`,
-    count: openDays.length
-  }
 }
 
 /** Owner payment changes go through the server (referral confirmation / refund hooks). */
@@ -190,7 +157,6 @@ function OwnerDashboard() {
 
   // Doctors Tab State
   const [doctorsSearchQuery, setDoctorsSearchQuery] = useState('')
-  const [scheduleModalClinic, setScheduleModalClinic] = useState<any | null>(null)
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'unpaid' | 'expiring_soon'>('all')
 
   // Payment Settlement Modal State (خانة تسديد حساب الدكتور والعيادة)
@@ -238,6 +204,9 @@ function OwnerDashboard() {
     setNewRequestsCount(newRequestsCount)
   }, [newRequestsCount, setNewRequestsCount])
 
+  /** Links and usernames already used, so suggested ones are free. */
+  const takenSlugs = useMemo(() => clinics.flatMap((c) => [c.slug, c.doctorUsername, c.assistantUsername]).filter(Boolean).map(String), [clinics])
+
   const handleCreateClinicFromRequest = (req: ClinicRegistrationRequest) => {
     if (req.status === 'clinic_created' || req.createdClinicId) {
       toast.error(isRtl ? 'تم إنشاء عيادة لهذا الطلب مسبقاً!' : 'A clinic was already created for this request!')
@@ -249,13 +218,7 @@ function OwnerDashboard() {
       .trim()
       .replace(/[^a-z0-9]/g, '-')
       .replace(/-+/g, '-')
-      .replace(/^-|-$/g, '') || 'clinic-' + Date.now().toString(36)
-
-    // Generate strong initial password
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%'
-    const rnd = new Uint8Array(9)
-    crypto.getRandomValues(rnd)
-    const password = [...rnd].map((n) => chars[n % chars.length]).join('')
+      .replace(/^-|-$/g, '') || suggestClinicSlug(req.doctorName || '', takenSlugs) || 'clinic-' + Date.now().toString(36)
 
     setEditingId(null)
     setSelectedRequestIdForCreation(req.id)
@@ -272,7 +235,7 @@ function OwnerDashboard() {
       heroImage: req.doctorPhotoUrl || '',
       mapsLink: req.mapsLink || '',
       slug,
-    }, { doctorPassword: password })
+    })
 
     setActiveTab('add')
     toast.success(isRtl ? `تم استيراد بيانات طلب ${req.doctorName} بنجاح!` : `Request data for ${req.doctorName} imported!`)
@@ -289,6 +252,9 @@ function OwnerDashboard() {
 
   /** Features hidden for every clinic (Features page). */
   const [platformHidden, setPlatformHidden] = useState<string[]>([])
+
+  /** Sign-in details of the clinic just created, shown once for the owner to send. */
+  const [newLogin, setNewLogin] = useState<{ clinicName: string; slug: string; username: string; password: string } | null>(null)
 
   /** The open clinic editor; `key` restarts it with fresh values. */
   const [editor, setEditor] = useState<{ key: number; form: ClinicForm } | null>(null)
@@ -783,9 +749,8 @@ function OwnerDashboard() {
 
       // Usernames are optional aliases and must be globally unique.
       // Keep passwords as hashes; an empty password field never resets the account.
-      const aliases = [form.doctorUsername.trim().toLowerCase(), form.assistantUsername.trim().toLowerCase()].filter(Boolean)
+      const aliases = [form.doctorUsername.trim().toLowerCase()].filter(Boolean)
       if (aliases.some(a => !/^[a-z0-9._-]{3,32}$/.test(a)) ||
-          new Set(aliases).size !== aliases.length ||
           clinics.some(c => c.id !== editingId && [c.doctorUsername, c.assistantUsername, c.doctorEmail, c.assistantEmail].some(
             (v: unknown) => typeof v === 'string' && aliases.includes(v.trim().toLowerCase())
           ))) {
@@ -797,17 +762,14 @@ function OwnerDashboard() {
       // settings. Leaving the password boxes empty must never reset login.
       const accountChanges = {
         ...(form.doctorPassword ? { doctorPasswordHash: await hashPassword(form.doctorPassword), doctorPassword: '' } : {}),
-        ...(form.assistantPassword ? { assistantPasswordHash: await hashPassword(form.assistantPassword), assistantPassword: '' } : {}),
       }
       const initial = editor?.form || form
       const patch = formToClinicPatch(form, clinic, initial, packages.find((p) => p.name === form.packageName) || null)
-      const loginChanged = Boolean(clinic) && (['doctorEmail', 'doctorUsername', 'assistantEmail', 'assistantUsername'] as const).some(
+      const loginChanged = Boolean(clinic) && (['doctorEmail', 'doctorUsername'] as const).some(
         (key) => patch[key] !== undefined && String(patch[key]) !== String(clinic?.[key] || '').toLowerCase())
-      const scheduleChanged = patch.weeklySchedule !== undefined
       const newMessage = typeof patch.ownerMessage === 'string' ? patch.ownerMessage.trim() : ''
       const clinicData: Record<string, any> = {
         ...patch,
-        ...(scheduleChanged ? { workingHours: formatWeeklyScheduleSummary(form.weeklySchedule, true) } : {}),
         ...accountChanges,
         ...(Object.keys(accountChanges).length > 0 || loginChanged ? { credentialsVersion: Date.now() } : {}),
         ...(clinic ? {} : { slug, aiResponsesCount: 0 }),
@@ -818,13 +780,12 @@ function OwnerDashboard() {
         await updateDoc(doc(db, 'clinics', editingId), clinicData)
         await syncClinicScheduleToMainBranch(
           editingId,
-          scheduleChanged ? form.weeklySchedule : undefined,
-          scheduleChanged ? clinicData.workingHours : undefined,
+          undefined,
+          undefined,
           {
             ...(patch.clinicAddress !== undefined ? { address: clinicAddress } : {}),
             ...(patch.mapsLink !== undefined ? { mapsLink: form.mapsLink } : {}),
             ...(patch.clinicPhone !== undefined ? { phone: clinicPhone } : {}),
-            ...(patch.maxDailyBookings !== undefined ? { maxDailyBookings: form.maxDailyBookings } : {}),
           }
         )
         await syncClinicFeatures(editingId)
@@ -904,42 +865,37 @@ function OwnerDashboard() {
           } catch (err) {
             console.warn('Could not link trial request:', err)
           }
-          // Register the main branch from the request (branch photo, location,
-          // governorate/area) so it shows on the clinic's public page. Owner
-          // registered branches start closed until the doctor sets the schedule.
-          const sourceRequest = allTrialRequests.find((r) => r.id === selectedRequestIdForCreation)
-          if (sourceRequest && (sourceRequest.branchPhotoUrl || sourceRequest.mapsLink || sourceRequest.governorate)) {
-            const geo = sourceRequest.areaId ? findAreaById(String(sourceRequest.areaId)) : null
-            await fetch(`/api/clinic/${encodeURIComponent(slug.trim().toLowerCase())}/branches`, {
-              method: 'POST',
-              credentials: 'same-origin',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                name: 'الفرع الرئيسي',
-                isMain: true,
-                governorate: sourceRequest.governorate || '',
-                city: geo?.city.nameAr || sourceRequest.city || '',
-                area: sourceRequest.city || '',
-                address: sourceRequest.address || clinicAddress || '',
-                mapsLink: sourceRequest.mapsLink || '',
-                ...(typeof sourceRequest.latitude === 'number' && typeof sourceRequest.longitude === 'number'
-                  ? { latitude: sourceRequest.latitude, longitude: sourceRequest.longitude }
-                  : {}),
-                phone: clinicPhone || doctorPhone || '',
-                whatsapp: doctorPhone || '',
-                image: sourceRequest.branchPhotoUrl || '',
-              }),
-            })
-              .then((res) => {
-                if (!res.ok) throw new Error(String(res.status))
-              })
-              .catch(() => {
-                toast.warning(isRtl
-                  ? 'تم إنشاء العيادة، لكن تعذر تسجيل الفرع الرئيسي من بيانات الطلب. أضفه من إدارة الفروع.'
-                  : 'Clinic created, but the main branch from the request could not be registered. Add it from branch management.')
-              })
-          }
           setSelectedRequestIdForCreation(null)
+        }
+
+        // Every clinic starts with a main branch: it holds the working hours.
+        // A join request also brings the branch photo and location.
+        const source: any = allTrialRequests.find((r) => r.id === selectedRequestIdForCreation) || {}
+        const geo = source.areaId ? findAreaById(String(source.areaId)) : null
+        const branchRes = await fetch(`/api/clinic/${encodeURIComponent(slug)}/branches`, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            name: 'الفرع الرئيسي',
+            isMain: true,
+            governorate: source.governorate || '',
+            city: geo?.city.nameAr || source.city || '',
+            area: source.city || '',
+            address: source.address || clinicAddress || '',
+            mapsLink: source.mapsLink || form.mapsLink || '',
+            ...(typeof source.latitude === 'number' && typeof source.longitude === 'number'
+              ? { latitude: source.latitude, longitude: source.longitude }
+              : {}),
+            phone: clinicPhone || doctorPhone || '',
+            whatsapp: doctorPhone || clinicPhone || '',
+            image: source.branchPhotoUrl || '',
+          }),
+        }).catch(() => null)
+        if (!branchRes?.ok) {
+          toast.warning(isRtl
+            ? 'تم إنشاء العيادة، لكن تعذر تسجيل الفرع الرئيسي. أضفه من إدارة الفروع.'
+            : 'Clinic created, but its main branch could not be registered. Add it from branch management.')
         }
 
         await syncClinicFeatures(newDoc.id)
@@ -961,7 +917,7 @@ function OwnerDashboard() {
           clinicId: newDoc.id,
           details: { clinicName, doctorName }
         })
-        toast.success((isRtl ? 'تم حفظ العيادة بكامل تفاصيلها بنجاح!' : 'Clinic saved with all its details!'))
+        setNewLogin({ clinicName, slug, username: form.doctorUsername.trim().toLowerCase() || form.doctorEmail.trim(), password: form.doctorPassword })
       }
 
       setEditingId(null)
@@ -1495,7 +1451,6 @@ function OwnerDashboard() {
                     </tr>
                   ) : (
                     filteredDoctors.map((c) => {
-                      const schedInfo = getDoctorScheduleSummary(c.weeklySchedule, isRtl)
                       const expInfo = getDoctorExpirationInfo(c.expirationDate, c.isActive, isRtl)
                       const numericPrice = resolveDoctorNumericPrice(c, packages)
                       const paid = Number(c.paidAmount ?? (c.isPaid ? numericPrice : 0))
@@ -1559,7 +1514,6 @@ function OwnerDashboard() {
                                     key: 'copy', label: isRtl ? 'نسخ رقم الهاتف' : 'Copy phone number', icon: <Copy className="size-4" />, hidden: !primaryPhone,
                                     onSelect: () => { navigator.clipboard.writeText(primaryPhone).then(() => toast.success(isRtl ? 'تم نسخ الرقم' : 'Number copied'), () => toast.error(isRtl ? 'تعذر النسخ' : 'Could not copy')) },
                                   },
-                                  { key: 'hours', label: (isRtl ? 'مواعيد العمل' : 'Working hours') + ` (${schedInfo.count})`, icon: <Clock className="size-4" />, onSelect: () => setScheduleModalClinic(c) },
                                   { key: 'edit', label: isRtl ? 'تعديل العيادة والاشتراك' : 'Edit clinic & subscription', icon: <Edit className="size-4" />, onSelect: () => handleEdit(c) },
                                   {
                                     key: 'branches', label: isRtl ? 'إدارة الفروع' : 'Manage branches', icon: <Building2 className="size-4" />,
@@ -1578,23 +1532,6 @@ function OwnerDashboard() {
               </table>
             </div>
           </div>
-
-          {/* Weekly Schedule Details Modal */}
-          <LatchedModal value={scheduleModalClinic} onClose={() => setScheduleModalClinic(null)} size="sm" mobile="sheet" dir={dir}>{(clinic) => (<>
-            <ModalHeader icon={<Clock />} title={isRtl ? 'مواعيد العمل' : 'Working hours'} description={tDynamic(clinic.clinicName)} />
-            <ul className="yc-body divide-y divide-slate-100 dark:divide-white/10">
-              {Array.isArray(clinic.weeklySchedule) && clinic.weeklySchedule.length > 0 ? clinic.weeklySchedule.map((s: any, idx: number) => (
-                <li key={idx} className="flex items-center justify-between py-2.5 text-sm">
-                  <span className="font-bold text-[#061A38] dark:text-white">{tDynamic(s.day || s.id)}</span>
-                  <span className={s.isOpen !== false ? 'font-bold tabular-nums text-slate-700 dark:text-slate-200' : 'text-slate-500'}>
-                    {s.isOpen !== false ? `${formatTime12(s.start, isRtl)} - ${formatTime12(s.end, isRtl)}` : (isRtl ? 'إجازة' : 'Day off')}
-                  </span>
-                </li>
-              )) : (
-                <li className="py-6 text-center text-sm text-slate-500">{isRtl ? 'السبت للخميس من 5 لـ 10 مساءً (الافتراضي)' : 'Saturday to Thursday, 5 to 10 PM (default)'}</li>
-              )}
-            </ul>
-          </>)}</LatchedModal>
 
           <LatchedModal value={paymentModalClinic} onClose={() => setPaymentModalClinic(null)} size="md" mobile="sheet" dir={dir} dismissible={!isSubmittingPayment}>{(clinic) => {
             const price = resolveDoctorNumericPrice(clinic, packages)
@@ -1690,6 +1627,7 @@ function OwnerDashboard() {
           requestId={selectedRequestIdForCreation}
           platformHidden={platformHidden}
           branches={editingClinic ? getClinicRealBranches(editingClinic) : []}
+          takenSlugs={takenSlugs}
           saving={isLoading}
           onPickRequest={handleCreateClinicFromRequest}
           onSave={handleSaveClinic}
@@ -1698,6 +1636,8 @@ function OwnerDashboard() {
           onManageBranches={(clinic) => setSelectedBranchesModal({ clinic, branches: getClinicRealBranches(clinic) })}
         />
       )}
+
+      <NewClinicLogin login={newLogin} onClose={() => setNewLogin(null)} />
 
       {activeTab === 'features' && (
         <OwnerFeaturesManager

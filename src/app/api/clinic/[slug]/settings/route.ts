@@ -315,8 +315,10 @@ export async function POST(
       clinic: { ...account.clinic, ...cleanedPayload, id: clinicId },
     }).catch(() => null)
 
-    // Sync schedule to main branch if weeklySchedule provided
-    if (Array.isArray(cleanedPayload.weeklySchedule) && cleanedPayload.weeklySchedule.length > 0) {
+    // Keep the main branch in step with the clinic's booking limit (and with
+    // the hours sent by pages opened before hours moved to the branches page).
+    const sentHours = Array.isArray(cleanedPayload.weeklySchedule) && cleanedPayload.weeklySchedule.length > 0
+    if (sentHours || cleanedPayload.maxDailyBookings !== undefined) {
       try {
         const groups = await Promise.all([
           queryDocumentsByField('branches', 'clinicId', clinicId),
@@ -325,8 +327,10 @@ export async function POST(
         const branches = [...new Map(groups.flat().map(branch => [String(branch.id), branch])).values()]
         const main = branches.find(branch => branch.isMain === true) || (branches.length === 1 ? branches[0] : null)
         if (main) await commitDocumentPatches([{ path: `branches/${main.id}`, data: {
-          weeklySchedule: cleanedPayload.weeklySchedule,
-          workingHours: formatWeeklyScheduleSummary(cleanedPayload.weeklySchedule, true),
+          ...(sentHours ? {
+            weeklySchedule: cleanedPayload.weeklySchedule,
+            workingHours: formatWeeklyScheduleSummary(cleanedPayload.weeklySchedule as any[], true),
+          } : {}),
           ...(cleanedPayload.maxDailyBookings !== undefined ? { maxDailyBookings: Math.max(0, Number(cleanedPayload.maxDailyBookings) || 0) } : {}),
           updatedAt: new Date().toISOString(),
         } }])
