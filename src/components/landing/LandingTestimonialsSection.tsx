@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import {
   Star,
   MessageSquarePlus,
@@ -41,6 +41,13 @@ export function LandingTestimonialsSection({
   const [honeypot, setHoneypot] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [submitted, setSubmitted] = useState(false)
+
+  // The welcome message sent to doctors links straight to the form (?review=1).
+  useEffect(() => {
+    if (!showFeedback || new URLSearchParams(window.location.search).get('review') !== '1') return
+    const timer = window.setTimeout(() => setModalOpen(true), 0)
+    return () => window.clearTimeout(timer)
+  }, [showFeedback])
 
   const approvedFeedbacks = (feedbacks || []).filter(
     (f) => f.approved && f.visible !== false

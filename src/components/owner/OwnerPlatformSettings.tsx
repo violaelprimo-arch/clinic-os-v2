@@ -1,16 +1,14 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
-import { BellRing, Download, KeyRound, Languages, Loader2, Phone, Pill, Plus, Trash2 } from 'lucide-react'
-import { toast } from 'sonner'
+import { BellRing, Download, KeyRound, Loader2, Phone, Pill, Plus, Trash2 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { PasswordInput } from '@/components/ui/password-input'
 import { Switch } from '@/components/ui/switch'
 import { PhoneInputWithCountry } from '@/components/ui/PhoneInputWithCountry'
 import { useLanguage } from '@/context/LanguageContext'
-import { serverMessage } from '@/lib/utils'
 import { MedicineSyncMonitorWidget } from './MedicineSyncMonitorWidget'
+import { OwnerWelcomeMessage } from './OwnerWelcomeMessage'
 import { OwnerField, OwnerSection, ownerControl, ownerSelect } from './OwnerFormParts'
 
 type SupportNumber = { phone: string; label: string; isActive: boolean }
@@ -43,7 +41,7 @@ export function OwnerPlatformSettings(p: OwnerPlatformSettingsProps) {
     <div className="space-y-4 pb-20" data-owner-page="settings">
       <OwnerSection title={L('مفاتيح الخدمات', 'Service keys')} hint={L('بتتحفظ على السيرفر ومش بتظهر تاني هنا', 'Stored on the server and never shown here again')} icon={KeyRound}>
         <div className="grid gap-4 md:grid-cols-2">
-          <OwnerField label={L('مفتاح OpenAI', 'OpenAI key')} hint={`${L('للمساعد الذكي والترجمة التلقائية', 'For the AI assistant and automatic translation')}. ${keyState(p.savedKeys.ai)}`}>
+          <OwnerField label={L('مفتاح OpenAI', 'OpenAI key')} hint={`${L('للمساعد الذكي', 'For the AI assistant')}. ${keyState(p.savedKeys.ai)}`}>
             <PasswordInput dir="ltr" autoComplete="off" value={p.aiKey} onChange={(e) => p.onAiKey(e.target.value)} placeholder="sk-..." aria-label={L('مفتاح OpenAI', 'OpenAI key')} className={ownerControl} />
           </OwnerField>
           <OwnerField label={L('مفتاح Resend للإيميل', 'Resend email key')} hint={`${L('لإرسال كود استعادة كلمة المرور', 'Sends password recovery codes')}. ${keyState(p.savedKeys.resend)}`}>
@@ -76,15 +74,14 @@ export function OwnerPlatformSettings(p: OwnerPlatformSettingsProps) {
         </div>
       </OwnerSection>
 
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        <OwnerSection title={L('تنبيه طلبات الانضمام', 'Join request alerts')} hint={L('العيادة اللي رقمها يبعت التنبيه لأرقام الدعم على واتساب', 'The clinic whose WhatsApp number alerts the support numbers')} icon={BellRing}>
-          <select value={p.alertSender} onChange={(e) => p.onAlertSender(e.target.value)} aria-label={L('العيادة المرسلة', 'Sending clinic')} className={ownerSelect}>
-            <option value="">{L('بدون تنبيه', 'No alert')}</option>
-            {p.clinics.map((c) => <option key={c.id} value={c.id}>{tDynamic(c.clinicName || c.slug || c.id)}</option>)}
-          </select>
-        </OwnerSection>
-        <TranslationSection />
-      </div>
+      <OwnerWelcomeMessage />
+
+      <OwnerSection title={L('تنبيه طلبات الانضمام', 'Join request alerts')} hint={L('العيادة اللي رقمها يبعت التنبيه لأرقام الدعم على واتساب', 'The clinic whose WhatsApp number alerts the support numbers')} icon={BellRing}>
+        <select value={p.alertSender} onChange={(e) => p.onAlertSender(e.target.value)} aria-label={L('العيادة المرسلة', 'Sending clinic')} className={ownerSelect}>
+          <option value="">{L('بدون تنبيه', 'No alert')}</option>
+          {p.clinics.map((c) => <option key={c.id} value={c.id}>{tDynamic(c.clinicName || c.slug || c.id)}</option>)}
+        </select>
+      </OwnerSection>
 
       <OwnerSection collapsible defaultOpen={false} title={L('دليل الأدوية', 'Medicine catalog')} hint={L('مزامنة الأسعار وسجلها', 'Price sync and its log')} icon={Pill}>
         <MedicineSyncMonitorWidget />
@@ -107,75 +104,5 @@ export function OwnerPlatformSettings(p: OwnerPlatformSettingsProps) {
         </Button>
       </div>
     </div>
-  )
-}
-
-/** Status of the automatic Arabic-to-English translation, with a manual run. */
-function TranslationSection() {
-  const { isRtl } = useLanguage()
-  const L = (ar: string, en: string) => (isRtl ? ar : en)
-  const [state, setState] = useState<{ status: string; pending: number } | null>(null)
-  const [busy, setBusy] = useState(false)
-
-  const load = useCallback(async () => {
-    const results = await Promise.all(['owner', 'landing'].map((scope) =>
-      fetch(`/api/content-translations?scope=${scope}`, { credentials: 'same-origin', cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).catch(() => null)))
-    const known = results.filter(Boolean)
-    if (!known.length) return setState({ status: 'failed', pending: 0 })
-    const order = ['no_key', 'failed', 'translating', 'ready']
-    setState({
-      status: order.find((s) => known.some((r) => r.status === s)) || 'ready',
-      pending: known.reduce((n, r) => n + (Number(r.pending) || 0), 0),
-    })
-  }, [])
-  useEffect(() => { void load() }, [load])
-  useEffect(() => {
-    if (state?.status !== 'translating') return
-    const timer = window.setTimeout(() => void load(), 6000)
-    return () => window.clearTimeout(timer)
-  }, [state, load])
-
-  const translateNow = async () => {
-    setBusy(true)
-    try {
-      for (const scope of ['owner', 'landing']) {
-        const res = await fetch('/api/content-translations', {
-          method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ scope }),
-        })
-        const data = await res.json().catch(() => ({}))
-        if (!res.ok) throw new Error(data.error)
-      }
-      await load()
-    } catch (error) {
-      toast.error(serverMessage((error as Error).message, isRtl) || L('الترجمة مشتغلتش، جرّب تاني', 'Translation did not start. Try again.'))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const text = !state
-    ? L('بنشوف الحالة', 'Checking')
-    : state.status === 'no_key'
-      ? L('محتاجة مفتاح OpenAI. ضيفه فوق واحفظ، والترجمة تشتغل لوحدها.', 'Needs an OpenAI key. Add it above and save; translation then runs on its own.')
-      : state.status === 'failed'
-        ? L('آخر محاولة منجحتش. راجع مفتاح OpenAI ورصيده.', 'The last attempt failed. Check the OpenAI key and its balance.')
-        : state.status === 'translating'
-          ? L(`بنترجم ${state.pending} نص`, `Translating ${state.pending} texts`)
-          : L('كل النصوص مترجمة', 'Everything is translated')
-
-  return (
-    <OwnerSection
-      title={L('الترجمة التلقائية', 'Automatic translation')}
-      hint={L('أي حاجة تكتبها بالعربي للعيادات والباقات والموقع بتظهر إنجليزي في الوضع الإنجليزي. بيانات المرضى مش بتتترجم.', 'What you write in Arabic for clinics, plans and the website shows in English in English mode. Patient data is never translated.')}
-      icon={Languages}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <p role="status" className={`text-sm font-bold ${state?.status === 'no_key' || state?.status === 'failed' ? 'text-amber-700 dark:text-amber-300' : 'text-slate-700 dark:text-slate-200'}`}>{text}</p>
-        <Button type="button" variant="outline" onClick={translateNow} disabled={busy || !state || state.status === 'translating' || state.status === 'no_key'} className="h-10 cursor-pointer rounded-xl text-sm font-bold">
-          {busy && <Loader2 className="size-4 animate-spin" />}
-          {L('ترجم الآن', 'Translate now')}
-        </Button>
-      </div>
-    </OwnerSection>
   )
 }
