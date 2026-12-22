@@ -9,6 +9,7 @@ import { LatchedModal, ModalHeader, ModalBody, ModalFooter } from '@/components/
 import { A4LabReport } from '@/components/clinic/lab/A4LabReport'
 import { A4SheetFrame, printSheetElement } from '@/components/clinic/patient/A4SheetFrame'
 import { useLanguage } from '@/context/LanguageContext'
+import { previousLabValues } from '@/lib/lab-insights'
 import { LAB_STATUS_LABELS, type LabOrder, type LabResultRecord } from '@/lib/clinic-erp'
 
 type ReportItem = { order: LabOrder; result: LabResultRecord; isRadiology: boolean }
@@ -228,7 +229,7 @@ export function PatientLabResultsSection({
             />
             <ModalBody className="space-y-3 bg-slate-100 dark:bg-slate-900">
               <A4SheetFrame>
-                <div ref={sheetRef} className="bg-white">
+                <div ref={sheetRef}>
                   <A4LabReport
                     clinic={clinic || {}}
                     reportType={item.isRadiology ? 'radiology' : 'lab'}
@@ -237,14 +238,16 @@ export function PatientLabResultsSection({
                     orderNumber={item.order.orderNumber}
                     reportTitle={(item.order.tests || []).map((t) => t.testName).join(' • ')}
                     date={item.order.orderDate}
-                    sampleCollectedAt={item.result.sampleCollectedAt}
                     approvedBy={item.result.approvedBy}
                     rows={item.result.rows || []}
                     radiologyModality={item.result.radiologyModality || item.order.radiologyModality}
                     radiologyFindings={item.result.radiologyFindings}
                     radiologyImpression={item.result.radiologyImpression}
                     radiologyRecommendations={item.result.radiologyRecommendations}
+                    attachments={item.result.radiologyAttachments}
                     notes={item.result.notes}
+                    previous={item.isRadiology ? undefined : previousLabValues(item.order, item.result.rows || [], results, orders)}
+                    checkToken={item.result.checkToken}
                   />
                 </div>
               </A4SheetFrame>

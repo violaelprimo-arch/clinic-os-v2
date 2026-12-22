@@ -3,6 +3,7 @@ import { resolveStaffAccess } from '@/lib/staff-permissions'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { authenticateOwnerRequest } from '@/lib/server/owner-access'
 import { sameOriginMutation } from '@/lib/server/push-access'
+import { normalizeLabSettings } from '@/lib/lab-settings'
 import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { matchesBranchFilter } from '@/lib/financial-reporting'
 import {
@@ -24,6 +25,9 @@ import {
   type LabResultRecord,
   type LabTestDefinition,
 } from '@/lib/clinic-erp'
+import { criticalLabRows, isLabPackage } from '@/lib/lab-insights'
+import { createServerNotification } from '@/lib/server/clinic-notifications'
+import { createLabCheckToken } from '@/lib/server/lab-report-check'
 import { buildLabResultWhatsAppSummary } from '@/lib/lab-result-message'
 import {
   checkInLabOrderServer,
@@ -31,6 +35,7 @@ import {
   createLabOrderServer,
   executeLabQueueActionServer,
   getCairoTimestampParts,
+  settleLabPartnerServer,
   transitionLabOrderServer,
   type LabQueueAction,
 } from '@/lib/server/erp-store'
@@ -82,6 +87,8 @@ async function sendLabResultWhatsApp(params: {
  * in full (study, findings, impression); lab results keep the short "ready" notice.
  */
 function notifyApprovedLabResult(order: LabOrder, orderId: string, clinicId: string, slug: string, clinic: any) {
+  // The owner can turn the automatic message off; staff then send it by hand.
+  if (!normalizeLabSettings(clinic?.labSettings).autoSendResults) return
   scheduleBackgroundTask(async () => {
     const fresh = ((await readDocument(`clinic_lab_orders/${orderId}`).catch(() => null)) as LabOrder | null) || order
     await sendLabResultWhatsApp({
@@ -95,6 +102,41 @@ function notifyApprovedLabResult(order: LabOrder, orderId: string, clinicId: str
     })
   }, 'lab-result-whatsapp')
 }
+
+/**
+ * Alerts the doctor in the clinic panel. The text has no patient name or value,
+ * because assistants may see the same list; the details are in the patient file.
+ * The same critical values never alert twice, a corrected result alerts again.
+ */
+async function notifyCriticalLabResult(
+  order: LabOrder,
+  orderId: string,
+  rows: LabResultRecord['rows'],
+  clinicId: string,
+  clinic: any,
+): Promise<boolean> {
+  const critical = criticalLabRows(rows)
+  if (!critical.length || !normalizeLabSettings(clinic?.labSettings).criticalAlerts) return false
+  const names = critical.slice(0, 4).map((r) => r.parameter).join('، ')
+  return createServerNotification({
+    clinicId,
+    branchId: order.branchId || undefined,
+    recipientType: 'doctor',
+    recipientTarget: clinicId,
+    type: 'lab_critical',
+    title: 'نتيجة تحليل حرجة',
+    body: `مريض ${order.patientCode ? `كود ${order.patientCode}` : 'المعمل'}، طلب ${order.orderNumber}: ${names}. افتح ملف المريض وراجع النتيجة.`,
+    eventId: `lab_critical_${orderId}_${critical.map((r) => `${r.parameter}=${r.value}`).join('|')}`,
+  }).then(() => true).catch((err) => {
+    console.error('[lab] critical alert failed:', err instanceof Error ? err.message : 'UNKNOWN')
+    return false
+  })
+}
+
+const cleanPartner = (body: any) => ({
+  name: String(body?.name || '').trim().slice(0, 100),
+  phone: String(body?.phone || '').trim().slice(0, 40),
+})
 
 async function resolveLabActor(req: NextRequest, slug: string) {
   const staff = await getCurrentClinicStaff(req, slug)
@@ -134,10 +176,13 @@ export async function GET(
       )
     }
 
-    const [tests, orders, results] = await Promise.all([
+    const [tests, orders, results, partners] = await Promise.all([
       queryAllDocumentsByField('clinic_lab_tests', 'clinicId', staff.clinicId),
       queryAllDocumentsByField('clinic_lab_orders', 'clinicId', staff.clinicId),
       queryAllDocumentsByField('clinic_lab_results', 'clinicId', staff.clinicId),
+      historyOnly || !isClinicFeatureEnabled(staff.clinic, 'labExternal')
+        ? []
+        : queryAllDocumentsByField('clinic_lab_partners', 'clinicId', staff.clinicId).catch(() => []),
     ])
 
     const requestedBranchId = searchParams.get('branchId') || ''
@@ -155,11 +200,16 @@ export async function GET(
 
     const safeOrders = filteredOrders
       .map((o) => redactPatientForStaff(o, staff.user.role, privacy, labPerms))
+      .map((o) => (o.referral && !staff.access.canViewFinancials ? { ...o, referral: { ...o.referral, cost: undefined } } : o))
       .sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')))
 
-    const safeResults = results
+    const safeResults = await Promise.all(results
       .filter((r: any) => !enforcedBranchId || allowedOrderIds.has(String(r.orderId || '')))
-      .map((r: any) => redactPatientForStaff(r, staff.user.role, privacy, labPerms))
+      .map(async (r: any) => ({
+        ...redactPatientForStaff(r, staff.user.role, privacy, labPerms),
+        // Only an approved result can be checked from its printed QR.
+        ...(r.approvedAt ? { checkToken: await createLabCheckToken(staff.clinicId, String(r.id)).catch(() => undefined) } : {}),
+      })))
 
     // Doctor workspace: only one patient's orders/results (small payload for the case summary).
     const patientIdParam = String(searchParams.get('patientId') || '').trim()
@@ -220,6 +270,7 @@ export async function GET(
           hasMore: currentPage < totalPages,
         },
         results: safeResults,
+        partners: (partners as any[]).filter((p) => p.isActive !== false),
         summary,
       },
       { headers: noStore },
@@ -264,9 +315,23 @@ async function handlePOST(
     if (action === 'upsert_test') {
       const name = String(body.name || '').trim()
       if (!name) return NextResponse.json({ error: 'اسم التحليل مطلوب' }, { status: 400, headers: noStore })
+      // A package sells several lab tests for one price; it can't hold another package.
+      const packageTestIds: string[] = Array.isArray(body.packageTestIds)
+        ? Array.from(new Set<string>(body.packageTestIds.map(String).filter((id: string) => /^[A-Za-z0-9_-]{1,128}$/.test(id)))).slice(0, 40)
+        : []
+      if (packageTestIds.length) {
+        if (!isClinicFeatureEnabled(staff.clinic, 'labPackages')) {
+          return NextResponse.json({ error: 'الباقات مش مفعلة لعيادتك' }, { status: 403, headers: noStore })
+        }
+        const parts = await Promise.all(packageTestIds.map((id) => readDocument(`clinic_lab_tests/${id}`)))
+        if (packageTestIds.length < 2 || parts.some((t: any) => !t || t.clinicId !== staff.clinicId || t.category === 'radiology' || isLabPackage(t))) {
+          return NextResponse.json({ error: 'اختار تحليلين أو أكتر من دليل المعمل' }, { status: 400, headers: noStore })
+        }
+      }
       const payload = {
         clinicId: staff.clinicId,
         name,
+        packageTestIds,
         code: String(body.code || `T-${Date.now().toString().slice(-4)}`).trim(),
         category: body.category === 'radiology' ? 'radiology' : 'lab',
         modality: String(body.modality || '').trim(),
@@ -345,7 +410,98 @@ async function handlePOST(
       if (!existingTest || existingTest.clinicId !== staff.clinicId) {
         return NextResponse.json({ error: 'التحليل غير موجود' }, { status: 404, headers: noStore })
       }
+      const usedIn = (await queryAllDocumentsByField('clinic_lab_tests', 'clinicId', staff.clinicId))
+        .find((t: any) => isLabPackage(t) && t.packageTestIds.includes(testId))
+      if (usedIn) {
+        return NextResponse.json({ error: `التحليل ده جوه باقة "${usedIn.name}". شيله من الباقة الأول.` }, { status: 409, headers: noStore })
+      }
       await deleteDocument(`clinic_lab_tests/${testId}`)
+      return NextResponse.json({ success: true }, { headers: noStore })
+    }
+
+    const partnerActions = ['upsert_partner', 'delete_partner', 'refer_order', 'receive_referral', 'cancel_referral', 'settle_partner']
+    if (partnerActions.includes(action)) {
+      if (!isClinicFeatureEnabled(staff.clinic, 'labExternal')) {
+        return NextResponse.json({ error: 'المعامل الخارجية مش مفعلة لعيادتك' }, { status: 403, headers: noStore })
+      }
+      const canSeeMoney = staff.access.canViewFinancials
+      const partnerId = String(body.partnerId || '').trim()
+      if (partnerId && !/^[A-Za-z0-9_-]{1,128}$/.test(partnerId)) {
+        return NextResponse.json({ error: 'المعمل الخارجي مش موجود' }, { status: 404, headers: noStore })
+      }
+      const partner = partnerId ? await readDocument(`clinic_lab_partners/${partnerId}`) : null
+      if (partnerId && (!partner || partner.clinicId !== staff.clinicId)) {
+        return NextResponse.json({ error: 'المعمل الخارجي مش موجود' }, { status: 404, headers: noStore })
+      }
+
+      if (action === 'upsert_partner') {
+        const data = cleanPartner(body)
+        if (!data.name) return NextResponse.json({ error: 'اكتب اسم المعمل' }, { status: 400, headers: noStore })
+        if (partner) {
+          await writeDocument(`clinic_lab_partners/${partnerId}`, { ...data, updatedAt: nowIso }, true)
+          return NextResponse.json({ success: true, id: partnerId }, { headers: noStore })
+        }
+        const id = await createDocument('clinic_lab_partners', { clinicId: staff.clinicId, ...data, isActive: true, createdAt: nowIso, updatedAt: nowIso })
+        return NextResponse.json({ success: true, id }, { headers: noStore })
+      }
+      if (action === 'delete_partner') {
+        if (!partner) return NextResponse.json({ error: 'المعمل الخارجي مش موجود' }, { status: 404, headers: noStore })
+        // Hidden, not deleted: its old samples and what is still owed stay readable.
+        await writeDocument(`clinic_lab_partners/${partnerId}`, { isActive: false, updatedAt: nowIso }, true)
+        return NextResponse.json({ success: true }, { headers: noStore })
+      }
+      if (action === 'settle_partner') {
+        if (!canSeeMoney) return NextResponse.json({ error: 'الحسابات مش متاحة لحسابك' }, { status: 403, headers: noStore })
+        const orderIds = (Array.isArray(body.orderIds) ? body.orderIds : []).map(String).filter((id: string) => /^[A-Za-z0-9_-]{1,128}$/.test(id))
+        const paid = await settleLabPartnerServer({
+          clinicId: staff.clinicId,
+          partnerId,
+          orderIds,
+          paymentMethod: ['cash', 'instapay', 'wallet', 'bank_transfer'].includes(body.paymentMethod) ? body.paymentMethod : 'cash',
+          branchId: assistantBranchId || undefined,
+          actor,
+          actorRole: String(staff.user.role),
+        })
+        return NextResponse.json({ success: true, ...paid }, { headers: noStore })
+      }
+
+      const orderId = String(body.orderId || '').trim()
+      const existing = (await readDocument(`clinic_lab_orders/${orderId}`)) as LabOrder | null
+      if (!existing || existing.clinicId !== staff.clinicId) {
+        return NextResponse.json({ error: 'طلب التحليل غير موجود' }, { status: 404, headers: noStore })
+      }
+      if (assistantBranchId && !matchesBranchFilter(existing.branchId, assistantBranchId)) {
+        return NextResponse.json({ error: 'الطلب ده تبع فرع تاني' }, { status: 403, headers: noStore })
+      }
+      if (existing.referral?.paidAt) {
+        return NextResponse.json({ error: 'الطلب ده اتحاسب مع المعمل الخارجي خلاص' }, { status: 409, headers: noStore })
+      }
+      if (action === 'refer_order') {
+        if (!partner) return NextResponse.json({ error: 'اختار المعمل الخارجي' }, { status: 400, headers: noStore })
+        if (!['sample_collected', 'in_analysis', 'ready_for_review'].includes(existing.status)) {
+          return NextResponse.json({ error: 'اسحب العينة الأول، وبعدها ابعتها' }, { status: 409, headers: noStore })
+        }
+        await writeDocument(`clinic_lab_orders/${orderId}`, {
+          referral: {
+            partnerId,
+            partnerName: String(partner.name),
+            // Staff who can't see money don't change a cost that is already there.
+            cost: canSeeMoney ? Math.max(0, Number(body.cost) || 0) : Number(existing.referral?.cost) || 0,
+            note: String(body.note || '').trim().slice(0, 300),
+            sentAt: (existing.referral?.partnerId === partnerId && existing.referral.sentAt) || nowIso,
+            sentBy: actor,
+            // Fixing the cost or note keeps it received; another lab starts over.
+            receivedAt: existing.referral?.partnerId === partnerId ? existing.referral.receivedAt || '' : '',
+          },
+          updatedAt: nowIso,
+        }, true)
+        return NextResponse.json({ success: true }, { headers: noStore })
+      }
+      if (!existing.referral) return NextResponse.json({ error: 'الطلب ده مش مبعوت لمعمل خارجي' }, { status: 409, headers: noStore })
+      await writeDocument(`clinic_lab_orders/${orderId}`, {
+        referral: action === 'cancel_referral' ? null : { ...existing.referral, receivedAt: nowIso },
+        updatedAt: nowIso,
+      }, true)
       return NextResponse.json({ success: true }, { headers: noStore })
     }
 
@@ -534,6 +690,10 @@ async function handlePOST(
           res.order.transitionHistory?.at(-1)?.fromStatus !== 'approved' &&
           res.order.transitionHistory?.at(-1)?.fromStatus !== 'delivered') {
         notifyApprovedLabResult(res.order, String(body.orderId), staff.clinicId, slug, staff.clinic)
+        const approved = (await readDocument(`clinic_lab_results/${res.order.resultId}`).catch(() => null)) as LabResultRecord | null
+        if (approved && approved.clinicId === staff.clinicId) {
+          await notifyCriticalLabResult(res.order, String(body.orderId), approved.rows, staff.clinicId, staff.clinic)
+        }
       }
       return NextResponse.json({ success: true, order: res.order }, { headers: noStore })
     }
@@ -604,15 +764,17 @@ async function handlePOST(
         approvedAt: approve ? nowIso : '',
       }
       let resultId = String(body.resultId || order.resultId || '').trim()
+      let firstApprovedAt = approve ? nowIso : ''
       if (resultId) {
         const existingResult = await readDocument(`clinic_lab_results/${resultId}`).catch(() => null)
         if (existingResult && existingResult.clinicId === staff.clinicId) {
-          await writeDocument(`clinic_lab_results/${resultId}`, resultPayload, true)
+          firstApprovedAt = String(existingResult.firstApprovedAt || existingResult.approvedAt || firstApprovedAt)
+          await writeDocument(`clinic_lab_results/${resultId}`, { ...resultPayload, firstApprovedAt }, true)
         } else {
-          resultId = await createDocument('clinic_lab_results', resultPayload)
+          resultId = await createDocument('clinic_lab_results', { ...resultPayload, firstApprovedAt })
         }
       } else {
-        resultId = await createDocument('clinic_lab_results', resultPayload)
+        resultId = await createDocument('clinic_lab_results', { ...resultPayload, firstApprovedAt })
       }
       // Editing a result that was already handed over keeps it delivered.
       const nextStatus = approve ? (order.status === 'delivered' ? 'delivered' : 'approved') : 'ready_for_review'
@@ -642,13 +804,23 @@ async function handlePOST(
       if (approve && order.status !== 'approved' && order.status !== 'delivered') {
         notifyApprovedLabResult(order, orderId, staff.clinicId, slug, staff.clinic)
       }
-      return NextResponse.json({ success: true, resultId }, { headers: noStore })
+      const doctorAlerted = approve && resultPayload.resultType === 'lab'
+        ? await notifyCriticalLabResult(order, orderId, resultPayload.rows, staff.clinicId, staff.clinic)
+        : false
+      const checkToken = approve ? await createLabCheckToken(staff.clinicId, resultId).catch(() => undefined) : undefined
+      return NextResponse.json({ success: true, resultId, doctorAlerted, checkToken }, { headers: noStore })
     }
 
     return NextResponse.json({ error: 'إجراء غير معروف' }, { status: 400, headers: noStore })
   } catch (err: any) {
     if (err?.message === 'LAB_ORDER_NOT_FOUND') {
       return NextResponse.json({ error: 'طلب التحليل غير موجود' }, { status: 404, headers: noStore })
+    }
+    if (err?.message === 'LAB_PARTNER_NOTHING_DUE') {
+      return NextResponse.json({ error: 'مفيش مبلغ مستحق على الطلبات دي' }, { status: 409, headers: noStore })
+    }
+    if (err?.message === 'LAB_PARTNER_WRONG_BRANCH') {
+      return NextResponse.json({ error: 'فيه طلب تبع فرع تاني' }, { status: 403, headers: noStore })
     }
     if (err?.message === 'LAB_ORDER_ALREADY_BOOKED') {
       return NextResponse.json({ error: 'الطلب ده اتحجز قبل كده في المعمل' }, { status: 409, headers: noStore })

@@ -31,7 +31,8 @@ import {
   type SupplierRecord,
 } from '@/lib/clinic-erp'
 import { normalizePhoneDigits } from '@/lib/countryPhoneHelper'
-import { resolveExpenseDateYmd, resolvePurchaseDateYmd, toCairoYmd } from '@/lib/financial-reporting'
+import { expandLabPackage, isLabPackage } from '@/lib/lab-insights'
+import { matchesBranchFilter, resolveExpenseDateYmd, resolvePurchaseDateYmd, toCairoYmd } from '@/lib/financial-reporting'
 
 export interface ErpStoreAdapter {
   readDoc: (path: string) => Promise<any | null>
@@ -1335,6 +1336,84 @@ export async function consumeLabSuppliesForOrderServer(params: {
   })
 }
 
+/** Opens every booked package into its tests. Returns the same list when there is none. */
+async function openLabPackages(clinicId: string, tests: LabOrder['tests']): Promise<LabOrder['tests']> {
+  const read = async (id: string) => {
+    // Custom and master-list tests have ids that are not catalog documents.
+    if (!/^[A-Za-z0-9_-]{1,128}$/.test(id) || id.startsWith('custom_')) return null
+    const doc = (await activeStore.readDoc(`clinic_lab_tests/${id}`)) as LabTestDefinition | null
+    return doc && doc.clinicId === clinicId ? { ...doc, id } : null
+  }
+  const opened = await Promise.all(tests.map(async (t) => {
+    const def = await read(String(t.testId || ''))
+    if (!def || !isLabPackage(def)) return null
+    const parts = (await Promise.all(def.packageTestIds!.map((id) => read(String(id))))).filter((x): x is LabTestDefinition & { id: string } => Boolean(x))
+    return expandLabPackage(t, def, parts)
+  }))
+  return opened.some(Boolean) ? tests.flatMap((t, i) => opened[i] || [t]) : tests
+}
+
+/** Pays an outside lab for the chosen samples: one expense, and each order marked paid, together. */
+export async function settleLabPartnerServer(params: {
+  clinicId: string
+  partnerId: string
+  orderIds: string[]
+  paymentMethod?: PaymentMethodType
+  /** Set for staff who belong to one branch. */
+  branchId?: string
+  actor: string
+  actorRole: string
+}): Promise<{ amount: number; expenseId: string; count: number }> {
+  const ids = Array.from(new Set(params.orderIds)).slice(0, 100)
+  const ts = getCairoTimestampParts()
+  return runInErpTransaction(async (tx) => {
+    const orders: LabOrder[] = []
+    const read = await Promise.all(ids.map((id) => tx.readDoc(`clinic_lab_orders/${id}`))) as (LabOrder | null)[]
+    for (const [i, id] of ids.entries()) {
+      const order = read[i]
+      if (!order || order.clinicId !== params.clinicId) throw new Error('LAB_ORDER_NOT_FOUND')
+      if (params.branchId && !matchesBranchFilter(order.branchId, params.branchId)) throw new Error('LAB_PARTNER_WRONG_BRANCH')
+      if (order.referral?.partnerId !== params.partnerId || order.referral.paidAt || order.status === 'cancelled') continue
+      orders.push({ ...order, id })
+    }
+    const amount = Number(orders.reduce((s, o) => s + (Number(o.referral!.cost) || 0), 0).toFixed(2))
+    if (!orders.length || !(amount > 0)) throw new Error('LAB_PARTNER_NOTHING_DUE')
+    const branches = new Set(orders.map((o) => String(o.branchId || 'main')))
+    const expenseId = `exp_${crypto.randomUUID().replace(/-/g, '').slice(0, 24)}`
+    tx.createOnlyDoc('clinic_expenses', expenseId, {
+      clinicId: params.clinicId,
+      branchId: branches.size === 1 ? [...branches][0] : 'main',
+      branchName: '',
+      department: 'lab',
+      description: `حساب معمل خارجي: ${orders[0].referral!.partnerName} (${orders.length} طلب)`,
+      amount,
+      category: 'lab_operations',
+      expenseDate: ts.dateYmd,
+      recordedAt: ts.iso,
+      createdAt: ts.iso,
+      updatedAt: ts.iso,
+      paidAt: ts.iso,
+      paidDate: ts.dateYmd,
+      isPaid: true,
+      recordedTimeCairo: ts.timeHm,
+      paymentMethod: params.paymentMethod || 'cash',
+      idempotencyKey: '',
+      notes: orders.map((o) => o.orderNumber).join('، '),
+      receiptUrl: '',
+      recordedBy: params.actor,
+      recordedByRole: params.actorRole,
+      sourceType: 'manual',
+      sourceId: params.partnerId,
+      status: 'active',
+      editHistory: [],
+    })
+    for (const o of orders) {
+      tx.setDoc(`clinic_lab_orders/${o.id}`, { referral: { ...o.referral, paidAt: ts.iso, expenseId }, updatedAt: ts.iso }, true, true)
+    }
+    return { amount, expenseId, count: orders.length }
+  })
+}
+
 export async function createLabOrderServer(params: {
   clinicId: string
   branchId?: string
@@ -1389,7 +1468,7 @@ export async function createLabOrderServer(params: {
       if (!ord || ord.status === 'cancelled') return false
       if (effectiveIdempotencyKey && ord.idempotencyKey === effectiveIdempotencyKey) return true
       if (params.prescriptionId && ord.prescriptionId === params.prescriptionId) {
-        const existingSig = (Array.isArray(ord.tests) ? ord.tests : [])
+        const existingSig = ord.testSignature || (Array.isArray(ord.tests) ? ord.tests : [])
           .map((t: any) => String(t?.testId || t?.testCode || t?.testName || '').trim().toLowerCase())
           .filter(Boolean)
           .sort()
@@ -1425,7 +1504,8 @@ export async function createLabOrderServer(params: {
   }
 
   // Per-test discounts (capped at the test price) then an invoice discount.
-  const pricedTests = (params.tests || []).map((t) => {
+  const bookedTests = await openLabPackages(params.clinicId, requestedTests)
+  const pricedTests = bookedTests.map((t) => {
     const price = Math.max(0, Number(t.price) || 0)
     const discountAmount = Math.min(price, Math.max(0, Number(t.discountAmount) || 0))
     return discountAmount > 0 ? { ...t, price, discountAmount } : { ...t, price }
@@ -1488,6 +1568,7 @@ export async function createLabOrderServer(params: {
     prescriptionId: params.prescriptionId || '',
     billedWithAppointment: Boolean(params.billedWithAppointment),
     tests: pricedTests,
+    ...(bookedTests !== requestedTests && sortedTestSignature ? { testSignature: sortedTestSignature } : {}),
     totalPrice,
     ...(discountTotal > 0
       ? {

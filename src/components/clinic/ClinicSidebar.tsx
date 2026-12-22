@@ -14,7 +14,7 @@ import * as React from 'react'
 import Link from 'next/link'
 import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
 import { Tooltip } from '@base-ui/react/tooltip'
-import { ExternalLink, LogOut, Search, Sparkles, User, X, PanelRightClose, PanelRightOpen } from 'lucide-react'
+import { ExternalLink, LogOut, Search, Sparkles, Stethoscope, User, X, PanelRightClose, PanelRightOpen } from 'lucide-react'
 import { ClinicLogo } from '@/components/clinic/ClinicLogo'
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
@@ -85,6 +85,10 @@ interface SidebarProps {
   onUpgrade: () => void
   onOpenPalette: () => void
   onLogout: () => void
+  /** Where the logo leads; the reception board by default. */
+  homeHref?: string
+  /** Extra link above "log out", e.g. from the lab back to the clinic. */
+  backLink?: { href: string; label: string }
   showBookingLink: boolean
   bookingLinkLabel: string
   logoutLabel: string
@@ -264,7 +268,7 @@ export function ClinicSidebar(props: SidebarProps) {
         aria-label={en ? 'Main navigation' : 'القائمة الرئيسية'}
       >
         <div className="flex h-[72px] shrink-0 items-center px-3.5">
-          <Link href={`/clinic/${props.slug}/admin`} className="flex min-w-0 items-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[#02CFF3]">
+          <Link href={props.homeHref || `/clinic/${props.slug}/admin`} className="flex min-w-0 items-center rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-[#02CFF3]">
             <span className="yc-sb-xhide"><ClinicLogo size="md" variant="dark" /></span>
             <span className="yc-sb-c ms-1"><ClinicLogo iconOnly size="md" /></span>
           </Link>
@@ -324,6 +328,15 @@ export function ClinicSidebar(props: SidebarProps) {
           <div className="yc-sb-xhide">
             <TechnicalSupportButton variant="block" className="h-10 rounded-xl border-white/10 bg-white/[0.05] text-white/85 hover:bg-white/10 hover:text-white" />
           </div>
+
+          {props.backLink && (
+            <NavTip enabled={compact} label={props.backLink.label} side={tipSide}>
+              <Link href={props.backLink.href} className="yc-sb-item" aria-label={props.backLink.label}>
+                <Stethoscope />
+                <span className="yc-sb-label flex-1">{props.backLink.label}</span>
+              </Link>
+            </NavTip>
+          )}
 
           {props.showBookingLink && (
             <NavTip enabled={compact} label={props.bookingLinkLabel} side={tipSide}>
@@ -469,6 +482,12 @@ export function ClinicNavDrawer({
               <span className="yc-sb-label flex-1 text-start font-black text-white">{en ? 'Quick search' : 'بحث سريع'}</span>
             </button>
             <TechnicalSupportButton variant="block" className="h-10 rounded-xl border-white/10 bg-white/[0.05] text-white/85 hover:bg-white/10 hover:text-white" />
+            {props.backLink && (
+              <Link href={props.backLink.href} className="yc-sb-item" onClick={() => onOpenChange(false)}>
+                <Stethoscope />
+                <span className="yc-sb-label flex-1">{props.backLink.label}</span>
+              </Link>
+            )}
             {props.showBookingLink && (
               <Link href={`/clinic/${props.slug}`} target="_blank" className="yc-sb-item" onClick={() => onOpenChange(false)}>
                 <ExternalLink />

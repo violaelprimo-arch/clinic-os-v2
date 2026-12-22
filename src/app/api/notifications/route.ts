@@ -24,6 +24,7 @@ async function resolveRecipient(req: NextRequest) {
       recipientType: 'staff' as const,
       branchId: String(staff.user.branchId || ''),
       recipientTarget: '',
+      seesLabResults: staff.user.role !== 'assistant' || staff.access.privacy.allowViewLabResults !== false,
     }
   }
   if (type !== 'patient') return null
@@ -39,6 +40,7 @@ async function resolveRecipient(req: NextRequest) {
     recipientType: 'patient' as const,
     branchId: '',
     recipientTarget: normalizePhone(user.phone),
+    seesLabResults: false,
   }
 }
 
@@ -111,12 +113,13 @@ export async function GET(req: NextRequest) {
         console.warn('[notifications] Patient queue reconciliation failed:', error instanceof Error ? error.message : 'UNKNOWN')
       }
     }
-    const notifications = await listServerNotifications(
+    const list = await listServerNotifications(
       recipient.clinicId, recipient.recipientType, recipient.recipientTarget,
       recipient.recipientType === 'staff'
         ? (req.nextUrl.searchParams.get('branchId') || recipient.branchId)
         : undefined,
     )
+    const notifications = recipient.seesLabResults ? list : list.filter((n) => n.type !== 'lab_critical')
     return NextResponse.json({ success: true, notifications }, { headers: noStore })
   } catch (err) {
     console.error('[notifications] Feed failed', err instanceof Error ? err.message : 'UNKNOWN')

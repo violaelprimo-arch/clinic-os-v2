@@ -9,6 +9,7 @@ export const CLINIC_SCOPED_EXTRA_COLLECTIONS: Array<{
   { collection: 'notification_outbox', clinicIdField: 'clinicId' },
   { collection: 'push_outbox', clinicIdField: 'clinicId' },
   { collection: 'whatsapp_logs', clinicIdField: 'clinicId' },
+  { collection: 'clinic_lab_partners', clinicIdField: 'clinicId' },
   { collection: 'user_clinic_links', clinicIdField: 'clinicId' },
 ]
 
@@ -132,6 +133,10 @@ export function extractClinicMediaStoragePaths(clinic: Record<string, any>, clin
     clinic.heroImage,
     clinic.doctorImage,
     clinic.prescriptionTemplateUrl,
+    clinic.labSettings?.logoUrl,
+    clinic.labSettings?.report?.templateUrl,
+    clinic.labSettings?.report?.signatureUrl,
+    clinic.labSettings?.report?.stampUrl,
   ]
   const paths = new Set<string>()
   for (const raw of candidates) {

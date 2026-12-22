@@ -4,29 +4,15 @@ import React, { use, useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import {
-  Calendar,
-  Tv,
-  Users,
-  FlaskConical,
-  ScanLine,
-  Package,
-  Receipt,
-  BarChart3,
-  MessageSquare,
-  LogOut,
-  Menu,
-  X,
-  Stethoscope,
-  ExternalLink,
-  Microscope,
-  SlidersHorizontal,
-  ClipboardList,
-  TestTube2,
-  Activity,
+  BarChart3, Calendar, ClipboardList, FlaskConical, Menu, MessageSquare, Package, Plus, Receipt, ScanLine, Search,
+  SlidersHorizontal, TestTube2, Tv, Users,
 } from 'lucide-react'
-import { Dialog as DialogPrimitive } from '@base-ui/react/dialog'
-import { ClinicLogo } from '@/components/clinic/ClinicLogo'
 import { ClinicLoading } from '@/components/clinic/ClinicLoading'
+import { ClinicSidebar, ClinicNavDrawer, SidebarModeToggle } from '@/components/clinic/ClinicSidebar'
+import { CommandPalette } from '@/components/clinic/CommandPalette'
+import { LabBookingModal } from '@/components/clinic/lab/LabBookingModal'
+import { openLabBooking } from '@/components/clinic/lab/LabKit'
+import { labDisplayName, normalizeLabSettings } from '@/lib/lab-settings'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { DynamicTheme } from '@/components/DynamicTheme'
@@ -57,6 +43,7 @@ export default function LabPortalLayout({
   const [user, setUser] = useState<any>(null)
   const [clinic, setClinic] = useState<any>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [paletteOpen, setPaletteOpen] = useState(false)
 
   useEffect(() => {
     let active = true
@@ -225,169 +212,129 @@ export default function LabPortalLayout({
     navItems.some((item) => item.id === currentModule) &&
     !labPerms.modules.includes(currentModule)
 
-  const isItemActive = (href: string) => {
-    if (href === base) return pathname === base
-    return pathname === href || pathname.startsWith(`${href}/`)
+  const isRtlText = (ar: string, en: string) => (isRtl ? ar : en)
+  const primaryColor = clinic?.primaryColor || '#087CF4'
+  const labName = labDisplayName(clinic)
+  const canBook = !clinic || isClinicFeatureEnabled(clinic, 'lab')
+  const today = new Intl.DateTimeFormat(isRtl ? 'ar-EG-u-nu-latn' : 'en-US', {
+    weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo',
+  }).format(new Date())
+
+  const sidebarProps = {
+    slug,
+    items: visibleNavItems,
+    pathname,
+    isRtl,
+    language,
+    clinic: { ...clinic, heroImage: normalizeLabSettings(clinic?.labSettings).logoUrl || clinic?.logoUrl || clinic?.heroImage },
+    displayName: labName || isRtlText('المعمل', 'Laboratory'),
+    roleLabel: [
+      user?.role === 'doctor'
+        ? doctorDisplayName(clinic?.doctorName || '', isRtl)
+        : user?.name || isRtlText('مسؤول المعمل', 'Lab manager'),
+      user?.branchName || (user?.role === 'doctor' ? isRtlText('كل الفروع', 'All branches') : ''),
+    ].filter(Boolean).join(' • '),
+    showUpgrade: false,
+    packageLabel: '',
+    upgradeLabel: '',
+    onUpgrade: () => {},
+    onOpenPalette: () => setPaletteOpen(true),
+    onLogout: handleLogout,
+    homeHref: base,
+    backLink: user?.role === 'doctor'
+      ? { href: `/clinic/${slug}/admin/doctor`, label: isRtlText('العودة للوحة العيادة', 'Back to clinic panel') }
+      : undefined,
+    showBookingLink: false,
+    bookingLinkLabel: '',
+    logoutLabel: isRtlText('تسجيل الخروج', 'Sign out'),
+    copyright: isRtlText('جميع الحقوق محفوظة YallaCodeX 2026', 'All rights reserved YallaCodeX 2026'),
   }
 
-  const SidebarContent = () => (
-    <div className="yc-sidebar dark flex flex-col h-full bg-gradient-to-b from-[#0B1E45] to-[#06132E] text-white border-e border-white/5">
-      {/* Yalla Lab Brand Header */}
-      <div className="p-4 border-b border-white/10 space-y-3">
-        <div className="flex items-center gap-3">
-          {clinic?.logoUrl ? (
-            <img
-              src={clinic.logoUrl}
-              alt={clinic.clinicName || 'Yalla Clinic'}
-              className="w-10 h-10 rounded-xl object-cover border border-[#06B6D4]/40 shadow-sm bg-white shrink-0"
-            />
-          ) : (
-            <div className="w-10 h-10 rounded-xl bg-[#087CF4] flex items-center justify-center shadow-md shadow-[#087BFF]/30 shrink-0">
-              <Activity className="w-5 h-5 text-white" />
-            </div>
-          )}
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center gap-1.5">
-              <h2 className="text-sm font-black text-white truncate">Yalla Lab</h2>
-              <span className="w-2 h-2 rounded-full bg-[#06B6D4] animate-pulse shrink-0" />
-            </div>
-            <p className="text-[0.625rem] font-bold text-cyan-200/80 truncate">
-              {clinic?.clinicName || 'Yalla Clinic'}
-            </p>
-          </div>
-        </div>
-
-        <div className="rounded-xl bg-white/10 border border-white/10 px-3 py-2 text-[0.6875rem] flex items-center justify-between gap-2">
-          <span className="font-bold text-white truncate">
-            {user?.name || (clinic?.doctorName ? doctorDisplayName(clinic.doctorName, language !== 'en') : (language === 'en' ? 'Lab manager' : 'مسؤول المعمل'))}
-          </span>
-          <span className="text-[0.625rem] font-bold text-[#06B6D4] shrink-0">
-            {user?.branchName || (user?.role === 'doctor' ? (language === 'en' ? 'All branches' : 'كل الفروع') : (language === 'en' ? 'Main branch' : 'الفرع الرئيسي'))}
-          </span>
-        </div>
-      </div>
-
-      {/* Navigation Links */}
-      <nav className="flex-1 overflow-y-auto p-3 space-y-1">
-        {visibleNavItems.map((item) => {
-          const Icon = item.icon
-          const active = isItemActive(item.href)
-          return (
-            <Link
-              key={item.id}
-              href={item.href}
-              data-active={active ? '' : undefined}
-              aria-current={active ? 'page' : undefined}
-              className="yc-sb-item motion-press"
-            >
-              <Icon />
-              <span className="flex-1 truncate">{item.name}</span>
-              {item.badge && (
-                <span className="shrink-0 rounded-full border border-[#02CFF3]/25 bg-[#02CFF3]/10 px-2 py-0.5 text-[0.625rem] font-bold text-[#77E7FF]">
-                  {item.badge}
-                </span>
-              )}
-            </Link>
-          )
-        })}
-      </nav>
-
-      {/* Footer Actions */}
-      <div className="p-3 border-t border-white/10 space-y-2">
-        {user?.role === 'doctor' && (
-          <Link
-            href={`/clinic/${slug}/admin/doctor`}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold bg-white/10 text-white hover:bg-white/20 transition"
-          >
-            <Stethoscope className="w-4 h-4 text-[#02CFF3]" />
-            <span>{language === 'en' ? 'Back to clinic panel' : 'العودة للوحة العيادة'}</span>
-          </Link>
-        )}
-        <button
-          type="button"
-          onClick={handleLogout}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-xs font-bold text-rose-300 hover:bg-rose-500/20 transition cursor-pointer"
-        >
-          <LogOut className="w-4 h-4" />
-          <span>{language === 'en' ? 'Sign Out' : 'تسجيل الخروج'}</span>
-        </button>
-        <div className="pt-1 text-center text-[0.625rem] text-slate-400 font-medium">
-          Yalla Lab • Yalla Clinic 2026
-        </div>
-      </div>
-    </div>
-  )
-
   return (
-    <div dir={dir} className="min-h-screen bg-[#F1F7FC] dark:bg-slate-950 text-foreground flex">
-      <DynamicTheme color={clinic?.primaryColor} />
+    <div dir={dir} className="flex h-screen overflow-hidden bg-background font-sans text-foreground print:block print:h-auto print:overflow-visible print:bg-white">
+      <DynamicTheme color={primaryColor} />
+      <style dangerouslySetInnerHTML={{ __html: `:root { --primary: ${/^#[0-9a-f]{3,8}$/i.test(primaryColor) ? primaryColor : '#087CF4'}; }` }} />
 
-      {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 sticky top-0 h-screen print:hidden">
-        <SidebarContent />
-      </aside>
+      <ClinicSidebar {...sidebarProps} />
+      <ClinicNavDrawer {...sidebarProps} open={mobileOpen} onOpenChange={setMobileOpen} />
+      <CommandPalette
+        slug={slug}
+        isRtl={isRtl}
+        open={paletteOpen}
+        onOpenChange={setPaletteOpen}
+        navItems={visibleNavItems}
+        patientsHref={`${base}/patients`}
+      />
+      {canBook && <LabBookingModal slug={slug} clinic={clinic} />}
 
-      {/* Mobile Drawer */}
-      <DialogPrimitive.Root open={mobileOpen} onOpenChange={setMobileOpen}>
-        <DialogPrimitive.Portal>
-          <DialogPrimitive.Backdrop className="yc-navdrawer-backdrop lg:hidden" />
-          <DialogPrimitive.Popup
-            dir={dir}
-            className="yc-navdrawer lg:hidden"
-            aria-label={isRtl ? 'قائمة بوابة المعمل' : 'Lab portal navigation'}
-          >
-            <button
-              type="button"
-              onClick={() => setMobileOpen(false)}
-              aria-label={isRtl ? 'إغلاق القائمة' : 'Close navigation'}
-              className="absolute top-3 end-3 z-10 p-1.5 rounded-lg bg-white/10 text-white"
-            >
-              <X className="w-4 h-4" />
-            </button>
-            <SidebarContent />
-          </DialogPrimitive.Popup>
-        </DialogPrimitive.Portal>
-      </DialogPrimitive.Root>
-
-      {/* Main Workspace */}
-      <div className="flex-1 min-w-0 flex flex-col">
-        {/* Top Bar */}
-        <header className="sticky top-0 z-30 h-14 bg-card/90 backdrop-blur-md border-b border-border px-4 flex items-center justify-between gap-3 print:hidden">
-          <div className="flex items-center gap-2.5">
+      <div className="relative flex h-screen min-w-0 flex-1 flex-col overflow-hidden print:block print:h-auto print:overflow-visible">
+        <header className="yc-topbar z-20 flex h-[72px] shrink-0 items-center justify-between gap-3 border-b border-border/60 bg-background/85 px-4 backdrop-blur-md print:hidden md:px-6 2xl:px-8">
+          <div className="flex min-w-0 max-w-lg flex-1 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileOpen(true)}
-              className="lg:hidden p-2 rounded-xl border border-border hover:bg-muted"
-              aria-label={isRtl ? 'فتح القائمة' : 'Open menu'}
+              aria-label={isRtlText('فتح القائمة', 'Open menu')}
               aria-expanded={mobileOpen}
+              className="motion-press grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border text-foreground hover:bg-secondary lg:hidden"
             >
-              <Menu className="w-4 h-4" />
+              <Menu className="h-5 w-5" />
             </button>
-            <div className="flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-primary animate-pulse" />
-              <span className="text-xs sm:text-sm font-black text-foreground">
-                {clinic?.clinicName ? `${clinic.clinicName} — ${language === 'en' ? 'Lab & radiology portal' : 'بوابة المعمل والأشعة'}` : (language === 'en' ? 'Lab & radiology portal' : 'بوابة المعمل والأشعة')}
-              </span>
-            </div>
+            <SidebarModeToggle isRtl={isRtl} language={language} />
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              aria-label={isRtlText('بحث سريع', 'Quick search')}
+              className="motion-press hidden h-11 w-full min-w-0 max-w-md items-center gap-2.5 rounded-2xl border border-border/70 bg-card px-3.5 text-start text-sm text-muted-foreground shadow-2xs transition-colors hover:border-primary/40 xl:flex"
+            >
+              <Search className="h-4 w-4 shrink-0" />
+              <span className="flex-1 truncate">{isRtlText('ابحث باسم المريض أو التليفون أو الشاشة', 'Search patients, phones or screens')}</span>
+              <kbd className="shrink-0 rounded-md border border-border bg-secondary/60 px-1.5 py-0.5 font-mono text-[0.625rem] font-bold" dir="ltr">Ctrl K</kbd>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPaletteOpen(true)}
+              aria-label={isRtlText('بحث سريع', 'Quick search')}
+              className="grid h-10 w-10 shrink-0 place-items-center rounded-xl border border-border text-foreground hover:bg-secondary xl:hidden"
+            >
+              <Search className="h-5 w-5" />
+            </button>
           </div>
 
-          <div className="flex items-center gap-2">
-            <a
-              href={`/clinic/${slug}/tv?mode=dual`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 text-primary border border-primary/25 text-xs font-bold hover:bg-primary/20 transition"
-            >
-              <Tv className="w-3.5 h-3.5" />
-              <span>{language === 'en' ? 'Open call screen' : 'فتح شاشة النداء'}</span>
-              <ExternalLink className="w-3 h-3" />
-            </a>
-            <LanguageToggle />
-            <ThemeToggle />
+          <div className="flex shrink-0 items-center gap-1.5 sm:gap-2 xl:gap-3">
+            <div className="hidden h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-2xl border border-border/70 bg-card px-4 text-sm font-black shadow-2xs 2xl:flex">
+              <Calendar className="h-3.5 w-3.5 text-primary" />
+              <span>{today}</span>
+            </div>
+            {isModuleOpen('tv') && (
+              <a
+                href={`/clinic/${slug}/tv?mode=dual`}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={isRtlText('فتح شاشة النداء', 'Open call screen')}
+                className="motion-press inline-flex h-10 items-center gap-1.5 rounded-xl border border-border/70 bg-card px-3 text-sm font-bold hover:border-primary/40 xl:h-11 xl:rounded-2xl"
+              >
+                <Tv className="h-4 w-4 text-primary" />
+                <span className="hidden md:inline">{isRtlText('شاشة النداء', 'Call screen')}</span>
+              </a>
+            )}
+            <div className="hidden items-center gap-3 xl:flex">
+              <LanguageToggle />
+              <ThemeToggle />
+            </div>
+            {canBook && (
+              <button
+                type="button"
+                onClick={() => openLabBooking()}
+                className="motion-press inline-flex h-10 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-2xl bg-gradient-to-b from-[#1A8BFF] to-[#0A6FE6] px-3 text-sm font-black text-white shadow-lg shadow-primary/30 hover:brightness-110 sm:h-11 sm:px-4"
+              >
+                <Plus className="h-4 w-4" />
+                {isRtlText('حجز جديد', 'New booking')}
+              </button>
+            )}
           </div>
         </header>
 
-        <main className="flex-1 p-4 sm:p-6 max-w-7xl w-full mx-auto print:p-0 print:max-w-none">
+        <main className="relative z-10 flex-1 overflow-y-auto p-4 print:overflow-visible print:p-0 md:p-6 2xl:p-8">
           <MotionShell motionKey={pathname}>
             {clinic && !isClinicFeatureEnabled(clinic, 'lab') ? (
               <LockedFeatureScreen featureKey="lab" clinic={clinic} />

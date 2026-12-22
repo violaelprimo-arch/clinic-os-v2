@@ -29,6 +29,8 @@ interface CommandPaletteProps {
   navItems: CommandPaletteNavItem[]
   open: boolean
   onOpenChange: (open: boolean) => void
+  /** Patient list to search in when it is not the clinic's (the lab portal). */
+  patientsHref?: string
 }
 
 const normalize = (value: string) =>
@@ -44,7 +46,7 @@ const normalize = (value: string) =>
  * Ctrl/Cmd + K quick search: jump to any screen or open a patient record
  * from the keyboard. Patient lookup uses the staff-scoped search API.
  */
-export function CommandPalette({ slug, isRtl, navItems, open, onOpenChange }: CommandPaletteProps) {
+export function CommandPalette({ slug, isRtl, navItems, open, onOpenChange, patientsHref }: CommandPaletteProps) {
   const router = useRouter()
   const [query, setQuery] = useState('')
   const [patients, setPatients] = useState<any[]>([])
@@ -124,7 +126,9 @@ export function CommandPalette({ slug, isRtl, navItems, open, onOpenChange }: Co
       group: 'patient',
       label: p.name || p.patientName || (isRtl ? 'مريض' : 'Patient'),
       hint: [p.phone, p.patientCode].filter(Boolean).join(' • '),
-      href: `/clinic/${slug}/admin/patients/${encodeURIComponent(p.id || p.phone || '')}`,
+      href: patientsHref
+        ? `${patientsHref}?search=${encodeURIComponent(p.patientCode || p.phone || p.name || '')}`
+        : `/clinic/${slug}/admin/patients/${encodeURIComponent(p.id || p.phone || '')}`,
       icon: User,
     }))
     const all: PaletteResult[] = query.trim().length >= 2
@@ -132,12 +136,12 @@ export function CommandPalette({ slug, isRtl, navItems, open, onOpenChange }: Co
           key: 'search-all',
           group: 'action',
           label: isRtl ? `دور على "${query.trim()}" في سجل المرضى` : `Search "${query.trim()}" in patient records`,
-          href: `/clinic/${slug}/admin/patients?search=${encodeURIComponent(query.trim())}`,
+          href: `${patientsHref || `/clinic/${slug}/admin/patients`}?search=${encodeURIComponent(query.trim())}`,
           icon: Search,
         }]
       : []
     return [...people, ...pages, ...all]
-  }, [navItems, patients, query, slug, isRtl])
+  }, [navItems, patients, query, slug, isRtl, patientsHref])
 
   // Keep the highlighted row inside the current results without an extra render pass
   const active = Math.min(activeRaw, Math.max(0, results.length - 1))
