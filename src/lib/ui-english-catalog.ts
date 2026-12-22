@@ -1725,6 +1725,13 @@ const englishCatalog: Record<string, string> = {
   "استعادة القالب الأصلي": "Restore Original Template",
   "اختر نوع الرسالة لتحرير القالب:": "Choose a Message Type to Edit",
   "معاينة حية لشكل الرسالة في واتساب:": "Live WhatsApp Message Preview",
-  "معاينة تلقائية": "Automatic Preview"
+  "معاينة تلقائية": "Automatic Preview",
+  "عيادة تخصصية": "Specialist clinic",
+  "طبيب مرخص بمزاولة المهنة": "Licensed medical practitioner",
+  "وزارة الصحة والسكان": "Ministry of Health and Population",
+  "رعاية طبية متخصصة ومتابعة دقيقة لكل حالة، بمواعيد منظمة ووقت انتظار أقل.": "Specialist care and close follow-up for every patient, with organized appointments and shorter waits.",
+  "صحتك أولويتنا": "Your health comes first",
+  "أهلاً بكم في عيادتنا": "Welcome to our clinic",
+  "تقرير صادر من إدارة العيادة": "Report issued by the clinic administration"
 }
 export default englishCatalog

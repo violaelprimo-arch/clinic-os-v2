@@ -7,7 +7,9 @@ import { DEFAULT_WEEKLY_SCHEDULE, formatWeeklyScheduleSummary } from '@/lib/bran
 import { sanitizeAddress } from '@/lib/mapsHelper'
 import { canonicalizeBranches, mainBranchDuplicateKey } from '@/lib/branchCanonical'
 import { queryDocumentsByField, readDocument, writeDocument, createDocument, commitDocumentPatches } from '@/lib/server/firebase-rest'
-import { isClinicSuspended } from '@/lib/clinicAccessPolicy'
+import { canDoctorEditHours, isClinicSuspended } from '@/lib/clinicAccessPolicy'
+import { isClinicFeatureEnabled } from '@/lib/feature-flags'
+import { updateClinicMetaInRoom } from '@/lib/server/queue-room-client'
 
 import { fetchBranchesForClinic } from '@/lib/server/clinic-branches'
 
@@ -26,6 +28,23 @@ async function authenticateCaller(req: NextRequest, clinicSlug: string, clinicId
   const isClinicStaff = Boolean(staff && staff.clinicId === clinicId && staff.user.role === 'doctor')
   return { isOwner: false, isClinicStaff, isAuthorized: isClinicStaff }
 }
+
+/**
+ * Branches own the working hours. The clinic document keeps a copy of the main
+ * branch's hours for the screens that only load the clinic (TV, live queue).
+ */
+async function saveClinicHours(clinic: any, data: Record<string, unknown>) {
+  if (Object.keys(data).length === 0) return
+  const clinicId = String(clinic.id)
+  const patch = { ...data, updatedAt: new Date().toISOString() }
+  await writeDocument(`clinics/${clinicId}`, patch, true)
+  await updateClinicMetaInRoom({ clinicId, clinic: { ...clinic, ...patch, id: clinicId } }).catch(() => null)
+}
+
+const hoursOf = (branch: any) =>
+  Array.isArray(branch?.weeklySchedule) && branch.weeklySchedule.length > 0
+    ? { weeklySchedule: branch.weeklySchedule, workingHours: formatWeeklyScheduleSummary(branch.weeklySchedule, true) }
+    : {}
 
 /**
  * GET: Retrieve all active branches for a clinic.
@@ -96,7 +115,14 @@ export async function POST(
       return NextResponse.json({ error: 'الاشتراك منتهي. يمكنك عرض الحسابات والتقارير وسجل المرضى فقط.' }, { status: 403 })
     }
 
+    if (!auth.isOwner && !isClinicFeatureEnabled(clinic, 'branchPage')) {
+      return NextResponse.json({ error: 'صفحة الفروع والمواعيد مقفولة من إدارة المنصة.' }, { status: 403 })
+    }
+
     const body = await req.json().catch(() => ({}))
+    if (!auth.isOwner && Object.hasOwn(body, 'weeklySchedule') && !canDoctorEditHours(clinic)) {
+      return NextResponse.json({ error: 'تعديل المواعيد مقفول من إدارة المنصة.' }, { status: 403 })
+    }
     const {
       id: branchId,
       name,
@@ -189,7 +215,7 @@ export async function POST(
       image: image || '',
       slotDuration: Number(slotDuration) || 15,
       maxDailyBookings: Number(maxDailyBookings) || 0,
-      // Branches registered by the owner start closed until doctor configures them.
+      // Extra branches registered by the owner start closed until the doctor configures them.
       isOpen: isCreating && auth.isOwner ? false : isOpen !== false,
       weeklySchedule: isCreating && auth.isOwner
         ? DEFAULT_WEEKLY_SCHEDULE.map(day => ({ ...day, isOpen: false }))
@@ -218,8 +244,27 @@ export async function POST(
             break
           }
         }
-        // Never manufacture a second branch as a side effect of editing or toggling.
-        // The Platform Owner must explicitly register the missing main branch.
+        // Never manufacture a branch as a side effect of editing or toggling.
+        // A clinic with no registered branch keeps its hours on the clinic itself.
+        if (!existing && registered.length === 0) {
+          const data: Record<string, unknown> = {
+            ...(Object.hasOwn(body, 'weeklySchedule') ? hoursOf({ weeklySchedule: schedule }) : {}),
+            ...(Object.hasOwn(body, 'slotDuration') ? { averageVisitTime: Number(slotDuration) } : {}),
+            ...(Object.hasOwn(body, 'maxDailyBookings') ? { maxDailyBookings: Number(maxDailyBookings) } : {}),
+          }
+          if (Object.keys(data).length > 0) {
+            await saveClinicHours(clinic, data)
+            return NextResponse.json({
+              success: true,
+              branch: {
+                id: 'main', clinicId, name: 'الفرع الرئيسي', isMain: true, isOpen: true,
+                weeklySchedule: data.weeklySchedule ?? clinic.weeklySchedule ?? DEFAULT_WEEKLY_SCHEDULE,
+                slotDuration: data.averageVisitTime ?? clinic.averageVisitTime ?? 15,
+                maxDailyBookings: data.maxDailyBookings ?? clinic.maxDailyBookings ?? 0,
+              },
+            })
+          }
+        }
       }
 
       if (!existing) {
@@ -289,6 +334,11 @@ export async function POST(
       }
 
       await writeDocument(`branches/${resolvedId}`, patch, true)
+      const becomesMain = body.isMain === true
+      if (becomesMain || (patch.weeklySchedule &&
+        (oldBranch.isMain === true || (await fetchBranchesForClinic(clinicId, slug)).length === 1))) {
+        await saveClinicHours(clinic, hoursOf({ ...oldBranch, ...patch }))
+      }
       return NextResponse.json({
         success: true,
         branch: { ...oldBranch, ...patch, id: resolvedId, ...(body.isMain === true ? { isMain: true } : {}) }
@@ -306,6 +356,16 @@ export async function POST(
       // New branches cannot silently steal the primary designation. First
       // created branch becomes primary; others are promoted via atomic update.
       branchPayload.isMain = existingBranches.length === 0
+      // The first branch takes over the hours the clinic already works with, so
+      // registering it never stops bookings. Later ones start closed.
+      if (branchPayload.isMain) {
+        const hours = hoursOf(clinic)
+        Object.assign(branchPayload, hours.weeklySchedule ? hours : hoursOf({ weeklySchedule: DEFAULT_WEEKLY_SCHEDULE }), {
+          isOpen: true,
+          slotDuration: Number(clinic.averageVisitTime) || 15,
+          maxDailyBookings: Math.max(0, Number(clinic.maxDailyBookings) || 0),
+        })
+      }
       const newBranchId = await createDocument('branches', branchPayload)
       return NextResponse.json({
         success: true,

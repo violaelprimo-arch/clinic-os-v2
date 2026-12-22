@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { clinicOwnChoices, planClinicPatch, clinicFeatureValue } from '../src/lib/feature-registry.ts'
+import { clinicFeaturePatch, clinicOwnChoices, planClinicPatch, clinicFeatureValue } from '../src/lib/feature-registry.ts'
 import { isClinicFeatureEnabled } from '../src/lib/feature-flags.ts'
-import { clinicToForm, formToClinicPatch } from '../src/lib/owner-clinic-form.ts'
+import { clinicToForm, formToClinicPatch, withDefaultTexts } from '../src/lib/owner-clinic-form.ts'
+import { suggestClinicSlug } from '../src/lib/clinic-registration.ts'
+import { canDoctorEditHours } from '../src/lib/clinicAccessPolicy.ts'
 import { planFormToDoc, planToForm, savingPercent, setPlanFeature } from '../src/lib/owner-plan-form.ts'
 import {
   acceptTranslations, autoEnglish, bareDoctorName, clinicContent, pendingTexts, scopeOfLocation,
@@ -74,4 +76,45 @@ test('the page address picks its own texts only', () => {
   assert.deepEqual(scopeOfLocation('owner.yalla-clinic.com', '/'), { kind: 'owner' })
   assert.deepEqual(scopeOfLocation('www.yalla-clinic.com', '/'), { kind: 'landing' })
   assert.equal(scopeOfLocation('www.yalla-clinic.com', '/other'), null)
+})
+
+test('a new clinic starts complete, with hours for its first branch', () => {
+  const form = withDefaultTexts(clinicToForm({}, '2026-01-01'))
+  assert.ok(form.heroSubtitle && form.slogan && form.receiptFooterNote && form.certificationTitle)
+  const doc = formToClinicPatch(form, null, form, plan)
+  assert.equal(doc.weeklySchedule.length, 7)
+  assert.equal(doc.averageVisitTime, 15)
+  assert.deepEqual(doc.assistantPermissions, ['appointments'])
+})
+
+test('standard texts fill only empty fields and the doctor settings stay out', () => {
+  const clinic = { slug: 'x', slogan: 'شعاري', weeklySchedule: [{ id: 'friday', isOpen: true }], services: [{ id: '1', name: 'كشف', price: 5 }] }
+  const initial = clinicToForm(clinic, '2026-01-01')
+  const patch = formToClinicPatch(withDefaultTexts(initial), clinic, initial, null)
+  assert.ok(patch.receiptHeaderNote && !('slogan' in patch))
+  for (const key of ['weeklySchedule', 'services', 'assistantPermissions', 'maxDailyBookings']) assert.ok(!(key in patch), key)
+})
+
+test('the branches page stays open when multiple branches are off, unless the owner hides it', () => {
+  const single = { branchesEnabled: false, hiddenTabs: ['branches'], packagePermissions: { allowBranches: false, maxBranches: 1 } }
+  assert.equal(isClinicFeatureEnabled(single, 'branches'), false)
+  assert.equal(isClinicFeatureEnabled(single, 'branchPage'), true)
+  const closed = { ...single, ...clinicFeaturePatch(single, { branchPage: false }) }
+  assert.equal(isClinicFeatureEnabled(closed, 'branchPage'), false)
+  const multi = { branchesEnabled: true, maxBranches: 3 }
+  assert.equal(isClinicFeatureEnabled({ ...multi, ...clinicFeaturePatch(multi, { branchPage: false }) }, 'branches'), true)
+})
+
+test('branch hours can be locked on their own', () => {
+  assert.equal(canDoctorEditHours({}), true)
+  assert.equal(canDoctorEditHours({ hiddenSections: ['settings.queue'] }), true)
+  assert.equal(canDoctorEditHours({ hiddenSections: ['settings.queue.schedule'] }), false)
+  assert.equal(canDoctorEditHours({ platformHiddenFeatures: ['branchPage'] }), false)
+})
+
+test('the suggested link is Latin, short and free', () => {
+  assert.equal(suggestClinicSlug('د. أحمد سمير'), 'dr-ahmed-samir')
+  assert.equal(suggestClinicSlug('أحمد سمير', ['dr-ahmed-samir']), 'dr-ahmed-samir-2')
+  assert.match(suggestClinicSlug('عبد الرحمن قطب شحاتة الطويل'), /^dr-abdelrahman-[a-z-]+$/)
+  assert.equal(suggestClinicSlug(''), '')
 })

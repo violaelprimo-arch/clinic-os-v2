@@ -46,6 +46,11 @@ export default function PatientDashboardPage() {
 
   const [clinic, setClinic] = useState<any>(null)
   const canBook = !clinic || isClinicFeatureEnabled(clinic, 'onlineBooking')
+  // Tabs the platform owner can hide in the patient portal.
+  const tabFeature: Record<string, string> = {
+    visits: 'portalVisits', prescriptions: 'portalPrescriptions', invoices: 'portalInvoices', medical: 'portalMedical', location: 'portalMap',
+  }
+  const tabOpen = (id: string) => !clinic || !tabFeature[id] || isClinicFeatureEnabled(clinic, tabFeature[id])
   const [appointments, setAppointments] = useState<any[]>([])
   const [prescriptions, setPrescriptions] = useState<any[]>([])
   const [loading, setLoading] = useState<boolean>(true)
@@ -295,7 +300,7 @@ export default function PatientDashboardPage() {
   const lastRx = prescriptions[0]
 
   // Nav Items config
-  const navTabs = [
+  const allTabs = [
     { id: 'overview', label: (isRtl ? 'لوحة التحكم' : 'Dashboard'), Icon: LayoutDashboard },
     { id: 'appointments', label: (isRtl ? 'المواعيد' : 'Appointments'), Icon: CalendarCheck, count: upcomingAppointments.length },
     { id: 'visits', label: (isRtl ? 'سجل الزيارات' : 'Visit History'), Icon: Stethoscope, count: completedVisits.length },
@@ -304,6 +309,7 @@ export default function PatientDashboardPage() {
     { id: 'medical', label: (isRtl ? 'الملف الطبي' : 'Medical Profile'), Icon: ClipboardList },
     { id: 'location', label: (isRtl ? 'الخريطة والفروع' : 'Map & Branches'), Icon: MapPin }
   ]
+  const navTabs = allTabs.filter((tab) => tabOpen(tab.id))
 
   return (
     <div dir={dir} className="min-h-screen bg-[#f8fbff] dark:bg-[#050d1a] text-slate-900 dark:text-white antialiased transition-colors">
@@ -472,6 +478,7 @@ export default function PatientDashboardPage() {
                 </p>
                 <button
                   type="button"
+                  hidden={!tabOpen('location')}
                   onClick={() => setActiveTab('location')}
                   className="text-[0.6875rem] font-bold text-sky-600 dark:text-sky-400 hover:underline flex items-center gap-1"
                 >
@@ -620,6 +627,7 @@ export default function PatientDashboardPage() {
 
                   <button
                     type="button"
+                    hidden={!tabOpen('location')}
                     onClick={() => {
                       setSelectedBranchForMap(nextAppt.branchName || 'الفرع الرئيسي')
                       setActiveTab('location')
@@ -678,9 +686,9 @@ export default function PatientDashboardPage() {
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                     {[
                       ...(canBook ? [{ key: 'book', onClick: () => setBookingModalOpen(true), icon: Plus, tone: 'bg-[#087CF4] text-white', title: isRtl ? 'حجز جديد' : 'New booking', sub: isRtl ? 'كشف أو تحاليل' : 'Visit or lab tests', primary: true }] : []),
-                      { key: 'rx', onClick: () => setActiveTab('prescriptions'), icon: FileText, tone: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400', title: isRtl ? 'الروشتات والنتائج' : 'Prescriptions & results', sub: isRtl ? `${prescriptions.length} روشتة مسجلة` : `${prescriptions.length} on file` },
-                      { key: 'visits', onClick: () => setActiveTab('visits'), icon: Stethoscope, tone: 'bg-[#02CFF3]/12 text-[#0789B0] dark:text-[#77E7FF]', title: isRtl ? 'الزيارات السابقة' : 'Past visits', sub: isRtl ? `${completedVisits.length} زيارة مكتملة` : `${completedVisits.length} completed` },
-                      { key: 'invoices', onClick: () => setActiveTab('invoices'), icon: Receipt, tone: 'bg-slate-500/10 text-slate-700 dark:text-slate-300', title: isRtl ? 'الفواتير والمدفوعات' : 'Invoices & payments', sub: isRtl ? 'سجل المدفوعات' : 'Payment history' },
+                      ...(tabOpen('prescriptions') ? [{ key: 'rx', onClick: () => setActiveTab('prescriptions'), icon: FileText, tone: 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400', title: isRtl ? 'الروشتات والنتائج' : 'Prescriptions & results', sub: isRtl ? `${prescriptions.length} روشتة مسجلة` : `${prescriptions.length} on file` }] : []),
+                      ...(tabOpen('visits') ? [{ key: 'visits', onClick: () => setActiveTab('visits'), icon: Stethoscope, tone: 'bg-[#02CFF3]/12 text-[#0789B0] dark:text-[#77E7FF]', title: isRtl ? 'الزيارات السابقة' : 'Past visits', sub: isRtl ? `${completedVisits.length} زيارة مكتملة` : `${completedVisits.length} completed` }] : []),
+                      ...(tabOpen('invoices') ? [{ key: 'invoices', onClick: () => setActiveTab('invoices'), icon: Receipt, tone: 'bg-slate-500/10 text-slate-700 dark:text-slate-300', title: isRtl ? 'الفواتير والمدفوعات' : 'Invoices & payments', sub: isRtl ? 'سجل المدفوعات' : 'Payment history' }] : []),
                     ].map(({ key, onClick, icon: TileIcon, tone, title, sub, primary }) => (
                       <button
                         key={key}
@@ -706,7 +714,7 @@ export default function PatientDashboardPage() {
                   {/* Two columns: Recent Visits & Recent Prescriptions */}
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                     {/* Recent Visit Preview */}
-                    <div className="bg-white dark:bg-[#081526] rounded-3xl p-5 border border-sky-100 dark:border-slate-800 shadow-sm space-y-4">
+                    <div hidden={!tabOpen('visits')} className="bg-white dark:bg-[#081526] rounded-3xl p-5 border border-sky-100 dark:border-slate-800 shadow-sm space-y-4">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2 font-black text-slate-900 dark:text-white text-sm">
                           <Stethoscope className="w-4 h-4 text-sky-600" />
@@ -763,7 +771,7 @@ export default function PatientDashboardPage() {
                     </div>
 
                     {/* Recent Prescription Preview */}
-                    <div className="bg-white dark:bg-[#081526] rounded-3xl p-5 border border-sky-100 dark:border-slate-800 shadow-sm space-y-4">
+                    <div hidden={!tabOpen('prescriptions')} className="bg-white dark:bg-[#081526] rounded-3xl p-5 border border-sky-100 dark:border-slate-800 shadow-sm space-y-4">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2 font-black text-slate-900 dark:text-white text-sm">
                           <FileText className="w-4 h-4 text-emerald-600" />
@@ -832,7 +840,7 @@ export default function PatientDashboardPage() {
                   </div>
 
                   {/* Financial Overview Card */}
-                  <div className="bg-white dark:bg-[#081526] rounded-3xl p-5 border border-sky-100 dark:border-slate-800 shadow-sm space-y-4">
+                  <div hidden={!tabOpen('invoices')} className="bg-white dark:bg-[#081526] rounded-3xl p-5 border border-sky-100 dark:border-slate-800 shadow-sm space-y-4">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2 font-black text-slate-900 dark:text-white text-sm">
                         <Receipt className="w-4 h-4 text-sky-600" />
@@ -1002,6 +1010,7 @@ export default function PatientDashboardPage() {
                                   <div className="grid grid-cols-2 gap-2">
                                     <button
                                       type="button"
+                                      hidden={!tabOpen('location')}
                                       onClick={() => {
                                         setSelectedBranchForMap(appt.branchName || 'الفرع الرئيسي')
                                         setActiveTab('location')
@@ -1571,9 +1580,9 @@ export default function PatientDashboardPage() {
         className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white/95 dark:bg-[#081526]/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-2 py-1.5 flex items-center justify-around shadow-2xl"
       >
         {[
-          { id: 'overview', label: 'الرئيسية', Icon: navTabs[0]?.Icon },
-          { id: 'appointments', label: 'مواعيدي', Icon: navTabs[1]?.Icon },
-        ].map(({ id, label, Icon }) => (
+          { id: 'overview', label: 'الرئيسية', Icon: allTabs[0]?.Icon },
+          { id: 'appointments', label: 'مواعيدي', Icon: allTabs[1]?.Icon },
+        ].filter((tab) => tabOpen(tab.id)).map(({ id, label, Icon }) => (
           <button
             key={`mob-nav-${id}`}
             type="button"
@@ -1599,9 +1608,9 @@ export default function PatientDashboardPage() {
         )}
 
         {[
-          { id: 'prescriptions', label: 'الروشتات', Icon: navTabs[3]?.Icon },
-          { id: 'medical', label: 'الملف', Icon: navTabs[5]?.Icon },
-        ].map(({ id, label, Icon }) => (
+          { id: 'prescriptions', label: 'الروشتات', Icon: allTabs[3]?.Icon },
+          { id: 'medical', label: 'الملف', Icon: allTabs[5]?.Icon },
+        ].filter((tab) => tabOpen(tab.id)).map(({ id, label, Icon }) => (
           <button
             key={`mob-nav-${id}`}
             type="button"

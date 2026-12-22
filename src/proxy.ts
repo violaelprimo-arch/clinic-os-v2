@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from 'next/server'
 import { verifySessionToken } from '@/lib/auth-crypto'
 import { isFirestoreQuotaError, readDocument } from '@/lib/server/firebase-rest'
 import { getClinicMetaFromRoom } from '@/lib/server/queue-room-client'
+import { resolveMovedSlug } from '@/lib/server/clinic-slug-directory'
+import { movedClinicUrl } from '@/lib/clinic-slug'
 import { isClinicSuspended, isSuspendedReadOnlyPath } from '@/lib/clinicAccessPolicy'
 
 const MIDDLEWARE_CLINIC_TTL_MS = 60_000
@@ -84,6 +86,23 @@ async function handleAdminAuth(req: NextRequest, targetClinicSlug: string, subdo
   return NextResponse.next()
 }
 
+/** An address the clinic used before keeps working: send it to the current one. */
+async function redirectMovedClinic(req: NextRequest, subdomain: string | null, pathSlug: string | null) {
+  const [subdomainTo, pathTo] = await Promise.all([
+    subdomain ? resolveMovedSlug(subdomain) : null,
+    pathSlug ? resolveMovedSlug(pathSlug) : null,
+  ])
+  if (!subdomainTo && !pathTo) return null
+  const target = movedClinicUrl(req.nextUrl, req.headers.get('host') || req.nextUrl.host, {
+    subdomain, subdomainTo, path: pathSlug, pathTo,
+  })
+  if (!target) return null
+  // Temporary on purpose: the owner may give the old address back.
+  const response = NextResponse.redirect(target, 307)
+  response.headers.set('Cache-Control', 'no-store')
+  return response
+}
+
 export async function proxy(req: NextRequest) {
   const url = req.nextUrl
   const hostname = req.headers.get('host') || ''
@@ -139,6 +158,12 @@ export async function proxy(req: NextRequest) {
         }
       }
     }
+  }
+
+  // Screens left open on an old clinic link (waiting-room TV, booking page) keep loading data.
+  if (pathname.startsWith('/api/clinic/')) {
+    const moved = await redirectMovedClinic(req, null, pathname.split('/')[3] || null)
+    if (moved) return moved
   }
 
   // 1. Skip internal assets, static files, and API routes
@@ -201,6 +226,11 @@ export async function proxy(req: NextRequest) {
     if (segments[3] === 'admin') {
       isAdminRoute = true
     }
+  }
+
+  if (targetClinicSlug) {
+    const moved = await redirectMovedClinic(req, subdomain, pathname.startsWith('/clinic/') ? targetClinicSlug : null)
+    if (moved) return moved
   }
 
   // 4. SERVER-SIDE ENFORCEMENT FOR ADMIN ROUTES (A01 - P0)

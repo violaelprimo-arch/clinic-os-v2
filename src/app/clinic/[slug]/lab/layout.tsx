@@ -204,7 +204,10 @@ export default function LabPortalLayout({
   ]
 
   const labPerms = normalizeLabPermissions(clinic?.labPermissions)
-  const labModuleFeature: Record<string, string> = { radiology: 'labRadiology', inventory: 'inventory', finance: 'finance', whatsapp: 'whatsapp', tv: 'tvScreen' }
+  const labModuleFeature: Record<string, string> = {
+    orders: 'labOrders', samples: 'labSamples', tests: 'labResults', settings: 'labCatalog', patients: 'labPatients', accounts: 'labAccounts',
+    radiology: 'labRadiology', inventory: 'inventory', finance: 'finance', whatsapp: 'whatsapp', tv: 'tvScreen',
+  }
   const isModuleOpen = (id: string) =>
     !clinic || !labModuleFeature[id] || isClinicFeatureEnabled(clinic, labModuleFeature[id])
   const visibleNavItems = navItems.filter(

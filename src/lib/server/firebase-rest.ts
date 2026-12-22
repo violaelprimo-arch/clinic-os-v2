@@ -447,15 +447,15 @@ export async function createDocument(
  * Atomic field-level updates; used to guarantee exactly one selected main
  * branch. A failed precondition aborts the entire batch, not half the flags.
  */
-export async function commitDocumentPatches(patches: Array<{ path: string; data: Fields }>): Promise<void> {
+export async function commitDocumentPatches(patches: Array<{ path: string; data: Fields; upsert?: boolean }>): Promise<void> {
   if (!patches.length) return
-  const writes = patches.map(({ path, data }) => ({
+  const writes = patches.map(({ path, data, upsert }) => ({
     update: {
       name: documentUrl(path).split('/v1/')[1],
       fields: (encode(data).mapValue || {}).fields || {},
     },
     updateMask: { fieldPaths: Object.keys(data) },
-    currentDocument: { exists: true },
+    ...(upsert ? {} : { currentDocument: { exists: true } }),
   }))
   const url = documentUrl('').replace(/\/$/, '') + ':commit'
   const response = await request(url, { method: 'POST', body: JSON.stringify({ writes }) })

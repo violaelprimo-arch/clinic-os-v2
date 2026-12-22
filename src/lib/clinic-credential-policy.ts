@@ -101,8 +101,8 @@ const fieldSection: Record<string, string> = {
   labPermissions: 'settings.staff.permissions',
   labWhatsappTemplate: 'settings.staff.permissions',
   patientCodeType: 'settings.profile',
-  tvSettings: 'tvScreen',
-  tvConfig: 'tvScreen',
+  tvSettings: 'settings.tv',
+  tvConfig: 'settings.tv',
   favorite_drugs: 'drugs',
   favoriteDrugs: 'drugs',
   custom_drugs: 'drugs',
@@ -134,7 +134,8 @@ export function pickNormalClinicSettings(
       allowedSettings.has(key) &&
       value !== undefined &&
       Boolean(fieldSection[key]) &&
-      isOwnerSectionVisible(clinic, fieldSection[key]),
+      isOwnerSectionVisible(clinic, fieldSection[key]) &&
+      (fieldSection[key] !== 'settings.tv' || isOwnerSectionVisible(clinic, 'tvScreen')),
     ),
   )
 }

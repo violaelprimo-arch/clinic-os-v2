@@ -2,7 +2,7 @@
  * Owner-owned clinic access policy. Keep the policy independent of React and
  * Firestore so it can be applied consistently by UI, routes and tests.
  */
-import { OWNER_FEATURES, featureOfTab, isHiddenOnPlatform, isSettingsSection } from '@/lib/feature-registry'
+import { OWNER_FEATURES, clinicFeatureValue, featureOfTab, isHiddenOnPlatform, isSettingsSection } from '@/lib/feature-registry'
 
 export interface ClinicAccessRecord {
   isActive?: boolean
@@ -61,11 +61,19 @@ export function isOwnerSectionVisible(source: unknown, sectionId: string): boole
   return !parts.some((_, index) => hidden.includes(parts.slice(0, index + 1).join('.')))
 }
 
+/** Whether the doctor may change branch hours (the owner can lock them). */
+export function canDoctorEditHours(source: unknown): boolean {
+  const clinic = (source || {}) as Record<string, any>
+  const id = 'settings.queue.schedule'
+  return clinicFeatureValue(clinic, id) && !isHiddenOnPlatform(clinic, id)
+}
+
 export function isOwnerTabVisible(source: unknown, tabId: string): boolean {
   if (!tabId || !source || typeof source !== 'object') return true
   const clinic = source as ClinicAccessRecord
   const hidden = Array.isArray(clinic.hiddenTabs) ? clinic.hiddenTabs : []
   const feature = featureOfTab(tabId)
+  if (feature?.ownChoiceOnly) return clinicFeatureValue(clinic as Record<string, any>, feature.id) && !isHiddenOnPlatform(clinic as Record<string, any>, feature.id)
   return !hidden.includes(tabId) && !(feature && isHiddenOnPlatform(clinic as Record<string, any>, feature.id))
 }
 
