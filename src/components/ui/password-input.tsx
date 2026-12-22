@@ -4,6 +4,7 @@ import * as React from "react"
 import { Input } from "@/components/ui/input"
 import { Eye, EyeOff } from "lucide-react"
 import { cn } from "@/lib/utils"
+import { useOptionalLanguage } from "@/context/LanguageContext"
 
 export interface PasswordInputProps
   extends React.InputHTMLAttributes<HTMLInputElement> {
@@ -13,6 +14,8 @@ export interface PasswordInputProps
 const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
   ({ className, wrapperClassName, disabled, style, ...props }, ref) => {
     const [showPassword, setShowPassword] = React.useState(false)
+    const isRtl = useOptionalLanguage()?.isRtl ?? true
+    const toggleLabel = showPassword ? (isRtl ? 'إخفاء كلمة المرور' : 'Hide password') : (isRtl ? 'إظهار كلمة المرور' : 'Show password')
     const innerRef = React.useRef<HTMLInputElement | null>(null)
 
     // Merge forwarded ref with local ref so we can preserve focus/cursor on toggle
@@ -65,8 +68,8 @@ const PasswordInput = React.forwardRef<HTMLInputElement, PasswordInputProps>(
           type="button"
           onClick={toggleVisibility}
           disabled={disabled}
-          aria-label={showPassword ? "إخفاء كلمة المرور / Hide password" : "إظهار كلمة المرور / Show password"}
-          title={showPassword ? "إخفاء كلمة المرور" : "إظهار كلمة المرور"}
+          aria-label={toggleLabel}
+          title={toggleLabel}
           className="absolute inset-y-0 right-0 z-10 flex w-11 items-center justify-center text-muted-foreground hover:text-foreground cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 rounded-r-xl disabled:opacity-50 select-none"
         >
           {showPassword ? (

@@ -38,7 +38,7 @@ export default function ClinicPage({ params }: { params: Promise<{ slug: string 
       const localDraft = hydratePreviewFromLocalStorage()
 
       try {
-        const res = await fetch(`/api/clinic/${slug}/settings`, { cache: isPreviewMode ? 'no-store' : 'default' })
+        const res = await fetch(`/api/clinic/${slug}/settings`, { cache: isPreviewMode ? 'no-store' : 'no-cache' })
         if (res.ok) {
           const json = await res.json()
           if (json.success && json.clinic) {

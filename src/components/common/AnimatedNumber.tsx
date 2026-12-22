@@ -91,7 +91,7 @@ function shouldCountUpElement(el: HTMLElement | null): boolean {
   )
 }
 
-export function GlobalCountUpAndLangBridge({ language }: { language: 'ar' | 'en' }) {
+export function GlobalCountUpAndLangBridge({ language, contentVersion = 0 }: { language: 'ar' | 'en'; contentVersion?: number }) {
   const originalsMapRef = useRef<WeakMap<Text, string>>(new WeakMap())
   const animatedNodesRef = useRef<WeakSet<Text>>(new WeakSet())
   const activeRafsRef = useRef<Set<number>>(new Set())
@@ -103,7 +103,9 @@ export function GlobalCountUpAndLangBridge({ language }: { language: 'ar' | 'en'
     const processTextNode = (node: Text) => {
       const parent = node.parentElement
       if (!parent) return
-      if (parent.closest('script, style, textarea, input, select, [contenteditable], [data-no-translate], [translate="no"], code, pre')) {
+      // An option without a value uses its text as the value, so its text must stay.
+      if (parent.closest('select') && !(parent.tagName === 'OPTION' && parent.hasAttribute('value'))) return
+      if (parent.closest('script, style, textarea, input, [contenteditable], [data-no-translate], [translate="no"], code, pre')) {
         return
       }
       const val = node.nodeValue || ''
@@ -157,7 +159,8 @@ export function GlobalCountUpAndLangBridge({ language }: { language: 'ar' | 'en'
     })
 
     return () => observer.disconnect()
-  }, [language])
+    // contentVersion: new translations arrived, so walk the page again.
+  }, [language, contentVersion])
 
   return null
 }

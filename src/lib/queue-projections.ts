@@ -62,6 +62,8 @@ export function sanitizeClinicPublicSummary(
     allowTvScreen: clinic.allowTvScreen,
     tvLockedByOwner: clinic.tvLockedByOwner,
     packagePermissions: clinic.packagePermissions,
+    featureOverrides: clinic.featureOverrides,
+    platformHiddenFeatures: clinic.platformHiddenFeatures,
   } as PublicClinicSummary
 }
 

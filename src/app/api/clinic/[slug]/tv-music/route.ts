@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getClinicDoctorAccount } from '@/lib/server/clinic-credential-access'
-import { getFirebaseServerCredentials, googleAccessToken } from '@/lib/server/firebase-rest'
+import { requireOwner } from '@/lib/server/owner-access'
+import { getFirebaseServerCredentials, googleAccessToken, queryDocumentsByField } from '@/lib/server/firebase-rest'
 import { isClinicSuspended } from '@/lib/clinicAccessPolicy'
 import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { detectAudioType, MAX_TV_MUSIC_BYTES } from '@/lib/tv-media'
@@ -9,13 +10,23 @@ export const dynamic = 'force-dynamic'
 
 const EXTENSION = { 'audio/mpeg': 'mp3', 'audio/mp4': 'm4a', 'audio/aac': 'aac', 'audio/ogg': 'ogg', 'audio/wav': 'wav' } as const
 
+/** The platform owner edits the same settings from the clinic editor. */
+async function resolveAccount(req: NextRequest, slug: string) {
+  const account = await getClinicDoctorAccount(req, slug)
+  if (account.ok) return account
+  const isOwner = await requireOwner(req).then(() => true, () => false)
+  if (!isOwner) return account
+  const clinic = (await queryDocumentsByField('clinics', 'slug', slug, 1))[0]
+  return clinic ? { ok: true as const, clinic, clinicId: String(clinic.id) } : account
+}
+
 const fail = (status: number, code: string, error: string) => NextResponse.json({ error, code }, { status })
 
 /** POST (multipart, field "file"): stores the doctor's own background music for the waiting-room screen. */
 export async function POST(req: NextRequest, { params }: { params: Promise<{ slug: string }> }) {
   try {
     const { slug } = await params
-    const account = await getClinicDoctorAccount(req, slug)
+    const account = await resolveAccount(req, slug)
     if (!account.ok) return fail(account.status, 'UNAUTHORIZED', account.error)
     if (isClinicSuspended(account.clinic) || !isClinicFeatureEnabled(account.clinic, 'tvScreen')) {
       return fail(403, 'TV_NOT_AVAILABLE', 'شاشة النداء غير متاحة في الاشتراك الحالي')

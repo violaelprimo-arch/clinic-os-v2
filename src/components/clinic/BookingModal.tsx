@@ -79,6 +79,7 @@ export function BookingModal({
 }) {
   const router = useRouter()
   const { isRtl, dir, tDynamic } = useLanguage()
+  const portalOpen = isClinicFeatureEnabled(clinic, 'patientPortal')
   const currency = isRtl ? 'ج.م' : 'EGP'
   const paymentMethodLabel = (method: string) =>
     method === 'instapay' ? 'InstaPay' : method === 'wallet' ? (isRtl ? 'محفظة إلكترونية' : 'E-Wallet') : (isRtl ? 'كاش بالعيادة' : 'Cash at Clinic')
@@ -1136,7 +1137,7 @@ export function BookingModal({
                     {/* QR = signed link to the patient's own file; barcode mode keeps the plain code for desk scanners. */}
                     <BarcodeSvg
                       value={
-                        clinic?.patientCodeType !== 'barcode' && bookingSuccess.patientFileUrl
+                        portalOpen && clinic?.patientCodeType !== 'barcode' && bookingSuccess.patientFileUrl
                           ? getClinicUrl(slug, `/patient/open?${bookingSuccess.patientFileUrl.split('?')[1] || ''}`, clinic?.customDomain)
                           : String(bookingSuccess.patientCode || bookingSuccess.appointmentId)
                       }
@@ -1174,7 +1175,7 @@ export function BookingModal({
                     </dd>
                   </div>
                 )}
-                {bookingSuccess.patientCode && clinic?.showPatientCodeInBooking !== false && (
+                {bookingSuccess.patientCode && isClinicFeatureEnabled(clinic, 'showPatientCodeInBooking') && (
                   <div className="min-w-0">
                     <dt className="text-[0.6875rem] font-bold text-slate-500 dark:text-slate-400">{isRtl ? 'كود المريض' : 'Patient code'}</dt>
                     <dd className="mt-0.5 font-mono font-black text-slate-900 dark:text-white" dir="ltr">{bookingSuccess.patientCode}</dd>
@@ -1184,7 +1185,7 @@ export function BookingModal({
             </div>
 
             {/* 2b. Patient file sign-in: username = code, password = mobile */}
-            {bookingSuccess.patientCode && bookingSuccess.bookingType !== 'lab' && (
+            {portalOpen && bookingSuccess.patientCode && bookingSuccess.bookingType !== 'lab' && (
               <div className="rounded-2xl bg-[#087CF4]/[0.06] p-4 ring-1 ring-[#087CF4]/15 dark:bg-[#087CF4]/10">
                 <div className="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-white">
                   <FolderHeart className="size-4 text-[#087CF4]" />
@@ -1207,17 +1208,19 @@ export function BookingModal({
             )}
 
             {/* 3. Lock-screen alerts */}
-            <PatientPushNotificationManager
-              clinicId={clinic?.id}
-              clinicSlug={slug}
-              appointmentId={bookingSuccess.appointmentId}
-              patientPhone={patientPhone}
-              compact
-            />
+            {isClinicFeatureEnabled(clinic, 'patientAlerts') && (
+              <PatientPushNotificationManager
+                clinicId={clinic?.id}
+                clinicSlug={slug}
+                appointmentId={bookingSuccess.appointmentId}
+                patientPhone={patientPhone}
+                compact
+              />
+            )}
 
             {/* 4. Next steps */}
             <div className="space-y-2.5">
-              {bookingSuccess.patientCode && bookingSuccess.bookingType !== 'lab' && (
+              {portalOpen && bookingSuccess.patientCode && bookingSuccess.bookingType !== 'lab' && (
                 <Link
                   href={bookingSuccess.patientFileUrl || `/clinic/${slug}/patient/login?code=${encodeURIComponent(String(bookingSuccess.patientCode))}`}
                   onClick={onClose}
@@ -1227,14 +1230,16 @@ export function BookingModal({
                   <span>{isRtl ? 'افتح ملفي الطبي' : 'Open my medical file'}</span>
                 </Link>
               )}
-              <Link
-                href={`/clinic/${slug}/track/${bookingSuccess.appointmentId}`}
-                onClick={onClose}
-                className="motion-press flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#087CF4] text-sm font-black text-white shadow-lg shadow-[#087CF4]/25 transition-colors hover:bg-[#0769D1]"
-              >
-                <span>{isRtl ? 'تابع دورك مباشر' : 'Track your turn live'}</span>
-                <ExternalLink className="size-4" />
-              </Link>
+              {isClinicFeatureEnabled(clinic, 'liveTracking') && (
+                <Link
+                  href={`/clinic/${slug}/track/${bookingSuccess.appointmentId}`}
+                  onClick={onClose}
+                  className="motion-press flex h-12 w-full items-center justify-center gap-2 rounded-2xl bg-[#087CF4] text-sm font-black text-white shadow-lg shadow-[#087CF4]/25 transition-colors hover:bg-[#0769D1]"
+                >
+                  <span>{isRtl ? 'تابع دورك مباشر' : 'Track your turn live'}</span>
+                  <ExternalLink className="size-4" />
+                </Link>
+              )}
               <div className="grid grid-cols-2 gap-2.5">
                 <button
                   type="button"

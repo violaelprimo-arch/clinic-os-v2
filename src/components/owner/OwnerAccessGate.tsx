@@ -16,6 +16,7 @@ import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { Button } from '@/components/ui/button'
 import { PasswordInput } from '@/components/ui/password-input'
+import { CONTENT_ACCESS_EVENT } from '@/lib/useContentTranslations'
 import { useLanguage } from '@/context/LanguageContext'
 import { serverMessage } from '@/lib/utils'
 type OwnerSession = { logout: () => Promise<void>; busy: boolean; error: string }
@@ -99,6 +100,7 @@ export function OwnerAccessGate({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (state !== 'ready') return
+    window.dispatchEvent(new Event(CONTENT_ACCESS_EVENT))
     // Renew the short-lived server cookie using the existing Firebase session.
     const renewal = setInterval(async () => {
       try {

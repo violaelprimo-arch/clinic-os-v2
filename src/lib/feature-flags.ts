@@ -1,4 +1,7 @@
-export type FeatureKey =
+import { clinicOverride, featureChain, getOwnerFeature, isHiddenOnPlatform } from './feature-registry'
+
+/** Features with their own rules below (plans, older fields). */
+export type CoreFeatureKey =
   | 'finance'
   | 'expenses'
   | 'inventory'
@@ -19,6 +22,9 @@ export type FeatureKey =
   | 'tvScreen'
   | 'analytics'
 
+/** Every id in the owner's feature registry may be checked. */
+export type FeatureKey = CoreFeatureKey | (string & {})
+
 /**
  * Server-safe feature flag evaluator (no 'use client', no React/DOM dependencies).
  * Supports both canonical `*Enabled` keys and legacy/package `allow*` keys so
@@ -31,6 +37,15 @@ export function isClinicFeatureEnabled(
 ): boolean {
   if (!clinic) return false
 
+  // 0. The owner's switches win over the plan and the older fields: hidden for
+  // every clinic first, then this clinic's own choice, for the feature and
+  // for whatever it belongs to (hiding the lab hides lab booking).
+  if (isHiddenOnPlatform(clinic, feature)) return false
+  const [, ...ancestors] = featureChain(feature)
+  if (ancestors.some((id) => clinicOverride(clinic, id) === false)) return false
+  const own = clinicOverride(clinic, feature)
+  if (own === false) return false
+
   // 1. Direct Owner Hard Locks
   if (feature === 'ai' && clinic.aiLockedByOwner === true) {
     return false
@@ -40,8 +55,16 @@ export function isClinicFeatureEnabled(
   }
 
   // Direct tab visibility lock via hiddenTabs
-  if (clinic.hiddenTabs && Array.isArray(clinic.hiddenTabs) && clinic.hiddenTabs.includes(feature)) {
+  // ("finance" there means the reports page only, see financeReports).
+  if (feature !== 'finance' && Array.isArray(clinic.hiddenTabs) && clinic.hiddenTabs.includes(feature)) {
     return false
+  }
+  const meta = getOwnerFeature(feature)
+  if (Array.isArray(clinic.hiddenTabs) && meta?.tabs?.some((tab) => clinic.hiddenTabs.includes(tab))) {
+    return false
+  }
+  if (own === true) {
+    return ancestors.every((id) => isClinicFeatureEnabled(clinic, id, clinicPackage))
   }
 
   // 2. Identify active package
@@ -49,6 +72,13 @@ export function isClinicFeatureEnabled(
   const perms = pkg || clinic.packagePermissions || null
 
   // 3. Strict Package-Level Disabling
+  const planFlag = perms?.featureFlags?.[feature]
+  // Off-by-default modules (lab, inventory) may be switched on per clinic, so
+  // a plan that leaves them out does not lock them.
+  if (planFlag === false && meta?.defaultOn) return false
+  if (meta && !meta.planKey) {
+    return ancestors.every((id) => isClinicFeatureEnabled(clinic, id, clinicPackage))
+  }
   if (perms) {
     switch (feature) {
       case 'ai':

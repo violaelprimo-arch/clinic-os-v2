@@ -29,6 +29,7 @@ import { referralCopy } from '@/lib/copy/referrals'
 import { MustChangePasswordModal } from '@/components/clinic/MustChangePasswordModal'
 import { isClinicFeatureEnabled, LockedFeatureScreen, FeatureKey } from '@/lib/featurePermissions'
 import { isClinicSuspended, isSuspendedReadOnlyPath } from '@/lib/clinicAccessPolicy'
+import { OWNER_FEATURES, featureOfTab } from '@/lib/feature-registry'
 import { ThemeToggle } from '@/components/common/ThemeToggle'
 import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { useLanguage } from '@/context/LanguageContext'
@@ -452,6 +453,7 @@ export default function AdminLayout({
   }, [clinic?.packageName, packages])
 
   // Check feature permissions for this clinic
+  const navUpgradeOpen = showPackagesInClinics && isClinicFeatureEnabled(clinic, 'upgradePlans', activePackage)
   const isFinanceEnabled = useMemo(() => isClinicFeatureEnabled(clinic, 'finance', activePackage), [clinic, activePackage])
   const isDrugsEnabled = useMemo(() => isClinicFeatureEnabled(clinic, 'drugs', activePackage), [clinic, activePackage])
   const isPrescriptionsEnabled = useMemo(() => isClinicFeatureEnabled(clinic, 'prescriptions', activePackage), [clinic, activePackage])
@@ -465,38 +467,22 @@ export default function AdminLayout({
   // Route-level lock detector
   const currentLockedFeature = useMemo<FeatureKey | null>(() => {
     if (!clinic || subscriptionSuspended) return null
-    if (pathname.includes('/admin/accounts') || pathname.includes('/admin/finance')) {
-      if (!isFinanceEnabled) return 'finance'
-    }
-    if (pathname.includes('/admin/inventory')) {
-      if (!isInventoryEnabled) return 'inventory'
-    }
-    if (pathname.includes('/admin/lab')) {
-      if (!isLabEnabled) return 'lab'
-    }
-    if (pathname.includes('/admin/drugs')) {
-      if (!isDrugsEnabled) return 'drugs'
-    }
-    if (pathname.includes('/admin/prescriptions')) {
-      if (!isPrescriptionsEnabled) return 'prescriptions'
-    }
-    if (pathname.includes('/admin/branches')) {
-      if (!isBranchesEnabled) return 'branches'
-    }
-    if (pathname.includes('/admin/ai-training')) {
-      if (!isAiEnabled) return 'ai'
-    }
-    if (pathname.includes('/admin/analytics')) {
-      if (!isAnalyticsEnabled) return 'analytics'
-    }
+    const page = pathname.match(/\/admin\/([^/]+)/)?.[1]
+    if (!page) return null
+    if ((page === 'accounts' || page === 'finance') && !isFinanceEnabled) return 'finance'
+    if (page === 'inventory') return isInventoryEnabled ? null : 'inventory'
+    const feature = OWNER_FEATURES.find((x) => x.adminPath === page)
+    if (feature && !isClinicFeatureEnabled(clinic, feature.id, activePackage)) return feature.id
     return null
-  }, [pathname, clinic, subscriptionSuspended, isFinanceEnabled, isDrugsEnabled, isPrescriptionsEnabled, isBranchesEnabled, isAiEnabled, isAnalyticsEnabled, isInventoryEnabled, isLabEnabled])
+  }, [pathname, clinic, activePackage, subscriptionSuspended, isFinanceEnabled, isInventoryEnabled])
 
   // Filter based on role, assistant permissions, and package feature locks
   const filteredNav = navItems.filter(item => {
     if (subscriptionSuspended) return ['patients', 'accounts', 'finance'].includes(item.id)
     if (clinic?.hiddenTabs && Array.isArray(clinic.hiddenTabs) && clinic.hiddenTabs.includes(item.id)) return false
     if (activePackage?.hiddenTabs && Array.isArray(activePackage.hiddenTabs) && activePackage.hiddenTabs.includes(item.id)) return false
+    const feature = featureOfTab(item.id)
+    if (feature && clinic && !isClinicFeatureEnabled(clinic, feature.id, activePackage)) return false
     if (item.id === 'doctor-workspace' && role !== 'doctor') return false
     if (item.id === 'analytics' && !isAnalyticsEnabled) return false
     if ((item.id === 'accounts' || item.id === 'finance') && !isFinanceEnabled) return false
@@ -507,7 +493,7 @@ export default function AdminLayout({
     if (item.id === 'ai-training' && !isAiEnabled) return false
     if (item.id === 'branches' && !isBranchesEnabled) return false
     if (item.id === 'whatsapp' && !waPolicy.sectionVisible) return false
-    if (item.id === 'packages' && showPackagesInClinics === false) return false
+    if (item.id === 'packages' && !navUpgradeOpen) return false
 
     if (role === 'doctor') return true
     if (role === 'assistant') {
@@ -523,8 +509,16 @@ export default function AdminLayout({
     return false
   })
 
+  // With the reception board hidden, the panel opens on the first page left.
+  const receptionHidden = Boolean(clinic) && !subscriptionSuspended && !isClinicFeatureEnabled(clinic, 'reception', activePackage)
+  const firstOpenPage = filteredNav.find((item: any) => item.href?.startsWith('/') && !item.target && item.id !== 'in-clinic-booking')?.href
+  useEffect(() => {
+    if (!receptionHidden || !firstOpenPage) return
+    if (/\/admin\/?$/.test(pathname)) router.replace(firstOpenPage)
+  }, [receptionHidden, firstOpenPage, pathname, router])
+
   // Quick bottom nav shortcuts for mobile
-  const bottomNavItems = subscriptionSuspended
+  const allBottomNavItems = subscriptionSuspended
     ? [
         { id: 'patients', name: (isRtl ? 'سجل المرضى' : 'Patient Records'), href: `/clinic/${slug}/admin/patients`, icon: Users },
         { id: 'accounts', name: (isRtl ? 'الحسابات' : 'Accounts'), href: `/clinic/${slug}/admin/accounts`, icon: Receipt },
@@ -549,6 +543,11 @@ export default function AdminLayout({
       : []),
     { id: 'more', name: t('actions', 'المزيد'), icon: Menu, isAction: true },
   ]
+
+  const bottomNavItems = allBottomNavItems.filter((item) => {
+    const feature = featureOfTab(item.id === 'dashboard' ? 'appointments' : item.id)
+    return subscriptionSuspended || !feature || !clinic || isClinicFeatureEnabled(clinic, feature.id, activePackage)
+  })
 
   const [paletteOpen, setPaletteOpen] = useState(false)
   // The in-clinic booking page is now a window opened from "حجز جديد".
@@ -581,7 +580,7 @@ export default function AdminLayout({
     clinic,
     roleLabel: role === 'assistant' ? t('assistant', (isRtl ? 'مساعد العيادة' : 'Clinic assistant')) : t('certified_doctor', (isRtl ? 'طبيب معتمد' : 'Doctor')),
     displayName: clinic?.doctorName ? doctorDisplayName(clinic.doctorName, isRtl) : (clinic?.clinicName || (isRtl ? 'العيادة الطبية' : 'Clinic')),
-    showUpgrade: showPackagesInClinics,
+    showUpgrade: navUpgradeOpen,
     packageLabel: clinic?.packageName || (isRtl ? 'الأساسية' : 'Basic'),
     upgradeLabel: t('upgrade_account', (isRtl ? 'ترقية الحساب / الباقات' : 'Upgrade plan')),
     onUpgrade: () => setShowUpgradeModal(true),
@@ -771,7 +770,7 @@ export default function AdminLayout({
             clinic={clinic}
             language={language}
             isRtl={isRtl}
-            onRenew={showPackagesInClinics ? () => setShowUpgradeModal(true) : undefined}
+            onRenew={navUpgradeOpen ? () => setShowUpgradeModal(true) : undefined}
           />
         )}
 
@@ -865,7 +864,7 @@ export default function AdminLayout({
             <LockedFeatureScreen
               featureKey={currentLockedFeature}
               clinic={clinic}
-              onRequestUpgrade={showPackagesInClinics ? () => setShowUpgradeModal(true) : undefined}
+              onRequestUpgrade={navUpgradeOpen ? () => setShowUpgradeModal(true) : undefined}
             />
           ) : (
             <div data-clinic-readonly={subscriptionSuspended ? 'true' : 'false'}>

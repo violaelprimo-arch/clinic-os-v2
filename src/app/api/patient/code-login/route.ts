@@ -3,6 +3,7 @@ import { createSessionToken } from '@/lib/auth-crypto'
 import { queryDocumentsByField } from '@/lib/server/firebase-rest'
 import { checkEdgeRateLimit, getClientIp, logStructuredEvent } from '@/lib/server/edge-resilience'
 import { isClinicSuspended } from '@/lib/clinicAccessPolicy'
+import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import {
   clearPortalLoginFailures,
   findClinicPatientByCode,
@@ -55,7 +56,7 @@ export async function POST(req: NextRequest) {
     }
 
     const clinics = await queryDocumentsByField('clinics', 'slug', slug, 2)
-    if (clinics.length !== 1 || isClinicSuspended(clinics[0])) {
+    if (clinics.length !== 1 || isClinicSuspended(clinics[0]) || !isClinicFeatureEnabled(clinics[0], 'patientPortal')) {
       return NextResponse.json({ error: 'العيادة غير موجودة أو غير متاحة' }, { status: 404, headers: noStore })
     }
     const clinicId = String(clinics[0].id)

@@ -10,6 +10,7 @@ import {
   Settings,
   Megaphone,
   Gift,
+  ToggleRight,
 } from 'lucide-react'
 import type { OwnerTab } from './OwnerNavigationContext'
 
@@ -93,6 +94,14 @@ export const OWNER_NAVIGATION_SECTIONS: OwnerNavSectionConfig[] = [
         hintEn: 'Subscription plans, prices and the features in each plan',
         icon: Package,
       },
+      {
+        id: 'features',
+        labelAr: 'المميزات',
+        labelEn: 'Features',
+        hintAr: 'إظهار أو إخفاء أي ميزة لكل العيادات أو لعيادة واحدة',
+        hintEn: 'Show or hide any feature for every clinic or for one clinic',
+        icon: ToggleRight,
+      },
     ],
   },
   {
@@ -160,8 +169,8 @@ export const OWNER_EDITOR_PAGE = {
   parent: 'clinics' as OwnerTab,
   labelAr: 'محرر العيادة',
   labelEn: 'Clinic editor',
-  hintAr: 'بيانات العيادة، الفروع، الباقة، صفحة الحجز والصلاحيات',
-  hintEn: 'Clinic details, branches, plan, booking page and permissions',
+  hintAr: 'كل إعدادات العيادة في أربع خطوات',
+  hintEn: 'Every clinic setting in four steps',
 }
 
 const LEGACY_TAB_ALIASES: Record<string, OwnerTab> = {

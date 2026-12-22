@@ -13,6 +13,7 @@ import {
 } from '@/lib/pushDispatcher'
 import { computeEffectiveExamDurationMinutes } from '@/lib/examTimer'
 import { getCairoDateString } from '@/lib/bookingCapacity'
+import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { sortQueue } from '@/lib/queueCalculations'
 import { computeQueueWatermark, QueueWatermark } from '@/lib/queueSync'
 import { buildPendingPaymentCheck, needsPaymentCheck } from '@/lib/payment-gate'
@@ -63,6 +64,13 @@ const defaultDeps: QueueTransitionDeps = {
   scheduleBackgroundTask,
   now: () => Date.now(),
   getToday: getCairoDateString,
+}
+
+/** The owner can close patient notifications for a clinic; staff alerts stay. */
+function withPatientAlertSwitch(deps: QueueTransitionDeps, clinic: Record<string, any> | null): QueueTransitionDeps {
+  if (!clinic || isClinicFeatureEnabled(clinic, 'patientAlerts')) return deps
+  const skip = async () => undefined as never
+  return { ...deps, createServerNotification: skip, dispatchPatientPushNotification: skip }
 }
 
 const inClinic = (a: Record<string, any>, clinicId: string) =>
@@ -558,11 +566,12 @@ export async function executeQueueTransition(
       (a) => a.id !== called!.id && (a.status === 'waiting' || !a.status),
     )
     const calledSnapshot = called
+    const patientDeps = withPatientAlertSwitch(deps, clinicDoc)
     deps.scheduleBackgroundTask(
       () =>
         Promise.allSettled([
-          sendCalledPatient(staff.clinicId, slug, calledSnapshot, calledAction, calledTime, deps),
-          alertWaitingPatients(staff.clinicId, slug, pending, String(calledSnapshot.id), clinicDoc, deps),
+          sendCalledPatient(staff.clinicId, slug, calledSnapshot, calledAction, calledTime, patientDeps),
+          alertWaitingPatients(staff.clinicId, slug, pending, String(calledSnapshot.id), clinicDoc, patientDeps),
         ]),
       'queue-transition-notify',
       deps.waitUntil,

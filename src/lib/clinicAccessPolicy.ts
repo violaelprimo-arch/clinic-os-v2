@@ -2,11 +2,15 @@
  * Owner-owned clinic access policy. Keep the policy independent of React and
  * Firestore so it can be applied consistently by UI, routes and tests.
  */
+import { OWNER_FEATURES, featureOfTab, isHiddenOnPlatform, isSettingsSection } from '@/lib/feature-registry'
+
 export interface ClinicAccessRecord {
   isActive?: boolean
   expirationDate?: string | null
   hiddenTabs?: string[]
   hiddenSections?: string[]
+  platformHiddenFeatures?: string[]
+  featureOverrides?: Record<string, boolean>
 }
 
 /** The subscription suspension state is different from daily branch open hours. */
@@ -41,40 +45,18 @@ export function isSuspendedReadOnlyPath(pathname: string, slug: string): boolean
 }
 
 /** Strict allowlist; not supplying a section id must never grant access. */
-export const OWNER_CONTROLLED_SECTIONS = [
-  { id: 'settings.security', label: 'الأمان والحساب' },
-  { id: 'settings.profile', label: 'الهوية والبيانات' },
-  { id: 'settings.branding', label: 'هوية العيادة والطباعة' },
-  { id: 'settings.booking_design', label: 'تصميم صفحة الحجز' },
-  { id: 'settings.queue', label: 'المواعيد والدور' },
-  { id: 'settings.services', label: 'الخدمات والأسعار' },
-  { id: 'settings.payment', label: 'طرق الدفع' },
-  { id: 'settings.staff', label: 'المساعدين والصلاحيات' },
-  { id: 'settings.print', label: 'إعدادات الطباعة' },
-  { id: 'settings.ai', label: 'إعدادات الذكاء الاصطناعي' },
-  { id: 'settings.profile.doctor', label: 'بيانات وصورة الدكتور' },
-  { id: 'settings.profile.contact', label: 'بيانات التواصل والموقع' },
-  { id: 'settings.profile.prices', label: 'إظهار أسعار الكشوفات' },
-  { id: 'settings.branding.logos', label: 'الشعارات' },
-  { id: 'settings.branding.colors', label: 'ألوان العيادة' },
-  { id: 'settings.branding.texts', label: 'النصوص والعناوين' },
-  { id: 'settings.queue.schedule', label: 'جدول المواعيد' },
-  { id: 'settings.queue.capacity', label: 'مدد الكشف والحد الأقصى للحجوزات' },
-  { id: 'settings.services.catalog', label: 'كتالوج الخدمات' },
-  { id: 'settings.payment.methods', label: 'طرق الدفع والتحويل' },
-  { id: 'settings.staff.permissions', label: 'صلاحيات المساعدين' },
-  { id: 'settings.patient_privacy', label: 'خصوصية بيانات المرضى للمساعدين' },
-  { id: 'erp.inventory', label: 'المخزون والمشتريات' },
-  { id: 'erp.expenses', label: 'المصروفات' },
-  { id: 'erp.lab', label: 'نظام المعمل الطبي' },
-  { id: 'erp.lab_booking', label: 'حجز المعمل للمرضى' },
-  { id: 'erp.dual_tv', label: 'شاشة النداء المزدوجة' }
-] as const
+export const OWNER_CONTROLLED_SECTIONS = OWNER_FEATURES
+  .filter((x) => isSettingsSection(x.id))
+  .map((x) => ({ id: x.id, label: x.labelAr, labelEn: x.labelEn }))
 
 export function isOwnerSectionVisible(source: unknown, sectionId: string): boolean {
   if (!sectionId || !source || typeof source !== 'object') return true
   const clinic = source as ClinicAccessRecord
-  const hidden = Array.isArray(clinic.hiddenSections) ? clinic.hiddenSections : []
+  const hidden = [
+    ...(Array.isArray(clinic.hiddenSections) ? clinic.hiddenSections : []),
+    ...(Array.isArray(clinic.platformHiddenFeatures) ? clinic.platformHiddenFeatures : []),
+    ...Object.entries(clinic.featureOverrides || {}).filter(([, on]) => on === false).map(([id]) => id),
+  ]
   const parts = sectionId.split('.')
   return !parts.some((_, index) => hidden.includes(parts.slice(0, index + 1).join('.')))
 }
@@ -83,7 +65,8 @@ export function isOwnerTabVisible(source: unknown, tabId: string): boolean {
   if (!tabId || !source || typeof source !== 'object') return true
   const clinic = source as ClinicAccessRecord
   const hidden = Array.isArray(clinic.hiddenTabs) ? clinic.hiddenTabs : []
-  return !hidden.includes(tabId)
+  const feature = featureOfTab(tabId)
+  return !hidden.includes(tabId) && !(feature && isHiddenOnPlatform(clinic as Record<string, any>, feature.id))
 }
 
 export function isClinicFeatureEnabled(source: unknown, feature: string): boolean {

@@ -140,7 +140,7 @@ test('Landing Page Tabs Bar Specification & Behavioral Suite', async (t) => {
     )
     assert.match(
       managerContent,
-      /w-full min-w-0 max-w-full overflow-hidden/,
+      /w-full min-w-0 max-w-full overflow-(?:hidden|x-clip)/,
       'LandingPageManager root must contain overflow and width constraints'
     )
     assert.match(

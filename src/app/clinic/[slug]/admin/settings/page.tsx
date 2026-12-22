@@ -1142,7 +1142,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
           <HelpIconsSetting slug={slug} />
 
           {/* Danger zone: reset the clinic to a fresh start (doctor only, server-side) */}
-          <ClinicResetCard slug={slug} isRtl={isRtl} />
+          {isClinicFeatureEnabled(clinic, 'clinicReset') && <ClinicResetCard slug={slug} isRtl={isRtl} />}
         </div>
       )}
 

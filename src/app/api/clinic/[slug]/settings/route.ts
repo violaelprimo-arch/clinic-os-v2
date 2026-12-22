@@ -100,6 +100,8 @@ const PUBLIC_CLINIC_FIELDS = [
   'allowLabBooking',
   'allowDualTv',
   'packagePermissions',
+  'featureOverrides',
+  'platformHiddenFeatures',
 ] as const
 
 function pickPublicClinicData(cDoc: Record<string, any>, clinicId: string) {

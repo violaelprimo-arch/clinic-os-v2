@@ -18,7 +18,7 @@ export async function GET(
     const { slug } = await context.params
     const found = await queryDocumentsByField('clinics', 'slug', slug, 1).catch(() => [])
     const clinic = found[0] || (await readDocument(`clinics/${slug}`).catch(() => null))
-    if (!clinic || isClinicSuspended(clinic) || !isClinicFeatureEnabled(clinic, 'labBooking')) {
+    if (!clinic || isClinicSuspended(clinic) || !isClinicFeatureEnabled(clinic, 'onlineBooking') || !isClinicFeatureEnabled(clinic, 'labBooking')) {
       return NextResponse.json({ tests: [] }, { headers: noStore })
     }
     const rawTests = await queryDocumentsByField('clinic_lab_tests', 'clinicId', clinic.id, 200).catch(() => [])

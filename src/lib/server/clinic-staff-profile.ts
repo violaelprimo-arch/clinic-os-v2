@@ -32,6 +32,7 @@ const STAFF_VIEW_FIELDS = [
   'allowExpenses', 'allowInventory', 'allowPurchases', 'allowLab',
   'allowLabBooking', 'allowDualTv', 'allowPatientPrivacyControls',
   'patientCodeType', 'labPermissions', 'labWhatsappTemplate',
+  'featureOverrides', 'platformHiddenFeatures',
 ] as const
 
 export function pickStaffFields(clinic: Record<string, unknown>) {

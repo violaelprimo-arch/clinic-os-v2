@@ -62,6 +62,7 @@ service cloud.firestore {
     function hasNoOwnerOnlyClinicChanges() {
       return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
         'isActive', 'expirationDate', 'activationDate', 'hiddenTabs', 'hiddenSections',
+        'featureOverrides', 'platformHiddenFeatures',
         'packageName', 'packageId', 'packagePermissions', 'packagePrice', 'isPaid',
         'paymentStatus', 'paidAmount', 'branchesEnabled', 'maxBranches',
         'branchCreationAllowed', 'allowFinance', 'allowDrugs', 'allowPrescriptions',

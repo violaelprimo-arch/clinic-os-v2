@@ -358,6 +358,8 @@ export async function PUT(req: NextRequest) {
 
       const nextClinicFields = {
         whatsappPolicy: normalized,
+        // Same switch as "WhatsApp messages" on the owner's Features page.
+        featureOverrides: { ...(clinic.featureOverrides || {}), whatsapp: normalized.sectionVisible !== false },
         hiddenTabs: nextHiddenTabs,
         hiddenSections: nextHiddenSections,
         whatsappAutomationEnabled: normalized.serviceEnabled === false ? false : hasAnyAuto ? true : prevAutoEnabled,

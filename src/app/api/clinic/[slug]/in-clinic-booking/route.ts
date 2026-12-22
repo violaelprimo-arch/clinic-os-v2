@@ -23,6 +23,7 @@ import {
   CAPACITY_FULL_MESSAGE
 } from '@/lib/bookingCapacity'
 import { isClinicSuspended } from '@/lib/clinicAccessPolicy'
+import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { scheduleBackgroundTask } from '@/lib/server/background-task'
 import { scheduleAppointmentNotifications } from '@/lib/server/whatsapp-scheduler'
 import { allocateOrGetClinicPatientServer } from '@/lib/server/erp-store'
@@ -56,6 +57,10 @@ async function handlePOST(
 
     if (isClinicSuspended(clinic)) {
       return NextResponse.json({ error: 'الاشتراك منتهي ولا يمكن إنشاء حجوزات جديدة' }, { status: 403 })
+    }
+
+    if (!isClinicFeatureEnabled(clinic, 'inClinicBooking')) {
+      return NextResponse.json({ error: 'الحجز من داخل العيادة مقفول من إدارة المنصة' }, { status: 403 })
     }
 
     // Assistant assistantPermissions check

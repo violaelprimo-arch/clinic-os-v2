@@ -26,7 +26,8 @@ import {
 } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { useLanguage } from '@/context/LanguageContext'
-import { type FeatureKey, isClinicFeatureEnabled } from '@/lib/feature-flags'
+import { type CoreFeatureKey, type FeatureKey, isClinicFeatureEnabled } from '@/lib/feature-flags'
+import { clinicOverride, featureChain, getOwnerFeature, isHiddenOnPlatform } from '@/lib/feature-registry'
 export type { FeatureKey }
 export { isClinicFeatureEnabled }
 
@@ -42,7 +43,7 @@ export interface FeatureMetadata {
   icon: any
 }
 
-export const SYSTEM_FEATURES: Record<FeatureKey, FeatureMetadata> = {
+export const SYSTEM_FEATURES: Record<CoreFeatureKey, FeatureMetadata> = {
   finance: {
     key: 'finance',
     label: 'الحسابات والتقارير المالية والأرباح',
@@ -254,6 +255,13 @@ export const SYSTEM_FEATURES: Record<FeatureKey, FeatureMetadata> = {
   }
 }
 
+function registryMetadata(id: string): Partial<FeatureMetadata> {
+  const x = getOwnerFeature(id)
+  return x
+    ? { label: x.labelAr, labelEn: x.labelEn, description: x.hintAr, descriptionEn: x.hintEn, icon: Lock }
+    : { icon: Lock }
+}
+
 /**
  * Locked feature screen presented whenever doctor visits a disabled section directly.
  */
@@ -267,11 +275,28 @@ export function LockedFeatureScreen({
   onRequestUpgrade?: () => void
 }) {
   const { isRtl, dir, tDynamic } = useLanguage()
-  const meta: Partial<FeatureMetadata> = SYSTEM_FEATURES[featureKey] || { icon: Lock }
+  const meta: Partial<FeatureMetadata> = (SYSTEM_FEATURES as Record<string, FeatureMetadata>)[featureKey] || registryMetadata(featureKey)
   const feat = {
     label: (isRtl ? meta.label : meta.labelEn || meta.label) || (isRtl ? 'هذه الميزة' : 'This feature'),
     description: (isRtl ? meta.description : meta.descriptionEn || meta.description) || (isRtl ? 'تم تقييد الوصول لهذه الميزة من قبل إدارة المنصة.' : 'Access to this feature has been restricted by the platform administration.'),
     icon: meta.icon,
+  }
+
+  // Hidden by the platform owner: say so plainly, with no upgrade offer.
+  const hiddenByOwner = isHiddenOnPlatform(clinic, featureKey) ||
+    featureChain(featureKey).some((id) => clinicOverride(clinic, id) === false)
+  if (hiddenByOwner) {
+    return (
+      <div className="flex min-h-[70vh] items-center justify-center p-4" dir={dir}>
+        <div className="w-full max-w-md space-y-3 rounded-3xl border border-border bg-card p-8 text-center shadow-sm">
+          <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-muted text-muted-foreground"><EyeOff className="size-6" /></span>
+          <h2 className="text-lg font-black text-foreground">{isRtl ? 'الصفحة دي مش متاحة' : 'This page is not available'}</h2>
+          <p className="text-sm leading-relaxed text-muted-foreground">
+            {isRtl ? `«${feat.label}» مقفولة من إدارة المنصة. بياناتك محفوظة وترجع زي ما هي لو اتفتحت.` : `“${feat.label}” is turned off by the platform. Your data is kept and comes back if it is turned on again.`}
+          </p>
+        </div>
+      </div>
+    )
   }
 
   const Icon = feat.icon || Lock
