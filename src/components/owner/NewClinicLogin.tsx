@@ -1,47 +1,61 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { Copy, ExternalLink, Loader2, MessageCircle, Send } from 'lucide-react'
+import { Copy, ExternalLink, KeyRound, Loader2, MessageCircle, Send } from 'lucide-react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { LatchedModal, ModalFooter, ModalHeader } from '@/components/ui/modal'
 import { PhoneInputWithCountry } from '@/components/ui/PhoneInputWithCountry'
 import { useLanguage } from '@/context/LanguageContext'
-import { isValidCampaignPhone, normalizeCampaignPhone } from '@/lib/doctor-campaigns'
+import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { formatCampaignDate, isValidCampaignPhone, normalizeCampaignPhone } from '@/lib/doctor-campaigns'
 import { DEFAULT_WELCOME_TEMPLATE, renderWelcomeMessage, type WelcomeDetails } from '@/lib/doctor-welcome'
+import { randomPassword } from '@/lib/clinic-registration'
 import { serverMessage } from '@/lib/utils'
 import { OwnerField } from './OwnerFormParts'
 
 export interface NewClinic extends WelcomeDetails {
   clinicId: string
   phone: string
+  /** An existing clinic: its password is only stored hashed, so there is none to show. */
+  existing?: boolean
+  sentAt?: string
 }
+
+/** Stands in for a password nobody can read back. */
+const CURRENT_PASSWORD = 'الحالية اللي مع حضرتك'
 
 export interface NewClinicLoginProps {
   login: NewClinic | null
   onClose: () => void
+  /** Replaces the doctor's password; rejects when it was not saved. */
+  onNewPassword: (clinicId: string, password: string) => Promise<void>
 }
 
 /**
- * Shown once after a clinic is created: the owner confirms the WhatsApp
- * welcome message, which carries the doctor's sign-in details.
+ * The owner confirms the doctor's WhatsApp welcome message: right after the
+ * clinic is created, or later from the clinics list.
  */
-export function NewClinicLogin({ login, onClose }: NewClinicLoginProps) {
+export function NewClinicLogin({ login, onClose, onNewPassword }: NewClinicLoginProps) {
   const { dir } = useLanguage()
   return (
     <LatchedModal value={login} onClose={onClose} size="md" mobile="sheet" dir={dir}>
-      {(value) => <WelcomeStep key={value.clinicId} clinic={value} onClose={onClose} />}
+      {(value) => <WelcomeStep key={value.clinicId} clinic={value} onClose={onClose} onNewPassword={onNewPassword} />}
     </LatchedModal>
   )
 }
 
-function WelcomeStep({ clinic, onClose }: { clinic: NewClinic; onClose: () => void }) {
+function WelcomeStep({ clinic, onClose, onNewPassword }: { clinic: NewClinic } & Omit<NewClinicLoginProps, 'login'>) {
   const { isRtl } = useLanguage()
   const L = (ar: string, en: string) => (isRtl ? ar : en)
   const [phone, setPhone] = useState(clinic.phone)
   const [text, setText] = useState<string | null>(null)
   const [info, setInfo] = useState({ senderConnected: true, reviewsOpen: true })
   const [sending, setSending] = useState(false)
+  const [password, setPassword] = useState(clinic.existing ? CURRENT_PASSWORD : clinic.password)
+  const [resetting, setResetting] = useState(false)
+  /** A readable password is in the message and cannot be seen again later. */
+  const showsPassword = password !== CURRENT_PASSWORD
 
   useEffect(() => {
     let alive = true
@@ -51,7 +65,7 @@ function WelcomeStep({ clinic, onClose }: { clinic: NewClinic; onClose: () => vo
       .then((d) => {
         if (!alive) return
         // The password is shown only here, so the message must appear even when loading fails.
-        setText(renderWelcomeMessage(d?.template || DEFAULT_WELCOME_TEMPLATE, clinic))
+        setText(renderWelcomeMessage(d?.template || DEFAULT_WELCOME_TEMPLATE, clinic.existing ? { ...clinic, password: CURRENT_PASSWORD } : clinic))
         if (d) setInfo({ senderConnected: d.senderConnected === true, reviewsOpen: d.reviewsOpen === true })
       })
     return () => { alive = false }
@@ -62,6 +76,27 @@ function WelcomeStep({ clinic, onClose }: { clinic: NewClinic; onClose: () => vo
 
   const copy = () => navigator.clipboard.writeText(text || '')
     .then(() => toast.success(L('الرسالة اتنسخت', 'Message copied')), () => toast.error(L('تعذر النسخ', 'Could not copy')))
+
+  const newPassword = async () => {
+    if (!(await confirmDialog({
+      title: L('تعمل كلمة مرور جديدة للدكتور؟', 'Create a new password for the doctor?'),
+      description: L('كلمة المرور القديمة هتقف فورًا، والدكتور هيسجل دخول بالجديدة اللي في الرسالة.', 'The old password stops working at once, and the doctor signs in with the new one in the message.'),
+      confirmLabel: L('كلمة مرور جديدة', 'New password'),
+      tone: 'warning',
+    }))) return
+    setResetting(true)
+    const next = randomPassword()
+    try {
+      await onNewPassword(clinic.clinicId, next)
+      setText((t) => (t?.includes(password) ? t.replace(password, () => next) : `${t || ''}\n\nكلمة المرور: ${next}`.trim()))
+      setPassword(next)
+      toast.success(L('كلمة المرور اتغيرت وبقت في الرسالة', 'Password changed and added to the message'))
+    } catch {
+      toast.error(L('كلمة المرور ماتغيرتش، جرّب تاني', 'The password was not changed. Try again.'))
+    } finally {
+      setResetting(false)
+    }
+  }
 
   const send = async () => {
     setSending(true)
@@ -88,8 +123,12 @@ function WelcomeStep({ clinic, onClose }: { clinic: NewClinic; onClose: () => vo
     <>
       <ModalHeader
         icon={<MessageCircle />}
-        title={L('العيادة جاهزة. نبعت رسالة الترحيب؟', 'The clinic is ready. Send the welcome message?')}
-        description={L('فيها بيانات دخول الدكتور. كلمة المرور مش هتظهر تاني بعد ما تقفل.', "It has the doctor's sign-in details. The password is not shown again after you close this.")}
+        title={clinic.existing ? L(`رسالة ترحيب ${clinic.clinicName}`, `Welcome message for ${clinic.clinicName}`) : L('العيادة جاهزة. نبعت رسالة الترحيب؟', 'The clinic is ready. Send the welcome message?')}
+        description={showsPassword
+          ? L('فيها بيانات دخول الدكتور. كلمة المرور مش هتظهر تاني بعد ما تقفل.', "It has the doctor's sign-in details. The password is not shown again after you close this.")
+          : clinic.sentAt
+            ? L(`اتبعتت قبل كده يوم ${formatCampaignDate(clinic.sentAt)}`, `Already sent on ${formatCampaignDate(clinic.sentAt, false)}`)
+            : L('لسه ما اتبعتتش للدكتور ده من هنا', 'Not sent to this doctor from here yet')}
       />
       <div className="yc-body space-y-4">
         <OwnerField label={L('واتساب الدكتور', "Doctor's WhatsApp")}>
@@ -107,6 +146,14 @@ function WelcomeStep({ clinic, onClose }: { clinic: NewClinic; onClose: () => vo
             className="w-full resize-y rounded-xl border border-slate-200 bg-white p-3 text-sm leading-relaxed text-[#061A38] focus:outline-none focus:ring-2 focus:ring-[#087CF4]/40 dark:border-white/10 dark:bg-[#07162D] dark:text-white"
           />
         </OwnerField>
+        {clinic.existing && !showsPassword && (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 dark:bg-white/5">
+            <p className="min-w-0 flex-1 text-xs leading-relaxed text-slate-600 dark:text-slate-300">{L('كلمة المرور محفوظة مشفرة ومش بتظهر لحد. لو الدكتور ناسيها، اعمله واحدة جديدة.', 'The password is stored encrypted and nobody can see it. If the doctor forgot it, create a new one.')}</p>
+            <Button type="button" variant="outline" onClick={newPassword} disabled={resetting || text === null} className="h-9 cursor-pointer rounded-xl text-xs font-bold">
+              {resetting ? <Loader2 className="size-4 animate-spin" /> : <KeyRound className="size-4" />}{L('كلمة مرور جديدة', 'New password')}
+            </Button>
+          </div>
+        )}
         {!info.senderConnected && (
           <p role="status" className="rounded-xl bg-amber-50 p-3 text-xs font-bold leading-relaxed text-amber-800 dark:bg-amber-500/10 dark:text-amber-200">
             {L('رقمك الأساسي للإرسال مش متصل، فالرسالة مش هتتبعت تلقائي. افتحها في واتساب وابعتها، أو اربط الرقم من حملات واتساب للأطباء.', 'Your main sending number is not connected, so the message cannot go out automatically. Open it in WhatsApp and send it, or link the number under Doctor WhatsApp campaigns.')}
@@ -124,7 +171,7 @@ function WelcomeStep({ clinic, onClose }: { clinic: NewClinic; onClose: () => vo
           <Copy className="size-4" />{L('نسخ', 'Copy')}
         </Button>
         {info.senderConnected ? (
-          <Button type="button" data-primary="" onClick={send} disabled={!ready || sending} className="h-10 cursor-pointer rounded-xl bg-[#087CF4] text-sm font-bold text-white hover:bg-[#0769D1]">
+          <Button type="button" data-primary="" onClick={send} disabled={!ready || sending || resetting} className="h-10 cursor-pointer rounded-xl bg-[#087CF4] text-sm font-bold text-white hover:bg-[#0769D1]">
             {sending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}{L('إرسال واتساب', 'Send on WhatsApp')}
           </Button>
         ) : (
