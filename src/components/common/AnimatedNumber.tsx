@@ -91,7 +91,7 @@ function shouldCountUpElement(el: HTMLElement | null): boolean {
   )
 }
 
-export function GlobalCountUpAndLangBridge({ language }: { language: 'ar' | 'en' }) {
+export function GlobalCountUpAndLangBridge({ language, contentVersion = 0 }: { language: 'ar' | 'en'; contentVersion?: number }) {
   const originalsMapRef = useRef<WeakMap<Text, string>>(new WeakMap())
   const animatedNodesRef = useRef<WeakSet<Text>>(new WeakSet())
   const activeRafsRef = useRef<Set<number>>(new Set())
@@ -157,7 +157,8 @@ export function GlobalCountUpAndLangBridge({ language }: { language: 'ar' | 'en'
     })
 
     return () => observer.disconnect()
-  }, [language])
+    // contentVersion: new translations arrived, so walk the page again.
+  }, [language, contentVersion])
 
   return null
 }

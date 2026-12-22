@@ -7,6 +7,7 @@ export type OwnerTab =
   | 'clinics'
   | 'doctors'
   | 'packages'
+  | 'features'
   | 'add'
   | 'settings'
   | 'landing'

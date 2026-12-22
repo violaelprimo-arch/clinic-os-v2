@@ -1,6 +1,6 @@
 'use client'
 
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, useMemo } from 'react'
 import { LandingNavbar } from './LandingNavbar'
 import { LandingHeroSection } from './LandingHeroSection'
 import { LandingStatsSection } from './LandingStatsSection'
@@ -16,7 +16,8 @@ import { LandingFooter } from './LandingFooter'
 import { MessageCircle } from 'lucide-react'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { TrialRequestForm, useTrialRequestFormState } from './TrialRequestForm'
-import { whatsappNumber, type LandingPageConfig } from '@/lib/landing-config'
+import { autoEnglish } from '@/lib/content-translation'
+import { DEFAULT_LANDING_CONFIG, whatsappNumber, type LandingPageConfig } from '@/lib/landing-config'
 import { useLanguage } from '@/context/LanguageContext'
 import { useScrollReveal } from './useScrollReveal'
 import './landing.css'
@@ -26,7 +27,8 @@ interface LandingPageContentProps {
   isPreview?: boolean
 }
 
-export function LandingPageContent({ config, isPreview = false }: LandingPageContentProps) {
+export function LandingPageContent({ config: savedConfig, isPreview = false }: LandingPageContentProps) {
+  const config = useMemo(() => autoEnglish(savedConfig, DEFAULT_LANDING_CONFIG), [savedConfig])
   const { isRtl } = useLanguage()
   const [trialOpen, setTrialOpen] = useState(false)
   const [selectedPlanName, setSelectedPlanName] = useState<string>('')

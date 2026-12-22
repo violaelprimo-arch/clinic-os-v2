@@ -17,7 +17,8 @@ import { clinicPhoneNote } from '@/lib/clinic-phones'
 import { getClinicBranches, getWeeklyScheduleDisplayGroups, isClinicOpenNow } from '@/lib/branchService'
 import { sanitizeAddress, safeImageUrl } from '@/lib/mapsHelper'
 import { getClinicWebsiteUrl, getClinicTrackUrl, getClinicPatientPortalUrl } from '@/lib/clinicUrls'
-import { normalizeBookingPageConfig, displayDoctorName } from '@/lib/booking-page-config'
+import { autoEnglish } from '@/lib/content-translation'
+import { DEFAULT_BOOKING_PAGE_CONFIG, normalizeBookingPageConfig, displayDoctorName } from '@/lib/booking-page-config'
 import {
   Clock,
   Star,
@@ -52,7 +53,7 @@ export function PremiumLanding({ clinic, services = [], isPreview = false }: { c
   const patientPortalUrl = getClinicPatientPortalUrl(slug)
 
   // Parse booking page presentation config
-  const cfg = normalizeBookingPageConfig(clinic?.bookingPageConfig)
+  const cfg = autoEnglish(normalizeBookingPageConfig(clinic?.bookingPageConfig), DEFAULT_BOOKING_PAGE_CONFIG)
   // The owner's switches win over the clinic's own page design.
   const canBook = isClinicFeatureEnabled(clinic, 'onlineBooking')
   const canTrack = isClinicFeatureEnabled(clinic, 'liveTracking')

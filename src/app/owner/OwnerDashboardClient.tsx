@@ -2,61 +2,42 @@
 
 import { useState, useEffect, useMemo } from 'react'
 import { LandingPageManager } from '@/components/owner/LandingPageManager'
-import { MediaUploader } from '@/components/common/MediaUploader'
 import { useOwnerNavigation } from '@/components/owner/OwnerNavigationContext'
 import { Input } from '@/components/ui/input'
-import { PasswordInput } from '@/components/ui/password-input'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import {
-  Plus, Trash2, Building, MapPin, FileEdit, CheckCircle2,
-  XCircle, Edit, Bot, FileSignature, Phone, MessageSquare,
-  Sparkles, Upload, Search, ExternalLink, Power, Check,
-  AlertCircle, Eye, ShieldCheck, Clock, Users, ArrowUpRight,
-  Copy, CheckCircle, RefreshCw, ChevronLeft, Calendar, Download,
-  FileSpreadsheet, Tv, Layers, Key, EyeOff, Package, Crown,
-  Gem, Rocket, Stethoscope, Building2, Star, Award, Zap, X, Tag,
-  Inbox, Palette, Pill, Receipt, Bell, CreditCard, BarChart3, DollarSign, Settings, FileText,
-  Megaphone,
+  Plus, Trash2, Building, CheckCircle2, Edit, FileSignature, MessageSquare, Search, ExternalLink,
+  Power, AlertCircle, Clock, Users, Copy, FileSpreadsheet, Stethoscope, Building2, CreditCard,
+  DollarSign, FileText,
 } from 'lucide-react'
 import { ClinicRequestsManager, type ClinicRegistrationRequest } from '@/components/owner/ClinicRequestsManager'
 import { OwnerWhatsAppManager } from '@/components/owner/OwnerWhatsAppManager'
 import { OwnerReferralsAdmin } from '@/components/owner/OwnerReferralsAdmin'
 import { OwnerCampaignsManager } from '@/components/owner/OwnerCampaignsManager'
-import { MedicineSyncMonitorWidget } from '@/components/owner/MedicineSyncMonitorWidget'
 import { OwnerHome } from '@/components/owner/OwnerHome'
 import { db } from '@/lib/firebase'
-import { collection, addDoc, getDocs, deleteDoc, updateDoc, doc, setDoc, onSnapshot, query, where } from 'firebase/firestore'
+import { collection, addDoc, getDocs, updateDoc, doc, setDoc, onSnapshot, query } from 'firebase/firestore'
 import { Switch } from '@/components/ui/switch'
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion'
-import { ClinicLogo } from '@/components/clinic/ClinicLogo'
-import { SINGLE_CLINIC_SLUG } from '@/lib/single-clinic'
 import { hashPassword } from '@/lib/auth-crypto'
 import { recordAuditLog } from '@/lib/audit-logger'
 import { createClinicNotification } from '@/lib/notificationService'
 import { exportDoctorsExcel, exportExpiringSubscriptionsExcel } from '@/lib/excelExport'
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription
-} from '@/components/ui/dialog'
-import Link from 'next/link'
-import { SYSTEM_FEATURES } from '@/lib/featurePermissions'
-import { OWNER_CONTROLLED_SECTIONS } from '@/lib/clinicAccessPolicy'
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
+import { clinicToForm, formToClinicPatch, type ClinicForm } from '@/lib/owner-clinic-form'
+import { ownerFeaturesRequest } from '@/lib/owner-api'
+import { OwnerClinicEditor } from '@/components/owner/OwnerClinicEditor'
+import { OwnerFeaturesManager } from '@/components/owner/OwnerFeaturesManager'
+import { OwnerPackages } from '@/components/owner/OwnerPackages'
+import { OwnerClinicDeletion } from '@/components/owner/OwnerClinicDeletion'
+import { OwnerPlatformSettings } from '@/components/owner/OwnerPlatformSettings'
 import { useLanguage } from '@/context/LanguageContext'
-import { PhoneInputWithCountry } from '@/components/ui/PhoneInputWithCountry'
 import { cleanPhoneForWhatsApp } from '@/lib/countryPhoneHelper'
 import { syncClinicScheduleToMainBranch, formatWeeklyScheduleSummary } from '@/lib/branchService'
 import OwnerBranchManager from '@/components/owner/OwnerBranchManager'
-import { BookingPageEditor } from '@/components/clinic/BookingPageEditor'
-import { type BookingPageConfig, DEFAULT_BOOKING_PAGE_CONFIG, normalizeBookingPageConfig } from '@/lib/booking-page-config'
-import { LiveViewportPreview } from '@/components/shared/LiveViewportPreview'
 import { serverMessage, doctorDisplayName } from '@/lib/utils'
-import { optimizeImageForUpload } from '@/lib/imageCompression'
 import { findAreaById } from '@/data/egyptGeographicData'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
 import { LatchedModal, Modal, ModalHeader } from '@/components/ui/modal'
@@ -195,10 +176,9 @@ export default function OwnerDashboardClient() {
 }
 
 function OwnerDashboard() {
-  const { dir, t, isRtl, language, tDynamic } = useLanguage()
+  const { dir, isRtl, tDynamic } = useLanguage()
   const currency = isRtl ? 'ج.م' : 'EGP'
   const numLocale = isRtl ? 'ar-EG' : 'en-US'
-  const reducedMotion = useReducedMotion()
   const [clinics, setClinics] = useState<any[]>([])
   const {
     activeTab,
@@ -212,7 +192,6 @@ function OwnerDashboard() {
 
   // Doctors Tab State
   const [doctorsSearchQuery, setDoctorsSearchQuery] = useState('')
-  const [showPasswords, setShowPasswords] = useState<{ [id: string]: boolean }>({})
   const [scheduleModalClinic, setScheduleModalClinic] = useState<any | null>(null)
   const [paymentFilter, setPaymentFilter] = useState<'all' | 'unpaid' | 'expiring_soon'>('all')
 
@@ -267,36 +246,35 @@ function OwnerDashboard() {
       return
     }
 
-    setEditingId(null)
-    populateClinicForm({})
-    setSelectedRequestIdForCreation(req.id)
-    setClinicName(req.clinicName || '')
-    setDoctorName(req.doctorName || '')
-    setDoctorEmail(req.email || '')
-    setDoctorPhone(req.phone || '')
-    setClinicPhone(req.phone || '')
-    setSpecialty(req.specialty || '')
-    const fullAddr = [req.governorate, req.city, req.address].filter(Boolean).join(' - ')
-    setClinicAddress(fullAddr || '')
-    // Photos and location the doctor sent with the request appear on the
-    // clinic's public page (doctor photo = hero image, map = clinic map link).
-    if (req.doctorPhotoUrl) setHeroImage(req.doctorPhotoUrl)
-    if (req.mapsLink) setMapsLink(req.mapsLink)
-    const autoSlug = (req.clinicName || req.doctorName || '')
+    const slug = (req.clinicName || req.doctorName || '')
       .toLowerCase()
       .trim()
       .replace(/[^a-z0-9]/g, '-')
       .replace(/-+/g, '-')
       .replace(/^-|-$/g, '') || 'clinic-' + Date.now().toString(36)
-    setSlug(autoSlug)
 
     // Generate strong initial password
     const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789!@#$%'
-    let autoPwd = ''
     const rnd = new Uint8Array(9)
     crypto.getRandomValues(rnd)
-    for (let i = 0; i < 9; i++) autoPwd += chars[rnd[i] % chars.length]
-    setDoctorPassword(autoPwd)
+    const password = [...rnd].map((n) => chars[n % chars.length]).join('')
+
+    setEditingId(null)
+    setSelectedRequestIdForCreation(req.id)
+    // Photos and location the doctor sent with the request appear on the
+    // clinic's public page (doctor photo = hero image, map = clinic map link).
+    populateClinicForm({
+      clinicName: req.clinicName || '',
+      doctorName: req.doctorName || '',
+      doctorEmail: req.email || '',
+      doctorPhone: req.phone || '',
+      clinicPhone: req.phone || '',
+      specialty: req.specialty || '',
+      clinicAddress: [req.governorate, req.city, req.address].filter(Boolean).join(' - '),
+      heroImage: req.doctorPhotoUrl || '',
+      mapsLink: req.mapsLink || '',
+      slug,
+    }, { doctorPassword: password })
 
     setActiveTab('add')
     toast.success(isRtl ? `تم استيراد بيانات طلب ${req.doctorName} بنجاح!` : `Request data for ${req.doctorName} imported!`)
@@ -310,72 +288,12 @@ function OwnerDashboard() {
   const [packages, setPackages] = useState<any[]>([])
   const [showPackagesInClinics, setShowPackagesInClinics] = useState<boolean>(true)
   const [isTogglingPackagesVisibility, setIsTogglingPackagesVisibility] = useState<boolean>(false)
-  const [packageCategoryFilter, setPackageCategoryFilter] = useState<'all' | 'monthly' | '3_months' | '6_months' | 'annual'>('all')
-  const [isPackageModalOpen, setIsPackageModalOpen] = useState(false)
-  const [editingPackageId, setEditingPackageId] = useState<string | null>(null)
-  const [pkgName, setPkgName] = useState('')
-  const [pkgSubtitle, setPkgSubtitle] = useState('')
-  const [pkgLogoUrl, setPkgLogoUrl] = useState('')
-  const [pkgIcon, setPkgIcon] = useState('crown')
-  const [pkgColor, setPkgColor] = useState('#087CF4')
-  const [pkgPrice, setPkgPrice] = useState<number | string>(600)
-  const [activeBillingCycle, setActiveBillingCycle] = useState<'monthly' | '6_months' | 'yearly'>('monthly')
-  const [pkgPriceMonthly, setPkgPriceMonthly] = useState<number | string>(600)
-  const [pkgPrice6Months, setPkgPrice6Months] = useState<number | string>(3240)
-  const [pkgPriceYearly, setPkgPriceYearly] = useState<number | string>(5760)
-  const [pkgOriginalPrice, setPkgOriginalPrice] = useState<number | string>('')
-  const [pkgDiscountBadge, setPkgDiscountBadge] = useState('')
-  const [pkgCategory, setPkgCategory] = useState<'monthly' | '3_months' | '6_months' | 'annual'>('monthly')
-  const [pkgPeriod, setPkgPeriod] = useState('شهري')
-  const [pkgAiLimit, setPkgAiLimit] = useState<number | string>(100)
-  const [pkgMaxBranches, setPkgMaxBranches] = useState<number | string>(1)
-  const [pkgBadge, setPkgBadge] = useState('')
-  const [pkgIsPopular, setPkgIsPopular] = useState(false)
-  const [pkgFeatures, setPkgFeatures] = useState('')
-  const [pkgNewFeatureInput, setPkgNewFeatureInput] = useState('')
 
-  // Granular Package Feature Flags
-  const [pkgAllowFinance, setPkgAllowFinance] = useState(true)
-  const [pkgAllowDrugs, setPkgAllowDrugs] = useState(true)
-  const [pkgAllowPrescriptions, setPkgAllowPrescriptions] = useState(true)
-  const [pkgAllowCustomTemplate, setPkgAllowCustomTemplate] = useState(false)
-  const [pkgAllowBranding, setPkgAllowBranding] = useState(true)
-  const [pkgAllowPatientAlerts, setPkgAllowPatientAlerts] = useState(true)
-  const [pkgAllowAi, setPkgAllowAi] = useState(true)
-  const [pkgAllowBranches, setPkgAllowBranches] = useState(true)
-  const [pkgAllowOnlineBooking, setPkgAllowOnlineBooking] = useState(true)
-  const [pkgAllowTvScreen, setPkgAllowTvScreen] = useState(true)
-  const [pkgAllowAnalytics, setPkgAllowAnalytics] = useState(true)
+  /** Features hidden for every clinic (Features page). */
+  const [platformHidden, setPlatformHidden] = useState<string[]>([])
 
-  // Clinic Package & AI Limits for active clinic
-  const [packageName, setPackageName] = useState('الباقة الأساسية')
-  const [aiResponsesLimit, setAiResponsesLimit] = useState<number | string>(100)
-  const [aiResponsesCount, setAiResponsesCount] = useState<number>(0)
-  const [isPaid, setIsPaid] = useState<boolean>(true)
-
-  // Granular Clinic Feature Overrides
-  const [allowFinance, setAllowFinance] = useState(true)
-  const [allowDrugs, setAllowDrugs] = useState(true)
-  const [allowPrescriptions, setAllowPrescriptions] = useState(true)
-  const [allowCustomTemplate, setAllowCustomTemplate] = useState(true)
-  const [allowPatientAlerts, setAllowPatientAlerts] = useState(true)
-  const [allowOnlineBooking, setAllowOnlineBooking] = useState(true)
-  const [allowTvScreen, setAllowTvScreen] = useState(true)
-  const [allowAnalytics, setAllowAnalytics] = useState(true)
-  const [inventoryEnabled, setInventoryEnabled] = useState(false)
-  const [purchasesEnabled, setPurchasesEnabled] = useState(false)
-  const [expensesEnabled, setExpensesEnabled] = useState(true)
-  const [labEnabled, setLabEnabled] = useState(false)
-  const [labBookingEnabled, setLabBookingEnabled] = useState(false)
-  const [dualTvEnabled, setDualTvEnabled] = useState(false)
-  const [patientPrivacyControlsEnabled, setPatientPrivacyControlsEnabled] = useState(true)
-  const [showPatientCodeInBooking, setShowPatientCodeInBooking] = useState(true)
-  const [clinicHiddenTabs, setClinicHiddenTabs] = useState<string[]>([])
-  const [clinicHiddenSections, setClinicHiddenSections] = useState<string[]>([])
-  const [ownerBookingPageConfig, setOwnerBookingPageConfig] = useState<BookingPageConfig>(DEFAULT_BOOKING_PAGE_CONFIG)
-  const [clinicEditorStep, setClinicEditorStep] = useState<
-    'basic' | 'branches' | 'services' | 'design' | 'permissions' | 'prescription' | 'review'
-  >('basic')
+  /** The open clinic editor; `key` restarts it with fresh values. */
+  const [editor, setEditor] = useState<{ key: number; form: ClinicForm } | null>(null)
 
   // Edit mode
   const [editingId, setEditingId] = useState<string | null>(null)
@@ -390,116 +308,9 @@ function OwnerDashboard() {
   const [isSavingGlobal, setIsSavingGlobal] = useState(false)
   const [previewTemplateModal, setPreviewTemplateModal] = useState<string | null>(null)
 
-  // Clinic form fields
-  const [clinicName, setClinicName] = useState('')
-  const [doctorName, setDoctorName] = useState('')
-  const [doctorPhone, setDoctorPhone] = useState('')
-  const [clinicPhone, setClinicPhone] = useState('')
-  const [slug, setSlug] = useState('')
-  const [mapsLink, setMapsLink] = useState('')
-  const [doctorEmail, setDoctorEmail] = useState('')
-  const [doctorUsername, setDoctorUsername] = useState('')
-  const [doctorPassword, setDoctorPassword] = useState('')
-  const [assistantEmail, setAssistantEmail] = useState('')
-  const [assistantUsername, setAssistantUsername] = useState('')
-  const [assistantPassword, setAssistantPassword] = useState('')
-  const [aiApiKey, setAiApiKey] = useState('')
-  
-  // Custom Prescription Template & AI Toggle
-  const [prescriptionTemplateUrl, setPrescriptionTemplateUrl] = useState('')
-  const [aiEnabled, setAiEnabled] = useState(true)
-
-  // Branch Limits (TASK 9)
-  const [branchesEnabled, setBranchesEnabled] = useState(true)
-  const [maxBranches, setMaxBranches] = useState<number>(1)
-  const [branchCreationAllowed, setBranchCreationAllowed] = useState(true)
-
-  // Clinic Branding (TASK 10)
-  const [allowDoctorEditBranding, setAllowDoctorEditBranding] = useState(true)
-  const [logoUrl, setLogoUrl] = useState('')
-  const [thermalMonoLogoUrl, setThermalMonoLogoUrl] = useState('')
-  const [primaryColor, setPrimaryColor] = useState('#087CF4')
-  const [secondaryColor, setSecondaryColor] = useState('#02CFF3')
-  const [specialty, setSpecialty] = useState('')
-  const [certificationTitle, setCertificationTitle] = useState('')
-  const [clinicAddress, setClinicAddress] = useState('')
-  const [bookingAvailability, setBookingAvailability] = useState<'all_days' | 'today_only'>('all_days')
-
-  // Landing page customization
-  const [heroImage, setHeroImage] = useState('')
-  const [heroTitle, setHeroTitle] = useState('صحتك تستحق العناية الفائقة')
-  const [heroSubtitle, setHeroSubtitle] = useState('نقدم لك ولعائلتك رعاية صحية متكاملة تعتمد على أحدث التقنيات وأفضل الكوادر الطبية المتخصصة لضمان سلامتك وتوفير راحتك.')
-
-  // Badges
-  const [badge1Title, setBadge1Title] = useState('أطباء معتمدون')
-  const [badge1Value, setBadge1Value] = useState('خبرة +15 سنة')
-  const [badge2Title, setBadge2Title] = useState('تقييم العيادة')
-  const [badge2Value, setBadge2Value] = useState('4.9/5.0')
-
-  const [activationDate, setActivationDate] = useState(getLocalDate())
-  const [expirationDate, setExpirationDate] = useState('')
-  const [ownerMessage, setOwnerMessage] = useState('')
-  const [isActive, setIsActive] = useState(true)
   const [isLoading, setIsLoading] = useState(false)
-  const [isRefreshing, setIsRefreshing] = useState(false)
 
-  const ownerPreviewClinicData = useMemo(() => {
-    const editingClinic = editingId ? clinics.find((c) => c.id === editingId) : null
-    return {
-      ...(editingClinic || {}),
-      id: editingId || 'preview-clinic',
-      slug: slug || 'demo',
-      clinicName: clinicName || 'عيادة الطبيب التخصصية',
-      doctorName: doctorName || 'د. أحمد محمد',
-      specialty: specialty || 'استشاري الطب التخصصي',
-      certificationTitle: certificationTitle || '',
-      heroSubtitle: heroSubtitle || '',
-      heroImage: heroImage || '',
-      logoUrl: logoUrl || '',
-      primaryColor: primaryColor || '#087CF4',
-      secondaryColor: secondaryColor || '#02CFF3',
-      clinicPhone: clinicPhone || doctorPhone || '',
-      clinicAddress: clinicAddress || '',
-      mapsLink: mapsLink || '',
-      isActive: isActive !== false,
-      aiEnabled,
-      bookingAvailability,
-      badge1Title,
-      badge1Value,
-      badge2Title,
-      badge2Value,
-      bookingPageConfig: normalizeBookingPageConfig({
-        ...ownerBookingPageConfig,
-        primaryColor: primaryColor || ownerBookingPageConfig.primaryColor,
-        secondaryColor: secondaryColor || ownerBookingPageConfig.secondaryColor,
-      }),
-    }
-  }, [
-    editingId,
-    clinics,
-    slug,
-    clinicName,
-    doctorName,
-    specialty,
-    certificationTitle,
-    heroSubtitle,
-    heroImage,
-    logoUrl,
-    primaryColor,
-    secondaryColor,
-    clinicPhone,
-    doctorPhone,
-    clinicAddress,
-    mapsLink,
-    isActive,
-    aiEnabled,
-    bookingAvailability,
-    badge1Title,
-    badge1Value,
-    badge2Title,
-    badge2Value,
-    ownerBookingPageConfig,
-  ])
+  const editingClinic = editingId ? clinics.find((c) => c.id === editingId) || null : null
 
   const getClinicRealBranches = (c: any) => {
     // 1. From live branches collection in Firestore
@@ -521,14 +332,12 @@ function OwnerDashboard() {
   }
 
   const loadClinics = async () => {
-    setIsRefreshing(true)
     try {
       const snap = await getDocs(collection(db, 'clinics'))
       setClinics(snap.docs.map(d => ({ id: d.id, ...d.data() })))
     } catch (err) {
       console.error(err)
     } finally {
-      setIsRefreshing(false)
     }
   }
 
@@ -565,16 +374,15 @@ function OwnerDashboard() {
       } catch (err) {}
     }
     fetchGlobal()
+    ownerFeaturesRequest().then((data) => setPlatformHidden(data.hiddenFeatures || [])).catch(() => {})
 
     const unsubClinics = onSnapshot(
       collection(db, 'clinics'),
       (snap) => {
         setClinics(snap.docs.map(d => ({ id: d.id, ...d.data() })))
-        setIsRefreshing(false)
       },
       (err) => {
         console.error(err)
-        setIsRefreshing(false)
       }
     )
 
@@ -796,7 +604,6 @@ function OwnerDashboard() {
     try {
       const numericPrice = resolveDoctorNumericPrice(paymentModalClinic, packages)
       const amount = Number(settleAmount) || 0
-      const isFullyPaid = amount >= numericPrice
 
       // Server records the payment so referral confirmation runs in the same step.
       await ownerClinicPayment(paymentModalClinic.id, {
@@ -848,130 +655,14 @@ function OwnerDashboard() {
     }
   }
 
-  const handleTogglePaymentStatus = async (clinicId: string, currentIsPaid: boolean, price: number) => {
-    try {
-      const newPaid = !currentIsPaid
-      await ownerClinicPayment(clinicId, { action: 'toggle', paid: newPaid, price })
-      toast.success(newPaid ? (isRtl ? 'تم تسجيل الاشتراك كمسدد بالكامل ✅' : 'Subscription marked as fully paid ✅') : (isRtl ? 'تم تغيير حالة الاشتراك إلى غير مسدد ⚠️' : 'Subscription status changed to unpaid ⚠️'))
-    } catch (err: any) {
-      toast.error((isRtl ? 'حدث خطأ أثناء تحديث حالة السداد: ' : 'Error updating the payment status: ') + (err?.message || ''))
-    }
-  }
-
   const handleResetAiCount = async (clinicId: string) => {
     if (!(await confirmDialog({ title: (isRtl ? 'هل أنت متأكد من تصفير عداد ردود الذكاء الاصطناعي لهذه العيادة؟' : 'Are you sure you want to reset this clinic\'s AI reply counter?'), tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) return
     try {
       await updateDoc(doc(db, 'clinics', clinicId), { aiResponsesCount: 0 })
-      setAiResponsesCount(0)
       toast.success((isRtl ? 'تم تصفير عداد ردود الذكاء الاصطناعي بنجاح!' : 'AI reply counter reset!'))
     } catch (err: any) {
       toast.error((isRtl ? 'حدث خطأ أثناء تصفير العداد: ' : 'Error resetting the counter: ') + (err?.message || ''))
     }
-  }
-
-  const AVAILABLE_PACKAGE_ICONS = [
-    { id: 'crown', label: (isRtl ? 'تاج ملكي' : 'Royal crown'), Icon: Crown },
-    { id: 'sparkles', label: (isRtl ? 'نجوم وابتكار' : 'Stars & innovation'), Icon: Sparkles },
-    { id: 'zap', label: (isRtl ? 'برق وسرعة' : 'Lightning speed'), Icon: Zap },
-    { id: 'gem', label: (isRtl ? 'جوهرة VIP' : 'VIP gem'), Icon: Gem },
-    { id: 'rocket', label: (isRtl ? 'صاروخ انطلاق' : 'Launch rocket'), Icon: Rocket },
-    { id: 'shield', label: (isRtl ? 'درع أمان' : 'Security shield'), Icon: ShieldCheck },
-    { id: 'stethoscope', label: (isRtl ? 'طبي وسماعة' : 'Medical stethoscope'), Icon: Stethoscope },
-    { id: 'building', label: (isRtl ? 'مراكز ومستشفيات' : 'Centers & hospitals'), Icon: Building2 },
-    { id: 'star', label: (isRtl ? 'نجمة تميز' : 'Star of excellence'), Icon: Star },
-    { id: 'award', label: (isRtl ? 'وسام معتمد' : 'Certified medal'), Icon: Award },
-  ]
-
-  const PACKAGE_THEME_COLORS = [
-    { id: 'electric-blue', value: '#087CF4', label: (isRtl ? 'أزرق يلا كلينيك' : 'Yalla Clinic blue') },
-    { id: 'cyan', value: '#02CFF3', label: (isRtl ? 'سماوي كهربائي' : 'Electric cyan') },
-    { id: 'amber', value: '#F59E0B', label: (isRtl ? 'ذهبي' : 'Gold') },
-    { id: 'purple', value: '#8B5CF6', label: (isRtl ? 'بنفسجي' : 'Purple') },
-    { id: 'blue', value: '#2563EB', label: (isRtl ? 'أزرق داكن' : 'Dark blue') },
-    { id: 'rose', value: '#E11D48', label: (isRtl ? 'وردي' : 'Pink') },
-    { id: 'emerald', value: '#059669', label: (isRtl ? 'زمردي' : 'Emerald') },
-    { id: 'indigo', value: '#4F46E5', label: (isRtl ? 'نيلي' : 'Indigo') },
-    { id: 'slate', value: '#334155', label: (isRtl ? 'فحمي' : 'Charcoal') }
-  ]
-
-  const renderPackageIcon = (pkgOrData: { logoUrl?: string; icon?: string; color?: string; name?: string }, size: 'sm' | 'md' | 'lg' = 'md') => {
-    const dim = size === 'lg' ? 'w-14 h-14' : size === 'sm' ? 'w-8 h-8' : 'w-11 h-11'
-    const iconDim = size === 'lg' ? 'w-7 h-7' : size === 'sm' ? 'w-4 h-4' : 'w-5 h-5'
-
-    if (pkgOrData.logoUrl) {
-      return (
-        <div className={`${dim} rounded-2xl bg-white border border-slate-200 p-1 flex items-center justify-center shrink-0 shadow-xs overflow-hidden`}>
-          <img src={pkgOrData.logoUrl} alt={pkgOrData.name || 'Package'} className="w-full h-full object-contain" />
-        </div>
-      )
-    }
-
-    const iconId = (pkgOrData.icon || 'crown').toLowerCase()
-    let IconComp = Crown
-    if (iconId === 'sparkles') IconComp = Sparkles
-    else if (iconId === 'zap') IconComp = Zap
-    else if (iconId === 'gem') IconComp = Gem
-    else if (iconId === 'rocket') IconComp = Rocket
-    else if (iconId === 'shield') IconComp = ShieldCheck
-    else if (iconId === 'stethoscope') IconComp = Stethoscope
-    else if (iconId === 'building') IconComp = Building2
-    else if (iconId === 'star') IconComp = Star
-    else if (iconId === 'award') IconComp = Award
-
-    return (
-      <div
-        className={`${dim} rounded-2xl flex items-center justify-center shrink-0 text-white shadow-md`}
-        style={{ backgroundColor: pkgOrData.color || '#087CF4' }}
-      >
-        <IconComp className={iconDim} />
-      </div>
-    )
-  }
-
-  const handlePackageLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const raw = e.target.files?.[0]
-    if (!raw) return
-    let file = raw
-    try {
-      file = (await optimizeImageForUpload(raw, { maxDimension: 512, preserveTransparency: true })).file
-    } catch {
-      toast.error(isRtl ? 'تعذر قراءة الصورة' : 'Could not read the image')
-      return
-    }
-    if (file.size > 2 * 1024 * 1024) {
-      toast.error((isRtl ? 'حجم لوجو الباقة كبير، يرجى اختيار صورة أقل من 2 ميجابايت' : 'The package logo is too large. Please choose an image under 2 MB'))
-      return
-    }
-    const reader = new FileReader()
-    reader.onload = () => {
-      setPkgLogoUrl(reader.result as string)
-      toast.success((isRtl ? 'تم تحميل لوجو الباقة بنجاح!' : 'Package logo uploaded!'))
-    }
-    reader.readAsDataURL(file)
-  }
-
-  const handleAddFeatureItem = () => {
-    if (!pkgNewFeatureInput.trim()) return
-    const currentList = pkgFeatures ? pkgFeatures.split('\n').filter(f => f.trim()) : []
-    const updated = [...currentList, pkgNewFeatureInput.trim()].join('\n')
-    setPkgFeatures(updated)
-    setPkgNewFeatureInput('')
-  }
-
-  const handleRemoveFeatureItem = (index: number) => {
-    const currentList = pkgFeatures.split('\n').filter(f => f.trim())
-    currentList.splice(index, 1)
-    setPkgFeatures(currentList.join('\n'))
-  }
-
-  const getPackageCycle = (p: any): 'monthly' | '3_months' | '6_months' | 'annual' => {
-    const cat = (p?.category || '').toLowerCase()
-    const period = (p?.period || '').toLowerCase()
-    const name = (p?.name || '').toLowerCase()
-    if (cat === 'annual' || cat === 'yearly' || period.includes('سنو') || name.includes('سنو') || period.includes('year')) return 'annual'
-    if (cat === '6_months' || period.includes('6') || name.includes('6 شهور') || cat === 'semi_annual') return '6_months'
-    if (cat === '3_months' || period.includes('3') || name.includes('3 شهور') || cat === 'quarterly') return '3_months'
-    return 'monthly'
   }
 
   const handleToggleShowPackagesInClinics = async (checked: boolean) => {
@@ -991,253 +682,6 @@ function OwnerDashboard() {
       toast.error((isRtl ? 'حدث خطأ أثناء حفظ حالة عرض الباقات: ' : 'Error saving the package display setting: ') + (err?.message || ''))
     } finally {
       setIsTogglingPackagesVisibility(false)
-    }
-  }
-
-  const FEATURE_TITLES: Record<string, string> = {
-    finance: 'الحسابات والتقارير المالية وإدارة الأرباح',
-    drugs: 'دليل وأسعار الأدوية اليومية والبدائل الطبية',
-    prescriptions: 'الروشتات الطبية الذكية والمشاركة عبر واتساب',
-    customTemplate: 'قالب وتصميم روشتة مخصص بهوية العيادة',
-    branding: 'تخصيص كامل للهوية البصرية والشعار والألوان',
-    patientAlerts: 'تنبيهات المرضى التلقائية وتتبع الدور',
-    ai: 'المساعد الطبي الذكي (AI Chatbot) للرد والتدريب',
-    branches: 'إدارة الفروع والمراكز المتعددة للعيادة',
-    onlineBooking: 'بوابة الحجز الذاتي للمرضى والدور المباشر',
-    tvScreen: 'شاشة التلفزيون الذكية والنداء الصوتي (Smart TV)',
-    analytics: 'التحليلات والإحصائيات وتوزيع المرضى الجغرافي'
-  }
-
-  const handleTogglePackageFeature = (featureKey: string, checked: boolean) => {
-    if (featureKey === 'finance') setPkgAllowFinance(checked)
-    else if (featureKey === 'drugs') setPkgAllowDrugs(checked)
-    else if (featureKey === 'prescriptions') setPkgAllowPrescriptions(checked)
-    else if (featureKey === 'customTemplate') setPkgAllowCustomTemplate(checked)
-    else if (featureKey === 'branding') setPkgAllowBranding(checked)
-    else if (featureKey === 'patientAlerts') setPkgAllowPatientAlerts(checked)
-    else if (featureKey === 'ai') setPkgAllowAi(checked)
-    else if (featureKey === 'branches') setPkgAllowBranches(checked)
-    else if (featureKey === 'onlineBooking') setPkgAllowOnlineBooking(checked)
-    else if (featureKey === 'tvScreen') setPkgAllowTvScreen(checked)
-    else if (featureKey === 'analytics') setPkgAllowAnalytics(checked)
-
-    const title = FEATURE_TITLES[featureKey]
-    if (!title) return
-
-    setPkgFeatures(prev => {
-      const currentList = prev
-        .split('\n')
-        .map(f => f.trim())
-        .filter(Boolean)
-
-      if (checked) {
-        if (!currentList.some(item => item === title || item.includes(title))) {
-          return [...currentList, title].join('\n')
-        }
-        return prev
-      } else {
-        const filtered = currentList.filter(item => item !== title && !item.includes(title))
-        return filtered.join('\n')
-      }
-    })
-  }
-
-  const handleOpenNewPackage = () => {
-    setEditingPackageId(null)
-    setPkgName('')
-    setPkgSubtitle('')
-    setPkgLogoUrl('')
-    setPkgIcon('crown')
-    setPkgColor('#087CF4')
-    setPkgPrice(450)
-    setPkgPriceMonthly(450)
-    setPkgPrice6Months(2430)
-    setPkgPriceYearly(4320)
-    setPkgOriginalPrice('')
-    setPkgDiscountBadge('')
-    setPkgCategory('monthly')
-    setPkgPeriod('شهري')
-    setPkgAiLimit(100)
-    setPkgMaxBranches(1)
-    setPkgBadge('')
-    setPkgIsPopular(false)
-    setPkgAllowFinance(true)
-    setPkgAllowDrugs(true)
-    setPkgAllowPrescriptions(true)
-    setPkgAllowCustomTemplate(false)
-    setPkgAllowBranding(true)
-    setPkgAllowPatientAlerts(true)
-    setPkgAllowAi(true)
-    setPkgAllowBranches(true)
-    setPkgAllowOnlineBooking(true)
-    setPkgAllowTvScreen(true)
-    setPkgAllowAnalytics(true)
-    setPkgFeatures([
-      'روشتات ذكية غير محدودة (A4 / A5)',
-      'تصدير PDF وصور عالية الدقة للروشتة',
-      'بوابة الحجز الذاتي للمرضى وتتبع الدور',
-      'إشعارات وتنبيهات تلقائية قبل الكشف'
-    ].join('\n'))
-    setPkgNewFeatureInput('')
-    setIsPackageModalOpen(true)
-  }
-
-  const handleEditPackage = (pkg: any) => {
-    setEditingPackageId(pkg.id)
-    setPkgName(pkg.name || '')
-    setPkgSubtitle(pkg.subtitle || '')
-    setPkgLogoUrl(pkg.logoUrl || '')
-    setPkgIcon(pkg.icon || 'crown')
-    setPkgColor(pkg.color || '#087CF4')
-    setPkgPrice(pkg.price || 0)
-    setPkgPriceMonthly(pkg.priceMonthly !== undefined ? pkg.priceMonthly : (pkg.price || 0))
-    setPkgPrice6Months(pkg.price6Months !== undefined ? pkg.price6Months : Math.round((Number(pkg.priceMonthly || pkg.price) || 0) * 6 * 0.9))
-    setPkgPriceYearly(pkg.priceYearly !== undefined ? pkg.priceYearly : Math.round((Number(pkg.priceMonthly || pkg.price) || 0) * 10))
-    setPkgOriginalPrice(pkg.originalPrice || '')
-    setPkgDiscountBadge(pkg.discountBadge || '')
-    const detected = getPackageCycle(pkg)
-    setPkgCategory(detected)
-    setPkgPeriod(pkg.period || (detected === 'annual' ? 'سنوي' : detected === '6_months' ? '6 شهور' : detected === '3_months' ? '3 شهور' : 'شهري'))
-    setPkgAiLimit(pkg.aiResponsesLimit || 100)
-    setPkgMaxBranches(pkg.maxBranches || 1)
-    setPkgBadge(pkg.badge || '')
-    setPkgIsPopular(!!pkg.isPopular || !!pkg.isRecommended)
-    setPkgAllowFinance(pkg.allowFinance !== false)
-    setPkgAllowDrugs(pkg.allowDrugs !== false)
-    setPkgAllowPrescriptions(pkg.allowPrescriptions !== false)
-    setPkgAllowCustomTemplate(Boolean(pkg.allowCustomTemplate))
-    setPkgAllowBranding(pkg.allowBranding !== false)
-    setPkgAllowPatientAlerts(pkg.allowPatientAlerts !== false)
-    setPkgAllowAi(pkg.allowAi !== false)
-    setPkgAllowBranches(pkg.allowBranches !== false)
-    setPkgAllowOnlineBooking(pkg.allowOnlineBooking !== false)
-    setPkgAllowTvScreen(pkg.allowTvScreen !== false)
-    setPkgAllowAnalytics(pkg.allowAnalytics !== false)
-    setPkgFeatures(Array.isArray(pkg.features) ? pkg.features.join('\n') : '')
-    setPkgNewFeatureInput('')
-    setIsPackageModalOpen(true)
-  }
-
-  const handleSavePackage = async (e: React.FormEvent) => {
-    e.preventDefault()
-    if (!pkgName.trim()) return toast.error((isRtl ? 'يرجى كتابة اسم الباقة' : 'Please enter the package name'))
-
-    const featuresList = pkgFeatures
-      .split('\n')
-      .map(f => f.trim())
-      .filter(f => f.length > 0)
-
-    let finalCategory = pkgCategory
-    if (pkgCategory === '3_months' || pkgPeriod?.includes('3') || pkgName.includes('3 شهور')) {
-      finalCategory = '3_months'
-    } else if (pkgCategory === '6_months' || pkgPeriod?.includes('6') || pkgName.includes('6 شهور')) {
-      finalCategory = '6_months'
-    } else if (pkgCategory === 'annual' || pkgPeriod?.includes('سنو') || pkgName.includes('سنو')) {
-      finalCategory = 'annual'
-    } else {
-      finalCategory = 'monthly'
-    }
-
-    const defaultPeriod = finalCategory === 'annual'
-      ? 'سنوي'
-      : finalCategory === '6_months'
-      ? (isRtl ? '6 شهور' : '6 Months')
-      : finalCategory === '3_months'
-      ? (isRtl ? '3 شهور' : '3 Months')
-      : 'شهري'
-
-    const monthly = Number(pkgPriceMonthly) || Number(pkgPrice) || 0
-    const sixMonths = Number(pkgPrice6Months) || Math.round(monthly * 6 * 0.9)
-    const yearly = Number(pkgPriceYearly) || Math.round(monthly * 10)
-
-    const pkgData = {
-      name: pkgName.trim(),
-      subtitle: pkgSubtitle.trim(),
-      logoUrl: pkgLogoUrl.trim(),
-      icon: pkgIcon || 'crown',
-      color: pkgColor || '#087CF4',
-      price: monthly,
-      priceMonthly: monthly,
-      price6Months: sixMonths,
-      priceYearly: yearly,
-      originalPrice: pkgOriginalPrice ? Number(pkgOriginalPrice) : 0,
-      discountBadge: pkgDiscountBadge.trim(),
-      category: 'monthly',
-      period: 'شهري',
-      aiResponsesLimit: Number(pkgAiLimit) || 100,
-      maxBranches: Number(pkgMaxBranches) || 1,
-      badge: pkgBadge.trim(),
-      isPopular: pkgIsPopular,
-      isRecommended: pkgIsPopular,
-      allowFinance: pkgAllowFinance,
-      allowDrugs: pkgAllowDrugs,
-      allowPrescriptions: pkgAllowPrescriptions,
-      allowCustomTemplate: pkgAllowCustomTemplate,
-      allowBranding: pkgAllowBranding,
-      allowPatientAlerts: pkgAllowPatientAlerts,
-      allowAi: pkgAllowAi,
-      allowBranches: pkgAllowBranches,
-      allowOnlineBooking: pkgAllowOnlineBooking,
-      allowTvScreen: pkgAllowTvScreen,
-      allowAnalytics: pkgAllowAnalytics,
-      features: featuresList,
-      updatedAt: new Date().toISOString()
-    }
-
-    try {
-      if (editingPackageId) {
-        await updateDoc(doc(db, 'packages', editingPackageId), pkgData)
-        toast.success((isRtl ? 'تم تحديث بيانات وهيكلة الباقة بنجاح!' : 'Package details and structure updated!'))
-      } else {
-        await addDoc(collection(db, 'packages'), {
-          ...pkgData,
-          createdAt: new Date().toISOString()
-        })
-        toast.success((isRtl ? 'تم إنشاء وتكوين الباقة الجديدة بنجاح!' : 'New package created and configured!'))
-      }
-
-      // Automatically sync permissions to all clinics currently on this package
-      try {
-        const clinicsQuery = query(collection(db, 'clinics'), where('packageName', '==', pkgData.name))
-        const clinicSnap = await getDocs(clinicsQuery)
-        const updateClinicPromises = clinicSnap.docs.map(cDoc => {
-          return updateDoc(doc(db, 'clinics', cDoc.id), {
-            packagePermissions: {
-              allowFinance: pkgAllowFinance,
-              allowDrugs: pkgAllowDrugs,
-              allowPrescriptions: pkgAllowPrescriptions,
-              allowCustomTemplate: pkgAllowCustomTemplate,
-              allowBranding: pkgAllowBranding,
-              allowPatientAlerts: pkgAllowPatientAlerts,
-              allowAi: pkgAllowAi,
-              allowBranches: pkgAllowBranches,
-              allowOnlineBooking: pkgAllowOnlineBooking,
-              allowTvScreen: pkgAllowTvScreen,
-              allowAnalytics: pkgAllowAnalytics
-            },
-            aiResponsesLimit: Number(pkgAiLimit) || 100,
-            maxBranches: Number(pkgMaxBranches) || 1
-          })
-        })
-        await Promise.all(updateClinicPromises)
-      } catch (syncErr) {
-        console.warn('Sync package permissions to clinics notice:', syncErr)
-      }
-
-      setIsPackageModalOpen(false)
-      setEditingPackageId(null)
-    } catch (err: any) {
-      toast.error((isRtl ? 'حدث خطأ أثناء حفظ الباقة: ' : 'Error saving the package: ') + (err?.message || ''))
-    }
-  }
-
-  const handleDeletePackage = async (pkgId: string, pkgName: string) => {
-    if (!(await confirmDialog({ title: isRtl ? `هل أنت متأكد من حذف باقة (${pkgName})؟` : `Delete the package (${pkgName})?`, tone: 'danger', confirmLabel: isRtl ? 'أيوه، كمّل' : 'Yes, continue' }))) return
-    try {
-      await deleteDoc(doc(db, 'packages', pkgId))
-      toast.success((isRtl ? 'تم حذف الباقة بنجاح' : 'Package deleted'))
-    } catch (err: any) {
-      toast.error((isRtl ? 'فشل حذف الباقة: ' : 'Failed to delete the package: ') + (err?.message || ''))
     }
   }
 
@@ -1318,207 +762,79 @@ function OwnerDashboard() {
     }
   }
 
-  const applyPackageToClinicState = (selectedPkgName: string) => {
-    setPackageName(selectedPkgName)
-    const sel = packages.find(p => p.name === selectedPkgName)
-    if (sel) {
-      if (sel.aiResponsesLimit !== undefined) setAiResponsesLimit(sel.aiResponsesLimit)
-      if (sel.maxBranches !== undefined) setMaxBranches(sel.maxBranches)
-      setAllowFinance(sel.allowFinance !== false)
-      setAllowDrugs(sel.allowDrugs !== false)
-      setAllowPrescriptions(sel.allowPrescriptions !== false)
-      setAllowCustomTemplate(Boolean(sel.allowCustomTemplate))
-      setAllowDoctorEditBranding(sel.allowBranding !== false)
-      setAllowPatientAlerts(sel.allowPatientAlerts !== false)
-      setAiEnabled(sel.allowAi !== false)
-      setBranchesEnabled(sel.allowBranches !== false && Number(sel.maxBranches || 1) > 1)
-      setAllowOnlineBooking(sel.allowOnlineBooking !== false)
-      setAllowTvScreen(sel.allowTvScreen !== false)
-      setAllowAnalytics(sel.allowAnalytics !== false)
-      toast.success(isRtl ? `تم اختيار «${sel.name}» وتطبيق مميزاتها وصلاحياتها تلقائياً على العيادة! ✨` : `“${sel.name}” selected and its features and permissions applied to the clinic! ✨`)
-    } else {
-      const isPro = selectedPkgName.includes('احتراف') || selectedPkgName.includes('Pro')
-      const isVip = selectedPkgName.includes('ماس') || selectedPkgName.includes('VIP')
-      setAllowFinance(isPro || isVip)
-      setAllowDrugs(true)
-      setAllowPrescriptions(true)
-      setAllowCustomTemplate(isPro || isVip)
-      setAllowDoctorEditBranding(isVip)
-      setAllowPatientAlerts(isPro || isVip)
-      setAiEnabled(isPro || isVip)
-      setBranchesEnabled(isVip)
-      setAllowOnlineBooking(true)
-      setAllowTvScreen(isPro || isVip)
-      setAllowAnalytics(true)
-    }
-  }
+  /** Copies the platform-wide hidden list to the clinic and refreshes its live copy. */
+  const syncClinicFeatures = (clinicId: string) =>
+    ownerFeaturesRequest({ scope: 'sync', clinicId }).catch(() => {
+      toast.warning(isRtl ? 'العيادة اتحفظت. ممكن التعديل ياخد دقايق لحد ما يظهر عندها.' : 'The clinic was saved. It may take a few minutes to show there.')
+    })
 
-  const handleAddOrUpdateClinic = async (e: React.FormEvent) => {
-    e.preventDefault()
+  const handleSaveClinic = async (form: ClinicForm) => {
     setIsLoading(true)
+    const clinic = editingClinic
+    const { clinicName, doctorName, doctorPhone, clinicAddress } = form
+    const clinicPhone = form.phones[0]?.phone || ''
+    const slug = form.slug.trim().toLowerCase()
 
     try {
-      // 1. Multi-Tenant SaaS: validate slug uniqueness for new clinic
-      const finalSlug = slug.trim() ? slug.trim().toLowerCase().replace(/\s+/g, '-') : `clinic-${Date.now().toString(36)}`
-      if (!editingId && clinics.some(c => c.slug === finalSlug)) {
-        toast.error((isRtl ? 'رابط العيادة (Slug) مستخدم بالفعل، يرجى اختيار رابط فريد آخر.' : 'This clinic link (slug) is already in use. Please choose a unique one.'))
-        setIsLoading(false)
+      if (!editingId && clinics.some(c => c.slug === slug)) {
+        toast.error((isRtl ? 'رابط العيادة مستخدم بالفعل، اختار رابط تاني.' : 'This clinic link is already in use. Please choose another one.'))
         return
       }
 
       // Usernames are optional aliases and must be globally unique.
       // Keep passwords as hashes; an empty password field never resets the account.
-      const aliases = [doctorUsername.trim().toLowerCase(), assistantUsername.trim().toLowerCase()].filter(Boolean)
+      const aliases = [form.doctorUsername.trim().toLowerCase(), form.assistantUsername.trim().toLowerCase()].filter(Boolean)
       if (aliases.some(a => !/^[a-z0-9._-]{3,32}$/.test(a)) ||
           new Set(aliases).size !== aliases.length ||
           clinics.some(c => c.id !== editingId && [c.doctorUsername, c.assistantUsername, c.doctorEmail, c.assistantEmail].some(
             (v: unknown) => typeof v === 'string' && aliases.includes(v.trim().toLowerCase())
           ))) {
-        toast.error((isRtl ? 'اسم المستخدم يجب أن يكون فريدًا من 3 إلى 32 حرفًا إنجليزيًا أو رقمًا أو نقطة أو شرطة.' : 'Username must be unique, 3 to 32 English letters, digits, dots or dashes.'))
-        return
-      }
-      if (!editingId && (!doctorPassword || (!doctorEmail.trim() && !doctorUsername.trim()))) {
-        toast.error((isRtl ? 'لإنشاء عيادة يجب إدخال كلمة مرور الطبيب واسم مستخدم أو بريد إلكتروني.' : 'To create a clinic, enter the doctor\'s password and a username or email.'))
+        toast.error((isRtl ? 'اسم المستخدم لازم يكون فريد، من 3 إلى 32 حرف إنجليزي أو رقم أو نقطة أو شرطة.' : 'Username must be unique, 3 to 32 English letters, digits, dots or dashes.'))
         return
       }
 
       // Preserve existing credential hashes when editing unrelated clinic
       // settings. Leaving the password boxes empty must never reset login.
-      const doctorPasswordHash = doctorPassword ? await hashPassword(doctorPassword) : ''
-      const assistantPasswordHash = assistantPassword ? await hashPassword(assistantPassword) : ''
       const accountChanges = {
-        ...(doctorPassword ? { doctorPasswordHash, doctorPassword: '' } : {}),
-        ...(assistantPassword ? { assistantPasswordHash, assistantPassword: '' } : {}),
+        ...(form.doctorPassword ? { doctorPasswordHash: await hashPassword(form.doctorPassword), doctorPassword: '' } : {}),
+        ...(form.assistantPassword ? { assistantPasswordHash: await hashPassword(form.assistantPassword), assistantPassword: '' } : {}),
       }
-
-      const priorAccount = clinics.find(c => c.id === editingId)
-      const credentialsChanged = Object.keys(accountChanges).length > 0 || Boolean(editingId && priorAccount && (
-        String(priorAccount.doctorEmail || '').toLowerCase() !== doctorEmail.trim().toLowerCase() ||
-        String(priorAccount.doctorUsername || '').toLowerCase() !== doctorUsername.trim().toLowerCase() ||
-        String(priorAccount.assistantEmail || '').toLowerCase() !== assistantEmail.trim().toLowerCase() ||
-        String(priorAccount.assistantUsername || '').toLowerCase() !== assistantUsername.trim().toLowerCase()
-      ))
-      const clinicData = {
-        clinicName,
-        doctorName,
-        doctorPhone,
-        clinicPhone,
-        slug: finalSlug,
-        mapsLink,
-        doctorEmail: doctorEmail.trim().toLowerCase(),
-        doctorUsername: doctorUsername.trim().toLowerCase(),
-        assistantEmail: assistantEmail.trim().toLowerCase(),
-        assistantUsername: assistantUsername.trim().toLowerCase(),
+      const initial = editor?.form || form
+      const patch = formToClinicPatch(form, clinic, initial, packages.find((p) => p.name === form.packageName) || null)
+      const loginChanged = Boolean(clinic) && (['doctorEmail', 'doctorUsername', 'assistantEmail', 'assistantUsername'] as const).some(
+        (key) => patch[key] !== undefined && String(patch[key]) !== String(clinic?.[key] || '').toLowerCase())
+      const scheduleChanged = patch.weeklySchedule !== undefined
+      const newMessage = typeof patch.ownerMessage === 'string' ? patch.ownerMessage.trim() : ''
+      const clinicData: Record<string, any> = {
+        ...patch,
+        ...(scheduleChanged ? { workingHours: formatWeeklyScheduleSummary(form.weeklySchedule, true) } : {}),
         ...accountChanges,
-        ...(credentialsChanged ? { credentialsVersion: Date.now() } : {}),
-        aiApiKey,
-        prescriptionTemplateUrl,
-        aiEnabled: aiEnabled !== false,
-
-        // Branch Limits & Multi-Branch Subscription (TASK 9)
-        branchesEnabled: branchesEnabled !== false,
-        maxBranches: Number(maxBranches) || 1,
-        branchCreationAllowed: branchCreationAllowed !== false,
-
-        // Clinic Branding & Customizations (TASK 10)
-        allowDoctorEditBranding: allowDoctorEditBranding !== false,
-        logoUrl: logoUrl || '',
-        thermalMonoLogoUrl: thermalMonoLogoUrl || '',
-        primaryColor: primaryColor || '#087CF4',
-        secondaryColor: secondaryColor || '#02CFF3',
-        specialty: specialty || '',
-        certificationTitle: certificationTitle || '',
-        clinicAddress: clinicAddress || '',
-        address: clinicAddress || '',
-        bookingAvailability,
-        allowFutureBookings: bookingAvailability !== 'today_only',
-
-        // Granular Feature Flags (TASK: Lock/Unlock any feature on doctor)
-        allowFinance: allowFinance !== false,
-        allowDrugs: allowDrugs !== false,
-        allowPrescriptions: allowPrescriptions !== false,
-        allowCustomTemplate: allowCustomTemplate !== false,
-        allowPatientAlerts: allowPatientAlerts !== false,
-        allowOnlineBooking: allowOnlineBooking !== false,
-        allowTvScreen: allowTvScreen !== false,
-        tvLockedByOwner: !allowTvScreen,
-        expensesEnabled: expensesEnabled !== false,
-        inventoryEnabled: inventoryEnabled === true,
-        purchasesEnabled: purchasesEnabled === true,
-        labEnabled: labEnabled === true,
-        labBookingEnabled: labEnabled === true && labBookingEnabled === true,
-        dualTvEnabled: labEnabled === true && dualTvEnabled === true,
-        patientPrivacyControlsEnabled: patientPrivacyControlsEnabled !== false,
-        allowExpenses: expensesEnabled !== false,
-        allowInventory: inventoryEnabled === true,
-        allowPurchases: purchasesEnabled === true,
-        allowLab: labEnabled === true,
-        allowLabBooking: labEnabled === true && labBookingEnabled === true,
-        allowDualTv: labEnabled === true && dualTvEnabled === true,
-        allowPatientPrivacyControls: patientPrivacyControlsEnabled !== false,
-        showPatientCodeInBooking: showPatientCodeInBooking !== false,
-
-        packagePermissions: {
-          allowFinance: allowFinance !== false,
-          allowDrugs: allowDrugs !== false,
-          allowPrescriptions: allowPrescriptions !== false,
-          allowCustomTemplate: allowCustomTemplate !== false,
-          allowBranding: allowDoctorEditBranding !== false,
-          allowPatientAlerts: allowPatientAlerts !== false,
-          allowAi: aiEnabled !== false,
-          allowBranches: branchesEnabled !== false,
-          allowOnlineBooking: allowOnlineBooking !== false,
-          allowTvScreen: allowTvScreen !== false,
-          allowAnalytics: allowAnalytics !== false,
-          allowExpenses: expensesEnabled !== false,
-          allowInventory: inventoryEnabled === true,
-          allowPurchases: purchasesEnabled === true,
-          allowLab: labEnabled === true,
-          allowLabBooking: labEnabled === true && labBookingEnabled === true,
-          allowDualTv: labEnabled === true && dualTvEnabled === true,
-          allowPatientPrivacyControls: patientPrivacyControlsEnabled !== false,
-          showPatientCodeInBooking: showPatientCodeInBooking !== false,
-          maxBranches: Number(maxBranches) || 1
-        },
-
-        allowAnalytics: allowAnalytics !== false,
-        hiddenTabs: clinicHiddenTabs,
-        hiddenSections: clinicHiddenSections,
-        bookingPageConfig: normalizeBookingPageConfig(ownerBookingPageConfig),
-        heroImage,
-        heroTitle,
-        heroSubtitle,
-        badge1Title,
-        badge1Value,
-        badge2Title,
-        badge2Value,
-        activationDate,
-        expirationDate: expirationDate ? expirationDate.replace(/^20266/, '2026') : '',
-        ownerMessage,
-        packageName: packageName || 'الباقة الأساسية',
-        packagePrice: packages.find(p => p.name === packageName)?.price || (packageName?.includes('ماس') ? 1800 : packageName?.includes('احتراف') ? 950 : 450),
-        isPaid: isPaid !== false,
-        paidAmount: isPaid !== false ? (packages.find(p => p.name === packageName)?.price || (packageName?.includes('ماس') ? 1800 : packageName?.includes('احتراف') ? 950 : 450)) : 0,
-        paymentStatus: isPaid !== false ? 'paid' : 'unpaid',
-        aiResponsesLimit: Number(aiResponsesLimit) || 100,
-        aiResponsesCount: Number(aiResponsesCount) || 0,
-        isActive,
-        updatedAt: new Date().toISOString()
+        ...(Object.keys(accountChanges).length > 0 || loginChanged ? { credentialsVersion: Date.now() } : {}),
+        ...(clinic ? {} : { slug, aiResponsesCount: 0 }),
+        updatedAt: new Date().toISOString(),
       }
 
       if (editingId) {
         await updateDoc(doc(db, 'clinics', editingId), clinicData)
-        await syncClinicScheduleToMainBranch(editingId, undefined, undefined, {
-          address: clinicAddress || '',
-          phone: clinicPhone || ''
-        })
-        if (ownerMessage && ownerMessage.trim()) {
+        await syncClinicScheduleToMainBranch(
+          editingId,
+          scheduleChanged ? form.weeklySchedule : undefined,
+          scheduleChanged ? clinicData.workingHours : undefined,
+          {
+            ...(patch.clinicAddress !== undefined ? { address: clinicAddress } : {}),
+            ...(patch.mapsLink !== undefined ? { mapsLink: form.mapsLink } : {}),
+            ...(patch.clinicPhone !== undefined ? { phone: clinicPhone } : {}),
+            ...(patch.maxDailyBookings !== undefined ? { maxDailyBookings: form.maxDailyBookings } : {}),
+          }
+        )
+        await syncClinicFeatures(editingId)
+        if (newMessage) {
           await createClinicNotification({
             clinicId: editingId,
             recipientType: 'staff',
             recipientTarget: editingId,
             title: 'رسالة إدارية من مالك المنصة 📢',
-            body: ownerMessage.trim(),
+            body: newMessage,
             type: 'system',
             eventId: `owner_msg_${editingId}_${Date.now()}`
           })
@@ -1530,8 +846,7 @@ function OwnerDashboard() {
           clinicId: editingId,
           details: { clinicName, doctorName }
         })
-        toast.success((isRtl ? 'تم تحديث بيانات وإعدادات العيادة بنجاح!' : 'Clinic details and settings updated!'))
-        setEditingId(null)
+        toast.success((isRtl ? 'التعديلات اتحفظت' : 'Changes saved'))
       } else {
         if (selectedRequestIdForCreation) {
           const reqCheck = allTrialRequests.find((r) => r.id === selectedRequestIdForCreation)
@@ -1627,13 +942,14 @@ function OwnerDashboard() {
           setSelectedRequestIdForCreation(null)
         }
 
-        if (ownerMessage && ownerMessage.trim()) {
+        await syncClinicFeatures(newDoc.id)
+        if (newMessage) {
           await createClinicNotification({
             clinicId: newDoc.id,
             recipientType: 'staff',
             recipientTarget: newDoc.id,
             title: 'رسالة إدارية من مالك المنصة 📢',
-            body: ownerMessage.trim(),
+            body: newMessage,
             type: 'system',
             eventId: `owner_msg_${newDoc.id}_${Date.now()}`
           })
@@ -1648,57 +964,8 @@ function OwnerDashboard() {
         toast.success((isRtl ? 'تم حفظ العيادة بكامل تفاصيلها بنجاح!' : 'Clinic saved with all its details!'))
       }
 
-      // Reset form
-      setClinicName('')
-      setDoctorName('')
-      setDoctorPhone('')
-      setClinicPhone('')
-      setSlug('')
-      setMapsLink('')
-      setDoctorEmail('')
-      setDoctorUsername('')
-      setDoctorPassword('')
-      setAssistantEmail('')
-      setAssistantUsername('')
-      setAssistantPassword('')
-      setAiApiKey('')
-      setPrescriptionTemplateUrl('')
-      setAiEnabled(true)
-      setBranchesEnabled(true)
-      setMaxBranches(3)
-      setBranchCreationAllowed(true)
-      setAllowDoctorEditBranding(true)
-      setAllowFinance(true)
-      setAllowDrugs(true)
-      setAllowPrescriptions(true)
-      setAllowCustomTemplate(true)
-      setAllowPatientAlerts(true)
-      setAllowOnlineBooking(true)
-      setAllowTvScreen(true)
-      setAllowAnalytics(true)
-      setInventoryEnabled(false)
-      setPurchasesEnabled(false)
-      setExpensesEnabled(true)
-      setLabEnabled(false)
-      setLabBookingEnabled(false)
-      setDualTvEnabled(false)
-      setPatientPrivacyControlsEnabled(true)
-      setShowPatientCodeInBooking(true)
-      setLogoUrl('')
-      setThermalMonoLogoUrl('')
-      setPrimaryColor('#087CF4')
-      setSecondaryColor('#02CFF3')
-      setSpecialty('')
-      setCertificationTitle('')
-      setClinicAddress('')
-      setHeroImage('')
-      setHeroTitle('صحتك تستحق العناية الفائقة')
-      setHeroSubtitle('نقدم لك ولعائلتك رعاية صحية متكاملة تعتمد على أحدث التقنيات وأفضل الكوادر الطبية المتخصصة لضمان سلامتك وتوفير راحتك.')
-      setBadge1Title('أطباء معتمدون')
-      setBadge1Value('خبرة +15 سنة')
-      setBadge2Title('تقييم العيادة')
-      setBadge2Value('4.9/5.0')
-
+      setEditingId(null)
+      setEditor(null)
       loadClinics()
       setActiveTab('clinics')
     } catch (err: any) {
@@ -1709,76 +976,12 @@ function OwnerDashboard() {
   }
 
   /**
-   * Fills every clinic-editor field from a clinic document. Passing {} gives
-   * the defaults of a brand-new clinic, so "Add clinic" can never inherit the
-   * fields of the clinic that was edited before (that used to save a copy
-   * of it with the same slug).
+   * Opens the editor form from a clinic document. Passing {} gives the defaults
+   * of a brand-new clinic, so "Add clinic" can never inherit the fields of the
+   * clinic that was edited before.
    */
-  const populateClinicForm = (c: any) => {
-    setClinicName(c.clinicName || '')
-    setDoctorName(c.doctorName || '')
-    setDoctorPhone(c.doctorPhone || '')
-    setClinicPhone(c.clinicPhone || '')
-    setSlug(c.slug || '')
-    setMapsLink(c.mapsLink || '')
-    setDoctorEmail(c.doctorEmail || '')
-    setDoctorUsername(c.doctorUsername || '')
-    setDoctorPassword('') // Blank means keep existing password when editing
-    setAssistantEmail(c.assistantEmail || '')
-    setAssistantUsername(c.assistantUsername || '')
-    setAssistantPassword('') // Blank means keep existing password when editing
-    setAiApiKey(c.aiApiKey || '')
-    setPrescriptionTemplateUrl(c.prescriptionTemplateUrl || '')
-    setAiEnabled(c.aiEnabled !== false)
-    setBranchesEnabled(c.branchesEnabled !== false)
-    setMaxBranches(c.maxBranches !== undefined ? c.maxBranches : 3)
-    setBranchCreationAllowed(c.branchCreationAllowed !== false)
-    setAllowDoctorEditBranding(c.allowDoctorEditBranding !== false)
-    setAllowFinance(c.allowFinance !== false)
-    setAllowDrugs(c.allowDrugs !== false)
-    setAllowPrescriptions(c.allowPrescriptions !== false)
-    setAllowCustomTemplate(c.allowCustomTemplate !== false)
-    setAllowPatientAlerts(c.allowPatientAlerts !== false)
-    setAllowOnlineBooking(c.allowOnlineBooking !== false)
-    setAllowTvScreen(c.allowTvScreen !== false && c.tvLockedByOwner !== true)
-    setAllowAnalytics(c.allowAnalytics !== false)
-    setExpensesEnabled(c.expensesEnabled !== false && c.allowExpenses !== false && c.packagePermissions?.allowExpenses !== false)
-    setInventoryEnabled(c.inventoryEnabled === true || c.allowInventory === true || c.packagePermissions?.allowInventory === true)
-    setPurchasesEnabled(c.purchasesEnabled === true || c.allowPurchases === true || c.packagePermissions?.allowPurchases === true)
-    const isLabOn = c.labEnabled === true || c.allowLab === true || c.packagePermissions?.allowLab === true
-    setLabEnabled(isLabOn)
-    setLabBookingEnabled(isLabOn && (c.labBookingEnabled === true || c.allowLabBooking === true || c.packagePermissions?.allowLabBooking === true))
-    setDualTvEnabled(isLabOn && (c.dualTvEnabled === true || c.allowDualTv === true || c.packagePermissions?.allowDualTv === true))
-    setPatientPrivacyControlsEnabled(c.patientPrivacyControlsEnabled !== false && c.allowPatientPrivacyControls !== false && c.packagePermissions?.allowPatientPrivacyControls !== false)
-    setShowPatientCodeInBooking(c.showPatientCodeInBooking !== false && c.packagePermissions?.showPatientCodeInBooking !== false)
-    setClinicHiddenTabs(Array.isArray(c.hiddenTabs) ? c.hiddenTabs : [])
-    setClinicHiddenSections(Array.isArray(c.hiddenSections) ? c.hiddenSections : [])
-    setOwnerBookingPageConfig(normalizeBookingPageConfig(c.bookingPageConfig))
-    setLogoUrl(c.logoUrl || '')
-    setThermalMonoLogoUrl(c.thermalMonoLogoUrl || '')
-    setPrimaryColor(c.primaryColor || '#087CF4')
-    setSecondaryColor(c.secondaryColor || '#02CFF3')
-    setSpecialty(c.specialty || '')
-    setCertificationTitle(c.certificationTitle || '')
-    setClinicAddress(c.clinicAddress || c.address || '')
-    setBookingAvailability(c.bookingAvailability || (c.allowFutureBookings === false ? 'today_only' : 'all_days'))
-    setHeroImage(c.heroImage || '')
-    setHeroTitle(c.heroTitle || 'صحتك تستحق العناية الفائقة')
-    setHeroSubtitle(c.heroSubtitle || 'نقدم لك ولعائلتك رعاية صحية متكاملة تعتمد على أحدث التقنيات وأفضل الكوادر الطبية المتخصصة لضمان سلامتك وتوفير راحتك.')
-    setBadge1Title(c.badge1Title || 'أطباء معتمدون')
-    setBadge1Value(c.badge1Value || 'خبرة +15 سنة')
-    setBadge2Title(c.badge2Title || 'تقييم العيادة')
-    setBadge2Value(c.badge2Value || '4.9/5.0')
-    setActivationDate(c.activationDate || getLocalDate())
-    setExpirationDate(c.expirationDate || '')
-    setOwnerMessage(c.ownerMessage || '')
-    setPackageName(c.packageName || 'الباقة الأساسية')
-    setAiResponsesLimit(c.aiResponsesLimit ?? 100)
-    setAiResponsesCount(c.aiResponsesCount ?? 0)
-    setIsActive(c.isActive !== false)
-    setIsPaid(c.paidAmount !== undefined && c.paidAmount !== null ? Number(c.paidAmount) >= (Number(c.packagePrice) || 450) : c.isPaid !== false)
-
-    setClinicEditorStep('basic')
+  const populateClinicForm = (c: any, extra: Partial<ClinicForm> = {}) => {
+    setEditor({ key: Date.now(), form: { ...clinicToForm(c, getLocalDate()), ...extra } })
   }
 
   const handleEdit = (c: any) => {
@@ -1786,7 +989,6 @@ function OwnerDashboard() {
     setSelectedRequestIdForCreation(null)
     populateClinicForm(c)
     setActiveTab('add')
-    toast.info((isRtl ? 'جاري تعديل بيانات عيادة: ' : 'Editing clinic: ') + (c.clinicName || ''))
   }
 
   /** Opens an empty editor for a new clinic. */
@@ -1799,12 +1001,10 @@ function OwnerDashboard() {
 
   /** Leaves the editor without saving and clears the form. */
   const cancelEdit = () => {
-    const wasEditing = Boolean(editingId)
     setEditingId(null)
     setSelectedRequestIdForCreation(null)
-    populateClinicForm({})
+    setEditor(null)
     setActiveTab('clinics')
-    if (wasEditing) toast.info((isRtl ? 'تم إلغاء التعديل' : 'Editing cancelled'))
   }
 
   const toggleStatus = async (id: string, currentStatus: boolean, clinicLabel = '') => {
@@ -1830,10 +1030,9 @@ function OwnerDashboard() {
   // Instant AI toggle with optimistic update & immediate Firestore persist
   const toggleClinicAi = async (id: string, currentAi: boolean) => {
     const nextAi = !currentAi
-    // Optimistic UI update
-    setClinics(prev => prev.map(c => c.id === id ? { ...c, aiEnabled: nextAi, aiLockedByOwner: !nextAi } : c))
     try {
-      await updateDoc(doc(db, 'clinics', id), { aiEnabled: nextAi, aiLockedByOwner: !nextAi })
+      const data = await ownerFeaturesRequest({ scope: 'clinic', clinicId: id, features: { ai: nextAi } })
+      setClinics(prev => prev.map(c => c.id === id ? { ...c, ...data.clinic } : c))
       toast.success(
         nextAi
           ? (isRtl ? 'تم تفعيل AI Chatbot للعيادة بنجاح (سيظهر المساعد في لوحة العيادة وصفحة الحجز)' : 'AI Chatbot enabled for the clinic (the assistant will appear in the clinic dashboard and booking page)')
@@ -1845,96 +1044,8 @@ function OwnerDashboard() {
     }
   }
 
-  const [deletionModal, setDeletionModal] = useState<{
-    clinicId: string
-    loading: boolean
-    inventory: any | null
-    confirmSlug: string
-    backupVerified: boolean
-    retentionAck: boolean
-    executing: boolean
-    jobResult: any | null
-    error: string | null
-  } | null>(null)
-
-  const deleteClinic = async (id: string) => {
-    setDeletionModal({
-      clinicId: id,
-      loading: true,
-      inventory: null,
-      confirmSlug: '',
-      backupVerified: false,
-      retentionAck: false,
-      executing: false,
-      jobResult: null,
-      error: null,
-    })
-    try {
-      const res = await fetch(`/api/owner/clinics/${encodeURIComponent(id)}/delete`, {
-        credentials: 'same-origin',
-        cache: 'no-store',
-      })
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.inventory) {
-        setDeletionModal((prev) =>
-          prev ? { ...prev, loading: false, error: data.error || (isRtl ? 'تعذر جرد بيانات العيادة' : 'Could not inventory clinic data') } : null,
-        )
-        return
-      }
-      setDeletionModal((prev) =>
-        prev ? { ...prev, loading: false, inventory: data.inventory } : null,
-      )
-    } catch {
-      setDeletionModal((prev) =>
-        prev ? { ...prev, loading: false, error: isRtl ? 'تعذر الاتصال بالخادم لجرد السجلات' : 'Could not reach the server to inventory records' } : null,
-      )
-    }
-  }
-
-  const executeAuditedClinicDeletion = async () => {
-    if (!deletionModal?.inventory) return
-    setDeletionModal((prev) => (prev ? { ...prev, executing: true, error: null } : null))
-    try {
-      const res = await fetch(
-        `/api/owner/clinics/${encodeURIComponent(deletionModal.clinicId)}/delete`,
-        {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            confirmSlug: deletionModal.confirmSlug,
-            confirmationToken: deletionModal.inventory.confirmationToken,
-            backupVerified: deletionModal.backupVerified,
-            retentionAcknowledged: deletionModal.retentionAck,
-          }),
-        },
-      )
-      const data = await res.json().catch(() => ({}))
-      if (!res.ok || !data.job?.verified || data.job?.status !== 'completed') {
-        setDeletionModal((prev) =>
-          prev
-            ? {
-                ...prev,
-                executing: false,
-                jobResult: data.job || null,
-                error: data.error || 'لم تكتمل عملية التحقق من الحذف الكامل',
-              }
-            : null,
-        )
-        return
-      }
-      setDeletionModal((prev) =>
-        prev ? { ...prev, executing: false, jobResult: data.job } : null,
-      )
-      toast.success('تم الحذف الكامل والتحقق من تنظيف جميع سجلات العيادة وملفاتها')
-      if (editingId === deletionModal.clinicId) cancelEdit()
-      loadClinics()
-    } catch {
-      setDeletionModal((prev) =>
-        prev ? { ...prev, executing: false, error: 'حدث خطأ أثناء تنفيذ الحذف الخادمي' } : null,
-      )
-    }
-  }
+  const [deletingClinicId, setDeletingClinicId] = useState<string | null>(null)
+  const deleteClinic = (id: string) => setDeletingClinicId(id)
 
   // Filtered clinics list
   const filteredClinics = useMemo(() => {
@@ -2701,2324 +1812,60 @@ function OwnerDashboard() {
 
       {/* TAB: Packages Management */}
       {activeTab === 'packages' && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          className="space-y-5"
-          data-owner-page="packages"
-        >
-          {/* One toolbar: visibility for doctors + add plan */}
-          <div className="flex flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-white/10 dark:bg-card sm:flex-row sm:items-center">
-            <div className="flex min-w-0 flex-1 items-center gap-3">
-              <Switch
-                checked={showPackagesInClinics}
-                onCheckedChange={handleToggleShowPackagesInClinics}
-                disabled={isTogglingPackagesVisibility}
-                aria-label={isRtl ? 'عرض الباقات للأطباء' : 'Show plans to doctors'}
-              />
-              <div className="min-w-0">
-                <p className="text-sm font-black text-[#061A38] dark:text-white">
-                  {isRtl ? 'عرض الباقات وزر الترقية للأطباء' : 'Show plans and the upgrade button to doctors'}
-                  <span className={`ms-2 rounded-full px-2 py-0.5 text-[0.625rem] font-black ${showPackagesInClinics ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300' : 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-300'}`}>
-                    {showPackagesInClinics ? (isRtl ? 'ظاهرة' : 'Visible') : (isRtl ? 'مخفية' : 'Hidden')}
-                  </span>
-                </p>
-                <p className="text-[0.6875rem] text-slate-500">
-                  {isRtl ? 'تظهر في القائمة الجانبية وتحت اسم الطبيب داخل لوحة العيادة.' : 'Shown in the sidebar and under the doctor name in the clinic dashboard.'}
-                </p>
-              </div>
-            </div>
-            <Button
-              type="button"
-              onClick={handleOpenNewPackage}
-              data-primary=""
-              className="h-10 shrink-0 cursor-pointer rounded-xl bg-[#087CF4] px-4 text-sm font-black text-white hover:bg-[#0769D1]"
-            >
-              <Plus className="size-4" />
-              {isRtl ? 'إضافة باقة' : 'Add plan'}
-            </Button>
-          </div>
-
-          {/* Billing Cycle Switcher (شهرياً / 6 شهور / سنوياً) */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 p-3 bg-gradient-to-r from-slate-100 via-slate-50 to-slate-100 dark:from-slate-900/60 dark:to-slate-800/60 rounded-3xl border border-slate-200/80 dark:border-white/10 shadow-sm">
-            <div className="flex items-center gap-1.5 p-1 bg-white dark:bg-slate-800/80 rounded-2xl border border-slate-200 dark:border-white/10 shadow-inner w-full sm:w-auto">
-              <button
-                type="button"
-                onClick={() => setActiveBillingCycle('monthly')}
-                className={`relative flex-1 sm:flex-initial px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                  activeBillingCycle === 'monthly'
-                    ? 'text-teal-900 dark:text-teal-200 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                }`}
-              >
-                {activeBillingCycle === 'monthly' && (
-                  <motion.div
-                    layoutId="ownerCyclePill"
-                    className="absolute inset-0 bg-gradient-to-r from-teal-50 to-teal-100 dark:from-teal-950 dark:to-teal-900 border border-teal-300 dark:border-teal-700 rounded-xl -z-10"
-                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                  />
-                )}
-                <span>{isRtl ? '🗓️ الدفع الشهري' : '🗓️ Monthly billing'}</span>
-                <span className="text-[0.625rem] font-bold text-teal-600 dark:text-teal-400 bg-teal-50 dark:bg-teal-900/50 px-2 py-0.5 rounded-full">
-                  {isRtl ? 'شهرياً' : 'Monthly'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveBillingCycle('6_months')}
-                className={`relative flex-1 sm:flex-initial px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                  activeBillingCycle === '6_months'
-                    ? 'text-purple-900 dark:text-purple-200 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                }`}
-              >
-                {activeBillingCycle === '6_months' && (
-                  <motion.div
-                    layoutId="ownerCyclePill"
-                    className="absolute inset-0 bg-gradient-to-r from-purple-50 to-purple-100 dark:from-purple-950 dark:to-purple-900 border border-purple-300 dark:border-purple-700 rounded-xl -z-10"
-                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                  />
-                )}
-                <span>{isRtl ? '📦 6 شهور' : '📦 6 Months'}</span>
-                <span className="text-[0.625rem] font-black text-purple-700 dark:text-purple-300 bg-purple-100 dark:bg-purple-900/60 px-2 py-0.5 rounded-full">
-                  {isRtl ? 'وفر 10% 🔥' : 'Save 10% 🔥'}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveBillingCycle('yearly')}
-                className={`relative flex-1 sm:flex-initial px-5 py-2.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-2 ${
-                  activeBillingCycle === 'yearly'
-                    ? 'text-amber-900 dark:text-amber-200 shadow-sm'
-                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
-                }`}
-              >
-                {activeBillingCycle === 'yearly' && (
-                  <motion.div
-                    layoutId="ownerCyclePill"
-                    className="absolute inset-0 bg-gradient-to-r from-amber-50 to-amber-100 dark:from-amber-950 dark:to-amber-900 border border-amber-300 dark:border-amber-700 rounded-xl -z-10"
-                    transition={{ type: 'spring', stiffness: 450, damping: 35 }}
-                  />
-                )}
-                <span>{isRtl ? '👑 الدفع السنوي' : '👑 Annual billing'}</span>
-                <span className="text-[0.625rem] font-black text-amber-800 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/60 px-2 py-0.5 rounded-full">
-                  {isRtl ? 'وفر شهرين 🎁' : 'Save 2 months 🎁'}
-                </span>
-              </button>
-            </div>
-
-            <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-white dark:bg-slate-800/60 border border-slate-200 dark:border-white/10 text-[0.6875rem] font-bold text-slate-500">
-              <span>{isRtl ? 'إجمالي الباقات النشطة:' : 'Total active packages:'}</span>
-              <span className="font-mono text-primary font-black text-xs">{packages.length}</span>
-            </div>
-          </div>
-
-          {/* Packages Grid */}
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {packages.map(pkg => {
-              const isPop = pkg.isPopular || pkg.isRecommended
-              const monthly = Number(pkg.priceMonthly || pkg.price) || 0
-              const sixMonths = Number(pkg.price6Months) || Math.round(monthly * 6 * 0.9)
-              const yearly = Number(pkg.priceYearly) || Math.round(monthly * 10)
-
-              // Active selected price & duration label
-              const activePrice = activeBillingCycle === 'yearly'
-                ? yearly
-                : activeBillingCycle === '6_months'
-                ? sixMonths
-                : monthly
-
-              const cycleLabel = activeBillingCycle === 'yearly'
-                ? (isRtl ? 'سنوياً' : 'Annually')
-                : activeBillingCycle === '6_months'
-                ? (isRtl ? 'لكل 6 شهور' : 'Per 6 months')
-                : (isRtl ? 'شهرياً' : 'Monthly')
-
-              const equivalentMonthly = activeBillingCycle === 'yearly'
-                ? Math.round(yearly / 12)
-                : activeBillingCycle === '6_months'
-                ? Math.round(sixMonths / 6)
-                : monthly
-
-              return (
-                <motion.div
-                  key={pkg.id}
-                  whileHover={{ y: -8, scale: 1.02 }}
-                  transition={{ type: 'spring', stiffness: 350, damping: 25 }}
-                  className={`yalla-card relative border rounded-3xl p-6 flex flex-col justify-between transition-all duration-300 ${
-                    isPop
-                      ? 'border-primary/80 shadow-2xl ring-2 ring-primary/20 bg-gradient-to-b from-white via-white to-blue-50/20 dark:from-slate-900 dark:via-slate-900 dark:to-blue-950/20'
-                      : 'border-border shadow-sm hover:shadow-xl bg-card'
-                  }`}
-                >
-                  {/* Top Recommended / Custom Badge */}
-                  {Boolean(pkg.badge && pkg.badge.trim()) && (
-                    <div className="absolute -top-3.5 right-6 z-10">
-                      <span className={`px-3.5 py-1 rounded-full text-[0.6875rem] font-black shadow-md flex items-center gap-1.5 ${
-                        isPop
-                          ? 'bg-gradient-to-r from-amber-500 via-orange-500 to-teal-500 text-white'
-                          : 'bg-slate-800 text-white'
-                      }`}>
-                        {isPop && <Sparkles className="w-3.5 h-3.5 text-amber-200" />}
-                        <span>{tDynamic(pkg.badge.trim())}</span>
-                      </span>
-                    </div>
-                  )}
-
-                  <div>
-                    {/* Header: Logo, Name, Subtitle */}
-                    <div className="flex items-start gap-3 mb-4 pt-1">
-                      {renderPackageIcon(pkg, 'md')}
-                      <div className="flex-1 overflow-hidden">
-                        <h3 className="text-lg font-black text-foreground truncate">
-                          {tDynamic(pkg.name)}
-                        </h3>
-                        {pkg.subtitle && (
-                          <p className="text-[0.6875rem] text-muted-foreground font-medium leading-tight mt-0.5 line-clamp-2">
-                            {tDynamic(pkg.subtitle)}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Main Dynamic Price Display with Motion Flip */}
-                    <div className="my-3 p-4 rounded-2xl bg-gradient-to-br from-slate-50 to-slate-100/80 dark:from-slate-800/50 dark:to-slate-900/50 border border-slate-200/80 dark:border-white/10 space-y-1.5 shadow-inner">
-                      <div className="flex items-baseline justify-between gap-2" dir={dir}>
-                        <AnimatePresence mode="wait">
-                          <motion.div
-                            key={`${pkg.id}-${activeBillingCycle}`}
-                            initial={{ opacity: 0, y: 8, scale: 0.96 }}
-                            animate={{ opacity: 1, y: 0, scale: 1 }}
-                            exit={{ opacity: 0, y: -8, scale: 0.96 }}
-                            transition={{ duration: 0.2 }}
-                            className="flex items-baseline gap-1.5"
-                          >
-                            <span className="text-3xl sm:text-4xl font-black text-foreground font-mono tracking-tight drop-shadow-xs">
-                              {activePrice.toLocaleString()}
-                            </span>
-                            <span className="text-xs font-bold text-muted-foreground">{currency} / {cycleLabel}</span>
-                          </motion.div>
-                        </AnimatePresence>
-                        {activeBillingCycle !== 'monthly' && (
-                          <span className="text-[0.6875rem] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-lg border border-emerald-200 dark:border-emerald-800">
-                            {isRtl ? `(يعادل ${equivalentMonthly.toLocaleString()} ج.م/شهرياً)` : `(equals ${equivalentMonthly.toLocaleString()} EGP/month)`}
-                          </span>
-                        )}
-                      </div>
-
-                      {/* 3-Prices Comparative Row on Every Card */}
-                      <div className="pt-2.5 mt-1 border-t border-slate-200/60 dark:border-white/5 grid grid-cols-3 gap-1.5 text-center text-[0.625rem]">
-                        <div className={`p-1.5 rounded-xl border transition-all ${
-                          activeBillingCycle === 'monthly'
-                            ? 'bg-teal-50 dark:bg-teal-950/60 border-teal-300 dark:border-teal-700 font-black text-teal-800 dark:text-teal-200'
-                            : 'bg-white/60 dark:bg-slate-800/40 border-slate-200/60 dark:border-white/5 text-slate-500'
-                        }`}>
-                          <span className="block text-[0.5625rem] opacity-75 font-bold">{isRtl ? '🗓️ شهري' : '🗓️ Monthly'}</span>
-                          <span className="font-mono font-bold">{monthly.toLocaleString()} {currency}</span>
-                        </div>
-                        <div className={`p-1.5 rounded-xl border transition-all ${
-                          activeBillingCycle === '6_months'
-                            ? 'bg-purple-50 dark:bg-purple-950/60 border-purple-300 dark:border-purple-700 font-black text-purple-800 dark:text-purple-200'
-                            : 'bg-white/60 dark:bg-slate-800/40 border-slate-200/60 dark:border-white/5 text-slate-500'
-                        }`}>
-                          <span className="block text-[0.5625rem] opacity-75 font-bold">{isRtl ? '📦 6 شهور' : '📦 6 Months'}</span>
-                          <span className="font-mono font-bold">{sixMonths.toLocaleString()} {currency}</span>
-                        </div>
-                        <div className={`p-1.5 rounded-xl border transition-all ${
-                          activeBillingCycle === 'yearly'
-                            ? 'bg-amber-50 dark:bg-amber-950/60 border-amber-300 dark:border-amber-700 font-black text-amber-800 dark:text-amber-200'
-                            : 'bg-white/60 dark:bg-slate-800/40 border-slate-200/60 dark:border-white/5 text-slate-500'
-                        }`}>
-                          <span className="block text-[0.5625rem] opacity-75 font-bold">{isRtl ? '👑 سنوي' : '👑 Annual'}</span>
-                          <span className="font-mono font-bold">{yearly.toLocaleString()} {currency}</span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* AI & Branches Highlights */}
-                    <div className="grid grid-cols-2 gap-2 mb-3 p-3 rounded-2xl bg-slate-50/80 dark:bg-slate-800/40 border border-slate-200/60 dark:border-white/5 text-center">
-                      <div>
-                        <span className="text-[0.625rem] text-muted-foreground block font-bold">{isRtl ? 'المساعد الذكي AI' : 'AI Assistant'}</span>
-                        <span className={`text-xs font-black font-mono ${pkg.allowAi === false ? 'text-rose-600' : 'text-purple-700 dark:text-purple-400'}`}>
-                          {pkg.allowAi === false ? (isRtl ? '🚫 معطل تماماً' : '🚫 Completely disabled') : `${(pkg.aiResponsesLimit || 100).toLocaleString()} ${isRtl ? 'رد' : 'replies'}`}
-                        </span>
-                      </div>
-                      <div>
-                        <span className="text-[0.625rem] text-muted-foreground block font-bold">{isRtl ? 'عدد الفروع' : 'Branches'}</span>
-                        <span className={`text-xs font-black font-mono ${pkg.allowBranches === false ? 'text-slate-600' : 'text-blue-700 dark:text-blue-400'}`}>
-                          {pkg.allowBranches === false ? (isRtl ? 'فرع رئيسي فقط' : 'Main branch only') : `${pkg.maxBranches || 1} ${pkg.maxBranches === 1 ? (isRtl ? 'فرع' : 'branch') : (isRtl ? 'فروع' : 'branches')}`}
-                        </span>
-                      </div>
-                    </div>
-
-                    {/* Feature Gating Pills Status */}
-                    <div className="flex flex-wrap gap-1.5 mb-4">
-                      <span className={`text-[0.625rem] font-bold px-2 py-0.5 rounded-lg border ${
-                        pkg.allowFinance !== false
-                          ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                          : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800 line-through'
-                      }`}>
-                        {isRtl ? 'الحسابات' : 'Accounts'}
-                      </span>
-                      <span className={`text-[0.625rem] font-bold px-2 py-0.5 rounded-lg border ${
-                        pkg.allowDrugs !== false
-                          ? 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 border-blue-200 dark:border-blue-800'
-                          : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800 line-through'
-                      }`}>
-                        {isRtl ? 'الأدوية' : 'Drugs'}
-                      </span>
-                      <span className={`text-[0.625rem] font-bold px-2 py-0.5 rounded-lg border ${
-                        pkg.allowPrescriptions !== false
-                          ? 'bg-teal-50 dark:bg-teal-950/40 text-teal-700 dark:text-teal-300 border-teal-200 dark:border-teal-800'
-                          : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800 line-through'
-                      }`}>
-                        {isRtl ? 'الروشتات' : 'Prescriptions'}
-                      </span>
-                      <span className={`text-[0.625rem] font-bold px-2 py-0.5 rounded-lg border ${
-                        pkg.allowOnlineBooking !== false
-                          ? 'bg-cyan-50 dark:bg-cyan-950/40 text-cyan-700 dark:text-cyan-300 border-cyan-200 dark:border-cyan-800'
-                          : 'bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-400 border-rose-200 dark:border-rose-800 line-through'
-                      }`}>
-                        {isRtl ? 'الحجز الذاتي' : 'Self-booking'}
-                      </span>
-                    </div>
-
-                    {/* Features List */}
-                    <div className="space-y-2 mb-6">
-                      <span className="text-[0.6875rem] font-black text-foreground block">{isRtl ? 'مميزات الباقة:' : 'Package features:'}</span>
-                      {Array.isArray(pkg.features) && pkg.features.map((feat: string, idx: number) => (
-                        <div key={idx} className="flex items-start gap-2 text-xs text-muted-foreground">
-                          <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                          <span>{tDynamic(feat)}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Card Actions */}
-                  <div className="pt-4 border-t border-border flex items-center justify-between gap-2">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={() => handleEditPackage(pkg)}
-                      className="flex-1 h-9 rounded-xl text-xs font-bold text-blue-600 border-blue-200 hover:bg-blue-50 dark:hover:bg-blue-950/40 cursor-pointer"
-                    >
-                      <Edit className="w-3.5 h-3.5 ml-1" />
-                      {isRtl ? 'تعديل الباقة والأسعار' : 'Edit package & prices'}
-                    </Button>
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      onClick={() => handleDeletePackage(pkg.id, pkg.name)}
-                      className="h-9 px-3 rounded-xl text-xs font-bold text-rose-500 hover:bg-rose-50 hover:text-rose-700 cursor-pointer"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </Button>
-                  </div>
-                </motion.div>
-              )
-            })}
-          </div>
-
-          {/* Add / Edit Package Modal with Full Customization */}
-          <Dialog open={isPackageModalOpen} onOpenChange={setIsPackageModalOpen}>
-            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto p-6 sm:p-7 rounded-3xl" dir={dir}>
-              <DialogHeader className="text-start">
-                <DialogTitle className="text-lg font-black text-[#182230] flex items-center gap-2">
-                  <Package className="w-5 h-5 text-amber-600" />
-                  <span>{editingPackageId ? (isRtl ? 'تخصيص وتعديل بيانات الباقة' : 'Customize Package Details') : (isRtl ? 'إنشاء وتخصيص باقة جديدة' : 'Create & Customize New Package')}</span>
-                </DialogTitle>
-                <DialogDescription className="text-xs text-slate-400">
-                  {isRtl ? 'تحكم كامل في لوجو الباقة، الألوان، تمييز الباقة الموصى بها (Recommended)، والاسم والوصف والمميزات.' : 'Full control over the package logo, colors, recommended highlight, name, description and features.'}
-                </DialogDescription>
-              </DialogHeader>
-
-              <form onSubmit={handleSavePackage} className="space-y-6 pt-3">
-                {/* 1. Basic Names & Tagline */}
-                <div className="space-y-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
-                  <h4 className="text-xs font-black text-slate-800 flex items-center gap-2">
-                    <Edit className="w-4 h-4 text-blue-600" />
-                    <span>{isRtl ? 'الأسماء والوصف الترويجي للباقة' : 'Package Names & Promo Description'}</span>
-                  </h4>
-                  <div className="grid sm:grid-cols-2 gap-3">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold text-slate-700">{isRtl ? 'اسم الباقة الأساسي *' : 'Main package name *'}</Label>
-                      <Input
-                        value={pkgName}
-                        onChange={e => setPkgName(e.target.value)}
-                        placeholder={(isRtl ? 'مثل: الباقة الاحترافية (Pro)' : 'e.g. Professional Plan (Pro)')}
-                        required
-                        className="h-10 text-xs rounded-xl bg-white"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold text-slate-700">{isRtl ? 'الوصف أو الشعار الترويجي (Subtitle)' : 'Description or promo tagline (Subtitle)'}</Label>
-                      <Input
-                        value={pkgSubtitle}
-                        onChange={e => setPkgSubtitle(e.target.value)}
-                        placeholder={(isRtl ? 'مثل: الخيار الأكثر ترشيحاً لعيادات النخبة والمراكز الطبية' : 'e.g. The top recommended choice for leading clinics and medical centers')}
-                        className="h-10 text-xs rounded-xl bg-white"
-                      />
-                    </div>
-                  </div>
-                </div>
-
-                {/* 2. Logo & Visual Identity */}
-                <div className="space-y-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
-                  <h4 className="text-xs font-black text-slate-800 flex items-center gap-2">
-                    <Crown className="w-4 h-4 text-amber-500" />
-                    <span>{isRtl ? 'تخصيص لوجو وهوية الباقة' : 'Package Logo & Identity'}</span>
-                  </h4>
-
-                  {/* Logo Upload or URL */}
-                  <div className="grid sm:grid-cols-2 gap-3 items-center">
-                    <div className="space-y-2">
-                      <Label className="text-xs font-bold text-slate-700">{isRtl ? 'رفع لوجو مخصص (صورة)' : 'Upload a custom logo (image)'}</Label>
-                      <div className="flex items-center gap-2">
-                        <label className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white border border-[#E5EAF0] hover:bg-slate-100 cursor-pointer text-xs font-bold text-slate-700 transition-colors shadow-2xs">
-                          <Upload className="w-4 h-4 text-[#087CF4]" />
-                          <span>{isRtl ? 'رفع لوجو صورة' : 'Upload logo image'}</span>
-                          <input
-                            type="file"
-                            accept="image/*"
-                            onChange={handlePackageLogoUpload}
-                            className="hidden"
-                          />
-                        </label>
-                        {pkgLogoUrl && (
-                          <button
-                            type="button"
-                            onClick={() => setPkgLogoUrl('')}
-                            className="text-[0.6875rem] font-bold text-rose-500 hover:text-rose-700 cursor-pointer"
-                          >
-                            {isRtl ? 'إزالة اللوجو' : 'Remove logo'}
-                          </button>
-                        )}
-                      </div>
-                      <Input
-                        value={pkgLogoUrl}
-                        onChange={e => setPkgLogoUrl(e.target.value)}
-                        placeholder={(isRtl ? 'أو الصق رابط صورة اللوجو (https://...)' : 'Or paste the logo image URL (https://...)')}
-                        dir="ltr"
-                        className="h-9 text-xs rounded-xl bg-white font-mono text-start"
-                      />
-                    </div>
-
-                    {/* Live Preview Box */}
-                    <div className="p-3 rounded-2xl bg-white border border-slate-200 flex items-center gap-3">
-                      {renderPackageIcon({ logoUrl: pkgLogoUrl, icon: pkgIcon, color: pkgColor, name: pkgName }, 'lg')}
-                      <div className="overflow-hidden">
-                        <span className="text-[0.625rem] text-slate-400 block font-bold">{isRtl ? 'معاينة هوية الباقة:' : 'Package identity preview:'}</span>
-                        <h5 className="font-black text-sm text-[#182230] truncate">{pkgName || (isRtl ? 'اسم الباقة' : 'Package name')}</h5>
-                        <span className="text-[0.625rem] font-mono font-bold" style={{ color: pkgColor }}>
-                          {pkgColor}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Icon Selector (used when no custom logo is uploaded) */}
-                  <div className="space-y-2 pt-2 border-t border-slate-200">
-                    <Label className="text-xs font-bold text-slate-700 block">
-                      {isRtl ? 'أو اختر أيقونة الباقة (عند عدم رفع صورة):' : 'Or choose a package icon (when no image is uploaded):'}
-                    </Label>
-                    <div className="grid grid-cols-5 sm:grid-cols-10 gap-1.5">
-                      {AVAILABLE_PACKAGE_ICONS.map(ic => {
-                        const Icon = ic.Icon
-                        const isSelected = pkgIcon === ic.id
-                        return (
-                          <button
-                            key={ic.id}
-                            type="button"
-                            onClick={() => setPkgIcon(ic.id)}
-                            className={`p-2 rounded-xl border flex flex-col items-center justify-center gap-1 transition-all cursor-pointer ${
-                              isSelected
-                                ? 'bg-white border-[#087CF4] ring-2 ring-[#087CF4]/20 shadow-xs'
-                                : 'bg-white/60 border-slate-200 hover:bg-white text-slate-600'
-                            }`}
-                            title={ic.label}
-                          >
-                            <Icon className={`w-4 h-4 ${isSelected ? 'text-[#087CF4]' : 'text-slate-500'}`} />
-                            <span className="text-[0.5625rem] font-medium truncate max-w-[45px]">{ic.label}</span>
-                          </button>
-                        )
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Theme Color Selector */}
-                  <div className="space-y-2 pt-2 border-t border-slate-200">
-                    <Label className="text-xs font-bold text-slate-700 block">
-                      {isRtl ? 'لون ثيم الباقة (Theme Color):' : 'Package theme color:'}
-                    </Label>
-                    <div className="flex flex-wrap items-center gap-2">
-                      {PACKAGE_THEME_COLORS.map(c => (
-                        <button
-                          key={c.id}
-                          type="button"
-                          onClick={() => setPkgColor(c.value)}
-                          className={`w-7 h-7 rounded-xl transition-all cursor-pointer flex items-center justify-center border ${
-                            pkgColor === c.value ? 'ring-2 ring-offset-2 ring-slate-400 scale-110 shadow-xs' : 'hover:scale-105'
-                          }`}
-                          style={{ backgroundColor: c.value }}
-                          title={c.label}
-                        >
-                          {pkgColor === c.value && <Check className="w-3.5 h-3.5 text-white" />}
-                        </button>
-                      ))}
-                      <div className="flex items-center gap-1.5 mr-auto">
-                        <input
-                          type="color"
-                          value={pkgColor}
-                          onChange={e => setPkgColor(e.target.value)}
-                          className="w-7 h-7 rounded-lg cursor-pointer border border-slate-200 p-0.5 bg-white"
-                        />
-                        <span className="text-xs font-mono font-bold text-slate-600" dir="ltr">{pkgColor}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 3. Badge Text & Recommendation Customization */}
-                <div className="space-y-4 p-4 rounded-2xl bg-amber-50/50 border border-amber-200">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                        <Sparkles className="w-4 h-4 text-amber-500" />
-                        <span>{isRtl ? 'تمييز الباقة بإطار متوهج (Recommended Card)' : 'Highlight package with a glowing frame (Recommended Card)'}</span>
-                      </h4>
-                      <p className="text-[0.6875rem] text-slate-500 mt-0.5">
-                        {isRtl ? 'تفعيل هذا الخيار يمنح كارت الباقة إطاراً متوهجاً ولوناً بارزاً لجذب انتباه الطبيب' : 'Enabling this gives the package card a glowing frame and a standout color to catch the doctor\'s attention'}
-                      </p>
-                    </div>
-                    <Switch checked={pkgIsPopular} onCheckedChange={setPkgIsPopular} />
-                  </div>
-
-                  {/* Badge Text Input & Presets - Always Visible and Controllable */}
-                  <div className="space-y-2 pt-3 border-t border-amber-200/80">
-                    <div className="flex items-center justify-between">
-                      <Label className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                        <Tag className="w-3.5 h-3.5 text-amber-600" />
-                        <span>{isRtl ? 'نص الشارة المعروضة أعلى الكارت (Badge Text):' : 'Badge text shown above the card:'}</span>
-                      </Label>
-                      {pkgBadge && (
-                        <button
-                          type="button"
-                          onClick={() => setPkgBadge('')}
-                          className="text-[0.6875rem] font-bold text-rose-600 hover:text-rose-800 cursor-pointer"
-                        >
-                          {isRtl ? 'إزالة الشارة نهائياً (فارغ) ✕' : 'Remove badge (empty) ✕'}
-                        </button>
-                      )}
-                    </div>
-
-                    <Input
-                      value={pkgBadge}
-                      onChange={e => setPkgBadge(e.target.value)}
-                      placeholder={(isRtl ? 'اكتب هنا نص الشارة (مثل: الأكثر طلباً وموصى بها 🔥) أو اتركه فارغاً' : 'Type the badge text here (e.g. Most Popular & Recommended 🔥) or leave it empty')}
-                      className="h-10 text-xs rounded-xl bg-white font-bold"
-                    />
-
-                    {/* Quick Preset Badges */}
-                    <div className="space-y-1 pt-1">
-                      <span className="text-[0.625rem] font-bold text-slate-500 block">{isRtl ? 'نماذج ونصوص مقترحة للشارة (اضغط للاختيار السريع):' : 'Suggested badge texts (click to pick):'}</span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {[
-                          'الأكثر طلباً وموصى بها 🔥',
-                          'الخيار الأفضل 💎',
-                          'الأكثر توفيراً 🌟',
-                          'عرض خاص ومحدود ⚡',
-                          'باقة العيادات الفردية 🩺',
-                          'المراكز الطبية الكبرى 🏥',
-                          'الباقة الشاملة VIP 👑'
-                        ].map((txt, bIdx) => (
-                          <button
-                            key={bIdx}
-                            type="button"
-                            onClick={() => setPkgBadge(txt)}
-                            className={`px-2.5 py-1 rounded-lg text-[0.625rem] font-bold transition-all cursor-pointer border ${
-                              pkgBadge === txt
-                                ? 'bg-amber-500 text-white border-amber-600 shadow-xs'
-                                : 'bg-white hover:bg-amber-100 text-slate-700 border-amber-200'
-                            }`}
-                          >
-                            {tDynamic(txt)}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 4. Three-Price Architecture (شهري، 6 شهور، سنوي) */}
-                <div className="space-y-4 p-4 rounded-2xl bg-gradient-to-br from-slate-50 to-blue-50/30 border border-slate-200">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200">
-                    <div>
-                      <h4 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                        <Tag className="w-4 h-4 text-emerald-600" />
-                        <span>{isRtl ? 'هيكلة أسعار الباقة (3 أسعار: شهري، 6 شهور، سنوي)' : 'Package Pricing (3 prices: monthly, 6 months, annual)'}</span>
-                      </h4>
-                      <p className="text-[0.6875rem] text-slate-500 mt-0.5">
-                        {isRtl ? 'تحدد هنا الأسعار الثلاثة المباشرة للباقة دون الحاجة لإنشاء باقات منفصلة لكل فترة' : 'Set the package\'s three direct prices here, without creating separate packages for each period'}
-                      </p>
-                    </div>
-
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        const m = Number(pkgPriceMonthly) || 0
-                        if (m > 0) {
-                          setPkgPrice6Months(Math.round(m * 6 * 0.9))
-                          setPkgPriceYearly(Math.round(m * 10))
-                          toast.success((isRtl ? 'تم احتساب أسعار الـ 6 شهور والسنوي تلقائياً بنجاح!' : '6-month and annual prices calculated automatically!'))
-                        } else {
-                          toast.error((isRtl ? 'يرجى إدخال السعر الشهري أولاً' : 'Please enter the monthly price first'))
-                        }
-                      }}
-                      className="h-8 px-3 rounded-xl text-[0.6875rem] font-bold text-blue-700 bg-white border-blue-200 hover:bg-blue-50 cursor-pointer flex items-center gap-1.5 shrink-0"
-                    >
-                      <Sparkles className="w-3.5 h-3.5 text-blue-500" />
-                      <span>{isRtl ? 'احتساب تلقائي للـ 6 شهور والسنوي' : 'Auto-calculate 6-month and annual prices'}</span>
-                    </Button>
-                  </div>
-
-                  {/* 3 Price Fields */}
-                  <div className="grid sm:grid-cols-3 gap-3">
-                    {/* Monthly Price */}
-                    <div className="space-y-1.5 p-3 rounded-xl bg-white border border-teal-200 shadow-2xs">
-                      <Label className="text-xs font-black text-teal-800 flex items-center justify-between">
-                        <span>{isRtl ? '🗓️ سعر الاشتراك الشهري (ج.م) *' : '🗓️ Monthly price (EGP) *'}</span>
-                      </Label>
-                      <Input
-                        type="number"
-                        min="0"
-                        value={pkgPriceMonthly}
-                        onChange={e => {
-                          setPkgPriceMonthly(e.target.value)
-                          setPkgPrice(e.target.value)
-                        }}
-                        required
-                        placeholder={(isRtl ? 'مثال: 600' : 'e.g. 600')}
-                        className="h-10 text-xs font-mono font-bold rounded-xl bg-slate-50"
-                      />
-                      <span className="text-[0.625rem] text-teal-600 font-medium block">{isRtl ? 'لكل شهر' : 'per month'}</span>
-                    </div>
-
-                    {/* 6 Months Price */}
-                    <div className="space-y-1.5 p-3 rounded-xl bg-white border border-purple-200 shadow-2xs">
-                      <Label className="text-xs font-black text-purple-800 flex items-center justify-between">
-                        <span>{isRtl ? '📦 سعر الـ 6 شهور (ج.م) *' : '📦 6-month price (EGP) *'}</span>
-                      </Label>
-                      <Input
-                        type="number"
-                        min="0"
-                        value={pkgPrice6Months}
-                        onChange={e => setPkgPrice6Months(e.target.value)}
-                        required
-                        placeholder={(isRtl ? 'مثال: 3240' : 'e.g. 3240')}
-                        className="h-10 text-xs font-mono font-bold rounded-xl bg-slate-50"
-                      />
-                      <span className="text-[0.625rem] text-purple-600 font-medium block">
-                        {isRtl ? 'وفر 10% (يعادل' : 'Save 10% (equals'} {(Number(pkgPrice6Months) > 0 ? (Number(pkgPrice6Months) / 6).toFixed(0) : 0)} {isRtl ? 'ج.م/شهر)' : 'EGP/month)'}
-                      </span>
-                    </div>
-
-                    {/* Yearly Price */}
-                    <div className="space-y-1.5 p-3 rounded-xl bg-white border border-amber-200 shadow-2xs">
-                      <Label className="text-xs font-black text-amber-800 flex items-center justify-between">
-                        <span>{isRtl ? '👑 سعر الاشتراك السنوي (ج.م) *' : '👑 Annual price (EGP) *'}</span>
-                      </Label>
-                      <Input
-                        type="number"
-                        min="0"
-                        value={pkgPriceYearly}
-                        onChange={e => setPkgPriceYearly(e.target.value)}
-                        required
-                        placeholder={(isRtl ? 'مثال: 5760' : 'e.g. 5760')}
-                        className="h-10 text-xs font-mono font-bold rounded-xl bg-slate-50"
-                      />
-                      <span className="text-[0.625rem] text-amber-600 font-medium block">
-                        {isRtl ? 'وفر شهرين (يعادل' : 'Save 2 months (equals'} {(Number(pkgPriceYearly) > 0 ? (Number(pkgPriceYearly) / 12).toFixed(0) : 0)} {isRtl ? 'ج.م/شهر)' : 'EGP/month)'}
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Limits: AI responses & Max branches */}
-                  <div className="grid sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold text-slate-700">{isRtl ? 'حد ردود AI شهرياً' : 'Monthly AI reply limit'}</Label>
-                      <Input
-                        type="number"
-                        min="0"
-                        value={pkgAiLimit}
-                        onChange={e => setPkgAiLimit(e.target.value)}
-                        className="h-10 text-xs font-mono font-bold rounded-xl bg-white"
-                        placeholder="100"
-                      />
-                      <span className="text-[0.625rem] text-slate-400">{isRtl ? 'عدد رسائل واستشارات الذكاء الاصطناعي المتاحة' : 'Number of AI messages and consultations available'}</span>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold text-slate-700">{isRtl ? 'الحد الأقصى للفروع' : 'Maximum branches'}</Label>
-                      <Input
-                        type="number"
-                        min="1"
-                        max="50"
-                        value={pkgMaxBranches}
-                        onChange={e => setPkgMaxBranches(e.target.value)}
-                        className="h-10 text-xs font-mono font-bold rounded-xl bg-white"
-                        placeholder="1"
-                      />
-                      <span className="text-[0.625rem] text-slate-400">{isRtl ? 'كم فرع طبي مسموح للعيادة بإنشائه' : 'How many branches the clinic may create'}</span>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 5. Granular Feature Locks / Permissions */}
-                <div className="space-y-3 p-4 rounded-2xl bg-amber-50/40 border border-amber-200">
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <h4 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                        <ShieldCheck className="w-4 h-4 text-amber-600" />
-                        <span>{isRtl ? 'التحكم في تفعيل وقفل ميزات المنصة (Feature Permissions)' : 'Platform Feature Permissions'}</span>
-                      </h4>
-                      <p className="text-[0.6875rem] text-slate-500 mt-0.5">
-                        {isRtl ? 'أي ميزة يتم إغلاقها هنا تُقفل تماماً على الطبيب وتختفي من القائمة وتُمنع من الفتح' : 'Any feature locked here is fully locked for the doctor, hidden from the menu and blocked from opening'}
-                      </p>
-                    </div>
-                    <Badge variant="outline" className="text-[0.625rem] font-bold text-amber-700 bg-white border-amber-300">
-                      {isRtl ? 'تحكم كامل للمالك' : 'Full owner control'}
-                    </Badge>
-                  </div>
-
-                  <div className="grid sm:grid-cols-2 gap-2.5 pt-2">
-                    {/* 1. Finance */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                          <Receipt className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
-                            {isRtl ? 'الحسابات والتقارير المالية' : 'Accounts & Financial Reports'}
-                          </Label>
-                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'المصروفات والإيرادات وأرباح العيادة' : 'Clinic expenses, revenue and profit'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={pkgAllowFinance} onCheckedChange={val => handleTogglePackageFeature('finance', val)} />
-                    </div>
-
-                    {/* 2. Drugs */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
-                          <Pill className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
-                            {isRtl ? 'دليل وأسعار الأدوية' : 'Drug Directory & Prices'}
-                          </Label>
-                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'البحث في الأدوية والأسعار اليومية والبدائل' : 'Search medicines, daily prices and alternatives'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={pkgAllowDrugs} onCheckedChange={val => handleTogglePackageFeature('drugs', val)} />
-                    </div>
-
-                    {/* 3. Prescriptions */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center shrink-0">
-                          <FileSignature className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
-                            {isRtl ? 'الروشتات الطبية الذكية' : 'Smart Prescriptions'}
-                          </Label>
-                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'تحرير وطباعة ومشاركة الروشتة للمريض' : 'Write, print and share prescriptions with patients'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={pkgAllowPrescriptions} onCheckedChange={val => handleTogglePackageFeature('prescriptions', val)} />
-                    </div>
-
-                    {/* 4. Custom Template */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-purple-50 text-purple-600 flex items-center justify-center shrink-0">
-                          <Sparkles className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
-                            {isRtl ? 'تصميم وقالب روشتة مخصص' : 'Custom Prescription Template'}
-                          </Label>
-                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'رفع تصميم مخصص للروشتة خاص بالعيادة' : 'Upload a clinic-specific prescription design'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={pkgAllowCustomTemplate} onCheckedChange={val => handleTogglePackageFeature('customTemplate', val)} />
-                    </div>
-
-                    {/* 5. Doctor Branding */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
-                          <Eye className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
-                            {isRtl ? 'تعديل هوية العيادة والألوان' : 'Edit Clinic Branding & Colors'}
-                          </Label>
-                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'سماح الطبيب بتغيير الشعار والألوان بنفسه' : 'Let the doctor change the logo and colors'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={pkgAllowBranding} onCheckedChange={val => handleTogglePackageFeature('branding', val)} />
-                    </div>
-
-                    {/* 6. Patient Alerts */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center shrink-0">
-                          <Bell className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
-                            {isRtl ? 'تنبيهات المرضى وواتساب' : 'Patient Alerts & WhatsApp'}
-                          </Label>
-                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'إرسال رسائل تذكير الدور والمواعيد تلقائياً' : 'Send queue and appointment reminders automatically'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={pkgAllowPatientAlerts} onCheckedChange={val => handleTogglePackageFeature('patientAlerts', val)} />
-                    </div>
-
-                    {/* 7. AI Chatbot */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                          <Bot className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
-                            {isRtl ? 'المساعد الذكي (AI Chatbot)' : 'AI Assistant (AI Chatbot)'}
-                          </Label>
-                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'الشات بوت الطبي الذكي وتدريبه للعيادة' : 'The clinic\'s smart medical chatbot and its training'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={pkgAllowAi} onCheckedChange={val => handleTogglePackageFeature('ai', val)} />
-                    </div>
-
-                    {/* 8. Branches */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-cyan-50 text-cyan-600 flex items-center justify-center shrink-0">
-                          <Building2 className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
-                            {isRtl ? 'إدارة الفروع المتعددة' : 'Multi-Branch Management'}
-                          </Label>
-                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'إمكانية فتح أكثر من فرع طبي للعيادة' : 'Allow the clinic to open more than one branch'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={pkgAllowBranches} onCheckedChange={val => handleTogglePackageFeature('branches', val)} />
-                    </div>
-
-                    {/* 9. Online Booking */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between sm:col-span-2">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                          <Calendar className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
-                            {isRtl ? 'بوابة الحجز الذاتي للمرضى وتتبع الدور' : 'Patient Self-Booking Portal & Queue Tracking'}
-                          </Label>
-                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'تفعيل رابط الحجز الإلكتروني للمرضى وتتبع الطابور الحي' : 'Enable the online booking link and live queue tracking for patients'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={pkgAllowOnlineBooking} onCheckedChange={val => handleTogglePackageFeature('onlineBooking', val)} />
-                    </div>
-
-                    {/* 10. Smart TV Screen */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between sm:col-span-2">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
-                          <Tv className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
-                            {isRtl ? 'شاشة التلفزيون الذكية والنداء الصوتي (Smart TV)' : 'Smart TV Screen & Voice Calling'}
-                          </Label>
-                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'شاشة الانتظار للعيادة مع النداء الصوتي والشريط الإخباري' : 'Clinic waiting screen with voice calls and news ticker'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={pkgAllowTvScreen} onCheckedChange={val => handleTogglePackageFeature('tvScreen', val)} />
-                    </div>
-
-                    {/* Analytics */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between sm:col-span-2">
-                      <div className="flex items-center gap-2">
-                        <div className="w-8 h-8 rounded-lg bg-cyan-50 text-cyan-600 flex items-center justify-center shrink-0">
-                          <BarChart3 className="w-4 h-4" />
-                        </div>
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">
-                            {isRtl ? 'التحليلات والإحصائيات وتوزيع المرضى (Analytics)' : 'Analytics & Patient Distribution'}
-                          </Label>
-                          <span className="text-[0.625rem] text-slate-400 block">{isRtl ? 'رسوم بيانية، مؤشرات الأداء، وخريطة التوزيع الجغرافي للمرضى' : 'Charts, KPIs and the patient geography map'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={pkgAllowAnalytics} onCheckedChange={val => handleTogglePackageFeature('analytics', val)} />
-                    </div>
-                  </div>
-                </div>
-
-                {/* 6. Features Bullet Points Customization */}
-                <div className="space-y-3 p-4 rounded-2xl bg-slate-50 border border-slate-200">
-                  <h4 className="text-xs font-black text-slate-800 flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                    <span>{isRtl ? 'تخصيص نصوص مميزات الباقة' : 'Customize Package Feature Texts'}</span>
-                  </h4>
-
-                  {/* Add New Feature Item Field */}
-                  <div className="flex items-center gap-2">
-                    <Input
-                      value={pkgNewFeatureInput}
-                      onChange={e => setPkgNewFeatureInput(e.target.value)}
-                      onKeyDown={e => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault()
-                          handleAddFeatureItem()
-                        }
-                      }}
-                      placeholder={(isRtl ? 'اكتب ميزة جديدة واضغط إضافة (مثل: إرسال تنبيهات تلقائية للمرضى)' : 'Type a new feature and click Add (e.g. Automatic patient reminders)')}
-                      className="h-10 text-xs rounded-xl bg-white flex-1"
-                    />
-                    <Button
-                      type="button"
-                      onClick={handleAddFeatureItem}
-                      className="h-10 px-4 text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-xs shrink-0 cursor-pointer"
-                    >
-                      <Plus className="w-4 h-4 ml-1" />
-                      {isRtl ? 'إضافة ميزة' : 'Add feature'}
-                    </Button>
-                  </div>
-
-                  {/* Features Chips / Items List */}
-                  {pkgFeatures && (
-                    <div className="flex flex-wrap gap-2 pt-2">
-                      {pkgFeatures.split('\n').filter(f => f.trim()).map((feat, fIdx) => (
-                        <span
-                          key={fIdx}
-                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 shadow-2xs"
-                        >
-                          <Check className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                          <span>{feat}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveFeatureItem(fIdx)}
-                            className="text-slate-400 hover:text-rose-500 rounded-full p-0.5 transition-colors cursor-pointer"
-                            title={(isRtl ? 'حذف هذه الميزة' : 'Delete this feature')}
-                          >
-                            <X className="w-3 h-3" />
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  )}
-
-                  {/* Direct Multi-line Textarea for Bulk Editing */}
-                  <div className="space-y-1.5 pt-2 border-t border-slate-200">
-                    <Label className="text-[0.6875rem] font-bold text-slate-500">
-                      {isRtl ? 'أو تعديل قائمة المميزات مباشرة (سطر واحد لكل ميزة للنسخ واللصق السريع):' : 'Or edit the feature list directly (one feature per line for quick copy and paste):'}
-                    </Label>
-                    <textarea
-                      value={pkgFeatures}
-                      onChange={e => setPkgFeatures(e.target.value)}
-                      rows={4}
-                      placeholder={isRtl ? 'روشتات ذكية غير محدودة\nتنبيهات للمرضى قبل الكشف\nتصدير إكسيل متقدم' : 'Unlimited smart prescriptions\nPatient reminders before visits\nAdvanced Excel export'}
-                      className="w-full text-xs rounded-xl border border-slate-200 p-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-[#087CF4]/20 focus:border-[#087CF4]"
-                    />
-                  </div>
-                </div>
-
-                {/* Submit Actions */}
-                <div className="flex items-center gap-2 pt-3 border-t border-slate-200">
-                  <Button
-                    type="submit"
-                    className="flex-1 h-12 text-xs font-black bg-amber-600 hover:bg-amber-700 text-white rounded-xl shadow-md cursor-pointer"
-                  >
-                    {editingPackageId ? (isRtl ? 'حفظ كافة تعديلات الباقة' : 'Save All Package Changes') : (isRtl ? 'إنشاء وحفظ الباقة في المنصة' : 'Create & Save Package')}
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setIsPackageModalOpen(false)}
-                    className="h-12 px-6 text-xs font-bold rounded-xl"
-                  >
-                    {isRtl ? 'إلغاء' : 'Cancel'}
-                  </Button>
-                </div>
-              </form>
-            </DialogContent>
-          </Dialog>
-        </motion.div>
+        <OwnerPackages
+          packages={packages}
+          clinics={clinics}
+          platformHidden={platformHidden}
+          showPlans={showPackagesInClinics}
+          onShowPlans={handleToggleShowPackagesInClinics}
+          togglingPlans={isTogglingPackagesVisibility}
+        />
       )}
 
       {/* 5. TAB 2: Add or Edit Clinic Form */}
-      {activeTab === 'add' && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          className="space-y-6"
-        >
-          <div className="yalla-card border border-border rounded-3xl p-5 sm:p-7 shadow-md">
-            
-            <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-border pb-5">
-              <div className="flex min-w-0 items-center gap-3">
-                <button
-                  type="button"
-                  onClick={cancelEdit}
-                  aria-label={isRtl ? 'رجوع لقائمة العيادات' : 'Back to clinics'}
-                  title={isRtl ? 'رجوع لقائمة العيادات' : 'Back to clinics'}
-                  className="motion-press grid size-10 shrink-0 cursor-pointer place-items-center rounded-xl border border-border text-foreground/80 hover:bg-secondary"
-                >
-                  <ChevronLeft className="size-5 rotate-180 ltr:rotate-0" />
-                </button>
-                <div className="min-w-0">
-                  <h2 className="truncate text-lg font-black text-foreground sm:text-xl">
-                    {editingId
-                      ? (isRtl ? `تعديل: ${clinicName || slug}` : `Edit: ${clinicName || slug}`)
-                      : selectedRequestIdForCreation
-                        ? (isRtl ? 'عيادة جديدة من طلب انضمام' : 'New clinic from a join request')
-                        : (isRtl ? 'عيادة جديدة' : 'New clinic')}
-                  </h2>
-                  <p className="mt-0.5 text-xs text-muted-foreground">
-                    {isRtl ? 'املأ الخطوات بالترتيب ثم احفظ من خطوة المراجعة. المعاينة تتحدث مباشرة.' : 'Fill in the steps in order, then save from the review step. The preview updates live.'}
-                  </p>
-                </div>
-              </div>
-              <Button variant="outline" size="sm" type="button" onClick={cancelEdit} className="cursor-pointer rounded-xl text-xs font-bold">
-                {isRtl ? 'إلغاء والرجوع' : 'Cancel and go back'}
-              </Button>
-            </div>
-
-            <div className="mb-6">
-              <div className="flex flex-wrap items-stretch gap-2 p-2 rounded-2xl bg-muted/50 border border-border">
-                {(
-                  [
-                    { id: 'basic', step: 1, label: (isRtl ? 'بيانات العيادة' : 'Clinic Details'), icon: Building, done: Boolean(clinicName && doctorName && slug) },
-                    { id: 'branches', step: 2, label: (isRtl ? 'الفروع والمواعيد' : 'Branches & Hours'), icon: Building2, done: Boolean(branchesEnabled) },
-                    { id: 'services', step: 3, label: (isRtl ? 'الخدمات والأسعار' : 'Services & Prices'), icon: Crown, done: Boolean(packageName) },
-                    { id: 'design', step: 4, label: (isRtl ? 'تصميم صفحة الحجز' : 'Booking Page Design'), icon: Palette, done: Boolean(primaryColor) },
-                    { id: 'permissions', step: 5, label: (isRtl ? 'المميزات والصلاحيات' : 'Features & Permissions'), icon: ShieldCheck, done: true },
-                    { id: 'prescription', step: 6, label: (isRtl ? 'إعدادات الروشتة' : 'Prescription Settings'), icon: FileSignature, done: Boolean(prescriptionTemplateUrl || specialty) },
-                    { id: 'review', step: 7, label: (isRtl ? 'المراجعة والحفظ' : 'Review & Save'), icon: CheckCircle2, done: false },
-                  ] as const
-                ).map((item) => {
-                  const Icon = item.icon
-                  const active = clinicEditorStep === item.id
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => setClinicEditorStep(item.id)}
-                      className={`flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-all cursor-pointer min-w-fit flex-1 sm:flex-initial justify-center sm:justify-start ${
-                        active
-                          ? 'bg-primary text-white shadow-sm ring-2 ring-primary/20'
-                          : 'bg-card text-foreground/80 hover:text-foreground hover:bg-card/80 border border-border/60'
-                      }`}
-                    >
-                      <span
-                        className={`w-5 h-5 rounded-full flex items-center justify-center text-[0.625rem] font-black shrink-0 ${
-                          active
-                            ? 'bg-white/20 text-white'
-                            : item.done
-                            ? 'bg-emerald-500/15 text-emerald-600'
-                            : 'bg-muted text-muted-foreground'
-                        }`}
-                      >
-                        {item.step}
-                      </span>
-                      <Icon className="w-3.5 h-3.5 shrink-0" />
-                      <span className="leading-snug text-center sm:text-right">{item.label}</span>
-                    </button>
-                  )
-                })}
-              </div>
-            </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_minmax(360px,440px)] gap-6 items-start">
-            <form onSubmit={handleAddOrUpdateClinic} className="space-y-8 min-w-0">
-              {!editingId && allTrialRequests.filter(r => r.status !== 'clinic_created' && r.status !== 'rejected').length > 0 && (
-                <div className="p-4 rounded-2xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-black text-sky-800 dark:text-sky-300 flex items-center gap-1.5">
-                      <Sparkles className="w-4 h-4 text-sky-600" />
-                      {isRtl ? 'استيراد وتعبئة البيانات من طلب عيادة مسجل:' : 'Import and fill data from a registered clinic request:'}
-                    </span>
-                    {selectedRequestIdForCreation && (
-                      <span className="text-[0.6875rem] font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full border border-emerald-200">
-                        {isRtl ? '✓ تم ربط بيانات الطلب بنجاح' : '✓ Request data linked'}
-                      </span>
-                    )}
-                  </div>
-                  <select
-                    onChange={(e) => {
-                      const req = allTrialRequests.find(r => r.id === e.target.value)
-                      if (req) handleCreateClinicFromRequest(req)
-                    }}
-                    value={selectedRequestIdForCreation || ''}
-                    className="w-full px-3 py-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 font-bold"
-                  >
-                    <option value="">{isRtl ? '-- اختر طلباً مسجلاً لتعبئة البيانات تلقائياً --' : '-- Choose a registered request to fill the data automatically --'}</option>
-                    {allTrialRequests.filter(r => r.status !== 'clinic_created' && r.status !== 'rejected').map(r => (
-                      <option key={r.id} value={r.id}>
-                        {r.requestNumber || r.id} — {doctorDisplayName(r.doctorName, isRtl)} ({r.clinicName} - {r.specialty || (isRtl ? 'تخصص عام' : 'General specialty')})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
-              
-              {/* Section 1: Basic Info */}
-              <div className={clinicEditorStep === 'basic' || clinicEditorStep === 'review' ? 'space-y-3' : 'hidden'}>
-                <h3 className="text-xs font-black text-slate-700 flex items-center gap-2">
-                  <Building className="w-4 h-4 text-[#087CF4]" />
-                  {isRtl ? 'البيانات الأساسية للعيادة' : 'Clinic Basic Details'}
-                </h3>
-                <div className="grid md:grid-cols-3 gap-4">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-bold text-slate-600">{isRtl ? 'اسم الطبيب المعالج *' : 'Treating doctor\'s name *'}</Label>
-                    <Input
-                      value={doctorName}
-                      onChange={e => setDoctorName(e.target.value)}
-                      required
-                      placeholder={isRtl ? 'د. أحمد محمد' : 'Dr. Ahmed Mohamed'}
-                      className="h-10 text-xs rounded-xl"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-bold text-slate-600">{isRtl ? 'اسم العيادة *' : 'Clinic name *'}</Label>
-                    <Input
-                      value={clinicName}
-                      onChange={e => setClinicName(e.target.value)}
-                      required
-                      placeholder={(isRtl ? 'عيادة الشفاء التخصصية' : 'e.g. Al Shifa Specialty Clinic')}
-                      className="h-10 text-xs rounded-xl"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-bold text-slate-600 flex items-center justify-between">
-                      <span>{isRtl ? 'رابط العيادة الخاص (Subdomain) *' : 'Clinic subdomain link *'}</span>
-                      <span className="text-[0.625rem] text-[#087CF4] font-mono" dir="ltr">.yalla-clinic.com</span>
-                    </Label>
-                    <div className="flex items-center rounded-xl border border-slate-200 bg-white overflow-hidden shadow-2xs focus-within:border-[#087CF4] focus-within:ring-2 focus-within:ring-[#087CF4]/20" dir="ltr">
-                      <span className="px-2.5 text-xs text-slate-400 select-none bg-slate-50 border-r border-slate-200 py-2">
-                        https://
-                      </span>
-                      <Input
-                        value={slug}
-                        onChange={e => setSlug(e.target.value.toLowerCase().trim().replace(/[^a-z0-9-]/g, ''))}
-                        required
-                        placeholder={(isRtl ? 'اسم-الدكتور' : 'doctor-name')}
-                        className="h-10 text-xs font-mono font-bold text-slate-800 border-none shadow-none focus-visible:ring-0 px-2"
-                        disabled={!!editingId}
-                      />
-                      <span className="px-2.5 text-xs font-bold text-[#087CF4] select-none bg-[#087CF4]/10 border-l border-[#087CF4]/20 py-2">
-                        .yalla-clinic.com
-                      </span>
-                    </div>
-                    <p className="text-[0.625rem] text-slate-400 font-sans">
-                      {isRtl ? 'الرابط المباشر للعيادة:' : 'Clinic direct link:'} <strong className="text-[#087CF4] font-mono" dir="ltr">https://{slug || (isRtl ? 'اسم-الدكتور' : 'doctor-name')}.yalla-clinic.com</strong>
-                    </p>
-                  </div>
-                  <div className="space-y-1.5 sm:col-span-2">
-                    <MediaUploader
-                      label={(isRtl ? 'صورة الطبيب (Hero Image) — الحد الأقصى 2 ميجابايت' : 'Doctor photo (Hero Image), max 2 MB')}
-                      value={heroImage}
-                      onChange={setHeroImage}
-                      folder="hero"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Section 2: Contact Info */}
-              <div className={clinicEditorStep === 'basic' || clinicEditorStep === 'review' ? 'space-y-3' : 'hidden'}>
-                <h3 className="text-xs font-black text-slate-700 flex items-center gap-2">
-                  <Phone className="w-4 h-4 text-[#087CF4]" />
-                  {isRtl ? 'أرقام التواصل وموقع العيادة' : 'Contact Numbers & Clinic Location'}
-                </h3>
-                <div className="grid md:grid-cols-3 gap-4">
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-bold text-slate-600">{isRtl ? 'رقم تليفون الطبيب (شخصي)' : 'Doctor\'s phone (personal)'}</Label>
-                    <PhoneInputWithCountry
-                      value={doctorPhone}
-                      onChange={(fullNumber) => setDoctorPhone(fullNumber)}
-                      size="sm"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-bold text-slate-600">{isRtl ? 'رقم العيادة (واتساب والحجز والروشتة) *' : 'Clinic number (WhatsApp, booking and prescriptions) *'}</Label>
-                    <PhoneInputWithCountry
-                      value={clinicPhone}
-                      onChange={(fullNumber) => setClinicPhone(fullNumber)}
-                      required
-                      size="sm"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label className="text-xs font-bold text-slate-600">{isRtl ? 'رابط موقع العيادة (Google Maps)' : 'Clinic location link (Google Maps)'}</Label>
-                    <Input
-                      value={mapsLink}
-                      onChange={e => setMapsLink(e.target.value)}
-                      dir="ltr"
-                      className="h-10 text-xs rounded-xl text-start"
-                      placeholder="https://maps.google.com/..."
-                    />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5 pt-1">
-                  <div className="flex items-center justify-between">
-                    <Label className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-[#087CF4]" />
-                      {isRtl ? 'عنوان العيادة التفصيلي' : 'Full clinic address'}
-                    </Label>
-                    <span className="text-[0.625rem] text-slate-400 font-medium">
-                      {isRtl ? 'يظهر للمرضى على الخريطة وصفحة الحجز والروشتة' : 'Shown to patients on the map, booking page and prescriptions'}
-                    </span>
-                  </div>
-                  <Input
-                    value={clinicAddress}
-                    onChange={e => setClinicAddress(e.target.value)}
-                    placeholder={(isRtl ? 'مثال: شارع التسعين الشمالي، التجمع الخامس، مبنى CMC الطبي، الدور الثاني، القاهرة' : 'e.g. North 90th Street, Fifth Settlement, CMC Medical Building, 2nd floor, Cairo')}
-                    className="h-10 text-xs rounded-xl bg-white"
-                  />
-                </div>
-              </div>
-
-              {/* Section 3: Custom Prescription Template Upload & AI Controls */}
-              <div className={clinicEditorStep === 'prescription' || clinicEditorStep === 'permissions' || clinicEditorStep === 'review' ? 'space-y-3' : 'hidden'}>
-                <h3 className="text-xs font-black text-slate-700 flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#087CF4]" />
-                  {isRtl ? 'تصميم الروشتة والتحكم في الذكاء الاصطناعي' : 'Prescription Design & AI Control'}
-                </h3>
-                
-                <div className="grid md:grid-cols-2 gap-6 bg-slate-50 p-5 rounded-2xl border border-slate-200">
-                  
-                  {/* Prescription Image Upload */}
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2 text-[#182230]">
-                      <FileSignature className="w-5 h-5 text-[#087CF4]" />
-                      <h4 className="font-bold text-xs">{isRtl ? 'صورة تصميم ورقة الروشتة المطبوعة (A4 Template)' : 'Printed prescription sheet design (A4 Template)'}</h4>
-                    </div>
-                    <p className="text-[0.6875rem] text-slate-500">
-                      {isRtl ? 'ارفع صورة تصميم الروشتة الخاص بالعيادة مباشرة من الجهاز ليتم طباعة بيانات الكشف والأدوية عليها تلقائياً (الحد الأقصى 2 ميجابايت).' : 'Upload the clinic\'s prescription design image from your device so visit and medicine details print on it automatically (max 2 MB).'}
-                    </p>
-                    
-                    <MediaUploader
-                      label={(isRtl ? 'تصميم الروشتة المعتمد' : 'Approved prescription design')}
-                      value={prescriptionTemplateUrl}
-                      onChange={setPrescriptionTemplateUrl}
-                      folder="prescriptions"
-                      maxSizeMB={2}
-                    />
-                  </div>
-
-                  {/* AI Feature Toggle Switch */}
-                  <div className="space-y-4 flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center gap-2 text-[#182230]">
-                        <Bot className="w-5 h-5 text-purple-600" />
-                        <h4 className="font-bold text-xs">{isRtl ? 'زر تشغيل / تعطيل المساعد الذكي (AI Chatbot) للعيادة' : 'Enable / disable the clinic\'s AI assistant (AI Chatbot)'}</h4>
-                      </div>
-                      <p className="text-[0.6875rem] text-slate-500 mt-1 leading-relaxed">
-                        {isRtl ? 'عند قفل هذه الميزة، تختفي خانة تدريب المساعد الذكي والفقاعة العائمة تماماً من لوحة تحكم الطبيب وصفحة المرضى، ولن تظهر كخانة بالعيادة.' : 'When this feature is locked, the AI training section and the floating chat bubble disappear completely from the doctor dashboard and patient page, and will not appear for the clinic.'}
-                      </p>
-                    </div>
-
-                    <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-3">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <Label className="text-xs font-black text-slate-800 block">
-                            {isRtl ? 'حالة الذكاء الاصطناعي لهذه العيادة:' : 'AI status for this clinic:'}
-                          </Label>
-                          <span className={`text-[0.6875rem] font-bold ${aiEnabled ? 'text-purple-600' : 'text-slate-400'}`}>
-                            {aiEnabled ? (isRtl ? '● مفعل ويعمل بالعيادة' : '● Enabled and running at the clinic') : (isRtl ? '○ معطل ومحذوف من القائمة' : '○ Disabled and removed from the menu')}
-                          </span>
-                        </div>
-                        <Switch
-                          checked={aiEnabled}
-                          onCheckedChange={setAiEnabled}
-                        />
-                      </div>
-
-                      <div className="pt-2 border-t border-slate-100">
-                        <Label className="text-[0.6875rem] font-bold text-slate-500">{isRtl ? 'مفتاح API مخصص للعيادة (اختياري)' : 'Clinic-specific API key (optional)'}</Label>
-                        <PasswordInput
-                          value={aiApiKey}
-                          onChange={e => setAiApiKey(e.target.value)}
-                          dir="ltr"
-                          placeholder={(isRtl ? 'اتركه فارغاً لاستخدام المفتاح المركزي' : 'Leave empty to use the central key')}
-                          className="h-9 text-xs font-mono rounded-lg mt-1"
-                        />
-                      </div>
-
-                      {/* AI Quota & Auto-Stop Controls */}
-                      <div className="pt-3 border-t border-slate-100 space-y-2">
-                        <div className="flex items-center justify-between">
-                          <Label className="text-[0.6875rem] font-bold text-slate-800">
-                            {isRtl ? 'الحد الأقصى لعدد ردود المساعد الذكي (AI Responses Quota)' : 'Maximum AI assistant replies (AI Responses Quota)'}
-                          </Label>
-                          {editingId && (
-                            <button
-                              type="button"
-                              onClick={() => handleResetAiCount(editingId)}
-                              className="text-[0.625rem] font-bold text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-0.5 rounded-lg cursor-pointer transition-colors"
-                            >
-                              {isRtl ? 'تصفير عداد الردود' : 'Reset reply counter'}
-                            </button>
-                          )}
-                        </div>
-                        <div className="grid grid-cols-2 gap-3 items-center">
-                          <div>
-                            <Input
-                              type="number"
-                              min="0"
-                              value={aiResponsesLimit}
-                              onChange={e => setAiResponsesLimit(Math.max(0, parseInt(e.target.value) || 0))}
-                              className="h-9 text-xs font-mono font-bold rounded-lg"
-                              placeholder="100"
-                            />
-                            <span className="text-[0.625rem] text-slate-400">{isRtl ? 'الحد الأقصى المسموح للعيادة' : 'Maximum allowed for the clinic'}</span>
-                          </div>
-                          <div className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-center">
-                            <span className="text-[0.625rem] text-slate-500 block font-medium">{isRtl ? 'الردود المستهلكة:' : 'Replies used:'}</span>
-                            <span className="text-xs font-mono font-black text-purple-700">
-                              {aiResponsesCount} / {aiResponsesLimit}
-                            </span>
-                          </div>
-                        </div>
-                        <p className="text-[0.625rem] text-slate-400 leading-normal">
-                          {isRtl ? 'إذا وصل عدد ردود البوت إلى هذا الحد، سيتوقف المساعد الذكي تلقائياً عن الرد ويعتذر للمريض ويطلب منه التواصل هاتفياً، كما يتم إرسال إشعار فوري للطبيب في لوحة العيادة.' : 'When the bot reaches this limit, the AI assistant automatically stops replying, apologizes to the patient and asks them to call, and the doctor gets an instant notification in the clinic dashboard.'}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-
-                </div>
-              </div>
-
-              {/* Section 4: Multi-Branch Quota & Management (TASK 9) */}
-              <div className={clinicEditorStep === 'branches' || clinicEditorStep === 'review' ? 'space-y-3' : 'hidden'}>
-                <h3 className="text-xs font-black text-slate-700 flex items-center gap-2">
-                  <Building className="w-4 h-4 text-[#087CF4]" />
-                  {isRtl ? 'إدارة باقة الفروع والاشتراك (Multi-Branch Controls)' : 'Branch Package & Subscription (Multi-Branch Controls)'}
-                </h3>
-                <div className="p-5 rounded-2xl bg-blue-50/40 border border-blue-100 space-y-4">
-                  <div className="grid md:grid-cols-3 gap-4">
-                    {/* Toggle Branches Enabled */}
-                    <div className="p-4 rounded-xl bg-white border border-slate-200 flex flex-col justify-between space-y-3">
-                      <div>
-                        <Label className="text-xs font-black text-slate-800 block">
-                          {isRtl ? 'تفعيل نظام الفروع المتعددة' : 'Enable multi-branch system'}
-                        </Label>
-                        <p className="text-[0.6875rem] text-slate-500 mt-0.5">
-                          {isRtl ? 'إذا تم إيقافه، تعمل العيادة بنظام الفرع الواحد فقط' : 'If disabled, the clinic runs as a single branch only'}
-                        </p>
-                      </div>
-                      <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                        <span className={`text-[0.6875rem] font-bold ${branchesEnabled ? 'text-blue-600' : 'text-slate-400'}`}>
-                          {branchesEnabled ? (isRtl ? '● باقة فروع متعددة' : '● Multi-branch package') : (isRtl ? '○ فرع رئيسي فقط' : '○ Main branch only')}
-                        </span>
-                        <Switch checked={branchesEnabled} onCheckedChange={setBranchesEnabled} />
-                      </div>
-                    </div>
-
-                    {/* Max Branches Allowed */}
-                    <div className="p-4 rounded-xl bg-white border border-slate-200 space-y-2">
-                      <Label className="text-xs font-black text-slate-800 block">
-                        {isRtl ? 'الحد الأقصى للفروع المسموحة (Branch Quota)' : 'Maximum allowed branches (Branch Quota)'}
-                      </Label>
-                      <p className="text-[0.6875rem] text-slate-500">
-                        {isRtl ? 'العدد الإجمالي للفروع المسموح للعيادة بإنشائها' : 'Total number of branches the clinic may create'}
-                      </p>
-                      <Input
-                        type="number"
-                        min="1"
-                        max="50"
-                        value={maxBranches}
-                        onChange={e => setMaxBranches(Math.max(1, parseInt(e.target.value) || 1))}
-                        disabled={!branchesEnabled}
-                        className="h-10 text-xs font-mono font-bold rounded-xl mt-1"
-                      />
-                    </div>
-
-                    {/* Toggle Branch Creation Allowed */}
-                    <div className="p-4 rounded-xl bg-white border border-slate-200 flex flex-col justify-between space-y-3">
-                      <div>
-                        <Label className="text-xs font-black text-slate-800 block">
-                          {isRtl ? 'سماح الطبيب بإنشاء فروع' : 'Allow doctor to create branches'}
-                        </Label>
-                        <p className="text-[0.6875rem] text-slate-500 mt-0.5">
-                          {isRtl ? 'السماح للطبيب بإنشاء فروع بنفسه من لوحة العيادة' : 'Let the doctor create branches from the clinic dashboard'}
-                        </p>
-                      </div>
-                      <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                        <span className={`text-[0.6875rem] font-bold ${branchCreationAllowed ? 'text-emerald-600' : 'text-amber-600'}`}>
-                          {branchCreationAllowed ? (isRtl ? '● مسموح للطبيب' : '● Allowed for doctor') : (isRtl ? '○ محظور (بواسطة المالك فقط)' : '○ Blocked (owner only)')}
-                        </span>
-                        <Switch
-                          checked={branchCreationAllowed}
-                          onCheckedChange={setBranchCreationAllowed}
-                          disabled={!branchesEnabled}
-                        />
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              {/* Section 5: Clinic Branding & Print Identity (TASK 10) */}
-              <div className={clinicEditorStep === 'design' || clinicEditorStep === 'prescription' || clinicEditorStep === 'review' ? 'space-y-3' : 'hidden'}>
-                <h3 className="text-xs font-black text-slate-700 flex items-center gap-2">
-                  <Sparkles className="w-4 h-4 text-[#087CF4]" />
-                  {isRtl ? 'هوية العيادة والمطبوعات (Branding & Print Identity)' : 'Clinic Identity & Printouts (Branding & Print Identity)'}
-                </h3>
-                <div className="p-5 rounded-2xl bg-slate-50 border border-slate-200 space-y-4">
-                  
-                  {/* Doctor Permission Toggle */}
-                  <div className="p-4 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                    <div>
-                      <Label className="text-xs font-black text-slate-800 block">
-                        {isRtl ? 'السماح للطبيب بتعديل الهوية والألوان والشعار' : 'Allow the doctor to edit branding, colors and logo'}
-                      </Label>
-                      <p className="text-[0.6875rem] text-slate-500 mt-0.5">
-                        {isRtl ? 'عند الإيقاف، يقفل قسم الهوية في إعدادات العيادة ولا يمكن للطبيب تغيير الألوان أو الشعار' : 'When disabled, the branding section in clinic settings is locked and the doctor cannot change colors or logo'}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3">
-                      <span className={`text-[0.6875rem] font-bold ${allowDoctorEditBranding ? 'text-emerald-600' : 'text-amber-600'}`}>
-                        {allowDoctorEditBranding ? (isRtl ? '● مسموح للطبيب التعديل' : '● Doctor may edit') : (isRtl ? '○ مغلق (تحكم المالك حصراً)' : '○ Locked (owner control only)')}
-                      </span>
-                      <Switch
-                        checked={allowDoctorEditBranding}
-                        onCheckedChange={setAllowDoctorEditBranding}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Specialty, Degree, and Address */}
-                  <div className="grid md:grid-cols-3 gap-4">
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold text-slate-600">{isRtl ? 'التخصص الطبي (يظهر في ترويسة الروشتة)' : 'Medical specialty (shown in the prescription header)'}</Label>
-                      <Input
-                        value={specialty}
-                        onChange={e => setSpecialty(e.target.value)}
-                        placeholder={(isRtl ? 'استشاري جراحة العظام والمفاصل' : 'e.g. Consultant Orthopedic & Joint Surgeon')}
-                        className="h-10 text-xs rounded-xl bg-white"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold text-slate-600">{isRtl ? 'الدرجة والشهادات العلمية' : 'Degree & qualifications'}</Label>
-                      <Input
-                        value={certificationTitle}
-                        onChange={e => setCertificationTitle(e.target.value)}
-                        placeholder={(isRtl ? 'دكتوراه جراحة العظام - زميل الكلية الملكية' : 'e.g. MD Orthopedic Surgery - Fellow of the Royal College')}
-                        className="h-10 text-xs rounded-xl bg-white"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold text-slate-600">{isRtl ? 'عنوان المقر الرئيسي للعيادة' : 'Clinic headquarters address'}</Label>
-                      <Input
-                        value={clinicAddress}
-                        onChange={e => setClinicAddress(e.target.value)}
-                        placeholder={(isRtl ? 'القاهرة، التجمع الخامس، شارع التسعين' : 'e.g. Cairo, Fifth Settlement, 90th Street')}
-                        className="h-10 text-xs rounded-xl bg-white"
-                      />
-                    </div>
-                  </div>
-
-                  {/* Logos & Colors */}
-                  <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    <div className="space-y-1.5">
-                      <MediaUploader
-                        label={(isRtl ? 'الشعار الملون (A4 / شاشات)' : 'Color logo (A4 / screens)')}
-                        value={logoUrl}
-                        onChange={setLogoUrl}
-                        folder="logos"
-                        maxSizeMB={2}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <MediaUploader
-                        label={(isRtl ? 'الشعار الأحادي (إيصالات 80mm حراري)' : 'Monochrome logo (80mm thermal receipts)')}
-                        value={thermalMonoLogoUrl}
-                        onChange={setThermalMonoLogoUrl}
-                        folder="logos"
-                        maxSizeMB={2}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold text-slate-600">{isRtl ? 'اللون الأساسي (Primary Color)' : 'Primary color'}</Label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="color"
-                          value={primaryColor}
-                          onChange={e => setPrimaryColor(e.target.value)}
-                          className="w-10 h-10 rounded-xl cursor-pointer border border-slate-200 p-0.5 bg-white"
-                        />
-                        <Input
-                          value={primaryColor}
-                          onChange={e => setPrimaryColor(e.target.value)}
-                          dir="ltr"
-                          className="h-10 text-xs font-mono rounded-xl bg-white flex-1"
-                        />
-                      </div>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold text-slate-600">{isRtl ? 'اللون الثانوي (Secondary Color)' : 'Secondary color'}</Label>
-                      <div className="flex items-center gap-2">
-                        <input
-                          type="color"
-                          value={secondaryColor}
-                          onChange={e => setSecondaryColor(e.target.value)}
-                          className="w-10 h-10 rounded-xl cursor-pointer border border-slate-200 p-0.5 bg-white"
-                        />
-                        <Input
-                          value={secondaryColor}
-                          onChange={e => setSecondaryColor(e.target.value)}
-                          dir="ltr"
-                          className="h-10 text-xs font-mono rounded-xl bg-white flex-1"
-                        />
-                      </div>
-                    </div>
-                  </div>
-
-                </div>
-              </div>
-
-              {/* Section 6: Login Accounts */}
-              <div className={clinicEditorStep === 'basic' || clinicEditorStep === 'review' ? 'space-y-4 rounded-3xl border border-border bg-card p-5 shadow-sm' : 'hidden'}>
-                <h3 className="text-xs font-black text-foreground flex items-center gap-2">
-                  <Users className="w-4 h-4 text-[#087CF4]" />
-                  {isRtl ? 'حسابات دخول الكادر الطبي' : 'Medical Staff Login Accounts'}
-                </h3>
-                <p className="text-xs text-muted-foreground">{isRtl ? 'يمكن الدخول باسم المستخدم أو البريد الإلكتروني بنفس كلمة المرور. ترك كلمة المرور فارغة عند التعديل يحافظ على القديمة.' : 'Sign in with username or email using the same password. Leaving the password empty when editing keeps the old one.'}</p>
-                <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
-                  <div className="p-4 rounded-2xl bg-background border border-border space-y-3 min-w-0">
-                    <span className="text-xs font-black text-foreground block">{isRtl ? 'حساب الطبيب (مسؤول العيادة)' : 'Doctor account (clinic admin)'}</span>
-                    <Input
-                      type="email"
-                      dir="ltr"
-                      aria-label={(isRtl ? 'البريد الإلكتروني للطبيب (اختياري)' : 'Doctor email (optional)')}
-                      autoComplete="off"
-                      value={doctorEmail}
-                      onChange={e => setDoctorEmail(e.target.value)}
-                      placeholder="doctor@clinic.com"
-                      className="h-10 text-xs rounded-xl bg-background"
-                    />
-                    <Input
-                      type="text"
-                      aria-label={(isRtl ? 'اسم مستخدم الطبيب' : 'Doctor username')}
-                      value={doctorUsername}
-                      onChange={e => setDoctorUsername(e.target.value.toLowerCase())}
-                      autoComplete="off"
-                      dir="ltr"
-                      maxLength={32}
-                      placeholder={(isRtl ? 'اسم المستخدم — مثال: dr.ahmed' : 'Username, e.g. dr.ahmed')}
-                      className="h-10 text-xs rounded-xl bg-background"
-                    />
-                    <PasswordInput
-                      aria-label={(isRtl ? 'كلمة مرور الطبيب الجديدة' : 'New doctor password')}
-                      autoComplete="new-password"
-                      value={doctorPassword}
-                      onChange={e => setDoctorPassword(e.target.value)}
-                      placeholder={(isRtl ? 'كلمة المرور' : 'Password')}
-                      className="h-10 text-xs rounded-xl bg-background"
-                    />
-                  </div>
-
-                  <div className="p-4 rounded-2xl bg-background border border-border space-y-3 min-w-0">
-                    <span className="text-xs font-black text-foreground block">{isRtl ? 'حساب مساعد العيادة (السكرتارية)' : 'Clinic assistant account (reception)'}</span>
-                    <Input
-                      type="email"
-                      dir="ltr"
-                      aria-label={(isRtl ? 'البريد الإلكتروني للسكرتير (اختياري)' : 'Receptionist email (optional)')}
-                      autoComplete="off"
-                      value={assistantEmail}
-                      onChange={e => setAssistantEmail(e.target.value)}
-                      placeholder="assistant@clinic.com"
-                      className="h-10 text-xs rounded-xl bg-background"
-                    />
-                    <Input
-                      type="text"
-                      aria-label={(isRtl ? 'اسم مستخدم السكرتير' : 'Receptionist username')}
-                      value={assistantUsername}
-                      onChange={e => setAssistantUsername(e.target.value.toLowerCase())}
-                      autoComplete="off"
-                      dir="ltr"
-                      maxLength={32}
-                      placeholder={(isRtl ? 'اسم المستخدم — مثال: clinic.reception' : 'Username, e.g. clinic.reception')}
-                      className="h-10 text-xs rounded-xl bg-background"
-                    />
-                    <PasswordInput
-                      aria-label={(isRtl ? 'كلمة مرور السكرتير الجديدة' : 'New receptionist password')}
-                      autoComplete="new-password"
-                      value={assistantPassword}
-                      onChange={e => setAssistantPassword(e.target.value)}
-                      placeholder={(isRtl ? 'كلمة المرور' : 'Password')}
-                      className="h-10 text-xs rounded-xl bg-background"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Section 5: Subscription & Package Selection / Upgrade */}
-              <div className={clinicEditorStep === 'services' || clinicEditorStep === 'permissions' || clinicEditorStep === 'review' ? 'space-y-4' : 'hidden'}>
-                <div className="flex items-center justify-between pb-2 border-b border-border">
-                  <h3 className="text-sm font-black text-foreground flex items-center gap-2">
-                    <Crown className="w-4 h-4 text-amber-500" />
-                    <span>{isRtl ? 'باقة العيادة وخطة الاشتراك (Subscription & Package)' : 'Clinic Package & Subscription Plan'}</span>
-                  </h3>
-                  {editingId ? (
-                    <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30 font-black text-xs px-3 py-1 shadow-2xs">
-                      {isRtl ? 'ترقية أو تغيير باقة العيادة ⚡' : 'Upgrade or change the clinic package ⚡'}
-                    </Badge>
-                  ) : (
-                    <Badge className="bg-primary/10 text-primary border-primary/20 font-black text-xs px-3 py-1">
-                      {isRtl ? 'تحديد باقة البداية للعيادة' : 'Set the clinic\'s starting package'}
-                    </Badge>
-                  )}
-                </div>
-
-                {/* Prominent Current Package / Upgrade Card */}
-                <div className="p-4 sm:p-5 rounded-2xl bg-gradient-to-r from-amber-500/10 via-primary/5 to-transparent border border-amber-500/30 shadow-xs flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-                  <div className="flex items-center gap-3.5">
-                    <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-500 to-amber-600 text-white flex items-center justify-center font-black shadow-md shadow-amber-500/20 shrink-0">
-                      <Crown className="w-6 h-6" />
-                    </div>
-                    <div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        <span className="text-xs font-bold text-muted-foreground">
-                          {editingId ? (isRtl ? 'باقة العيادة الحالية المعتمدة:' : 'Clinic\'s current package:') : (isRtl ? 'الباقة المحددة للعيادة الجديدة:' : 'Package selected for the new clinic:')}
-                        </span>
-                        <span className="text-base font-black text-foreground underline decoration-amber-500 decoration-2 underline-offset-4">
-                          {tDynamic(packageName || 'الباقة الأساسية')}
-                        </span>
-                        {packages.find(p => p.name === packageName) && (
-                          <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-lg bg-amber-500/20 text-amber-800 dark:text-amber-200 border border-amber-500/30">
-                            {packages.find(p => p.name === packageName)?.price} {currency} / {tDynamic(packages.find(p => p.name === packageName)?.period || 'شهري')}
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-muted-foreground mt-1">
-                        {editingId
-                          ? (isRtl ? 'اختر باقة جديدة لترقية العيادة فوراً، وسيتم فتح وإغلاق كافة المميزات والصلاحيات أدناه تلقائياً بما يتوافق مع الباقة' : 'Choose a new package to upgrade the clinic now; all features and permissions below will open or lock automatically to match the package')
-                          : (isRtl ? 'عند اختيار أي باقة، يتم ضبط وفتح/إغلاق مميزات العيادة وحدود الذكاء الاصطناعي والفروع تلقائياً' : 'Choosing any package automatically sets the clinic\'s features, AI limits and branches')}
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="w-full md:w-auto flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-                    <div className="space-y-1 w-full md:w-72">
-                      <Label className="text-xs font-black text-foreground block">
-                        {editingId ? (isRtl ? 'اختر باقة جديدة للترقية:' : 'Choose a new package to upgrade:') : (isRtl ? 'اختر باقة العيادة:' : 'Choose the clinic package:')}
-                      </Label>
-                      <select
-                        value={packageName}
-                        onChange={e => applyPackageToClinicState(e.target.value)}
-                        className="h-10 text-xs font-black rounded-xl bg-background border-2 border-amber-500/40 text-foreground px-3 w-full focus:outline-none focus:ring-2 focus:ring-amber-500/20 focus:border-amber-500 cursor-pointer shadow-xs transition-all"
-                      >
-                        {packages.map(p => (
-                          <option key={p.id} value={p.name}>
-                            {tDynamic(p.name)} ({p.price} {currency} / {tDynamic(p.period || 'شهري')})
-                          </option>
-                        ))}
-                        {packages.length === 0 && (
-                          <>
-                            <option value="الباقة الأساسية">{tDynamic('الباقة الأساسية')}</option>
-                            <option value="الباقة الاحترافية (Pro)">{isRtl ? 'الباقة الاحترافية (Pro)' : 'Professional Plan (Pro)'}</option>
-                            <option value="الباقة الماسية (VIP)">{tDynamic('الباقة الماسية (VIP)')}</option>
-                          </>
-                        )}
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Subscription Duration & Status Strip */}
-                <div className="grid md:grid-cols-4 gap-4 items-center bg-card p-4 rounded-2xl border border-border shadow-xs">
-                  <div className="space-y-1">
-                    <Label className="text-xs font-bold text-slate-600">{isRtl ? 'تاريخ التفعيل' : 'Activation date'}</Label>
-                    <Input
-                      type="date"
-                      value={activationDate}
-                      onChange={e => setActivationDate(e.target.value)}
-                      className="h-10 text-xs rounded-xl bg-white"
-                    />
-                  </div>
-                  <div className="space-y-1">
-                    <Label className="text-xs font-bold text-slate-600">{isRtl ? 'تاريخ الانتهاء' : 'Expiry date'}</Label>
-                    <Input
-                      type="date"
-                      value={expirationDate}
-                      onChange={e => setExpirationDate(e.target.value)}
-                      className="h-10 text-xs rounded-xl bg-white"
-                    />
-                  </div>
-                  <div className="pt-4 flex items-center justify-between bg-white p-3 rounded-xl border border-slate-200">
-                    <Label className="text-xs font-black text-slate-700 cursor-pointer" onClick={() => setIsActive(!isActive)}>
-                      {isRtl ? 'العيادة نشطة وجاهزة' : 'Clinic is active and ready'}
-                    </Label>
-                    <Switch checked={isActive} onCheckedChange={setIsActive} />
-                  </div>
-                  <div className="pt-4 flex items-center justify-between bg-white p-3 rounded-xl border border-slate-200">
-                    <div>
-                      <Label className="text-xs font-black text-slate-700 cursor-pointer block" onClick={() => setIsPaid(!isPaid)}>
-                        {isRtl ? 'سداد الاشتراك' : 'Subscription payment'}
-                      </Label>
-                      <span className={`text-[0.625rem] font-bold block ${isPaid ? 'text-emerald-600' : 'text-rose-600'}`}>
-                        {isPaid ? (isRtl ? 'تم الدفع ✅' : 'Paid ✅') : (isRtl ? 'غير مسدد 🛑' : 'Unpaid 🛑')}
-                      </span>
-                    </div>
-                    <Switch checked={isPaid} onCheckedChange={setIsPaid} />
-                  </div>
-                </div>
-
-                <div className="space-y-1.5 mt-4">
-                  <Label className="text-xs font-bold text-slate-600">{isRtl ? 'رسالة إشعار (تظهر للطبيب في الجرس)' : 'Notification message (shown to the doctor in the bell)'}</Label>
-                  <Input
-                    value={ownerMessage}
-                    onChange={e => setOwnerMessage(e.target.value)}
-                    placeholder={(isRtl ? 'اكتب رسالة للتنبيه حول الاشتراك...' : 'Write a subscription notification message...')}
-                    className="h-10 text-xs bg-slate-50 border border-slate-200"
-                  />
-                </div>
-
-                {/* Granular Clinic Feature Permissions & Lock Overrides */}
-                <div className="space-y-3 p-5 rounded-2xl bg-slate-50 border border-slate-200 mt-4">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-200">
-                    <div>
-                      <h4 className="text-xs font-black text-slate-800 flex items-center gap-1.5">
-                        <ShieldCheck className="w-4 h-4 text-[#087CF4]" />
-                        <span>{isRtl ? 'التحكم الدقيق في صلاحيات وميزات هذه العيادة (Custom Feature Overrides)' : 'Custom Feature Overrides for This Clinic'}</span>
-                      </h4>
-                      <p className="text-[0.6875rem] text-slate-500 mt-0.5">
-                        {isRtl ? 'تم أخذ الصلاحيات تلقائياً من الباقة المختارة أعلاه، ويمكنك تفعيل أو قفل أي ميزة محددة حصرياً لهذه العيادة' : 'Permissions were taken from the package selected above; you can enable or lock any specific feature for this clinic only'}
-                      </p>
-                    </div>
-                    <Badge variant="outline" className="text-[0.625rem] font-bold text-[#087CF4] bg-white border-[#087CF4]/20">
-                      {isRtl ? 'تخصيص الصلاحيات للعيادة' : 'Customize clinic permissions'}
-                    </Badge>
-                  </div>
-
-                  <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-3 pt-1">
-                    {/* Finance */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Receipt className="w-4 h-4 text-emerald-600" />
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'الحسابات والمالية' : 'Accounts & Finance'}</Label>
-                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'إيرادات ومصروفات' : 'Revenue & expenses'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={allowFinance} onCheckedChange={setAllowFinance} />
-                    </div>
-
-                    {/* Drugs */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Pill className="w-4 h-4 text-blue-600" />
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'دليل وأسعار الأدوية' : 'Drug Directory & Prices'}</Label>
-                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'قاعدة الأدوية والبدائل' : 'Drugs & alternatives database'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={allowDrugs} onCheckedChange={setAllowDrugs} />
-                    </div>
-
-                    {/* Prescriptions */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <FileSignature className="w-4 h-4 text-teal-600" />
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'الروشتة الذكية' : 'Smart prescription'}</Label>
-                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'تحرير وطباعة ومشاركة' : 'Write, print and share'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={allowPrescriptions} onCheckedChange={setAllowPrescriptions} />
-                    </div>
-
-                    {/* Custom Template */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Sparkles className="w-4 h-4 text-purple-600" />
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'قالب روشتة مخصص' : 'Custom prescription template'}</Label>
-                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'ورق مطبوع خاص بالعيادة' : 'Clinic-specific printed paper'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={allowCustomTemplate} onCheckedChange={setAllowCustomTemplate} />
-                    </div>
-
-                    {/* Branding */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Palette className="w-4 h-4 text-amber-600" />
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'تعديل الطبيب للهوية' : 'Doctor edits branding'}</Label>
-                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'تغيير اللوجو والألوان' : 'Change logo and colors'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={allowDoctorEditBranding} onCheckedChange={setAllowDoctorEditBranding} />
-                    </div>
-
-                    {/* Patient Alerts */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Bell className="w-4 h-4 text-rose-600" />
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'تنبيهات المرضى وواتساب' : 'Patient Alerts & WhatsApp'}</Label>
-                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'رسائل وتذكيرات الدور' : 'Queue messages & reminders'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={allowPatientAlerts} onCheckedChange={setAllowPatientAlerts} />
-                    </div>
-
-                    {/* AI */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Bot className="w-4 h-4 text-purple-600" />
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'المساعد الذكي AI' : 'AI Assistant'}</Label>
-                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'تشغيل الشات بوت الطبي' : 'Run the medical chatbot'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={aiEnabled} onCheckedChange={setAiEnabled} />
-                    </div>
-
-                    {/* Branches */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Building2 className="w-4 h-4 text-cyan-600" />
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'الفروع المتعددة' : 'Multiple branches'}</Label>
-                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'إدارة فروع العيادة' : 'Manage clinic branches'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={branchesEnabled} onCheckedChange={setBranchesEnabled} />
-                    </div>
-
-                    {/* Online Booking */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between sm:col-span-2 md:col-span-3">
-                      <div className="flex items-center gap-2">
-                        <Calendar className="w-4 h-4 text-emerald-600" />
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'بوابة الحجز الذاتي للمرضى وتتبع الدور' : 'Patient Self-Booking Portal & Queue Tracking'}</Label>
-                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'تفعيل رابط الحجز الإلكتروني للمرضى وتتبع الطابور الحي' : 'Enable the online booking link and live queue tracking for patients'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={allowOnlineBooking} onCheckedChange={setAllowOnlineBooking} />
-                    </div>
-
-                    {/* TV Screen and Voice Call Toggle */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between sm:col-span-2 md:col-span-3">
-                      <div className="flex items-center gap-2">
-                        <Tv className="w-4 h-4 text-indigo-600" />
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'شاشة التلفزيون الذكية والنداء الصوتي (Smart TV)' : 'Smart TV Screen & Voice Calling'}</Label>
-                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'تشغيل أو قفل شاشة التلفزيون والنداء الصوتي الذكي على هذه العيادة' : 'Enable or lock the smart TV screen and voice calling for this clinic'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={allowTvScreen} onCheckedChange={setAllowTvScreen} />
-                    </div>
-
-                    {/* Analytics */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between sm:col-span-2 md:col-span-3">
-                      <div className="flex items-center gap-2">
-                        <BarChart3 className="w-4 h-4 text-cyan-600" />
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'التحليلات والإحصائيات وتوزيع المرضى (Analytics)' : 'Analytics & Patient Distribution'}</Label>
-                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'إظهار أو حجب تبويب التحليلات والإحصائيات والخريطة الجغرافية للعيادة' : 'Show or hide the analytics, statistics and geography map tab for the clinic'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={allowAnalytics} onCheckedChange={setAllowAnalytics} />
-                    </div>
-
-                    {/* ERP Modules: Expenses, Inventory, Purchases */}
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Receipt className="w-4 h-4 text-amber-600" />
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'المصروفات والتقارير المالية' : 'Expenses & Financial Reports'}</Label>
-                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'تبويب المصروفات والتدفق النقدي' : 'Expenses and cash flow tab'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={expensesEnabled} onCheckedChange={setExpensesEnabled} />
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Package className="w-4 h-4 text-emerald-600" />
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'المخزون والمستلزمات' : 'Inventory & Supplies'}</Label>
-                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'إدارة الأصناف والكميات والصلاحية' : 'Manage items, quantities and expiry'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={inventoryEnabled} onCheckedChange={setInventoryEnabled} />
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <CreditCard className="w-4 h-4 text-teal-600" />
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'المشتريات والموردون' : 'Purchasing & Suppliers'}</Label>
-                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'فواتير الشراء والربط بالمصروفات' : 'Purchase invoices linked to expenses'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={purchasesEnabled} onCheckedChange={setPurchasesEnabled} />
-                    </div>
-
-                    {/* Laboratory Module */}
-                    <div className="p-3 rounded-xl bg-teal-50/70 border border-teal-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Sparkles className="w-4 h-4 text-teal-700" />
-                        <div>
-                          <Label className="text-xs font-bold text-teal-950 block cursor-pointer">{isRtl ? 'نظام المعمل والتحاليل' : 'Lab & Tests System'}</Label>
-                          <span className="text-[0.5625rem] text-teal-700">{isRtl ? 'تفعيل وحدة المعمل (مغلق افتراضياً)' : 'Enable the lab module (off by default)'}</span>
-                        </div>
-                      </div>
-                      <Switch
-                        checked={labEnabled}
-                        onCheckedChange={(checked) => {
-                          setLabEnabled(checked)
-                          if (!checked) {
-                            setLabBookingEnabled(false)
-                            setDualTvEnabled(false)
-                          }
-                        }}
-                      />
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Calendar className="w-4 h-4 text-teal-600" />
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'حجز المعمل أونلاين' : 'Online Lab Booking'}</Label>
-                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'اختيار المريض بين العيادة والمعمل' : 'Patient chooses between clinic and lab'}</span>
-                        </div>
-                      </div>
-                      <Switch
-                        checked={labEnabled && labBookingEnabled}
-                        disabled={!labEnabled}
-                        onCheckedChange={(checked) => setLabBookingEnabled(checked)}
-                      />
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Tv className="w-4 h-4 text-teal-600" />
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'الشاشة المزدوجة (عيادة + معمل)' : 'Dual Screen (Clinic + Lab)'}</Label>
-                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'عرض طابور العيادة والمعمل معاً' : 'Show the clinic and lab queues together'}</span>
-                        </div>
-                      </div>
-                      <Switch
-                        checked={labEnabled && dualTvEnabled}
-                        disabled={!labEnabled}
-                        onCheckedChange={(checked) => setDualTvEnabled(checked)}
-                      />
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <ShieldCheck className="w-4 h-4 text-slate-700" />
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'خصوصية بيانات المرضى للمساعدين' : 'Patient data privacy from assistants'}</Label>
-                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'تمكين الطبيب من إخفاء بيانات المرضى' : 'Let the doctor hide patient data'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={patientPrivacyControlsEnabled} onCheckedChange={setPatientPrivacyControlsEnabled} />
-                    </div>
-
-                    <div className="p-3 rounded-xl bg-white border border-slate-200 flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <Tag className="w-4 h-4 text-blue-600" />
-                        <div>
-                          <Label className="text-xs font-bold text-slate-800 block cursor-pointer">{isRtl ? 'إظهار كود المريض في الحجز' : 'Show patient code in booking'}</Label>
-                          <span className="text-[0.5625rem] text-slate-400">{isRtl ? 'عرض الكود الرقمي الدائم بعد الحجز' : 'Show the permanent numeric code after booking'}</span>
-                        </div>
-                      </div>
-                      <Switch checked={showPatientCodeInBooking} onCheckedChange={setShowPatientCodeInBooking} />
-                    </div>
-
-                    {/* Granular Sidebar Tab Visibility Control */}
-                    <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200 sm:col-span-2 md:col-span-3 space-y-3">
-                      <div className="flex items-center justify-between pb-2 border-b border-slate-200">
-                        <div className="flex items-center gap-2">
-                          <Layers className="w-4 h-4 text-[#087CF4]" />
-                          <div>
-                            <h4 className="text-xs font-black text-slate-800">
-                              {isRtl ? 'التحكم في ظهور تبويبات القائمة الجانبية (Sidebar Tabs Visibility)' : 'Sidebar Tabs Visibility'}
-                            </h4>
-                            <p className="text-[0.625rem] text-slate-500">
-                              {isRtl ? 'إظهار أو إخفاء أي تبويب محدد عن هذه العيادة في لوحة التحكم' : 'Show or hide any specific tab for this clinic in the dashboard'}
-                            </p>
-                          </div>
-                        </div>
-                        <span className="text-[0.625rem] bg-slate-200/80 text-slate-700 px-2.5 py-0.5 rounded-full font-bold">
-                          {11 - clinicHiddenTabs.length} {isRtl ? 'ظاهر' : 'visible'} / {clinicHiddenTabs.length} {isRtl ? 'مخفي' : 'hidden'}
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5 pt-1">
-                        {[
-                          { id: 'appointments', label: (isRtl ? 'لوحة اليوم (Appointments)' : 'Today\'s Board (Appointments)'), desc: (isRtl ? 'الطابور اليومي المباشر' : 'Live daily queue'), icon: Calendar },
-                          { id: 'waiting-tv', label: (isRtl ? 'شاشة الانتظار (Smart TV)' : 'Waiting Screen (Smart TV)'), desc: (isRtl ? 'شاشة التلفزيون والنداء' : 'TV screen and calling'), icon: Tv },
-                          { id: 'patients', label: (isRtl ? 'سجل المرضى (Patients)' : 'Patient Records (Patients)'), desc: (isRtl ? 'قاعدة بيانات وسجل المرضى' : 'Patient database and records'), icon: Users },
-                          { id: 'prescriptions', label: (isRtl ? 'الروشتات (Prescriptions)' : 'Prescriptions'), desc: (isRtl ? 'تحرير وطباعة الروشتات' : 'Write and print prescriptions'), icon: FileText },
-                          { id: 'drugs', label: (isRtl ? 'دليل الأدوية (Drugs)' : 'Drug Directory (Drugs)'), desc: (isRtl ? 'أسعار وقاعدة الأدوية' : 'Drug prices and database'), icon: Pill },
-                          { id: 'accounts', label: (isRtl ? 'الحسابات (Accounts)' : 'Accounts'), desc: (isRtl ? 'إيرادات ومصروفات يومية' : 'Daily revenue and expenses'), icon: Receipt },
-                          { id: 'finance', label: (isRtl ? 'التقارير المالية (Finance)' : 'Financial Reports (Finance)'), desc: (isRtl ? 'الأرباح والتقارير المالية' : 'Profits and financial reports'), icon: DollarSign },
-                          { id: 'analytics', label: (isRtl ? 'التحليلات (Analytics)' : 'Analytics'), desc: (isRtl ? 'الإحصائيات وخريطة التوزيع' : 'Statistics and distribution map'), icon: BarChart3 },
-                          { id: 'ai-training', label: (isRtl ? 'المساعد الذكي (AI Assistant)' : 'AI Assistant'), desc: (isRtl ? 'تدريب وشات بوت العيادة' : 'Clinic chatbot and training'), icon: Bot },
-                          { id: 'branches', label: (isRtl ? 'إدارة الفروع (Branches)' : 'Branch Management (Branches)'), desc: (isRtl ? 'الفروع والمراكز المتعددة' : 'Branches and multiple centers'), icon: Building2 },
-                          { id: 'settings', label: (isRtl ? 'الإعدادات (Settings)' : 'Settings'), desc: (isRtl ? 'إعدادات وهوية العيادة' : 'Clinic settings and branding'), icon: Settings }
-                        ].map((tab) => {
-                          const isHidden = clinicHiddenTabs.includes(tab.id)
-                          const TabIcon = tab.icon
-                          return (
-                            <div
-                              key={tab.id}
-                              className={`p-2.5 rounded-xl border flex items-center justify-between gap-2 transition-all ${
-                                isHidden
-                                  ? 'bg-rose-50/50 border-rose-200/60 opacity-80'
-                                  : 'bg-white border-slate-200 shadow-2xs'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2 min-w-0">
-                                <TabIcon className={`w-3.5 h-3.5 shrink-0 ${isHidden ? 'text-rose-500' : 'text-[#087CF4]'}`} />
-                                <div className="min-w-0">
-                                  <span className={`text-[0.6875rem] font-bold block truncate ${isHidden ? 'text-rose-700 line-through' : 'text-slate-800'}`}>
-                                    {tab.label}
-                                  </span>
-                                  <span className="text-[0.5625rem] text-slate-400 block truncate">
-                                    {tab.desc}
-                                  </span>
-                                </div>
-                              </div>
-
-                              <Switch
-                                checked={!isHidden}
-                                onCheckedChange={(show) => {
-                                  if (show) {
-                                    setClinicHiddenTabs(prev => prev.filter(t => t !== tab.id))
-                                  } else {
-                                    setClinicHiddenTabs(prev => Array.from(new Set([...prev, tab.id])))
-                                  }
-                                }}
-                              />
-                            </div>
-                          )
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Owner controlled sections inside settings tabs */}
-                    <div className="p-4 rounded-2xl bg-white border border-slate-200 sm:col-span-2 md:col-span-3 space-y-4">
-                      <div className="flex items-center gap-2">
-                        <ShieldCheck className="w-4 h-4 text-primary" />
-                        <div>
-                          <h4 className="text-sm font-black text-slate-900">{isRtl ? 'إظهار وإخفاء أقسام الإعدادات من حساب الدكتور' : 'Show / hide settings sections for the doctor\'s account'}</h4>
-                          <p className="text-[0.6875rem] text-slate-500">
-                            {isRtl ? 'تقدر تخفي قسم كامل أو حقل داخله بشكل مستقل لكل عيادة. إخفاء القسم الأب يخفي العناصر التابعة له.' : 'You can hide a whole section or a single field inside it, per clinic. Hiding the parent section hides everything under it.'}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        {OWNER_CONTROLLED_SECTIONS.map((section) => {
-                          const isHidden = clinicHiddenSections.includes(section.id)
-                          const isNested = section.id.split('.').length > 2
-                          return (
-                            <div key={section.id} className={`flex items-center justify-between gap-3 rounded-xl border p-3 transition-colors ${isHidden ? 'bg-rose-50 border-rose-200' : 'bg-sky-50/50 border-sky-100 hover:border-primary/30'}`}>
-                              <span className="min-w-0">
-                                <span className="block text-xs font-bold text-slate-800">{section.label}</span>
-                                <span className="text-[0.625rem] font-mono text-slate-400">{isNested ? (isRtl ? 'عنصر داخل القسم' : 'Item inside section') : (isRtl ? 'تبويب إعدادات كامل' : 'Whole settings tab')}</span>
-                              </span>
-                              <Switch
-                                checked={!isHidden}
-                                onCheckedChange={(visible) => setClinicHiddenSections((prev) =>
-                                  visible ? prev.filter((x) => x !== section.id) : [...new Set([...prev, section.id])]
-                                )}
-                              />
-                            </div>
-                          )
-                        })}
-                      </div>
-                    </div>
-
-                    {/* Booking Availability (Today Only vs Today + Future Days) */}
-                    <div className="p-4 rounded-xl bg-white border border-slate-200 sm:col-span-2 md:col-span-3 space-y-3">
-                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                        <div className="flex items-center gap-2">
-                          <Clock className="w-5 h-5 text-[#087CF4] shrink-0" />
-                          <div>
-                            <Label className="text-xs font-black text-slate-800 block cursor-pointer">
-                              {isRtl ? 'نطاق وإتاحة مواعيد الحجز للمرضى (Booking Availability)' : 'Patient Booking Availability'}
-                            </Label>
-                            <span className="text-[0.6875rem] text-slate-500">
-                              {isRtl ? 'حدد ما إذا كان مسموحاً للمرضى بالحجز في اليوم الحالي فقط، أو لليوم الحالي والأيام القادمة' : 'Choose whether patients can book for today only, or for today and upcoming days'}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl shrink-0">
-                          <button
-                            type="button"
-                            onClick={() => setBookingAvailability('all_days')}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                              bookingAvailability === 'all_days'
-                                ? 'bg-white text-[#087CF4] shadow-xs'
-                                : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                          >
-                            {isRtl ? 'اليوم الحالي والأيام القادمة' : 'Today and upcoming days'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setBookingAvailability('today_only')}
-                            className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
-                              bookingAvailability === 'today_only'
-                                ? 'bg-amber-500 text-white shadow-xs'
-                                : 'text-slate-600 hover:text-slate-900'
-                            }`}
-                          >
-                            {isRtl ? 'اليوم الحالي فقط' : 'Today only'}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="text-[0.6875rem] font-medium pt-1 border-t border-slate-100">
-                        {bookingAvailability === 'today_only' ? (
-                          <span className="text-amber-700 bg-amber-50 border border-amber-200/60 px-2.5 py-1 rounded-lg inline-block">
-                            {isRtl ? '⚡ تم تفعيل "اليوم الحالي فقط": يقتصر الحجز على اليوم الحالي حصراً، ولن يتمكن المرضى من اختيار أي تاريخ قادم.' : '⚡ "Today only" is enabled: booking is limited strictly to the current day, and patients cannot choose any future date.'}
-                          </span>
-                        ) : (
-                          <span className="text-emerald-700 bg-emerald-50 border border-emerald-200/60 px-2.5 py-1 rounded-lg inline-block">
-                            {isRtl ? '✅ متاح الحجز لليوم الحالي وللأيام القادمة (حتى أسبوع) بناءً على مواعيد العمل المعتمدة للعيادة.' : '✅ Booking is open for today and upcoming days (up to a week) based on the clinic\'s approved working hours.'}
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <section className={clinicEditorStep === 'design' || clinicEditorStep === 'review' ? 'rounded-2xl border border-primary/15 bg-card p-3 sm:p-4 space-y-3' : 'hidden'}>
-                <div className="flex gap-2 items-center px-2">
-                  <Palette className="w-5 h-5 text-primary" />
-                  <h3 className="text-sm font-black text-foreground">{isRtl ? 'تصميم صفحة حجز المريض بواسطة المالك' : 'Patient Booking Page Design (by Owner)'}</h3>
-                </div>
-                <p className="text-xs text-muted-foreground px-2">
-                  {isRtl ? 'غيّر الألوان والعناوين وأزرار الحجز والتتبع وترتيب الهيرو، واختر الأقسام الظاهرة للمريض. تُحفظ لكل عيادة مستقلة.' : 'Change colors, headings, booking and tracking buttons and the hero order, and choose which sections patients see. Saved separately for each clinic.'}
-                </p>
-                <BookingPageEditor value={ownerBookingPageConfig} onChange={setOwnerBookingPageConfig} />
-              </section>
-
-              {/* Submit Buttons */}
-              <div className="flex items-center gap-3 pt-3">
-                <Button
-                  type="submit"
-                  disabled={isLoading}
-                  className={`flex-1 h-12 text-xs font-black text-white rounded-xl shadow-lg transition-all cursor-pointer ${
-                    editingId ? 'bg-[#087CF4] hover:bg-[#0662C4]' : 'yalla-gradient-btn'
-                  }`}
-                >
-                  {editingId ? <Edit className="w-4 h-4 ml-1.5" /> : <Plus className="w-4 h-4 ml-1.5" />}
-                  {isLoading ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : editingId ? (isRtl ? 'تحديث وحفظ كافة بيانات العيادة' : 'Update & Save All Clinic Details') : (isRtl ? 'إضافة العيادة وتفعيلها في المنصة' : 'Add & Activate Clinic on the Platform')}
-                </Button>
-
-                {editingId && (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={cancelEdit}
-                    className="h-12 px-6 text-xs font-bold rounded-xl"
-                  >
-                    {isRtl ? 'إلغاء' : 'Cancel'}
-                  </Button>
-                )}
-              </div>
-
-            </form>
-            <aside className="lg:sticky lg:top-5 space-y-4 min-w-0" aria-label={(isRtl ? 'معاينة العيادة' : 'Clinic Preview')}>
-              <LiveViewportPreview
-                title={(isRtl ? 'معاينة حية حقيقية' : 'Real live preview')}
-                subtitle={(isRtl ? 'تتحدث تلقائيًا مع التعديلات — قبل الحفظ' : 'Updates automatically with your edits, before saving')}
-                src={`/clinic/${slug || 'demo'}?preview=1`}
-                publicUrl={`https://${slug || 'demo'}.yalla-clinic.com`}
-                defaultDevice="mobile"
-                draftPayload={ownerPreviewClinicData}
-                localStorageKey={`clinic_live_preview_${slug || 'demo'}`}
-                minInlineHeight={560}
-              />
-            </aside>
-            </div>
-          </div>
-        </motion.div>
+      {activeTab === 'add' && editor && (
+        <OwnerClinicEditor
+          key={editor.key}
+          clinic={editingClinic}
+          initial={editor.form}
+          packages={packages}
+          requests={allTrialRequests}
+          requestId={selectedRequestIdForCreation}
+          platformHidden={platformHidden}
+          branches={editingClinic ? getClinicRealBranches(editingClinic) : []}
+          saving={isLoading}
+          onPickRequest={handleCreateClinicFromRequest}
+          onSave={handleSaveClinic}
+          onCancel={cancelEdit}
+          onResetAiCount={handleResetAiCount}
+          onManageBranches={(clinic) => setSelectedBranchesModal({ clinic, branches: getClinicRealBranches(clinic) })}
+        />
       )}
 
-      {/* 6. TAB 3: Global System Settings */}
+      {activeTab === 'features' && (
+        <OwnerFeaturesManager
+          clinics={clinics}
+          packages={packages}
+          onClinicChange={(id, data) => setClinics((prev) => prev.map((c) => (c.id === id ? { ...c, ...data } : c)))}
+        />
+      )}
+
       {activeTab === 'settings' && (
-        <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_26rem]" data-owner-page="settings">
-          <div className="yalla-card border border-border rounded-2xl p-5 sm:p-7 space-y-6 shadow-sm">
-            <div className="pb-4 border-b border-border">
-              <h2 className="text-xl font-black text-foreground flex items-center gap-2">
-                <Bot className="w-6 h-6 text-purple-600 dark:text-purple-400" />
-                {isRtl ? 'المفتاح المركزي للذكاء الاصطناعي (OpenAI / Gemini)' : 'Central AI Key (OpenAI / Gemini)'}
-              </h2>
-              <p className="text-xs text-muted-foreground mt-1">
-                {isRtl ? 'يشغل المساعد الذكي لكافة العيادات التي يقوم المالك بتفعيل ميزة الـ AI لها تلقائياً.' : 'Powers the AI assistant for every clinic the owner enables AI for.'}
-              </p>
-            </div>
-
-            <div className="space-y-3">
-              <Label className="text-xs font-bold text-slate-700">{isRtl ? 'مفتاح الـ API المركزي (API Key)' : 'Central API Key'}</Label>
-              <PasswordInput
-                value={globalApiKey}
-                onChange={e => setGlobalApiKey(e.target.value)}
-                dir="ltr"
-                placeholder={savedPlatformSecrets.ai ? (isRtl ? 'تم حفظ المفتاح — اتركه فارغًا للإبقاء عليه' : 'Key saved; leave empty to keep it') : (isRtl ? 'AIzaSy... أو sk-proj-...' : 'AIzaSy... or sk-proj-...')}
-                className="h-11 text-xs font-mono rounded-xl bg-slate-50 border-[#E5EAF0] focus:bg-white text-start"
-              />
-              <p className="text-[0.6875rem] text-slate-400">
-                {isRtl ? 'يتم حفظ المفتاح بأمان تام واستخدامه في الرد على استفسارات المرضى حول مواعيد وكشوفات العيادات المسموح لها.' : 'The key is stored securely and used to answer patient questions about appointments and visits for permitted clinics.'}
-              </p>
-            </div>
-
-            <div className="space-y-3 pt-3">
-              <Label className="text-xs font-bold text-slate-700">{isRtl ? 'مفتاح إرسال الإيميلات (Resend API Key لرمز OTP)' : 'Email sending key (Resend API key for OTP)'}</Label>
-              <PasswordInput
-                value={resendApiKey}
-                onChange={e => setResendApiKey(e.target.value)}
-                dir="ltr"
-                placeholder={savedPlatformSecrets.resend ? (isRtl ? 'تم حفظ المفتاح — اتركه فارغًا للإبقاء عليه' : 'Key saved; leave empty to keep it') : 're_...'}
-                className="h-11 text-xs font-mono rounded-xl bg-slate-50 border-[#E5EAF0] focus:bg-white text-start"
-              />
-              <p className="text-[0.6875rem] text-slate-400">
-                {isRtl ? 'يُستخدم لإرسال كود الـ OTP إلى جيميل الطبيب مباشرة عند طلب استعادة كلمة المرور (احصل عليه مجاناً من resend.com).' : 'Used to send the OTP code to the doctor\'s Gmail when they request a password reset (get one free at resend.com).'}
-              </p>
-
-            <div className="pb-4 mt-8 border-b border-[#E5EAF0]">
-              <h2 className="text-xl font-black text-[#182230] flex items-center gap-2">
-                <Phone className="w-6 h-6 text-emerald-600" />
-                {isRtl ? 'أرقام الدعم الفني للمنصة' : 'Platform Support Numbers'}
-              </h2>
-              <p className="text-xs text-slate-400 mt-1">
-                {isRtl ? 'هذه الأرقام تظهر للأطباء في لوحة التحكم الخاصة بهم للتواصل معكم (مثل قسم إعدادات الذكاء الاصطناعي).' : 'These numbers appear to doctors in their dashboard so they can contact you (e.g. the AI settings section).'}
-              </p>
-            </div>
-            <div className="space-y-4 pt-4">
-              {supportNumbers.map((num, idx) => (
-                <div key={idx} className="flex flex-col sm:flex-row gap-3 items-end p-4 bg-slate-50 border border-slate-200 rounded-2xl">
-                  <div className="space-y-1.5 w-full">
-                    <Label className="text-xs font-bold text-slate-700">{isRtl ? 'المسمى (مثل: دعم المنصة)' : 'Label (e.g. Platform Support)'}</Label>
-                    <Input value={num.label} onChange={e => {
-                      const newNums = [...supportNumbers];
-                      newNums[idx].label = e.target.value;
-                      setSupportNumbers(newNums);
-                    }} className="h-10 text-xs rounded-xl bg-white" />
-                  </div>
-                  <div className="space-y-1.5 w-full">
-                    <Label className="text-xs font-bold text-slate-700">{isRtl ? 'رقم الهاتف (واتساب)' : 'Phone number (WhatsApp)'}</Label>
-                    <PhoneInputWithCountry
-                      value={num.phone}
-                      onChange={(fullNumber) => {
-                        const newNums = [...supportNumbers];
-                        newNums[idx].phone = fullNumber;
-                        setSupportNumbers(newNums);
-                      }}
-                      size="sm"
-                    />
-                  </div>
-                  <div className="flex items-center gap-3 w-full sm:w-auto h-10 px-2">
-                    <Switch checked={num.isActive} onCheckedChange={checked => {
-                      const newNums = [...supportNumbers];
-                      newNums[idx].isActive = checked;
-                      setSupportNumbers(newNums);
-                    }} className="data-[state=checked]:bg-emerald-500" />
-                    <span className="text-xs font-bold text-slate-600">{num.isActive ? (isRtl ? 'متاح' : 'Available') : (isRtl ? 'مخفي' : 'Hidden')}</span>
-                    <Button variant="ghost" size="icon" onClick={() => {
-                      setSupportNumbers(supportNumbers.filter((_, i) => i !== idx));
-                    }} className="text-rose-500 hover:text-rose-600 hover:bg-rose-50">
-                      <Trash2 className="w-4 h-4" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-              <Button variant="outline" onClick={() => setSupportNumbers([...supportNumbers, {phone: '', label: '', isActive: true}])} className="w-full border-dashed h-12 text-xs font-bold text-[#087CF4] border-blue-200 dark:border-blue-900/40 hover:bg-blue-50 dark:hover:bg-blue-950/30">
-                <Plus className="w-4 h-4 me-2" /> {isRtl ? 'إضافة رقم دعم جديد' : 'Add new support number'}
-              </Button>
-            </div>
-
-            <div className="mt-6 space-y-2 p-4 bg-emerald-50/60 border border-emerald-200 rounded-2xl">
-              <Label className="text-xs font-bold text-slate-700">
-                {isRtl ? 'رقم واتساب المرسِل لتنبيهات طلبات تسجيل العيادات' : 'WhatsApp sender for new clinic request alerts'}
-              </Label>
-              <select
-                value={trialAlertSenderClinicId}
-                onChange={(e) => setTrialAlertSenderClinicId(e.target.value)}
-                className="w-full h-10 px-3 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-800"
-              >
-                <option value="">{isRtl ? '— بدون إرسال تنبيه —' : '— No alert —'}</option>
-                {clinics.map((c: any) => (
-                  <option key={c.id} value={c.id}>
-                    {(c.clinicName || c.name || c.slug || c.id) + (c.slug ? ` (${c.slug})` : '')}
-                  </option>
-                ))}
-              </select>
-              <p className="text-[0.6875rem] text-slate-500 leading-relaxed">
-                {isRtl
-                  ? 'لما دكتور يبعت طلب تجربة مجانية، الموقع يبعت رسالة تنبيه لأرقام الدعم المفعّلة فوق من رقم واتساب العيادة دي (لازم يكون رقمها مربوط بـ WP Sender).'
-                  : 'When a doctor submits a free-trial request, an alert is sent to the active support numbers above from this clinic\'s WhatsApp number (it must be linked to WP Sender).'}
-              </p>
-            </div>
-
-              <Button
-                onClick={saveGlobalKey}
-                disabled={isSavingGlobal}
-                data-primary="" className="h-11 px-8 font-black text-sm bg-[#087CF4] hover:bg-[#0769D1] text-white rounded-xl shadow-sm cursor-pointer"
-              >
-                {isSavingGlobal ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : (isRtl ? 'حفظ إعدادات المنصة' : 'Save Platform Settings')}
-              </Button>
-            </div>
-          </div>
-          <div className="space-y-5">
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-card" data-owner-backup>
-              <h2 className="flex items-center gap-2 text-base font-black text-[#061A38] dark:text-white">
-                <Download className="size-5 text-[#087CF4]" />
-                {isRtl ? 'النسخ الاحتياطي' : 'Backup'}
-              </h2>
-              <p className="mt-1 text-xs leading-6 text-muted-foreground">
-                {isRtl
-                  ? 'ينزّل ملف JSON بالعيادات والمواعيد والروشتات والمصروفات وسجل العمليات. كلمات المرور ومفاتيح الـ AI لا تُضمَّن. احفظ الملف في مكان آمن لأنه يحتوي بيانات مرضى.'
-                  : 'Downloads a JSON file with clinics, appointments, prescriptions, expenses and the audit log. Passwords and AI keys are left out. Keep the file somewhere safe: it contains patient data.'}
-              </p>
-              <Button type="button" onClick={handleExportBackup} variant="outline" className="mt-4 h-10 w-full cursor-pointer rounded-xl text-sm font-bold">
-                <Download className="size-4" />
-                {isRtl ? 'تنزيل نسخة احتياطية' : 'Download backup'}
-              </Button>
-            </section>
-          </div>
-          <div className="xl:col-span-2">
-            <MedicineSyncMonitorWidget />
-          </div>
-        </div>
+        <OwnerPlatformSettings
+          aiKey={globalApiKey}
+          onAiKey={setGlobalApiKey}
+          resendKey={resendApiKey}
+          onResendKey={setResendApiKey}
+          savedKeys={savedPlatformSecrets}
+          supportNumbers={supportNumbers}
+          onSupportNumbers={setSupportNumbers}
+          alertSender={trialAlertSenderClinicId}
+          onAlertSender={setTrialAlertSenderClinicId}
+          clinics={clinics}
+          saving={isSavingGlobal}
+          onSave={saveGlobalKey}
+          onBackup={handleExportBackup}
+        />
       )}
 
       {/* 7. Modal for Previewing Uploaded Prescription Template */}
@@ -5097,123 +1944,17 @@ function OwnerDashboard() {
         </div>
       </Modal>
 
-      {/* Audited Clinic Deletion Modal */}
-      <LatchedModal value={deletionModal} onClose={() => setDeletionModal(null)} size="md" mobile="sheet" dir={dir} className="p-6 space-y-4 overflow-y-auto" tone="danger" showClose={false} dismissible={!deletionModal?.executing}>{(deletionModal) => (<>
-            <div className="flex items-center justify-between">
-              <h3 className="text-base font-black text-red-600 dark:text-red-400">
-                الحذف الكامل والموثق للعيادة
-              </h3>
-              <button
-                type="button"
-                disabled={deletionModal.executing}
-                onClick={() => setDeletionModal(null)}
-                className="text-xs font-bold text-slate-400 hover:text-slate-600"
-              >
-                إغلاق
-              </button>
-            </div>
-
-            {deletionModal.loading && (
-              <p className="text-xs font-medium text-slate-500 py-6 text-center">
-                جاري جرد جميع السجلات والملفات والمهام المعلقة المرتبطة بالعيادة...
-              </p>
-            )}
-
-            {deletionModal.error && (
-              <div className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300 font-bold">
-                {deletionModal.error}
-              </div>
-            )}
-
-            {deletionModal.inventory && !deletionModal.jobResult?.verified && (
-              <div className="space-y-3 text-xs">
-                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0E2342] border border-slate-200 dark:border-[#1E3A5F] space-y-1">
-                  <p className="font-black text-slate-800 dark:text-white">
-                    {deletionModal.inventory.clinicName} ({deletionModal.inventory.slug})
-                  </p>
-                  <p className="text-slate-500">
-                    إجمالي السجلات المتأثرة: <strong>{deletionModal.inventory.totalRecords}</strong> | ملفات الوسائط:{' '}
-                    <strong>{deletionModal.inventory.totalMediaFiles}</strong> | مهام معلقة سيتم إلغاؤها:{' '}
-                    <strong>{deletionModal.inventory.pendingTasksCount}</strong>
-                  </p>
-                </div>
-
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={deletionModal.backupVerified}
-                    onChange={(e) =>
-                      setDeletionModal((p) => (p ? { ...p, backupVerified: e.target.checked } : null))
-                    }
-                  />
-                  <span>أؤكد التحقق من وجود نسخة احتياطية معتمدة قبل الحذف النهائي</span>
-                </label>
-
-                <label className="flex items-center gap-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={deletionModal.retentionAck}
-                    onChange={(e) =>
-                      setDeletionModal((p) => (p ? { ...p, retentionAck: e.target.checked } : null))
-                    }
-                  />
-                  <span>أوافق على الاحتفاظ بسجل التدقيق القانوني الأدنى لمدة {deletionModal.inventory.retentionPolicy?.auditRetentionDays || 1825} يوماً</span>
-                </label>
-
-                <div className="space-y-1">
-                  <label className="font-bold block">
-                    اكتب معرف الرابط (<code className="font-mono">{deletionModal.inventory.slug}</code>) لتأكيد الحذف:
-                  </label>
-                  <input
-                    type="text"
-                    value={deletionModal.confirmSlug}
-                    onChange={(e) =>
-                      setDeletionModal((p) => (p ? { ...p, confirmSlug: e.target.value } : null))
-                    }
-                    placeholder={deletionModal.inventory.slug}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-300 dark:border-[#1E3A5F] bg-transparent font-mono text-xs"
-                  />
-                </div>
-
-                <div className="flex justify-end gap-2 pt-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={deletionModal.executing}
-                    onClick={() => setDeletionModal(null)}
-                  >
-                    إلغاء
-                  </Button>
-                  <Button
-                    size="sm"
-                    disabled={
-                      deletionModal.executing ||
-                      !deletionModal.backupVerified ||
-                      !deletionModal.retentionAck ||
-                      deletionModal.confirmSlug.trim().toLowerCase() !== deletionModal.inventory.slug
-                    }
-                    onClick={executeAuditedClinicDeletion}
-                    className="bg-red-600 hover:bg-red-700 text-white"
-                  >
-                    {deletionModal.executing ? 'جاري التنفيذ والتحقق...' : 'تنفيذ الحذف الكامل'}
-                  </Button>
-                </div>
-              </div>
-            )}
-
-            {deletionModal.jobResult?.verified && (
-              <div className="space-y-3 text-xs">
-                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 font-bold">
-                  تم الحذف الكامل والتحقق من بقاء 0 سجلات نشطة. تم حفظ سجل التدقيق القانوني.
-                </div>
-                <div className="flex justify-end">
-                  <Button size="sm" onClick={() => setDeletionModal(null)}>
-                    تم
-                  </Button>
-                </div>
-              </div>
-            )}
-          </>)}</LatchedModal>
+      {deletingClinicId && (
+        <OwnerClinicDeletion
+          key={deletingClinicId}
+          clinicId={deletingClinicId}
+          onClose={() => setDeletingClinicId(null)}
+          onDeleted={(id) => {
+            if (editingId === id) cancelEdit()
+            loadClinics()
+          }}
+        />
+      )}
 
       {/* Platform Owner Footer */}
       <footer className="mt-12 pt-6 border-t border-[#E5EAF0] dark:border-[#1E3A5F] text-center text-xs text-slate-400 font-medium">

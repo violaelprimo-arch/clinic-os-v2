@@ -248,3 +248,84 @@ export function clinicFeaturePatch(clinic: Doc | null | undefined, changes: Reco
     hiddenSections: [...new Set(sections)],
   }
 }
+
+/**
+ * The switch position for a clinic, ignoring parents and platform-wide hiding
+ * (those are shown separately in the owner's list).
+ */
+export function clinicFeatureValue(clinic: Doc | null | undefined, id: string): boolean {
+  const feature = BY_ID.get(id)
+  if (!feature) return true
+  const c = clinic || {}
+  if (isSettingsSection(id)) return !list(c.hiddenSections).includes(id)
+  const own = clinicOverride(c, id)
+  if (own !== undefined) return own
+  const hiddenTabs = list(c.hiddenTabs)
+  if (feature.tabs?.some((tab) => hiddenTabs.includes(tab)) || (id !== 'finance' && hiddenTabs.includes(id))) return false
+  if (id === 'ai' && c.aiLockedByOwner === true) return false
+  if (id === 'tvScreen' && c.tvLockedByOwner === true) return false
+  if (id === 'whatsapp' && (c.whatsappPolicy?.sectionVisible === false || list(c.hiddenSections).includes('whatsapp'))) return false
+  const saved = (feature.clinicKeys || []).map((key) => c[key]).filter((v) => typeof v === 'boolean')
+  if (!feature.defaultOn) return saved.includes(true) || planFeatureValue(c.packagePermissions, id)
+  return !saved.includes(false) && planFeatureValue(c.packagePermissions, id)
+}
+
+/** Every switch position for a clinic. */
+export function clinicFeatureValues(clinic: Doc | null | undefined): Record<string, boolean> {
+  return Object.fromEntries(OWNER_FEATURES.map((x) => [x.id, clinicFeatureValue(clinic, x.id)]))
+}
+
+/** Every plan-controlled switch position for a plan. */
+export function planFeatureValues(plan: Doc | null | undefined): Record<string, boolean> {
+  return Object.fromEntries(OWNER_FEATURES.filter((x) => !x.notInPlan).map((x) => [x.id, planFeatureValue(plan, x.id)]))
+}
+
+/**
+ * Clinic fields when a plan is applied. `keep` lists the choices that stay
+ * specific to this clinic; everything else follows the plan. Settings-page
+ * sections and platform-only features are not part of a plan and are kept.
+ */
+export function planClinicPatch(clinic: Doc | null | undefined, plan: Doc | null | undefined, keep: Record<string, boolean> = {}): Doc {
+  const source = clinic || {}
+  const values = planFeatureValues(plan)
+  const fields: Doc = {}
+  const planOwned = new Set<string>()
+  for (const feature of OWNER_FEATURES) {
+    if (feature.notInPlan) continue
+    planOwned.add(feature.id)
+    for (const tab of feature.tabs || []) planOwned.add(tab)
+    for (const key of feature.clinicKeys || []) fields[key] = values[feature.id]
+  }
+  fields.tvLockedByOwner = !values.tvScreen
+  fields.aiLockedByOwner = !values.ai
+  const kept: Record<string, boolean> = {}
+  for (const [id, on] of Object.entries(source.featureOverrides || {})) {
+    if (BY_ID.get(id)?.notInPlan && typeof on === 'boolean') kept[id] = on
+  }
+  const base: Doc = {
+    ...source,
+    ...fields,
+    maxBranches: Math.max(1, Number(plan?.maxBranches) || 1),
+    featureOverrides: kept,
+    packagePermissions: { ...planFieldsFor(values), maxBranches: Math.max(1, Number(plan?.maxBranches) || 1) },
+    hiddenTabs: list(source.hiddenTabs).filter((x) => !planOwned.has(x)),
+    hiddenSections: list(source.hiddenSections).filter((x) => x !== 'whatsapp'),
+  }
+  if (source.whatsappPolicy && typeof source.whatsappPolicy === 'object') {
+    base.whatsappPolicy = { ...source.whatsappPolicy, sectionVisible: values.whatsapp }
+  }
+  const differs = Object.fromEntries(Object.entries(keep).filter(([id, on]) =>
+    BY_ID.has(id) && typeof on === 'boolean' && clinicFeatureValue(base, id) !== on))
+  const changed = clinicFeaturePatch(base, differs)
+  const out: Doc = { ...fields, maxBranches: base.maxBranches, ...changed }
+  if (base.whatsappPolicy && !out.whatsappPolicy) out.whatsappPolicy = base.whatsappPolicy
+  return out
+}
+
+/** What a clinic has that its current plan does not give (its own choices). */
+export function clinicOwnChoices(clinic: Doc | null | undefined, plan: Doc | null | undefined): Record<string, boolean> {
+  return Object.fromEntries(OWNER_FEATURES
+    .filter((x) => !x.notInPlan)
+    .map((x) => [x.id, clinicFeatureValue(clinic, x.id)] as const)
+    .filter(([id, on]) => on !== planFeatureValue(plan, id)))
+}

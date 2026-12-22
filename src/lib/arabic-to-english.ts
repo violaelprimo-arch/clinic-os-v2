@@ -331,13 +331,31 @@ const PHRASE_TRANSLATIONS = Object.entries(EXACT_TRANSLATIONS)
   .filter(([ar, en]) => ar.length > 1 && containsArabic(ar) && !containsArabic(en))
   .sort((a,b) => b[0].length - a[0].length)
 
+/** Texts written by the owner or a doctor, translated on the server (see content-translation.ts). */
+const CONTENT_TRANSLATIONS = new Map<string, string>()
+let contentPhrases: [string, string][] = []
+
+/** Adds translated content; true when something new was added. */
+export function registerTranslations(entries: { ar: string; en: string }[]): boolean {
+  let changed = false
+  for (const entry of Array.isArray(entries) ? entries : []) {
+    const ar = typeof entry?.ar === 'string' ? entry.ar.trim().replace(/\s+/g, ' ') : ''
+    const en = typeof entry?.en === 'string' ? entry.en.trim() : ''
+    if (!ar || !en || containsArabic(en) || EXACT_TRANSLATIONS[ar] || CONTENT_TRANSLATIONS.get(ar) === en) continue
+    CONTENT_TRANSLATIONS.set(ar, en)
+    changed = true
+  }
+  if (changed) contentPhrases = [...CONTENT_TRANSLATIONS].filter(([ar]) => ar.length > 1).sort((a, b) => b[0].length - a[0].length)
+  return changed
+}
+
 /** Translate known UI copy, never romanize unknown words or patient-entered data. */
 export function translateArabicToEnglish(input: string): string {
   if (!input || !containsArabic(input)) return input
   const leading = input.match(/^\s*/)?.[0] || ''
   const trailing = input.match(/\s*$/)?.[0] || ''
   const text = input.trim().replace(/\s+/g, ' ')
-  const exact = EXACT_TRANSLATIONS[text] || EXACT_TRANSLATIONS[input.trim()]
+  const exact = EXACT_TRANSLATIONS[text] || EXACT_TRANSLATIONS[input.trim()] || CONTENT_TRANSLATIONS.get(text)
   if (exact) return leading + exact + trailing
   // Keep template tokens intact; they are persisted identifiers, not visible UI labels.
   if (/\{[^{}]+\}/.test(text)) return input
@@ -350,7 +368,7 @@ export function translateArabicToEnglish(input: string): string {
   // Full phrases can be composed of known labels, separators and numeric values.
   // Return the composed translation only when every Arabic word is recognized.
   let composed = normalized
-  for (const [ar, en] of PHRASE_TRANSLATIONS) {
+  for (const [ar, en] of contentPhrases.length ? [...contentPhrases, ...PHRASE_TRANSLATIONS] : PHRASE_TRANSLATIONS) {
     if (!composed.includes(ar)) continue
     const escaped = ar.replace(/[.*+?^$${}()|[\]\\]/g, '\\$&')
     composed = composed.replace(new RegExp('(?<![\\p{L}\\p{M}])' + escaped + '(?![\\p{L}\\p{M}])', 'gu'), en)
