@@ -103,7 +103,9 @@ export function GlobalCountUpAndLangBridge({ language, contentVersion = 0 }: { l
     const processTextNode = (node: Text) => {
       const parent = node.parentElement
       if (!parent) return
-      if (parent.closest('script, style, textarea, input, select, [contenteditable], [data-no-translate], [translate="no"], code, pre')) {
+      // An option without a value uses its text as the value, so its text must stay.
+      if (parent.closest('select') && !(parent.tagName === 'OPTION' && parent.hasAttribute('value'))) return
+      if (parent.closest('script, style, textarea, input, [contenteditable], [data-no-translate], [translate="no"], code, pre')) {
         return
       }
       const val = node.nodeValue || ''

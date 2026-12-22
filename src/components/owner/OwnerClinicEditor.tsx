@@ -196,6 +196,7 @@ export function OwnerClinicEditor(props: OwnerClinicEditorProps) {
           <button
             key={s.id}
             type="button"
+            data-editor-step={s.id}
             onClick={() => setStep(s.id)}
             aria-current={step === s.id ? 'step' : undefined}
             className={`cursor-pointer rounded-2xl border px-4 py-3 text-start transition-colors ${step === s.id
@@ -565,7 +566,7 @@ export function OwnerClinicEditor(props: OwnerClinicEditorProps) {
         </div>
       )}
 
-      <div dir={dir} className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-white/10 dark:bg-[#07162D]/95 lg:sticky lg:inset-auto lg:bottom-3 lg:rounded-2xl lg:border">
+      <div dir={dir} className="sticky bottom-3 z-30 rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-white/10 dark:bg-[#07162D]/95">
         <div className="flex items-center gap-3">
           <p className="hidden flex-1 text-sm text-slate-600 dark:text-slate-300 sm:block" role="status">
             {saving ? L('جاري الحفظ', 'Saving') : dirty ? L('في تعديلات لسه متحفظتش', 'You have unsaved changes') : clinic ? L('كل حاجة محفوظة', 'Everything is saved') : L('كمّل البيانات واحفظ', 'Fill in the details and save')}

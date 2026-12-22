@@ -235,7 +235,7 @@ export function OwnerWhatsAppManager() {
     const deliveredToday = queueStats.delivered || 0
     const queuedToday = (queueStats.queued || 0) + (queueStats.waiting_for_connection || 0) + (queueStats.processing || 0)
     const failedToday = (queueStats.failed || 0) + (queueStats.uncertain || 0)
-    const successRate = sentToday > 0 ? Math.round((deliveredToday / sentToday) * 100) : 100
+    const successRate = sentToday > 0 ? Math.round((deliveredToday / sentToday) * 100) : null
 
     return {
       total,
@@ -682,7 +682,7 @@ export function OwnerWhatsAppManager() {
             </div>
             <Button
               onClick={() => setEmergencyConfirmOpen(true)}
-              className="bg-emerald-600 font-bold text-white hover:bg-emerald-700"
+              className="bg-[#087CF4] font-bold text-white hover:bg-[#0769D1]"
             >
               <Play className="ml-2 h-4 w-4" />
               {isRtl ? 'استئناف خدمة واتساب للمنصة' : 'Resume platform WhatsApp service'}
@@ -705,20 +705,20 @@ export function OwnerWhatsAppManager() {
             className="font-semibold shadow-sm"
           >
             <ShieldAlert className="h-4 w-4" />
-            {isRtl ? 'إيقاف طوارئ عام (Kill Switch)' : 'Global Emergency Stop (Kill Switch)'}
+            {isRtl ? 'إيقاف كل الإرسال' : 'Stop all sending'}
           </Button>
         )}
       </div>
 
       {/* Top 6 Navigation Tabs */}
-      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-100 p-1.5 dark:bg-slate-900">
+      <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-slate-200 bg-white p-1.5 dark:border-white/10 dark:bg-card">
         {[
           { id: 'overview', label: (isRtl ? 'نظرة عامة' : 'Overview'), icon: Radio },
           { id: 'clinics', label: (isRtl ? 'واتساب العيادات' : 'Clinic WhatsApp'), icon: Building2 },
-          { id: 'messages', label: (isRtl ? 'الرسائل والتذكيرات' : 'Messages & Reminders'), icon: Sliders },
-          { id: 'templates', label: (isRtl ? 'قوالب الرسائل (Studio)' : 'Message Templates (Studio)'), icon: Sparkles },
-          { id: 'logs', label: (isRtl ? 'سجل الرسائل والطابور' : 'Message Log & Queue'), icon: Clock },
-          { id: 'security', label: (isRtl ? 'الأمان والتحكم الجماعي' : 'Security & Bulk Controls'), icon: ShieldAlert },
+          { id: 'messages', label: (isRtl ? 'الرسائل والتذكيرات' : 'Messages & reminders'), icon: Sliders },
+          { id: 'templates', label: (isRtl ? 'قوالب الرسائل' : 'Message templates'), icon: Sparkles },
+          { id: 'logs', label: (isRtl ? 'سجل الرسائل' : 'Message log'), icon: Clock },
+          { id: 'security', label: (isRtl ? 'تحكم جماعي' : 'Bulk controls'), icon: ShieldAlert },
         ].map((tab) => {
           const Icon = tab.icon
           const isActive = activeTab === tab.id
@@ -726,10 +726,10 @@ export function OwnerWhatsAppManager() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`flex items-center gap-2 rounded-lg px-4 py-2.5 text-sm font-semibold transition-all ${
+              className={`flex items-center gap-2 min-h-10 cursor-pointer rounded-xl px-3.5 text-sm font-bold transition-colors ${
                 isActive
-                  ? 'bg-white text-emerald-700 shadow-sm dark:bg-slate-800 dark:text-emerald-400'
-                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                  ? 'bg-[#087CF4] text-white'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-[#061A38] dark:text-slate-300 dark:hover:bg-white/5'
               }`}
             >
               <Icon className="h-4 w-4" />
@@ -785,7 +785,7 @@ export function OwnerWhatsAppManager() {
 
           {/* KPI Metrics Cards Grid */}
           <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-            <div className="rounded-xl border bg-white p-5 shadow-sm dark:bg-slate-900">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:bg-slate-900">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500">{isRtl ? 'العيادات المفعلة' : 'Enabled clinics'}</span>
                 <Building2 className="h-5 w-5 text-emerald-600" />
@@ -796,7 +796,7 @@ export function OwnerWhatsAppManager() {
               </div>
             </div>
 
-            <div className="rounded-xl border bg-white p-5 shadow-sm dark:bg-slate-900">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:bg-slate-900">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500">{isRtl ? 'الجلسات المتصلة' : 'Connected sessions'}</span>
                 <Wifi className="h-5 w-5 text-emerald-600" />
@@ -807,7 +807,7 @@ export function OwnerWhatsAppManager() {
               </div>
             </div>
 
-            <div className="rounded-xl border bg-white p-5 shadow-sm dark:bg-slate-900">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:bg-slate-900">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500">{isRtl ? 'الجلسات غير المتصلة' : 'Disconnected sessions'}</span>
                 <WifiOff className="h-5 w-5 text-rose-600" />
@@ -818,7 +818,7 @@ export function OwnerWhatsAppManager() {
               </div>
             </div>
 
-            <div className="rounded-xl border bg-white p-5 shadow-sm dark:bg-slate-900">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:bg-slate-900">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500">{isRtl ? 'رسائل اليوم المقبولة' : 'Today\'s accepted messages'}</span>
                 <MessageSquare className="h-5 w-5 text-blue-600" />
@@ -829,7 +829,7 @@ export function OwnerWhatsAppManager() {
               </div>
             </div>
 
-            <div className="rounded-xl border bg-white p-5 shadow-sm dark:bg-slate-900">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:bg-slate-900">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500">{isRtl ? 'المعلقة في الطابور' : 'Pending in queue'}</span>
                 <Clock className="h-5 w-5 text-amber-600" />
@@ -840,7 +840,7 @@ export function OwnerWhatsAppManager() {
               </div>
             </div>
 
-            <div className="rounded-xl border bg-white p-5 shadow-sm dark:bg-slate-900">
+            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:bg-slate-900">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500">{isRtl ? 'الرسائل الفاشلة' : 'Failed messages'}</span>
                 <XCircle className="h-5 w-5 text-rose-600" />
@@ -851,13 +851,13 @@ export function OwnerWhatsAppManager() {
               </div>
             </div>
 
-            <div className="col-span-2 rounded-xl border bg-white p-5 shadow-sm dark:bg-slate-900">
+            <div className="col-span-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:bg-slate-900">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-500">{isRtl ? 'نسبة النجاح المؤكدة الحقيقية' : 'Real confirmed success rate'}</span>
                 <CheckCircle2 className="h-5 w-5 text-emerald-600" />
               </div>
               <div className="mt-3 flex items-baseline gap-3">
-                <span className="text-3xl font-extrabold text-emerald-600">{overviewStats.successRate}%</span>
+                <span className="text-3xl font-extrabold text-emerald-600">{overviewStats.successRate === null ? '—' : `${overviewStats.successRate}%`}</span>
                 <span className="text-xs text-slate-500">
                   {isRtl ? '(بناءً على تأكيد التسليم الفعلي Delivered مقابل المقبول من المزود Sent)' : '(Based on actual Delivered confirmations versus provider-accepted Sent)'}
                 </span>
@@ -866,7 +866,7 @@ export function OwnerWhatsAppManager() {
           </div>
 
           {/* Quick Actions Card */}
-          <div className="rounded-xl border bg-white p-6 shadow-sm dark:bg-slate-900">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:bg-slate-900">
             <h3 className="text-base font-bold text-slate-900 dark:text-white mb-4">{isRtl ? 'إجراءات سريعة لمالك المنصة' : 'Platform owner quick actions'}</h3>
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Button
@@ -939,7 +939,7 @@ export function OwnerWhatsAppManager() {
           </div>
 
           {/* Clinics Table */}
-          <div className="overflow-x-auto rounded-xl border bg-white shadow-sm dark:bg-slate-900">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm dark:bg-slate-900">
             <table className="w-full text-sm">
               <thead className="border-b bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 <tr>
@@ -1047,7 +1047,7 @@ export function OwnerWhatsAppManager() {
           </div>
 
           {/* Master Platform Toggles */}
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-xl border bg-white p-5 shadow-sm dark:bg-slate-900">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:bg-slate-900">
             <div className="flex items-center justify-between">
               <div>
                 <Label className="font-bold text-sm">{isRtl ? 'إظهار قسم واتساب في لوحة الأطباء افتراضيًا' : 'Show the WhatsApp section in doctors\' dashboards by default'}</Label>
@@ -1071,7 +1071,7 @@ export function OwnerWhatsAppManager() {
           </div>
 
           {/* 7 Message Types Governance Matrix Table */}
-          <div className="overflow-x-auto rounded-xl border bg-white shadow-sm dark:bg-slate-900">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm dark:bg-slate-900">
             <table className="w-full text-sm">
               <thead className="border-b bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 <tr>
@@ -1193,7 +1193,7 @@ export function OwnerWhatsAppManager() {
           <div className="flex justify-end">
             <Button
               onClick={handleSavePlatformDefaults}
-              className="bg-emerald-600 font-bold text-white hover:bg-emerald-700"
+              className="bg-[#087CF4] font-bold text-white hover:bg-[#0769D1]"
             >
               <CheckCircle2 className="ml-2 h-4 w-4" />
               {isRtl ? 'حفظ السياسة الافتراضية للمنصة' : 'Save platform default policy'}
@@ -1211,7 +1211,7 @@ export function OwnerWhatsAppManager() {
             {/* Right List: Select Message Type */}
             <div className="lg:col-span-4 space-y-2">
               <Label className="text-xs font-bold text-slate-500">{isRtl ? 'اختر نوع الرسالة لتحرير القالب:' : 'Choose a message type to edit its template:'}</Label>
-              <div className="space-y-1.5 rounded-xl border bg-white p-2 shadow-sm dark:bg-slate-900">
+              <div className="space-y-1.5 rounded-2xl border border-slate-200 bg-white p-2 shadow-sm dark:bg-slate-900">
                 {PRIMARY_TEMPLATE_KEYS.map((key) => {
                   const cat = TEMPLATE_CATALOG[key]
                   const isCurrent = activeTemplateKey === key
@@ -1239,7 +1239,7 @@ export function OwnerWhatsAppManager() {
 
             {/* Middle: Template Editor & Allowed Variable Pills */}
             <div className="lg:col-span-8 space-y-4">
-              <div className="rounded-xl border bg-white p-5 shadow-sm dark:bg-slate-900 space-y-4">
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:bg-slate-900 space-y-4">
                 <div className="flex items-center justify-between">
                   <div>
                     <h3 className="text-lg font-bold text-slate-900 dark:text-white">
@@ -1314,7 +1314,7 @@ export function OwnerWhatsAppManager() {
                       size="sm"
                       onClick={handleSaveTemplates}
                       disabled={savingTemplates}
-                      className="bg-emerald-600 text-xs font-bold text-white hover:bg-emerald-700"
+                      className="bg-[#087CF4] text-xs font-bold text-white hover:bg-[#0769D1]"
                     >
                       <CheckCircle2 className="ml-1.5 h-3.5 w-3.5" />
                       {isRtl ? 'حفظ كقالب افتراضي' : 'Save as default template'}
@@ -1390,7 +1390,7 @@ export function OwnerWhatsAppManager() {
                 size="sm"
                 onClick={handleDrainQueue}
                 disabled={drainingQueue}
-                className="bg-emerald-600 text-xs text-white hover:bg-emerald-700 gap-1.5"
+                className="bg-[#087CF4] text-xs text-white hover:bg-[#0769D1] gap-1.5"
               >
                 <Play className="h-3.5 w-3.5" />
                 {isRtl ? 'معالجة الرسائل المستحقة الآن' : 'Process due messages now'}
@@ -1430,7 +1430,7 @@ export function OwnerWhatsAppManager() {
           </div>
 
           {/* Logs Table */}
-          <div className="overflow-x-auto rounded-xl border bg-white shadow-sm dark:bg-slate-900">
+          <div className="overflow-x-auto rounded-2xl border border-slate-200 bg-white shadow-sm dark:bg-slate-900">
             <table className="w-full text-sm">
               <thead className="border-b bg-slate-50 text-slate-600 dark:bg-slate-800 dark:text-slate-300">
                 <tr>
@@ -1567,7 +1567,7 @@ export function OwnerWhatsAppManager() {
           </div>
 
           {/* 2. Quiet Hours (ساعات عدم الإزعاج) */}
-          <div className="rounded-xl border bg-white p-6 shadow-sm dark:bg-slate-900 space-y-4">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:bg-slate-900 space-y-4">
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
@@ -1644,7 +1644,7 @@ export function OwnerWhatsAppManager() {
 
           {/* 3. Batch Controls: Apply Defaults & Copy Settings */}
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="rounded-xl border bg-white p-6 shadow-sm dark:bg-slate-900 space-y-3">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:bg-slate-900 space-y-3">
               <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Sliders className="h-5 w-5 text-emerald-600" />
                 {isRtl ? 'تطبيق الإعدادات الافتراضية جماعيًا (Batch Apply)' : 'Batch Apply Defaults'}
@@ -1661,7 +1661,7 @@ export function OwnerWhatsAppManager() {
               </Button>
             </div>
 
-            <div className="rounded-xl border bg-white p-6 shadow-sm dark:bg-slate-900 space-y-3">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:bg-slate-900 space-y-3">
               <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
                 <Copy className="h-5 w-5 text-blue-600" />
                 {isRtl ? 'نسخ الإعدادات بين العيادات (Copy Settings)' : 'Copy Settings Between Clinics'}
@@ -1680,7 +1680,7 @@ export function OwnerWhatsAppManager() {
           </div>
 
           {/* 4. Audit Trail Table */}
-          <div className="rounded-xl border bg-white p-6 shadow-sm dark:bg-slate-900 space-y-3">
+          <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm dark:bg-slate-900 space-y-3">
             <h3 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
               <History className="h-5 w-5 text-slate-600" />
               {isRtl ? 'سجل التدقيق والتغييرات (Owner Audit Trail)' : 'Owner Audit Trail'}
@@ -2060,7 +2060,7 @@ export function OwnerWhatsAppManager() {
                   size="sm"
                   onClick={handleSaveDrawerPolicy}
                   disabled={savingDrawer}
-                  className="bg-emerald-600 text-white font-bold hover:bg-emerald-700"
+                  className="bg-[#087CF4] text-white font-bold hover:bg-[#0769D1]"
                 >
                   <CheckCircle2 className="ml-1.5 h-4 w-4" />
                   {isRtl ? 'حفظ تغييرات العيادة' : 'Save clinic changes'}
@@ -2131,7 +2131,7 @@ export function OwnerWhatsAppManager() {
             <Button
               onClick={handleSendTestPreview}
               disabled={sendingTest}
-              className="bg-emerald-600 font-bold text-white hover:bg-emerald-700"
+              className="bg-[#087CF4] font-bold text-white hover:bg-[#0769D1]"
             >
               {sendingTest ? (isRtl ? 'جاري الإرسال...' : 'Sending...') : (isRtl ? 'إرسال المعاينة الآن' : 'Send preview now')}
             </Button>
@@ -2161,7 +2161,7 @@ export function OwnerWhatsAppManager() {
             <Button
               onClick={handleBatchApply}
               disabled={applyingBatch}
-              className="bg-emerald-600 font-bold text-white hover:bg-emerald-700"
+              className="bg-[#087CF4] font-bold text-white hover:bg-[#0769D1]"
             >
               {applyingBatch ? (isRtl ? 'جاري التطبيق...' : 'Applying...') : (isRtl ? 'تأكيد التطبيق على الجميع' : 'Confirm apply to all')}
             </Button>

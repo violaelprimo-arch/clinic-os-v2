@@ -5,8 +5,6 @@ import { LandingPageManager } from '@/components/owner/LandingPageManager'
 import { useOwnerNavigation } from '@/components/owner/OwnerNavigationContext'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import {
   Plus, Trash2, Building, CheckCircle2, Edit, FileSignature, MessageSquare, Search, ExternalLink,
@@ -25,11 +23,11 @@ import { hashPassword } from '@/lib/auth-crypto'
 import { recordAuditLog } from '@/lib/audit-logger'
 import { createClinicNotification } from '@/lib/notificationService'
 import { exportDoctorsExcel, exportExpiringSubscriptionsExcel } from '@/lib/excelExport'
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog'
 import { clinicToForm, formToClinicPatch, type ClinicForm } from '@/lib/owner-clinic-form'
 import { ownerFeaturesRequest } from '@/lib/owner-api'
 import { OwnerClinicEditor } from '@/components/owner/OwnerClinicEditor'
 import { OwnerFeaturesManager } from '@/components/owner/OwnerFeaturesManager'
+import { OwnerField, ownerControl, ownerSelect } from '@/components/owner/OwnerFormParts'
 import { OwnerPackages } from '@/components/owner/OwnerPackages'
 import { OwnerClinicDeletion } from '@/components/owner/OwnerClinicDeletion'
 import { OwnerPlatformSettings } from '@/components/owner/OwnerPlatformSettings'
@@ -40,7 +38,7 @@ import OwnerBranchManager from '@/components/owner/OwnerBranchManager'
 import { serverMessage, doctorDisplayName } from '@/lib/utils'
 import { findAreaById } from '@/data/egyptGeographicData'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
-import { LatchedModal, Modal, ModalHeader } from '@/components/ui/modal'
+import { LatchedModal, Modal, ModalFooter, ModalHeader } from '@/components/ui/modal'
 import { ActionMenu } from '@/components/common/ActionMenu'
 
 function formatTime12(timeStr?: string, isRtl: boolean = true): string {
@@ -604,10 +602,12 @@ function OwnerDashboard() {
     try {
       const numericPrice = resolveDoctorNumericPrice(paymentModalClinic, packages)
       const amount = Number(settleAmount) || 0
+      // The server stores the total collected; the form asks for what was paid now.
+      const paidBefore = Number(paymentModalClinic.paidAmount ?? (paymentModalClinic.isPaid ? numericPrice : 0))
 
       // Server records the payment so referral confirmation runs in the same step.
       await ownerClinicPayment(paymentModalClinic.id, {
-        action: 'settle', amount, price: numericPrice, method: settleMethod, paidAt: settleDate, notes: settleNotes.trim(),
+        action: 'settle', amount: paidBefore < numericPrice ? paidBefore + amount : amount, price: numericPrice, method: settleMethod, paidAt: settleDate, notes: settleNotes.trim(),
       })
 
       // Send a notification to the clinic
@@ -1318,7 +1318,7 @@ function OwnerDashboard() {
                             <Switch
                               checked={hasAi}
                               onCheckedChange={() => toggleClinicAi(c.id, hasAi)}
-                              aria-label={(isRtl ? 'المساعد الذكي لعيادة ' : 'AI assistant for ') + (c.clinicName || c.slug)}
+                              aria-label={(isRtl ? 'المساعد الذكي لعيادة ' : 'AI assistant for ') + tDynamic(c.clinicName || c.slug)}
                             />
                           </td>
                           <td className="px-4 py-3">
@@ -1580,233 +1580,90 @@ function OwnerDashboard() {
           </div>
 
           {/* Weekly Schedule Details Modal */}
-          <Dialog open={!!scheduleModalClinic} onOpenChange={() => setScheduleModalClinic(null)}>
-            <DialogContent className="max-w-md p-6 rounded-3xl" dir={dir}>
-              <DialogHeader className="text-start">
-                <DialogTitle className="text-base font-black text-[#182230] flex items-center gap-2">
-                  <Clock className="w-5 h-5 text-teal-600" />
-                  <span>{isRtl ? 'مواعيد عمل:' : 'Working hours:'} {scheduleModalClinic?.clinicName}</span>
-                </DialogTitle>
-                <DialogDescription className="text-xs text-slate-400">
-                  {isRtl ? 'الطبيب:' : 'Doctor:'} {scheduleModalClinic?.doctorName ? doctorDisplayName(scheduleModalClinic.doctorName, isRtl) : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')} {scheduleModalClinic?.specialty ? `(${scheduleModalClinic.specialty})` : ''}
-                </DialogDescription>
-              </DialogHeader>
+          <LatchedModal value={scheduleModalClinic} onClose={() => setScheduleModalClinic(null)} size="sm" mobile="sheet" dir={dir}>{(clinic) => (<>
+            <ModalHeader icon={<Clock />} title={isRtl ? 'مواعيد العمل' : 'Working hours'} description={tDynamic(clinic.clinicName)} />
+            <ul className="yc-body divide-y divide-slate-100 dark:divide-white/10">
+              {Array.isArray(clinic.weeklySchedule) && clinic.weeklySchedule.length > 0 ? clinic.weeklySchedule.map((s: any, idx: number) => (
+                <li key={idx} className="flex items-center justify-between py-2.5 text-sm">
+                  <span className="font-bold text-[#061A38] dark:text-white">{tDynamic(s.day || s.id)}</span>
+                  <span className={s.isOpen !== false ? 'font-bold tabular-nums text-slate-700 dark:text-slate-200' : 'text-slate-500'}>
+                    {s.isOpen !== false ? `${formatTime12(s.start, isRtl)} - ${formatTime12(s.end, isRtl)}` : (isRtl ? 'إجازة' : 'Day off')}
+                  </span>
+                </li>
+              )) : (
+                <li className="py-6 text-center text-sm text-slate-500">{isRtl ? 'السبت للخميس من 5 لـ 10 مساءً (الافتراضي)' : 'Saturday to Thursday, 5 to 10 PM (default)'}</li>
+              )}
+            </ul>
+          </>)}</LatchedModal>
 
-              <div className="space-y-2 py-3">
-                {Array.isArray(scheduleModalClinic?.weeklySchedule) && scheduleModalClinic.weeklySchedule.length > 0 ? (
-                  scheduleModalClinic.weeklySchedule.map((s: any, idx: number) => {
-                    const isOpen = s.isOpen !== false
-                    return (
-                      <div
-                        key={idx}
-                        className={`flex items-center justify-between p-2.5 rounded-xl border text-xs ${
-                          isOpen ? 'bg-teal-50/60 border-teal-200 text-teal-900 font-bold' : 'bg-slate-50 border-slate-200 text-slate-400'
-                        }`}
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className={`w-2 h-2 rounded-full ${isOpen ? 'bg-teal-500' : 'bg-slate-300'}`} />
-                          <span>{s.day || s.id}</span>
-                        </div>
-                        <div className="font-mono text-xs" dir="ltr">
-                          {isOpen ? `${formatTime12(s.start, isRtl)} - ${formatTime12(s.end, isRtl)}` : (isRtl ? 'عطلة مغلقة' : 'Closed (day off)')}
-                        </div>
+          <LatchedModal value={paymentModalClinic} onClose={() => setPaymentModalClinic(null)} size="md" mobile="sheet" dir={dir} dismissible={!isSubmittingPayment}>{(clinic) => {
+            const price = resolveDoctorNumericPrice(clinic, packages)
+            const paid = Number(clinic.paidAmount ?? (clinic.isPaid ? price : 0))
+            const remaining = Math.max(0, price - paid)
+            return (
+              <form onSubmit={handleConfirmSettlement} className="contents">
+                <ModalHeader icon={<CreditCard />} title={isRtl ? 'تسجيل سداد' : 'Record payment'} description={tDynamic(clinic.packageName || 'الباقة الأساسية')} />
+                <div className="yc-body space-y-4">
+                  <OwnerField label={isRtl ? 'العيادة' : 'Clinic'}>
+                    <select
+                      value={clinic.id}
+                      onChange={(e) => handleOpenPaymentModal(clinics.find((c) => c.id === e.target.value))}
+                      aria-label={isRtl ? 'العيادة' : 'Clinic'}
+                      className={ownerSelect}
+                    >
+                      {clinics.map((c) => <option key={c.id} value={c.id}>{tDynamic(c.clinicName || c.slug)}</option>)}
+                    </select>
+                  </OwnerField>
+                  <dl className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-3 text-center dark:bg-white/5">
+                    {[
+                      { label: isRtl ? 'المطلوب' : 'Due', value: price, tone: 'text-[#061A38] dark:text-white' },
+                      { label: isRtl ? 'المدفوع' : 'Paid', value: paid, tone: 'text-emerald-700 dark:text-emerald-400' },
+                      { label: isRtl ? 'الباقي' : 'Remaining', value: remaining, tone: remaining ? 'text-rose-600 dark:text-rose-400' : 'text-slate-500' },
+                    ].map((x) => (
+                      <div key={x.label}>
+                        <dt className="text-xs text-slate-500 dark:text-slate-400">{x.label}</dt>
+                        <dd className={`mt-0.5 text-sm font-black tabular-nums ${x.tone}`}>{x.value.toLocaleString(numLocale)} {currency}</dd>
                       </div>
-                    )
-                  })
-                ) : (
-                  <div className="text-center py-6 text-xs text-slate-400">
-                    {isRtl ? 'السبت إلى الخميس: 05:00 م - 10:00 م (الجدول الافتراضي)' : 'Saturday to Thursday: 05:00 PM - 10:00 PM (default schedule)'}
-                  </div>
-                )}
-              </div>
-            </DialogContent>
-          </Dialog>
-
-          {/* Payment Settlement Modal (نافذة تسديد حساب الدكتور أو العيادة) */}
-          <Dialog open={!!paymentModalClinic} onOpenChange={(open) => !open && setPaymentModalClinic(null)}>
-            <DialogContent className="max-w-lg p-6 rounded-3xl" dir={dir}>
-              <DialogHeader className="text-start pb-3 border-b border-slate-100">
-                <DialogTitle className="text-base font-black text-[#182230] flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl bg-emerald-100 text-emerald-700 flex items-center justify-center">
-                    <CreditCard className="w-4 h-4" />
-                  </div>
-                  <span>{isRtl ? 'تسديد حساب الطبيب واشتراك العيادة' : 'Doctor Account & Clinic Subscription Payment'}</span>
-                </DialogTitle>
-                <DialogDescription className="text-xs text-slate-500">
-                  {isRtl ? 'تسجيل وتأكيد عملية سداد اشتراك المنصة لحساب العيادة وتحديث السجلات المالية' : 'Record and confirm a platform subscription payment for the clinic and update financial records'}
-                </DialogDescription>
-              </DialogHeader>
-
-              {paymentModalClinic && (() => {
-                const numericPrice = resolveDoctorNumericPrice(paymentModalClinic, packages)
-                const currentPaid = Number(paymentModalClinic.paidAmount ?? (paymentModalClinic.isPaid ? numericPrice : 0))
-                const remaining = Math.max(0, numericPrice - currentPaid)
-                const isFullyPaid = currentPaid >= numericPrice
-
-                return (
-                  <form onSubmit={handleConfirmSettlement} className="space-y-4 pt-2">
-                    {/* Switcher Dropdown to Select Any Clinic */}
-                    <div className="space-y-1">
-                      <Label className="text-xs font-bold text-slate-700">{isRtl ? 'العيادة المراد تسديد حسابها:' : 'Clinic being paid for:'}</Label>
-                      <select
-                        value={paymentModalClinic.id}
-                        onChange={e => {
-                          const selected = clinics.find(c => c.id === e.target.value)
-                          if (selected) handleOpenPaymentModal(selected)
-                        }}
-                        className="h-10 text-xs font-bold rounded-xl bg-slate-50 border border-slate-200 px-3 w-full focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 cursor-pointer"
-                      >
-                        {clinics.map(c => {
-                          const p = resolveDoctorNumericPrice(c, packages)
-                          const pd = Number(c.paidAmount ?? (c.isPaid ? p : 0))
-                          const paidDone = pd >= p
-                          return (
-                            <option key={c.id} value={c.id}>
-                              {c.clinicName} — {c.doctorName ? doctorDisplayName(c.doctorName, isRtl) : (isRtl ? 'طبيب' : 'Doctor')} ({paidDone ? (isRtl ? 'مسدد بالكامل' : 'Paid in full') : `${isRtl ? 'متبقي' : 'Remaining'} ${p - pd} ${currency}`})
-                            </option>
-                          )
-                        })}
+                    ))}
+                  </dl>
+                  <OwnerField
+                    label={remaining ? (isRtl ? 'المبلغ اللي اتدفع دلوقتي' : 'Amount paid now') : (isRtl ? 'إجمالي المدفوع' : 'Total paid')}
+                    hint={remaining && paid ? (isRtl ? `بيتجمع على ${paid.toLocaleString(numLocale)} مدفوعين قبل كده` : `Added to the ${paid.toLocaleString(numLocale)} already paid`) : ''}
+                  >
+                    <Input type="number" min="0" step="any" required dir="ltr" value={settleAmount} onChange={(e) => setSettleAmount(e.target.value)} aria-label={isRtl ? 'المبلغ' : 'Amount'} className={`${ownerControl} tabular-nums`} />
+                  </OwnerField>
+                  <div className="grid gap-4 sm:grid-cols-2">
+                    <OwnerField label={isRtl ? 'طريقة الدفع' : 'Payment method'}>
+                      <select value={settleMethod} onChange={(e) => setSettleMethod(e.target.value as typeof settleMethod)} aria-label={isRtl ? 'طريقة الدفع' : 'Payment method'} className={ownerSelect}>
+                        <option value="instapay">{isRtl ? 'إنستاباي' : 'InstaPay'}</option>
+                        <option value="vodafone_cash">{isRtl ? 'فودافون كاش أو محفظة' : 'Vodafone Cash or e-wallet'}</option>
+                        <option value="cash">{isRtl ? 'كاش' : 'Cash'}</option>
+                        <option value="bank_transfer">{isRtl ? 'تحويل بنكي' : 'Bank transfer'}</option>
+                        <option value="other">{isRtl ? 'طريقة تانية' : 'Other'}</option>
                       </select>
-                    </div>
-
-                    {/* Summary KPI Pill */}
-                    <div className="p-3.5 bg-slate-50 rounded-2xl border border-slate-200/80 space-y-2">
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <h4 className="font-black text-sm text-[#182230]">
-                            {paymentModalClinic.clinicName}
-                          </h4>
-                          <p className="text-xs text-slate-500">
-                            {paymentModalClinic.doctorName ? doctorDisplayName(paymentModalClinic.doctorName, isRtl) : (isRtl ? 'طبيب العيادة' : 'Clinic doctor')} {paymentModalClinic.specialty ? `• ${paymentModalClinic.specialty}` : ''}
-                          </p>
-                        </div>
-                        <Badge className="bg-amber-100 text-amber-900 border-amber-300 font-bold text-xs">
-                          {tDynamic(paymentModalClinic.packageName || 'الباقة الأساسية')}
-                        </Badge>
-                      </div>
-
-                      <div className="grid grid-cols-3 gap-2 pt-2 border-t border-slate-200/60 text-center text-xs">
-                        <div className="bg-white p-2 rounded-xl border border-slate-100 shadow-2xs">
-                          <span className="text-slate-400 block text-[0.625rem] font-bold">{isRtl ? 'المبلغ المطلوب' : 'Amount due'}</span>
-                          <span className="font-mono font-black text-slate-800">{numericPrice} {currency}</span>
-                        </div>
-                        <div className="bg-white p-2 rounded-xl border border-slate-100 shadow-2xs">
-                          <span className="text-slate-400 block text-[0.625rem] font-bold">{isRtl ? 'المسدد حالياً' : 'Paid so far'}</span>
-                          <span className="font-mono font-black text-emerald-600">{currentPaid} {currency}</span>
-                        </div>
-                        <div className="bg-white p-2 rounded-xl border border-slate-100 shadow-2xs">
-                          <span className="text-slate-400 block text-[0.625rem] font-bold">{isRtl ? 'المبلغ المتبقي' : 'Remaining'}</span>
-                          <span className={`font-mono font-black ${remaining > 0 ? 'text-rose-600' : 'text-slate-400'}`}>
-                            {remaining} {currency}
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Settle Amount Field */}
-                    <div className="space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <Label className="text-xs font-bold text-slate-700">
-                          {isRtl ? 'المبلغ المراد سداده وتسجيله (ج.م) *' : 'Amount to pay and record (EGP) *'}
-                        </Label>
-                        <button
-                          type="button"
-                          onClick={() => setSettleAmount(numericPrice)}
-                          className="text-[0.6875rem] font-bold text-emerald-600 hover:text-emerald-800 underline cursor-pointer"
-                        >
-                          {isRtl ? 'تسديد المبلغ بالكامل' : 'Pay full amount'} ({numericPrice} {currency})
-                        </button>
-                      </div>
-                      <Input
-                        type="number"
-                        min="0"
-                        step="10"
-                        required
-                        value={settleAmount}
-                        onChange={e => setSettleAmount(e.target.value)}
-                        className="h-11 font-mono font-black text-sm bg-white border-slate-200 text-left"
-                        dir="ltr"
-                        placeholder={(isRtl ? 'أدخل المبلغ المسدد...' : 'Enter the amount paid...')}
-                      />
-                    </div>
-
-                    {/* Payment Method & Date */}
-                    <div className="grid grid-cols-2 gap-3">
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-bold text-slate-700">{isRtl ? 'طريقة التحصيل / الدفع' : 'Collection / payment method'}</Label>
-                        <select
-                          value={settleMethod}
-                          onChange={e => setSettleMethod(e.target.value as any)}
-                          className="h-10 text-xs font-bold rounded-xl bg-white border border-slate-200 px-3 w-full focus:outline-none focus:ring-2 focus:ring-teal-500/20 focus:border-teal-500 cursor-pointer"
-                        >
-                          <option value="instapay">{isRtl ? 'إنستاباي (InstaPay)' : 'InstaPay'}</option>
-                          <option value="vodafone_cash">{isRtl ? 'فودافون كاش / محفظة ذكية' : 'Vodafone Cash / e-wallet'}</option>
-                          <option value="cash">{isRtl ? 'نقداً (كاش Cash)' : 'Cash'}</option>
-                          <option value="bank_transfer">{isRtl ? 'تحويل بنكي' : 'Bank transfer'}</option>
-                          <option value="other">{isRtl ? 'طريقة أخرى' : 'Other method'}</option>
-                        </select>
-                      </div>
-
-                      <div className="space-y-1.5">
-                        <Label className="text-xs font-bold text-slate-700">{isRtl ? 'تاريخ السداد' : 'Payment date'}</Label>
-                        <Input
-                          type="date"
-                          value={settleDate}
-                          onChange={e => setSettleDate(e.target.value)}
-                          className="h-10 text-xs bg-white border-slate-200"
-                        />
-                      </div>
-                    </div>
-
-                    {/* Payment Notes or Transaction Reference */}
-                    <div className="space-y-1.5">
-                      <Label className="text-xs font-bold text-slate-700">{isRtl ? 'ملاحظات أو رقم العملية / الإيصال (اختياري)' : 'Notes or transaction / receipt number (optional)'}</Label>
-                      <Input
-                        value={settleNotes}
-                        onChange={e => setSettleNotes(e.target.value)}
-                        placeholder={(isRtl ? 'مثال: رقم تحويل انستاباي #123456، اسم المحول، إلخ...' : 'e.g. InstaPay transfer #123456, sender name, etc...')}
-                        className="h-10 text-xs bg-white border-slate-200"
-                      />
-                    </div>
-
-                    {/* Action Buttons */}
-                    <div className="flex items-center justify-between pt-3 border-t border-slate-100 gap-2">
-                      <div className="flex items-center gap-2">
-                        <Button
-                          type="submit"
-                          disabled={isSubmittingPayment}
-                          className="h-11 px-6 text-xs font-black bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl shadow-md cursor-pointer flex items-center gap-1.5"
-                        >
-                          <CheckCircle2 className="w-4 h-4" />
-                          <span>{isSubmittingPayment ? (isRtl ? 'جاري الحفظ...' : 'Saving...') : (isRtl ? 'تأكيد وحفظ السداد' : 'Confirm & Save Payment')}</span>
-                        </Button>
-
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          onClick={() => setPaymentModalClinic(null)}
-                          className="h-11 px-4 text-xs font-bold text-slate-500 rounded-xl"
-                        >
-                          {isRtl ? 'إلغاء' : 'Cancel'}
-                        </Button>
-                      </div>
-
-                      {isFullyPaid && (
-                        <button
-                          type="button"
-                          onClick={handleResetSettlement}
-                          disabled={isSubmittingPayment}
-                          className="text-[0.6875rem] font-bold text-rose-600 hover:text-rose-800 underline cursor-pointer"
-                        >
-                          {isRtl ? 'إلغاء السداد وتعيين كغير مسدد' : 'Cancel payment and mark as unpaid'}
-                        </button>
-                      )}
-                    </div>
-                  </form>
-                )
-              })()}
-            </DialogContent>
-          </Dialog>
+                    </OwnerField>
+                    <OwnerField label={isRtl ? 'تاريخ السداد' : 'Payment date'}>
+                      <Input type="date" required value={settleDate} onChange={(e) => setSettleDate(e.target.value)} aria-label={isRtl ? 'تاريخ السداد' : 'Payment date'} className={ownerControl} />
+                    </OwnerField>
+                  </div>
+                  <OwnerField label={isRtl ? 'ملاحظات أو رقم العملية (اختياري)' : 'Notes or transaction number (optional)'}>
+                    <Input value={settleNotes} maxLength={500} onChange={(e) => setSettleNotes(e.target.value)} aria-label={isRtl ? 'ملاحظات' : 'Notes'} className={ownerControl} />
+                  </OwnerField>
+                  {!remaining && (
+                    <button type="button" onClick={handleResetSettlement} disabled={isSubmittingPayment} className="cursor-pointer text-sm font-bold text-rose-600 hover:underline">
+                      {isRtl ? 'إلغاء السداد واعتبارها غير مسددة' : 'Cancel the payment and mark as unpaid'}
+                    </button>
+                  )}
+                </div>
+                <ModalFooter>
+                  <Button type="button" variant="outline" disabled={isSubmittingPayment} onClick={() => setPaymentModalClinic(null)} className="h-11 cursor-pointer rounded-xl px-5 text-sm font-bold">{isRtl ? 'إلغاء' : 'Cancel'}</Button>
+                  <Button type="submit" disabled={isSubmittingPayment} className="h-11 cursor-pointer rounded-xl bg-[#087CF4] px-6 text-sm font-black text-white hover:bg-[#0769D1]">
+                    {isSubmittingPayment ? (isRtl ? 'جاري الحفظ' : 'Saving') : (isRtl ? 'حفظ السداد' : 'Save payment')}
+                  </Button>
+                </ModalFooter>
+              </form>
+            )
+          }}</LatchedModal>
         </div>
       )}
 
@@ -1932,7 +1789,7 @@ function OwnerDashboard() {
       {/* Branches open in a popup over the page (it used to render at the very
           bottom of the page, so "Branches" looked like it did nothing). */}
       <Modal open={Boolean(selectedBranchesModal)} onClose={() => setSelectedBranchesModal(null)} size="full" mobile="fullscreen" dir={dir}>
-        <ModalHeader icon={<Building2 />} title={(isRtl ? 'فروع ' : 'Branches: ') + (selectedBranchesModal?.clinic?.clinicName || '')} />
+        <ModalHeader icon={<Building2 />} title={(isRtl ? 'فروع ' : 'Branches: ') + tDynamic(selectedBranchesModal?.clinic?.clinicName || '')} />
         <div className="yc-body">
           {selectedBranchesModal && (
             <OwnerBranchManager

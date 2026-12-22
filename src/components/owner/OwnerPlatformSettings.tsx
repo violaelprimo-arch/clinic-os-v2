@@ -100,7 +100,7 @@ export function OwnerPlatformSettings(p: OwnerPlatformSettingsProps) {
         </Button>
       </OwnerSection>
 
-      <div className="fixed inset-x-0 bottom-0 z-30 flex justify-end border-t border-slate-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-white/10 dark:bg-[#07162D]/95 lg:sticky lg:inset-auto lg:bottom-3 lg:rounded-2xl lg:border">
+      <div className="sticky bottom-3 z-30 flex justify-end rounded-2xl border border-slate-200 bg-white/95 px-4 py-3 backdrop-blur dark:border-white/10 dark:bg-[#07162D]/95">
         <Button type="button" onClick={p.onSave} disabled={p.saving} className="h-11 w-full cursor-pointer rounded-xl bg-[#087CF4] px-8 text-sm font-black text-white hover:bg-[#0769D1] sm:w-auto">
           {p.saving && <Loader2 className="size-4 animate-spin" />}
           {L('حفظ الإعدادات', 'Save settings')}

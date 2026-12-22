@@ -122,7 +122,7 @@ export function OwnerPackages({ packages, clinics, platformHidden, showPlans, on
           <p className="text-xs text-slate-500">{L('ضيف أول باقة وحدد سعرها ومميزاتها', 'Add the first plan with its price and features')}</p>
         </div>
       ) : (
-        <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="grid items-stretch gap-x-4 gap-y-6 pt-3 md:grid-cols-2 xl:grid-cols-3">
           {packages.map((plan) => {
             const prices = planPrices(plan)
             const months = CYCLE_MONTHS[cycle]
@@ -134,7 +134,7 @@ export function OwnerPackages({ packages, clinics, platformHidden, showPlans, on
             const lines: string[] = Array.isArray(plan.features) ? plan.features : []
             const popular = plan.isPopular || plan.isRecommended
             return (
-              <article key={plan.id} data-plan={plan.id} className={`flex flex-col gap-4 rounded-2xl border bg-white p-5 dark:bg-card ${popular ? 'border-[#087CF4] ring-1 ring-[#087CF4]' : 'border-slate-200 dark:border-white/10'}`}>
+              <article key={plan.id} data-plan={plan.id} className={`relative flex flex-col gap-4 rounded-2xl border-2 bg-white p-5 dark:bg-card ${popular ? 'border-[#087CF4]' : 'border-slate-200 dark:border-white/10'}`}>
                 <div className="flex items-start gap-3">
                   <PlanIcon logoUrl={plan.logoUrl} icon={plan.icon} color={plan.color} />
                   <div className="min-w-0 flex-1">
@@ -143,7 +143,7 @@ export function OwnerPackages({ packages, clinics, platformHidden, showPlans, on
                   </div>
                 </div>
                 {Boolean(plan.badge?.trim()) && (
-                  <span className="self-start rounded-lg bg-[#087CF4]/10 px-2.5 py-1 text-xs font-bold text-[#0769D1] dark:text-[#7CC0FF]">{tDynamic(plan.badge.trim())}</span>
+                  <span className="absolute -top-3.5 end-5 max-w-[80%] truncate rounded-lg bg-[#087CF4] px-2.5 py-1 text-xs font-bold text-white">{tDynamic(plan.badge.trim())}</span>
                 )}
                 <div>
                   <p className="text-3xl font-black tabular-nums text-[#061A38] dark:text-white">{money(prices[cycle])}</p>
