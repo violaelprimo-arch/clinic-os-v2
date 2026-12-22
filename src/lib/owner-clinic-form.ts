@@ -5,6 +5,7 @@ import { normalizeBookingPageConfig, type BookingPageConfig } from './booking-pa
 import { DEFAULT_TV_CONFIG, mergeTvConfig, type TvConfig } from './tv-config'
 import { readClinicPhoneEntries, type ClinicPhoneEntry } from './clinic-phones'
 import { normalizePatientPrivacySettings } from './clinic-erp'
+import { normalizeLabSettings, type LabSettings } from './lab-settings'
 import { CLINIC_TEXT_DEFAULTS, NEW_CLINIC_SETTINGS } from './clinic-registration'
 import { DEFAULT_WEEKLY_SCHEDULE, formatWeeklyScheduleSummary } from './branchService'
 
@@ -60,6 +61,7 @@ export interface ClinicForm {
   prescriptionTemplateUrl: string
   bookingPageConfig: BookingPageConfig
   tvSettings: TvConfig
+  labSettings: LabSettings
 }
 
 const str = (v: unknown, fallback = '') => (typeof v === 'string' ? v : v === undefined || v === null ? fallback : String(v))
@@ -110,6 +112,7 @@ export function clinicToForm(c: Doc, today: string): ClinicForm {
     prescriptionTemplateUrl: str(c.prescriptionTemplateUrl),
     bookingPageConfig: normalizeBookingPageConfig(c.bookingPageConfig),
     tvSettings: mergeTvConfig(DEFAULT_TV_CONFIG, c.tvSettings || c.tvConfig),
+    labSettings: normalizeLabSettings(c.labSettings),
   }
 }
 
@@ -169,6 +172,7 @@ const WRITERS: { [K in keyof ClinicForm]?: (form: ClinicForm) => Doc } = {
   prescriptionTemplateUrl: (f) => ({ prescriptionTemplateUrl: f.prescriptionTemplateUrl }),
   bookingPageConfig: (f) => ({ bookingPageConfig: normalizeBookingPageConfig(f.bookingPageConfig) }),
   tvSettings: (f) => ({ tvSettings: f.tvSettings }),
+  labSettings: (f) => ({ labSettings: normalizeLabSettings(f.labSettings) }),
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b)

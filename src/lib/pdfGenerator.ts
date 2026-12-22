@@ -566,6 +566,21 @@ export async function renderElementToPdfBlob(
   // Dynamically load jsPDF
   const { default: jsPDF } = await import('jspdf')
 
+  // Reports laid out as separate sheets: one capture per page, never sliced.
+  const sheets = Array.from(element.querySelectorAll<HTMLElement>('[data-report-page]'))
+  if (sheets.length > 0) {
+    const small = sheets[0].dataset.prescriptionPaper === 'a5'
+    const [w, h] = small ? [148, 210] : [210, 297]
+    const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: small ? 'a5' : 'a4' })
+    for (const [i, sheet] of sheets.entries()) {
+      const page = await capturePrescriptionSheet(sheet, scale)
+      if (i > 0) doc.addPage()
+      doc.addImage(page.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, w, h, undefined, 'FAST')
+    }
+    const blob = new Blob([doc.output('blob')], { type: 'application/pdf' })
+    return { blob, url: URL.createObjectURL(blob), pageCount: sheets.length }
+  }
+
   // 1. Capture element to high-res canvas with styling intact
   const canvas = await captureElementCanvas(element, scale)
   const imgData = canvas.toDataURL('image/png')

@@ -23,9 +23,10 @@ import { isValidClinicSlug } from '@/lib/clinic-slug'
 import { randomPassword, suggestClinicSlug } from '@/lib/clinic-registration'
 import { applyPlanToForm, isFormDirty, withDefaultTexts, type ClinicForm } from '@/lib/owner-clinic-form'
 import { FeatureSwitchList } from './FeatureSwitchList'
+import { OwnerLabSettings } from './OwnerLabSettings'
 import { OwnerField, OwnerSection, OwnerToggle, ownerControl, ownerSelect } from './OwnerFormParts'
 
-type Step = 'clinic' | 'plan' | 'design'
+type Step = 'clinic' | 'plan' | 'design' | 'lab'
 
 export interface OwnerClinicEditorProps {
   /** Clinic being edited; null for a new one. */
@@ -47,7 +48,7 @@ export interface OwnerClinicEditorProps {
 }
 
 /**
- * Owner's clinic editor in three steps with one save bar that is always in
+ * Owner's clinic editor in three steps (four when the clinic has a lab) with one save bar that is always in
  * view. A new clinic needs only the first card: the link, the login and every
  * other text start filled in. Services, assistants, capacity and payment stay
  * in the doctor's own settings, and working hours on the branches page.
@@ -77,7 +78,10 @@ export function OwnerClinicEditor(props: OwnerClinicEditorProps) {
     { id: 'clinic', label: L('بيانات العيادة', 'Clinic details'), hint: L('الطبيب والتواصل والدخول', 'Doctor, contact and logins') },
     { id: 'plan', label: L('الباقة والمميزات', 'Plan & features'), hint: L('الاشتراك وما يظهر للعيادة', 'Subscription and what the clinic sees') },
     { id: 'design', label: L('الشكل والطباعة', 'Look & print'), hint: L('الهوية وصفحة الحجز والروشتة', 'Branding, booking page and prescription') },
+    ...(form.features.lab !== false ? [{ id: 'lab' as const, label: L('المعمل', 'Lab'), hint: L('هوية المعمل وتصميم التقرير', 'Lab identity and report design') }] : []),
   ]
+  // Turning the lab off hides its step.
+  const shownStep = steps.some((s) => s.id === step) ? step : 'clinic'
 
   /** The address that works right now; a typed one starts working after saving. */
   const liveSlug = clinic ? initial.slug : form.slug
@@ -136,6 +140,9 @@ export function OwnerClinicEditor(props: OwnerClinicEditorProps) {
     secondaryColor: form.secondaryColor,
     clinicPhone: form.phones[0]?.phone || form.doctorPhone,
     clinicAddress: form.clinicAddress,
+    prescriptionTemplateUrl: form.prescriptionTemplateUrl,
+    reportHeaderNote: form.reportHeaderNote,
+    receiptFooterNote: form.receiptFooterNote,
     mapsLink: form.mapsLink,
     isActive: form.isActive,
     featureOverrides: form.features,
@@ -230,25 +237,25 @@ export function OwnerClinicEditor(props: OwnerClinicEditorProps) {
         </h2>
       </header>
 
-      <nav aria-label={L('خطوات المحرر', 'Editor steps')} className="grid grid-cols-3 gap-2">
+      <nav aria-label={L('خطوات المحرر', 'Editor steps')} className={`grid gap-2 ${steps.length === 4 ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-3'}`}>
         {steps.map((s) => (
           <button
             key={s.id}
             type="button"
             data-editor-step={s.id}
             onClick={() => setStep(s.id)}
-            aria-current={step === s.id ? 'step' : undefined}
-            className={`cursor-pointer rounded-2xl border px-3 py-3 text-center transition-colors sm:px-4 sm:text-start ${step === s.id
+            aria-current={shownStep === s.id ? 'step' : undefined}
+            className={`cursor-pointer rounded-2xl border px-3 py-3 text-center transition-colors sm:px-4 sm:text-start ${shownStep === s.id
               ? 'border-[#087CF4] bg-[#087CF4] text-white'
               : 'border-slate-200 bg-white text-[#061A38] hover:border-[#087CF4]/50 dark:border-white/10 dark:bg-card dark:text-white'}`}
           >
             <span className="block text-sm font-black">{s.label}</span>
-            <span className={`mt-0.5 hidden text-xs sm:block ${step === s.id ? 'text-white/85' : 'text-slate-500 dark:text-slate-400'}`}>{s.hint}</span>
+            <span className={`mt-0.5 hidden text-xs sm:block ${shownStep === s.id ? 'text-white/85' : 'text-slate-500 dark:text-slate-400'}`}>{s.hint}</span>
           </button>
         ))}
       </nav>
 
-      {step === 'clinic' && (
+      {shownStep === 'clinic' && (
         <div className="space-y-4">
           {!clinic && openRequests.length > 0 && (
             <OwnerSection title={L('من طلب انضمام', 'From a join request')} hint={L('اختار طلب والبيانات تتملي لوحدها', 'Pick a request and its details are filled in')} icon={Users}>
@@ -382,7 +389,7 @@ export function OwnerClinicEditor(props: OwnerClinicEditorProps) {
         </div>
       )}
 
-      {step === 'plan' && (
+      {shownStep === 'plan' && (
         <div className="space-y-4">
           <OwnerSection title={L('الاشتراك', 'Subscription')} icon={CreditCard}>
             <div className="grid gap-4 md:grid-cols-3">
@@ -427,7 +434,11 @@ export function OwnerClinicEditor(props: OwnerClinicEditorProps) {
         </div>
       )}
 
-      {step === 'design' && (
+      {shownStep === 'lab' && (
+        <OwnerLabSettings clinic={preview} value={form.labSettings} onChange={(v) => set('labSettings', v)} />
+      )}
+
+      {shownStep === 'design' && (
         <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
           <div className="min-w-0 space-y-4">
             <OwnerSection title={L('هوية العيادة', 'Clinic branding')} icon={Palette}>

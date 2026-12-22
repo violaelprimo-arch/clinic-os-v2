@@ -382,9 +382,10 @@ export default function AdminLayout({
     {
       id: 'lab',
       name: t('nav_lab', 'المعمل'),
-      href: `/clinic/${slug}/lab`,
+      // The lab portal is for the doctor and lab accounts; assistants have their own lab page.
+      href: role === 'assistant' ? `/clinic/${slug}/admin/lab` : `/clinic/${slug}/lab`,
       icon: FlaskConical,
-      target: '_blank'
+      target: role === 'assistant' ? undefined : '_blank'
     },
     {
       id: 'inventory',

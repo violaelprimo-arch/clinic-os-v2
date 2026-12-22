@@ -132,6 +132,10 @@ export function extractClinicMediaStoragePaths(clinic: Record<string, any>, clin
     clinic.heroImage,
     clinic.doctorImage,
     clinic.prescriptionTemplateUrl,
+    clinic.labSettings?.logoUrl,
+    clinic.labSettings?.report?.templateUrl,
+    clinic.labSettings?.report?.signatureUrl,
+    clinic.labSettings?.report?.stampUrl,
   ]
   const paths = new Set<string>()
   for (const raw of candidates) {

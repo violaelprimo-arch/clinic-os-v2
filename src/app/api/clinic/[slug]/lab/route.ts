@@ -3,6 +3,7 @@ import { resolveStaffAccess } from '@/lib/staff-permissions'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { authenticateOwnerRequest } from '@/lib/server/owner-access'
 import { sameOriginMutation } from '@/lib/server/push-access'
+import { normalizeLabSettings } from '@/lib/lab-settings'
 import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { matchesBranchFilter } from '@/lib/financial-reporting'
 import {
@@ -82,6 +83,8 @@ async function sendLabResultWhatsApp(params: {
  * in full (study, findings, impression); lab results keep the short "ready" notice.
  */
 function notifyApprovedLabResult(order: LabOrder, orderId: string, clinicId: string, slug: string, clinic: any) {
+  // The owner can turn the automatic message off; staff then send it by hand.
+  if (!normalizeLabSettings(clinic?.labSettings).autoSendResults) return
   scheduleBackgroundTask(async () => {
     const fresh = ((await readDocument(`clinic_lab_orders/${orderId}`).catch(() => null)) as LabOrder | null) || order
     await sendLabResultWhatsApp({

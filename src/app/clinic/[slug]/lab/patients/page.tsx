@@ -1,31 +1,28 @@
 'use client'
 
 import React, { use, useEffect, useMemo, useState } from 'react'
-import {
-  Users,
-  Search,
-  Barcode,
-  FlaskConical,
-  ScanLine,
-  Printer,
-  Phone,
-  FileText,
-} from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
+import { useSearchParams } from 'next/navigation'
+import { FileText, Printer, Users } from 'lucide-react'
 import { BarcodeSvg } from '@/components/clinic/lab/BarcodeSvg'
-import { AnimatedNumber } from '@/components/common/AnimatedNumber'
-import { MotionStagger, MotionStaggerItem } from '@/components/common/MotionShell'
 import { getLabDisplayPatientName, type LabOrder, type LabResultRecord } from '@/lib/clinic-erp'
-import { toast } from 'sonner'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
-import { LatchedModal } from '@/components/ui/modal'
+import { LatchedModal, ModalBody, ModalFooter, ModalHeader } from '@/components/ui/modal'
+import { labDisplayName } from '@/lib/lab-settings'
+import { generateCodeSvgMarkup } from '@/components/clinic/lab/BarcodeSvg'
+import { printHtmlViaIframe } from '@/lib/printService'
+import {
+  LabCard, LabEmpty, LabError, LabHeader, LabPill, LabSearch, LabSkeleton, LabStats, LabStatus, LabTable, LabTabs,
+  labButton, labTestNames, useLabChanged, useLabText,
+} from '@/components/clinic/lab/LabKit'
 import { fetchLabSnapshot } from '@/lib/offline/lab-offline'
 
 export default function LabPatientsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
-  const [query, setQuery] = useState('')
+  const searchParams = useSearchParams()
+  const searchParam = searchParams.get('search') || ''
+  const { L, dir } = useLabText()
+  const [failed, setFailed] = useState(false)
+  const [query, setQuery] = useState(searchParam)
   const [patients, setPatients] = useState<any[]>([])
   const [clinic, setClinic] = useState<any>(null)
   const [orders, setOrders] = useState<LabOrder[]>([])
@@ -37,7 +34,6 @@ export default function LabPatientsPage({ params }: { params: Promise<{ slug: st
   const [viewMode, setViewMode] = useState<'table' | 'cards'>('table')
 
   const loadAll = async (q = '') => {
-    setLoading(true)
     try {
       const [pRes, lRes, prof] = await Promise.all([
         fetch(`/api/clinic/${encodeURIComponent(slug)}/patients/search?q=${encodeURIComponent(q)}`, { cache: 'no-store' }),
@@ -45,6 +41,7 @@ export default function LabPatientsPage({ params }: { params: Promise<{ slug: st
         loadClinicProfile(slug).catch(() => null),
       ])
       if (prof) setClinic(prof)
+      setFailed(!lRes.ok)
       if (pRes.ok) {
         const pData = await pRes.json()
         setPatients(pData.patients || [])
@@ -55,7 +52,7 @@ export default function LabPatientsPage({ params }: { params: Promise<{ slug: st
         setResults(lData.results || [])
       }
     } catch {
-      toast.error('تعذر تحميل سجل المرضى')
+      setFailed(true)
     } finally {
       setLoading(false)
     }
@@ -64,6 +61,9 @@ export default function LabPatientsPage({ params }: { params: Promise<{ slug: st
   useEffect(() => {
     void loadAll('')
   }, [slug])
+  useLabChanged(() => loadAll(''))
+  // Quick search in the top bar can change the word while this page is open.
+  useEffect(() => { if (searchParam) setQuery(searchParam) }, [searchParam])
 
   const labOnlyPatients = useMemo(() => {
     const orderIds = new Set<string>()
@@ -183,345 +183,145 @@ export default function LabPatientsPage({ params }: { params: Promise<{ slug: st
     return `P-${10001 + fallbackIndex}`
   }
 
+  const nameOf = (p: any) => getLabDisplayPatientName(p, clinic?.labPermissions)
+  const ordersOf = (p: any) => orders.filter((o) =>
+    (p.id && o.patientId === p.id) || (p.patientCode && o.patientCode === p.patientCode) || (p.phone && o.patientPhone === p.phone))
+  const codeMode: 'qr' | 'barcode' = clinic?.patientCodeType === 'barcode' ? 'barcode' : 'qr'
+  const history = historyTab === 'lab' ? labHistory : radiologyHistory
+  const openPatient = (p: any) => {
+    // Open on the tab that has something in it.
+    setHistoryTab(ordersOf(p).some((o) => o.orderType !== 'radiology') ? 'lab' : 'radiology')
+    setSelectedPatient(p)
+  }
+
+  /** Prints the patient's code and lab history as one document. */
+  const printFile = async (p: any) => {
+    const esc = (v: unknown) => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    const svg = await generateCodeSvgMarkup(getBarcodeValue(p), codeMode, 90)
+    const block = ({ order, result }: { order: LabOrder; result?: LabResultRecord }) => `<section><h2>${esc(labTestNames(order))}<small>${esc(order.orderDate)}</small></h2>${
+      result?.rows?.length
+        ? `<table><thead><tr><th>${esc(L('التحليل', 'Test'))}</th><th>${esc(L('النتيجة', 'Result'))}</th><th>${esc(L('الوحدة', 'Unit'))}</th><th>${esc(L('الطبيعي', 'Normal range'))}</th></tr></thead><tbody>${result.rows.map((r) => `<tr><td>${esc(r.parameter)}</td><td><b dir="ltr">${esc(r.value)}</b></td><td dir="ltr">${esc(r.unit)}</td><td dir="ltr">${esc(r.referenceRange)}</td></tr>`).join('')}</tbody></table>`
+        : result?.radiologyFindings || result?.radiologyImpression ? `<p dir="auto">${esc([result.radiologyFindings, result.radiologyImpression].filter(Boolean).join('\n\n'))}</p>` : `<p>${esc(L('لسه مفيش نتيجة', 'No result yet'))}</p>`}</section>`
+    printHtmlViaIframe(`<!DOCTYPE html><html dir="${dir}"><head><meta charset="utf-8"><title></title><style>
+      @page{size:A4;margin:14mm} *{box-sizing:border-box} body{margin:0;font-family:Cairo,Tahoma,Arial,sans-serif;color:#0B1E45;font-size:10.5pt}
+      header{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #0B1E45;padding-bottom:4mm;margin-bottom:5mm} h1{font-size:15pt;margin:0 0 1mm}
+      header svg{width:26mm;height:26mm} section{break-inside:avoid;margin-bottom:6mm} h2{font-size:11pt;margin:0 0 2mm;display:flex;justify-content:space-between} small{color:#64748B;font-weight:400}
+      table{width:100%;border-collapse:collapse} th,td{text-align:start;padding:1.4mm 2mm;border-bottom:1px solid #E2E8F0;width:25%} th{background:#F1F5F9} p{margin:0;white-space:pre-line}</style></head><body>
+      <header><div><b>${esc(labDisplayName(clinic))}</b><h1>${esc(nameOf(p))}</h1><span>#${esc(getBarcodeValue(p))}</span></div>${svg}</header>
+      ${[...labHistory, ...radiologyHistory].map(block).join('')}</body></html>`, 'a4')
+  }
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
-        <div>
-          <h1 className="text-xl font-black text-[#082544] dark:text-white flex items-center gap-2">
-            <Users className="w-5 h-5 text-[#0D9488]" />
-            <span>سجل مرضى المعمل والأشعة</span>
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            ملف متكامل لكل مريض مع كود مريض فريد وQR/باركود قابل للطباعة والمسح وسجل كامل للتحاليل والأشعة السابقة.
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex rounded-xl border border-border bg-card p-1 text-xs font-bold">
-            <button type="button" onClick={() => setViewMode('table')} className={`px-2.5 py-1 rounded-lg cursor-pointer ${viewMode === 'table' ? 'bg-[#082544] text-white' : 'text-muted-foreground'}`}>جدول</button>
-            <button type="button" onClick={() => setViewMode('cards')} className={`px-2.5 py-1 rounded-lg cursor-pointer ${viewMode === 'cards' ? 'bg-[#082544] text-white' : 'text-muted-foreground'}`}>بطاقات</button>
-          </div>
-          <div className="inline-flex rounded-xl border border-border bg-card p-1 text-xs font-bold">
-            <button type="button" onClick={() => setTypeFilter('all')} className={`px-2.5 py-1 rounded-lg cursor-pointer ${typeFilter === 'all' ? 'bg-[#0D9488] text-white' : 'text-muted-foreground'}`}>الكل</button>
-            <button type="button" onClick={() => setTypeFilter('lab')} className={`px-2.5 py-1 rounded-lg cursor-pointer ${typeFilter === 'lab' ? 'bg-[#0D9488] text-white' : 'text-muted-foreground'}`}>تحاليل</button>
-            <button type="button" onClick={() => setTypeFilter('radiology')} className={`px-2.5 py-1 rounded-lg cursor-pointer ${typeFilter === 'radiology' ? 'bg-[#06B6D4] text-white' : 'text-muted-foreground'}`}>أشعة</button>
-          </div>
-          <div className="relative w-full sm:w-72">
-            <Search className="w-4 h-4 text-muted-foreground absolute right-3 top-3" />
-            <Input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="بحث بالاسم، الهاتف، كود المريض..."
-              className="pr-9 h-10 text-xs"
-            />
-          </div>
-        </div>
-      </div>
+    <div className="space-y-5">
+      <LabHeader icon={Users} title={L('مرضى المعمل', 'Lab patients')} hint={L('كل مريض وتحاليله وأشعته القديمة والكود بتاعه.', 'Every patient with past tests, scans and code.')} />
+      {failed && <LabError blocking={!orders.length} onRetry={() => void loadAll('')} />}
+      <LabStats items={[
+        { label: L('المرضى', 'Patients'), value: labOnlyPatients.length, tone: 'primary' },
+        { label: L('طلبات تحاليل', 'Lab orders'), value: orders.filter((o) => o.orderType !== 'radiology').length, tone: 'emerald' },
+        { label: L('طلبات أشعة', 'Radiology orders'), value: orders.filter((o) => o.orderType === 'radiology').length, tone: 'amber' },
+        { label: L('نتائج معتمدة', 'Approved results'), value: orders.filter((o) => o.status === 'approved' || o.status === 'delivered').length, tone: 'ink' },
+      ]} />
 
-      {/* Lab Registry KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 print:hidden">
-        <div className="yalla-card p-4 border border-[#0D9488]/25 bg-gradient-to-br from-[#0D9488]/10 to-transparent">
-          <span className="text-[0.6875rem] font-bold text-muted-foreground block">مرضى المعمل</span>
-          <p className="text-2xl font-black text-[#0D9488] mt-1"><AnimatedNumber value={labOnlyPatients.length} /></p>
+      <LabCard bodyClass="">
+        <div className="flex flex-wrap items-center gap-3 border-b border-border/70 p-4">
+          <LabTabs label={L('نوع الفحص', 'Test type')} value={typeFilter} onChange={setTypeFilter} options={[{ id: 'all', label: L('الكل', 'All') }, { id: 'lab', label: L('تحاليل', 'Lab tests') }, { id: 'radiology', label: L('أشعة', 'Radiology') }]} />
+          <LabTabs label={L('طريقة العرض', 'View')} value={viewMode} onChange={setViewMode} options={[{ id: 'table', label: L('جدول', 'Table') }, { id: 'cards', label: L('كروت بالكود', 'Code cards') }]} />
+          <LabSearch value={query} onChange={setQuery} placeholder={L('ابحث بالاسم أو التليفون أو الكود', 'Search name, phone or code')} className="sm:ms-auto" />
         </div>
-        <div className="yalla-card p-4 border border-[#087BFF]/20 bg-gradient-to-br from-[#087BFF]/8 to-transparent">
-          <span className="text-[0.6875rem] font-bold text-muted-foreground block">طلبات التحاليل</span>
-          <p className="text-2xl font-black text-[#087BFF] mt-1"><AnimatedNumber value={orders.filter((o) => o.orderType !== 'radiology').length} /></p>
-        </div>
-        <div className="yalla-card p-4 border border-[#06B6D4]/25 bg-gradient-to-br from-[#06B6D4]/10 to-transparent">
-          <span className="text-[0.6875rem] font-bold text-muted-foreground block">طلبات الأشعة</span>
-          <p className="text-2xl font-black text-[#06B6D4] mt-1"><AnimatedNumber value={orders.filter((o) => o.orderType === 'radiology').length} /></p>
-        </div>
-        <div className="yalla-card p-4 border border-border bg-gradient-to-br from-emerald-500/8 to-transparent">
-          <span className="text-[0.6875rem] font-bold text-muted-foreground block">نتائج معتمدة</span>
-          <p className="text-2xl font-black text-emerald-600 mt-1"><AnimatedNumber value={orders.filter((o) => o.status === 'approved' || o.status === 'delivered').length} /></p>
-        </div>
-      </div>
-
-      {loading ? (
-        <div className="yalla-card p-10 text-center text-xs text-muted-foreground">جاري تحميل سجل المرضى...</div>
-      ) : filteredPatients.length === 0 ? (
-        <div className="yalla-card p-10 text-center text-xs text-muted-foreground">لا توجد سجلات مرضى مطابقة للبحث.</div>
-      ) : viewMode === 'table' ? (
-        <div className="yalla-card overflow-hidden border border-border print:hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-right text-xs">
-              <thead className="bg-[#F1F7FC] dark:bg-muted/40 border-b border-border text-muted-foreground font-black">
-                <tr>
-                  <th className="py-3.5 px-4">المريض</th>
-                  <th className="py-3.5 px-4">كود المريض</th>
-                  <th className="py-3.5 px-4">الهاتف</th>
-                  <th className="py-3.5 px-4 text-center">عدد الفحوصات</th>
-                  <th className="py-3.5 px-4">آخر زيارة</th>
-                  <th className="py-3.5 px-4 text-center">التصنيف</th>
-                  <th className="py-3.5 px-4 text-center">إجراءات</th>
+        {loading ? <LabSkeleton /> : !filteredPatients.length ? (
+          <LabEmpty icon={Users} title={query ? L('مفيش مريض بالبيانات دي', 'No patient matches') : L('لسه مفيش مرضى للمعمل', 'No lab patients yet')} hint={query ? undefined : L('المريض بيظهر هنا بعد أول تحليل أو أشعة.', 'A patient appears here after the first test or scan.')} />
+        ) : viewMode === 'table' ? (
+          <LabTable minWidth="44rem" head={[{ label: L('المريض', 'Patient') }, { label: L('التليفون', 'Phone') }, { label: L('الفحوصات', 'Tests') }, { label: L('آخر مرة', 'Last visit') }, { label: '', align: 'end' }]}>
+            {filteredPatients.map((p, idx) => {
+              const list = ordersOf(p)
+              return (
+                <tr key={p.id || `${p.phone}-${idx}`} onClick={() => openPatient(p)} className="cursor-pointer transition-colors hover:bg-secondary/40">
+                  <td className="py-3 pe-3 ps-5"><span className="text-sm font-black">{nameOf(p)}</span><span className="block text-[0.6875rem] text-muted-foreground">#{getBarcodeValue(p, idx)}</span></td>
+                  <td className="px-3 py-3 tabular-nums text-muted-foreground"><span dir="ltr">{p.phone || '-'}</span></td>
+                  <td className="px-3 py-3">
+                    <span className="flex flex-wrap gap-1">
+                      {list.some((o) => o.orderType !== 'radiology') && <LabPill className="bg-primary/10 text-primary">{list.filter((o) => o.orderType !== 'radiology').length} {L('تحاليل', 'lab')}</LabPill>}
+                      {list.some((o) => o.orderType === 'radiology') && <LabPill className="bg-amber-500/12 text-amber-700 dark:text-amber-300">{list.filter((o) => o.orderType === 'radiology').length} {L('أشعة', 'radiology')}</LabPill>}
+                    </span>
+                  </td>
+                  <td className="px-3 py-3 tabular-nums text-muted-foreground">{list[0]?.orderDate || '-'}</td>
+                  <td className="py-3 pe-5 ps-3 text-end"><button type="button" className={labButton.soft}><FileText className="h-3.5 w-3.5" />{L('الملف', 'File')}</button></td>
                 </tr>
-              </thead>
-              <tbody className="divide-y divide-border/70">
-                {filteredPatients.map((p, idx) => {
-                  const barcodeVal = getBarcodeValue(p, idx)
-                  const pOrders = orders.filter(
-                    (o) =>
-                      (p.id && o.patientId === p.id) ||
-                      (p.patientCode && o.patientCode === p.patientCode) ||
-                      (p.phone && o.patientPhone === p.phone),
-                  )
-                  const lastOrder = pOrders[0]
-                  const hasLab = pOrders.some((o) => o.orderType !== 'radiology')
-                  const hasRad = pOrders.some((o) => o.orderType === 'radiology')
-                  return (
-                    <tr
-                      key={p.id || `${p.phone}-${idx}`}
-                      onClick={() => setSelectedPatient(p)}
-                      className="hover:bg-[#F1F7FC]/60 dark:hover:bg-muted/30 cursor-pointer transition-colors"
-                    >
-                      <td className="py-3.5 px-4 font-black text-foreground">
-                        {getLabDisplayPatientName(p, clinic?.labPermissions)}
-                      </td>
-                      <td className="py-3.5 px-4">
-                        <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 font-mono text-[0.6875rem]">
-                          #{barcodeVal}
-                        </Badge>
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-muted-foreground" dir="ltr">
-                        {p.phone || '—'}
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <span className="inline-block px-2.5 py-0.5 rounded-full bg-secondary font-black text-foreground">
-                          {pOrders.length}
-                        </span>
-                      </td>
-                      <td className="py-3.5 px-4 font-mono text-muted-foreground">
-                        {lastOrder?.orderDate || '—'}
-                      </td>
-                      <td className="py-3.5 px-4 text-center">
-                        <div className="inline-flex items-center gap-1">
-                          {hasLab && <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 text-[0.625rem]">تحاليل</Badge>}
-                          {hasRad && <Badge className="bg-[#06B6D4]/15 text-[#06B6D4] border-0 text-[0.625rem]">أشعة</Badge>}
-                        </div>
-                      </td>
-                      <td className="py-3.5 px-4 text-center" onClick={(e) => e.stopPropagation()}>
-                        <Button
-                          type="button"
-                          size="sm"
-                          onClick={() => setSelectedPatient(p)}
-                          className="h-8 rounded-xl bg-[#0D9488] hover:bg-[#0D9488]/90 text-white text-xs font-bold gap-1 cursor-pointer shadow-xs"
-                        >
-                          <Barcode className="w-3.5 h-3.5" />
-                          <span>الملف و QR</span>
-                        </Button>
-                      </td>
-                    </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : (
-        <MotionStagger className="grid sm:grid-cols-2 lg:grid-cols-3 gap-4 print:hidden">
-          {filteredPatients.map((p, idx) => {
-            const barcodeVal = getBarcodeValue(p, idx)
-            const countOrders = orders.filter(
-              (o) =>
-                (p.id && o.patientId === p.id) ||
-                (p.patientCode && o.patientCode === p.patientCode) ||
-                (p.phone && o.patientPhone === p.phone),
-            ).length
-            return (
-              <MotionStaggerItem
-                key={p.id || `${p.phone}-${idx}`}
-                className="yalla-card p-4 flex flex-col justify-between gap-3 hover:border-primary/40 hover:shadow-md transition-all"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <h3 className="font-black text-sm text-foreground truncate">{getLabDisplayPatientName(p, clinic?.labPermissions)}</h3>
-                    <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5 font-mono" dir="ltr">
-                      <Phone className="w-3 h-3" />
-                      <span>{p.phone || '—'}</span>
-                    </p>
-                  </div>
-                  <Badge className="bg-[#0D9488]/15 text-[#0D9488] border-0 font-mono text-[0.6875rem]">
-                    #{barcodeVal}
-                  </Badge>
-                </div>
-
-                <div className="flex justify-center py-1">
-                  <BarcodeSvg value={barcodeVal} mode={clinic?.patientCodeType === 'barcode' ? 'barcode' : 'qr'} height={34} />
-                </div>
-
-                <div className="flex items-center justify-between pt-2 border-t border-border text-xs">
-                  <span className="text-[0.6875rem] text-muted-foreground font-bold">
-                    {countOrders} فحوصات مسجلة
-                  </span>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => setSelectedPatient(p)}
-                    className="h-8 rounded-xl bg-[#0D9488] hover:bg-[#0D9488]/90 text-white text-xs font-bold gap-1 cursor-pointer shadow-xs"
-                  >
-                    <FileText className="w-3.5 h-3.5" />
-                    <span>فتح الملف</span>
-                  </Button>
-                </div>
-              </MotionStaggerItem>
-            )
-          })}
-        </MotionStagger>
-      )}
-
-      {/* Patient Detail & Barcode Modal */}
-      <LatchedModal value={selectedPatient} onClose={() => setSelectedPatient(null)} size="xl" tone="lab" mobile="fullscreen" className="overflow-y-auto p-6 space-y-5">{(selectedPatient) => (<>
-            <div className="flex items-start justify-between gap-4 border-b border-border pb-4">
-              <div>
-                <div className="flex items-center gap-2 flex-wrap">
-                  <h2 className="text-lg font-black">{getLabDisplayPatientName(selectedPatient, clinic?.labPermissions)}</h2>
-                  {selectedPatient.patientCode && (
-                    <Badge className="bg-teal-600 text-white font-mono">كود: {selectedPatient.patientCode}</Badge>
-                  )}
-                </div>
-                <p className="text-xs text-muted-foreground mt-1">
-                  الهاتف: {selectedPatient.phone || '—'} • العمر: {selectedPatient.age || '—'} • النوع: {selectedPatient.gender || '—'}
-                </p>
-              </div>
-              <div className="flex items-center gap-2 print:hidden">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() => window.print()}
-                  className="rounded-xl text-xs font-bold gap-1.5 cursor-pointer"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>طباعة الباركود والملف</span>
-                </Button>
-              </div>
-            </div>
-
-            {/* Scannable Barcode Card */}
-            <div className="rounded-2xl border border-teal-500/25 bg-teal-500/5 p-4 flex flex-col sm:flex-row items-center justify-between gap-4">
-              <div className="space-y-1 text-center sm:text-right">
-                <span className="text-xs font-black text-teal-700 dark:text-teal-300 flex items-center justify-center sm:justify-start gap-1.5">
-                  <Barcode className="w-4 h-4" />
-                  <span>باركود المريض وملصقات العينات</span>
-                </span>
-                <p className="text-[0.6875rem] text-muted-foreground">
-                  يُستخدم لربط أنابيب العينات وتقارير الأشعة والبحث السريع بالماسح الضوئي.
-                </p>
-              </div>
-              <BarcodeSvg value={getBarcodeValue(selectedPatient)} height={48} />
-            </div>
-
-            {/* Tabs: Lab vs Radiology History */}
-            <div className="flex items-center gap-2 border-b border-border pb-2 print:hidden">
-              <button
-                type="button"
-                onClick={() => setHistoryTab('lab')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-                  historyTab === 'lab' ? 'bg-teal-600 text-white' : 'bg-muted text-muted-foreground'
-                }`}
-              >
-                <FlaskConical className="w-3.5 h-3.5" />
-                <span>التحاليل السابقة ({labHistory.length})</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => setHistoryTab('radiology')}
-                className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 cursor-pointer ${
-                  historyTab === 'radiology' ? 'bg-cyan-600 text-white' : 'bg-muted text-muted-foreground'
-                }`}
-              >
-                <ScanLine className="w-3.5 h-3.5" />
-                <span>الأشعة السابقة ({radiologyHistory.length})</span>
-              </button>
-            </div>
-
-            {historyTab === 'lab' ? (
-              labHistory.length === 0 ? (
-                <p className="text-xs text-muted-foreground py-6 text-center">لا توجد تحاليل سابقة لهذا المريض.</p>
-              ) : (
-                <div className="space-y-3">
-                  {labHistory.map(({ order, result }) => (
-                    <div key={order.id} className="rounded-2xl border border-border p-4 space-y-2">
-                      <div className="flex items-center justify-between flex-wrap gap-2">
-                        <span className="font-bold text-xs">
-                          {(order.tests || []).map((t) => t.testName).join('، ')}
-                        </span>
-                        <span className="text-[0.6875rem] font-mono text-muted-foreground">
-                          {order.orderDate} • {order.orderNumber}
-                        </span>
-                      </div>
-                      {result && Array.isArray(result.rows) && result.rows.length > 0 ? (
-                        <div className="overflow-x-auto">
-                          <table className="w-full text-xs border-t border-border mt-2">
-                            <thead>
-                              <tr className="text-muted-foreground text-[0.6875rem]">
-                                <th className="py-1.5 text-right">المؤشر</th>
-                                <th className="py-1.5 text-right">النتيجة</th>
-                                <th className="py-1.5 text-right">الوحدة</th>
-                                <th className="py-1.5 text-right">المعدل الطبيعي</th>
-                              </tr>
-                            </thead>
-                            <tbody className="divide-y divide-border/50">
-                              {result.rows.map((r, i) => (
-                                <tr key={i}>
-                                  <td className="py-1.5 font-bold">{r.parameter}</td>
-                                  <td className={`py-1.5 font-mono font-bold ${r.flag === 'high' || r.flag === 'critical' ? 'text-rose-600' : r.flag === 'low' ? 'text-amber-600' : ''}`}>
-                                    {r.value}
-                                  </td>
-                                  <td className="py-1.5 text-muted-foreground">{r.unit}</td>
-                                  <td className="py-1.5 font-mono text-muted-foreground">{r.referenceRange}</td>
-                                </tr>
-                              ))}
-                            </tbody>
-                          </table>
-                        </div>
-                      ) : (
-                        <p className="text-[0.6875rem] text-muted-foreground">لم يتم إدخال نتيجة لهذا الطلب بعد.</p>
-                      )}
-                    </div>
-                  ))}
-                </div>
               )
-            ) : radiologyHistory.length === 0 ? (
-              <p className="text-xs text-muted-foreground py-6 text-center">لا توجد تقارير أشعة سابقة لهذا المريض.</p>
-            ) : (
-              <div className="space-y-3">
-                {radiologyHistory.map(({ order, result }) => (
-                  <div key={order.id} className="rounded-2xl border border-border p-4 space-y-2">
-                    <div className="flex items-center justify-between flex-wrap gap-2">
-                      <span className="font-bold text-xs">
-                        {(order.tests || []).map((t) => t.testName).join('، ')} ({order.radiologyModality || 'أشعة'})
-                      </span>
-                      <span className="text-[0.6875rem] font-mono text-muted-foreground">
-                        {order.orderDate} • {order.orderNumber}
-                      </span>
+            })}
+          </LabTable>
+        ) : (
+          <div className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {filteredPatients.map((p, idx) => (
+              <button key={p.id || `${p.phone}-${idx}`} type="button" onClick={() => openPatient(p)} className="motion-lift flex cursor-pointer items-center gap-3 rounded-2xl border border-border/70 p-4 text-start hover:border-primary/40">
+                <span className="rounded-xl bg-white p-1.5"><BarcodeSvg value={getBarcodeValue(p, idx)} mode={codeMode} height={44} showText={false} /></span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-black">{nameOf(p)}</span>
+                  <span className="block truncate text-xs text-muted-foreground" dir="ltr">{p.phone || '-'}</span>
+                  <span className="mt-1 block text-xs font-bold text-primary">#{getBarcodeValue(p, idx)} • {L(`${ordersOf(p).length} فحص`, `${ordersOf(p).length} tests`)}</span>
+                </span>
+              </button>
+            ))}
+          </div>
+        )}
+      </LabCard>
+
+      <LatchedModal value={selectedPatient} onClose={() => setSelectedPatient(null)} size="lg" mobile="fullscreen" dir={dir}>{(p) => (
+        <>
+          <ModalHeader
+            icon={<Users />}
+            title={nameOf(p)}
+            description={[p.phone, p.age && L(`${p.age} سنة`, `${p.age} years`), p.gender].filter(Boolean).join(' • ') || undefined}
+          />
+          <ModalBody className="space-y-4">
+            <div className="flex items-center justify-between gap-4 rounded-2xl border border-border/70 bg-secondary/30 p-4">
+              <div><p className="text-xs font-bold text-muted-foreground">{L('كود المريض', 'Patient code')}</p><p className="text-2xl font-black tabular-nums">#{getBarcodeValue(p)}</p></div>
+              <span className="rounded-xl bg-white p-2"><BarcodeSvg value={getBarcodeValue(p)} mode={codeMode} height={64} showText={false} /></span>
+            </div>
+            <LabTabs label={L('السجل', 'History')} value={historyTab} onChange={setHistoryTab} options={[{ id: 'lab', label: L('التحاليل', 'Lab tests'), count: labHistory.length }, { id: 'radiology', label: L('الأشعة', 'Radiology'), count: radiologyHistory.length }]} />
+            {!history.length && <LabEmpty icon={FileText} title={L('مفيش سجل هنا', 'Nothing here yet')} />}
+            {history.map(({ order, result }) => (
+              <article key={order.id} className="rounded-2xl border border-border/70 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="text-sm font-black">{labTestNames(order)}</h3>
+                  <span className="flex items-center gap-2 text-xs tabular-nums text-muted-foreground">{order.orderDate}<LabStatus order={order} /></span>
+                </div>
+                {historyTab === 'lab' ? (
+                  result?.rows?.length ? (
+                    <div className="mt-3 overflow-x-auto">
+                      <table className="w-full min-w-[24rem] text-xs">
+                        <tbody className="divide-y divide-border/60">
+                          {result.rows.map((r, i) => (
+                            <tr key={i}>
+                              <td className="py-2 pe-2 font-bold">{r.parameter}</td>
+                              <td className={`py-2 pe-2 font-black tabular-nums ${r.flag === 'high' || r.flag === 'critical' ? 'text-rose-600 dark:text-rose-400' : r.flag === 'low' ? 'text-amber-600 dark:text-amber-400' : ''}`}><span dir="ltr">{r.value} {r.unit}</span></td>
+                              <td className="py-2 text-end text-muted-foreground"><span dir="ltr">{r.referenceRange}</span></td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
                     </div>
-                    {result ? (
-                      <div className="space-y-2 text-xs">
-                        {result.radiologyFindings && (
-                          <div className="bg-muted/40 rounded-xl p-3 whitespace-pre-line">{result.radiologyFindings}</div>
-                        )}
-                        {result.radiologyImpression && (
-                          <div className="font-bold text-cyan-700 dark:text-cyan-300">الخلاصة: {result.radiologyImpression}</div>
-                        )}
-                        {Array.isArray(result.radiologyAttachments) && result.radiologyAttachments.length > 0 && (
-                          <div className="flex flex-wrap gap-2 pt-1">
-                            {result.radiologyAttachments.map((att, idx) => (
-                              <a key={idx} href={att.url} target="_blank" rel="noopener noreferrer" className="block w-24 h-24 rounded-xl overflow-hidden border border-border">
-                                <img src={att.url} alt={att.name} className="w-full h-full object-cover" />
-                              </a>
-                            ))}
-                          </div>
-                        )}
+                  ) : <p className="mt-2 text-xs text-muted-foreground">{L('لسه مفيش نتيجة.', 'No result yet.')}</p>
+                ) : (
+                  <>
+                    {result?.radiologyFindings && <p className="mt-2 whitespace-pre-line rounded-xl bg-secondary/50 p-3 text-xs leading-relaxed" dir="auto">{result.radiologyFindings}</p>}
+                    {result?.radiologyImpression && <p className="mt-2 whitespace-pre-line text-xs font-black leading-relaxed text-primary" dir="auto">{result.radiologyImpression}</p>}
+                    {!result && <p className="mt-2 text-xs text-muted-foreground">{L('لسه مفيش تقرير.', 'No report yet.')}</p>}
+                    {Boolean(result?.radiologyAttachments?.length) && (
+                      <div className="mt-3 flex flex-wrap gap-2">
+                        {result!.radiologyAttachments!.map((a) => <a key={a.url} href={a.url} target="_blank" rel="noopener noreferrer"><img src={a.url} alt={a.name} className="h-20 w-20 rounded-xl border border-border bg-black object-cover" /></a>)}
                       </div>
-                    ) : (
-                      <p className="text-[0.6875rem] text-muted-foreground">لم يتم إصدار تقرير الأشعة بعد.</p>
                     )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </>)}</LatchedModal>
+                  </>
+                )}
+              </article>
+            ))}
+          </ModalBody>
+          <ModalFooter>
+            <button type="button" onClick={() => void printFile(p)} className={`${labButton.primary} h-11`}><Printer className="h-4 w-4" />{L('طباعة الملف والكود', 'Print file and code')}</button>
+          </ModalFooter>
+        </>
+      )}</LatchedModal>
     </div>
   )
 }

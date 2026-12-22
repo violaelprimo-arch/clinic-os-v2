@@ -1,12 +1,15 @@
 'use client'
 
 import React, { use, useEffect, useMemo, useState } from 'react'
-import { Receipt, Wallet, Printer, CheckCircle2, Eye, FileText } from 'lucide-react'
-import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
+import { Printer, Receipt } from 'lucide-react'
 import { toast } from 'sonner'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
-import { LabKpiCard } from '@/components/clinic/lab/YallaLabMotion'
+import {
+  LabCard, LabEmpty, LabError, LabHeader, LabPill, LabSearch, LabSkeleton, LabStats, LabTable, LabTabs,
+  labButton, labTestNames, useLabChanged, useLabText,
+} from '@/components/clinic/lab/LabKit'
+import { Modal, ModalBody, ModalFooter, ModalHeader } from '@/components/ui/modal'
+import { labDisplayName, normalizeLabSettings } from '@/lib/lab-settings'
 import {
   generateThermalReceiptHtml,
   generateFinancialReportHtml,
@@ -16,6 +19,9 @@ import { getLabDisplayPatientName, type LabOrder } from '@/lib/clinic-erp'
 
 export default function LabAccountsPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
+  const { L, dir, egp, money } = useLabText()
+  const [failed, setFailed] = useState(false)
+  const [query, setQuery] = useState('')
   const [orders, setOrders] = useState<LabOrder[]>([])
   const [clinic, setClinic] = useState<any>(null)
   const [selectedOrder, setSelectedOrder] = useState<LabOrder | null>(null)
@@ -23,19 +29,21 @@ export default function LabAccountsPage({ params }: { params: Promise<{ slug: st
   const [loading, setLoading] = useState(true)
 
   const loadOrders = async () => {
-    setLoading(true)
     try {
       const [res, prof] = await Promise.all([
         fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store' }),
         loadClinicProfile(slug).catch(() => null),
       ])
       if (prof) setClinic(prof)
+      setFailed(!res.ok)
       if (res.ok) {
         const data = await res.json()
-        const list = (data.orders || []) as LabOrder[]
+        const list = ((data.orders || []) as LabOrder[]).filter((o) => o.status !== 'cancelled')
         setOrders(list)
-        if (!selectedOrder && list[0]) setSelectedOrder(list[0])
+        setSelectedOrder((cur) => (cur ? list.find((o) => o.id === cur.id) || null : null))
       }
+    } catch {
+      setFailed(true)
     } finally {
       setLoading(false)
     }
@@ -45,24 +53,26 @@ export default function LabAccountsPage({ params }: { params: Promise<{ slug: st
     void loadOrders()
   }, [slug])
 
-  const metrics = useMemo(() => {
-    return orders.reduce(
-      (acc, o) => {
-        if (o.status === 'cancelled') return acc
-        acc.total += Number(o.totalPrice || 0)
-        acc.collected += Number(o.paidAmount || 0)
-        acc.due += Number(o.dueAmount || 0)
-        return acc
-      },
-      { total: 0, collected: 0, due: 0 },
-    )
-  }, [orders])
+  useLabChanged(loadOrders)
+
+  const sumUp = (list: LabOrder[]) => list.reduce(
+    (acc, o) => ({
+      total: acc.total + Number(o.totalPrice || 0),
+      collected: acc.collected + Number(o.paidAmount || 0),
+      due: acc.due + Number(o.dueAmount || 0),
+    }),
+    { total: 0, collected: 0, due: 0 },
+  )
+  const metrics = useMemo(() => sumUp(orders), [orders])
 
   const visibleOrders = useMemo(() => {
-    if (filter === 'due') return orders.filter((o) => Number(o.dueAmount || 0) > 0)
-    if (filter === 'paid') return orders.filter((o) => Number(o.dueAmount || 0) <= 0 && o.paymentStatus === 'paid')
-    return orders
-  }, [orders, filter])
+    const q = query.trim().toLowerCase()
+    return orders.filter((o) => {
+      if (filter === 'due' && Number(o.dueAmount || 0) <= 0) return false
+      if (filter === 'paid' && !(Number(o.dueAmount || 0) <= 0 && o.paymentStatus === 'paid')) return false
+      return !q || `${o.orderNumber || ''} ${o.patientName || ''} ${o.patientCode || ''}`.toLowerCase().includes(q)
+    })
+  }, [orders, filter, query])
 
   const collectPayment = async (order: LabOrder, method: 'cash' | 'instapay' | 'wallet') => {
     const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, {
@@ -83,13 +93,14 @@ export default function LabAccountsPage({ params }: { params: Promise<{ slug: st
     }
   }
 
+  const lab = normalizeLabSettings(clinic?.labSettings)
   const handlePrintClinicInvoice = (ord: LabOrder) => {
     const html = generateThermalReceiptHtml({
-      clinicName: clinic?.clinicName || 'Yalla Clinic',
+      clinicName: labDisplayName(clinic) || 'Yalla Clinic',
       branchName: ord.branchName || 'الفرع الرئيسي',
-      clinicAddress: clinic?.clinicAddress || '',
-      clinicPhone: clinic?.clinicPhone || clinic?.doctorPhone || '',
-      logoUrl: clinic?.thermalMonoLogoUrl || clinic?.logoUrl || '',
+      clinicAddress: lab.address || clinic?.clinicAddress || '',
+      clinicPhone: lab.phone || clinic?.clinicPhone || clinic?.doctorPhone || '',
+      logoUrl: lab.logoUrl || clinic?.thermalMonoLogoUrl || clinic?.logoUrl || '',
       invoiceNumber: ord.orderNumber || ord.id,
       date: ord.orderDate || new Date().toISOString().slice(0, 10),
       patientName: getLabDisplayPatientName(ord, clinic?.labPermissions),
@@ -107,25 +118,27 @@ export default function LabAccountsPage({ params }: { params: Promise<{ slug: st
   }
 
   const handlePrintAccountsReport = () => {
+    // The statement covers exactly the invoices on screen.
+    const shown = sumUp(visibleOrders)
     const today = new Date().toISOString().slice(0, 10)
     const cashSum = visibleOrders.filter((o) => o.paymentMethod === 'cash' || !o.paymentMethod).reduce((s, o) => s + Number(o.paidAmount || 0), 0)
     const instapaySum = visibleOrders.filter((o) => o.paymentMethod === 'instapay').reduce((s, o) => s + Number(o.paidAmount || 0), 0)
     const walletSum = visibleOrders.filter((o) => o.paymentMethod === 'wallet').reduce((s, o) => s + Number(o.paidAmount || 0), 0)
     const html = generateFinancialReportHtml({
-      clinicName: clinic?.clinicName || 'Yalla Clinic',
-      logoUrl: clinic?.logoUrl || '',
+      clinicName: labDisplayName(clinic) || 'Yalla Clinic',
+      logoUrl: lab.logoUrl || clinic?.logoUrl || '',
       fromDate: visibleOrders[visibleOrders.length - 1]?.orderDate || today,
       toDate: visibleOrders[0]?.orderDate || today,
       generatedAtCairo: new Date().toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' }),
       totals: {
-        revenue: metrics.total,
-        collected: metrics.collected,
-        due: metrics.due,
+        revenue: shown.total,
+        collected: shown.collected,
+        due: shown.due,
         discounts: 0,
         cash: cashSum,
         instapay: instapaySum,
         wallet: walletSum,
-        labCollected: metrics.collected,
+        labCollected: shown.collected,
         patientsCount: visibleOrders.length,
       },
       transactions: visibleOrders.map((ord) => ({
@@ -134,7 +147,7 @@ export default function LabAccountsPage({ params }: { params: Promise<{ slug: st
         patientName: getLabDisplayPatientName(ord, clinic?.labPermissions),
         phone: ord.patientPhone || '',
         branchName: ord.branchName || '',
-        serviceName: (ord.tests || []).map((t) => t.testName).join('، '),
+        serviceName: labTestNames(ord),
         price: Number(ord.totalPrice || 0),
         discount: Number((ord as any).discount || 0),
         netPrice: Number(ord.totalPrice || 0),
@@ -144,211 +157,86 @@ export default function LabAccountsPage({ params }: { params: Promise<{ slug: st
         paymentStatus: ord.dueAmount > 0 ? 'unpaid' : 'paid',
       })),
     })
-    printHtmlViaIframe(html)
+    printHtmlViaIframe(html, 'a4')
   }
 
+  const nameOf = (o: LabOrder) => getLabDisplayPatientName(o, clinic?.labPermissions)
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
-        <div>
-          <h1 className="text-xl font-black text-[#082544] dark:text-white flex items-center gap-2">
-            <Receipt className="w-5 h-5 text-[#087BFF]" />
-            <span>حسابات المعمل والفواتير</span>
-          </h1>
-          <p className="text-xs text-muted-foreground">متابعة التحصيلات والمبالغ المستحقة ومعاينة الفواتير وإصدارها.</p>
+    <div className="space-y-5">
+      <LabHeader icon={Receipt} title={L('الحسابات والفواتير', 'Accounts and invoices')} hint={L('كل فاتورة، اتحصل منها كام والباقي كام.', 'Every invoice, what was collected and what is due.')}>
+        <button type="button" onClick={handlePrintAccountsReport} disabled={!visibleOrders.length} className={labButton.outline}><Printer className="h-4 w-4" />{L('طباعة كشف الحساب', 'Print statement')}</button>
+      </LabHeader>
+      {failed && <LabError blocking={!orders.length} onRetry={() => void loadOrders()} />}
+      <LabStats items={[
+        { label: L('إجمالي الفواتير', 'Total invoiced'), value: metrics.total, unit: egp, tone: 'primary', sub: L(`${orders.length} فاتورة`, `${orders.length} invoices`) },
+        { label: L('اتحصل', 'Collected'), value: metrics.collected, unit: egp, tone: 'emerald', progress: metrics.total ? metrics.collected / metrics.total : 0 },
+        { label: L('لسه متحصلش', 'Still due'), value: metrics.due, unit: egp, tone: 'rose', sub: L(`${orders.filter((o) => o.dueAmount > 0).length} فاتورة`, `${orders.filter((o) => o.dueAmount > 0).length} invoices`) },
+      ]} />
+
+      <LabCard bodyClass="">
+        <div className="flex flex-wrap items-center gap-3 border-b border-border/70 p-4">
+          <LabTabs label={L('حالة الفاتورة', 'Invoice state')} value={filter} onChange={setFilter} options={[
+            { id: 'all', label: L('كل الفواتير', 'All') },
+            { id: 'due', label: L('عليها باقي', 'Due'), count: orders.filter((o) => o.dueAmount > 0).length },
+            { id: 'paid', label: L('مدفوعة', 'Paid') },
+          ]} />
+          <LabSearch value={query} onChange={setQuery} placeholder={L('ابحث برقم الفاتورة أو المريض', 'Search invoice or patient')} className="sm:ms-auto" />
         </div>
-        <Button type="button" variant="outline" size="sm" onClick={handlePrintAccountsReport} className="rounded-xl text-xs font-bold gap-1.5 cursor-pointer">
-          <Printer className="w-3.5 h-3.5" />
-          <span>طباعة كشف الحسابات</span>
-        </Button>
-      </div>
+        {loading ? <LabSkeleton /> : visibleOrders.length === 0 ? (
+          <LabEmpty icon={Receipt} title={L('مفيش فواتير هنا', 'No invoices here')} />
+        ) : (
+          <LabTable minWidth="44rem" head={[{ label: L('الفاتورة', 'Invoice') }, { label: L('المريض', 'Patient') }, { label: L('القيمة', 'Amount') }, { label: L('الحالة', 'State') }, { label: '', align: 'end' }]}>
+            {visibleOrders.map((o) => (
+              <tr key={o.id} onClick={() => setSelectedOrder(o)} className="cursor-pointer transition-colors hover:bg-secondary/40">
+                <td className="py-3 pe-3 ps-5"><button type="button" className="cursor-pointer font-mono font-black text-primary" dir="ltr">{o.orderNumber}</button><span className="block text-[0.6875rem] tabular-nums text-muted-foreground">{o.orderDate}</span></td>
+                <td className="px-3 py-3 text-sm font-black">{nameOf(o)}</td>
+                <td className="whitespace-nowrap px-3 py-3 text-sm font-black tabular-nums">{money(o.totalPrice)}</td>
+                <td className="px-3 py-3">{o.dueAmount > 0
+                  ? <LabPill className="bg-rose-500/12 text-rose-700 dark:text-rose-300">{L(`باقي ${money(o.dueAmount)}`, `${money(o.dueAmount)} due`)}</LabPill>
+                  : <LabPill className="bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">{L('مدفوعة', 'Paid')}</LabPill>}</td>
+                <td className="py-3 pe-5 ps-3 text-end" onClick={(e) => e.stopPropagation()}>
+                  {o.dueAmount > 0
+                    ? <button type="button" onClick={() => void collectPayment(o, 'cash')} className={labButton.soft}>{L('تحصيل كاش', 'Collect cash')}</button>
+                    : <button type="button" aria-label={L('طباعة الفاتورة', 'Print invoice')} onClick={() => handlePrintClinicInvoice(o)} className="inline-grid h-9 w-9 cursor-pointer place-items-center rounded-xl text-muted-foreground hover:bg-secondary hover:text-primary"><Printer className="h-4 w-4" /></button>}
+                </td>
+              </tr>
+            ))}
+          </LabTable>
+        )}
+      </LabCard>
 
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 print:hidden">
-        <LabKpiCard label="إجمالي الفواتير" value={metrics.total} suffix=" ج.م" icon={FileText} tone="blue" />
-        <LabKpiCard label="إجمالي المحصل" value={metrics.collected} suffix=" ج.م" icon={CheckCircle2} tone="teal" delay={0.05} />
-        <LabKpiCard label="فواتير غير مسددة" value={metrics.due} suffix=" ج.م" icon={Wallet} tone="rose" delay={0.1} />
-      </div>
-
-      <div className="flex gap-2 print:hidden">
-        {(['all', 'due', 'paid'] as const).map((f) => (
-          <button
-            key={f}
-            type="button"
-            onClick={() => setFilter(f)}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ${
-              filter === f ? 'bg-[#087BFF] text-white shadow-xs' : 'bg-white dark:bg-card border border-border text-muted-foreground'
-            }`}
-          >
-            {f === 'all' ? 'كل الفواتير' : f === 'due' ? 'غير مسددة' : 'مدفوعة'}
-          </button>
-        ))}
-      </div>
-
-      <div className="grid lg:grid-cols-12 gap-5 items-start">
-        {/* Invoices Table */}
-        <div className="lg:col-span-7 rounded-3xl bg-white dark:bg-card border border-border overflow-hidden shadow-xs print:hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="bg-[#F1F7FC] dark:bg-muted/40 border-b border-border">
-                <tr>
-                  <th className="py-3 px-3 text-right font-black">رقم الفاتورة</th>
-                  <th className="py-3 px-3 text-right font-black">اسم المريض</th>
-                  <th className="py-3 px-3 text-center font-black">التاريخ</th>
-                  <th className="py-3 px-3 text-center font-black">القيمة</th>
-                  <th className="py-3 px-3 text-center font-black">الحالة</th>
-                  <th className="py-3 px-3 text-center font-black">إجراء</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/70">
-                {loading ? (
-                  <tr>
-                    <td colSpan={6} className="py-10 text-center text-muted-foreground">جاري التحميل...</td>
-                  </tr>
-                ) : visibleOrders.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-10 text-center text-muted-foreground">لا توجد فواتير مطابقة.</td>
-                  </tr>
-                ) : (
-                  visibleOrders.map((ord) => {
-                    const active = selectedOrder?.id === ord.id
-                    return (
-                      <tr
-                        key={ord.id}
-                        onClick={() => setSelectedOrder(ord)}
-                        className={`cursor-pointer transition-colors ${active ? 'bg-[#087BFF]/10' : 'hover:bg-muted/30'}`}
-                      >
-                        <td className="py-3 px-3 font-mono font-black text-[#087BFF]">{ord.orderNumber}</td>
-                        <td className="py-3 px-3 font-bold">{getLabDisplayPatientName(ord, clinic?.labPermissions)}</td>
-                        <td className="py-3 px-3 text-center font-mono text-muted-foreground">{ord.orderDate}</td>
-                        <td className="py-3 px-3 text-center font-mono font-black">{ord.totalPrice} ج.م</td>
-                        <td className="py-3 px-3 text-center">
-                          <Badge className={`border-0 text-[0.625rem] ${ord.dueAmount > 0 ? 'bg-rose-500/15 text-rose-700' : 'bg-[#0D9488]/15 text-[#0D9488]'}`}>
-                            {ord.dueAmount > 0 ? `متبقي ${ord.dueAmount}` : 'مدفوعة'}
-                          </Badge>
-                        </td>
-                        <td className="py-3 px-3 text-center" onClick={(e) => e.stopPropagation()}>
-                          {ord.dueAmount > 0 ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              onClick={() => collectPayment(ord, 'cash')}
-                              className="h-7 px-2.5 rounded-lg bg-[#0D9488] hover:bg-[#0D9488]/90 text-white text-[0.625rem] font-bold cursor-pointer"
-                            >
-                              تحصيل
-                            </Button>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => setSelectedOrder(ord)}
-                              className="text-muted-foreground hover:text-[#087BFF] cursor-pointer"
-                            >
-                              <Eye className="w-4 h-4 inline" />
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    )
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        {/* Live Invoice Preview Panel */}
-        <div className="lg:col-span-5 rounded-3xl bg-white dark:bg-card border border-border p-5 shadow-xs space-y-4">
-          <div className="flex items-center justify-between border-b border-border pb-3 print:hidden">
-            <h3 className="text-sm font-black">معاينة الفاتورة</h3>
-            {selectedOrder && (
-              <Button type="button" size="sm" variant="outline" onClick={() => handlePrintClinicInvoice(selectedOrder)} className="h-7 rounded-lg text-[0.6875rem] font-bold gap-1 cursor-pointer">
-                <Printer className="w-3 h-3" />
-                <span>طباعة فاتورة العيادة</span>
-              </Button>
-            )}
-          </div>
-
-          {!selectedOrder ? (
-            <p className="text-xs text-muted-foreground py-12 text-center">اختر فاتورة لعرض تفاصيلها.</p>
-          ) : (
-            <div className="rounded-2xl border border-slate-200 bg-white text-slate-900 p-4 space-y-4">
-              <div className="text-center border-b border-dashed border-slate-300 pb-3 space-y-1">
-                <p className="text-sm font-black text-[#082544]">{clinic?.clinicName || 'Yalla Clinic — Yalla Lab'}</p>
-                <p className="text-xs font-bold text-[#0D9488]">فاتورة معمل وأشعة</p>
-                <p className="text-[0.6875rem] font-mono text-slate-500">رقم الفاتورة: {selectedOrder.orderNumber}</p>
+      <Modal open={Boolean(selectedOrder)} onClose={() => setSelectedOrder(null)} presentation="drawer" size="sm" dir={dir}>
+        {selectedOrder && (
+          <>
+            <ModalHeader icon={<Receipt />} title={L('فاتورة المعمل', 'Lab invoice')} description={selectedOrder.orderNumber} />
+            <ModalBody>
+              <div className="rounded-2xl border border-border/70 p-5">
+                <p className="text-center text-base font-black">{labDisplayName(clinic)}</p>
+                <dl className="mt-4 space-y-2 border-y border-dashed border-border py-4 text-xs">
+                  {[[L('المريض', 'Patient'), nameOf(selectedOrder)], [L('الكود', 'Code'), selectedOrder.patientCode && `#${selectedOrder.patientCode}`], [L('التاريخ', 'Date'), selectedOrder.orderDate]].filter(([, v]) => v).map(([k, v]) => (
+                    <div key={k as string} className="flex justify-between gap-3"><dt className="text-muted-foreground">{k}</dt><dd className="font-bold">{v}</dd></div>
+                  ))}
+                </dl>
+                <ul className="space-y-2 py-4 text-sm">
+                  {(selectedOrder.tests || []).map((t, i) => <li key={i} className="flex justify-between gap-3"><span className="font-bold">{t.testName}</span><span className="shrink-0 tabular-nums">{money(t.price)}</span></li>)}
+                </ul>
+                <div className="flex items-center justify-between rounded-2xl bg-[#0B1E45] px-4 py-3 text-white"><span className="text-xs font-bold text-white/75">{L('الإجمالي', 'Total')}</span><span className="text-lg font-black tabular-nums">{money(selectedOrder.totalPrice)}</span></div>
+                <p className={`mt-3 text-center text-xs font-black ${selectedOrder.dueAmount > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-emerald-600 dark:text-emerald-400'}`}>{selectedOrder.dueAmount > 0 ? L(`الباقي ${money(selectedOrder.dueAmount)}`, `${money(selectedOrder.dueAmount)} due`) : L('مدفوعة بالكامل', 'Fully paid')}</p>
               </div>
-
-              <div className="text-xs space-y-1">
-                <div className="flex justify-between">
-                  <span className="text-slate-500">التاريخ:</span>
-                  <span className="font-mono font-bold">{selectedOrder.orderDate}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">اسم المريض:</span>
-                  <span className="font-black">{getLabDisplayPatientName(selectedOrder, clinic?.labPermissions)}</span>
-                </div>
-                {selectedOrder.patientCode && (
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">كود المريض:</span>
-                    <span className="font-mono font-bold">#{selectedOrder.patientCode}</span>
-                  </div>
-                )}
-              </div>
-
-              <div className="border-t border-b border-slate-200 py-2 space-y-1.5 text-xs">
-                <div className="flex justify-between font-black text-slate-600 text-[0.6875rem]">
-                  <span>البيان</span>
-                  <span>السعر</span>
-                </div>
-                {(selectedOrder.tests || []).map((t, i) => (
-                  <div key={i} className="flex justify-between">
-                    <span>{t.testName}</span>
-                    <span className="font-mono font-bold">{t.price} ج.م</span>
-                  </div>
-                ))}
-              </div>
-
-              <div className="flex items-center justify-between text-sm font-black">
-                <span>الإجمالي</span>
-                <span className="font-mono text-[#087BFF]">{selectedOrder.totalPrice} ج.م</span>
-              </div>
-
-              <div className="flex justify-center pt-1">
-                <span
-                  className={`px-4 py-1 rounded-xl text-xs font-black border-2 ${
-                    selectedOrder.dueAmount > 0
-                      ? 'border-rose-500 text-rose-600 bg-rose-50'
-                      : 'border-[#0D9488] text-[#0D9488] bg-emerald-50'
-                  }`}
-                >
-                  {selectedOrder.dueAmount > 0 ? `مستحق ${selectedOrder.dueAmount} ج.م` : '✓ مدفوعة بالكامل'}
-                </span>
-              </div>
-
+            </ModalBody>
+            <ModalFooter>
+              <button type="button" onClick={() => handlePrintClinicInvoice(selectedOrder)} className={`${labButton.outline} h-11`}><Printer className="h-4 w-4" />{L('طباعة', 'Print')}</button>
               {selectedOrder.dueAmount > 0 && (
-                <div className="flex gap-2 pt-2 print:hidden">
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => collectPayment(selectedOrder, 'cash')}
-                    className="flex-1 rounded-xl bg-[#0D9488] hover:bg-[#0D9488]/90 text-white text-xs font-bold cursor-pointer"
-                  >
-                    تحصيل كاش
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="outline"
-                    onClick={() => collectPayment(selectedOrder, 'instapay')}
-                    className="flex-1 rounded-xl text-xs font-bold cursor-pointer"
-                  >
-                    إنستاباي
-                  </Button>
-                </div>
+                <>
+                  <button type="button" onClick={() => void collectPayment(selectedOrder, 'instapay')} className={`${labButton.outline} h-11`}>{L('إنستاباي', 'InstaPay')}</button>
+                  <button type="button" onClick={() => void collectPayment(selectedOrder, 'cash')} className={`${labButton.primary} h-11`}>{L('تحصيل كاش', 'Collect cash')}</button>
+                </>
               )}
-            </div>
-          )}
-        </div>
-      </div>
+            </ModalFooter>
+          </>
+        )}
+      </Modal>
     </div>
   )
 }

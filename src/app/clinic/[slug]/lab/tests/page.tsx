@@ -3,28 +3,17 @@
 import { useCanViewMoney } from '@/lib/use-can-view-money'
 import React, { use, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
-import {
-  FlaskConical,
-  Plus,
-  Printer,
-  Send,
-  Save,
-  CheckCircle2,
-  AlertTriangle,
-  Trash2,
-  Sparkles,
-  Eye,
-  X,
-  Search,
-} from 'lucide-react'
-import { Button } from '@/components/ui/button'
+import { AlertTriangle, CheckCircle2, FlaskConical, Plus, Printer, Save, Send, Trash2 } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
 import { LAB_REPORT_TEMPLATES, evaluateLabFlag } from '@/lib/lab-templates'
 import { BarcodeSvg } from '@/components/clinic/lab/BarcodeSvg'
-import { A4LabReport, ReportDesignControls, type LabReportDesignStyle } from '@/components/clinic/lab/A4LabReport'
+import {
+  LabCard, LabEmpty, LabError, LabHeader, LabPill, labButton, labSelect, labTestNames, labTextarea, useLabChanged, useLabText, LabStatus
+} from '@/components/clinic/lab/LabKit'
+import { LabReportPanel } from '@/components/clinic/lab/LabReportPanel'
+import type { A4LabReportProps } from '@/components/clinic/lab/A4LabReport'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
 import {
   getLabDisplayPatientName,
@@ -43,6 +32,8 @@ import { sendLabResultOnWhatsApp } from '@/components/clinic/lab/send-lab-result
 
 export default function LabTestsWorkspacePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
+  const { L, isRtl, money } = useLabText()
+  const [failed, setFailed] = useState(false)
   const canViewMoney = useCanViewMoney(slug)
   const searchParams = useSearchParams()
   const queryOrderId = searchParams.get('orderId') || ''
@@ -57,47 +48,8 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
   const [saving, setSaving] = useState(false)
   const [sendingWa, setSendingWa] = useState(false)
   const [clinic, setClinic] = useState<any>(null)
-  const [showDesignPreview, setShowDesignPreview] = useState(false)
-  const [reportTemplateMode, setReportTemplateMode] = useState<'standard' | 'custom'>('standard')
-  const [reportDesignStyle, setReportDesignStyle] = useState<LabReportDesignStyle>('classic')
-  const [reportAccentColor, setReportAccentColor] = useState<string>('')
-  const [reportPageSize, setReportPageSize] = useState<'a4' | 'a5'>('a4')
-  const [showHeaderFooter, setShowHeaderFooter] = useState(true)
-  const [showQrCode, setShowQrCode] = useState(true)
-  const [showSignature, setShowSignature] = useState(true)
   const [testSearch, setTestSearch] = useState('')
   const [listTab, setListTab] = useState<LabResultListTab>('pending')
-
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(`clinic_${slug}_lab_report_design`)
-      if (saved) {
-        const parsed = JSON.parse(saved)
-        if (parsed.designStyle) setReportDesignStyle(parsed.designStyle)
-        if (parsed.pageSize) setReportPageSize(parsed.pageSize)
-        if (typeof parsed.accentColor === 'string') setReportAccentColor(parsed.accentColor)
-        if (typeof parsed.showHeaderFooter === 'boolean') setShowHeaderFooter(parsed.showHeaderFooter)
-        if (typeof parsed.showQrCode === 'boolean') setShowQrCode(parsed.showQrCode)
-        if (typeof parsed.showSignature === 'boolean') setShowSignature(parsed.showSignature)
-      }
-    } catch {}
-  }, [slug])
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(
-        `clinic_${slug}_lab_report_design`,
-        JSON.stringify({
-          designStyle: reportDesignStyle,
-          pageSize: reportPageSize,
-          accentColor: reportAccentColor,
-          showHeaderFooter,
-          showQrCode,
-          showSignature,
-        }),
-      )
-    } catch {}
-  }, [slug, reportDesignStyle, reportPageSize, reportAccentColor, showHeaderFooter, showQrCode, showSignature])
 
   const loadData = async (): Promise<LabOrder[]> => {
     try {
@@ -107,11 +59,9 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
       ])
       if (clinicProfile) {
         setClinic(clinicProfile)
-        if (clinicProfile.prescriptionTemplateMode === 'custom' && clinicProfile.prescriptionTemplateUrl) {
-          setReportTemplateMode('custom')
-        }
       }
       const data = await res.json().catch(() => ({}))
+      setFailed(!res.ok)
       if (res.ok) {
         const labOrders = ((data.orders || []) as LabOrder[]).filter((o) => o.orderType !== 'radiology')
         setOrders(labOrders)
@@ -130,11 +80,12 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
         return labOrders
       }
     } catch {
-      toast.error('تعذر تحميل بيانات التحاليل')
+      setFailed(true)
     }
     return []
   }
   useLabOfflineReload(() => loadData())
+  useLabChanged(() => loadData())
 
   useEffect(() => {
     void loadData()
@@ -351,50 +302,42 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
     }
   }
 
+  const nameOf = (o: LabOrder) => getLabDisplayPatientName(o, clinic?.labPermissions)
+  const setRow = (idx: number, patch: Partial<LabResultRow>) =>
+    setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, ...patch } : x)))
+  const abnormal = rows.filter((r) => r.value.trim() && r.flag !== 'normal').length
+  const report: A4LabReportProps | null = selectedOrder && {
+    clinic,
+    reportType: 'lab',
+    patientName: nameOf(selectedOrder),
+    patientCode: selectedOrder.patientCode,
+    orderNumber: selectedOrder.orderNumber,
+    reportTitle: labTestNames(selectedOrder, ' • '),
+    date: selectedOrder.orderDate,
+    approvedBy: existingResult?.approvedBy,
+    rows,
+    notes,
+  }
+
   return (
     <div className="space-y-5">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
-        <div>
-          <h1 className="text-xl font-black flex items-center gap-2">
-            <FlaskConical className="w-5 h-5 text-primary" />
-            <span>التحاليل الطبية وإصدار التقارير</span>
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            استقبال المريض تلقائياً من الاستقبال، اختيار نوع التحليل، الحساب التلقائي للنسب المرتفعة والمنخفضة، والطباعة بتصميم الروشتة أو الإرسال عبر واتساب.
-          </p>
-        </div>
-      </div>
-
-      {/* Live Entered Patient Banner from Reception */}
+      <LabHeader icon={FlaskConical} title={L('نتائج التحاليل', 'Lab results')} hint={L('اكتب النتيجة، والمرتفع والمنخفض بيتحسب لوحده، وبعدها اطبع أو ابعت للمريض.', 'Enter values, high and low are flagged for you, then print or send.')} />
+      {failed && <div className="print:hidden"><LabError onRetry={() => void loadData()} /></div>}
       {activeReceptionPatient && (
-        <div className="rounded-2xl border border-primary/40 bg-primary/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden shadow-xs">
-          <div className="flex items-center gap-3">
-            <span className="w-3 h-3 rounded-full bg-primary animate-ping" />
-            <div>
-              <span className="text-[0.6875rem] font-black text-primary block">
-                مريض داخل غرفة المعمل الآن (من لوحة الاستقبال):
-              </span>
-              <span className="text-sm font-black text-foreground">
-                #{activeReceptionPatient.labQueueNumber} • {getLabDisplayPatientName(activeReceptionPatient, clinic?.labPermissions)} —{' '}
-                {(activeReceptionPatient.tests || []).map((t) => t.testName).join('، ')}
-              </span>
+        <div className="flex flex-col justify-between gap-3 rounded-[28px] bg-gradient-to-b from-[#0B1E45] to-[#071530] p-4 text-white shadow-lg print:hidden sm:flex-row sm:items-center sm:px-6">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-white/10 font-black tabular-nums text-[#02CFF3]">{activeReceptionPatient.labQueueNumber || '-'}</span>
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-white/60">{L('جوه غرفة المعمل دلوقتي', 'In the lab room now')}</p>
+              <p className="truncate text-sm font-black">{nameOf(activeReceptionPatient)} • {labTestNames(activeReceptionPatient)}</p>
             </div>
           </div>
-          <Button
-            type="button"
-            size="sm"
-            onClick={() => void handleCompleteSample(activeReceptionPatient)}
-            className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold cursor-pointer shadow-xs"
-          >
-            تسجيل إتمام السحب وكتابة النتيجة
-          </Button>
+          <button type="button" onClick={() => void handleCompleteSample(activeReceptionPatient)} className="motion-press h-11 shrink-0 cursor-pointer rounded-2xl bg-white px-5 text-sm font-black text-[#071530] hover:bg-white/90">{L('تم السحب، اكتب النتيجة', 'Sample taken, enter result')}</button>
         </div>
       )}
 
-      <div className="grid lg:grid-cols-12 gap-5 items-start print:hidden">
-        {/* Orders Sidebar */}
-        <div className="lg:col-span-4 xl:col-span-3 yalla-card p-4 space-y-2.5 print:hidden">
+      <div className="grid items-start gap-5 lg:grid-cols-[17rem_minmax(0,1fr)] print:hidden 2xl:grid-cols-[18rem_minmax(0,1fr)_27rem]">
+        <LabCard bodyClass="p-3" className="">
           <LabResultQueueList
             kind="lab"
             orders={orders}
@@ -402,325 +345,129 @@ export default function LabTestsWorkspacePage({ params }: { params: Promise<{ sl
             onSelect={setSelectedOrderId}
             tab={listTab}
             onTabChange={setListTab}
-            displayName={(o) => getLabDisplayPatientName(o, clinic?.labPermissions)}
+            displayName={nameOf}
             onPrint={(id) => {
               setSelectedOrderId(id)
               printSoon()
             }}
           />
-        </div>
+        </LabCard>
 
-        {/* Report Editor & Printable Sheet */}
-        <div className="lg:col-span-8 xl:col-span-5 yalla-card p-5 space-y-5">
+        <LabCard bodyClass="space-y-5 p-4 sm:p-5">
           {!selectedOrder ? (
-            <p className="text-xs text-muted-foreground py-12 text-center leading-relaxed">
-              اختار مريض من القائمة لكتابة نتيجة التحليل.
-              <br />
-              الطلب بيظهر هنا بعد ما المعمل يسجل إتمام سحب العينة.
-            </p>
+            <LabEmpty icon={FlaskConical} title={L('اختار مريض من القايمة', 'Pick a patient from the list')} hint={L('الطلب بيظهر هنا بعد ما المعمل يسجل سحب العينة.', 'An order shows here after the sample is recorded as taken.')} />
           ) : (
             <>
-              {/* Report Header (Visible in Print too) */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border pb-4">
-                <div>
-                  <h2 className="text-lg font-black text-foreground">{getLabDisplayPatientName(selectedOrder, clinic?.labPermissions)}</h2>
-                  <p className="text-xs text-muted-foreground mt-0.5">
-                    طلب: <span className="font-mono">{selectedOrder.orderNumber}</span> • التاريخ: {selectedOrder.orderDate}
-                    {selectedOrder.patientCode ? ` • كود المريض: ${selectedOrder.patientCode}` : ''}
-                  </p>
-                  <p className="text-xs font-bold text-primary mt-1">
-                    التحاليل المطلوبة: {(selectedOrder.tests || []).map((t) => t.testName).join('، ')}
-                  </p>
+              <div className="flex items-start justify-between gap-4 border-b border-border/70 pb-4">
+                <div className="min-w-0">
+                  <h2 className="flex flex-wrap items-center gap-2 text-lg font-black">
+                    {nameOf(selectedOrder)}
+                    <LabStatus order={selectedOrder} />
+                  </h2>
+                  <p className="mt-1 text-xs text-muted-foreground"><span dir="ltr">{selectedOrder.orderNumber}</span> • {selectedOrder.orderDate}{selectedOrder.patientCode ? ` • #${selectedOrder.patientCode}` : ''}</p>
+                  <p className="mt-1 text-xs font-bold text-primary">{labTestNames(selectedOrder)}</p>
                 </div>
-                <BarcodeSvg value={selectedOrder.patientCode || selectedOrder.orderNumber} height={36} />
+                <BarcodeSvg value={selectedOrder.patientCode || selectedOrder.orderNumber} mode={clinic?.patientCodeType === 'barcode' ? 'barcode' : 'qr'} height={36} />
               </div>
 
-              {/* Template & Test Search Selector */}
-              <div className="flex flex-wrap items-center justify-between gap-3 bg-muted/40 p-3 rounded-2xl print:hidden">
-                <div className="flex items-center gap-2 flex-wrap flex-1 min-w-[240px]">
-                  <span className="text-xs font-black flex items-center gap-1">
-                    <Sparkles className="w-3.5 h-3.5 text-primary" />
-                    <span>قالب / تحليل من الإعدادات:</span>
-                  </span>
-                  <div className="relative w-44">
-                    <Search className="w-3.5 h-3.5 text-muted-foreground absolute right-2.5 top-2.5" />
-                    <Input
-                      value={testSearch}
-                      onChange={(e) => setTestSearch(e.target.value)}
-                      placeholder="ابحث عن تحليل..."
-                      className="h-8 pr-8 text-[0.6875rem] bg-background"
-                    />
-                  </div>
-                  <select
-                    value={selectedTemplateId}
-                    onChange={(e) => applyTemplate(e.target.value)}
-                    className="h-8 rounded-xl border border-border bg-background px-3 text-xs font-bold"
-                  >
-                    <optgroup label="القوالب القياسية الجاهزة">
-                      {filteredTemplates.map((tpl) => (
-                        <option key={tpl.id} value={tpl.id}>
-                          {tpl.name}
-                        </option>
-                      ))}
+              <div className="flex flex-wrap items-center gap-2">
+                <Input value={testSearch} onChange={(e) => setTestSearch(e.target.value)} aria-label={L('ابحث عن قالب', 'Find a template')} placeholder={L('ابحث عن قالب', 'Find a template')} className="h-10 w-full rounded-xl text-xs sm:w-40" />
+                <select value={selectedTemplateId} onChange={(e) => applyTemplate(e.target.value)} aria-label={L('قالب التحليل', 'Test template')} className={`${labSelect} min-w-0 flex-1`}>
+                  <optgroup label={L('قوالب جاهزة', 'Ready templates')}>
+                    {filteredTemplates.map((tpl) => <option key={tpl.id} value={tpl.id}>{isRtl ? tpl.name : tpl.nameEn || tpl.name}</option>)}
+                  </optgroup>
+                  {labCatalog.length > 0 && (
+                    <optgroup label={L(`تحاليل المعمل (${labCatalog.length})`, `Lab catalog (${labCatalog.length})`)}>
+                      {labCatalog.map((t) => <option key={t.id} value={`clinic_test:${t.id}`}>{t.name}{canViewMoney ? ` (${money(t.price)})` : ''}</option>)}
                     </optgroup>
-                    {labCatalog.length > 0 && (
-                      <optgroup label={`التحاليل المسجلة في الإعدادات (${labCatalog.length})`}>
-                        {labCatalog.map((t) => (
-                          <option key={t.id} value={`clinic_test:${t.id}`}>
-                            {t.name}{canViewMoney ? ` (${t.price} ج.م)` : ''}
-                          </option>
-                        ))}
-                      </optgroup>
-                    )}
-                  </select>
-                </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  onClick={() =>
-                    setRows((prev) => [...prev, { parameter: '', value: '', unit: '', referenceRange: '', flag: 'normal' }])
-                  }
-                  className="h-8 rounded-xl text-xs font-bold gap-1 cursor-pointer"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  <span>إضافة صف</span>
-                </Button>
+                  )}
+                </select>
+                <button type="button" onClick={() => setRows((prev) => [...prev, { parameter: '', value: '', unit: '', referenceRange: '', flag: 'normal' }])} className={labButton.soft + ' h-10'}><Plus className="h-4 w-4" />{L('صف جديد', 'Add row')}</button>
               </div>
 
-              {/* Results Table */}
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
+              <div className="-mx-4 overflow-x-auto px-4 sm:mx-0 sm:px-0">
+                <table className="w-full min-w-[34rem] text-xs">
                   <thead>
-                    <tr className="border-b border-border text-muted-foreground">
-                      <th className="py-2 text-right font-bold">التحليل / المؤشر</th>
-                      <th className="py-2 text-right font-bold">النتيجة</th>
-                      <th className="py-2 text-right font-bold">الوحدة</th>
-                      <th className="py-2 text-right font-bold">المعدل الطبيعي</th>
-                      <th className="py-2 text-center font-bold">التقييم</th>
-                      <th className="py-2 w-8 print:hidden" />
+                    <tr className="border-b border-border/70 text-muted-foreground">
+                      <th className="pb-2 text-start font-black">{L('التحليل', 'Test')}</th>
+                      <th className="w-28 pb-2 text-start font-black">{L('النتيجة', 'Result')}</th>
+                      <th className="w-24 pb-2 text-start font-black">{L('الوحدة', 'Unit')}</th>
+                      <th className="w-32 pb-2 text-start font-black">{L('الطبيعي', 'Normal range')}</th>
+                      <th className="w-20 pb-2 text-center font-black">{L('التقييم', 'Flag')}</th>
+                      <th className="w-10 pb-2" />
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-border/60">
-                    {rows.map((r, idx) => (
-                      <tr key={idx}>
-                        <td className="py-2 pl-2">
-                          <Input
-                            value={r.parameter}
-                            onChange={(e) =>
-                              setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, parameter: e.target.value } : x)))
-                            }
-                            className="h-8 text-xs font-bold print:border-0 print:px-0"
-                          />
-                        </td>
-                        <td className="py-2 pl-2 w-28">
-                          <Input
-                            value={r.value}
-                            onChange={(e) => updateRowValue(idx, e.target.value)}
-                            placeholder="0.0"
-                            className={`h-8 text-xs font-mono font-black print:border-0 print:px-0 ${
-                              r.flag === 'critical' || r.flag === 'high'
-                                ? 'text-rose-600 border-rose-500/50'
-                                : r.flag === 'low'
-                                ? 'text-amber-600 border-amber-500/50'
-                                : ''
-                            }`}
-                          />
-                        </td>
-                        <td className="py-2 pl-2 w-24">
-                          <Input
-                            value={r.unit}
-                            onChange={(e) =>
-                              setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, unit: e.target.value } : x)))
-                            }
-                            className="h-8 text-xs print:border-0 print:px-0"
-                          />
-                        </td>
-                        <td className="py-2 pl-2 w-32">
-                          <Input
-                            value={r.referenceRange || ''}
-                            onChange={(e) =>
-                              setRows((prev) => prev.map((x, i) => (i === idx ? { ...x, referenceRange: e.target.value } : x)))
-                            }
-                            className="h-8 text-xs font-mono print:border-0 print:px-0"
-                          />
-                        </td>
-                        <td className="py-2 text-center">
-                          {r.flag === 'critical' ? (
-                            <Badge className="bg-rose-600 text-white text-[0.625rem] gap-1">
-                              <AlertTriangle className="w-3 h-3" />
-                              حرج
-                            </Badge>
-                          ) : r.flag === 'high' ? (
-                            <Badge className="bg-rose-500/15 text-rose-700 border-0 text-[0.625rem]">مرتفع ↑</Badge>
-                          ) : r.flag === 'low' ? (
-                            <Badge className="bg-amber-500/15 text-amber-700 border-0 text-[0.625rem]">منخفض ↓</Badge>
-                          ) : (
-                            <Badge className="bg-emerald-500/15 text-emerald-700 border-0 text-[0.625rem]">طبيعي</Badge>
-                          )}
-                        </td>
-                        <td className="py-2 print:hidden">
-                          <button
-                            type="button"
-                            onClick={() => setRows((prev) => prev.filter((_, i) => i !== idx))}
-                            className="text-muted-foreground hover:text-rose-600 p-1 cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
+                  <tbody>
+                    {rows.map((r, idx) => {
+                      const has = r.value.trim() !== ''
+                      const tone = r.flag === 'critical' || r.flag === 'high' ? 'border-rose-500/60 text-rose-600 dark:text-rose-400' : r.flag === 'low' ? 'border-amber-500/60 text-amber-700 dark:text-amber-300' : ''
+                      return (
+                        <tr key={idx}>
+                          <td className="py-1.5 pe-2"><Input value={r.parameter} aria-label={L('اسم التحليل', 'Test name')} onChange={(e) => setRow(idx, { parameter: e.target.value })} className="h-10 text-xs font-bold" /></td>
+                          <td className="py-1.5 pe-2">
+                            <Input
+                              value={r.value}
+                              data-lab-value={idx}
+                              aria-label={L(`نتيجة ${r.parameter}`, `${r.parameter} result`)}
+                              onChange={(e) => updateRowValue(idx, e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key !== 'Enter') return
+                                e.preventDefault()
+                                document.querySelector<HTMLInputElement>(`[data-lab-value="${idx + 1}"]`)?.focus()
+                              }}
+                              className={`h-10 text-sm font-black tabular-nums ${has ? tone : ''}`}
+                              dir="auto"
+                            />
+                          </td>
+                          <td className="py-1.5 pe-2"><Input value={r.unit} aria-label={L('الوحدة', 'Unit')} onChange={(e) => setRow(idx, { unit: e.target.value })} className="h-10 text-xs" dir="ltr" /></td>
+                          <td className="py-1.5 pe-2">
+                            <Input
+                              value={r.referenceRange || ''}
+                              aria-label={L('المعدل الطبيعي', 'Normal range')}
+                              onChange={(e) => setRow(idx, { referenceRange: e.target.value, ...evaluateLabFlag(r.value, e.target.value) })}
+                              className="h-10 text-xs"
+                              dir="ltr"
+                            />
+                          </td>
+                          <td className="py-1.5 text-center">
+                            {!has ? <span className="text-muted-foreground">-</span>
+                              : r.flag === 'critical' ? <LabPill className="bg-rose-600 text-white"><AlertTriangle className="h-3 w-3" />{L('حرج', 'Critical')}</LabPill>
+                              : r.flag === 'high' ? <LabPill className="bg-rose-500/12 text-rose-700 dark:text-rose-300">{L('مرتفع', 'High')}</LabPill>
+                              : r.flag === 'low' ? <LabPill className="bg-amber-500/12 text-amber-700 dark:text-amber-300">{L('منخفض', 'Low')}</LabPill>
+                              : <LabPill className="bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">{L('طبيعي', 'Normal')}</LabPill>}
+                          </td>
+                          <td className="py-1.5 text-end">
+                            <button type="button" aria-label={L('حذف الصف', 'Delete row')} onClick={() => setRows((prev) => prev.filter((_, i) => i !== idx))} className="grid h-9 w-9 cursor-pointer place-items-center rounded-lg text-muted-foreground hover:bg-rose-500/10 hover:text-rose-600"><Trash2 className="h-4 w-4" /></button>
+                          </td>
+                        </tr>
+                      )
+                    })}
                   </tbody>
                 </table>
               </div>
+              {abnormal > 0 && <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-800 dark:text-amber-200">{L(`${abnormal} نتيجة بره المعدل الطبيعي. راجعها قبل الاعتماد.`, `${abnormal} results are out of range. Check them before approving.`)}</p>}
 
-              {/* Notes */}
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold">ملاحظات المعمل / التفسير الطبي</Label>
-                <textarea
-                  rows={3}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="أضف أي ملاحظات طبية أو تعليق على النتيجة..."
-                  className="w-full rounded-xl border border-border bg-background p-3 text-xs focus:outline-none focus:ring-2 focus:ring-teal-500/20"
-                />
+                <Label htmlFor="lab-notes" className="text-xs font-bold">{L('ملاحظات المعمل', 'Lab notes')}</Label>
+                <textarea id="lab-notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={L('أي تعليق على النتيجة يظهر في التقرير', 'Any comment to print on the report')} className={labTextarea} />
               </div>
 
-              {/* Actions Bar */}
-              <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-border print:hidden">
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => handleSaveResult(false)}
-                    variant="outline"
-                    className="rounded-xl text-xs font-bold gap-1.5 cursor-pointer"
-                  >
-                    <Save className="w-3.5 h-3.5" />
-                    <span>حفظ</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => handleSaveResult(true)}
-                    className="rounded-xl bg-primary hover:bg-primary/90 text-primary-foreground text-xs font-bold gap-1.5 cursor-pointer shadow-xs"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" />
-                    <span>{isLabOrderResultFinal(selectedOrder) ? 'حفظ التعديل' : 'حفظ واعتماد التقرير'}</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    disabled={saving}
-                    onClick={() => handleSaveResult(true, true)}
-                    className="rounded-xl bg-[#082544] hover:bg-[#082544]/90 text-white text-xs font-bold gap-1.5 cursor-pointer shadow-xs"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>حفظ وطباعة</span>
-                  </Button>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => window.print()}
-                    className="rounded-xl text-xs font-bold gap-1.5 cursor-pointer"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>طباعة فقط</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    disabled={sendingWa}
-                    onClick={handleSendWhatsApp}
-                    className="rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold gap-1.5 cursor-pointer"
-                  >
-                    <Send className="w-3.5 h-3.5" />
-                    <span>{sendingWa ? 'جاري الإرسال...' : 'إرسال واتساب'}</span>
-                  </Button>
-                </div>
+              <div className="flex flex-wrap items-center gap-2 border-t border-border/70 pt-4">
+                <button type="button" disabled={saving} onClick={() => void handleSaveResult(true)} className={`${labButton.primary} h-11 px-5`}>
+                  <CheckCircle2 className="h-4 w-4" />{saving ? L('جاري الحفظ...', 'Saving...') : isLabOrderResultFinal(selectedOrder) ? L('حفظ التعديل', 'Save changes') : L('حفظ واعتماد', 'Save and approve')}
+                </button>
+                <button type="button" disabled={saving} onClick={() => void handleSaveResult(true, true)} className={`${labButton.dark} h-11`}><Printer className="h-4 w-4" />{L('حفظ وطباعة', 'Save and print')}</button>
+                <button type="button" disabled={saving} onClick={() => void handleSaveResult(false)} className={`${labButton.outline} h-11`}><Save className="h-4 w-4" />{L('حفظ مسودة', 'Save draft')}</button>
+                <button type="button" disabled={sendingWa} onClick={handleSendWhatsApp} className={`${labButton.whatsapp} h-11 sm:ms-auto`}><Send className="h-4 w-4" />{sendingWa ? L('جاري الإرسال...', 'Sending...') : L('إرسال واتساب', 'Send on WhatsApp')}</button>
               </div>
             </>
           )}
-        </div>
+        </LabCard>
 
-        {/* Live Report Preview Panel (inline like PrescriptionEditor) */}
-        <div className="xl:col-span-4 yalla-card p-4 space-y-3 xl:sticky xl:top-20">
-          <div className="flex items-center justify-between border-b border-border pb-2.5">
-            <h3 className="text-xs font-black text-[#082544] dark:text-white flex items-center gap-1.5">
-              <Eye className="w-3.5 h-3.5 text-[#087BFF]" />
-              <span>معاينة وتصميم تقرير النتائج</span>
-            </h3>
-          </div>
-          <ReportDesignControls
-            clinic={clinic}
-            templateMode={reportTemplateMode}
-            setTemplateMode={setReportTemplateMode}
-            pageSize={reportPageSize}
-            setPageSize={setReportPageSize}
-            showHeaderFooter={showHeaderFooter}
-            setShowHeaderFooter={setShowHeaderFooter}
-            showQrCode={showQrCode}
-            setShowQrCode={setShowQrCode}
-            showSignature={showSignature}
-            setShowSignature={setShowSignature}
-            onPrint={selectedOrder ? () => window.print() : undefined}
-          />
-          {!selectedOrder ? (
-            <p className="text-xs text-muted-foreground py-12 text-center">اختر طلباً لعرض معاينة التقرير.</p>
-          ) : (
-            <div className="rounded-2xl border border-border bg-slate-100 dark:bg-slate-900 p-2 overflow-y-auto max-h-[640px]">
-              <div style={{ zoom: 0.44 }} className="mx-auto">
-                <A4LabReport
-                  clinic={clinic}
-                  reportType="lab"
-                  patientName={getLabDisplayPatientName(selectedOrder, clinic?.labPermissions)}
-                  patientCode={selectedOrder.patientCode}
-                  orderNumber={selectedOrder.orderNumber}
-                  reportTitle={(selectedOrder.tests || []).map((t) => t.testName).join(' • ')}
-                  date={selectedOrder.orderDate}
-                  approvedBy={existingResult?.approvedBy}
-                  rows={rows}
-                  notes={notes}
-                  templateMode={reportTemplateMode}
-                  designStyle={reportDesignStyle}
-                  accentColor={reportAccentColor || undefined}
-                  pageSize={reportPageSize}
-                  showHeaderFooter={showHeaderFooter}
-                  showQrCode={showQrCode}
-                  showSignature={showSignature}
-                />
-              </div>
-            </div>
-          )}
+        <div className="min-w-0 lg:col-span-2 2xl:col-span-1">
+          <LabReportPanel report={report} emptyText={L('اختار طلب علشان تشوف التقرير', 'Pick an order to see the report')} />
         </div>
       </div>
-
-      {/* Print-Only Prescription-Style A4 Lab Report */}
-      {selectedOrder && (
-        <div className="hidden print:block">
-          <A4LabReport
-            clinic={clinic}
-            reportType="lab"
-            patientName={getLabDisplayPatientName(selectedOrder, clinic?.labPermissions)}
-            patientCode={selectedOrder.patientCode}
-            orderNumber={selectedOrder.orderNumber}
-            reportTitle={(selectedOrder.tests || []).map((t) => t.testName).join(' • ')}
-            date={selectedOrder.orderDate}
-            approvedBy={existingResult?.approvedBy}
-            rows={rows}
-            notes={notes}
-            templateMode={reportTemplateMode}
-            designStyle={reportDesignStyle}
-            accentColor={reportAccentColor || undefined}
-            pageSize={reportPageSize}
-            showHeaderFooter={showHeaderFooter}
-            showQrCode={showQrCode}
-            showSignature={showSignature}
-          />
-        </div>
-      )}
-
     </div>
   )
 }

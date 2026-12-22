@@ -1,6 +1,7 @@
 'use client'
 
 import React, { useMemo, useState } from 'react'
+import { useLabText } from '@/components/clinic/lab/LabKit'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { CheckCircle2, ClipboardList, Printer } from 'lucide-react'
 import {
@@ -28,6 +29,7 @@ export function LabResultQueueList(props: {
   onPrint?: (orderId: string) => void
 }) {
   const { orders, selectedOrderId, onSelect, tab, onTabChange, displayName, kind, onPrint } = props
+  const { L } = useLabText()
   const reduceMotion = useReducedMotion()
   const [query, setQuery] = useState('')
 
@@ -48,14 +50,12 @@ export function LabResultQueueList(props: {
     )
   }, [tab, pending, finals, query])
 
-  const accent = kind === 'radiology' ? 'bg-cyan-600' : 'bg-primary'
-
   return (
     <div className="space-y-2.5">
-      <div className="flex gap-1 rounded-xl bg-muted p-1" role="tablist">
+      <div className="flex gap-1 rounded-2xl border border-border/60 bg-background/60 p-1" role="tablist">
         {([
-          { id: 'pending', label: 'بانتظار النتيجة', count: pending.length, icon: ClipboardList },
-          { id: 'final', label: 'جاهزة للطباعة', count: finals.length, icon: Printer },
+          { id: 'pending', label: L('مستنية', 'Waiting'), count: pending.length, icon: ClipboardList },
+          { id: 'final', label: L('جاهزة', 'Ready'), count: finals.length, icon: Printer },
         ] as const).map((t) => {
           const active = tab === t.id
           const Icon = t.icon
@@ -66,18 +66,18 @@ export function LabResultQueueList(props: {
               role="tab"
               aria-selected={active}
               onClick={() => onTabChange(t.id)}
-              className="relative flex-1 rounded-lg px-2 py-1.5 text-[0.6875rem] font-black cursor-pointer"
+              className="relative min-h-9 flex-1 rounded-xl px-2 text-[0.6875rem] font-black cursor-pointer"
             >
               {active && (
                 <motion.span
                   layoutId={`lab-result-tab-${kind}`}
-                  className={`absolute inset-0 rounded-lg ${accent} shadow-sm`}
+                  className={"absolute inset-0 rounded-xl bg-[#0B1E45] shadow-sm dark:bg-white"}
                   transition={reduceMotion ? { duration: 0 } : { type: 'spring', stiffness: 420, damping: 34 }}
                 />
               )}
-              <span className={`relative flex items-center justify-center gap-1 ${active ? 'text-white' : 'text-muted-foreground'}`}>
+              <span className={`relative flex items-center justify-center gap-1 ${active ? 'text-white dark:text-[#0B1E45]' : 'text-muted-foreground'}`}>
                 <Icon className="w-3.5 h-3.5" />
-                <span>{t.label}</span>
+                <span className="whitespace-nowrap">{t.label}</span>
                 <span className={`rounded-full px-1.5 font-mono text-[0.625rem] ${active ? 'bg-white/20' : 'bg-background'}`}>{t.count}</span>
               </span>
             </button>
@@ -89,19 +89,19 @@ export function LabResultQueueList(props: {
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="بحث بالاسم أو الكود أو رقم الطلب..."
-          className="w-full h-8 rounded-lg border border-border bg-background px-2.5 text-[0.6875rem]"
+          placeholder={L('ابحث بالاسم أو الكود', 'Search name or code')}
+          className="h-10 w-full rounded-2xl border border-border/80 bg-background/80 px-3 text-xs focus:border-primary focus:outline-none"
         />
       )}
 
-      <div className="space-y-1.5 max-h-[560px] overflow-y-auto">
+      <div className="space-y-1.5 max-h-72 lg:max-h-[36rem] overflow-y-auto">
         {list.length === 0 ? (
           <p className="text-xs text-muted-foreground py-6 text-center leading-relaxed">
             {tab === 'pending'
               ? kind === 'radiology'
-                ? 'مفيش أشعة مستنية تقرير. الطلب بيظهر هنا بعد تسجيل إن المريض عمل الأشعة.'
-                : 'مفيش تحاليل مستنية نتيجة. الطلب بيظهر هنا بعد تسجيل إتمام سحب العينة.'
-              : 'لسه مفيش نتائج معتمدة.'}
+                ? L('مفيش أشعة مستنية تقرير. الطلب بيظهر هنا بعد تسجيل إن المريض عمل الأشعة.', 'No scans are waiting for a report. An order shows here once the scan is marked as done.')
+                : L('مفيش تحاليل مستنية نتيجة. الطلب بيظهر هنا بعد تسجيل إتمام سحب العينة.', 'No tests are waiting for a result. An order shows here once its sample is collected.')
+              : L('لسه مفيش نتائج معتمدة.', 'No approved results yet.')}
           </p>
         ) : (
           <AnimatePresence initial={false}>
@@ -127,13 +127,13 @@ export function LabResultQueueList(props: {
                         onSelect(ord.id)
                       }
                     }}
-                    className={`w-full text-right p-3 rounded-2xl border transition-all cursor-pointer ${
+                    className={`w-full p-3 text-start rounded-2xl border transition-all cursor-pointer ${
                       active ? 'border-primary bg-primary/10 shadow-xs' : 'border-border hover:bg-muted/40'
                     }`}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-xs truncate">
-                        <span className="font-mono text-primary ml-1">#{ord.labQueueNumber || '-'}</span>
+                        <span className="font-mono text-primary me-1">#{ord.labQueueNumber || '-'}</span>
                         {displayName(ord)}
                       </span>
                       {tab === 'final' ? (
@@ -144,17 +144,17 @@ export function LabResultQueueList(props: {
                             }`}
                           >
                             <CheckCircle2 className="w-3 h-3" />
-                            {delivered ? 'اتسلمت' : 'معتمدة'}
+                            {delivered ? L('اتسلمت', 'Delivered') : L('معتمدة', 'Approved')}
                           </span>
                           {onPrint && (
                             <button
                               type="button"
-                              aria-label="طباعة"
+                              aria-label={L('طباعة', 'Print')}
                               onClick={(e) => {
                                 e.stopPropagation()
                                 onPrint(ord.id)
                               }}
-                              className="rounded-lg p-1 text-muted-foreground hover:bg-primary/10 hover:text-primary cursor-pointer"
+                              className="grid h-8 w-8 place-items-center rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary cursor-pointer"
                             >
                               <Printer className="w-3.5 h-3.5" />
                             </button>
@@ -162,7 +162,7 @@ export function LabResultQueueList(props: {
                         </span>
                       ) : (
                         <span className="rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[0.625rem] font-bold text-amber-700 dark:text-amber-300">
-                          {ord.status === 'ready_for_review' ? 'مسودة' : 'جديد'}
+                          {ord.status === 'ready_for_review' ? L('مسودة', 'Draft') : L('جديد', 'New')}
                         </span>
                       )}
                     </div>

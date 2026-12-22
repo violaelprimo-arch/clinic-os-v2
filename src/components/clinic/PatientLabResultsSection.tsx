@@ -228,7 +228,7 @@ export function PatientLabResultsSection({
             />
             <ModalBody className="space-y-3 bg-slate-100 dark:bg-slate-900">
               <A4SheetFrame>
-                <div ref={sheetRef} className="bg-white">
+                <div ref={sheetRef}>
                   <A4LabReport
                     clinic={clinic || {}}
                     reportType={item.isRadiology ? 'radiology' : 'lab'}
@@ -237,13 +237,13 @@ export function PatientLabResultsSection({
                     orderNumber={item.order.orderNumber}
                     reportTitle={(item.order.tests || []).map((t) => t.testName).join(' • ')}
                     date={item.order.orderDate}
-                    sampleCollectedAt={item.result.sampleCollectedAt}
                     approvedBy={item.result.approvedBy}
                     rows={item.result.rows || []}
                     radiologyModality={item.result.radiologyModality || item.order.radiologyModality}
                     radiologyFindings={item.result.radiologyFindings}
                     radiologyImpression={item.result.radiologyImpression}
                     radiologyRecommendations={item.result.radiologyRecommendations}
+                    attachments={item.result.radiologyAttachments}
                     notes={item.result.notes}
                   />
                 </div>

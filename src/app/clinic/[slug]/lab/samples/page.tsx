@@ -2,40 +2,48 @@
 
 import React, { use, useEffect, useMemo, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import {
-  TestTube2,
-  Search,
-  CheckCircle2,
-  Clock,
-  Printer,
-  AlertTriangle,
-  ArrowLeft,
-} from 'lucide-react'
+import { ArrowRight, Printer, TestTube2 } from 'lucide-react'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { Button } from '@/components/ui/button'
-import { Input } from '@/components/ui/input'
-import { Badge } from '@/components/ui/badge'
 import { toast } from 'sonner'
-import { getLabDisplayPatientName, isLabOrderAwaitingCheckIn, LAB_STATUS_LABELS, normalizeLabPermissions, type LabOrder } from '@/lib/clinic-erp'
+import { getLabDisplayPatientName, isLabOrderAwaitingCheckIn, LAB_STATUS_LABELS, LAB_STATUS_LABELS_EN, normalizeLabPermissions, type LabOrder } from '@/lib/clinic-erp'
 import { BarcodeSvg, generateCodeSvgMarkup } from '@/components/clinic/lab/BarcodeSvg'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
 import { printHtmlViaIframe } from '@/lib/printService'
 import { LabWorkflowStepper } from '@/components/clinic/lab/YallaLabMotion'
+import {
+  LabCard, LabEmpty, LabError, LabHeader, LabSearch, LabSkeleton, LabStatus, LabTable, LabTabs, LabTurn,
+  labButton, labTestNames, openLabBooking, useLabChanged, useLabText,
+} from '@/components/clinic/lab/LabKit'
+import { labDisplayName, normalizeLabSettings } from '@/lib/lab-settings'
 import { fetchLabSnapshot, labMutation, useLabOfflineReload } from '@/lib/offline/lab-offline'
 import { isQueuedResponse } from '@/lib/offline/offline-fetch'
 
-const NEXT_STAGE: Record<string, { toStatus: string; label: string; navigateToEditor?: boolean } | undefined> = {
-  requested: { toStatus: 'sample_collected', label: 'تسجيل سحب العينة' },
-  awaiting_sample: { toStatus: 'sample_collected', label: 'تسجيل سحب العينة' },
-  sample_collected: { toStatus: 'in_analysis', label: 'بدء التحليل / الفحص', navigateToEditor: true },
-  in_analysis: { toStatus: 'ready_for_review', label: 'كتابة النتيجة للمراجعة', navigateToEditor: true },
-  ready_for_review: { toStatus: 'approved', label: 'مراجعة واعتماد النتيجة', navigateToEditor: true },
-  approved: { toStatus: 'delivered', label: 'تسليم النتيجة' },
+const NEXT_STAGE: Record<string, { toStatus: string; ar: string; en: string; navigateToEditor?: boolean } | undefined> = {
+  requested: { toStatus: 'sample_collected', ar: 'اسحب العينة', en: 'Take sample' },
+  awaiting_sample: { toStatus: 'sample_collected', ar: 'اسحب العينة', en: 'Take sample' },
+  sample_collected: { toStatus: 'in_analysis', ar: 'ابدأ التحليل', en: 'Start analysis', navigateToEditor: true },
+  in_analysis: { toStatus: 'ready_for_review', ar: 'اكتب النتيجة', en: 'Enter result', navigateToEditor: true },
+  ready_for_review: { toStatus: 'approved', ar: 'راجع واعتمد', en: 'Review and approve', navigateToEditor: true },
+  approved: { toStatus: 'delivered', ar: 'تم التسليم', en: 'Mark delivered' },
 }
+
+const STAGES = [
+  { id: 'all', ar: 'الكل', en: 'All', statuses: [] as string[] },
+  { id: 'waiting', ar: 'مستني السحب', en: 'To collect', statuses: ['requested', 'awaiting_sample', 'skipped', 'no_show'] },
+  { id: 'collected', ar: 'اتسحبت', en: 'Collected', statuses: ['sample_collected'] },
+  { id: 'analysis', ar: 'تحت التحليل', en: 'In analysis', statuses: ['in_analysis'] },
+  { id: 'review', ar: 'محتاجة اعتماد', en: 'To approve', statuses: ['ready_for_review'] },
+  { id: 'approved', ar: 'جاهزة للتسليم', en: 'Ready to hand over', statuses: ['approved'] },
+  { id: 'delivered', ar: 'اتسلمت', en: 'Delivered', statuses: ['delivered'] },
+] as const
+type StageId = (typeof STAGES)[number]['id']
 
 export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
   const router = useRouter()
+  const { L, isRtl } = useLabText()
+  const [failed, setFailed] = useState(false)
+  const [stage, setStage] = useState<StageId>('all')
   const [orders, setOrders] = useState<LabOrder[]>([])
   const [clinic, setClinic] = useState<any>(null)
   const [loading, setLoading] = useState(true)
@@ -49,8 +57,15 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
   // Rows that were just handed over: they get the strike + slide-down motion once.
   const [justDelivered, setJustDelivered] = useState<string[]>([])
 
+  // The owner's sticker settings are the starting choice on this screen.
+  useEffect(() => {
+    if (!clinic) return
+    const saved = normalizeLabSettings(clinic.labSettings)
+    setStickerSize(saved.stickerSize)
+    setLabelMode(saved.stickerShowName ? 'name_and_code' : 'code_only')
+  }, [clinic?.labSettings?.stickerSize, clinic?.labSettings?.stickerShowName])
+
   const loadOrders = async () => {
-    setLoading(true)
     try {
       const [res, prof] = await Promise.all([
         fetchLabSnapshot(slug, `/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store' }),
@@ -58,6 +73,7 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
       ])
       if (prof) setClinic(prof)
       const data = await res.json().catch(() => ({}))
+      setFailed(!res.ok)
       if (res.ok) {
         // A doctor's request is not a sample until the lab books the patient in.
         const list = ((data.orders || []) as LabOrder[]).filter((o) => !isLabOrderAwaitingCheckIn(o))
@@ -69,12 +85,13 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
         }
       }
     } catch {
-      toast.error('تعذر تحميل بيانات العينات')
+      setFailed(true)
     } finally {
       setLoading(false)
     }
   }
   useLabOfflineReload(() => loadOrders())
+  useLabChanged(() => loadOrders())
 
   useEffect(() => {
     void loadOrders()
@@ -82,17 +99,19 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase()
+    const statuses: readonly string[] = STAGES.find((x) => x.id === stage)?.statuses || []
+    const inStage = statuses.length ? orders.filter((o) => statuses.includes(o.status)) : orders
     const base = q
-      ? orders.filter((o) =>
+      ? inStage.filter((o) =>
           `${o.orderNumber || ''} ${o.patientName || ''} ${o.patientCode || ''}`.toLowerCase().includes(q),
         )
-      : orders
+      : inStage
     // Handed-over results sink to the bottom; the rest keep the server order (newest first).
     return base
       .map((o, i) => ({ o, i }))
       .sort((a, b) => Number(a.o.status === 'delivered') - Number(b.o.status === 'delivered') || a.i - b.i)
       .map(({ o }) => o)
-  }, [orders, query])
+  }, [orders, query, stage])
 
   const handleTransition = async (orderId: string, toStatus: string) => {
     setTransitioning(true)
@@ -101,7 +120,7 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
       if (isQueuedResponse(res)) { await loadOrders(); return }
       const data = await res.json().catch(() => ({}))
       if (!res.ok) return toast.error(data.error || 'تعذر تحديث المرحلة')
-      toast.success(`تم تحديث الحالة إلى: ${LAB_STATUS_LABELS[toStatus as keyof typeof LAB_STATUS_LABELS] || toStatus}`)
+      toast.success(L(`الحالة بقت: ${LAB_STATUS_LABELS[toStatus as keyof typeof LAB_STATUS_LABELS] || toStatus}`, `Status is now: ${LAB_STATUS_LABELS_EN[toStatus as keyof typeof LAB_STATUS_LABELS_EN] || toStatus}`))
       if (toStatus === 'delivered') {
         setJustDelivered((prev) => [...prev, orderId])
         // Update the row in place first so it slides down without waiting for the reload.
@@ -181,7 +200,7 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
 
-    const clinicLabel = esc(clinic?.clinicName || 'Yalla Lab')
+    const clinicLabel = esc(labDisplayName(clinic) || 'Yalla Lab')
     const stickersHtml = (
       await Promise.all(
         stickerItems.map(async (item) => {
@@ -321,107 +340,66 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
     printHtmlViaIframe(html)
   }
 
+  const canShowName = normalizeLabPermissions(clinic?.labPermissions).showPatientName
+  const nameOf = (o: LabOrder) => getLabDisplayPatientName(o, clinic?.labPermissions)
+  const nextOf = selectedOrder ? NEXT_STAGE[selectedOrder.status] : undefined
+  const allChecked = filtered.length > 0 && filtered.every((o) => checkedIds.includes(o.id))
+
   return (
     <div className="space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
-        <div>
-          <h1 className="text-xl font-black text-[#082544] dark:text-white flex items-center gap-2">
-            <TestTube2 className="w-5 h-5 text-[#0D9488]" />
-            <span>العينات ومراحل التنفيذ</span>
-          </h1>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            تتبع مراحل كل عينة من الاستقبال وحتى التسليم مع معاينة ملصقات QR القابلة للطباعة.
-          </p>
-        </div>
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => void handlePrintStickers()}
-          className="rounded-xl text-xs font-bold gap-1.5 border-[#087BFF]/30 text-[#087BFF] cursor-pointer"
-        >
-          <Printer className="w-3.5 h-3.5" />
-          <span>طباعة ملصقات QR ({stickerItems.length})</span>
-        </Button>
-      </div>
+      <LabHeader icon={TestTube2} title={L('العينات ومراحل التنفيذ', 'Samples and progress')} hint={L('تابع كل عينة من السحب لحد ما النتيجة تتسلم.', 'Follow every sample from collection to delivery.')}>
+        <button type="button" onClick={() => void handlePrintStickers()} disabled={!stickerItems.length} className={labButton.primary}>
+          <Printer className="h-4 w-4" />{L(`طباعة الملصقات (${stickerItems.length})`, `Print labels (${stickerItems.length})`)}
+        </button>
+      </LabHeader>
+      {failed && <LabError blocking={!orders.length} onRetry={() => void loadOrders()} />}
 
-      {/* Selected Sample Interactive Workflow Timeline */}
       {selectedOrder && (
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="rounded-3xl bg-white dark:bg-card border border-[#0D9488]/25 p-5 shadow-xs space-y-4 print:hidden"
-        >
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <span className="text-[0.6875rem] font-black text-[#0D9488] block">مراحل تنفيذ العينة المحددة</span>
-              <h2 className="text-base font-black">
-                {selectedOrder.orderNumber} — {getLabDisplayPatientName(selectedOrder, clinic?.labPermissions)}
-              </h2>
+        <LabCard>
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-3">
+              <LabTurn order={selectedOrder} active />
+              <div className="min-w-0">
+                <h2 className="truncate text-base font-black">{nameOf(selectedOrder)}</h2>
+                <p className="truncate text-xs text-muted-foreground"><span dir="ltr">{selectedOrder.orderNumber}</span> • {labTestNames(selectedOrder)}</p>
+              </div>
             </div>
-            {NEXT_STAGE[selectedOrder.status] && (
-              <Button
-                type="button"
-                size="sm"
-                disabled={transitioning}
-                onClick={() => void handleStageAction(selectedOrder)}
-                className="rounded-xl bg-[#0D9488] hover:bg-[#0D9488]/90 text-white text-xs font-bold gap-1.5 cursor-pointer"
-              >
-                <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>{NEXT_STAGE[selectedOrder.status]!.label}</span>
-                <ArrowLeft className="w-3.5 h-3.5" />
-              </Button>
+            {nextOf && (
+              <button type="button" disabled={transitioning} onClick={() => void handleStageAction(selectedOrder)} className={`${labButton.primary} h-11 px-5`}>
+                {isRtl ? nextOf.ar : nextOf.en}<ArrowRight className="h-4 w-4 rtl:rotate-180" />
+              </button>
             )}
           </div>
           <LabWorkflowStepper status={selectedOrder.status} history={selectedOrder.transitionHistory} />
-        </motion.div>
+        </LabCard>
       )}
 
-      <div className="grid lg:grid-cols-12 gap-5 items-start">
-        {/* Samples Table */}
-        <div className="lg:col-span-8 rounded-3xl bg-white dark:bg-card border border-border p-4 space-y-3 shadow-xs print:hidden">
-          <div className="flex items-center justify-between gap-3">
-            <h3 className="text-sm font-black">قائمة العينات ({filtered.length})</h3>
-            <div className="relative w-64">
-              <Search className="w-3.5 h-3.5 text-muted-foreground absolute right-3 top-2.5" />
-              <Input
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="بحث برقم الطلب أو المريض..."
-                className="pr-8 h-8 text-xs"
-              />
-            </div>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_20rem]">
+        <LabCard bodyClass="">
+          <div className="space-y-3 border-b border-border/70 p-4">
+            <LabTabs
+              label={L('مرحلة العينة', 'Sample stage')}
+              value={stage}
+              onChange={setStage}
+              options={STAGES.map((x) => ({
+                id: x.id,
+                label: isRtl ? x.ar : x.en,
+                count: x.statuses.length ? orders.filter((o) => (x.statuses as readonly string[]).includes(o.status)).length : orders.length,
+              }))}
+            />
+            <LabSearch value={query} onChange={setQuery} placeholder={L('ابحث برقم الطلب أو المريض', 'Search order or patient')} className="sm:w-80" />
           </div>
-
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="bg-[#F1F7FC] dark:bg-muted/40 border-b border-border">
-                <tr>
-                  <th className="py-2.5 px-2 w-8" />
-                  <th className="py-2.5 px-2 text-right font-black">رقم الطلب</th>
-                  <th className="py-2.5 px-2 text-right font-black">المريض</th>
-                  <th className="py-2.5 px-2 text-center font-black">نوع العينة</th>
-                  <th className="py-2.5 px-2 text-center font-black">الحالة</th>
-                  <th className="py-2.5 px-2 text-center font-black">إجراء</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/70">
-                {loading && orders.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-8 text-center text-muted-foreground">
-                      جاري تحميل العينات...
-                    </td>
-                  </tr>
-                ) : filtered.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="py-8 text-center text-muted-foreground">
-                      لا توجد عينات مطابقة.
-                    </td>
-                  </tr>
-                ) : (
-                  <AnimatePresence initial={false}>
+          {loading ? <LabSkeleton /> : filtered.length === 0 ? (
+            <LabEmpty icon={TestTube2} title={L('مفيش عينات هنا', 'No samples here')} hint={stage === 'all' && !query ? L('العينة بتظهر بعد حجز المريض.', 'A sample appears after the patient is booked.') : L('جرّب مرحلة تانية أو غيّر البحث.', 'Try another stage or change the search.')} action={stage === 'all' && !query ? <button type="button" onClick={() => openLabBooking()} className={labButton.primary}>{L('حجز جديد', 'New booking')}</button> : undefined} />
+          ) : (
+            <>
+              <label className="flex min-h-11 cursor-pointer items-center gap-2 px-5 text-xs font-bold text-muted-foreground">
+                <input type="checkbox" className="h-4 w-4 accent-[var(--primary)]" checked={allChecked} onChange={() => setCheckedIds(allChecked ? [] : filtered.map((o) => o.id))} />
+                {checkedIds.length ? L(`${checkedIds.length} متحددين لطباعة الملصقات`, `${checkedIds.length} picked for labels`) : L('حدد الكل لطباعة الملصقات', 'Pick all for labels')}
+              </label>
+              <LabTable minWidth="42rem" head={[{ label: '' }, { label: L('الطلب', 'Order') }, { label: L('المريض', 'Patient') }, { label: L('العينة', 'Sample') }, { label: L('الحالة', 'Status') }, { label: L('الخطوة الجاية', 'Next step'), align: 'end' }]}>
+                <AnimatePresence initial={false}>
                   {filtered.map((ord) => {
-                    const needsReview = ord.status === 'ready_for_review'
                     const checked = checkedIds.includes(ord.id)
                     const next = NEXT_STAGE[ord.status]
                     const delivered = ord.status === 'delivered'
@@ -432,189 +410,80 @@ export default function LabSamplesWorkflowPage({ params }: { params: Promise<{ s
                         layout={reduceMotion ? false : 'position'}
                         transition={{ layout: { type: 'spring', stiffness: 170, damping: 24 }, duration: 0.3 }}
                         initial={false}
-                        animate={{ opacity: delivered ? 0.6 : 1 }}
+                        animate={{ opacity: delivered ? 0.65 : 1 }}
                         onClick={() => setSelectedOrder(ord)}
-                        className={`cursor-pointer transition-colors ${
-                          selectedOrder?.id === ord.id ? 'bg-[#0D9488]/10' : delivered ? 'bg-muted/20' : 'hover:bg-muted/30'
-                        }`}
+                        className={`cursor-pointer transition-colors ${selectedOrder?.id === ord.id ? 'bg-primary/[0.07]' : 'hover:bg-secondary/40'}`}
                       >
-                        <td className="py-2.5 px-2" onClick={(e) => e.stopPropagation()}>
+                        <td className="w-10 py-3 ps-5" onClick={(e) => e.stopPropagation()}>
                           <input
                             type="checkbox"
+                            className="h-4 w-4 cursor-pointer accent-[var(--primary)]"
+                            aria-label={L(`تحديد ${ord.orderNumber}`, `Pick ${ord.orderNumber}`)}
                             checked={checked}
-                            onChange={() =>
-                              setCheckedIds((prev) =>
-                                checked ? prev.filter((id) => id !== ord.id) : [...prev, ord.id],
-                              )
-                            }
+                            onChange={() => setCheckedIds((prev) => checked ? prev.filter((id) => id !== ord.id) : [...prev, ord.id])}
                           />
                         </td>
-                        <td className={`py-2.5 px-2 font-mono font-black ${delivered ? 'text-muted-foreground line-through decoration-2' : 'text-[#087BFF]'}`}>
-                          {ord.orderNumber}
-                        </td>
-                        <td className="py-2.5 px-2 font-bold">
+                        <td className={`px-3 py-3 font-mono font-black ${delivered ? 'text-muted-foreground line-through' : 'text-primary'}`}><span dir="ltr">{ord.orderNumber}</span></td>
+                        <td className="px-3 py-3 text-sm font-black">
                           <span className="relative inline-block">
-                            <span className={delivered && !animateStrike ? 'line-through decoration-2 decoration-emerald-600/70 text-muted-foreground' : delivered ? 'text-muted-foreground' : ''}>
-                              {getLabDisplayPatientName(ord, clinic?.labPermissions)}
-                            </span>
+                            <span className={delivered ? `text-muted-foreground ${animateStrike ? '' : 'line-through decoration-emerald-600/70 decoration-2'}` : ''}>{nameOf(ord)}</span>
                             {animateStrike && (
                               <motion.span
                                 aria-hidden
                                 initial={{ scaleX: 0 }}
                                 animate={{ scaleX: 1 }}
                                 transition={{ duration: 0.45, ease: 'easeOut' }}
-                                style={{ originX: 1 }}
+                                style={{ originX: isRtl ? 1 : 0 }}
                                 className="absolute inset-x-0 top-1/2 h-[2px] -translate-y-1/2 rounded-full bg-emerald-600/80"
                               />
                             )}
                           </span>
                         </td>
-                        <td className={`py-2.5 px-2 text-center text-muted-foreground ${delivered ? 'line-through' : ''}`}>
-                          {(ord.tests || [])[0]?.sampleType || (ord.orderType === 'radiology' ? 'أشعة' : 'دم')}
-                        </td>
-                        <td className="py-2.5 px-2 text-center">
-                          <Badge
-                            className={`border-0 text-[0.625rem] ${
-                              needsReview
-                                ? 'bg-amber-500/15 text-amber-700'
-                                : delivered
-                                ? 'bg-emerald-500/15 text-emerald-700'
-                                : 'bg-[#0D9488]/15 text-[#0D9488]'
-                            }`}
-                          >
-                            {needsReview && <AlertTriangle className="w-3 h-3 ml-1 inline" />}
-                            {LAB_STATUS_LABELS[ord.status] || ord.status}
-                          </Badge>
-                        </td>
-                        <td className="py-2.5 px-2 text-center" onClick={(e) => e.stopPropagation()}>
+                        <td className="px-3 py-3 text-muted-foreground">{(ord.tests || [])[0]?.sampleType || (ord.orderType === 'radiology' ? L('أشعة', 'Radiology') : L('دم', 'Blood'))}</td>
+                        <td className="px-3 py-3"><LabStatus order={ord} /></td>
+                        <td className="py-3 pe-5 ps-3 text-end" onClick={(e) => e.stopPropagation()}>
                           {next ? (
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              disabled={transitioning}
-                              onClick={() => void handleStageAction(ord)}
-                              className="h-7 px-2.5 rounded-lg text-[0.625rem] font-bold cursor-pointer"
-                            >
-                              {next.label}
-                            </Button>
-                          ) : (
-                            <span className="text-[0.625rem] text-emerald-600 font-bold">مكتمل ✓</span>
-                          )}
+                            <button type="button" disabled={transitioning} onClick={() => void handleStageAction(ord)} className={labButton.soft}>{isRtl ? next.ar : next.en}</button>
+                          ) : delivered ? <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400">{L('خلصت', 'Finished')}</span> : null}
                         </td>
                       </motion.tr>
                     )
                   })}
-                  </AnimatePresence>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                </AnimatePresence>
+              </LabTable>
+            </>
+          )}
+        </LabCard>
 
-        {/* QR / Barcode Sticker Labels Preview & Print Panel */}
-        <div className="lg:col-span-4 rounded-3xl bg-white dark:bg-card border border-border p-4 space-y-3 shadow-xs print:border-0 print:p-0 print:shadow-none print:bg-white">
-          <style>{`
-            @media print {
-              @page {
-                size: 50mm 30mm;
-                margin: 1mm;
-              }
-              .yalla-lab-sticker {
-                width: 48mm !important;
-                height: 28mm !important;
-                page-break-after: always;
-                break-after: page;
-                border: none !important;
-                padding: 1.5mm !important;
-                margin: 0 !important;
-                background: #ffffff !important;
-              }
-            }
-          `}</style>
-          <div className="space-y-2 print:hidden">
-            <div className="flex items-center justify-between">
-              <h3 className="text-sm font-black">ملصقات العينات</h3>
-              <span className="text-[0.6875rem] text-muted-foreground">{stickerItems.length} ملصق</span>
-            </div>
-            <div className="flex gap-1 bg-muted p-1 rounded-xl">
-              <button
-                type="button"
-                onClick={() => setStickerSize('thermal80')}
-                className={`flex-1 py-1 rounded-lg text-[0.625rem] font-bold cursor-pointer transition ${
-                  stickerSize === 'thermal80' ? 'bg-[#0D9488] text-white' : 'text-muted-foreground'
-                }`}
-              >
-                حراري 80mm (XP-80C)
-              </button>
-              <button
-                type="button"
-                onClick={() => setStickerSize('label50x30')}
-                className={`flex-1 py-1 rounded-lg text-[0.625rem] font-bold cursor-pointer transition ${
-                  stickerSize === 'label50x30' ? 'bg-[#0D9488] text-white' : 'text-muted-foreground'
-                }`}
-              >
-                رول ملصقات 50×30mm
-              </button>
-            </div>
-            {normalizeLabPermissions(clinic?.labPermissions).showPatientName ? (
-              <div className="flex gap-1 bg-muted p-1 rounded-xl">
-                <button
-                  type="button"
-                  onClick={() => setLabelMode('name_and_code')}
-                  className={`flex-1 py-1 rounded-lg text-[0.625rem] font-bold cursor-pointer transition ${
-                    labelMode === 'name_and_code' ? 'bg-[#087BFF] text-white' : 'text-muted-foreground'
-                  }`}
-                >
-                  الاسم + الكود
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLabelMode('code_only')}
-                  className={`flex-1 py-1 rounded-lg text-[0.625rem] font-bold cursor-pointer transition ${
-                    labelMode === 'code_only' ? 'bg-[#087BFF] text-white' : 'text-muted-foreground'
-                  }`}
-                >
-                  الكود فقط
-                </button>
-              </div>
+        <LabCard icon={Printer} title={L('ملصقات العينات', 'Sample labels')}>
+          <div className="space-y-3">
+            <LabTabs label={L('مقاس الملصق', 'Label size')} value={stickerSize} onChange={setStickerSize} options={[{ id: 'thermal80', label: L('حراري 80 مم', 'Thermal 80 mm') }, { id: 'label50x30', label: L('ملصق 50×30', 'Label 50×30') }]} />
+            {canShowName ? (
+              <LabTabs label={L('بيانات الملصق', 'Label data')} value={labelMode} onChange={setLabelMode} options={[{ id: 'name_and_code', label: L('الاسم والكود', 'Name and code') }, { id: 'code_only', label: L('الكود بس', 'Code only') }]} />
             ) : (
-              <div className="rounded-xl bg-amber-500/10 border border-amber-500/30 px-2.5 py-1.5 text-[0.625rem] font-bold text-amber-800 dark:text-amber-200">
-                الطباعة بالكود فقط (إخفاء اسم المريض مفعّل من العيادة)
-              </div>
+              <p className="rounded-xl bg-amber-500/10 px-3 py-2 text-xs font-bold text-amber-800 dark:text-amber-200">{L('العيادة مخفية اسم المريض، فالملصق بالكود بس.', 'The clinic hides patient names, so labels show the code only.')}</p>
             )}
-          </div>
-          <div className="space-y-3 print:space-y-0">
-            {stickerItems.map((item) => {
-              const ord = item.order
-              const codeVal = ord.patientCode || ord.orderNumber
-              const codeMode = clinic?.patientCodeType === 'barcode' ? 'barcode' : 'qr'
-              const showNameOnSticker =
-                normalizeLabPermissions(clinic?.labPermissions).showPatientName && labelMode === 'name_and_code'
-              return (
-                <div
-                  key={item.key}
-                  className="yalla-lab-sticker rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 p-3 flex items-center justify-between gap-2 bg-[#F1F7FC]/60 dark:bg-muted/20"
-                >
-                  <div className="min-w-0 space-y-0.5 text-xs">
-                    <p className="font-mono font-black text-[#087BFF] text-[0.6875rem]">{ord.orderNumber}</p>
-                    <p className="font-black text-foreground truncate text-[0.6875rem]">{item.testName}</p>
-                    {showNameOnSticker && (
-                      <p className="font-bold text-muted-foreground truncate text-[0.625rem]">{ord.patientName}</p>
-                    )}
-                    <p className="text-[0.625rem] font-mono font-black text-slate-700 dark:text-slate-300">
-                      #{codeVal}
-                    </p>
-                    <p className="text-[0.5625rem] text-muted-foreground truncate">
-                      {item.sampleType} • {ord.orderDate}
-                    </p>
+            <p className="text-xs text-muted-foreground">{L('حدد أكتر من طلب من الجدول علشان تطبعهم مرة واحدة.', 'Tick several orders in the table to print them together.')}</p>
+            <div className="max-h-[28rem] space-y-2 overflow-y-auto">
+              {stickerItems.map((item) => {
+                const ord = item.order
+                const codeVal = ord.patientCode || ord.orderNumber
+                return (
+                  <div key={item.key} className="flex items-center justify-between gap-2 rounded-2xl border border-dashed border-border bg-white p-3 text-[#0B1E45]">
+                    <div className="min-w-0 text-xs">
+                      <p className="font-mono text-[0.6875rem] font-black" dir="ltr">{ord.orderNumber}</p>
+                      <p className="truncate font-black">{item.testName}</p>
+                      {canShowName && labelMode === 'name_and_code' && <p className="truncate text-[0.6875rem] font-bold">{ord.patientName}</p>}
+                      <p className="truncate text-[0.625rem] text-slate-600">#{codeVal} • {item.sampleType} • {ord.orderDate}</p>
+                    </div>
+                    <BarcodeSvg value={codeVal} mode={clinic?.patientCodeType === 'barcode' ? 'barcode' : 'qr'} height={32} showText={false} />
                   </div>
-                  <BarcodeSvg value={codeVal} mode={codeMode} height={32} showText={false} />
-                </div>
-              )
-            })}
+                )
+              })}
+              {!stickerItems.length && <p className="py-6 text-center text-xs text-muted-foreground">{L('اختار طلب علشان تشوف الملصق.', 'Pick an order to see its label.')}</p>}
+            </div>
           </div>
-        </div>
+        </LabCard>
       </div>
     </div>
   )

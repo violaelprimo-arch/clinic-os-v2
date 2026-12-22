@@ -31,7 +31,7 @@ const STAFF_VIEW_FIELDS = [
   'showPatientCodeInBooking', 'patientPrivacy',
   'allowExpenses', 'allowInventory', 'allowPurchases', 'allowLab',
   'allowLabBooking', 'allowDualTv', 'allowPatientPrivacyControls',
-  'patientCodeType', 'labPermissions', 'labWhatsappTemplate',
+  'patientCodeType', 'labPermissions', 'labWhatsappTemplate', 'labSettings',
   'featureOverrides', 'platformHiddenFeatures',
 ] as const
 

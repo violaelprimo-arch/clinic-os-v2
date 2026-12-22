@@ -1,18 +1,20 @@
 'use client'
 
 import React, { use, useEffect, useState } from 'react'
-import { BarChart3, Printer, Wallet, Package, ShoppingCart, Receipt, TrendingUp } from 'lucide-react'
-import { motion } from 'framer-motion'
-import { Button } from '@/components/ui/button'
+import { BarChart3, Printer } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { toast } from 'sonner'
-import { LabKpiCard } from '@/components/clinic/lab/YallaLabMotion'
+import { LabCard, LabError, LabHeader, LabSkeleton, LabStats, labButton, useLabText } from '@/components/clinic/lab/LabKit'
+import { labDisplayName, normalizeLabSettings } from '@/lib/lab-settings'
+import type { LabOrder } from '@/lib/clinic-erp'
 import { loadClinicProfile } from '@/lib/clinic-profile-client'
 import { generateFinancialReportHtml, printHtmlViaIframe } from '@/lib/printService'
 
 export default function LabFinancePage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = use(params)
+  const { L, egp, money } = useLabText()
+  const [failed, setFailed] = useState(false)
+  const [ordersInRange, setOrdersInRange] = useState(0)
   const today = new Date().toISOString().slice(0, 10)
   const monthStart = `${today.slice(0, 8)}01`
   const [from, setFrom] = useState(monthStart)
@@ -24,19 +26,19 @@ export default function LabFinancePage({ params }: { params: Promise<{ slug: str
   const loadFinance = async () => {
     setLoading(true)
     try {
-      const [res, prof] = await Promise.all([
+      const [res, prof, labRes] = await Promise.all([
         fetch(`/api/clinic/${encodeURIComponent(slug)}/finance?from=${from}&to=${to}`, { cache: 'no-store' }),
         loadClinicProfile(slug).catch(() => null),
+        fetch(`/api/clinic/${encodeURIComponent(slug)}/lab`, { cache: 'no-store' }).catch(() => null),
       ])
       if (prof) setClinic(prof)
       const data = await res.json().catch(() => ({}))
-      if (res.ok && data.summary) {
-        setSummary(data.summary)
-      } else {
-        toast.error(data.error || 'تعذر تحميل التقرير المالي')
-      }
+      setFailed(!(res.ok && data.summary))
+      if (res.ok && data.summary) setSummary(data.summary)
+      const lab = labRes?.ok ? await labRes.json().catch(() => ({})) : {}
+      setOrdersInRange(((lab.orders || []) as LabOrder[]).filter((o) => o.status !== 'cancelled' && o.orderDate >= from && o.orderDate <= to).length)
     } catch {
-      toast.error('تعذر الاتصال بالخادم')
+      setFailed(true)
     } finally {
       setLoading(false)
     }
@@ -55,8 +57,8 @@ export default function LabFinancePage({ params }: { params: Promise<{ slug: str
 
   const handlePrintFinance = () => {
     const html = generateFinancialReportHtml({
-      clinicName: clinic?.clinicName || 'Yalla Clinic',
-      logoUrl: clinic?.logoUrl || '',
+      clinicName: labDisplayName(clinic) || 'Yalla Clinic',
+      logoUrl: normalizeLabSettings(clinic?.labSettings).logoUrl || clinic?.logoUrl || '',
       fromDate: from,
       toDate: to,
       generatedAtCairo: new Date().toLocaleString('ar-EG', { timeZone: 'Africa/Cairo' }),
@@ -72,7 +74,7 @@ export default function LabFinancePage({ params }: { params: Promise<{ slug: str
         paidPurchases,
         labCollected,
         netProfit: labCollected - inventoryCost - paidPurchases - manualExpenses,
-        patientsCount: 4,
+        patientsCount: ordersInRange,
       },
       transactions: [
         { id: '1', date: to, patientName: 'تحصيل المعمل والأشعة', serviceName: 'إيرادات التحاليل والأشعة', price: labCollected, discount: 0, netPrice: labCollected, paidAmount: labCollected, dueAmount: 0, paymentMethod: 'كاش / تحويل', paymentStatus: 'paid' },
@@ -81,82 +83,59 @@ export default function LabFinancePage({ params }: { params: Promise<{ slug: str
         { id: '4', date: to, patientName: 'المصروفات التشغيلية', serviceName: 'مصروفات المعمل', price: manualExpenses, discount: 0, netPrice: manualExpenses, paidAmount: manualExpenses, dueAmount: 0, paymentMethod: 'صرف', paymentStatus: 'paid' },
       ],
     })
-    printHtmlViaIframe(html)
+    printHtmlViaIframe(html, 'a4')
   }
 
-  const maxBar = Math.max(1, labCollected, inventoryCost, paidPurchases, manualExpenses, Math.abs(netLabFlow))
-  const rows = [
-    { label: 'تحصيل المعمل والأشعة', value: labCollected, color: 'from-[#0D9488] to-[#06B6D4]' },
-    { label: 'تكلفة استهلاك الكواشف', value: inventoryCost, color: 'from-amber-500 to-orange-500' },
-    { label: 'مشتريات المستلزمات المسددة', value: paidPurchases, color: 'from-[#087BFF] to-indigo-500' },
-    { label: 'المصروفات التشغيلية', value: manualExpenses, color: 'from-rose-500 to-pink-500' },
+  const outflow = [
+    { label: L('المشتريات المدفوعة', 'Paid purchases'), value: paidPurchases, color: 'bg-primary' },
+    { label: L('المصروفات', 'Expenses'), value: manualExpenses, color: 'bg-rose-500' },
+    { label: L('مستلزمات اتستهلكت', 'Supplies used'), value: inventoryCost, color: 'bg-amber-500' },
   ]
+  const rows = [{ label: L('تحصيل المعمل والأشعة', 'Lab and radiology income'), value: labCollected, color: 'bg-emerald-500' }, ...outflow]
+  const maxBar = Math.max(1, ...rows.map((r) => r.value))
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 print:hidden">
-        <div>
-          <h1 className="text-xl font-black text-[#082544] dark:text-white flex items-center gap-2">
-            <BarChart3 className="w-5 h-5 text-[#087BFF]" />
-            <span>التقارير والإحصائيات المالية</span>
-          </h1>
-          <p className="text-xs text-muted-foreground">
-            إيرادات التحاليل والأشعة، تكلفة استهلاك المستلزمات، المشتريات والمصروفات المرتبطة بالعيادة.
-          </p>
-        </div>
-        <Button type="button" variant="outline" size="sm" onClick={handlePrintFinance} className="rounded-xl text-xs font-bold gap-1.5 cursor-pointer">
-          <Printer className="w-3.5 h-3.5" />
-          <span>طباعة التقرير</span>
-        </Button>
-      </div>
+    <div className="space-y-5">
+      <LabHeader icon={BarChart3} title={L('التقارير المالية', 'Financial reports')} hint={L('دخل المعمل واللي اتصرف عليه في الفترة اللي تختارها.', 'Lab income and spending for the dates you pick.')}>
+        <button type="button" onClick={handlePrintFinance} disabled={!summary} className={labButton.outline}><Printer className="h-4 w-4" />{L('طباعة التقرير', 'Print report')}</button>
+      </LabHeader>
+      {failed && <LabError onRetry={() => void loadFinance()} />}
 
-      <div className="rounded-2xl bg-white dark:bg-card border border-border p-4 flex flex-wrap items-end gap-3 print:hidden shadow-xs">
-        <div className="space-y-1">
-          <Label className="text-xs font-bold">من تاريخ</Label>
-          <Input type="date" value={from} onChange={(e) => setFrom(e.target.value)} className="h-9 text-xs font-mono" />
-        </div>
-        <div className="space-y-1">
-          <Label className="text-xs font-bold">إلى تاريخ</Label>
-          <Input type="date" value={to} onChange={(e) => setTo(e.target.value)} className="h-9 text-xs font-mono" />
-        </div>
-        <Button type="button" onClick={loadFinance} disabled={loading} className="h-9 rounded-xl bg-[#087BFF] hover:bg-[#087BFF]/90 text-white text-xs font-bold px-5 cursor-pointer">
-          {loading ? 'جاري التحميل...' : 'تحديث التقرير'}
-        </Button>
-      </div>
+      <LabCard>
+        <form onSubmit={(e) => { e.preventDefault(); void loadFinance() }} className="flex flex-wrap items-end gap-3">
+          <div className="space-y-1.5">
+            <Label htmlFor="lab-fin-from" className="text-xs font-bold">{L('من', 'From')}</Label>
+            <Input id="lab-fin-from" type="date" max={to} value={from} onChange={(e) => setFrom(e.target.value)} className="h-10 text-xs" />
+          </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="lab-fin-to" className="text-xs font-bold">{L('إلى', 'To')}</Label>
+            <Input id="lab-fin-to" type="date" min={from} value={to} onChange={(e) => setTo(e.target.value)} className="h-10 text-xs" />
+          </div>
+          <button type="submit" disabled={loading} className={labButton.primary}>{loading ? L('جاري التحميل...', 'Loading...') : L('عرض الفترة', 'Show period')}</button>
+        </form>
+      </LabCard>
 
-      <div className="grid grid-cols-2 lg:grid-cols-5 gap-4">
-        <LabKpiCard label="تحصيل المعمل والأشعة" value={labCollected} suffix=" ج.م" icon={Wallet} tone="teal" />
-        <LabKpiCard label="تكلفة استهلاك الكواشف" value={inventoryCost} suffix=" ج.م" icon={Package} tone="amber" delay={0.05} />
-        <LabKpiCard label="مشتريات المستلزمات" value={paidPurchases} suffix=" ج.م" icon={ShoppingCart} tone="blue" delay={0.1} />
-        <LabKpiCard label="المصروفات التشغيلية" value={manualExpenses} suffix=" ج.م" icon={Receipt} tone="rose" delay={0.15} />
-        <LabKpiCard label="صافي التدفق النقدي" value={netLabFlow} suffix=" ج.م" icon={TrendingUp} tone={netLabFlow >= 0 ? 'emerald' : 'rose'} delay={0.2} />
-      </div>
-
-      {/* Animated Financial Breakdown Bars */}
-      <div className="rounded-3xl bg-white dark:bg-card border border-border p-5 shadow-xs space-y-4">
-        <h3 className="text-sm font-black text-[#082544] dark:text-white">مؤشرات الأداء المالي للفترة المحددة</h3>
-        <div className="space-y-3">
-          {rows.map((r, idx) => {
-            const pct = Math.min(100, Math.max(4, Math.round((r.value / maxBar) * 100)))
-            return (
-              <div key={r.label} className="space-y-1">
-                <div className="flex justify-between text-xs font-bold">
-                  <span>{r.label}</span>
-                  <span className="font-mono">{r.value} ج.م</span>
+      {loading && !summary ? <LabSkeleton rows={3} /> : (
+        <>
+          <LabStats items={[
+            { label: L('تحصيل المعمل', 'Lab income'), value: labCollected, unit: egp, tone: 'emerald', sub: L(`${ordersInRange} طلب`, `${ordersInRange} orders`) },
+            { label: L('المشتريات', 'Purchases'), value: paidPurchases, unit: egp, tone: 'primary' },
+            { label: L('المصروفات', 'Expenses'), value: manualExpenses, unit: egp, tone: 'rose' },
+            { label: L('مستلزمات اتستهلكت', 'Supplies used'), value: inventoryCost, unit: egp, tone: 'amber' },
+            { label: L('الصافي', 'Net'), value: netLabFlow, unit: egp, tone: netLabFlow >= 0 ? 'emerald' : 'rose', sub: L('بعد المشتريات والمصروفات', 'After purchases and expenses') },
+          ]} />
+          <LabCard icon={BarChart3} title={L('الدخل مقابل المصروف', 'Income against spending')}>
+            <div className="space-y-4">
+              {rows.map((r) => (
+                <div key={r.label}>
+                  <div className="mb-1.5 flex justify-between text-xs font-bold"><span>{r.label}</span><span className="tabular-nums">{money(r.value)}</span></div>
+                  <div className="h-3 overflow-hidden rounded-full bg-secondary"><div className={`h-full rounded-full transition-[width] duration-500 ${r.color}`} style={{ width: `${Math.round((r.value / maxBar) * 100)}%` }} /></div>
                 </div>
-                <div className="h-3 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
-                  <motion.div
-                    initial={{ width: 0 }}
-                    animate={{ width: `${pct}%` }}
-                    transition={{ duration: 0.7, delay: idx * 0.08, ease: [0.22, 1, 0.36, 1] }}
-                    className={`h-full rounded-full bg-gradient-to-l ${r.color}`}
-                  />
-                </div>
-              </div>
-            )
-          })}
-        </div>
-      </div>
+              ))}
+            </div>
+          </LabCard>
+        </>
+      )}
     </div>
   )
 }
