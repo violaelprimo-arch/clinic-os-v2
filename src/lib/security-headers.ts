@@ -16,6 +16,8 @@ function contentSecurityPolicy(isDev: boolean): string {
       "'self'", "'unsafe-inline'", ...(isDev ? ["'unsafe-eval'"] : []),
       'https://apis.google.com', 'https://www.gstatic.com', 'https://www.youtube.com', 'https://s.ytimg.com',
       'https://static.cloudflareinsights.com',
+      // Meta pixel, loaded on /join only (src/lib/meta-pixel.ts).
+      'https://connect.facebook.net',
     ],
     'style-src': ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
     'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com'],
@@ -24,7 +26,8 @@ function contentSecurityPolicy(isDev: boolean): string {
     'media-src': ["'self'", 'data:', 'blob:', 'https:'],
     'connect-src': [
       "'self'", 'data:', 'blob:', 'https://*.googleapis.com', 'https://*.firebaseio.com', 'wss://*.firebaseio.com',
-      'https://cloudflareinsights.com', ...(isDev ? ['http:', 'ws:'] : []),
+      'https://cloudflareinsights.com',
+      'https://connect.facebook.net', 'https://www.facebook.com', ...(isDev ? ['http:', 'ws:'] : []),
     ],
     'frame-src': [
       "'self'", 'blob:', 'https://*.yalla-clinic.com', 'https://yalla-clinic.com', FIREBASE_AUTH_DOMAIN,

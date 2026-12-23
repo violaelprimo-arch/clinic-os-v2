@@ -1,8 +1,10 @@
 'use client'
 
+import { useEffect } from 'react'
 import Link from 'next/link'
 import { CalendarCheck2, CheckCircle2, ShieldCheck } from 'lucide-react'
 import { whatsappNumber, type LandingPageConfig } from '@/lib/landing-config'
+import { startMetaPixel, trackTrialLead } from '@/lib/meta-pixel'
 import { useLanguage } from '@/context/LanguageContext'
 import { LanguageToggle } from '@/components/common/LanguageToggle'
 import { TrialRequestForm, useTrialRequestFormState } from './TrialRequestForm'
@@ -15,6 +17,11 @@ import './landing.css'
 export function JoinTrialPage({ config }: { config: LandingPageConfig }) {
   const { isRtl } = useLanguage()
   const form = useTrialRequestFormState()
+
+  useEffect(() => { startMetaPixel() }, [])
+  useEffect(() => {
+    if (form.success) trackTrialLead(form.requestNumber || undefined)
+  }, [form.success, form.requestNumber])
 
   const primaryContact =
     config.contacts.find((c) => c.isPrimary && c.whatsappEnabled) ||
