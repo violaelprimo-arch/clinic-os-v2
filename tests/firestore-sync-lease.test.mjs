@@ -83,6 +83,9 @@ test('username and email login restore a Firebase identity on a second origin, w
   const data = await response.json()
   assert.equal(data.user.clinicId, clinicId)
   assert.ok(!JSON.stringify(data).includes(password))
+  // The session travels only in the HttpOnly cookie, never in the body.
+  const sessionToken = response.cookies.get('clinic_session').value
+  assert.ok(!JSON.stringify(data).includes(sessionToken))
   const [header, body, signature] = data.firebaseCustomToken.split('.')
   assert.equal(verify('RSA-SHA256', Buffer.from(`${header}.${body}`), createPublicKey(privateKey), Buffer.from(signature, 'base64url')), true)
   const claims = JSON.parse(Buffer.from(body, 'base64url'))
@@ -91,7 +94,7 @@ test('username and email login restore a Firebase identity on a second origin, w
   assert.equal((await login(request(email, password))).status, 200)
   assert.equal((await login(request(username, 'wrong-password'))).status, 401)
   const cookieRequest = () => new NextRequest('http://other-origin.local/api/auth/session', {
-    method: 'POST', headers: { Cookie: `clinic_session=${data.token}`, Origin: 'http://other-origin.local' },
+    method: 'POST', headers: { Cookie: `clinic_session=${sessionToken}`, Origin: 'http://other-origin.local' },
   })
   const restored = await restore(cookieRequest())
   assert.equal(restored.status, 200)
@@ -101,7 +104,7 @@ test('username and email login restore a Firebase identity on a second origin, w
     method: 'POST', headers: { Cookie: `clinic_session=${token}`, Origin: 'http://app.local', 'Content-Type': 'application/json' },
     body: JSON.stringify({ assistants }),
   })
-  const saved = await saveSettings(saveRequest(data.token, [{ id:'a1', username:'fixture.reception', password:'assistant-fixture' }]), { params:Promise.resolve({slug}) })
+  const saved = await saveSettings(saveRequest(sessionToken, [{ id:'a1', username:'fixture.reception', password:'assistant-fixture' }]), { params:Promise.resolve({slug}) })
   assert.equal(saved.status, 200)
   assert.equal((await saved.json()).requiresSessionRefresh, true)
   const newToken = saved.cookies.get('clinic_session').value
