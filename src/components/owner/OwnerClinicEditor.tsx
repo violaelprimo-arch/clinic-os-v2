@@ -20,6 +20,7 @@ import { useLanguage } from '@/context/LanguageContext'
 import { doctorDisplayName } from '@/lib/utils'
 import { planFeatureValue } from '@/lib/feature-registry'
 import { isValidClinicSlug } from '@/lib/clinic-slug'
+import { findPasswordProblem } from '@/lib/password-policy'
 import { randomPassword, suggestClinicSlug } from '@/lib/clinic-registration'
 import { applyPlanToForm, isFormDirty, withDefaultTexts, type ClinicForm } from '@/lib/owner-clinic-form'
 import { FeatureSwitchList } from './FeatureSwitchList'
@@ -94,6 +95,7 @@ export function OwnerClinicEditor(props: OwnerClinicEditorProps) {
       [!form.slug.trim(), 'clinic', L('اكتب رابط العيادة', 'Enter the clinic link')],
       [(!clinic || form.slug !== initial.slug) && !isValidClinicSlug(form.slug), 'clinic', L('الرابط لازم يكون حروف إنجليزي وأرقام وشرطة، ومش من روابط المنصة', 'Use English letters, digits and dashes; platform links are not allowed')],
       [!form.phones.some((p) => p.phone.trim()), 'clinic', L('اكتب رقم العيادة', 'Enter the clinic number')],
+      [Boolean(form.doctorPassword && findPasswordProblem(form.doctorPassword, [form.doctorUsername, form.doctorEmail, form.slug])), 'clinic', L('كلمة مرور الطبيب لازم تكون 8 خانات على الأقل ومش سهلة التخمين', "The doctor's password needs 8+ characters and must not be easy to guess")],
       [!clinic && (!form.doctorPassword || (!form.doctorEmail.trim() && !form.doctorUsername.trim())), 'clinic', L('اكتب كلمة مرور الطبيب واسم مستخدم أو بريد', "Enter the doctor's password and a username or email")],
     ]
     const first = missing.find(([bad]) => bad)

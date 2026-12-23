@@ -97,6 +97,9 @@ export async function POST(
 
   const originalPrice = Number(body.originalPrice ?? apptDoc?.originalPrice ?? apptDoc?.servicePrice ?? existingInv?.originalPrice ?? 0)
   const netTotal = Number(body.netTotal ?? apptDoc?.servicePrice ?? existingInv?.netTotal ?? originalPrice)
+  if (![originalPrice, netTotal].every((value) => Number.isFinite(value) && value >= 0 && value <= 1_000_000)) {
+    return NextResponse.json({ error: 'المبلغ غير صحيح' }, { status: 400, headers: noStore })
+  }
   const discount = body.discount ?? apptDoc?.discount ?? existingInv?.discount ?? 0
   const invoiceNumber = String(body.invoiceNumber || existingInv?.invoiceNumber || `INV-${rawInvoiceId.slice(-6).toUpperCase()}`)
   const serviceName = String(body.serviceName || apptDoc?.serviceName || existingInv?.serviceName || 'كشف طبي')

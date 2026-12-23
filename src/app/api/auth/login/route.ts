@@ -3,36 +3,34 @@ import { queryDocuments, queryDocumentsByField, writeDocument, createDocument } 
 import { verifyPassword, hashPassword, createSessionToken } from '@/lib/auth-crypto'
 import { createClinicFirebaseCustomToken } from '@/lib/server/firebase-clinic-custom-token'
 import { SINGLE_CLINIC_SLUG } from '@/lib/single-clinic'
-import { assertSameOrigin } from '@/lib/server/owner-access'
+import { ApiError, assertSameOrigin } from '@/lib/server/owner-access'
+import { createLoginGuard, DUMMY_PASSWORD_HASH } from '@/lib/server/login-guard'
+import { recordSecurityEvent } from '@/lib/server/security-events'
 
-const attempts = new Map<string, { count: number; expires: number }>()
-const WINDOW_MS = 60000
-function trackAttempt(req: NextRequest, identifier: string) {
-  const now = Date.now()
-  if (attempts.size > 10000) for (const [key, value] of attempts) {
-    if (value.expires <= now) attempts.delete(key)
-  }
-  const key = `${req.headers.get('cf-connecting-ip') || 'unknown'}:${identifier}`
-  const prior = attempts.get(key)
-  const state = prior && prior.expires > now ? prior : { count: 0, expires: now + WINDOW_MS }
-  state.count++
-  attempts.set(key, state)
-  return { key, allowed: state.count <= 5 }
+const WRONG_CREDENTIALS = 'اسم المستخدم أو البريد الإلكتروني أو كلمة المرور غير صحيحة'
+
+/** Replace a legacy hash with the current one after a correct password. */
+async function upgradeAccountHash(clinic: any, field: 'assistants' | 'labAccounts', account: any, password: string) {
+  if (String(account.passwordHash || '').startsWith('pbkdf2:')) return
+  const passwordHash = await hashPassword(password)
+  const accounts = clinic[field].map((item: any) => {
+    if (item !== account) return item
+    const { password: _legacy, ...rest } = item
+    return { ...rest, passwordHash }
+  })
+  await writeDocument(`clinics/${clinic.id}`, { [field]: accounts }, true)
 }
-
 
 export async function POST(req: NextRequest) {
   try {
     assertSameOrigin(req)
-    const body = await req.json()
+    const body = (await req.json().catch(() => null)) || {}
     const { email, username, identifier, password, slug: rawSlug } = body
     const loginIdentifier = String(identifier || username || email || '').trim().toLowerCase()
     if (!loginIdentifier || !password || loginIdentifier.length > 254 ||
         typeof password !== 'string' || password.length > 1024) {
       return NextResponse.json({ error: 'يرجى إدخال اسم المستخدم أو البريد الإلكتروني وكلمة المرور' }, { status: 400 })
     }
-    const attempt = trackAttempt(req, loginIdentifier)
-    if (!attempt.allowed) return NextResponse.json({ error: 'محاولات كثيرة. انتظر دقيقة ثم أعد المحاولة.' }, { status: 429, headers: { 'Retry-After': '60' } })
     // Resolve the clinic on the trusted server. Client Firestore reads were
     // denied after hardening Firestore rules and caused valid logins to fail.
     // Username is an alias only; passwords remain salted hashes in Firestore.
@@ -41,6 +39,9 @@ export async function POST(req: NextRequest) {
     if (slug && !/^[a-z0-9][a-z0-9-]{0,62}$/.test(slug)) {
       return NextResponse.json({ error: 'رابط عيادة غير صالح' }, { status: 400 })
     }
+    const guard = createLoginGuard(req, 'clinic-login', loginIdentifier)
+    const locked = await guard.begin()
+    if (locked) return locked
     const groups = slug
       ? [await queryDocumentsByField('clinics', 'slug', slug)]
       : await Promise.all(['doctorEmail', 'assistantEmail', 'doctorUsername', 'assistantUsername']
@@ -60,7 +61,8 @@ export async function POST(req: NextRequest) {
     })
     // Fail closed when username/email aliases are ambiguous across tenants.
     if (matchingClinics.length !== 1) {
-      return NextResponse.json({ error: 'اسم المستخدم أو البريد الإلكتروني أو كلمة المرور غير صحيحة' }, { status: 401 })
+      await Promise.all([verifyPassword(password, DUMMY_PASSWORD_HASH), guard.fail()])
+      return NextResponse.json({ error: WRONG_CREDENTIALS }, { status: 401 })
     }
     const clinic = matchingClinics[0] as any
     const clinicId = String(clinic.id)
@@ -121,10 +123,15 @@ export async function POST(req: NextRequest) {
     }
 
     if (!isDoctorMatch && !isAssMatch && !matchedSecondaryAss && !matchedLabAccount) {
-      return NextResponse.json({ error: 'اسم المستخدم أو البريد الإلكتروني أو كلمة المرور غير صحيحة' }, { status: 401 })
+      await guard.fail(clinicId)
+      return NextResponse.json({ error: WRONG_CREDENTIALS }, { status: 401 })
     }
 
-    attempts.delete(attempt.key)
+    await guard.succeed()
+    if (matchedSecondaryAss || matchedLabAccount) {
+      await upgradeAccountHash(clinic, matchedLabAccount ? 'labAccounts' : 'assistants', matchedLabAccount || matchedSecondaryAss, password)
+        .catch(() => console.warn('Legacy staff hash was not upgraded'))
+    }
     const role: 'doctor' | 'assistant' | 'lab' = isDoctorMatch ? 'doctor' : matchedLabAccount ? 'lab' : 'assistant'
     const userName = isDoctorMatch
       ? (clinic.doctorName || 'دكتور العيادة')
@@ -204,7 +211,6 @@ export async function POST(req: NextRequest) {
 
     const response = NextResponse.json({
       success: true,
-      token,
       firebaseCustomToken,
       redirectUrl: canonicalDashboardUrl,
       user: {
@@ -231,6 +237,8 @@ export async function POST(req: NextRequest) {
 
     return response
   } catch (err: any) {
+    if (err instanceof ApiError) return NextResponse.json({ error: err.message }, { status: err.status })
+    recordSecurityEvent({ type: 'SERVER_ERROR', request: req, route: 'auth/login' })
     console.error('[clinic-login] Login request failed:', err instanceof Error ? err.message : 'UNKNOWN')
     return NextResponse.json({ error: 'تعذر تسجيل الدخول مؤقتاً. يرجى إعادة المحاولة.' }, { status: 503 })
   }

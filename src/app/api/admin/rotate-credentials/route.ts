@@ -3,6 +3,7 @@ import { readDocument, writeDocument, createDocument } from '@/lib/server/fireba
 import { hashPassword } from '@/lib/auth-crypto'
 import { authenticateOwnerRequest, assertSameOrigin } from '@/lib/server/owner-access'
 import { updateClinicMetaInRoom } from '@/lib/server/queue-room-client'
+import { publicErrorMessage } from '@/lib/server/public-error'
 
 export const dynamic = 'force-dynamic'
 
@@ -84,7 +85,7 @@ export async function POST(req: NextRequest) {
     })
   } catch (error: any) {
     return NextResponse.json({
-      error: error.message || 'Unauthorized or failed to rotate credentials'
+      error: publicErrorMessage(error, 'Unauthorized or failed to rotate credentials')
     }, { status: error.status || 401 })
   }
 }

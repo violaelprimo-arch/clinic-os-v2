@@ -17,6 +17,10 @@ import {
 } from '@/lib/server/queue-room-client'
 import { scheduleBackgroundTask } from '@/lib/server/background-task'
 import { checkEdgeRateLimit, getClientIp, logStructuredEvent } from '@/lib/server/edge-resilience'
+import { cleanText, isPhoneLike, isYmd, pickText, RESIDENCE_KEYS } from '@/lib/server/clean-input'
+import { publicErrorMessage } from '@/lib/server/public-error'
+import { ApiError, assertSameOrigin } from '@/lib/server/owner-access'
+import { verifySessionToken } from '@/lib/auth-crypto'
 import { canonicalizeBranches } from '@/lib/branchCanonical'
 
 import { createServerNotification } from '@/lib/server/clinic-notifications'
@@ -53,25 +57,16 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    assertSameOrigin(req)
     const body = await req.json().catch(() => ({}))
     const {
       slug = 'zizo',
       patientName,
       patientPhone,
-      age,
-      birthDate,
-      gender,
       serviceId = '1',
       serviceName = 'كشف عادي',
-      servicePrice,
       branchId,
-      branchName,
-      date,
-      time = '10:00 AM',
-      paymentMethod = 'cash',
-      paymentStatus = 'unpaid',
-      paymentDetails = null,
-      residence = null
+      date
     } = body
 
     if (!patientName || !patientPhone) {
@@ -82,13 +77,25 @@ export async function POST(req: NextRequest) {
     }
 
     const cleanPhone = String(patientPhone).replace(/\s+/g, '')
-    const cleanName = String(patientName).trim()
+    const cleanName = cleanText(patientName, 120)
+    if (cleanName.length < 2 || !isPhoneLike(cleanPhone)) {
+      return NextResponse.json({ error: 'راجع اسم المريض ورقم الهاتف' }, { status: 400 })
+    }
+    if (date && !isYmd(date)) {
+      return NextResponse.json({ error: 'تاريخ الحجز غير صالح' }, { status: 400 })
+    }
+    const age = cleanText(body.age, 10)
+    const birthDate = isYmd(body.birthDate) ? body.birthDate : null
+    const gender = cleanText(body.gender, 20)
+    const time = cleanText(body.time, 30) || '10:00 AM'
+    const paymentMethod = /^[a-z_]{2,30}$/.test(String(body.paymentMethod)) ? String(body.paymentMethod) : 'cash'
+    const residence = pickText(body.residence, RESIDENCE_KEYS)
 
     // 1. Resolve clinic by clinicId or slug (DO/indexed lookup — never scan all clinics)
     let clinicId = body.clinicId
     let cData: any = null
 
-    if (clinicId && typeof clinicId === 'string') {
+    if (typeof clinicId === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(clinicId)) {
       cData =
         (await getClinicMetaFromRoom(clinicId)) ||
         (await readDocument('clinics/' + clinicId))
@@ -204,6 +211,18 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'لا توجد خدمات طبية متاحة للحجز حالياً' }, { status: 409 })
     }
 
+    // The transfer reference is typed by the patient; the amount is not.
+    const senderAccount = cleanText(body.paymentDetails?.senderAccount, 120)
+    const paymentDetails = senderAccount
+      ? {
+          senderAccount,
+          receiverAccount: cleanText(body.paymentDetails?.receiverAccount, 120) || null,
+          expectedAmount: verifiedServicePrice,
+          paymentMethod,
+        }
+      : null
+    const branchName = cleanText(bData.name || bData.branchName || body.branchName, 120)
+
     // 4. Calculate existing active appointments for this clinic/date (DO cache first, scoped REST fallback)
     const warmDay = await getOrHydrateDayFromRoom(clinicId, bookingDate).catch(() => null)
     const allAppts = warmDay
@@ -259,14 +278,12 @@ export async function POST(req: NextRequest) {
     })
 
     if (existingDuplicate) {
-      const dupCode = String(existingDuplicate.patientCode || '')
       return NextResponse.json({
         success: true,
         isExisting: true,
-        patientCode: dupCode,
-        patientFileUrl: dupCode
-          ? buildPatientFilePath(String(cData.slug || slug), dupCode, await createPatientFileToken({ clinicId, patientCode: dupCode }))
-          : '',
+        patientCode: '',
+        patientFileUrl: '',
+        returningPatient: true,
         appointmentId: existingDuplicate.id,
         queueNumber: existingDuplicate.queue_number,
         aheadCount: 0,
@@ -296,6 +313,13 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // A returning patient's code and file link open old visits, and anyone can
+    // type a name and mobile here. They go to that mobile on WhatsApp only,
+    // unless this browser is already signed in to the same file.
+    const patientSession = await verifySessionToken(req.cookies.get('patient_session')?.value || '')
+    const signedInPatientId = patientSession.valid && patientSession.payload?.role === 'patient' &&
+      patientSession.payload.clinicId === clinicId ? String(patientSession.payload.patientId || '') : ''
+
     // Allocate or retrieve permanent numeric patient code within this clinic
     const clinicPatient = await allocateOrGetClinicPatientServer({
       clinicId,
@@ -313,6 +337,9 @@ export async function POST(req: NextRequest) {
       })
       return null
     })
+
+    const isNewPatientFile = Boolean(clinicPatient && clinicPatient.createdAt === clinicPatient.updatedAt)
+    const canSeeFile = isNewPatientFile || Boolean(clinicPatient && signedInPatientId === clinicPatient.id)
 
     const newAppt = {
       clinic_id: clinicId,
@@ -340,12 +367,13 @@ export async function POST(req: NextRequest) {
               documents: body.whatsappConsentPreferences.documents !== false,
             }
           : null,
-      whatsappReminderTime: body.time || validation.shifts?.[0]?.start || null,
+      whatsappReminderTime: cleanText(body.time, 30) || validation.shifts?.[0]?.start || null,
       whatsappHasFixedTime: Boolean(body.time),
       status: 'waiting',
       paymentMethod: paymentMethod || 'cash',
-      paymentStatus: paymentStatus === 'paid' ? 'paid' : 'unpaid',
-      paymentDetails: paymentDetails || null,
+      // Only clinic staff can mark a booking as paid.
+      paymentStatus: 'unpaid',
+      paymentDetails,
       patientResidenceSnapshot: residence || null,
       // Optional complaint typed by the patient while booking (shown to reception + doctor only).
       ...(typeof body.chiefComplaint === 'string' && body.chiefComplaint.trim()
@@ -528,7 +556,7 @@ export async function POST(req: NextRequest) {
     })
 
     let patientFileUrl = ''
-    if (clinicPatient?.patientCode && isClinicFeatureEnabled(cData, 'patientPortal')) {
+    if (canSeeFile && clinicPatient?.patientCode && isClinicFeatureEnabled(cData, 'patientPortal')) {
       try {
         patientFileUrl = buildPatientFilePath(
           String(cData.slug || slug),
@@ -545,9 +573,9 @@ export async function POST(req: NextRequest) {
       appointmentId: docRef.id,
       id: docRef.id,
       bookingType: 'clinic',
-      patientCode: clinicPatient?.patientCode || '',
+      patientCode: canSeeFile ? clinicPatient?.patientCode || '' : '',
       patientFileUrl,
-      patientId: clinicPatient?.id || '',
+      returningPatient: !canSeeFile,
       pushRegistrationToken,
       queueNumber,
       aheadCount: livePos.aheadCount,
@@ -574,10 +602,11 @@ export async function POST(req: NextRequest) {
       }
     })
   } catch (err: any) {
+    if (err instanceof ApiError) return NextResponse.json({ error: err.message }, { status: err.status })
     console.error('Error booking appointment:', err)
     const isQuota = isFirestoreQuotaError(err)
     return NextResponse.json(
-      { error: isQuota ? 'الخدمة مزدحمة مؤقتاً، يرجى المحاولة بعد قليل' : (err?.message || 'حدث خطأ أثناء حجز الموعد') },
+      { error: isQuota ? 'الخدمة مزدحمة مؤقتاً، يرجى المحاولة بعد قليل' : publicErrorMessage(err, 'حدث خطأ أثناء حجز الموعد') },
       { status: isQuota ? 503 : 500 }
     )
   }

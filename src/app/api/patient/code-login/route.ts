@@ -4,6 +4,8 @@ import { queryDocumentsByField } from '@/lib/server/firebase-rest'
 import { checkEdgeRateLimit, getClientIp, logStructuredEvent } from '@/lib/server/edge-resilience'
 import { isClinicSuspended } from '@/lib/clinicAccessPolicy'
 import { isClinicFeatureEnabled } from '@/lib/feature-flags'
+import { ApiError, assertSameOrigin } from '@/lib/server/owner-access'
+import { recordSecurityEvent } from '@/lib/server/security-events'
 import {
   clearPortalLoginFailures,
   findClinicPatientByCode,
@@ -40,6 +42,7 @@ export async function POST(req: NextRequest) {
   if (!burst.allowed) return lockedResponse(burst.retryAfterSec)
 
   try {
+    assertSameOrigin(req)
     const body = await req.json().catch(() => ({}))
     const slug = typeof body.slug === 'string' ? body.slug.trim() : ''
     const mode = body.mode === 'qr' ? 'qr' : 'password'
@@ -88,6 +91,7 @@ export async function POST(req: NextRequest) {
       if (!patient || !phonesMatch(body.mobile, patient.phone || patient.normalizedPhone)) {
         const after = await recordPortalLoginFailure({ clinicId, patientCode, ip })
         logStructuredEvent('warn', 'patient_portal.login_failed', { clinicId, locked: after.locked })
+        if (after.locked) recordSecurityEvent({ type: 'LOGIN_LOCKED', request: req, route: 'patient/code-login', clinicId })
         if (after.locked) return lockedResponse(after.retryAfterSec)
         return NextResponse.json({ error: WRONG_CREDENTIALS }, { status: 401, headers: noStore })
       }
@@ -132,6 +136,7 @@ export async function POST(req: NextRequest) {
     })
     return response
   } catch (error: any) {
+    if (error instanceof ApiError) return NextResponse.json({ error: error.message }, { status: error.status, headers: noStore })
     console.error('Patient code login error:', error?.message || error)
     return NextResponse.json({ error: 'تعذر تسجيل الدخول حاليًا، حاول مرة أخرى.' }, { status: 500, headers: noStore })
   }
@@ -140,6 +145,8 @@ export async function POST(req: NextRequest) {
 /** Sign out: drop the HttpOnly patient session cookie. */
 export async function DELETE() {
   const response = NextResponse.json({ success: true }, { headers: noStore })
-  response.cookies.set('patient_session', '', { httpOnly: true, path: '/', maxAge: 0 })
+  response.cookies.set('patient_session', '', {
+    httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'lax', path: '/', maxAge: 0,
+  })
   return response
 }

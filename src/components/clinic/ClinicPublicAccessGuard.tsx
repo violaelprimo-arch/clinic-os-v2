@@ -45,10 +45,7 @@ export function ClinicPublicAccessGuard({
     if (isBypassed) return
 
     let cancelled = false
-    const token = localStorage.getItem('clinic_session_token')
-    const headers = token ? { Authorization: `Bearer ${token}` } : undefined
-
-    fetch('/api/auth/session', { headers, cache: 'no-store' })
+    fetch('/api/auth/session', { cache: 'no-store' })
       .then(async (response) => {
         if (response.status === 401) return null
         if (!response.ok) throw new Error('تعذر التحقق من جلسة العيادة.')

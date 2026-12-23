@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { hashPassword, verifyPassword } from '@/lib/auth-crypto'
 import { queryDocumentsByField, readDocument, writeDocument } from '@/lib/server/firebase-rest'
+import { ApiError, assertSameOrigin } from '@/lib/server/owner-access'
+import { limitAction } from '@/lib/server/login-guard'
+import { getClientIp } from '@/lib/server/edge-resilience'
+import { findPasswordProblem } from '@/lib/password-policy'
+import { recordSecurityEvent } from '@/lib/server/security-events'
 
 function normalizePhone(p: string): string {
   return String(p || '').replace(/\D/g, '').replace(/^20/, '0')
@@ -8,6 +13,7 @@ function normalizePhone(p: string): string {
 
 export async function POST(req: NextRequest) {
   try {
+    assertSameOrigin(req)
     const body = await req.json().catch(() => ({}))
     const { slug, phone, otp, newPassword } = body as {
       slug?: string
@@ -25,9 +31,8 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'كود التحقق يجب أن يكون 6 أرقام' }, { status: 400 })
     }
 
-    if (String(newPassword).length < 6) {
-      return NextResponse.json({ error: 'كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل' }, { status: 400 })
-    }
+    const problem = findPasswordProblem(newPassword, [phone])
+    if (problem) return NextResponse.json({ error: problem.ar }, { status: 400 })
 
     const cleanPhone = String(phone).trim().replace(/\s+/g, '')
     const normalizedInputPhone = normalizePhone(cleanPhone)
@@ -39,6 +44,13 @@ export async function POST(req: NextRequest) {
     const clinicId = String(clinics[0].id)
 
     const otpDocId = `${clinicId}_${normalizedInputPhone}`
+    // Counted before the code is checked, so parallel guesses do not slip by.
+    const limited = await limitAction('patient-reset-verify-ip', getClientIp(req), 40, 60 * 60_000) ||
+      await limitAction('patient-reset-verify', otpDocId, 15, 60 * 60_000)
+    if (limited) {
+      recordSecurityEvent({ type: 'OTP_LOCKED', request: req, route: 'patient/forgot-password', clinicId })
+      return limited
+    }
     const otpDoc = await readDocument(`patient_password_otps/${otpDocId}`).catch(() => null)
 
     if (!otpDoc || otpDoc.used === true) {
@@ -95,6 +107,7 @@ export async function POST(req: NextRequest) {
       message: 'تم تغيير كلمة المرور بنجاح، يمكنك تسجيل الدخول الآن',
     })
   } catch (err) {
+    if (err instanceof ApiError) return NextResponse.json({ error: err.message }, { status: err.status })
     console.error('[patient/forgot-password/verify-otp] error:', err)
     return NextResponse.json({ error: 'تعذر تحديث كلمة المرور' }, { status: 500 })
   }

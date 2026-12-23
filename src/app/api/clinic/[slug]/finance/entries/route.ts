@@ -12,6 +12,7 @@ import { reversePurchaseServer } from '@/lib/server/erp-store'
 import { upsertAppointmentInRoom } from '@/lib/server/queue-room-client'
 import { auditClinicDeletion } from '@/lib/server/clinic-data-reset-sync'
 import { buildRevenueEditPatch } from '@/lib/finance-entry-edit'
+import { publicErrorMessage } from '@/lib/server/public-error'
 
 export const dynamic = 'force-dynamic'
 
@@ -86,7 +87,7 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ slu
           paymentMethod: typeof body?.paymentMethod === 'string' ? body.paymentMethod : undefined,
         }, actor, nowIso)
       } catch (e: any) {
-        return NextResponse.json({ error: e?.message || 'INVALID_AMOUNT' }, { status: 400, headers: noStore })
+        return NextResponse.json({ error: publicErrorMessage(e, 'INVALID_AMOUNT') }, { status: 400, headers: noStore })
       }
       await writeDocument(`appointments/${id}`, patch, true)
       const updated: Record<string, any> = { ...appt, ...patch, id }

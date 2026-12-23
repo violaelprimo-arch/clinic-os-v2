@@ -570,8 +570,8 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
     if (!identifier || !newAssistantPassword.trim()) {
       return toast.error((isRtl ? 'يرجى إدخال البريد الإلكتروني وكلمة المرور' : 'Please enter the email and password'))
     }
-    if (newAssistantPassword.trim().length < 6) {
-      return toast.error(isRtl ? 'كلمة المرور لازم تكون 6 حروف على الأقل' : 'Password must be at least 6 characters')
+    if (newAssistantPassword.trim().length < 8) {
+      return toast.error(isRtl ? 'كلمة المرور لازم تكون 8 حروف على الأقل' : 'Password must be at least 8 characters')
     }
     const isEmail = identifier.includes('@')
     if (isEmail ? !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier) : !/^[a-z0-9._-]{3,32}$/.test(identifier)) {
@@ -651,8 +651,8 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
     if (!identifier || !pwd) {
       return toast.error('يرجى إدخال اسم المستخدم (أو البريد) وكلمة المرور للمعمل')
     }
-    if (pwd.length < 6) {
-      return toast.error('كلمة المرور يجب أن تكون 6 أحرف على الأقل')
+    if (pwd.length < 8) {
+      return toast.error('كلمة المرور يجب أن تكون 8 أحرف على الأقل')
     }
     const isEmail = identifier.includes('@')
     if (isEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identifier)) {
@@ -999,7 +999,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 />
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs font-bold text-foreground">{t('new_doctor_password', 'كلمة المرور الجديدة (6 خانات على الأقل)')}</Label>
+                <Label className="text-xs font-bold text-foreground">{t('new_doctor_password', 'كلمة المرور الجديدة (8 خانات على الأقل)')}</Label>
                 <PasswordInput
                   value={newDoctorPassword}
                   onChange={e => setNewDoctorPassword(e.target.value)}
@@ -1027,7 +1027,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 onClick={async () => {
                   if (!currentDoctorPassword) return toast.error((isRtl ? 'يرجى إدخال كلمة المرور الحالية' : 'Please enter your current password'))
                   if (!newDoctorPassword) return toast.error((isRtl ? 'يرجى إدخال كلمة المرور الجديدة' : 'Please enter a new password'))
-                  if (newDoctorPassword.length < 6) return toast.error((isRtl ? 'يجب ألا تقل كلمة المرور الجديدة عن 6 خانات' : 'The new password must be at least 6 characters'))
+                  if (newDoctorPassword.length < 8) return toast.error((isRtl ? 'يجب ألا تقل كلمة المرور الجديدة عن 8 خانات' : 'The new password must be at least 8 characters'))
                   if (newDoctorPassword !== newDoctorPasswordConfirm) return toast.error((isRtl ? 'كلمتا المرور غير متطابقتين' : 'The passwords don\'t match'))
 
                   setIsChangingPassword(true)
@@ -2562,7 +2562,7 @@ export default function ClinicSettings({ params }: { params: Promise<{ slug: str
                 <Label className="text-[0.6875rem] font-bold">كلمة المرور</Label>
                 <Input
                   type="password"
-                  placeholder="6 أحرف على الأقل"
+                  placeholder="8 أحرف على الأقل"
                   value={newLabPassword}
                   onChange={(e) => setNewLabPassword(e.target.value)}
                   className="bg-background h-10 text-xs font-mono"

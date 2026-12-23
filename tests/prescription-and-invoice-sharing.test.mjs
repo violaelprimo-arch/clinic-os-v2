@@ -149,10 +149,10 @@ test('TASK 3: Permanent Share Tokens & Cryptographic Verification', async () => 
 })
 
 test('TASK 4: Phone Masking & Normalization', () => {
-  assert.equal(maskPhoneNumber('01012345678'), '010****5678')
-  assert.equal(maskPhoneNumber('+201012345678'), '010****5678')
-  assert.equal(maskPhoneNumber('201012345678'), '010****5678')
-  assert.equal(maskPhoneNumber('01198765432'), '011****5432')
+  assert.equal(maskPhoneNumber('01012345678'), '010****78')
+  assert.equal(maskPhoneNumber('+201012345678'), '010****78')
+  assert.equal(maskPhoneNumber('201012345678'), '010****78')
+  assert.equal(maskPhoneNumber('01198765432'), '011****32')
   assert.equal(maskPhoneNumber(''), '')
   assert.equal(maskPhoneNumber(null), '')
 
@@ -203,7 +203,7 @@ test('TASK 4: Multi-Tenant IDOR and Patient Record Authorization', async () => {
   })
   assert.equal(unauthRes.authorized, false)
   assert.equal(unauthRes.error, 'VERIFICATION_REQUIRED')
-  assert.equal(unauthRes.maskedPhone, '010****5678')
+  assert.equal(unauthRes.maskedPhone, '010****78')
 
   // 2. Request with valid share token -> Authorized as guest_token
   const validToken = await createShareToken({

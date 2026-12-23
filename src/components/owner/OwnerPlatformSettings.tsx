@@ -8,6 +8,7 @@ import { Switch } from '@/components/ui/switch'
 import { PhoneInputWithCountry } from '@/components/ui/PhoneInputWithCountry'
 import { useLanguage } from '@/context/LanguageContext'
 import { MedicineSyncMonitorWidget } from './MedicineSyncMonitorWidget'
+import { OwnerSecurityLog } from './OwnerSecurityLog'
 import { OwnerWelcomeMessage } from './OwnerWelcomeMessage'
 import { OwnerField, OwnerSection, ownerControl, ownerSelect } from './OwnerFormParts'
 
@@ -82,6 +83,8 @@ export function OwnerPlatformSettings(p: OwnerPlatformSettingsProps) {
           {p.clinics.map((c) => <option key={c.id} value={c.id}>{tDynamic(c.clinicName || c.slug || c.id)}</option>)}
         </select>
       </OwnerSection>
+
+      <OwnerSecurityLog />
 
       <OwnerSection collapsible defaultOpen={false} title={L('دليل الأدوية', 'Medicine catalog')} hint={L('مزامنة الأسعار وسجلها', 'Price sync and its log')} icon={Pill}>
         <MedicineSyncMonitorWidget />

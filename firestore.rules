@@ -54,27 +54,19 @@ service cloud.firestore {
     match /trial_requests/{id} { allow read, write: if isPlatformOwner(); }
     match /landing_inquiries/{id} { allow read, write: if isPlatformOwner(); }
     match /landing_rate_limits/{id} { allow read, write: if false; }
+    // Written and read by the server only.
+    match /security_events/{id} { allow read, write: if false; }
+    match /security_guards/{id} { allow read, write: if false; }
     match /owners/{ownerId} { allow read, write: if isPlatformOwner(); }
     match /settings/{settingId} { allow read, write: if isPlatformOwner(); }
 
-    // Never allow a tenant to change owner-controlled subscription rights or
-    // visibility policy directly from the browser SDK.
-    function hasNoOwnerOnlyClinicChanges() {
-      return !request.resource.data.diff(resource.data).affectedKeys().hasAny([
-        'isActive', 'expirationDate', 'activationDate', 'hiddenTabs', 'hiddenSections',
-        'featureOverrides', 'platformHiddenFeatures',
-        'packageName', 'packageId', 'packagePermissions', 'packagePrice', 'isPaid',
-        'paymentStatus', 'paidAmount', 'branchesEnabled', 'maxBranches',
-        'branchCreationAllowed', 'allowFinance', 'allowDrugs', 'allowPrescriptions',
-        'allowCustomTemplate', 'allowOnlineBooking', 'allowTvScreen',
-        'allowDoctorEditBranding', 'allowAnalytics', 'aiLockedByOwner',
-        'doctorEmail', 'doctorUsername', 'doctorPassword', 'doctorPasswordHash',
-        // Password-reset codes go to this number: only the server (doctor settings API) may change it.
-        'doctorPhone', 'doctorWhatsapp',
-        'resetPasswordOtp', 'resetPasswordOtpHashed', 'resetPasswordExpiresAt', 'resetPasswordAttempts', 'resetPasswordRequestedAt',
-        'assistantEmail', 'assistantUsername', 'assistantPassword', 'assistantPasswordHash',
-        'platformOwner', 'ownerUid', 'slug', 'credentialsVersion', 'passwordLastChangedAt', 'assistantBranchId'
-      ]);
+    // The clinic document also holds accounts, permissions, payment numbers and
+    // subscription rights. Staff change all of those through the server API,
+    // which checks who is asking. From the browser only the two personal lists
+    // below may change; any new field is closed until it is added here.
+    function onlyBrowserClinicFields() {
+      return request.resource.data.diff(resource.data).affectedKeys()
+        .hasOnly(['hiddenProtocolIds', 'aiKnowledge', 'updatedAt']);
     }
 
     // Tenant Directory & Deletion Governance (Platform Owner Managed)
@@ -94,7 +86,7 @@ service cloud.firestore {
       allow read: if isPlatformOwner();
       allow create: if isPlatformOwner();
       allow update: if isPlatformOwner() ||
-        (isClinicWritable(clinicId) && hasNoOwnerOnlyClinicChanges());
+        (isClinicWritable(clinicId) && onlyBrowserClinicFields());
       allow delete: if isPlatformOwner();
 
       // Tenant-scoped public/catalog subcollections

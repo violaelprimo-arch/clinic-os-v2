@@ -12,6 +12,7 @@ import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { updateClinicMetaInRoom } from '@/lib/server/queue-room-client'
 
 import { fetchBranchesForClinic } from '@/lib/server/clinic-branches'
+import { publicErrorMessage } from '@/lib/server/public-error'
 
 async function findClinicBySlug(slug: string): Promise<any | null> {
   return (await queryDocumentsByField('clinics', 'slug', slug))[0] || null
@@ -375,7 +376,7 @@ export async function POST(
   } catch (err: any) {
     console.error('Error in branches POST:', err)
     return NextResponse.json(
-      { error: 'فشل في حفظ بيانات الفرع: ' + (err.message || '') },
+      { error: publicErrorMessage(err, 'فشل في حفظ بيانات الفرع، حاول مرة أخرى') },
       { status: 500 }
     )
   }
@@ -439,7 +440,7 @@ export async function DELETE(
   } catch (err: any) {
     console.error('Error in branches DELETE:', err)
     return NextResponse.json(
-      { error: 'فشل في أرشفة الفرع: ' + (err.message || '') },
+      { error: publicErrorMessage(err, 'فشل في أرشفة الفرع، حاول مرة أخرى') },
       { status: 500 }
     )
   }

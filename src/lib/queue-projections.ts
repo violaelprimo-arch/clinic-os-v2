@@ -368,6 +368,26 @@ export function buildTvQueuePayload(params: {
   }
 }
 
+/**
+ * Tracking screens are public (a booking id or a 4-digit code opens them), and
+ * mobile + patient code together sign in to the patient file. So a tracking
+ * response never carries the full mobile number, nor a code the visitor did
+ * not type.
+ */
+export function maskTrackingPhone(phone: unknown): string {
+  const digits = String(phone ?? '').replace(/\D/g, '')
+  if (!digits) return ''
+  if (digits.length < 7) return '•••'
+  return `${digits.slice(0, 3)}${'•'.repeat(digits.length - 5)}${digits.slice(-2)}`
+}
+
+/** First name plus an initial: enough for the patient, not for a stranger. */
+export function maskTrackingName(name: unknown): string {
+  const parts = String(name ?? '').trim().split(/\s+/).filter(Boolean)
+  if (parts.length < 2) return parts[0] || ''
+  return `${parts[0]} ${parts[1].charAt(0)}.`
+}
+
 export function sanitizePatientAppointmentRecord(
   appt: Record<string, any>,
   queueInfo: unknown,
@@ -393,7 +413,7 @@ export function sanitizePatientAppointmentRecord(
     requeuedAt: appt.requeuedAt,
     noShowAt: appt.noShowAt,
     patientName: appt.patientName,
-    phone: appt.phone || appt.patientPhone,
+    phone: maskTrackingPhone(appt.phone || appt.patientPhone),
     serviceId: appt.serviceId,
     serviceName: appt.serviceName || 'كشف',
     servicePrice: appt.servicePrice,
@@ -703,10 +723,8 @@ export function sanitizeLabOrderForTracking(
     queueNumber: order.labQueueNumber ?? 1,
     labQueueNumber: order.labQueueNumber ?? 1,
     patientName: order.patientName,
-    patientCode: order.patientCode || '',
-    phone: order.patientPhone || '',
+    phone: maskTrackingPhone(order.patientPhone),
     serviceName: testNames.length ? `تحاليل: ${testNames.join('، ')}` : 'معمل التحاليل',
-    tests: Array.isArray(order.tests) ? order.tests : [],
     destination: 'معمل التحاليل',
     date: orderDate,
     time: 'حسب الدور',

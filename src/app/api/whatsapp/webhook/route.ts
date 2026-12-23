@@ -1,10 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { collection, query, where, getDocs, updateDoc, doc } from 'firebase/firestore'
-import { db } from '@/lib/firebase'
 
 /**
  * Meta WhatsApp Webhook Endpoint
- * Handles verification handshake (GET) and delivery status receipts (POST).
+ * Handles verification handshake (GET).
  */
 
 export async function GET(req: NextRequest) {
@@ -23,45 +21,10 @@ export async function GET(req: NextRequest) {
   return NextResponse.json({ error: 'Verification token mismatch' }, { status: 403 })
 }
 
-export async function POST(req: NextRequest) {
-  try {
-    const body = await req.json()
-
-    // Process delivery statuses from Meta Cloud API
-    const entry = body.entry?.[0]
-    const changes = entry?.changes?.[0]
-    const value = changes?.value
-
-    if (value?.statuses && Array.isArray(value.statuses)) {
-      for (const statusObj of value.statuses) {
-        const messageId = statusObj.id
-        const newStatus = statusObj.status // 'sent', 'delivered', 'read', 'failed'
-        const timestamp = statusObj.timestamp
-
-        // Update corresponding record in notification_outbox
-        try {
-          const q = query(
-            collection(db, 'notification_outbox'),
-            where('providerMessageId', '==', messageId)
-          )
-          const snap = await getDocs(q)
-          if (!snap.empty) {
-            const outboxDoc = snap.docs[0]
-            await updateDoc(doc(db, 'notification_outbox', outboxDoc.id), {
-              status: newStatus,
-              updatedAt: new Date().toISOString(),
-              metaStatusTimestamp: timestamp
-            })
-          }
-        } catch (updateErr) {
-          console.error('Failed to update outbox status for msg:', messageId, updateErr)
-        }
-      }
-    }
-
-    return NextResponse.json({ success: true }, { status: 200 })
-  } catch (err: any) {
-    console.error('Webhook error:', err)
-    return NextResponse.json({ error: err.message || 'Webhook processing failed' }, { status: 400 })
-  }
+/**
+ * Meta's delivery receipts are not used (messages go through WP Sender), and
+ * this route never checked Meta's signature, so it no longer changes anything.
+ */
+export async function POST() {
+  return NextResponse.json({ error: 'Not in use' }, { status: 410 })
 }

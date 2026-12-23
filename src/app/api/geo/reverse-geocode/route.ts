@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { checkEdgeRateLimit, getClientIp } from '@/lib/server/edge-resilience'
+import { tooManyAttempts } from '@/lib/server/login-guard'
 import {
   matchCoordinatesToEgyptArea,
   EGYPT_GOVERNORATES,
@@ -13,8 +15,10 @@ import {
  * STRICTLY rejects any patient PII (name, phone, patientId, diagnosis).
  */
 export async function POST(req: NextRequest) {
+  const limit = checkEdgeRateLimit({ key: `reverse-geocode:${getClientIp(req)}`, limit: 30, windowMs: 60_000 })
+  if (!limit.allowed) return tooManyAttempts(limit.retryAfterSec)
   try {
-    const body = await req.json()
+    const body = (await req.json().catch(() => null)) || {}
     const { lat, lng } = body
 
     if (

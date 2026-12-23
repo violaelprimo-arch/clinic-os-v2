@@ -8,6 +8,7 @@ import {
   createPurchaseServer,
   upsertInventoryItemServer,
 } from '@/lib/server/erp-store'
+import { publicErrorMessage } from '@/lib/server/public-error'
 
 export const dynamic = 'force-dynamic'
 
@@ -174,6 +175,6 @@ export async function POST(req: NextRequest) {
       },
     })
   } catch (err: any) {
-    return NextResponse.json({ error: err?.message || 'فشل إنشاء بيانات المعاينة' }, { status: 500 })
+    return NextResponse.json({ error: publicErrorMessage(err, 'فشل إنشاء بيانات المعاينة') }, { status: 500 })
   }
 }

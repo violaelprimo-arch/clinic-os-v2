@@ -21,6 +21,8 @@ import { createSessionToken } from '@/lib/auth-crypto'
 import { pickNormalClinicSettings } from '@/lib/clinic-credential-policy'
 import { isClinicSuspended } from '@/lib/clinicAccessPolicy'
 import { formatWeeklyScheduleSummary } from '@/lib/branchService'
+import { safeHexColor, safeHttpUrl } from '@/lib/safe-markup'
+import { recordSecurityEvent } from '@/lib/server/security-events'
 
 export const dynamic = 'force-dynamic'
 
@@ -308,7 +310,19 @@ export async function POST(
         requiresSessionRefresh = true
       }
     }
+    if (cleanedPayload.primaryColor !== undefined) cleanedPayload.primaryColor = safeHexColor(cleanedPayload.primaryColor)
+    if (cleanedPayload.secondaryColor !== undefined) cleanedPayload.secondaryColor = safeHexColor(cleanedPayload.secondaryColor)
+    if (cleanedPayload.mapsLink) cleanedPayload.mapsLink = safeHttpUrl(cleanedPayload.mapsLink)
+    const changedAccess = ['assistants', 'labAccounts', 'assistantPermissions', 'labPermissions', 'patientPrivacy'].filter((field) =>
+      Object.hasOwn(cleanedPayload, field) &&
+      JSON.stringify(cleanedPayload[field] ?? null) !== JSON.stringify(account.clinic[field] ?? null))
     await writeDocument(`clinics/${clinicId}`, cleanedPayload, true)
+    if (changedAccess.length) {
+      recordSecurityEvent({
+        type: 'PERMISSIONS_CHANGED', request: req, route: 'clinic/settings', clinicId,
+        actorRole: 'doctor', reason: changedAccess.join(','),
+      })
+    }
 
     await updateClinicMetaInRoom({
       clinicId,
@@ -360,7 +374,7 @@ export async function POST(
     return response
   } catch (err: any) {
     if (/^(INVALID_ASSISTANT_|DUPLICATE_ASSISTANT_|ASSISTANT_PASSWORD_REQUIRED)/.test(err?.message || '')) {
-      return NextResponse.json({ error: 'راجع بيانات المساعدين: اسم دخول فريد، وكلمة مرور لا تقل عن 6 خانات للحساب الجديد.' }, { status: 400 })
+      return NextResponse.json({ error: 'راجع بيانات المساعدين: اسم دخول فريد، وكلمة مرور لا تقل عن 8 خانات للحساب الجديد.' }, { status: 400 })
     }
     console.error('Error in settings POST:', err)
     return NextResponse.json(

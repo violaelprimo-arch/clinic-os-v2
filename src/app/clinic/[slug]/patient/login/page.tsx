@@ -137,8 +137,8 @@ export default function PatientLoginPage() {
           setLoading(false)
           return
         }
-        if (!newResetPassword || newResetPassword.length < 6) {
-          toast.error(isRtl ? 'كلمة المرور الجديدة يجب أن تكون 6 أحرف على الأقل' : 'The new password must be at least 6 characters')
+        if (!newResetPassword || newResetPassword.length < 8) {
+          toast.error(isRtl ? 'كلمة المرور الجديدة يجب أن تكون 8 أحرف على الأقل' : 'The new password must be at least 8 characters')
           setLoading(false)
           return
         }
@@ -190,8 +190,8 @@ export default function PatientLoginPage() {
           return
         }
 
-        if (!password || password.length < 6) {
-          toast.error((isRtl ? 'كلمة المرور يجب أن تكون 6 أحرف أو أرقام على الأقل' : 'Password must be at least 6 characters'))
+        if (!password || password.length < 8) {
+          toast.error((isRtl ? 'كلمة المرور يجب أن تكون 8 أحرف أو أرقام على الأقل' : 'Password must be at least 8 characters'))
           setLoading(false)
           return
         }
@@ -230,8 +230,7 @@ export default function PatientLoginPage() {
             name: data.patient.name,
             age: data.patient.age,
             clinic_id: data.patient.clinic_id,
-            clinicSlug: slug,
-            token: data.token
+            clinicSlug: slug
           })
         )
         router.push(`/clinic/${slug}/patient`)
@@ -256,9 +255,6 @@ export default function PatientLoginPage() {
 
         if (!res.ok || !data.success) {
           toast.error(serverMessage(data.error, isRtl) || (isRtl ? 'رقم الهاتف أو كلمة المرور غير صحيحة' : 'Incorrect phone number or password'))
-          if (res.status === 404) {
-            setMode('register')
-          }
           setLoading(false)
           return
         }
@@ -271,8 +267,7 @@ export default function PatientLoginPage() {
             name: data.patient.name,
             age: data.patient.age,
             clinic_id: data.patient.clinic_id,
-            clinicSlug: slug,
-            token: data.token
+            clinicSlug: slug
           })
         )
         router.push(`/clinic/${slug}/patient`)

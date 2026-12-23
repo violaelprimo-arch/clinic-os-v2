@@ -5,6 +5,10 @@ import { hashPassword, verifyPassword, createSessionToken } from '../src/lib/aut
 import { POST as changePassword } from '../src/app/api/clinic/[slug]/change-password/route.ts'
 import { POST as changeEmail } from '../src/app/api/clinic/[slug]/change-email/route.ts'
 import { POST as saveSettings } from '../src/app/api/clinic/[slug]/settings/route.ts'
+import { setGuardStoreForTesting } from '../src/lib/server/attempt-guard.ts'
+import { createMemoryGuardStore } from './helpers/memory-guard-store.mjs'
+
+setGuardStoreForTesting(createMemoryGuardStore())
 
 const origin = 'https://clinic.example.test'
 const clinicId = 'fixture-clinic-id'

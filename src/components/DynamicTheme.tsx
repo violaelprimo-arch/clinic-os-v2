@@ -1,7 +1,10 @@
 'use client'
 
-export function DynamicTheme({ color }: { color?: string }) {
-  if (!color || color.toUpperCase() === '#087CF4') return null;
+import { safeHexColor } from '@/lib/safe-markup'
+
+export function DynamicTheme({ color: savedColor }: { color?: string }) {
+  const color = safeHexColor(savedColor)
+  if (color.toUpperCase() === '#087CF4') return null;
   
   return (
     <style dangerouslySetInnerHTML={{

@@ -1,6 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { hashPassword, createSessionToken } from '@/lib/auth-crypto'
-import { queryDocumentsByField, writeDocument } from '@/lib/server/firebase-rest'
+import { queryDocumentsByField, queryDocumentsByFields, writeDocument } from '@/lib/server/firebase-rest'
+import { ApiError, assertSameOrigin } from '@/lib/server/owner-access'
+import { limitAction } from '@/lib/server/login-guard'
+import { getClientIp } from '@/lib/server/edge-resilience'
+import { findPasswordProblem } from '@/lib/password-policy'
+import { getPhoneSearchVariants } from '@/lib/countryPhoneHelper'
+
+const PHONE_KNOWN = 'الرقم ده مسجّل في العيادة. ادخل بكود المريض ورقم الموبايل، أو دوس "نسيت كلمة المرور" وهيوصلك كود على واتساب.'
 
 function normalizePhone(p: string): string {
   return String(p || '').replace(/\D/g, '').replace(/^20/, '0')
@@ -8,6 +15,7 @@ function normalizePhone(p: string): string {
 
 export async function POST(req: NextRequest) {
   try {
+    assertSameOrigin(req)
     const body = await req.json().catch(() => ({}))
     const { slug = 'zizo', name, phone, age, password } = body
 
@@ -18,12 +26,15 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    if (String(password).length < 6) {
-      return NextResponse.json(
-        { error: 'يجب ألا تقل كلمة المرور عن 6 خانات' },
-        { status: 400 }
-      )
+    const problem = findPasswordProblem(password, [phone, name])
+    if (problem) return NextResponse.json({ error: problem.ar }, { status: 400 })
+    const digits = String(phone).replace(/\D/g, '')
+    if (typeof name !== 'string' || name.trim().length < 3 || name.length > 120 ||
+        digits.length < 8 || digits.length > 15 || String(age || '').length > 10) {
+      return NextResponse.json({ error: 'راجع الاسم ورقم الهاتف والسن' }, { status: 400 })
     }
+    const limited = await limitAction('patient-register', getClientIp(req), 10, 60 * 60_000)
+    if (limited) return limited
 
     const cleanPhone = String(phone).trim().replace(/\s+/g, '')
     const cleanName = String(name).trim()
@@ -57,9 +68,20 @@ export async function POST(req: NextRequest) {
 
     if (existing) {
       return NextResponse.json(
-        { error: 'رقم الهاتف مسجل بالفعل في هذه العيادة. يرجى تسجيل الدخول.' },
+        { error: PHONE_KNOWN },
         { status: 409 }
       )
+    }
+
+    // Typing a mobile number does not prove owning it. A number that already
+    // has a file here must sign in with its code or a WhatsApp code, otherwise
+    // anyone could register it and open that person's visits.
+    const known = await Promise.all(getPhoneSearchVariants(cleanPhone).slice(0, 6).flatMap((value) => [
+      queryDocumentsByFields('clinic_patients', { clinicId, phone: value }, 1),
+      queryDocumentsByFields('appointments', { clinic_id: clinicId, phone: value }, 1),
+    ]))
+    if (known.some((rows) => rows.length > 0)) {
+      return NextResponse.json({ error: PHONE_KNOWN, code: 'PHONE_HAS_FILE' }, { status: 409 })
     }
 
     // Cryptographically hash password (A03 - P0 Hardening)
@@ -96,7 +118,6 @@ export async function POST(req: NextRequest) {
 
     const response = NextResponse.json({
       success: true,
-      token,
       patient: patientData
     })
 
@@ -110,6 +131,7 @@ export async function POST(req: NextRequest) {
 
     return response
   } catch (error: any) {
+    if (error instanceof ApiError) return NextResponse.json({ error: error.message }, { status: error.status })
     console.error('Patient registration API error:', error)
     return NextResponse.json(
       { error: 'تعذر إنشاء الحساب حاليًا. حاول مرة أخرى.' },

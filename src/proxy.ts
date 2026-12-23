@@ -19,6 +19,29 @@ async function readMiddlewareClinic(clinicId: string): Promise<Record<string, an
 
 export const BASE_PLATFORM_DOMAINS = ['yalla-clinic.com', 'yalaa-clinic.com']
 
+// Signed by the sender's own secret instead of a browser session.
+const SERVER_TO_SERVER_PATHS = ['/api/webhooks/', '/api/whatsapp/webhook']
+
+/**
+ * CSRF guard: a page on another website cannot use a visitor's cookies to
+ * change data here. Browsers always send Origin on such requests; requests
+ * with no Origin and no cross-site marker come from servers, not from pages.
+ */
+export function isForeignMutation(req: NextRequest): boolean {
+  if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return false
+  if (SERVER_TO_SERVER_PATHS.some((path) => req.nextUrl.pathname.startsWith(path))) return false
+  const origin = req.headers.get('origin')
+  if (!origin) return req.headers.get('sec-fetch-site') === 'cross-site'
+  try {
+    const { host, hostname, protocol } = new URL(origin)
+    if (host === req.nextUrl.host || host === req.headers.get('host')) return false
+    return protocol !== 'https:' ||
+      !BASE_PLATFORM_DOMAINS.some((domain) => hostname === domain || hostname.endsWith(`.${domain}`))
+  } catch {
+    return true
+  }
+}
+
 async function handleAdminAuth(req: NextRequest, targetClinicSlug: string, subdomain: string | null) {
   const sessionToken = req.cookies.get('clinic_session')?.value
   let isAuthorized = false
@@ -128,6 +151,10 @@ export async function proxy(req: NextRequest) {
     })
   }
 
+  if (pathname.startsWith('/api/') && isForeignMutation(req)) {
+    return NextResponse.json({ error: 'هذا الطلب غير مسموح.', code: 'ORIGIN_REJECTED' }, { status: 403 })
+  }
+
   // Signed-in clinic users may keep viewing historical GET data after
   // suspension, but API mutations are rejected before reaching route handlers.
   // Owner routes and the authentication/logout endpoints are independently
@@ -140,7 +167,7 @@ export async function proxy(req: NextRequest) {
     if (token) {
       const session = await verifySessionToken(token)
       if (session.valid && session.payload &&
-          (session.payload.role === 'doctor' || session.payload.role === 'assistant')) {
+          (session.payload.role === 'doctor' || session.payload.role === 'assistant' || session.payload.role === 'lab')) {
         const clinicId = session.payload.clinicId
         if (typeof clinicId !== 'string' || !/^[A-Za-z0-9_-]{1,128}$/.test(clinicId)) {
           return NextResponse.json({ error: 'CLINIC_SESSION_INVALID' }, { status: 401 })

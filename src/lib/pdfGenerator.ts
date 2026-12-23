@@ -440,7 +440,7 @@ async function captureElementCanvas(element: HTMLElement, scale: number = 2.5): 
         // B. Inject font style ensuring Cairo typography
         try {
           const fontStyle = clonedDoc.createElement('style')
-          fontStyle.innerHTML = `
+          fontStyle.textContent = `
             @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap');
             *, html, body, [dir="rtl"], #patient-a4-print-sheet, #patient-a4-print-sheet * {
               font-family: 'Cairo', var(--font-cairo), 'Segoe UI', Tahoma, -apple-system, sans-serif !important;

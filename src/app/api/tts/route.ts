@@ -195,7 +195,6 @@ export async function GET(req: NextRequest) {
         headers: {
           'Content-Type': 'audio/mpeg',
           'Cache-Control': 'public, max-age=604800, s-maxage=604800, immutable',
-          'Access-Control-Allow-Origin': '*',
           'X-TTS-Engine': 'edge-neural'
         }
       })
@@ -234,8 +233,7 @@ export async function GET(req: NextRequest) {
         status: 200,
         headers: {
           'Content-Type': 'audio/mpeg',
-          'Cache-Control': 'public, max-age=604800, s-maxage=604800, immutable',
-          'Access-Control-Allow-Origin': '*'
+          'Cache-Control': 'public, max-age=604800, s-maxage=604800, immutable'
         }
       })
     }
@@ -245,12 +243,11 @@ export async function GET(req: NextRequest) {
       status: 200,
       headers: {
         'Content-Type': 'audio/mpeg',
-        'Cache-Control': 'public, max-age=604800, s-maxage=604800, immutable',
-        'Access-Control-Allow-Origin': '*'
+        'Cache-Control': 'public, max-age=604800, s-maxage=604800, immutable'
       }
     })
   } catch (err: any) {
     console.error('TTS API error:', err)
-    return new NextResponse(`TTS service error: ${err?.message || 'unknown'}`, { status: 500 })
+    return new NextResponse('TTS service unavailable', { status: 500 })
   }
 }

@@ -903,6 +903,28 @@ export async function queryDocumentsByFields(
   return docs
 }
 
+/** Newest documents of one collection, ordered on the server by a single field. */
+export async function queryLatestDocuments(collection: string, orderField: string, maxResults = 100) {
+  const name = /^[A-Za-z_][A-Za-z0-9_]*$/
+  if (!name.test(collection) || !name.test(orderField)) throw new Error('INVALID_FIRESTORE_LOOKUP')
+  const response = await requestWithRetry(documentUrl('').replace(/\/$/, '') + ':runQuery', {
+    method: 'POST',
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: collection }],
+        orderBy: [{ field: { fieldPath: orderField }, direction: 'DESCENDING' }],
+        limit: Math.max(1, Math.min(200, maxResults)),
+      },
+    }),
+  })
+  if (response.status === 429) throw new FirestoreQuotaError()
+  if (!response.ok) throw new Error('FIRESTORE_LOOKUP_FAILED')
+  const rows = (await response.json()) as Array<{ document?: FirestoreDocument }>
+  const docs = rows.flatMap((row) => (row.document ? [unpack(row.document)] : []))
+  recordFirestoreRead('runQuery', Math.max(1, docs.length), collection)
+  return docs
+}
+
 export async function queryDocuments(collection: string, approvedOnly = false) {
   let quotaExceeded = false
   // 1. Attempt structured runQuery (without remote composite orderBy to avoid missing-index errors)

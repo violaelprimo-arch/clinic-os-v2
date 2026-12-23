@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import OpenAI from 'openai'
+import { checkEdgeRateLimit, getClientIp } from '@/lib/server/edge-resilience'
+import { tooManyAttempts } from '@/lib/server/login-guard'
 import { readDocument, runFirestoreTransaction } from '@/lib/server/firebase-rest'
 import { createServerNotification } from '@/lib/server/clinic-notifications'
 import { getPlatformAiKey, normalizeAiHistory } from '@/lib/server/platform-ai'
@@ -29,6 +31,8 @@ function clinicContactPhone(clinic: Record<string, any>): string {
  * the OpenAI call so concurrent requests cannot overspend the platform key.
  */
 export async function POST(request: NextRequest) {
+  const limit = checkEdgeRateLimit({ key: `chat:${getClientIp(request)}`, limit: 12, windowMs: 60_000 })
+  if (!limit.allowed) return tooManyAttempts(limit.retryAfterSec)
   let body: Record<string, unknown>
   try {
     const raw = await request.text()

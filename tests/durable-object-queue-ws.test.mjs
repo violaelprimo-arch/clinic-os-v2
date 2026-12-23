@@ -4,6 +4,10 @@ import http from 'node:http'
 import { readFileSync } from 'node:fs'
 import { DatabaseSync } from 'node:sqlite'
 import crypto from 'node:crypto'
+import { setGuardStoreForTesting } from '../src/lib/server/attempt-guard.ts'
+import { createMemoryGuardStore } from './helpers/memory-guard-store.mjs'
+
+setGuardStoreForTesting(createMemoryGuardStore())
 
 // Ensure non-default session secret before importing session helpers
 process.env.CLINIC_SESSION_SECRET = 'test-do-queue-ws-secret-0123456789abcdef'
