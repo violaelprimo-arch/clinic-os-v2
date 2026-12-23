@@ -3,6 +3,9 @@ import { queryDocumentsByField, readDocument } from '@/lib/server/firebase-rest'
 import { isClinicFeatureEnabled } from '@/lib/feature-flags'
 import { isClinicSuspended } from '@/lib/clinicAccessPolicy'
 import { allocateOrGetClinicPatientServer, createLabOrderServer } from '@/lib/server/erp-store'
+import { cleanText, isPhoneLike, isYmd } from '@/lib/server/clean-input'
+import { publicErrorMessage } from '@/lib/server/public-error'
+import { ApiError, assertSameOrigin } from '@/lib/server/owner-access'
 import { upsertLabOrderInRoom } from '@/lib/server/queue-room-client'
 import { checkEdgeRateLimit, getClientIp, startApiTrace } from '@/lib/server/edge-resilience'
 
@@ -60,6 +63,7 @@ export async function POST(
   }
 
   try {
+    assertSameOrigin(req)
     const { slug } = await context.params
     const body = await req.json().catch(() => ({}))
 
@@ -73,32 +77,70 @@ export async function POST(
       return NextResponse.json({ error: 'العيادة متوقفة حاليًا' }, { status: 403, headers: noStore })
     }
 
-    if (!isClinicFeatureEnabled(clinic, 'labBooking')) {
+    if (!isClinicFeatureEnabled(clinic, 'onlineBooking') || !isClinicFeatureEnabled(clinic, 'labBooking')) {
       return NextResponse.json({ error: 'حجز المعمل غير متاح حاليًا لهذه العيادة' }, { status: 403, headers: noStore })
     }
 
-    const patientName = String(body.patientName || '').trim()
+    const patientName = cleanText(body.patientName, 120)
     const patientPhone = String(body.patientPhone || '').trim()
     if (!patientName || !patientPhone) {
       return NextResponse.json({ error: 'اسم المريض ورقم الهاتف مطلوبان' }, { status: 400, headers: noStore })
+    }
+
+    if (patientName.length < 2 || !isPhoneLike(patientPhone)) {
+      return NextResponse.json({ error: 'راجع اسم المريض ورقم الهاتف' }, { status: 400, headers: noStore })
+    }
+    if (body.date && !isYmd(body.date)) {
+      return NextResponse.json({ error: 'تاريخ الحجز غير صالح' }, { status: 400, headers: noStore })
+    }
+
+    let branchId = 'main'
+    let branchName = cleanText(body.branchName, 120)
+    if (body.branchId && body.branchId !== 'main') {
+      const branch = /^[A-Za-z0-9_-]{1,128}$/.test(String(body.branchId))
+        ? await readDocument(`branches/${body.branchId}`).catch(() => null)
+        : null
+      if (!branch || ![branch.clinicId, branch.clinic_id].includes(clinic.id) || branch.isArchived === true) {
+        return NextResponse.json({ error: 'الفرع المحدد لا يتبع هذه العيادة' }, { status: 400, headers: noStore })
+      }
+      branchId = String(body.branchId)
+      branchName = String(branch.name || branch.branchName || branchName)
+    }
+
+    // The browser only says WHICH tests; names and prices come from the
+    // clinic's own list, so a forged request cannot change what is owed.
+    const requestedIds = [...new Set(
+      (Array.isArray(body.tests) ? body.tests : []).map((t: any) => String(t?.testId || '')).filter(Boolean),
+    )].slice(0, 40)
+    const catalog = await queryDocumentsByField('clinic_lab_tests', 'clinicId', String(clinic.id), 500)
+    const tests = requestedIds.map((id) => catalog.find((t: any) => String(t.id) === id && t.active !== false))
+    if (!tests.length || tests.some((t) => !t)) {
+      return NextResponse.json({ error: 'اختار تحليل من قائمة المعمل. القائمة ممكن تكون اتحدثت، حدّث الصفحة.' }, { status: 400, headers: noStore })
     }
 
     const patient = await allocateOrGetClinicPatientServer({
       clinicId: clinic.id,
       name: patientName,
       phone: patientPhone,
-      age: body.age,
-      gender: body.gender,
+      age: cleanText(body.age, 10) || null,
+      gender: cleanText(body.gender, 20) || null,
     })
 
     const order = await createLabOrderServer({
       clinicId: clinic.id,
-      branchId: body.branchId || 'main',
-      branchName: body.branchName || '',
+      branchId,
+      branchName,
       patientId: patient.id,
       patientName: patient.name,
       patientPhone: patient.phone,
-      tests: Array.isArray(body.tests) ? body.tests : [],
+      tests: tests.map((t: any) => ({
+        testId: String(t.id),
+        testName: String(t.name || ''),
+        testCode: String(t.code || 'LAB'),
+        price: Number(t.price || 0),
+        sampleType: String(t.sampleType || ''),
+        prepInstructions: String(t.prepInstructions || ''),
+      })),
       paymentStatus: 'unpaid',
       requestedBy: 'patient_portal',
       orderDate: body.date,
@@ -117,15 +159,17 @@ export async function POST(
       {
         success: true,
         bookingType: 'lab',
-        patientCode: patient.patientCode,
+        // A returning patient's code is never shown to whoever typed the name.
+        patientCode: patient.createdAt === patient.updatedAt ? patient.patientCode : '',
         labQueueNumber: order.labQueueNumber,
         orderNumber: order.orderNumber,
         orderDate: order.orderDate,
-        order,
+        order: { id: order.id, orderNumber: order.orderNumber, totalPrice: order.totalPrice },
       },
       { headers: noStore },
     )
   } catch (err: any) {
-    return NextResponse.json({ error: err?.message || 'تعذر إتمام حجز المعمل' }, { status: 500, headers: noStore })
+    if (err instanceof ApiError) return NextResponse.json({ error: err.message }, { status: err.status, headers: noStore })
+    return NextResponse.json({ error: publicErrorMessage(err, 'تعذر إتمام حجز المعمل') }, { status: 500, headers: noStore })
   }
 }

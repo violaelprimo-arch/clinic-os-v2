@@ -1,5 +1,6 @@
 import 'server-only'
 import { hashPassword } from '@/lib/auth-crypto'
+import { findPasswordProblem } from '@/lib/password-policy'
 import { normalizePatientPrivacySettings } from '@/lib/clinic-erp'
 import { normalizeAssistantSections } from '@/lib/staff-permissions'
 
@@ -23,7 +24,7 @@ export async function normalizeAssistantAccounts(value: unknown, previous: unkno
     }
     const prior = old.find((a: any) => a.id === id)
     const password = typeof input.password === 'string' ? input.password : ''
-    if (password && (password.length < 6 || password.length > 1024)) throw new Error('INVALID_ASSISTANT_PASSWORD')
+    if (password && findPasswordProblem(password, [email, username])) throw new Error('INVALID_ASSISTANT_PASSWORD')
     // Never trust a browser-supplied hash or erase a hash omitted by a safe GET.
     const passwordHash = password ? await hashPassword(password) : prior?.passwordHash
     if (typeof passwordHash !== 'string' || !passwordHash) throw new Error('ASSISTANT_PASSWORD_REQUIRED')

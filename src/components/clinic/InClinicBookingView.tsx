@@ -203,12 +203,8 @@ export function InClinicBookingView({
 
       setIsSearchingPhone(true)
       try {
-        const token = localStorage.getItem('clinic_session_token') || ''
         const res = await fetch(
-          `/api/clinic/${encodeURIComponent(slug)}/patients/search?phone=${encodeURIComponent(clean)}`,
-          {
-            headers: token ? { Authorization: `Bearer ${token}` } : {}
-          }
+          `/api/clinic/${encodeURIComponent(slug)}/patients/search?phone=${encodeURIComponent(clean)}`
         )
         const data = await res.json()
 
@@ -315,12 +311,10 @@ export function InClinicBookingView({
 
     setIsSubmitting(true)
     try {
-      const token = localStorage.getItem('clinic_session_token') || ''
       const res = await offlineMutation(`/api/clinic/${encodeURIComponent(slug)}/in-clinic-booking`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {})
+          'Content-Type': 'application/json'
         },
         body: JSON.stringify({
           patientName: patientName.trim(),

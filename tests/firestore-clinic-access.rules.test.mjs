@@ -129,8 +129,10 @@ test('assistant can access a tenant queue but cannot author or alter a prescript
 test('tenant cannot grant themselves owner features or change subscription', async () => {
   const db = authDb('clinicA')
   await assertSucceeds(updateDoc(doc(db, 'clinics/clinicA'), {
-    clinicName: 'Updated Clinic Name',
+    hiddenProtocolIds: ['rx-1'], aiKnowledge: [{ role: 'user', content: 'x' }],
   }))
+  // Everything else on the clinic document goes through the server API.
+  await assertFails(updateDoc(doc(db, 'clinics/clinicA'), { clinicName: 'Updated Clinic Name' }))
   await assertFails(updateDoc(doc(db, 'clinics/clinicA'), { isActive: false }))
   await assertFails(updateDoc(doc(db, 'clinics/clinicA'), { expirationDate: '2099-01-01' }))
   await assertFails(updateDoc(doc(db, 'clinics/clinicA'), { hiddenSections: [] }))
@@ -141,6 +143,12 @@ test('tenant cannot grant themselves owner features or change subscription', asy
   const assistant = authDb('clinicA', 'assistant-1', 'assistant')
   await assertFails(updateDoc(doc(assistant, 'clinics/clinicA'), { doctorPhone: '01000000001' }))
   await assertFails(updateDoc(doc(db, 'clinics/clinicA'), { doctorPhone: '01000000001' }))
+  // An assistant must not raise their own rights or redirect patient payments.
+  for (const change of [
+    { assistants: [] }, { labAccounts: [] }, { assistantPermissions: ['finance'] }, { patientPrivacy: {} },
+    { walletNumber: '01000000001' }, { instapayHandle: 'x@instapay' }, { aiResponsesLimit: 99999 },
+    { allowLab: true }, { featurePermissions: { lab: true } }, { primaryColor: '</style>' },
+  ]) await assertFails(updateDoc(doc(assistant, 'clinics/clinicA'), change))
   await assertFails(updateDoc(doc(db, 'clinics/clinicA'), { resetPasswordOtpHashed: 'x' }))
 })
 

@@ -18,6 +18,8 @@ import {
 import {
   buildLabQueueProjection,
   calculateLabLivePosition,
+  maskTrackingName,
+  maskTrackingPhone,
   sanitizeLabOrderForTracking,
 } from '@/lib/queue-projections'
 import { calculatePatientLivePosition, sortQueue } from '@/lib/queueCalculations'
@@ -29,6 +31,29 @@ import {
   getClientIp,
   startApiTrace,
 } from '@/lib/server/edge-resilience'
+import { consumeAttempt } from '@/lib/server/attempt-guard'
+import { tooManyAttempts } from '@/lib/server/login-guard'
+import { recordSecurityEvent } from '@/lib/server/security-events'
+
+/** Different phone numbers / patient codes one connection may look up per hour. */
+const LOOKUP_LIMIT = 40
+const recentLookups = new Map<string, number>()
+
+async function limitPatientLookup(req: NextRequest, slug: string, term: string): Promise<NextResponse | null> {
+  const ip = getClientIp(req)
+  const seenKey = `${ip}|${slug}|${term}`
+  const now = Date.now()
+  // Refreshing the same turn is normal use; only new numbers and codes count.
+  if ((recentLookups.get(seenKey) || 0) > now) return null
+  const result = await consumeAttempt({ scope: 'patient-lookup', key: ip, limit: LOOKUP_LIMIT, windowMs: 60 * 60_000 })
+  if (!result.allowed) {
+    if (result.justLocked) recordSecurityEvent({ type: 'PATIENT_LOOKUP_LOCKED', request: req, route: 'clinic/queue' })
+    return tooManyAttempts(result.retryAfterSec)
+  }
+  if (recentLookups.size >= 5000) recentLookups.clear()
+  recentLookups.set(seenKey, now + 60 * 60_000)
+  return null
+}
 
 export const dynamic = 'force-dynamic'
 
@@ -125,6 +150,15 @@ export async function GET(
     const appointmentId = searchParams.get('appointmentId')
     if (appointmentId && !/^[A-Za-z0-9_-]{1,128}$/.test(appointmentId)) {
       return NextResponse.json({ error: 'معرف الحجز غير صالح' }, { status: 400, headers: noStore })
+    }
+
+    if (patientCodeParam && !/^\d{3,8}$/.test(patientCodeParam)) {
+      return NextResponse.json({ error: 'كود المريض غير صالح' }, { status: 400, headers: noStore })
+    }
+    const lookupTerm = appointmentId ? '' : patientCodeParam || (phone || '').replace(/\D/g, '')
+    if (lookupTerm) {
+      const limited = await limitPatientLookup(req, slug, lookupTerm)
+      if (limited) return trace.finish(limited)
     }
 
     const datesParam = searchParams.get('dates')
@@ -266,6 +300,15 @@ export async function GET(
     // 3. Handle phone / appointment / patientCode search (both Clinic Exams & Lab Orders)
     let matchingAppointments: any[] = []
     let patientQueueInfo: any = null
+    // A 4-digit code can be guessed and booking ids are visible to the waiting
+    // room screen, so those two never reveal the full name the clinic hides.
+    const searchedByPhone = Boolean(phone) && !appointmentId
+    const namesHidden = !searchedByPhone && (
+      Boolean(patientCodeParam && !appointmentId) ||
+      clinicData?.tvSettings?.showPatientName === false ||
+      clinicData?.patientPrivacy?.showPatientName === false
+    )
+    const trackingName = (name: unknown) => (namesHidden ? maskTrackingName(name) : name)
 
     if (appointmentId || phone || patientCodeParam) {
       let matchedDocs: any[] = []
@@ -344,9 +387,8 @@ export async function GET(
           queue_number: appt.queue_number ?? appt.queueNumber,
           calledAt: appt.calledAt,
           startedAt: appt.startedAt,
-          patientName: appt.patientName,
-          patientCode: appt.patientCode || '',
-          phone: appt.phone || appt.patientPhone,
+          patientName: trackingName(appt.patientName),
+          phone: maskTrackingPhone(appt.phone || appt.patientPhone),
           serviceId: appt.serviceId,
           serviceName: appt.serviceName || 'كشف',
           branchId: appt.branch_id || appt.branchId,
@@ -397,7 +439,8 @@ export async function GET(
             clinic: clinicData,
             todayStr,
           })
-          matchingAppointments.push(sanitizeLabOrderForTracking(labOrd, qInfo, todayStr))
+          const tracked = sanitizeLabOrderForTracking(labOrd, qInfo, todayStr)
+          matchingAppointments.push({ ...tracked, patientName: trackingName(tracked.patientName) })
         }
       }
 

@@ -3,6 +3,7 @@ if (typeof window !== 'undefined') {
 }
 import type { NextRequest } from 'next/server'
 import { verifySessionToken, verifyShareToken, createShareToken } from '@/lib/auth-crypto'
+import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { OWNER_COOKIE, verifyOwnerSession } from '@/lib/owner-session'
 
 export interface RecordAccessResult {
@@ -32,7 +33,7 @@ export function maskPhoneNumber(phone?: string): string {
   const clean = normalizePhone(phone)
   if (clean.length < 7) return clean
   const prefix = clean.slice(0, 3)
-  const suffix = clean.slice(-4)
+  const suffix = clean.slice(-2)
   return `${prefix}****${suffix}`
 }
 
@@ -100,7 +101,12 @@ export async function authorizeRecordAccess(
         const tokenClinicId = clinicSession.payload.clinicId
         const tokenSlug = clinicSession.payload.slug
 
-        if (tokenClinicId === clinicId || (tokenSlug && tokenSlug === clinicSlug)) {
+        if (tokenClinicId === clinicId && (!tokenSlug || tokenSlug === clinicSlug)) {
+          // A removed assistant or a changed password ends old sessions here too.
+          const staff = await getCurrentClinicStaff(req, clinicSlug)
+          if (!staff) {
+            return { authorized: false, status: 401, error: 'انتهت جلسة الدخول، سجّل الدخول من جديد' }
+          }
           return { authorized: true, accessorRole: role }
         } else {
           return {

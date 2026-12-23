@@ -9,6 +9,7 @@ import { enqueueTransactionalWhatsApp } from '@/lib/server/whatsapp-scheduler'
 import { scheduleBackgroundTask } from '@/lib/server/background-task'
 import { upsertAppointmentInRoom } from '@/lib/server/queue-room-client'
 import { withIdempotency } from '@/lib/server/idempotency'
+import { publicErrorMessage } from '@/lib/server/public-error'
 
 export const dynamic = 'force-dynamic'
 
@@ -43,6 +44,11 @@ async function handlePOST(
       return NextResponse.json({ error: 'معرف الحجز مطلوب' }, { status: 400, headers: noStore })
     }
 
+    const amountGiven = amount !== undefined && amount !== null
+    if (amountGiven && (!Number.isFinite(Number(amount)) || Number(amount) < 0 || Number(amount) > 1_000_000)) {
+      return NextResponse.json({ error: 'المبلغ غير صحيح' }, { status: 400, headers: noStore })
+    }
+
     const apptData = await readDocument(`appointments/${appointmentId}`)
     if (!apptData || ![apptData.clinic_id, apptData.clinicId].includes(staff.clinicId)) {
       return NextResponse.json({ error: 'الحجز غير موجود في هذه العيادة' }, { status: 404, headers: noStore })
@@ -66,9 +72,9 @@ async function handlePOST(
     }
 
     if (paymentMethod) {
-      updatePayload.paymentMethod = String(paymentMethod)
+      updatePayload.paymentMethod = String(paymentMethod).slice(0, 40)
     }
-    if (amount !== undefined && amount !== null && Number.isFinite(Number(amount))) {
+    if (amountGiven) {
       updatePayload.collectedAmount = Number(amount)
     } else if (apptData.paymentStatus === 'partial' || apptData.netTotal !== undefined) {
       // Paying on the way out: settle the whole bill (consultation + internal
@@ -144,7 +150,7 @@ async function handlePOST(
   } catch (err: any) {
     console.error('Error in payment confirm POST:', err)
     return NextResponse.json(
-      { error: 'فشل في تأكيد استلام الدفع: ' + (err?.message || '') },
+      { error: publicErrorMessage(err, 'فشل في تأكيد استلام الدفع، حاول مرة أخرى') },
       { status: 500, headers: noStore }
     )
   }

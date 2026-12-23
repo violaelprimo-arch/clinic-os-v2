@@ -119,8 +119,8 @@ function AssistantAccountForm({
     if (takenIdentities.includes(ident)) {
       return toast.error(isRtl ? 'اسم الدخول ده مستخدم لحساب تاني' : 'That login is used by another account')
     }
-    if (password && password.length < 6) {
-      return toast.error(isRtl ? 'كلمة المرور لازم تكون 6 حروف على الأقل' : 'Password must be at least 6 characters')
+    if (password && password.length < 8) {
+      return toast.error(isRtl ? 'كلمة المرور لازم تكون 8 حروف على الأقل' : 'Password must be at least 8 characters')
     }
     const branch = branches.find((b) => b.id === branchId) || branches[0]
     const next: AssistantAccountDraft = {

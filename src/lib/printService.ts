@@ -5,6 +5,7 @@
  * eliminating all website UI artifacts (modals, overlays, sidebars, buttons, backgrounds).
  */
 
+import { escapeHtmlDeep, safeCssImageUrl, safeHexColor } from '@/lib/safe-markup'
 import { formatPrescriptionDoctorName } from '@/lib/prescription-clinic'
 import { RX_PRINT_PAGINATION_CSS, RX_PRINT_PAGINATION_SCRIPT } from '@/lib/rx-print-pagination'
 
@@ -322,7 +323,9 @@ export function printHtmlViaIframe(htmlContent: string, pageSize: '80mm' | 'a4' 
  * Formatted for standard 80mm thermal receipt rolls with 72mm safe printable width.
  * Zero margin cutoffs, compact vertical rhythm, no trailing blank roll output.
  */
-export function generateThermalReceiptHtml(data: ThermalReceiptData): string {
+export function generateThermalReceiptHtml(input: ThermalReceiptData): string {
+  // Names and notes are typed by visitors: escape everything once, here.
+  const data = escapeHtmlDeep(input)
   const methodLabel =
     data.paymentMethod === 'instapay'
       ? 'InstaPay (انستاباي)'
@@ -614,7 +617,9 @@ export function generateThermalReceiptHtml(data: ThermalReceiptData): string {
  * TASK 3.A: Examination Ticket (80mm Thermal Paper)
  * Clean, high-impact admission slip for the patient showing queue number prominently.
  */
-export function generateExaminationTicketHtml(data: ExaminationTicketData): string {
+export function generateExaminationTicketHtml(input: ExaminationTicketData): string {
+  // Names and notes are typed by visitors: escape everything once, here.
+  const data = escapeHtmlDeep(input)
   const isPaid = data.paymentStatus === 'paid'
   const isPending = data.paymentStatus === 'pending_verification' || data.paymentStatus === 'pending'
   const statusLabel = isPaid ? 'تم السداد' : isPending ? 'بانتظار تأكيد السداد' : 'غير مسدد'
@@ -792,7 +797,9 @@ export function generateExaminationTicketHtml(data: ExaminationTicketData): stri
  * TASK 3.C: Medical Examination Report (A4 Document)
  * Official clinical report for medical records, patient history, and referrals.
  */
-export function generateMedicalReportHtml(data: MedicalReportData): string {
+export function generateMedicalReportHtml(input: MedicalReportData): string {
+  // Names and notes are typed by visitors: escape everything once, here.
+  const data = escapeHtmlDeep(input)
   return `<!DOCTYPE html>
 <html dir="rtl" lang="ar">
 <head>
@@ -994,7 +1001,9 @@ export function generateMedicalReportHtml(data: MedicalReportData): string {
  * TASK 3.D & TASK 13: Clean, multi-page A4 Financial Report HTML
  * Isolated table styling with repeating headers and executive KPIs.
  */
-export function generateFinancialReportHtml(data: FinancialReportPrintData): string {
+export function generateFinancialReportHtml(input: FinancialReportPrintData): string {
+  // Names and notes are typed by visitors: escape everything once, here.
+  const data = escapeHtmlDeep(input)
   const totalExpenses = data.totals.expenses || 0
   const paidPurchases = data.totals.paidPurchases || 0
   const totalRefunded = data.totals.refunded || 0
@@ -1326,16 +1335,17 @@ export function generateFinancialReportHtml(data: FinancialReportPrintData): str
 /**
  * TASK 8 & PHASE 3: Modern Premium Medical Prescription A4 & A5 HTML
  */
-export function generateA4PrescriptionHtml(data: PrescriptionPrintData): string {
-  const pColor = data.primaryColor || '#061A38'
-  const sColor = data.secondaryColor || '#087CF4'
+export function generateA4PrescriptionHtml(input: PrescriptionPrintData): string {
+  // Names and notes are typed by visitors: escape everything once, here.
+  const data = escapeHtmlDeep(input)
+  const sColor = safeHexColor(input.secondaryColor)
   const isA5 = data.pageSize === 'a5'
   const showHeaderFooter = data.showHeaderFooter !== false
   const isCustom = data.templateMode === 'custom' && !!data.prescriptionTemplateUrl
   const safeOffset = typeof data.topOffset === 'number' && data.topOffset <= 60 && data.topOffset >= 0 ? data.topOffset : 25
   const shouldPrintBg = isCustom && data.printBackground !== false
 
-  const escape = (value?: string) => (value || '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  const escape = (value?: string) => value || ''
   const doctorName = escape(formatPrescriptionDoctorName(data.doctorName, data.doctorTitle || 'د.'))
   const specialty = escape(data.specialty)
   const credentials = escape([data.degreeTitle || data.certificationTitle, data.certificationEntity].filter(Boolean).join(' • '))
@@ -1402,7 +1412,7 @@ export function generateA4PrescriptionHtml(data: PrescriptionPrintData): string 
       break-inside: avoid !important;
       page-break-after: avoid !important;
       break-after: avoid !important;
-      ${shouldPrintBg ? `background-image: url('${data.prescriptionTemplateUrl}'); background-size: 100% 100%; background-repeat: no-repeat; background-position: center;` : ''}
+      ${shouldPrintBg ? `background-image: url('${safeCssImageUrl(input.prescriptionTemplateUrl)}'); background-size: 100% 100%; background-repeat: no-repeat; background-position: center;` : ''}
       ${shouldPrintBg ? `padding-top: ${safeOffset}%;` : ''}
     }
 
@@ -2029,7 +2039,9 @@ ${RX_PRINT_PAGINATION_CSS}
 /**
  * Generates an isolated, print-ready A4 HTML document for Patients Records & List.
  */
-export function generatePatientsReportHtml(data: PatientsReportPrintData): string {
+export function generatePatientsReportHtml(input: PatientsReportPrintData): string {
+  // Names and notes are typed by visitors: escape everything once, here.
+  const data = escapeHtmlDeep(input)
   const periodLabel = data.fromDate || data.toDate
     ? `من: ${data.fromDate || 'البداية'} &nbsp; إلى: ${data.toDate || 'اليوم'}`
     : 'كافة الفترات المسجلة'

@@ -62,17 +62,16 @@ export async function GET(
       ...rawSafe
     } = clinicDoc
 
-    const safeAssistants = Array.isArray(rawSafe.assistants)
-      ? rawSafe.assistants.map((a: any) => {
-          const { password, passwordHash, ...cleanA } = a
-          return cleanA
-        })
-      : []
+    const withoutPasswords = (accounts: unknown) => (Array.isArray(accounts) ? accounts : []).map((a: any) => {
+      const { password, passwordHash, ...clean } = a
+      return clean
+    })
 
     const privateClinic = {
       ...rawSafe,
       id: clinicId,
-      assistants: safeAssistants
+      assistants: withoutPasswords(rawSafe.assistants),
+      labAccounts: withoutPasswords(rawSafe.labAccounts),
     }
 
     return NextResponse.json({

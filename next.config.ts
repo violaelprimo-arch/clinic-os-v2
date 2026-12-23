@@ -1,5 +1,6 @@
 import type { NextConfig } from "next";
 import { execSync } from "node:child_process";
+import { securityHeaders } from "./src/lib/security-headers";
 
 // One id per deployed build. Cloudflare Workers Builds exposes the commit SHA;
 // local builds fall back to git, then to the build time.
@@ -26,6 +27,10 @@ const nextConfig: NextConfig = {
   // full reload on its next navigation instead of mixing old JS/CSS with the
   // new pages (the "old design shows, then the new one" effect after deploys).
   deploymentId,
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders(process.env.NODE_ENV === "development") }];
+  },
   env: {
     NEXT_PUBLIC_APP_VERSION: deploymentId,
   },

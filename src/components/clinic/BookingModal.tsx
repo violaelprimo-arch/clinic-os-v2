@@ -404,6 +404,7 @@ export function BookingModal({
     patientCode?: string | number
     /** In-app path of the patient's own file (signed QR link). */
     patientFileUrl?: string
+    returningPatient?: boolean
     bookingType?: 'clinic' | 'lab'
     queueNumber: number
     aheadCount: number
@@ -751,6 +752,7 @@ export function BookingModal({
         appointmentId: newApptId,
         patientCode: bookData?.patientCode || '',
         patientFileUrl: typeof bookData?.patientFileUrl === 'string' ? bookData.patientFileUrl : '',
+        returningPatient: bookData?.returningPatient === true,
         bookingType: 'clinic',
         queueNumber: myQueueNumber,
         aheadCount: Number(bookData?.aheadCount ?? 0),
@@ -1203,6 +1205,20 @@ export function BookingModal({
                 </dl>
                 <p className="mt-2 text-[0.6875rem] font-bold text-slate-500 dark:text-slate-400">
                   {isRtl ? 'امسح الـ QR أو دوس الزرار تحت عشان تفتح ملفك. متشاركش الكود مع حد.' : 'Scan the QR or tap the button below to open your file. Keep the code private.'}
+                </p>
+              </div>
+            )}
+
+            {portalOpen && bookingSuccess.returningPatient && !bookingSuccess.patientCode && (
+              <div className="rounded-2xl bg-[#087CF4]/[0.06] p-4 ring-1 ring-[#087CF4]/15 dark:bg-[#087CF4]/10">
+                <div className="flex items-center gap-2 text-sm font-black text-slate-900 dark:text-white">
+                  <FolderHeart className="size-4 text-[#087CF4]" />
+                  {isRtl ? 'ليك ملف طبي في العيادة' : 'You already have a medical file here'}
+                </div>
+                <p className="mt-2 text-xs font-bold text-slate-500 dark:text-slate-400">
+                  {isRtl
+                    ? 'لحماية بياناتك، كود المريض بيوصلك على واتساب رقمك بس. لو مش معاك، اطلبه من الاستقبال.'
+                    : 'To protect your data, your patient code is only sent to your WhatsApp. If you do not have it, ask reception.'}
                 </p>
               </div>
             )}

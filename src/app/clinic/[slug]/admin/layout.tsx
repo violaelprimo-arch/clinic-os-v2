@@ -1,4 +1,6 @@
 'use client'
+
+import { safeHexColor } from '@/lib/safe-markup'
 import { DynamicTheme } from '@/components/DynamicTheme'
 import { use, useEffect, useState, useMemo, useRef } from 'react'
 import Link from 'next/link'
@@ -610,7 +612,7 @@ export default function AdminLayout({
   return (
     <div className="flex h-screen bg-background font-sans overflow-hidden text-foreground print:block print:h-auto print:overflow-visible print:bg-white transition-colors duration-200" dir={dir}>
       <DynamicTheme color={primaryColor} />
-      <style dangerouslySetInnerHTML={{ __html: `:root { --primary: ${primaryColor}; }` }} />
+      <style dangerouslySetInnerHTML={{ __html: `:root { --primary: ${safeHexColor(primaryColor)}; }` }} />
 
       <ClinicSidebar {...sidebarProps} />
 

@@ -1,6 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { verifyPassword, hashPassword, createSessionToken } from '@/lib/auth-crypto'
 import { queryDocumentsByField, writeDocument } from '@/lib/server/firebase-rest'
+import { ApiError, assertSameOrigin } from '@/lib/server/owner-access'
+import { createLoginGuard, DUMMY_PASSWORD_HASH } from '@/lib/server/login-guard'
+
+// One answer for "no account", "no password yet" and "wrong password".
+const WRONG_CREDENTIALS = 'رقم الهاتف أو كلمة المرور غير صحيحة. تقدر تدخل بكود المريض أو تدوس "نسيت كلمة المرور".'
 
 function normalizePhone(p: string): string {
   return String(p || '').replace(/\D/g, '').replace(/^20/, '0')
@@ -8,10 +13,11 @@ function normalizePhone(p: string): string {
 
 export async function POST(req: NextRequest) {
   try {
+    assertSameOrigin(req)
     const body = await req.json().catch(() => ({}))
     const { slug = 'zizo', phone, password } = body
 
-    if (!phone || !password) {
+    if (!phone || !password || typeof password !== 'string' || password.length > 1024 || String(phone).length > 30) {
       return NextResponse.json(
         { error: 'يرجى إدخال رقم الهاتف وكلمة المرور' },
         { status: 400 }
@@ -28,6 +34,10 @@ export async function POST(req: NextRequest) {
     }
     const clinicId = String(clinics[0].id)
 
+    const guard = createLoginGuard(req, 'patient-login', `${clinicId}|${normalizedInputPhone}`)
+    const locked = await guard.begin()
+    if (locked) return locked
+
     const variants = [...new Set([
       cleanPhone,
       normalizedInputPhone,
@@ -43,26 +53,10 @@ export async function POST(req: NextRequest) {
       normalizePhone(String(acc.phone || '')) === normalizedInputPhone
     ))
 
-    if (userDoc) {
-      const storedPassword = userDoc.passwordHash || userDoc.password
-
-      if (!storedPassword || String(storedPassword).trim() === '') {
-        return NextResponse.json(
-          {
-            error:
-              'لم يتم تعيين كلمة مرور لهذا الحساب بعد. يرجى إنشاء حساب جديد بكلمة مرور أو مراجعة إدارة العيادة.'
-          },
-          { status: 403 }
-        )
-      }
-
-      const isMatch = await verifyPassword(String(password), String(storedPassword))
-      if (!isMatch) {
-        return NextResponse.json(
-          { error: 'كلمة المرور غير صحيحة' },
-          { status: 401 }
-        )
-      }
+    const storedPassword = String(userDoc?.passwordHash || userDoc?.password || '').trim()
+    const isMatch = await verifyPassword(password, storedPassword || DUMMY_PASSWORD_HASH)
+    if (userDoc && storedPassword && isMatch) {
+      await guard.succeed()
 
       // Automatically upgrade legacy plaintext password to secure cryptographic hash
       if (!userDoc.passwordHash) {
@@ -93,7 +87,6 @@ export async function POST(req: NextRequest) {
 
       const response = NextResponse.json({
         success: true,
-        token,
         patient: patientData
       })
 
@@ -114,11 +107,10 @@ export async function POST(req: NextRequest) {
     // Existing patients without credentials must use a verified registration
     // or recovery workflow.
 
-    return NextResponse.json(
-      { error: 'رقم الهاتف غير مسجل في هذه العيادة. يرجى إنشاء حساب جديد.' },
-      { status: 404 }
-    )
+    await guard.fail(clinicId)
+    return NextResponse.json({ error: WRONG_CREDENTIALS }, { status: 401 })
   } catch (error: any) {
+    if (error instanceof ApiError) return NextResponse.json({ error: error.message }, { status: error.status })
     console.error('Patient login API error:', error)
     return NextResponse.json(
       { error: 'تعذر تسجيل الدخول حاليًا، حاول مرة أخرى.' },

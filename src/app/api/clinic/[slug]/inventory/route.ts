@@ -26,6 +26,7 @@ import {
   reversePurchaseServer,
   upsertInventoryItemServer,
 } from '@/lib/server/erp-store'
+import { publicErrorMessage } from '@/lib/server/public-error'
 
 export const dynamic = 'force-dynamic'
 
@@ -347,7 +348,7 @@ export async function POST(
     const msg =
       err?.message === 'DUPLICATE_INVENTORY_ITEM'
         ? 'يوجد صنف مسجل بنفس الاسم والوحدة بالفعل.'
-        : err?.message || 'حدث خطأ أثناء تنفيذ العملية'
+        : publicErrorMessage(err, 'حدث خطأ أثناء تنفيذ العملية')
     const status = err instanceof FirestoreQuotaError ? 503 : 400
     return NextResponse.json({ error: msg }, { status, headers: noStore })
   }

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { writeDocument, createDocument } from '@/lib/server/firebase-rest'
 import { authenticateOwnerRequest } from '@/lib/server/owner-access'
 import { hashPassword } from '@/lib/auth-crypto'
+import { publicErrorMessage } from '@/lib/server/public-error'
 
 const DEFAULT_SCHEDULE = [
   { id: 'saturday', day: 'السبت', isOpen: true, start: '10:00', end: '22:00' },
@@ -510,6 +511,6 @@ export async function POST(req: NextRequest) {
     })
   } catch (error: any) {
     console.error('Error seeding clinics:', error)
-    return NextResponse.json({ error: error.message || 'Unknown error' }, { status: 500 })
+    return NextResponse.json({ error: publicErrorMessage(error, 'Unknown error') }, { status: 500 })
   }
 }

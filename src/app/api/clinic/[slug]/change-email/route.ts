@@ -3,6 +3,7 @@ import { verifyPassword, createSessionToken } from '@/lib/auth-crypto'
 import { normalizeDoctorEmail } from '@/lib/clinic-credential-policy'
 import { getClinicDoctorAccount } from '@/lib/server/clinic-credential-access'
 import { createDocument, writeDocument } from '@/lib/server/firebase-rest'
+import { createLoginGuard } from '@/lib/server/login-guard'
 import { updateClinicMetaInRoom } from '@/lib/server/queue-room-client'
 
 export async function POST(
@@ -41,10 +42,16 @@ export async function POST(
       return NextResponse.json({ error: 'هذا البريد مستخدم لحساب مساعد داخل العيادة' }, { status: 409 })
     }
 
+    const guard = createLoginGuard(req, 'confirm-password', clinicId)
+    const locked = await guard.begin()
+    if (locked) return locked
     const stored = clinic.doctorPasswordHash || clinic.doctorPassword
     if (typeof stored !== 'string' || !(await verifyPassword(currentPassword, stored))) {
+      await guard.fail(clinicId)
       return NextResponse.json({ error: 'كلمة المرور الحالية غير صحيحة' }, { status: 401 })
     }
+
+    await guard.succeed()
 
     const changedAt = new Date().toISOString()
     const patch = {

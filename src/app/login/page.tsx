@@ -50,7 +50,8 @@ export default function UniversalClinicLogin() {
       if (!res.ok || !data.success) {
         throw new Error(data.error || 'تعذر تسجيل الدخول بحساب جوجل')
       }
-      localStorage.setItem('clinic_session_token', data.token)
+      // The session lives only in the HttpOnly cookie, out of reach of scripts.
+        localStorage.removeItem('clinic_session_token')
       localStorage.setItem('clinic_role', 'doctor')
       localStorage.removeItem('clinic_locked_branch')
       localStorage.removeItem('clinic_locked_branch_name')
@@ -101,8 +102,8 @@ export default function UniversalClinicLogin() {
     if (!resetOtp.trim() || !newPassword.trim()) {
       return setError(isRtl ? 'يرجى إدخال الكود وكلمة المرور الجديدة' : 'Please enter OTP and new password')
     }
-    if (newPassword.length < 6) {
-      return setError(isRtl ? 'يجب ألا تقل كلمة المرور الجديدة عن 6 خانات' : 'New password must be at least 6 characters')
+    if (newPassword.length < 8) {
+      return setError(isRtl ? 'يجب ألا تقل كلمة المرور الجديدة عن 8 خانات' : 'New password must be at least 8 characters')
     }
     if (newPassword !== newPasswordConfirm) {
       return setError(isRtl ? 'كلمتا المرور غير متطابقتين' : 'Passwords do not match')
@@ -161,7 +162,8 @@ export default function UniversalClinicLogin() {
               : 'Firebase authentication failed. Please retry or contact support.')
           }
         }
-        localStorage.setItem('clinic_session_token', data.token)
+        // The session lives only in the HttpOnly cookie, out of reach of scripts.
+        localStorage.removeItem('clinic_session_token')
         localStorage.setItem('clinic_role', data.user.role)
         if (data.user.role === 'assistant' && data.user.branchId) {
           localStorage.setItem('clinic_selected_branch', data.user.branchId)

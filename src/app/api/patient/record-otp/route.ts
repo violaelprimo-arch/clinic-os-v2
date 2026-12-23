@@ -1,31 +1,19 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { readDocument, queryDocuments, queryDocumentsByField } from '@/lib/server/firebase-rest'
+import { readDocument, queryDocumentsByField, queryDocumentsByFields } from '@/lib/server/firebase-rest'
 import { createSessionToken, verifySessionToken, hashPassword, verifyPassword } from '@/lib/auth-crypto'
-import { sendWhatsAppNotification } from '@/lib/whatsapp'
+import { assertSameOrigin, ApiError } from '@/lib/server/owner-access'
+import { limitAction } from '@/lib/server/login-guard'
+import { getClientIp } from '@/lib/server/edge-resilience'
+import { maskPhoneNumber, normalizePhone } from '@/lib/server/record-access'
+import { recordSecurityEvent } from '@/lib/server/security-events'
+import { generateSixDigitCode, sendPatientCodeOnWhatsApp } from '@/lib/server/patient-code-delivery'
 
-function normalizePhone(raw?: string): string {
-  if (!raw) return ''
-  let clean = String(raw).replace(/\D/g, '')
-  if (clean.startsWith('20') && clean.length > 10) {
-    clean = clean.slice(2)
-  }
-  if (!clean.startsWith('0') && clean.length === 10) {
-    clean = '0' + clean
-  }
-  return clean
-}
-
-export function maskPhoneNumber(phone?: string): string {
-  if (!phone) return ''
-  const clean = normalizePhone(phone)
-  if (clean.length < 7) return clean
-  const prefix = clean.slice(0, 3)
-  const suffix = clean.slice(-4)
-  return `${prefix}****${suffix}`
-}
+const noStore = { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' }
+const HOUR = 60 * 60_000
 
 export async function POST(req: NextRequest) {
   try {
+    assertSameOrigin(req)
     const body = await req.json().catch(() => ({}))
     const { action, slug, recordId, recordType, phone, code, challengeToken } = body
 
@@ -33,11 +21,20 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: 'بيانات الطلب غير مكتملة' }, { status: 400 })
     }
 
-    const decodedId = decodeURIComponent(recordId)
+    const decodedId = decodeURIComponent(String(recordId))
+    if (!/^[^/.\s]{1,200}$/.test(decodedId) || typeof slug !== 'string') {
+      return NextResponse.json({ error: 'بيانات الطلب غير صالحة' }, { status: 400 })
+    }
+
+    const limited = await limitAction('record-otp-ip', getClientIp(req), 40, HOUR) ||
+      (action === 'request-otp' ? await limitAction('record-otp-send', `${slug}|${decodedId}`, 6, HOUR) : null)
+    if (limited) {
+      recordSecurityEvent({ type: 'OTP_LOCKED', request: req, route: 'patient/record-otp' })
+      return limited
+    }
 
     // 1. Resolve clinic
-    const allClinics = await queryDocuments('clinics')
-    const clinic = allClinics.find((c: any) => c.slug === slug)
+    const [clinic] = await queryDocumentsByField('clinics', 'slug', slug, 1)
     if (!clinic) {
       return NextResponse.json({ error: 'العيادة غير موجودة' }, { status: 404 })
     }
@@ -74,12 +71,7 @@ export async function POST(req: NextRequest) {
       // Invoice
       let appt: any = await readDocument(`appointments/${decodedId}`)
       if (!appt) {
-        const clinicAppts = await queryDocuments('appointments')
-        appt = clinicAppts.find(
-          (a: any) =>
-            (a.clinic_id === clinic.id || a.clinicId === clinic.id) &&
-            (a.invoiceNumber === decodedId || a.id === decodedId)
-        )
+        [appt] = await queryDocumentsByFields('appointments', { clinic_id: String(clinic.id), invoiceNumber: decodedId }, 1)
       }
 
       if (!appt || (appt.clinic_id !== clinic.id && appt.clinicId !== clinic.id)) {
@@ -112,7 +104,7 @@ export async function POST(req: NextRequest) {
       }
 
       // Generate 6-digit OTP
-      const otpCode = Math.floor(100000 + Math.random() * 900000).toString()
+      const otpCode = generateSixDigitCode()
       const hashedOtp = await hashPassword(otpCode)
       const expiresAt = Date.now() + 10 * 60 * 1000 // 10 minutes
 
@@ -128,47 +120,30 @@ export async function POST(req: NextRequest) {
         expiresAt
       })
 
-      // Attempt sending OTP via Meta WhatsApp Cloud API if configured
-      let whatsappSent = false
-      const docName = clinic.doctorName ? `د. ${clinic.doctorName}` : clinic.clinicName || 'العيادة'
       const recordTitle = recordType === 'prescription' ? 'الروشتة الطبية' : 'الفاتورة الإلكترونية'
       const whatsappMsg = `مرحباً بك في ${clinic.clinicName || 'Yalla Clinic'}.\nرمز التحقق الخاص بك لفتح ${recordTitle} هو: *${otpCode}*\nصلاحية الرمز 10 دقائق. يُرجى عدم مشاركته مع أي شخص.`
-
-      try {
-        const sendResult = await sendWhatsAppNotification({
-          clinicId: String(clinic.id || ''),
-          to: String(normalizedRecordPhone || ''),
-          appointmentId: String(decodedId || ''),
-          patientName: String(recordPatientName || 'المريض'),
-          clinicName: String(clinic.clinicName || clinic.name || 'Yalla Clinic'),
-          type: 'PRESCRIPTION_READY',
-          data: {
-            message: whatsappMsg,
-            otp: otpCode,
-            recordTitle
-          },
-          idempotencyKey: `otp_${decodedId}_${otpCode}_${Date.now()}`
-        })
-        whatsappSent = sendResult.success
-      } catch (err) {
-        console.warn('WhatsApp OTP delivery error:', err)
+      // Outside production the code is shown on screen instead of being sent.
+      const showCode = process.env.NODE_ENV !== 'production'
+      const sent = showCode || await sendPatientCodeOnWhatsApp({
+        clinicId: String(clinic.id),
+        phone: normalizedRecordPhone,
+        message: whatsappMsg,
+        idempotencyKey: `record_otp_${crypto.randomUUID()}`,
+      })
+      if (!sent) {
+        return NextResponse.json(
+          { error: 'تعذر إرسال رمز التحقق على واتساب حالياً. اطلب من استقبال العيادة يبعتلك الرابط مرة تانية.', code: 'OTP_NOT_DELIVERED' },
+          { status: 503, headers: noStore },
+        )
       }
-
-      const isDemo = slug === 'yalla-demo' || process.env.NODE_ENV !== 'production'
 
       return NextResponse.json({
         success: true,
-        message: 'تم إرسال رمز التحقق إلى رقم هاتفك',
+        message: 'تم إرسال رمز التحقق على واتساب رقمك المسجل',
         maskedPhone: maskPhoneNumber(normalizedRecordPhone),
         challengeToken,
-        // For demo clinics or test environments, surface demoCode for quick testing
-        demoCode: isDemo || !whatsappSent ? otpCode : undefined
-      }, {
-        headers: {
-          'Cache-Control': 'private, no-store',
-          'X-Robots-Tag': 'noindex, nofollow'
-        }
-      })
+        demoCode: showCode ? otpCode : undefined,
+      }, { headers: noStore })
     }
 
     // -------------------------------------------------------------
@@ -198,9 +173,19 @@ export async function POST(req: NextRequest) {
         return NextResponse.json({ error: 'انتهت صلاحية رمز التحقق، يرجى طلب رمز جديد' }, { status: 400 })
       }
 
+      // 5 tries per code, and a used code can never be replayed.
+      const tries = await limitAction('record-otp-verify', String(challengeToken), 5, 15 * 60_000)
+      if (tries) {
+        recordSecurityEvent({ type: 'OTP_LOCKED', request: req, route: 'patient/record-otp', clinicId: String(clinic.id) })
+        return tries
+      }
       const isValidCode = await verifyPassword(String(code).trim(), String(payload.hashedOtp))
       if (!isValidCode) {
         return NextResponse.json({ error: 'رمز التحقق غير صحيح، يرجى التأكد وإعادة المحاولة' }, { status: 400 })
+      }
+
+      if (await limitAction('record-otp-used', String(challengeToken), 1, 15 * 60_000)) {
+        return NextResponse.json({ error: 'الرمز ده اتستخدم قبل كده، اطلب رمز جديد' }, { status: 400 })
       }
 
       // Success: Issue trusted patient session cookie (valid 30 days)
@@ -216,7 +201,6 @@ export async function POST(req: NextRequest) {
       const response = NextResponse.json({
         success: true,
         message: 'تم تأكيد الهوية بنجاح',
-        token: patientToken
       }, {
         headers: {
           'Cache-Control': 'private, no-store',
@@ -238,7 +222,8 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({ error: 'إجراء غير مدعوم' }, { status: 400 })
   } catch (error: any) {
-    console.error('record-otp error:', error)
-    return NextResponse.json({ error: error.message || 'خطأ في معالجة التحقق' }, { status: 500 })
+    if (error instanceof ApiError) return NextResponse.json({ error: error.message }, { status: error.status })
+    console.error('record-otp error:', error instanceof Error ? error.message : 'UNKNOWN')
+    return NextResponse.json({ error: 'تعذر التحقق حالياً. حاول مرة أخرى.' }, { status: 500 })
   }
 }

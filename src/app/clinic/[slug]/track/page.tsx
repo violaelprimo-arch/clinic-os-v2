@@ -1,5 +1,6 @@
 'use client'
 
+import { safeHexColor } from '@/lib/safe-markup'
 import { use, useEffect, useState, useMemo, useCallback } from 'react'
 import { useSearchParams } from 'next/navigation'
 import {
@@ -393,7 +394,7 @@ export default function TrackQueuePage({
       className="min-h-screen bg-gradient-to-b from-background via-background to-secondary/20 text-foreground font-sans transition-colors duration-200"
       dir={dir}
     >
-      <style dangerouslySetInnerHTML={{ __html: `:root { --primary: ${primaryColor}; }` }} />
+      <style dangerouslySetInnerHTML={{ __html: `:root { --primary: ${safeHexColor(primaryColor)}; }` }} />
 
       {/* Top Header */}
       <header className="sticky top-0 z-40 bg-card/85 backdrop-blur-xl border-b border-border shadow-xs">

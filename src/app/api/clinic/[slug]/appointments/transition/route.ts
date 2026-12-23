@@ -7,6 +7,7 @@ import {
 } from '@/lib/server/queue-transition'
 import { isFirestoreQuotaError } from '@/lib/server/firebase-rest'
 import { withIdempotency } from '@/lib/server/idempotency'
+import { publicErrorMessage } from '@/lib/server/public-error'
 
 export const dynamic = 'force-dynamic'
 
@@ -46,7 +47,7 @@ async function handlePOST(
     console.error('Error in transition POST:', err)
     const isQuota = isFirestoreQuotaError(err)
     return NextResponse.json(
-      { error: isQuota ? 'FIRESTORE_QUOTA_EXHAUSTED' : 'INTERNAL_TRANSITION_ERROR', detail: err?.message || '' },
+      { error: isQuota ? 'FIRESTORE_QUOTA_EXHAUSTED' : 'INTERNAL_TRANSITION_ERROR', detail: publicErrorMessage(err, '') },
       { status: isQuota ? 503 : 500, headers: noStore },
     )
   }

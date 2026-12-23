@@ -4,6 +4,7 @@ import { readDocument, queryDocumentsByField, queryDocuments } from '@/lib/serve
 import { fetchBranchesForClinic } from '@/lib/server/clinic-branches'
 import { prescriptionClinicDetails } from '@/lib/prescription-clinic'
 import { authorizeRecordAccess, generateRecordShareToken, maskPhoneNumber } from '@/lib/server/record-access'
+import { publicErrorMessage } from '@/lib/server/public-error'
 
 export async function GET(
   req: NextRequest,
@@ -207,7 +208,7 @@ export async function GET(
       }
     })
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Error fetching prescription' }, {
+    return NextResponse.json({ error: publicErrorMessage(error, 'تعذر فتح الروشتة حالياً') }, {
       status: 500,
       headers: {
         'Cache-Control': 'private, no-store',

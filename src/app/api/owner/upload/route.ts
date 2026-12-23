@@ -1,6 +1,7 @@
 import { imageLimitMB } from '@/lib/profilePhoto'
 import { NextRequest, NextResponse } from 'next/server'
 import { requireOwner, apiFailure, ApiError } from '@/lib/server/owner-access'
+import { detectUploadImage } from '@/lib/server/image-signature'
 import { googleAccessToken, getFirebaseServerCredentials } from '@/lib/server/firebase-rest'
 
 export async function POST(request: NextRequest) {
@@ -55,20 +56,8 @@ export async function POST(request: NextRequest) {
       throw new ApiError(400, 'HEIC_NOT_SUPPORTED', 'صيغة HEIC غير مدعومة مباشرة')
     }
 
-    const isJpeg = bytes[0] === 0xFF && bytes[1] === 0xD8 && bytes[2] === 0xFF
-    const isPng =
-      bytes[0] === 0x89 &&
-      bytes[1] === 0x50 &&
-      bytes[2] === 0x4E &&
-      bytes[3] === 0x47 &&
-      bytes[4] === 0x0D &&
-      bytes[5] === 0x0A &&
-      bytes[6] === 0x1A &&
-      bytes[7] === 0x0A
-    const isRiff = bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46
-    const isWebp = bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50
-
-    if (!isJpeg && !isPng && !(isRiff && isWebp)) {
+    const detected = detectUploadImage(bytes)
+    if (!detected) {
       throw new ApiError(400, 'INVALID_IMAGE_BYTES', 'محتوى الملف غير صالح أو تالف ولا يتطابق مع صورة JPEG أو PNG أو WebP')
     }
 
@@ -77,21 +66,17 @@ export async function POST(request: NextRequest) {
       process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET || `${project}.firebasestorage.app`
     const token = await googleAccessToken('storage')
 
-    const cleanName = file.name
-      .toLowerCase()
-      .replace(/[^a-z0-9.]/g, '_')
-      .replace(/_+/g, '_')
-    const objectName = `landing_assets/${folder}/${crypto.randomUUID()}_${cleanName}`
+    const objectName = `landing_assets/${folder}/${crypto.randomUUID()}.${detected.ext}`
     const downloadToken = crypto.randomUUID()
     const boundary = crypto.randomUUID()
     const metadata = JSON.stringify({
       name: objectName,
-      contentType: file.type,
+      contentType: detected.contentType,
       metadata: { firebaseStorageDownloadTokens: downloadToken },
     })
     const body = new Blob([
       `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n`,
-      `--${boundary}\r\nContent-Type: ${file.type}\r\n\r\n`,
+      `--${boundary}\r\nContent-Type: ${detected.contentType}\r\n\r\n`,
       file,
       `\r\n--${boundary}--\r\n`,
     ])

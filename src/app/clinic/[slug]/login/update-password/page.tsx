@@ -88,8 +88,8 @@ export default function UpdatePassword({ params }: { params: Promise<{ slug: str
       setError(isRtl ? 'اكتب رمز التحقق اللي وصلك على الواتساب.' : 'Please enter the verification code.')
       return
     }
-    if (password.length < 6) {
-      setError(isRtl ? 'يجب ألا تقل كلمة المرور الجديدة عن 6 خانات.' : 'Password must be at least 6 characters.')
+    if (password.length < 8) {
+      setError(isRtl ? 'يجب ألا تقل كلمة المرور الجديدة عن 8 خانات.' : 'Password must be at least 8 characters.')
       return
     }
     if (password !== confirmPassword) {

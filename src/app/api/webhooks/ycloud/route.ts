@@ -4,6 +4,7 @@ import {
   verifyYCloudWebhookSignature,
   listWabaPhoneNumbers
 } from '@/lib/server/ycloud-service'
+import { recordSecurityEvent } from '@/lib/server/security-events'
 import {
   readDocument,
   writeDocument,
@@ -36,19 +37,14 @@ export async function POST(req: NextRequest) {
       req.headers.get('ycloud-signature') || req.headers.get('YCloud-Signature')
     const webhookSecret = getYCloudWebhookSecret()
 
-    if (webhookSecret) {
-      const verification = verifyYCloudWebhookSignature(rawBody, signatureHeader, webhookSecret)
-      if (!verification.valid) {
-        console.warn('[YCloud Webhook] Signature verification failed:', verification.error)
-        return NextResponse.json(
-          { error: 'INVALID_SIGNATURE', reason: verification.error },
-          { status: 401, headers: noStore }
-        )
-      }
-    } else {
-      console.warn(
-        '[YCloud Webhook] YCLOUD_WEBHOOK_SECRET is not configured on server. Skipping cryptographic verification.'
-      )
+    // Without the shared secret nobody can prove an event is from YCloud, and
+    // these events change a clinic's WhatsApp settings: refuse them all.
+    const verification = webhookSecret
+      ? verifyYCloudWebhookSignature(rawBody, signatureHeader, webhookSecret)
+      : { valid: false, error: 'SECRET_NOT_CONFIGURED' }
+    if (!verification.valid) {
+      recordSecurityEvent({ type: 'WEBHOOK_REJECTED', request: req, route: 'webhooks/ycloud', reason: verification.error })
+      return NextResponse.json({ error: 'INVALID_SIGNATURE' }, { status: 401, headers: noStore })
     }
 
     // 3. Parse JSON safely
@@ -201,7 +197,7 @@ export async function POST(req: NextRequest) {
   } catch (err: any) {
     console.error('[YCloud Webhook] Handler error:', err)
     return NextResponse.json(
-      { error: 'WEBHOOK_INTERNAL_ERROR', detail: err?.message || '' },
+      { error: 'WEBHOOK_INTERNAL_ERROR' },
       { status: 500, headers: noStore }
     )
   }

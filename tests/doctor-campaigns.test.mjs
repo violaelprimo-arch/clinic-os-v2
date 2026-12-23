@@ -317,7 +317,9 @@ test('doctor reset code goes on WhatsApp from the owner number, then the clinic 
 
 test('patient forgot-password code is sent from the clinic own WhatsApp number', async () => {
   const { readFile } = await import('node:fs/promises')
-  const src = await readFile(new URL('../src/app/api/patient/forgot-password/send-otp/route.ts', import.meta.url), 'utf8')
+  const route = await readFile(new URL('../src/app/api/patient/forgot-password/send-otp/route.ts', import.meta.url), 'utf8')
+  assert.match(route, /sendPatientCodeOnWhatsApp\(\{\s*clinicId/)
+  const src = await readFile(new URL('../src/lib/server/patient-code-delivery.ts', import.meta.url), 'utf8')
   assert.match(src, /clinic_whatsapp_configs\/\$\{clinicId\}/)
   assert.match(src, /sendWpSenderMessage\(\{\s*clinicId/)
   assert.doesNotMatch(src, /sendFromPlatformNumber|platform-owner/)

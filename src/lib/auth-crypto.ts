@@ -162,10 +162,12 @@ export async function createSessionToken(payload: {
   hashedOtp?: string
   expiresAt?: number
 }): Promise<string> {
+  // Staff tokens live as long as their cookie (7 days); patients keep 30 days.
+  const defaultDays = payload.role === 'patient' ? 30 : 7
   const data = {
     ...payload,
     issuedAt: Date.now(),
-    expiresAt: payload.expiresAt || (Date.now() + 30 * 24 * 60 * 60 * 1000) // 30 days
+    expiresAt: payload.expiresAt || (Date.now() + defaultDays * 24 * 60 * 60 * 1000)
   }
 
   const json = JSON.stringify(data)

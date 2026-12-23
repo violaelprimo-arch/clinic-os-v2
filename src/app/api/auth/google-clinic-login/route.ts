@@ -2,8 +2,12 @@ import { NextRequest, NextResponse } from 'next/server'
 import { createSessionToken } from '@/lib/auth-crypto'
 import { queryDocumentsByField } from '@/lib/server/firebase-rest'
 import { verifyClinicGoogleIdToken } from '@/lib/server/firebase-clinic-auth'
+import { checkEdgeRateLimit, getClientIp } from '@/lib/server/edge-resilience'
+import { tooManyAttempts } from '@/lib/server/login-guard'
 
 export async function POST(req: NextRequest) {
+  const burst = checkEdgeRateLimit({ key: `google-login:${getClientIp(req)}`, limit: 15, windowMs: 60_000 })
+  if (!burst.allowed) return tooManyAttempts(burst.retryAfterSec)
   try {
     const body = await req.json().catch(() => ({}))
     const requestedSlug = typeof body.slug === 'string' ? body.slug.trim().toLowerCase() : ''
@@ -41,7 +45,6 @@ export async function POST(req: NextRequest) {
     })
     const response = NextResponse.json({
       success: true,
-      token,
       redirectUrl: clinic.isActive === false ? `/clinic/${slug}/admin/patients` : `/clinic/${slug}/admin/doctor`,
       user: { role: 'doctor', name: clinic.doctorName, email, clinicId: clinic.id, slug },
       readonly: clinic.isActive === false,

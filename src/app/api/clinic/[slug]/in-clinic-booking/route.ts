@@ -28,6 +28,7 @@ import { scheduleBackgroundTask } from '@/lib/server/background-task'
 import { scheduleAppointmentNotifications } from '@/lib/server/whatsapp-scheduler'
 import { allocateOrGetClinicPatientServer } from '@/lib/server/erp-store'
 import { withIdempotency } from '@/lib/server/idempotency'
+import { publicErrorMessage } from '@/lib/server/public-error'
 
 async function handlePOST(
   req: NextRequest,
@@ -459,7 +460,7 @@ async function handlePOST(
     console.error('In-clinic booking API error:', error)
     const isQuota = isFirestoreQuotaError(error)
     return NextResponse.json(
-      { error: isQuota ? 'الخدمة مزدحمة مؤقتاً، يرجى المحاولة بعد قليل' : (error?.message || 'حدث خطأ في الخادم أثناء تأكيد الحجز') },
+      { error: isQuota ? 'الخدمة مزدحمة مؤقتاً، يرجى المحاولة بعد قليل' : publicErrorMessage(error, 'حدث خطأ في الخادم أثناء تأكيد الحجز') },
       { status: isQuota ? 503 : 500 }
     )
   }

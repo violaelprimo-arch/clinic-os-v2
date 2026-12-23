@@ -43,6 +43,7 @@ import { enqueueTransactionalWhatsApp, getClinicWhatsAppConfigForQueue } from '@
 import { scheduleBackgroundTask } from '@/lib/server/background-task'
 import { upsertLabOrderInRoom } from '@/lib/server/queue-room-client'
 import { withIdempotency } from '@/lib/server/idempotency'
+import { publicErrorMessage } from '@/lib/server/public-error'
 
 export const dynamic = 'force-dynamic'
 
@@ -834,7 +835,7 @@ async function handlePOST(
         : err instanceof FirestoreQuotaError
         ? 503
         : 400
-    return NextResponse.json({ error: err?.message || 'تعذر تنفيذ العملية' }, { status, headers: noStore })
+    return NextResponse.json({ error: publicErrorMessage(err, 'تعذر تنفيذ العملية') }, { status, headers: noStore })
   }
 }
 

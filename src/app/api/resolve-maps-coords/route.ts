@@ -1,4 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { checkEdgeRateLimit, getClientIp } from '@/lib/server/edge-resilience'
+import { tooManyAttempts } from '@/lib/server/login-guard'
 import { extractCoordsFromLink } from '@/lib/mapsHelper'
 
 /**
@@ -37,6 +39,8 @@ function isAllowedGoogleMapsUrl(rawUrl: string): boolean {
 }
 
 export async function GET(req: NextRequest) {
+  const limit = checkEdgeRateLimit({ key: `maps-coords:${getClientIp(req)}`, limit: 40, windowMs: 60_000 })
+  if (!limit.allowed) return tooManyAttempts(limit.retryAfterSec)
   const urlParam = req.nextUrl.searchParams.get('url')
   const addressParam = req.nextUrl.searchParams.get('address')
 

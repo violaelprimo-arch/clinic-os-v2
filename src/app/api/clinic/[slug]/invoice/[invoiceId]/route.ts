@@ -2,6 +2,7 @@ import { sendClinicDocument } from '@/lib/server/send-clinic-document'
 import { NextRequest, NextResponse } from 'next/server'
 import { readDocument, queryDocuments } from '@/lib/server/firebase-rest'
 import { authorizeRecordAccess, generateRecordShareToken, maskPhoneNumber } from '@/lib/server/record-access'
+import { publicErrorMessage } from '@/lib/server/public-error'
 
 export async function GET(
   req: NextRequest,
@@ -143,7 +144,7 @@ export async function GET(
       }
     })
   } catch (error: any) {
-    return NextResponse.json({ error: error.message || 'Error fetching invoice' }, {
+    return NextResponse.json({ error: publicErrorMessage(error, 'تعذر فتح الفاتورة حالياً') }, {
       status: 500,
       headers: {
         'Cache-Control': 'private, no-store',

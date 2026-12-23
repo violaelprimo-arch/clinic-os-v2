@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getVapidConfig } from '@/lib/webPushServer'
+import { publicErrorMessage } from '@/lib/server/public-error'
 
 export async function GET() {
   try {
@@ -7,7 +8,7 @@ export async function GET() {
     return NextResponse.json({ publicKey })
   } catch (error: any) {
     return NextResponse.json(
-      { error: error?.message || 'Failed to retrieve VAPID public key' },
+      { error: publicErrorMessage(error, 'Failed to retrieve VAPID public key') },
       { status: 500 }
     )
   }

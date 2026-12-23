@@ -2,6 +2,9 @@ import { NextRequest, NextResponse } from 'next/server'
 import { hashPassword, verifyPassword, createSessionToken } from '@/lib/auth-crypto'
 import { getClinicDoctorAccount } from '@/lib/server/clinic-credential-access'
 import { createDocument, writeDocument } from '@/lib/server/firebase-rest'
+import { findPasswordProblem } from '@/lib/password-policy'
+import { createLoginGuard } from '@/lib/server/login-guard'
+import { recordSecurityEvent } from '@/lib/server/security-events'
 import { updateClinicMetaInRoom } from '@/lib/server/queue-room-client'
 
 export async function POST(
@@ -19,10 +22,10 @@ export async function POST(
     const { currentPassword, newPassword } = body && typeof body === 'object' ? body : {}
     if (
       typeof currentPassword !== 'string' || !currentPassword || currentPassword.length > 1024 ||
-      typeof newPassword !== 'string' || newPassword.length < 6 || newPassword.length > 1024
+      typeof newPassword !== 'string'
     ) {
       return NextResponse.json(
-        { error: 'أدخل كلمة المرور الحالية وكلمة مرور جديدة لا تقل عن 6 خانات' },
+        { error: 'أدخل كلمة المرور الحالية وكلمة المرور الجديدة' },
         { status: 400 },
       )
     }
@@ -34,10 +37,18 @@ export async function POST(
     }
 
     const { clinic, clinicId } = account
+    const problem = findPasswordProblem(newPassword, [clinic.doctorEmail, clinic.doctorUsername, clinic.doctorPhone, clinic.slug])
+    if (problem) return NextResponse.json({ error: problem.ar }, { status: 400 })
+    const guard = createLoginGuard(req, 'confirm-password', clinicId)
+    const locked = await guard.begin()
+    if (locked) return locked
     const stored = clinic.doctorPasswordHash || clinic.doctorPassword
     if (typeof stored !== 'string' || !(await verifyPassword(currentPassword, stored))) {
+      await guard.fail(clinicId)
       return NextResponse.json({ error: 'كلمة المرور الحالية غير صحيحة' }, { status: 401 })
     }
+
+    await guard.succeed()
 
     const changedAt = new Date().toISOString()
     const updatedHash = await hashPassword(newPassword)
@@ -67,6 +78,7 @@ export async function POST(
       mustChangePassword: false,
     })
 
+    recordSecurityEvent({ type: 'PASSWORD_CHANGED', request: req, route: 'change-password', clinicId, actorRole: 'doctor' })
     // Audit must not turn a completed password update into a failed response.
     try {
       await createDocument('audit_logs', {

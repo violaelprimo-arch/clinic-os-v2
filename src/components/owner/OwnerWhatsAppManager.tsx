@@ -1796,14 +1796,8 @@ export function OwnerWhatsAppManager() {
 
                       <div className="flex justify-center p-3">
                         {qrCodeData ? (
-                          qrCodeData.startsWith('data:image/svg') ? (
-                            <div
-                              dangerouslySetInnerHTML={{ __html: decodeURIComponent(qrCodeData.split(',')[1] || '') }}
-                              className="rounded-xl border p-2 bg-white"
-                            />
-                          ) : (
+                          // An <img> never runs scripts that an SVG might contain.
                             <img src={qrCodeData} alt="QR Code" className="h-48 w-48 rounded-xl border p-2 bg-white" />
-                          )
                         ) : (
                           <div className="flex h-48 w-48 items-center justify-center rounded-xl border-2 border-dashed text-slate-400">
                             {loadingQr ? (

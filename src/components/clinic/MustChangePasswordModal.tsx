@@ -11,7 +11,7 @@ import { serverMessage } from '@/lib/utils'
 interface MustChangePasswordModalProps {
   slug: string
   isOpen: boolean
-  onSuccess: (newToken: string) => void
+  onSuccess: () => void
 }
 
 export function MustChangePasswordModal({
@@ -36,8 +36,8 @@ export function MustChangePasswordModal({
       setError(L('املأ كل الحقول المطلوبة', 'Fill in all required fields'))
       return
     }
-    if (newPassword.length < 6) {
-      setError(L('كلمة المرور الجديدة لازم تكون 6 خانات على الأقل', 'The new password must be at least 6 characters'))
+    if (newPassword.length < 8) {
+      setError(L('كلمة المرور الجديدة لازم تكون 8 خانات على الأقل', 'The new password must be at least 8 characters'))
       return
     }
     if (newPassword !== confirmPassword) {
@@ -66,10 +66,7 @@ export function MustChangePasswordModal({
       }
 
       toast.success(L('اتغيّرت كلمة المرور', 'Password changed'))
-      if (data.token) {
-        localStorage.setItem('clinic_session_token', data.token)
-      }
-      onSuccess(data.token || '')
+      onSuccess()
     } catch (err: any) {
       console.error('Password change failed:', err)
       setError(err?.message || L('حصل خطأ أثناء تغيير كلمة المرور', 'Something went wrong while changing the password'))
@@ -105,7 +102,7 @@ export function MustChangePasswordModal({
           </div>
           <div>
             <label className="mb-1.5 block text-xs font-bold text-foreground">
-              {L('كلمة المرور الجديدة (6 خانات على الأقل)', 'New password (at least 6 characters)')} <span className="text-rose-500">*</span>
+              {L('كلمة المرور الجديدة (8 خانات على الأقل)', 'New password (at least 8 characters)')} <span className="text-rose-500">*</span>
             </label>
             <PasswordInput required minLength={6} value={newPassword} onChange={(e) => setNewPassword(e.target.value)} className={inputClass} dir="ltr" autoComplete="new-password" />
           </div>

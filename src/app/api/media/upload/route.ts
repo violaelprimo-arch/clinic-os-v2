@@ -2,20 +2,35 @@ import { imageLimitMB } from '@/lib/profilePhoto'
 import { NextRequest, NextResponse } from 'next/server'
 import { verifySessionToken } from '@/lib/auth-crypto'
 import { verifyOwnerSession, OWNER_COOKIE } from '@/lib/owner-session'
+import { detectUploadImage } from '@/lib/server/image-signature'
 import { googleAccessToken, getFirebaseServerCredentials } from '@/lib/server/firebase-rest'
 import { TRIAL_PHOTO_FOLDER } from '@/lib/landing-config'
-import { enforceSubmissionLimit } from '@/lib/server/owner-access'
+import { ApiError, assertSameOrigin, enforceSubmissionLimit } from '@/lib/server/owner-access'
+import { limitAction } from '@/lib/server/login-guard'
+import { getClientIp } from '@/lib/server/edge-resilience'
+import { recordSecurityEvent } from '@/lib/server/security-events'
+import { publicErrorMessage } from '@/lib/server/public-error'
 
 export const dynamic = 'force-dynamic'
 
 
 export async function POST(request: NextRequest) {
   try {
+    assertSameOrigin(request)
     const contentType = request.headers.get('content-type') || ''
     if (contentType.includes('application/json')) {
       return NextResponse.json(
         { error: 'رفع الصور عبر روابط خارجية غير مسموح. يرجى رفع ملف الصورة مباشرة.', code: 'EXTERNAL_URL_REJECTED' },
         { status: 400 }
+      )
+    }
+
+    // The form adds a little on top of the image itself.
+    const requestLimitMB = imageLimitMB()
+    if (Number(request.headers.get('content-length') || 0) > (requestLimitMB + 1) * 1024 * 1024) {
+      return NextResponse.json(
+        { error: `حجم الصورة يجب ألا يتجاوز ${requestLimitMB} ميجابايت`, code: 'FILE_TOO_LARGE' },
+        { status: 413 }
       )
     }
 
@@ -29,7 +44,7 @@ export async function POST(request: NextRequest) {
     if (ownerSecret && ownerCookie) {
       try {
         const owner = await verifyOwnerSession(ownerCookie, ownerSecret)
-        if (owner && (!process.env.PLATFORM_OWNER_UID || owner.uid === process.env.PLATFORM_OWNER_UID)) {
+        if (owner && process.env.PLATFORM_OWNER_UID && owner.uid === process.env.PLATFORM_OWNER_UID) {
           isAuthorized = true
         }
       } catch {}
@@ -44,7 +59,7 @@ export async function POST(request: NextRequest) {
       if (staffToken) {
         try {
           const session = await verifySessionToken(staffToken)
-          if (session.valid && session.payload?.clinicId) {
+          if (session.valid && session.payload?.clinicId && ['doctor', 'assistant', 'lab'].includes(session.payload.role)) {
             isAuthorized = true
             clinicIdForUpload = String(session.payload.clinicId)
           }
@@ -67,6 +82,8 @@ export async function POST(request: NextRequest) {
 
     // Booking receipts can be uploaded during booking flow
     if (!isAuthorized && (folder === 'receipts' || folder === 'patient_receipts')) {
+      const limited = await limitAction('receipt-upload', getClientIp(request), 10, 60 * 60_000)
+      if (limited) return limited
       isAuthorized = true
     }
 
@@ -163,20 +180,9 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const isJpeg = bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff
-    const isPng =
-      bytes[0] === 0x89 &&
-      bytes[1] === 0x50 &&
-      bytes[2] === 0x4e &&
-      bytes[3] === 0x47 &&
-      bytes[4] === 0x0d &&
-      bytes[5] === 0x0a &&
-      bytes[6] === 0x1a &&
-      bytes[7] === 0x0a
-    const isRiff = bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46
-    const isWebp = bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50
-
-    if (!isJpeg && !isPng && !(isRiff && isWebp)) {
+    const detected = detectUploadImage(bytes)
+    if (!detected) {
+      recordSecurityEvent({ type: 'UPLOAD_REJECTED', request, route: 'media/upload', clinicId: clinicIdForUpload })
       return NextResponse.json(
         {
           error: 'محتوى الملف تالف أو لا يتطابق مع صورة JPEG أو PNG أو WebP حقيقية',
@@ -194,22 +200,18 @@ export async function POST(request: NextRequest) {
       `${project}.firebasestorage.app`
     const token = await googleAccessToken('storage')
 
-    const cleanName = file.name
-      .toLowerCase()
-      .replace(/[^a-z0-9.]/g, '_')
-      .replace(/_+/g, '_')
     const prefix = clinicIdForUpload ? `clinics/${clinicIdForUpload}/${folder}` : `media/${folder}`
-    const objectName = `${prefix}/${crypto.randomUUID()}_${cleanName}`
+    const objectName = `${prefix}/${crypto.randomUUID()}.${detected.ext}`
     const downloadToken = crypto.randomUUID()
     const boundary = crypto.randomUUID()
     const metadata = JSON.stringify({
       name: objectName,
-      contentType: file.type || 'image/jpeg',
+      contentType: detected.contentType,
       metadata: { firebaseStorageDownloadTokens: downloadToken },
     })
     const body = new Blob([
       `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n${metadata}\r\n`,
-      `--${boundary}\r\nContent-Type: ${file.type || 'image/jpeg'}\r\n\r\n`,
+      `--${boundary}\r\nContent-Type: ${detected.contentType}\r\n\r\n`,
       file,
       `\r\n--${boundary}--\r\n`,
     ])
@@ -245,7 +247,8 @@ export async function POST(request: NextRequest) {
       path: objectName,
     })
   } catch (err: any) {
+    if (err instanceof ApiError) return NextResponse.json({ error: err.message, code: err.code }, { status: err.status })
     console.error('Media upload unhandled error:', err)
-    return NextResponse.json({ error: err?.message || 'خطأ غير متوقع أثناء رفع الصورة' }, { status: 500 })
+    return NextResponse.json({ error: publicErrorMessage(err, 'خطأ غير متوقع أثناء رفع الصورة') }, { status: 500 })
   }
 }

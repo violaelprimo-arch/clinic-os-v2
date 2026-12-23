@@ -11,6 +11,7 @@ import {
   updateExpenseServer,
 } from '@/lib/server/erp-store'
 import { withIdempotency } from '@/lib/server/idempotency'
+import { publicErrorMessage } from '@/lib/server/public-error'
 
 export const dynamic = 'force-dynamic'
 
@@ -115,7 +116,7 @@ async function handlePOST(
     return NextResponse.json({ success: true, expense }, { headers: noStore })
   } catch (err: any) {
     const status = err instanceof FirestoreQuotaError ? 503 : 400
-    return NextResponse.json({ error: err?.message || 'تعذر تسجيل المصروف' }, { status, headers: noStore })
+    return NextResponse.json({ error: publicErrorMessage(err, 'تعذر تسجيل المصروف') }, { status, headers: noStore })
   }
 }
 
@@ -165,7 +166,7 @@ async function handlePATCH(
     return NextResponse.json({ success: true, expense }, { headers: noStore })
   } catch (err: any) {
     const status = err instanceof FirestoreQuotaError ? 503 : 400
-    return NextResponse.json({ error: err?.message || 'تعذر تحديث المصروف' }, { status, headers: noStore })
+    return NextResponse.json({ error: publicErrorMessage(err, 'تعذر تحديث المصروف') }, { status, headers: noStore })
   }
 }
 
