@@ -56,5 +56,3 @@ backups/
 /playwright-report/
 
 .dev.vars*
-/test-out/
-/playwright-results.json
