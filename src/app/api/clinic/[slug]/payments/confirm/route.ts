@@ -1,3 +1,4 @@
+import { CASH_ONLY_ERROR, isPaymentMethodAllowed } from '@/lib/payment-methods'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { sameOriginMutation } from '@/lib/server/push-access'
@@ -42,6 +43,10 @@ async function handlePOST(
 
     if (!/^[A-Za-z0-9_-]{1,128}$/.test(appointmentId)) {
       return NextResponse.json({ error: 'معرف الحجز مطلوب' }, { status: 400, headers: noStore })
+    }
+
+    if (!isPaymentMethodAllowed(staff.clinic, paymentMethod)) {
+      return NextResponse.json({ error: CASH_ONLY_ERROR, code: 'CASH_ONLY' }, { status: 400, headers: noStore })
     }
 
     const amountGiven = amount !== undefined && amount !== null

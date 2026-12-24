@@ -1,3 +1,4 @@
+import { CASH_ONLY_ERROR, isPaymentMethodAllowed } from '@/lib/payment-methods'
 import { NextRequest, NextResponse } from 'next/server'
 // firebase client SDK removed - all server operations use firebase-rest
 import {
@@ -156,6 +157,9 @@ export async function POST(req: NextRequest) {
         { error: 'الحجز أونلاين غير متاح حالياً، برجاء التواصل مع العيادة' },
         { status: 403 }
       )
+    }
+    if (!isPaymentMethodAllowed(cData, paymentMethod)) {
+      return NextResponse.json({ error: CASH_ONLY_ERROR, code: 'CASH_ONLY' }, { status: 400 })
     }
 
     // Resolve booking date in Cairo timezone

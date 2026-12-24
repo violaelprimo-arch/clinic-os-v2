@@ -18,7 +18,7 @@ import { LiveViewportPreview } from '@/components/shared/LiveViewportPreview'
 import { TvSettingsForm } from '@/components/settings/TvSettingsForm'
 import { useLanguage } from '@/context/LanguageContext'
 import { doctorDisplayName } from '@/lib/utils'
-import { planFeatureValue } from '@/lib/feature-registry'
+import { OWNER_FEATURES, planFeatureValue, planIncludes } from '@/lib/feature-registry'
 import { isValidClinicSlug } from '@/lib/clinic-slug'
 import { findPasswordProblem } from '@/lib/password-policy'
 import { randomPassword, suggestClinicSlug } from '@/lib/clinic-registration'
@@ -26,6 +26,8 @@ import { applyPlanToForm, isFormDirty, withDefaultTexts, type ClinicForm } from 
 import { FeatureSwitchList } from './FeatureSwitchList'
 import { OwnerLabSettings } from './OwnerLabSettings'
 import { OwnerField, OwnerSection, OwnerToggle, ownerControl, ownerSelect } from './OwnerFormParts'
+
+const planOwned = (id: string) => OWNER_FEATURES.some((x) => x.id === id && !x.notInPlan)
 
 type Step = 'clinic' | 'plan' | 'design' | 'lab'
 
@@ -73,7 +75,8 @@ export function OwnerClinicEditor(props: OwnerClinicEditorProps) {
   const edited = isFormDirty(form, filled)
   const addedDefaults = Boolean(clinic) && isFormDirty(filled, initial)
   const plan = packages.find((p) => p.name === form.packageName) || null
-  const custom = plan ? Object.keys(form.features).filter((id) => !id.startsWith('settings.') && form.features[id] !== planFeatureValue(plan, id)) : []
+  const custom = plan ? Object.keys(form.features).filter((id) => planOwned(id) && form.features[id] !== planFeatureValue(plan, id)) : []
+  const outsidePlan = plan ? OWNER_FEATURES.filter((x) => !x.notInPlan && !planIncludes(plan, x.id)).map((x) => x.id) : []
 
   const steps: { id: Step; label: string; hint: string }[] = [
     { id: 'clinic', label: L('بيانات العيادة', 'Clinic details'), hint: L('الطبيب والتواصل والدخول', 'Doctor, contact and logins') },
@@ -211,7 +214,9 @@ export function OwnerClinicEditor(props: OwnerClinicEditorProps) {
       value={form.packageName}
       onChange={(e) => {
         const next = packages.find((p) => p.name === e.target.value)
-        if (next) setForm((f) => applyPlanToForm(f, next))
+        if (!next) return
+        setForm((f) => applyPlanToForm(f, next))
+        if (clinic) toast.info(L('مميزات الباقة اتطبقت، احفظ التعديلات عشان تشتغل عند العيادة', 'Plan features applied. Save to make them live for the clinic.'))
       }}
       aria-label={L('الباقة', 'Plan')}
       className={ownerSelect}
@@ -395,7 +400,7 @@ export function OwnerClinicEditor(props: OwnerClinicEditorProps) {
         <div className="space-y-4">
           <OwnerSection title={L('الاشتراك', 'Subscription')} icon={CreditCard}>
             <div className="grid gap-4 md:grid-cols-3">
-              <OwnerField label={L('الباقة', 'Plan')} hint={L('اختيار باقة بيظبط المميزات والحدود تحت', 'Picking a plan sets the features and limits below')}>
+              <OwnerField label={L('الباقة', 'Plan')} hint={L('اختيار الباقة بيطبّق كل مميزاتها وحدودها، والمشطوب تحت مش فيها', 'Picking a plan applies its features and limits; what is crossed out below is not in it')}>
                 {planSelect}
               </OwnerField>
               <OwnerField label={L('بداية الاشتراك', 'Starts')}>
@@ -412,8 +417,10 @@ export function OwnerClinicEditor(props: OwnerClinicEditorProps) {
             {text('ownerMessage', L('رسالة للدكتور', 'Message to the doctor'), { hint: L('بتوصله في جرس التنبيهات أول ما تحفظ', 'Arrives in the notification bell when you save') })}
           </OwnerSection>
 
-          <OwnerSection title={L('المميزات', 'Features')} hint={L('اللي تقفله هنا بيختفي من العيادة دي بالكامل', 'What you turn off here disappears from this clinic')} icon={SlidersHorizontal}>
-            <FeatureSwitchList values={form.features} platformHidden={platformHidden} custom={custom} onChange={(id, on) => set('features', { ...form.features, [id]: on })} />
+          <OwnerSection title={L('المميزات', 'Features')} action={plan && custom.length > 0 ? (
+            <Button type="button" variant="outline" onClick={() => setForm((f) => applyPlanToForm(f, plan))} className="h-9 cursor-pointer rounded-xl text-sm font-bold">{L('رجّعها للباقة', 'Match the plan')}</Button>
+          ) : undefined} hint={L('اللي تقفله هنا بيختفي من العيادة دي بالكامل', 'What you turn off here disappears from this clinic')} icon={SlidersHorizontal}>
+            <FeatureSwitchList values={form.features} platformHidden={platformHidden} custom={custom} outsidePlan={outsidePlan} onChange={(id, on) => set('features', { ...form.features, [id]: on })} />
           </OwnerSection>
 
           {form.features.ai !== false && (

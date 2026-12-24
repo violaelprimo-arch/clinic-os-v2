@@ -21,6 +21,8 @@ type Props = {
   requests: any[]
   isRtl: boolean
   currencyLabel: string
+  /** The clinic's plan takes cash only. */
+  cashOnly?: boolean
   onPatched: (appointmentId: string, patch: Record<string, any>, serverTime?: string) => void
 }
 
@@ -29,7 +31,7 @@ type Props = {
  * Paid: records the payment (same path as «تحصيل») and the patient goes in if
  * the room is free. Not paid: the patient's turn is skipped.
  */
-export function PaymentCheckRequests({ slug, requests, isRtl, currencyLabel, onPatched }: Props) {
+export function PaymentCheckRequests({ slug, requests, isRtl, currencyLabel, cashOnly = false, onPatched }: Props) {
   const [busyId, setBusyId] = useState<string | null>(null)
   const [methods, setMethods] = useState<Record<string, Method>>({})
   const announcedRef = useRef<Set<string>>(new Set())
@@ -142,7 +144,7 @@ export function PaymentCheckRequests({ slug, requests, isRtl, currencyLabel, onP
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-1" role="radiogroup" aria-label={isRtl ? 'طريقة الدفع' : 'Payment method'}>
-                {METHODS.map((m) => (
+                {METHODS.filter((m) => !cashOnly || m.key === 'cash').map((m) => (
                   <button
                     key={m.key}
                     type="button"

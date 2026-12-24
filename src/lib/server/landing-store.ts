@@ -1,5 +1,6 @@
 import 'server-only'
 import { mergeLandingConfig, type FeedbackItem, type StatItem } from '@/lib/landing-config'
+import { planPrices } from '@/lib/owner-plan-form'
 import { readDocument, queryDocuments, firebaseServerConfigured } from './firebase-rest'
 
 interface AutomatedMetrics {
@@ -132,7 +133,11 @@ export async function publicLandingConfig() {
         popular: Boolean(pkg.isPopular || pkg.isRecommended || pkg.popular),
         isFree: Boolean(pkg.isFree || Number(pkg.priceMonthly || pkg.price) === 0),
         visible: pkg.visible !== false,
-      }))
+        originalPrice: Number(pkg.originalPrice) || 0,
+        price6Months: planPrices(pkg).sixMonths,
+        priceYearly: planPrices(pkg).yearly,
+        discountBadge: String(pkg.discountBadge || ''),
+      })).filter((plan) => plan.visible).sort((a, b) => Number(a.price) - Number(b.price))
     }
   } catch (err) {
     console.warn('[landing-store] packages query skipped:', err)

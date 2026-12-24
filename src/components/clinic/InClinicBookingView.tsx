@@ -28,6 +28,7 @@ import {
   normalizePhoneDigits, formatPhoneForDisplay } from '@/lib/countryPhoneHelper'
 import { ResidentialAreaSelector, ResidentialAreaValue } from '@/components/common/ResidentialAreaSelector'
 import { openManualWhatsAppChat, formatInClinicBookingWhatsAppMessage } from '@/lib/whatsappShare'
+import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
 import { Branch } from '@/types/clinic'
 import { getClinicBranches } from '@/lib/branchService'
 import Link from 'next/link'
@@ -131,6 +132,7 @@ export function InClinicBookingView({
   const [bookingDate, setBookingDate] = useState(() => {
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date())
   })
+  const onlinePayment = isClinicFeatureEnabled(clinic, 'onlinePayment')
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'instapay' | 'wallet'>('cash')
   const [paymentStatus, setPaymentStatus] = useState<'unpaid' | 'paid'>('unpaid')
   const [internalNotes, setInternalNotes] = useState('')
@@ -977,7 +979,7 @@ export function InClinicBookingView({
                   <Label className="text-xs font-bold text-foreground">
                     {isRtl ? 'طريقة الدفع' : 'Payment Method'}
                   </Label>
-                  <div className="grid grid-cols-3 gap-2 h-11">
+                  <div className={`grid gap-2 h-11 ${onlinePayment ? 'grid-cols-3' : 'grid-cols-1'}`}>
                     <button
                       type="button"
                       onClick={() => setPaymentMethod('cash')}
@@ -989,6 +991,7 @@ export function InClinicBookingView({
                     >
                       {isRtl ? 'نقدي 💵' : 'Cash 💵'}
                     </button>
+                    {onlinePayment && (<>
                     <button
                       type="button"
                       onClick={() => setPaymentMethod('instapay')}
@@ -1011,6 +1014,7 @@ export function InClinicBookingView({
                     >
                       {isRtl ? 'محفظة 📱' : 'Wallet 📱'}
                     </button>
+                    </>)}
                   </div>
                 </div>
 

@@ -33,6 +33,15 @@ async function patchClinics(changes: { clinic: Doc; data: Doc }[]) {
   else if (merged.length) scheduleBackgroundTask(() => refreshRooms(merged), 'owner-features-rooms')
 }
 
+/** The WhatsApp module keeps a second copy of the owner's policy. */
+async function syncWhatsAppPolicy(clinicId: string, policy: unknown) {
+  if (!policy) return
+  const path = `clinic_whatsapp_configs/${clinicId}`
+  const config = await readDocument(path).catch(() => null)
+  if (!config || JSON.stringify(config.ownerPolicy) === JSON.stringify(policy)) return
+  await writeDocument(path, { ownerPolicy: policy, updatedAt: new Date().toISOString() }, true)
+}
+
 async function loadClinic(clinicId: unknown) {
   if (!isId(clinicId)) throw new ApiError(400, 'INVALID_CLINIC', 'العيادة غير صالحة.')
   const clinic = await readDocument(`clinics/${clinicId}`)
@@ -63,7 +72,8 @@ export async function GET(request: NextRequest) {
  * scope "platform": show or hide one feature for every clinic.
  * scope "clinic":   set features for one clinic, or `reset` it to its plan.
  * scope "plan":     after a plan is edited, bring its clinics up to date while
- *                   keeping what each clinic was given on its own.
+ *                   keeping what each clinic was given on its own. With
+ *                   `reset`, its clinics lose those own choices as well.
  * scope "sync":     after the editor saves a clinic, copy the platform list to
  *                   it and refresh its live copy.
  */
@@ -105,11 +115,7 @@ export async function PUT(request: NextRequest) {
       }
       data.updatedAt = now
       await patchClinics([{ clinic, data }])
-      // The WhatsApp module keeps a second copy of the policy.
-      if (data.whatsappPolicy) {
-        const config = await readDocument(`clinic_whatsapp_configs/${clinic.id}`).catch(() => null)
-        if (config) await writeDocument(`clinic_whatsapp_configs/${clinic.id}`, { ownerPolicy: data.whatsappPolicy, updatedAt: now }, true)
-      }
+      await syncWhatsAppPolicy(clinic.id, data.whatsappPolicy)
       await audit('CLINIC_FEATURES_CHANGED', clinic.id, owner, body.reset === true ? { reset: true } : { features: body.features })
       return NextResponse.json({ success: true, clinic: data }, { headers: NO_STORE })
     }
@@ -122,21 +128,27 @@ export async function PUT(request: NextRequest) {
       const names = [...new Set([String(previous.name || ''), String(plan.name || '')])].filter(Boolean)
       const found = (await Promise.all(names.map((name) => queryDocumentsByField('clinics', 'packageName', name, 2000)))).flat()
       const clinics = [...new Map(found.map((c) => [String(c.id), c])).values()]
-      await patchClinics(clinics.map((clinic) => ({
+      const changes = clinics.map((clinic) => ({
         clinic,
         data: {
-          ...planClinicPatch(clinic, plan, clinicOwnChoices(clinic, previous)),
+          ...planClinicPatch(clinic, plan, body.reset === true ? {} : clinicOwnChoices(clinic, previous)),
           packageName: plan.name,
           aiResponsesLimit: Number(plan.aiResponsesLimit) || 100,
           updatedAt: now,
-        },
-      })))
+        } as Doc,
+      }))
+      await patchClinics(changes)
+      scheduleBackgroundTask(async () => {
+        for (const { clinic, data } of changes) await syncWhatsAppPolicy(String(clinic.id), data.whatsappPolicy).catch(() => null)
+      }, 'owner-plan-whatsapp')
+      if (body.reset === true) await audit('PLAN_APPLIED_TO_CLINICS', 'platform', owner, { plan: plan.name, clinics: clinics.length })
       return NextResponse.json({ success: true, clinics: clinics.length }, { headers: NO_STORE })
     }
 
     if (body?.scope === 'sync') {
       const [clinic, settings] = await Promise.all([loadClinic(body.clinicId), readDocument(SETTINGS)])
       await patchClinics([{ clinic, data: { platformHiddenFeatures: normalizeHiddenFeatures(settings?.hiddenFeatures) } }])
+      await syncWhatsAppPolicy(clinic.id, clinic.whatsappPolicy)
       return NextResponse.json({ success: true }, { headers: NO_STORE })
     }
 

@@ -1,3 +1,4 @@
+import { CASH_ONLY_ERROR, isPaymentMethodAllowed } from '@/lib/payment-methods'
 import { NextRequest, NextResponse } from 'next/server'
 import { getCurrentClinicStaff } from '@/lib/server/clinic-staff-access'
 import { sameOriginMutation } from '@/lib/server/push-access'
@@ -88,6 +89,10 @@ async function handlePOST(
       notes,
       residence
     } = body
+
+    if (!isPaymentMethodAllowed(clinic, paymentMethod)) {
+      return NextResponse.json({ error: CASH_ONLY_ERROR, code: 'CASH_ONLY' }, { status: 400 })
+    }
 
     // 3. Validate mandatory fields
     if (!patientName || !String(patientName).trim()) {
