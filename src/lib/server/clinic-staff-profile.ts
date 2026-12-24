@@ -24,7 +24,7 @@ const STAFF_VIEW_FIELDS = [
   'favorite_drugs', 'favoriteDrugs', 'custom_drugs', 'prescriptionTemplateUrl',
   'slogan', 'receiptHeaderNote', 'receiptFooterNote', 'reportHeaderNote',
   'supportNumbers', 'branches', 'hiddenProtocolIds', 'doctorEmail',
-  'aiResponsesLimit', 'aiResponsesCount', 'aiKnowledge', 'tvConfig',
+  'aiResponsesLimit', 'aiResponsesCount', 'aiResponsesMonth', 'isTrial', 'aiKnowledge', 'tvConfig',
   'allowPatientMedicalView', 'residentialAreas', 'textColor', 'doctorImage',
   'expensesEnabled', 'inventoryEnabled', 'purchasesEnabled', 'labEnabled',
   'labBookingEnabled', 'dualTvEnabled', 'patientPrivacyControlsEnabled',

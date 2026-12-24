@@ -11,6 +11,7 @@ import {
 import { readDocument } from './firebase-rest'
 import { processPendingPushOutbox } from './push-outbox'
 import { drainPendingWhatsAppJobs } from './whatsapp-scheduler'
+import { releaseDecemberPlans } from './plans-release'
 import { drainDoctorCampaigns } from './doctor-campaigns'
 
 export interface ScheduledEventResult {
@@ -83,6 +84,16 @@ export async function handleScheduledEvent(
         console.warn('[Worker Scheduled] Doctor campaigns unavailable:',
           error instanceof Error ? error.message : 'UNKNOWN')
       }
+    }
+  }
+
+  // One-time release of the December 2026 plans; does nothing once it is done.
+  if (cronExpr === '*/5 * * * *') {
+    try {
+      const release = await releaseDecemberPlans()
+      if (release.done) console.log('[Worker Scheduled] Plans released:', release)
+    } catch (error) {
+      console.warn('[Worker Scheduled] Plans release unavailable:', error instanceof Error ? error.message : 'UNKNOWN')
     }
   }
 

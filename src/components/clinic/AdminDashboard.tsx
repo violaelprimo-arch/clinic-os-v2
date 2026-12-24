@@ -1529,6 +1529,7 @@ export function AdminDashboard({ clinic }: { clinic: any }) {
       <PaymentCheckRequests
         slug={clinic.slug}
         requests={paymentCheckRequests}
+        cashOnly={!isClinicFeatureEnabled(clinic, 'onlinePayment')}
         isRtl={isRtl}
         currencyLabel={t('egp', 'ج.م')}
         onPatched={(id, patch, serverTime) => patchLocalAppointment(id, patch, serverTime || new Date().toISOString())}

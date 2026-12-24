@@ -205,10 +205,11 @@ export function formToClinicPatch(form: ClinicForm, clinic: Doc | null, initial:
     const keep = plan ? choicesAgainst(form.features, planFeatureValues(plan)) : form.features
     const base = clinic || {}
     Object.assign(out, planClinicPatch(base, plan || {}, keep))
-    // Settings-page and platform-only switches are not part of a plan.
+    // Platform-only switches are not part of a plan.
     const own = choicesAgainst(form.features, clinicFeatureValues({ ...base, ...out }))
     if (Object.keys(own).length) Object.assign(out, clinicFeaturePatch({ ...base, ...out }, own))
     out.packageName = form.packageName
+    if (plan?.id) out.packageId = plan.id
     out.packagePrice = planPrice(plan, form.packageName)
   } else if (!same(form.features, initial.features)) {
     Object.assign(out, clinicFeaturePatch(clinic, choicesAgainst(form.features, initial.features)))

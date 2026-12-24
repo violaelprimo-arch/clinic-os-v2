@@ -12,8 +12,8 @@
  *   clinics so every existing read path sees it without another lookup.
  * - the older `allow*` / `*Enabled` / `hiddenTabs` fields are written along
  *   with the choice, because plans, rules and older code still read them.
- * - ids that start with `settings.` are parts of the doctor's settings page
- *   and keep using `hiddenSections`.
+ * - ids that start with `settings.` are parts of the doctor's settings page.
+ *   A plan can close them; on the clinic they are kept in `hiddenSections`.
  */
 export type FeatureGroupId = 'reception' | 'online' | 'clinical' | 'lab' | 'money' | 'messages' | 'admin' | 'settings'
 
@@ -38,7 +38,7 @@ export interface OwnerFeature {
   defaultOn: boolean
   /** Only the owner's own switch counts; an older hiddenTabs entry does not. */
   ownChoiceOnly?: boolean
-  /** Not part of a subscription plan (platform or settings-page choice). */
+  /** Not part of a subscription plan (a platform choice). */
   notInPlan?: boolean
 }
 
@@ -64,7 +64,6 @@ const f = (
 const section = (id: string, ar: string, en: string, hintAr: string, hintEn: string): OwnerFeature => {
   const parts = id.split('.')
   return f('settings', id, [ar, en], [hintAr, hintEn], {
-    notInPlan: true,
     parent: parts.length > 2 ? parts.slice(0, -1).join('.') : 'settings',
   })
 }
@@ -79,11 +78,11 @@ export const OWNER_FEATURES: OwnerFeature[] = [
   f('online', 'onlineBooking', ['الحجز أونلاين', 'Online booking'], ['حجز المريض بنفسه من صفحة العيادة', "Patients book from the clinic's page"], { clinicKeys: ['allowOnlineBooking'], planKey: 'allowOnlineBooking' }),
   f('online', 'liveTracking', ['متابعة الدور', 'Live turn tracking'], ['المريض يتابع دوره من موبايله', 'Patients follow their turn on their phone']),
   f('online', 'patientPortal', ['بوابة المريض', 'Patient portal'], ['دخول المريض وملفه وروشتاته', "Patient sign-in, file and prescriptions"]),
-  f('online', 'portalVisits', ['سجل الزيارات في البوابة', 'Visit history in the portal'], ['تبويب الزيارات السابقة', 'The past visits tab'], { parent: 'patientPortal', notInPlan: true }),
-  f('online', 'portalPrescriptions', ['الروشتات في البوابة', 'Prescriptions in the portal'], ['تبويب روشتات المريض', "The patient's prescriptions tab"], { parent: 'patientPortal', notInPlan: true }),
-  f('online', 'portalInvoices', ['الفواتير في البوابة', 'Invoices in the portal'], ['تبويب فواتير المريض', "The patient's invoices tab"], { parent: 'patientPortal', notInPlan: true }),
-  f('online', 'portalMedical', ['الملف الطبي في البوابة', 'Medical file in the portal'], ['تبويب بيانات المريض الطبية', "The patient's medical details tab"], { parent: 'patientPortal', notInPlan: true }),
-  f('online', 'portalMap', ['الخريطة والفروع في البوابة', 'Map & branches in the portal'], ['تبويب مكان العيادة', 'The clinic location tab'], { parent: 'patientPortal', notInPlan: true }),
+  f('online', 'portalVisits', ['سجل الزيارات في البوابة', 'Visit history in the portal'], ['تبويب الزيارات السابقة', 'The past visits tab'], { parent: 'patientPortal' }),
+  f('online', 'portalPrescriptions', ['الروشتات في البوابة', 'Prescriptions in the portal'], ['تبويب روشتات المريض', "The patient's prescriptions tab"], { parent: 'patientPortal' }),
+  f('online', 'portalInvoices', ['الفواتير في البوابة', 'Invoices in the portal'], ['تبويب فواتير المريض', "The patient's invoices tab"], { parent: 'patientPortal' }),
+  f('online', 'portalMedical', ['الملف الطبي في البوابة', 'Medical file in the portal'], ['تبويب بيانات المريض الطبية', "The patient's medical details tab"], { parent: 'patientPortal' }),
+  f('online', 'portalMap', ['الخريطة والفروع في البوابة', 'Map & branches in the portal'], ['تبويب مكان العيادة', 'The clinic location tab'], { parent: 'patientPortal' }),
   f('online', 'showPatientCodeInBooking', ['كود المريض في تأكيد الحجز', 'Patient code after booking'], ['يظهر الكود الدائم بجانب رقم الدور', 'Shows the permanent code next to the queue number'], { clinicKeys: ['showPatientCodeInBooking'], planKey: 'showPatientCodeInBooking' }),
 
   // Visits and prescriptions
@@ -95,14 +94,14 @@ export const OWNER_FEATURES: OwnerFeature[] = [
 
   // Lab
   f('lab', 'lab', ['نظام المعمل', 'Lab system'], ['التحاليل والعينات والنتائج', 'Tests, samples and results'], { tabs: ['lab'], adminPath: 'lab', clinicKeys: ['labEnabled', 'allowLab'], planKey: 'allowLab', defaultOn: false }),
-  f('lab', 'labOrders', ['طلبات التحاليل', 'Lab orders'], ['تبويب الطلبات في المعمل', 'The orders tab of the lab'], { parent: 'lab', notInPlan: true }),
-  f('lab', 'labSamples', ['العينات ومراحل التنفيذ', 'Samples & workflow'], ['تبويب العينات في المعمل', 'The samples tab of the lab'], { parent: 'lab', notInPlan: true }),
-  f('lab', 'labResults', ['نتائج التحاليل', 'Lab results'], ['تبويب النتائج في المعمل', 'The results tab of the lab'], { parent: 'lab', notInPlan: true }),
-  f('lab', 'labCatalog', ['دليل التحاليل والباقات', 'Tests & packages'], ['تبويب التحاليل وأسعارها', 'The tests and prices tab'], { parent: 'lab', notInPlan: true }),
-  f('lab', 'labPatients', ['سجل مرضى المعمل', 'Lab patients'], ['تبويب مرضى المعمل', 'The lab patients tab'], { parent: 'lab', notInPlan: true }),
-  f('lab', 'labAccounts', ['حسابات المعمل', 'Lab accounts'], ['تبويب فواتير وحسابات المعمل', 'The lab invoices and accounts tab'], { parent: 'lab', notInPlan: true }),
-  f('lab', 'labPackages', ['باقات التحاليل', 'Test packages'], ['كذا تحليل بسعر واحد', 'Several tests for one price'], { parent: 'lab', notInPlan: true }),
-  f('lab', 'labExternal', ['المعامل الخارجية', 'Outside labs'], ['إرسال عينات لمعمل تاني ومتابعة حسابه', 'Send samples to another lab and track what is owed'], { parent: 'lab', notInPlan: true }),
+  f('lab', 'labOrders', ['طلبات التحاليل', 'Lab orders'], ['تبويب الطلبات في المعمل', 'The orders tab of the lab'], { parent: 'lab' }),
+  f('lab', 'labSamples', ['العينات ومراحل التنفيذ', 'Samples & workflow'], ['تبويب العينات في المعمل', 'The samples tab of the lab'], { parent: 'lab' }),
+  f('lab', 'labResults', ['نتائج التحاليل', 'Lab results'], ['تبويب النتائج في المعمل', 'The results tab of the lab'], { parent: 'lab' }),
+  f('lab', 'labCatalog', ['دليل التحاليل والباقات', 'Tests & packages'], ['تبويب التحاليل وأسعارها', 'The tests and prices tab'], { parent: 'lab' }),
+  f('lab', 'labPatients', ['سجل مرضى المعمل', 'Lab patients'], ['تبويب مرضى المعمل', 'The lab patients tab'], { parent: 'lab' }),
+  f('lab', 'labAccounts', ['حسابات المعمل', 'Lab accounts'], ['تبويب فواتير وحسابات المعمل', 'The lab invoices and accounts tab'], { parent: 'lab' }),
+  f('lab', 'labPackages', ['باقات التحاليل', 'Test packages'], ['كذا تحليل بسعر واحد', 'Several tests for one price'], { parent: 'lab' }),
+  f('lab', 'labExternal', ['المعامل الخارجية', 'Outside labs'], ['إرسال عينات لمعمل تاني ومتابعة حسابه', 'Send samples to another lab and track what is owed'], { parent: 'lab' }),
   f('lab', 'labRadiology', ['الأشعة والتصوير', 'Radiology & imaging'], ['قسم الأشعة داخل بوابة المعمل', 'The radiology section of the lab portal'], { parent: 'lab' }),
   f('lab', 'labBooking', ['حجز المعمل أونلاين', 'Online lab booking'], ['المريض يختار بين العيادة والمعمل', 'Patients choose between clinic and lab'], { parent: 'lab', clinicKeys: ['labBookingEnabled', 'allowLabBooking'], planKey: 'allowLabBooking', defaultOn: false }),
   f('lab', 'dualTvScreen', ['شاشة نداء مزدوجة', 'Dual calling screen'], ['طابور العيادة والمعمل على شاشة واحدة', 'Clinic and lab queues on one screen'], { parent: 'lab', clinicKeys: ['dualTvEnabled', 'allowDualTv'], planKey: 'allowDualTv', defaultOn: false }),
@@ -112,6 +111,7 @@ export const OWNER_FEATURES: OwnerFeature[] = [
   f('money', 'accountsPage', ['صفحة الحسابات', 'Accounts page'], ['الإيرادات والمصروفات اليومية', 'Daily revenue and expenses'], { parent: 'finance', tabs: ['accounts'], adminPath: 'accounts' }),
   f('money', 'financeReports', ['التقارير المالية', 'Financial reports'], ['الأرباح والتقارير الشهرية', 'Profit and monthly reports'], { parent: 'finance', tabs: ['finance'], adminPath: 'finance' }),
   f('money', 'expenses', ['المصروفات', 'Expenses'], ['تسجيل مصروفات العيادة', "Record the clinic's expenses"], { parent: 'finance', adminPath: 'expenses', clinicKeys: ['expensesEnabled', 'allowExpenses'], planKey: 'allowExpenses' }),
+  f('money', 'onlinePayment', ['الدفع بإنستاباي والمحافظ', 'InstaPay & wallet payments'], ['لما تتقفل، العيادة تقبل كاش فقط', 'When off, the clinic takes cash only']),
   f('money', 'inventory', ['المخزون', 'Inventory'], ['المستلزمات والأرصدة والصلاحية', 'Supplies, balances and expiry dates'], { clinicKeys: ['inventoryEnabled', 'allowInventory'], planKey: 'allowInventory', defaultOn: false }),
   f('money', 'purchases', ['المشتريات والموردين', 'Purchases & suppliers'], ['فواتير الشراء', 'Purchase invoices'], { clinicKeys: ['purchasesEnabled', 'allowPurchases'], planKey: 'allowPurchases', defaultOn: false }),
   f('money', 'analytics', ['التحليلات والإحصائيات', 'Analytics'], ['مؤشرات الأداء وتوزيع المرضى', 'Performance and patient distribution'], { tabs: ['analytics'], adminPath: 'analytics', clinicKeys: ['allowAnalytics'], planKey: 'allowAnalytics' }),
@@ -203,6 +203,11 @@ export function planFeatureValue(plan: Doc | null | undefined, id: string): bool
   return feature.defaultOn
 }
 
+/** Whether a plan really gives a feature: it and everything it belongs to are on. */
+export function planIncludes(plan: Doc | null | undefined, id: string): boolean {
+  return featureChain(id).every((x) => planFeatureValue(plan, x))
+}
+
 /** Plan fields for a full set of feature switches (new map + older fields). */
 export function planFieldsFor(values: Record<string, boolean>): Doc {
   const out: Doc = { featureFlags: {} }
@@ -253,9 +258,8 @@ export function clinicFeaturePatch(clinic: Doc | null | undefined, changes: Reco
     }
     if (id === 'whatsapp') {
       sections = sections.filter((x) => x !== 'whatsapp')
-      if (source.whatsappPolicy && typeof source.whatsappPolicy === 'object') {
-        patch.whatsappPolicy = { ...source.whatsappPolicy, sectionVisible: on }
-      }
+      const whatsappPolicy = planWhatsAppPolicy(source.whatsappPolicy, on)
+      if (whatsappPolicy) patch.whatsappPolicy = whatsappPolicy
     }
   }
   if (plan.featureFlags) plan.featureFlags = planFlags
@@ -301,18 +305,40 @@ export function planFeatureValues(plan: Doc | null | undefined): Record<string, 
 }
 
 /**
+ * WhatsApp policy when a plan sets the feature. The message sender reads this
+ * policy, so a plan without WhatsApp must close it here as well. Opening it
+ * also restarts a service that was closed together with the section.
+ */
+function planWhatsAppPolicy(current: unknown, on: boolean): Doc | null {
+  const policy = current && typeof current === 'object' ? (current as Doc) : null
+  if (!on) return { ...(policy || {}), sectionVisible: false }
+  if (!policy) return null
+  if (policy.sectionVisible !== false) return { ...policy, sectionVisible: true }
+  const features = policy.features && typeof policy.features === 'object' ? Object.values(policy.features as Doc) : []
+  const allOff = features.length > 0 && features.every((x) => x?.enabled === false)
+  const out: Doc = { ...policy, sectionVisible: true, serviceEnabled: true }
+  if (allOff) delete out.features
+  return out
+}
+
+/**
  * Clinic fields when a plan is applied. `keep` lists the choices that stay
- * specific to this clinic; everything else follows the plan. Settings-page
- * sections and platform-only features are not part of a plan and are kept.
+ * specific to this clinic; everything else follows the plan, including the
+ * sections of the doctor's settings page. Platform-only features are kept.
  */
 export function planClinicPatch(clinic: Doc | null | undefined, plan: Doc | null | undefined, keep: Record<string, boolean> = {}): Doc {
   const source = clinic || {}
   const values = planFeatureValues(plan)
   const fields: Doc = {}
   const planOwned = new Set<string>()
+  const planSections: string[] = []
   for (const feature of OWNER_FEATURES) {
     if (feature.notInPlan) continue
     planOwned.add(feature.id)
+    if (isSettingsSection(feature.id)) {
+      if (!values[feature.id]) planSections.push(feature.id)
+      continue
+    }
     for (const tab of feature.tabs || []) planOwned.add(tab)
     for (const key of feature.clinicKeys || []) fields[key] = values[feature.id]
   }
@@ -329,11 +355,10 @@ export function planClinicPatch(clinic: Doc | null | undefined, plan: Doc | null
     featureOverrides: kept,
     packagePermissions: { ...planFieldsFor(values), maxBranches: Math.max(1, Number(plan?.maxBranches) || 1) },
     hiddenTabs: list(source.hiddenTabs).filter((x) => !planOwned.has(x)),
-    hiddenSections: list(source.hiddenSections).filter((x) => x !== 'whatsapp'),
+    hiddenSections: [...list(source.hiddenSections).filter((x) => x !== 'whatsapp' && !planOwned.has(x)), ...planSections],
   }
-  if (source.whatsappPolicy && typeof source.whatsappPolicy === 'object') {
-    base.whatsappPolicy = { ...source.whatsappPolicy, sectionVisible: values.whatsapp }
-  }
+  const whatsappPolicy = planWhatsAppPolicy(source.whatsappPolicy, values.whatsapp)
+  if (whatsappPolicy) base.whatsappPolicy = whatsappPolicy
   const differs = Object.fromEntries(Object.entries(keep).filter(([id, on]) =>
     BY_ID.has(id) && typeof on === 'boolean' && clinicFeatureValue(base, id) !== on))
   const changed = clinicFeaturePatch(base, differs)

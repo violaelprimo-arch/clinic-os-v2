@@ -22,7 +22,8 @@ export interface PlanForm {
   flags: Record<string, boolean>
 }
 
-export const autoSixMonths = (monthly: number) => Math.round(monthly * 6 * 0.9)
+/** Six months for the price of five and a half (about 8% off). */
+export const autoSixMonths = (monthly: number) => Math.round(monthly * 5.5)
 export const autoYearly = (monthly: number) => Math.round(monthly * 10)
 
 /** Prices of a plan for the three billing periods. */
@@ -39,10 +40,25 @@ export function planPrices(plan: Doc) {
 export const savingPercent = (price: number, monthly: number, months: number) =>
   monthly > 0 ? Math.max(0, Math.round((1 - price / (monthly * months)) * 100)) : 0
 
+export type BillingCycle = 'monthly' | 'sixMonths' | 'yearly'
+export const CYCLE_MONTHS: Record<BillingCycle, number> = { monthly: 1, sixMonths: 6, yearly: 12 }
+
+/**
+ * The crossed-out price of a period: the monthly price before the discount for
+ * the same number of months. Null when the plan has no real discount.
+ */
+export function planDiscount(plan: Doc, cycle: BillingCycle = 'monthly'): { before: number; percent: number } | null {
+  const original = Number(plan.originalPrice) || 0
+  const prices = planPrices(plan)
+  if (original <= prices.monthly || prices.monthly <= 0) return null
+  const before = original * CYCLE_MONTHS[cycle]
+  return { before, percent: Math.round((1 - prices[cycle] / before) * 100) }
+}
+
 export function planToForm(plan: Doc | null): PlanForm {
   if (!plan) {
     return {
-      name: '', subtitle: '', logoUrl: '', icon: 'crown', color: '#087CF4', monthly: '450', sixMonths: '2430', yearly: '4320',
+      name: '', subtitle: '', logoUrl: '', icon: 'crown', color: '#087CF4', monthly: '600', sixMonths: '3300', yearly: '6000',
       originalPrice: '', discountBadge: '', aiLimit: '100', maxBranches: '1', badge: '', popular: false,
       features: [
         'روشتات ذكية غير محدودة (A4 / A5)',

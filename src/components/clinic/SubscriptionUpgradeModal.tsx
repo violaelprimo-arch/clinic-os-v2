@@ -34,6 +34,8 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { openManualWhatsAppChat } from '@/lib/whatsappShare'
 import { useLanguage } from '@/context/LanguageContext'
 import { isClinicFeatureEnabled } from '@/lib/featurePermissions'
+import { aiQuota } from '@/lib/ai-quota'
+import { CYCLE_MONTHS, planDiscount, planPrices, savingPercent } from '@/lib/owner-plan-form'
 
 export interface PackageItem {
   id?: string
@@ -276,20 +278,21 @@ export function SubscriptionUpgradeModal({
 
   // Strict AI Feature Gating Check for Clinic
   const isClinicAiEnabled = isClinicFeatureEnabled(clinic, 'ai')
-  const aiLimit = isClinicAiEnabled ? Number(clinic?.aiResponsesLimit ?? 100) : 0
-  const aiCount = Number(clinic?.aiResponsesCount ?? 0)
+  const quota = aiQuota(clinic)
+  const aiLimit = isClinicAiEnabled ? quota.limit : 0
+  const aiCount = quota.used
   const aiPercent = isClinicAiEnabled && aiLimit > 0 ? Math.min(100, Math.round((aiCount / aiLimit) * 100)) : 0
 
   // Helper to normalize clinic package name
   const currentClinicPkgName = (clinic?.packageName || '').trim().toLowerCase()
 
   // Packages list (showing all packages with dynamic 3-cycle price)
-  const filteredPackages = activePackages
+  const filteredPackages = [...activePackages].sort((a, b) => planPrices(a).monthly - planPrices(b).monthly)
+  const bestSaving = (cycle: 'sixMonths' | 'yearly') =>
+    Math.max(0, ...filteredPackages.map((p) => savingPercent(planPrices(p)[cycle], planPrices(p).monthly, CYCLE_MONTHS[cycle])))
 
   const handleRequestUpgrade = (pkg: PackageItem) => {
-    const monthly = Number(pkg.priceMonthly || pkg.price) || 0
-    const sixMonths = Number(pkg.price6Months) || Math.round(monthly * 6 * 0.9)
-    const yearly = Number(pkg.priceYearly) || Math.round(monthly * 10)
+    const { monthly, sixMonths, yearly } = planPrices(pkg)
 
     const activePrice = activeCycle === 'yearly'
       ? yearly
@@ -297,7 +300,7 @@ export function SubscriptionUpgradeModal({
       ? sixMonths
       : monthly
 
-    const cycleNameAr = activeCycle === 'yearly' ? 'سنوي (12 شهر - وفر شهرين 🎁)' : activeCycle === '6_months' ? 'نصف سنوي (6 شهور - وفر 10% 🔥)' : 'شهري'
+    const cycleNameAr = activeCycle === 'yearly' ? 'سنوي (12 شهر)' : activeCycle === '6_months' ? 'نصف سنوي (6 شهور)' : 'شهري'
     const cycleNameEn = activeCycle === 'yearly' ? 'Annual (12 Months)' : activeCycle === '6_months' ? 'Semi-Annual (6 Months)' : 'Monthly'
 
     const msg = isRtl
@@ -502,7 +505,7 @@ Please provide available payment methods to confirm activation. Thank you!`
               )}
               <span>📦 {isRtl ? '6 شهور' : '6 Months'}</span>
               <span className="px-2 py-0.5 rounded-full text-[0.5625rem] font-black bg-purple-100 dark:bg-purple-900 text-purple-700 dark:text-purple-300">
-                {isRtl ? 'وفر 10% 🔥' : 'Save 10%'}
+                {isRtl ? `وفر ${bestSaving('sixMonths')}%` : `Save ${bestSaving('sixMonths')}%`}
               </span>
             </button>
 
@@ -524,7 +527,7 @@ Please provide available payment methods to confirm activation. Thank you!`
               )}
               <span>👑 {isRtl ? 'سنوياً' : 'Annual'}</span>
               <span className="px-2 py-0.5 rounded-full text-[0.5625rem] font-black bg-amber-400 text-slate-900 shadow-2xs">
-                {isRtl ? 'وفر شهرين مجاناً 🎁' : 'Save 2 Mo'}
+                {isRtl ? `وفر ${bestSaving('yearly')}%` : `Save ${bestSaving('yearly')}%`}
               </span>
             </button>
           </div>
@@ -534,9 +537,8 @@ Please provide available payment methods to confirm activation. Thank you!`
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 pt-2">
           {filteredPackages.map((pkg, idx) => {
             const isPop = pkg.isPopular || pkg.isRecommended
-            const monthly = Number(pkg.priceMonthly || pkg.price) || 0
-            const sixMonths = Number(pkg.price6Months) || Math.round(monthly * 6 * 0.9)
-            const yearly = Number(pkg.priceYearly) || Math.round(monthly * 10)
+            const { monthly, sixMonths, yearly } = planPrices(pkg)
+            const discount = planDiscount(pkg, activeCycle === 'yearly' ? 'yearly' : activeCycle === '6_months' ? 'sixMonths' : 'monthly')
 
             const activePrice = activeCycle === 'yearly'
               ? yearly
@@ -612,6 +614,12 @@ Please provide available payment methods to confirm activation. Thank you!`
 
                     {/* Dynamic Pricing Box with Smooth Motion Flip */}
                     <div className="mt-4 p-4 rounded-2xl bg-secondary/60 dark:bg-card-elevated/90 border border-border/80 backdrop-blur-md space-y-1.5 shadow-inner">
+                      {discount && (
+                        <p className="flex items-center justify-center gap-2 text-sm font-bold text-muted-foreground">
+                          <s className="tabular-nums decoration-rose-500 decoration-2">{discount.before.toLocaleString()} {isRtl ? 'ج.م' : 'EGP'}</s>
+                          <span className="rounded-md bg-rose-600 px-1.5 py-0.5 text-xs font-black text-white">{isRtl ? `خصم ${discount.percent}%` : `${discount.percent}% off`}</span>
+                        </p>
+                      )}
                       <AnimatePresence mode="wait">
                         <motion.div
                           key={`${pkg.id || idx}-${activeCycle}`}

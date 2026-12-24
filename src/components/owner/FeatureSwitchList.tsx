@@ -15,6 +15,8 @@ export interface FeatureSwitchListProps {
   platformHidden?: string[]
   /** Ids whose value differs from the plan. */
   custom?: string[]
+  /** Ids the clinic's plan does not include; they are shown crossed out. */
+  outsidePlan?: string[]
   /** Only features that a subscription plan can include. */
   planOnly?: boolean
   busy?: string | null
@@ -24,7 +26,7 @@ export interface FeatureSwitchListProps {
 
 /** Grouped feature switches, shared by the Features page, the clinic editor and the plan form. */
 export function FeatureSwitchList({
-  values, onChange, platformHidden = [], custom = [], planOnly = false, busy = null, renderNote,
+  values, onChange, platformHidden = [], custom = [], outsidePlan = [], planOnly = false, busy = null, renderNote,
 }: FeatureSwitchListProps) {
   const { isRtl } = useLanguage()
   const [search, setSearch] = useState('')
@@ -44,6 +46,7 @@ export function FeatureSwitchList({
     const lockedAll = featureChain(feature.id).some((id) => platformHidden.includes(id))
     const parentOff = parents.some((id) => values[id] === false)
     const on = values[feature.id] !== false && !lockedAll && !parentOff
+    const outside = outsidePlan.includes(feature.id)
     const label = isRtl ? feature.labelAr : feature.labelEn
     const depth = feature.group === 'settings' ? Math.max(0, parents.length - 1) : parents.length
     const note = lockedAll
@@ -52,11 +55,16 @@ export function FeatureSwitchList({
         ? (isRtl ? 'مقفولة مع الميزة الأساسية' : 'Off with its main feature')
         : renderNote?.(feature) || ''
     return (
-      <li key={feature.id} data-feature={feature.id} className={`flex items-center gap-3 py-2.5 ${depth ? 'ps-5' : ''}`}>
+      <li key={feature.id} data-feature={feature.id} data-outside-plan={outside || undefined} className={`flex items-center gap-3 py-2.5 ${depth ? 'ps-5' : ''}`}>
         <span className="min-w-0 flex-1">
           <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-            <span className={`text-sm font-bold ${on ? 'text-[#061A38] dark:text-white' : 'text-slate-500 dark:text-slate-400'}`}>{label}</span>
-            {custom.includes(feature.id) && !lockedAll && (
+            <span className={`text-sm font-bold ${on ? 'text-[#061A38] dark:text-white' : 'text-slate-500 dark:text-slate-400'} ${outside && !on ? 'line-through decoration-rose-500 decoration-2' : ''}`}>{label}</span>
+            {outside && !lockedAll && (
+              <span className="rounded-md bg-rose-50 px-1.5 py-0.5 text-[0.6875rem] font-bold text-rose-700 dark:bg-rose-500/15 dark:text-rose-300">
+                {on ? (isRtl ? 'مفتوحة زيادة عن الباقة' : 'Extra, outside the plan') : (isRtl ? 'برا الباقة' : 'Not in plan')}
+              </span>
+            )}
+            {custom.includes(feature.id) && !outside && !lockedAll && (
               <span className="rounded-md bg-[#087CF4]/10 px-1.5 py-0.5 text-[0.6875rem] font-bold text-[#0769D1] dark:text-[#7CC0FF]">
                 {isRtl ? 'مختلفة عن الباقة' : 'Differs from plan'}
               </span>

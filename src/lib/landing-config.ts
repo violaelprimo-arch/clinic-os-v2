@@ -139,6 +139,11 @@ const pricingPlan = z.object({
   priceEn: short.default(''),
   periodEn: short.default('monthly'),
   featuresEn: z.array(short).default([]),
+  // Filled from the plan itself; the landing page never stores them.
+  originalPrice: z.number().optional(),
+  price6Months: z.number().optional(),
+  priceYearly: z.number().optional(),
+  discountBadge: short.optional(),
 })
 
 // 7. FAQ Schema

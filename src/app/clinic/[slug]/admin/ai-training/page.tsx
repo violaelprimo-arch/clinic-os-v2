@@ -1,4 +1,5 @@
 'use client'
+import { aiQuota } from '@/lib/ai-quota'
 import { watchClinicProfile } from '@/lib/clinic-profile-client'
 
 import { use, useEffect, useState, useRef } from 'react'
@@ -37,8 +38,9 @@ export default function AITrainingPage({ params }: { params: Promise<{ slug: str
           setHasApiKey(data.hasAiApiKey === true)
           setApiKey('')
           setAiEnabled(data.aiEnabled !== false)
-          setAiResponsesCount(Number(data.aiResponsesCount || 0))
-          setAiResponsesLimit(Number(data.aiResponsesLimit ?? 100))
+          const quota = aiQuota(data)
+          setAiResponsesCount(quota.used)
+          setAiResponsesLimit(quota.limit)
           if (data.aiKnowledge && data.aiKnowledge.length > 0) {
             setMessages(data.aiKnowledge)
           } else {

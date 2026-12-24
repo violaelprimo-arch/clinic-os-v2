@@ -23,7 +23,8 @@ import { hashPassword } from '@/lib/auth-crypto'
 import { recordAuditLog } from '@/lib/audit-logger'
 import { createClinicNotification } from '@/lib/notificationService'
 import { exportDoctorsExcel, exportExpiringSubscriptionsExcel } from '@/lib/excelExport'
-import { clinicToForm, formToClinicPatch, type ClinicForm } from '@/lib/owner-clinic-form'
+import { planPrices } from '@/lib/owner-plan-form'
+import { applyPlanToForm, clinicToForm, formToClinicPatch, type ClinicForm } from '@/lib/owner-clinic-form'
 import { ownerFeaturesRequest } from '@/lib/owner-api'
 import { OwnerClinicEditor } from '@/components/owner/OwnerClinicEditor'
 import { NewClinicLogin, type NewClinic } from '@/components/owner/NewClinicLogin'
@@ -59,6 +60,13 @@ async function ownerClinicPayment(clinicId: string, body: Record<string, unknown
   const data = await res.json().catch(() => ({}))
   if (!res.ok || !data?.success) throw new Error(typeof data?.error === 'string' ? data.error : `HTTP_${res.status}`)
   return data
+}
+
+/** Last day of the free trial week, counting today. */
+const trialEndDate = (today: string) => {
+  const end = new Date(`${today}T12:00:00Z`)
+  end.setUTCDate(end.getUTCDate() + 6)
+  return end.toISOString().slice(0, 10)
 }
 
 function resolveDoctorNumericPrice(clinic: any, packagesList: any[] = []): number {
@@ -236,7 +244,7 @@ function OwnerDashboard() {
       heroImage: req.doctorPhotoUrl || '',
       mapsLink: req.mapsLink || '',
       slug,
-    })
+    }, { isPaid: false, expirationDate: trialEndDate(getLocalDate()) })
 
     setActiveTab('add')
     toast.success(isRtl ? `تم استيراد بيانات طلب ${req.doctorName} بنجاح!` : `Request data for ${req.doctorName} imported!`)
@@ -790,7 +798,7 @@ function OwnerDashboard() {
         ...patch,
         ...accountChanges,
         ...(Object.keys(accountChanges).length > 0 || loginChanged ? { credentialsVersion: Date.now() } : {}),
-        ...(clinic ? {} : { slug, aiResponsesCount: 0 }),
+        ...(clinic ? {} : { slug, aiResponsesCount: 0, ...(selectedRequestIdForCreation && !form.isPaid ? { isTrial: true } : {}) }),
         updatedAt: new Date().toISOString(),
       }
 
@@ -978,7 +986,13 @@ function OwnerDashboard() {
    * clinic that was edited before.
    */
   const populateClinicForm = (c: any, extra: Partial<ClinicForm> = {}) => {
-    setEditor({ key: Date.now(), form: { ...clinicToForm(c, getLocalDate()), ...extra } })
+    let form = clinicToForm(c, getLocalDate())
+    // A new clinic starts on a real plan: a join request tries the top one, others start on the first.
+    if (!c.packageName && packages.length) {
+      const sorted = [...packages].sort((a, b) => planPrices(a).monthly - planPrices(b).monthly)
+      form = applyPlanToForm(form, extra.isPaid === false ? sorted[sorted.length - 1] : sorted[0])
+    }
+    setEditor({ key: Date.now(), form: { ...form, ...extra } })
   }
 
   const handleEdit = (c: any) => {

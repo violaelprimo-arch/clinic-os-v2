@@ -806,7 +806,7 @@ export function BookingModal({
 
   // Payment methods enabled flags
   const allowCash = clinic?.isCashEnabled !== false
-  const allowOnline = clinic?.onlinePaymentEnabled === true
+  const allowOnline = clinic?.onlinePaymentEnabled === true && isClinicFeatureEnabled(clinic, 'onlinePayment')
   const allowInstapay = Boolean(allowOnline && (clinic?.isInstapayEnabled === true || (clinic?.isInstapayEnabled === undefined && targetInstapayHandle)))
   const allowWallet = Boolean(allowOnline && (clinic?.isWalletEnabled === true || (clinic?.isWalletEnabled === undefined && targetWalletNumber)))
   const effectiveAllowCash = allowCash || (!allowInstapay && !allowWallet)

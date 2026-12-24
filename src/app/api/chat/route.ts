@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server'
 import OpenAI from 'openai'
+import { aiQuota, aiUsageMonth } from '@/lib/ai-quota'
 import { checkEdgeRateLimit, getClientIp } from '@/lib/server/edge-resilience'
 import { tooManyAttempts } from '@/lib/server/login-guard'
 import { readDocument, runFirestoreTransaction } from '@/lib/server/firebase-rest'
@@ -70,10 +71,9 @@ export async function POST(request: NextRequest) {
     const quota = await runFirestoreTransaction(async (tx) => {
       const current = await tx.readDoc(`clinics/${clinicId}`)
       if (!current) return { ok: false as const, limit: 0 }
-      const limit = Number(current.aiResponsesLimit ?? 100)
-      const count = Number(current.aiResponsesCount ?? 0)
-      if (!(count < limit)) return { ok: false as const, limit }
-      tx.setDoc(`clinics/${clinicId}`, { aiResponsesCount: count + 1 }, true)
+      const { used, limit } = aiQuota(current)
+      if (!(used < limit)) return { ok: false as const, limit }
+      tx.setDoc(`clinics/${clinicId}`, { aiResponsesCount: used + 1, aiResponsesMonth: aiUsageMonth() }, true)
       return { ok: true as const, limit }
     })
 
@@ -85,7 +85,7 @@ export async function POST(request: NextRequest) {
           recipientTarget: clinicId,
           type: 'system',
           title: '⚠️ تنبيه: انتهاء رصيد ردود المساعد الذكي (AI Bot)',
-          body: `لقد تم استهلاك كامل رصيد الردود المخصص لعيادتكم (${quota.limit} رد). تم إيقاف المساعد الذكي تلقائياً لحين تجديد الباقة أو زيادة الرصيد من مالك المنصة.`,
+          body: `لقد تم استهلاك كامل رصيد الردود المخصص لعيادتكم (${quota.limit} رد). تم إيقاف المساعد الذكي تلقائياً لحين بداية الشهر الجديد أو زيادة الرصيد من مالك المنصة.`,
           eventId: `ai_quota_${clinicId}_${Math.floor(Date.now() / (1000 * 60 * 60 * 12))}`,
         })
       } catch (notifErr) {
