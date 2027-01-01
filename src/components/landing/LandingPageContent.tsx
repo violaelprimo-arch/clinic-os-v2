@@ -7,6 +7,7 @@ import { LandingStatsSection } from './LandingStatsSection'
 import { LandingFeaturesSection } from './LandingFeaturesSection'
 import { SystemGalleryCarousel } from './SystemGalleryCarousel'
 import { LandingStepsSection } from './LandingStepsSection'
+import { LandingGuaranteesSection } from './LandingGuaranteesSection'
 import { LandingTestimonialsSection } from './LandingTestimonialsSection'
 import { LandingPricingSection } from './LandingPricingSection'
 import { LandingFaqSection } from './LandingFaqSection'
@@ -112,6 +113,7 @@ export function LandingPageContent({ config: savedConfig, isPreview = false }: L
     'features',
     'gallery',
     'steps',
+    'guarantees',
     'testimonials',
     'partners',
     'pricing',
@@ -191,6 +193,10 @@ export function LandingPageContent({ config: savedConfig, isPreview = false }: L
       case 'steps':
         if (!vis.showSteps) return null
         return <LandingStepsSection key="steps" steps={config.steps} />
+
+      case 'guarantees':
+        if (vis.showGuarantees === false) return null
+        return <LandingGuaranteesSection key="guarantees" />
 
       case 'testimonials':
       case 'partners':

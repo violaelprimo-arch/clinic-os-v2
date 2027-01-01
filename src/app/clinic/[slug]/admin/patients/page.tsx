@@ -9,7 +9,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
-import { Search, UserPlus, Phone, Calendar, Clock, MessageCircle, FileText, ChevronLeft, ChevronRight, Filter, User, Plus, FileSignature, ArrowUpDown, MoreVertical, X, Trash2, FileSpreadsheet, Printer, MapPin, AlertCircle, Eye, Users, Activity } from 'lucide-react'
+import { Search, UserPlus, Phone, Calendar, Clock, MessageCircle, FileText, ChevronLeft, ChevronRight, Filter, User, Plus, FileSignature, ArrowUpDown, MoreVertical, X, Trash2, FileSpreadsheet, FileUp, DatabaseBackup, Printer, MapPin, AlertCircle, Eye, Users, Activity } from 'lucide-react'
 import { AnimatedNumber } from '@/components/common/AnimatedNumber'
 import Link from 'next/link'
 import { db } from '@/lib/firebase'
@@ -18,7 +18,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog'
 import { Label } from '@/components/ui/label'
 import { toast } from 'sonner'
-import { exportPatientsToExcel } from '@/lib/excelExport'
+import { exportClinicDataToExcel, exportPatientsToExcel } from '@/lib/excelExport'
 import { printHtmlViaIframe, generatePatientsReportHtml } from '@/lib/printService'
 import { useLanguage } from '@/context/LanguageContext'
 import { useClinicReadOnly } from '@/context/ClinicAccessContext'
@@ -33,6 +33,8 @@ import {
 } from '@/lib/clinic-erp'
 import { serverMessage } from '@/lib/utils'
 import { confirmDialog } from '@/components/ui/confirm-dialog'
+import { importPatientKey } from '@/lib/patient-import'
+import { PatientImportModal } from '@/components/clinic/PatientImportModal'
 import { LatchedModal, ModalHeader, ModalBody, ModalFooter } from '@/components/ui/modal'
 
 export default function PatientsPage({ params }: { params: Promise<{ slug: string }> }) {
@@ -44,6 +46,11 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
   const [staffRole, setStaffRole] = useState<'doctor' | 'assistant'>('doctor')
   const [patientMetaByPhone, setPatientMetaByPhone] = useState<Record<string, { patientCode?: number; id?: string }>>({})
   const { policy: waPolicy } = useClinicWhatsAppPolicy(slug, clinic)
+  /** Patient files without any visit yet (for example imported from the old records). */
+  const [filesWithoutVisits, setFilesWithoutVisits] = useState<any[]>([])
+  const [isImportOpen, setIsImportOpen] = useState(false)
+  const [filesVersion, setFilesVersion] = useState(0)
+  const [isExportingAll, setIsExportingAll] = useState(false)
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState('ALL')
@@ -155,24 +162,6 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
         setClinic(cData)
         setClinicId(cData.id)
 
-        fetch(`/api/clinic/${encodeURIComponent(slug)}/patients/search?limit=300`, { cache: 'no-store' })
-          .then((r) => r.json())
-          .then((res) => {
-            if (Array.isArray(res?.patients)) {
-              const map: Record<string, { patientCode?: number; id?: string }> = {}
-              for (const p of res.patients) {
-                if (p?.phone) {
-                  map[String(p.phone)] = {
-                    patientCode: p.patientCode ? Number(p.patientCode) : undefined,
-                    id: p.id ? String(p.id) : undefined,
-                  }
-                }
-              }
-              setPatientMetaByPhone(map)
-            }
-          })
-          .catch(() => {})
-
         const apptQ = query(collection(db, 'appointments'), where('clinic_id', '==', cData.id), limit(500))
         unsubAppts = onSnapshot(apptQ, (apptSnap) => {
           const list = apptSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as any))
@@ -190,6 +179,27 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
       if (unsubAppts) unsubAppts()
     }
   }, [slug])
+
+  useEffect(() => {
+    let alive = true
+    fetch(`/api/clinic/${encodeURIComponent(slug)}/patients/search?limit=10000`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((res) => {
+        if (!alive || !Array.isArray(res?.patients)) return
+        const map: Record<string, { patientCode?: number; id?: string }> = {}
+        for (const p of res.patients) {
+          if (!p?.phone) continue
+          map[String(p.phone)] = {
+            patientCode: p.patientCode ? Number(p.patientCode) : undefined,
+            id: p.id ? String(p.id) : undefined,
+          }
+        }
+        setPatientMetaByPhone(map)
+        setFilesWithoutVisits(res.patients.filter((p: any) => p?.id && !p.lastVisit && Number(p.visitsCount) === 0))
+      })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [slug, filesVersion])
 
   const patients = useMemo(() => {
     const pMap = new Map()
@@ -247,8 +257,33 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
         }
       }
     })
-    return Array.from(pMap.values()).sort((a: any, b: any) => new Date(b.lastVisit).getTime() - new Date(a.lastVisit).getTime())
-  }, [rawAppointments, selectedBranchId, clinic])
+    const visited = Array.from(pMap.values()).sort((a: any, b: any) => new Date(b.lastVisit).getTime() - new Date(a.lastVisit).getTime())
+    // Files without visits belong to no branch, so they show under "all" and the main branch.
+    const mainBranchId = clinic?.branches?.find((b: any) => b.isMain)?.id
+    if (selectedBranchId && !['all', 'main', mainBranchId].includes(selectedBranchId)) return visited
+    const visitKeys = new Set(rawAppointments.map((a) => importPatientKey(a.patientName, a.phone)))
+    const visitFileIds = new Set(rawAppointments.map((a) => String(a.patientId || '')))
+    const waiting = filesWithoutVisits
+      .filter((p) => !visitFileIds.has(String(p.id)) && !visitKeys.has(importPatientKey(p.name, p.phone)))
+      .map((p) => ({
+        id: `file-${p.id}`,
+        name: p.name,
+        phone: p.phone || '',
+        patientCode: p.patientCode || null,
+        patientRecordId: p.id,
+        age: p.age || '',
+        visitsCount: 0,
+        lastVisit: '',
+        allVisits: [],
+        lastService: '',
+        status: 'نشط',
+        residence: p.residence || null,
+        hasResidence: Boolean(p.residence?.governorateId),
+        noVisits: true,
+      }))
+      .sort((a, b) => String(a.name || '').localeCompare(String(b.name || ''), 'ar'))
+    return [...visited, ...waiting]
+  }, [rawAppointments, selectedBranchId, clinic, filesWithoutVisits, patientMetaByPhone])
 
   const privacy = useMemo(
     () => normalizePatientPrivacySettings(clinic?.patientPrivacy),
@@ -454,6 +489,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
       const data = await callDeleteApi({ mode: 'all', confirm: true })
       setRawAppointments([])
       setPatientMetaByPhone({})
+      setFilesWithoutVisits([])
       toast.success(
         isRtl ? `تم مسح جميع المرضى (${data.total} سجل)` : `All patients were deleted (${data.total} records)`,
         { id: toastId },
@@ -481,6 +517,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
     try {
       await callDeleteApi({ mode: 'one', phone })
       setRawAppointments((prev: any[]) => prev.filter((a: any) => a.phone !== phone))
+      setFilesWithoutVisits((prev) => prev.filter((p) => p.phone !== phone))
       toast.success(isRtl ? `تم حذف المريض ${name} وكل سجلاته` : `${name} and all their records were deleted`)
     } catch (err: any) {
       console.error(err)
@@ -503,6 +540,25 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
     if (filtered.length === 0) return toast.info((isRtl ? 'لا يوجد مرضى لتصديرهم في النطاق المحدد' : 'No patients to export in the selected range'))
     await exportPatientsToExcel(filtered, clinic?.clinicName || 'العيادة', { fromDate, toDate })
     toast.success((isRtl ? 'تم تصدير سجل المرضى إلى إكسيل بنجاح' : 'Patient records exported to Excel'))
+  }
+
+  /** Everything the clinic owns: patient files, visits and prescriptions. */
+  const handleExportAll = async () => {
+    if (isExportingAll) return
+    setIsExportingAll(true)
+    try {
+      const res = await fetch(`/api/clinic/${encodeURIComponent(slug)}/export`, { cache: 'no-store', credentials: 'same-origin' })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok || !data.success) throw new Error(serverMessage(data.error, isRtl) || '')
+      await exportClinicDataToExcel(data, clinic?.clinicName || 'Yalla Clinic', isRtl)
+      toast.success(isRtl
+        ? `نزل ملف فيه ${data.patients.length} مريض و${data.visits.length} زيارة و${data.prescriptions.length} روشتة`
+        : `Downloaded ${data.patients.length} patients, ${data.visits.length} visits and ${data.prescriptions.length} prescriptions`)
+    } catch (err: any) {
+      toast.error(err?.message || (isRtl ? 'الملف ما نزلش. جرّب تاني.' : 'The file was not downloaded. Please try again.'))
+    } finally {
+      setIsExportingAll(false)
+    }
   }
 
   // Print Isolated A4 Patients Report
@@ -546,6 +602,14 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
 
   return (
     <div className="p-4 md:p-8 space-y-6 max-w-7xl mx-auto" dir={dir}>
+      <PatientImportModal
+        slug={slug}
+        open={isImportOpen}
+        isRtl={isRtl}
+        dir={isRtl ? 'rtl' : 'ltr'}
+        onClose={() => setIsImportOpen(false)}
+        onImported={() => setFilesVersion((v) => v + 1)}
+      />
       
       {/* 1. Header with Title and Add Patient CTA */}
       <div data-tour="patients-header" className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
@@ -569,6 +633,29 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
             <FileSpreadsheet className="w-4 h-4 ml-1.5 text-emerald-500" />
             {t('export_excel', 'تصدير المرضى (Excel)')}
           </Button>
+
+          {isDoctorUser && (
+            <Button
+              variant="outline"
+              onClick={() => void handleExportAll()}
+              disabled={isExportingAll}
+              className="h-10 px-4 border-border text-foreground hover:bg-secondary font-bold rounded-xl text-xs inline-flex items-center cursor-pointer"
+            >
+              <DatabaseBackup className="w-4 h-4 me-1.5 text-primary" />
+              {isExportingAll ? (isRtl ? 'بنجهز الملف...' : 'Preparing the file...') : (isRtl ? 'نزّل كل بيانات العيادة' : 'Download all clinic data')}
+            </Button>
+          )}
+
+          {isDoctorUser && !isReadOnly && (
+            <Button
+              variant="outline"
+              onClick={() => setIsImportOpen(true)}
+              className="h-10 px-4 border-border text-foreground hover:bg-secondary font-bold rounded-xl text-xs inline-flex items-center cursor-pointer"
+            >
+              <FileUp className="w-4 h-4 me-1.5 text-primary" />
+              {isRtl ? 'نقل المرضى القدام' : 'Bring in old patients'}
+            </Button>
+          )}
 
           {/* PDF Report Export */}
           <Button
@@ -971,7 +1058,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
                                 {displayPhone}
                               </span>
                               <div className="mt-1 flex items-center gap-1.5 flex-wrap">
-                                {patient.hasResidence ? (
+                                {patient.noVisits ? null : patient.hasResidence ? (
                                   <button
                                     type="button"
                                     onClick={(e) => {
@@ -1022,14 +1109,14 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
 
                       {/* Last Visit */}
                       <td className="py-3.5 px-4 text-xs text-muted-foreground font-mono">
-                        {patient.lastVisit}
+                        {patient.lastVisit || (isRtl ? 'لسه مزارش' : 'No visits yet')}
                       </td>
 
                       {/* Last Service */}
                       <td className="py-3.5 px-4">
-                        <span className="inline-block text-[0.6875rem] font-semibold px-2.5 py-0.5 rounded-md bg-[#087BFF]/10 text-[#087BFF] border border-[#087BFF]/20">
+                        {patient.lastService && <span className="inline-block text-[0.6875rem] font-semibold px-2.5 py-0.5 rounded-md bg-[#087BFF]/10 text-[#087BFF] border border-[#087BFF]/20">
                           {tDynamic(patient.lastService)}
-                        </span>
+                        </span>}
                       </td>
 
                       {/* Status */}
@@ -1123,7 +1210,7 @@ export default function PatientsPage({ params }: { params: Promise<{ slug: strin
               {t('previous', 'السابق')}
             </Button>
 
-            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => (
+            {Array.from({ length: totalPages }, (_, i) => i + 1).filter((page) => totalPages <= 7 || page === 1 || page === totalPages || Math.abs(page - currentPage) <= 2).map((page) => (
               <Button
                 key={page}
                 size="sm"

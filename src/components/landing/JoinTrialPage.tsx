@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import Link from 'next/link'
-import { CalendarCheck2, CheckCircle2, ShieldCheck } from 'lucide-react'
+import { CalendarCheck2, CheckCircle2, GraduationCap, ShieldCheck, WifiOff } from 'lucide-react'
 import { whatsappNumber, type LandingPageConfig } from '@/lib/landing-config'
 import { startMetaPixel, trackTrialLead } from '@/lib/meta-pixel'
 import { useLanguage } from '@/context/LanguageContext'
@@ -32,9 +32,9 @@ export function JoinTrialPage({ config }: { config: LandingPageConfig }) {
     config.themeSettings?.enableBackgroundAnimation !== false && config.themeSettings?.motionLevel !== 'none'
 
   const perks = isRtl
-    ? ['بدون كارت فيزا للتجربة', 'تفعيل في نفس اليوم', 'بيانات المرضى مشفرة ومعزولة لكل عيادة']
-    : ['No card needed for the trial', 'Activated the same day', 'Patient data encrypted and isolated per clinic']
-  const perkIcons = [CheckCircle2, CalendarCheck2, ShieldCheck]
+    ? ['بدون كارت فيزا للتجربة', 'تفعيل في نفس اليوم', 'العيادة بتكمل شغل لو النت قطع', 'بننقل مرضاك القدام وندرّب السكرتيرة مجانًا', 'بيانات مرضاك ملكك وتنزلها Excel وقت ما تحب']
+    : ['No card needed for the trial', 'Activated the same day', 'Your clinic keeps working if the internet drops', 'We move your old patients and train your receptionist for free', 'Your patient data is yours to download any time']
+  const perkIcons = [CheckCircle2, CalendarCheck2, WifiOff, GraduationCap, ShieldCheck]
 
   return (
     <div dir={isRtl ? 'rtl' : 'ltr'} className="min-h-screen bg-[#050E22] text-white antialiased relative overflow-hidden">
@@ -83,6 +83,11 @@ export function JoinTrialPage({ config }: { config: LandingPageConfig }) {
               )
             })}
           </ul>
+          <p>
+            <Link href="/privacy" className="inline-flex min-h-11 items-center text-xs font-bold text-sky-300 underline underline-offset-4 hover:text-white">
+              {isRtl ? 'سياسة الخصوصية وملكية البيانات' : 'Privacy and data ownership'}
+            </Link>
+          </p>
         </section>
 
         <section className="rounded-3xl bg-white dark:bg-[#081526] border border-sky-100 dark:border-slate-800 p-5 sm:p-7 shadow-2xl space-y-4 text-slate-900 dark:text-white">

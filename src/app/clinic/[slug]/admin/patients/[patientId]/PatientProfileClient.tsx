@@ -393,6 +393,18 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
   }, [slug, rawDecodedId, appointmentIdParam, targetNameParam])
 
 
+  // Notes that came with the patient from the clinic's old records (doctor only).
+  const [importedFile, setImportedFile] = useState<{ notes: string; previousFileNumber: string } | null>(null)
+  useEffect(() => {
+    if (loading || !canEditDiagnosis || !patientData?.phone || !patientData?.name) return
+    let alive = true
+    fetch(`/api/clinic/${encodeURIComponent(slug)}/patients/import?phone=${encodeURIComponent(patientData.phone)}&name=${encodeURIComponent(patientData.name)}`, { cache: 'no-store', credentials: 'same-origin' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((json) => { if (alive) setImportedFile(json?.imported || null) })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [slug, loading, canEditDiagnosis, patientData?.phone, patientData?.name])
+
   const handleSaveProfileResidence = async () => {
     if (isReadOnly) return
     if (appointments.length === 0) return
@@ -611,6 +623,16 @@ export default function PatientProfileClient({ slug, patientId }: { slug: string
           </div>
         </div>
       </section>
+
+      {importedFile && (importedFile.notes || importedFile.previousFileNumber) && (
+        <section className="rounded-2xl border border-border bg-card p-4">
+          <h2 className="text-sm font-black text-foreground">
+            {isRtl ? 'من السجل القديم' : 'From the old records'}
+            {importedFile.previousFileNumber && <span className="ms-2 text-xs font-bold text-muted-foreground">{isRtl ? 'رقم الملف القديم' : 'Old file number'}: <bdi>{importedFile.previousFileNumber}</bdi></span>}
+          </h2>
+          {importedFile.notes && <p dir="auto" className="mt-2 whitespace-pre-wrap text-sm leading-7 text-foreground">{importedFile.notes}</p>}
+        </section>
+      )}
 
       {/* Tabs */}
       <div data-tour="pf-tabs" className="yc-dx-tabs" role="tablist" aria-label={isRtl ? 'أقسام الملف' : 'File sections'}>

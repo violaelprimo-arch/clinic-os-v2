@@ -43,6 +43,8 @@ export interface ClinicRegistrationRequest {
   city?: string
   address?: string
   expectedPatientsPerDay?: string
+  wantsTraining?: boolean
+  wantsDataTransfer?: boolean
   notes?: string
   governorateId?: string
   areaId?: string
@@ -114,6 +116,8 @@ export function ClinicRequestsManager({
           city: r.city || '',
           address: r.address || '',
           expectedPatientsPerDay: r.expectedPatientsPerDay || '',
+          wantsTraining: r.wantsTraining === true,
+          wantsDataTransfer: r.wantsDataTransfer === true,
           notes: r.notes || '',
           governorateId: r.governorateId || '',
           areaId: r.areaId || '',
@@ -162,6 +166,8 @@ export function ClinicRequestsManager({
             city: data.city || '',
             address: data.address || '',
             expectedPatientsPerDay: data.expectedPatientsPerDay || '',
+            wantsTraining: data.wantsTraining === true,
+            wantsDataTransfer: data.wantsDataTransfer === true,
             notes: data.notes || '',
             governorateId: data.governorateId || '',
             areaId: data.areaId || '',
@@ -794,6 +800,10 @@ export function ClinicRequestsManager({
                   { k: isRtl ? 'الإيميل' : 'Email', v: sel.email, ltr: true },
                   { k: isRtl ? 'العنوان' : 'Address', v: [sel.governorate, sel.city, sel.address].filter(Boolean).map((x) => tDynamic(String(x))).join(' - ') },
                   { k: isRtl ? 'عدد الكشوفات المتوقع يومياً' : 'Expected patients per day', v: sel.expectedPatientsPerDay },
+                  ...(sel.wantsTraining || sel.wantsDataTransfer ? [{
+                    k: isRtl ? 'طلب مساعدة في' : 'Asked for help with',
+                    v: [sel.wantsTraining ? (isRtl ? 'تدريب السكرتيرة' : 'Receptionist training') : '', sel.wantsDataTransfer ? (isRtl ? 'نقل المرضى القدام' : 'Moving old patients') : ''].filter(Boolean).join(isRtl ? ' و' : ' + '),
+                  }] : []),
                 ].map((f) => (
                   <div key={f.k} className="min-w-0">
                     <dt className="text-[0.6875rem] font-bold text-slate-500">{f.k}</dt>

@@ -1,4 +1,5 @@
 import type ExcelJS from 'exceljs'
+import type { ClinicExport } from './clinic-export'
 import { sanitizeAddress } from './mapsHelper'
 import {
   resolveAppointmentFinancials,
@@ -1087,3 +1088,52 @@ export async function exportExpiringSubscriptionsExcel(clinics: any[], packagesL
   await downloadWorkbook(workbook, `كشف_الاشتراكات_التي_قاربت_على_الانتهاء_${todayStr}.xlsx`)
 }
 
+
+/** Every patient, visit and prescription of the clinic in one workbook. */
+export async function exportClinicDataToExcel(data: ClinicExport, clinicName: string, isRtl: boolean): Promise<void> {
+  const workbook = await createWorkbook('Yalla Clinic')
+  const L = (ar: string, en: string) => (isRtl ? ar : en)
+  const sheet = (title: string, columns: Array<[string, string, number]>, rows: Array<Record<string, unknown>>) => {
+    const ws = workbook.addWorksheet(title)
+    ws.columns = columns.map(([header, key, width]) => ({ header, key, width }))
+    for (const row of rows) {
+      ws.addRow(Object.fromEntries(Object.entries(row).map(([k, v]) => [k, k === 'phone' ? String(v) : sanitizeExcelValue(v)])))
+    }
+    ws.views = [{ rightToLeft: isRtl, state: 'frozen', ySplit: 1 }]
+    ws.getRow(1).font = { bold: true }
+    ws.eachRow((row: ExcelJS.Row) => { row.alignment = { vertical: 'top', wrapText: true } })
+  }
+  const name: [string, string, number] = [L('اسم المريض', 'Patient name'), 'name', 28]
+  const phone: [string, string, number] = [L('رقم الهاتف', 'Phone'), 'phone', 18]
+  sheet(L('المرضى', 'Patients'), [
+    [L('كود المريض', 'Patient code'), 'code', 12], name, phone,
+    [L('السن', 'Age'), 'age', 8], [L('تاريخ الميلاد', 'Birth date'), 'birthDate', 14], [L('النوع', 'Gender'), 'gender', 10],
+    [L('عدد الزيارات', 'Visits'), 'visits', 12], [L('آخر زيارة', 'Last visit'), 'lastVisit', 14],
+    [L('رقم الملف القديم', 'Old file number'), 'previousFileNumber', 16], [L('ملاحظات', 'Notes'), 'notes', 40],
+  ], data.patients)
+  sheet(L('الزيارات', 'Visits'), [
+    [L('التاريخ', 'Date'), 'date', 14], name, phone, [L('الخدمة', 'Service'), 'service', 20], [L('الفرع', 'Branch'), 'branch', 18],
+    [L('الحالة', 'Status'), 'status', 14], [L('الشكوى', 'Complaint'), 'complaint', 30], [L('التشخيص', 'Diagnosis'), 'diagnosis', 30],
+    [L('سعر الخدمة', 'Service price'), 'price', 12], [L('حالة الدفع', 'Payment status'), 'paymentStatus', 14],
+  ], data.visits)
+  sheet(L('الروشتات', 'Prescriptions'), [
+    [L('التاريخ', 'Date'), 'date', 14], name, phone, [L('التشخيص', 'Diagnosis'), 'diagnosis', 30],
+    [L('الأدوية', 'Medicines'), 'drugs', 50], [L('التعليمات', 'Instructions'), 'instructions', 40], [L('موعد المتابعة', 'Follow-up'), 'followUpDate', 14],
+  ], data.prescriptions)
+  const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date())
+  await downloadWorkbook(workbook, `${L('بيانات', 'data')}_${clinicName.replace(/[\\/:*?"<>|]/g, ' ')}_${today}.xlsx`)
+}
+
+/** Blank sheet with the column names the importer understands. */
+export async function downloadPatientImportTemplate(isRtl: boolean): Promise<void> {
+  const workbook = await createWorkbook('Yalla Clinic')
+  const ws = workbook.addWorksheet(isRtl ? 'المرضى' : 'Patients')
+  ws.columns = (isRtl
+    ? ['اسم المريض', 'رقم الهاتف', 'السن', 'تاريخ الميلاد', 'النوع', 'رقم الملف القديم', 'ملاحظات']
+    : ['Patient name', 'Phone', 'Age', 'Birth date', 'Gender', 'File number', 'Notes']
+  ).map((header) => ({ header, width: 22 }))
+  ws.getColumn(2).numFmt = '@'
+  ws.views = [{ rightToLeft: isRtl, state: 'frozen', ySplit: 1 }]
+  ws.getRow(1).font = { bold: true }
+  await downloadWorkbook(workbook, isRtl ? 'نموذج_نقل_المرضى.xlsx' : 'patient-import-template.xlsx')
+}

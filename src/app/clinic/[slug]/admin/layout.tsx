@@ -24,6 +24,7 @@ import { BranchSelector } from '@/components/clinic/BranchSelector'
 import { NotificationCenter } from '@/components/clinic/NotificationCenter'
 import { TechnicalSupportButton } from '@/components/clinic/TechnicalSupportButton'
 import { SubscriptionUpgradeModal } from '@/components/clinic/SubscriptionUpgradeModal'
+import { TrialReportCard } from '@/components/clinic/TrialReportCard'
 import { SubscriptionBar } from '@/components/clinic/SubscriptionBar'
 import { HelpMenu } from '@/components/common/HelpMenu'
 import { TourHost, hasPageTour } from '@/components/common/TourHost'
@@ -776,6 +777,9 @@ export default function AdminLayout({
             isRtl={isRtl}
             onRenew={navUpgradeOpen ? () => setShowUpgradeModal(true) : undefined}
           />
+        )}
+        {role === 'doctor' && clinic && pathname === `/clinic/${slug}/admin` && (
+          <TrialReportCard slug={slug} clinic={clinic} isRtl={isRtl} onSubscribe={navUpgradeOpen ? () => setShowUpgradeModal(true) : undefined} />
         )}
 
         {/* Expiration Notification if needed */}

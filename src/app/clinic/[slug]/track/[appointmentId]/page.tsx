@@ -49,6 +49,19 @@ export default function TrackPatientPage({ params }: { params: Promise<{ slug: s
   const [showInvoiceModal, setShowInvoiceModal] = useState(false)
   const [changeMode, setChangeMode] = useState<'cancel' | 'reschedule' | null>(null)
 
+  // Tell the clinic, once per booking, that the patient followed the turn.
+  useEffect(() => {
+    const key = `yc_track_open:${appointmentId}`
+    try { if (localStorage.getItem(key)) return } catch { /* private mode */ }
+    fetch(`/api/clinic/${encodeURIComponent(slug)}/track-open`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'same-origin',
+      keepalive: true,
+      body: JSON.stringify({ appointmentId }),
+    }).then((r) => { if (r.ok) localStorage.setItem(key, '1') }).catch(() => {})
+  }, [slug, appointmentId])
+
   useEffect(() => {
     let cancelled = false
     let inFlight = false

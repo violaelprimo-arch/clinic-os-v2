@@ -378,6 +378,7 @@ export async function POST(req: NextRequest) {
       // Only clinic staff can mark a booking as paid.
       paymentStatus: 'unpaid',
       paymentDetails,
+      source: 'online',
       patientResidenceSnapshot: residence || null,
       // Optional complaint typed by the patient while booking (shown to reception + doctor only).
       ...(typeof body.chiefComplaint === 'string' && body.chiefComplaint.trim()
