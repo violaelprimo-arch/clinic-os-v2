@@ -1,0 +1,82 @@
+name: Cloudflare Worker version (rollback / promote, manual)
+
+# Manual only. Points 100% of production traffic for worker clinic-os-v2 at an
+# existing Cloudflare Worker version ID (no build). Use action=list first to see
+# recent versions and deployments.
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "list = show versions/deployments only, deploy = switch production to version_id"
+        type: choice
+        options: [list, deploy]
+        default: list
+      version_id:
+        description: "Cloudflare Worker version ID (required for deploy)"
+        type: string
+        required: false
+      message:
+        description: "Reason (stored on the Cloudflare deployment)"
+        type: string
+        default: "Manual version switch from GitHub Actions"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: clinic-os-v2-production
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    env:
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || '6bf6307334a641a5b556ab072640ec10' }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN || secrets.CF_API_TOKEN }}
+      WORKER: clinic-os-v2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Check credentials (never printed)
+        shell: bash
+        run: |
+          if [[ -z "${CLOUDFLARE_API_TOKEN}" ]]; then
+            echo "::error::Missing secret CLOUDFLARE_API_TOKEN"; exit 1
+          fi
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Current deployment and recent versions
+        run: |
+          npx wrangler deployments status --name "$WORKER"
+          npx wrangler versions list --name "$WORKER" | tail -n 80
+
+      - name: Switch production to the requested version
+        if: inputs.action == 'deploy'
+        shell: bash
+        env:
+          VERSION_ID: ${{ inputs.version_id }}
+          DEPLOY_MESSAGE: ${{ inputs.message }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$VERSION_ID" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]]; then
+            echo "::error::version_id must be a full Cloudflare version UUID"; exit 1
+          fi
+          npx wrangler versions deploy "${VERSION_ID}@100%" --name "$WORKER" --message "$DEPLOY_MESSAGE" --yes
+          npx wrangler deployments status --name "$WORKER"
+          echo "## clinic-os-v2 now serves version \`${VERSION_ID}\`" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Smoke check public homepage
+        if: inputs.action == 'deploy'
+        shell: bash
+        run: |
+          code=$(curl -L -s -o /dev/null -w '%{http_code}' --max-time 45 https://yalla-clinic.com/)
+          echo "Homepage HTTP: $code"
+          [[ "$code" =~ ^[23] ]] || { echo "::error::Homepage smoke check failed"; exit 1; }
