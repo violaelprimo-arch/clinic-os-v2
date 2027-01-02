@@ -87,6 +87,11 @@ export function LandingFooter({ config }: LandingFooterProps) {
                   {isRtl ? 'تواصل معنا' : 'Contact'}
                 </a>
               </li>
+              <li>
+                <Link href="/privacy" className="hover:text-primary transition-colors font-medium">
+                  {isRtl ? 'سياسة الخصوصية' : 'Privacy policy'}
+                </Link>
+              </li>
             </ul>
           </div>
 

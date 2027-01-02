@@ -29,6 +29,8 @@ export interface TrialAlertRequest {
   address?: string
   mapsLink?: string
   expectedPatientsPerDay?: string
+  wantsTraining?: boolean
+  wantsDataTransfer?: boolean
   doctorPhotoUrl?: string
   branchPhotoUrl?: string
 }
@@ -82,6 +84,9 @@ export function buildTrialAlertMessage(req: TrialAlertRequest, ownerPanelUrl: st
     req.address ? `العنوان: ${req.address}` : '',
     req.mapsLink ? `اللوكيشن: ${req.mapsLink}` : '',
     req.expectedPatientsPerDay ? `الكشوفات المتوقعة يومياً: ${req.expectedPatientsPerDay}` : '',
+    req.wantsTraining || req.wantsDataTransfer
+      ? `محتاج: ${[req.wantsTraining ? 'تدريب السكرتيرة' : '', req.wantsDataTransfer ? 'نقل المرضى القدام' : ''].filter(Boolean).join(' + ')}`
+      : '',
     req.doctorPhotoUrl || req.branchPhotoUrl
       ? `الصور المرفوعة: ${[req.doctorPhotoUrl ? 'صورة الطبيب' : '', req.branchPhotoUrl ? 'صورة الفرع' : ''].filter(Boolean).join(' + ')}`
       : '',

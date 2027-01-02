@@ -31,6 +31,7 @@ import {
   type SupplierRecord,
 } from '@/lib/clinic-erp'
 import { normalizePhoneDigits } from '@/lib/countryPhoneHelper'
+import { IMPORT_BATCH_SIZE, importPatientKey, type PatientImportRow } from '@/lib/patient-import'
 import { expandLabPackage, isLabPackage } from '@/lib/lab-insights'
 import { matchesBranchFilter, resolveExpenseDateYmd, resolvePurchaseDateYmd, toCairoYmd } from '@/lib/financial-reporting'
 
@@ -45,6 +46,9 @@ export interface ErpStoreAdapter {
   releaseLease: (path: string, runId: string) => Promise<boolean>
   runTransaction?: <T>(work: (tx: FirestoreTransactionHandle) => Promise<T>) => Promise<T>
 }
+
+/** Firestore leases refuse anything shorter, so a smaller value never locks. */
+const MIN_LEASE_MS = 60000
 
 const firestoreErpStore: ErpStoreAdapter = {
   readDoc: readDocument,
@@ -126,6 +130,8 @@ export function createInMemoryErpStore(initialDocs: Record<string, any> = {}): E
       return out
     },
     async acquireLease(path: string, runId: string, ttlMs: number) {
+      // Same rule as the real store, so tests catch a lease it would reject.
+      if (ttlMs < MIN_LEASE_MS) throw new Error('INVALID_FIRESTORE_LEASE')
       const now = Date.now()
       const existing = leases.get(path)
       if (existing && existing.expiresAt > now && existing.runId !== runId) {
@@ -236,7 +242,7 @@ async function nextMonotonicCounter(counterKey: string, initialFloor = 10000): P
 
   let acquired = false
   for (let i = 0; i < 6; i++) {
-    acquired = await activeStore.acquireLease(leasePath, runId, 5000).catch(() => false)
+    acquired = await activeStore.acquireLease(leasePath, runId, MIN_LEASE_MS).catch(() => false)
     if (acquired) break
     await new Promise((r) => setTimeout(r, 40 + i * 25))
   }
@@ -367,6 +373,83 @@ export async function allocateOrGetClinicPatientServer(params: {
 
   const id = await activeStore.createDoc('clinic_patients', newRecord)
   return { id, ...newRecord }
+}
+
+/**
+ * Save a batch of patient files brought over from the clinic's old records.
+ * People who already have a file (same phone + name) are left untouched, so
+ * uploading the same sheet twice is safe. Codes come from the same counters
+ * as bookings; the whole block is reserved under the counter lease.
+ */
+export async function importClinicPatientsServer(
+  clinicId: string,
+  rows: PatientImportRow[],
+): Promise<{ created: number; existing: number }> {
+  if (!rows.length) return { created: 0, existing: 0 }
+  if (rows.length > IMPORT_BATCH_SIZE) throw new Error('IMPORT_BATCH_TOO_LARGE')
+
+  const counterPath = `clinic_counters/${clinicId}_patient_code_4d`
+  const legacyPath = `clinic_counters/${clinicId}_patient_code`
+  const leasePath = `${counterPath}_lease`
+  const runId = `imp_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+  let acquired = false
+  for (let i = 0; i < 12 && !acquired; i++) {
+    acquired = await activeStore.acquireLease(leasePath, runId, MIN_LEASE_MS).catch(() => false)
+    if (!acquired) await new Promise((r) => setTimeout(r, 100 + i * 50))
+  }
+  if (!acquired) throw new Error('IMPORT_BUSY')
+
+  try {
+    const files = await activeStore.queryAllByField!('clinic_patients', 'clinicId', clinicId)
+    const known = new Set(files.filter((f: any) => !f.archived).map((f: any) => importPatientKey(f.name, f.phone)))
+    const takenCodes = new Set(files.map((f: any) => String(f.patientCode || '')))
+    const fresh: PatientImportRow[] = []
+    for (const row of rows) {
+      const key = importPatientKey(row.name, row.phone)
+      if (known.has(key)) continue
+      known.add(key)
+      fresh.push(row)
+    }
+    if (!fresh.length) return { created: 0, existing: rows.length }
+
+    const [counter, legacy] = await Promise.all([activeStore.readDoc(counterPath), activeStore.readDoc(legacyPath)])
+    let last = Math.max(PATIENT_CODE_4D_FLOOR, Number(counter?.lastValue || 0))
+    let lastLegacy = Math.max(LEGACY_PATIENT_CODE_FLOOR, Number(legacy?.lastValue || 0))
+    const nextCode = () => {
+      for (;;) {
+        const code = String(last < PATIENT_CODE_4D_MAX ? ++last : ++lastLegacy)
+        if (!takenCodes.has(code)) return code
+      }
+    }
+    const nowIso = new Date().toISOString()
+    const records = fresh.map((row) => ({
+      clinicId,
+      patientCode: nextCode(),
+      name: row.name,
+      normalizedName: normalizeSearchText(row.name),
+      phone: row.phone,
+      normalizedPhone: normalizePhoneDigits(row.phone).replace(/[^0-9]/g, ''),
+      age: row.age || null,
+      birthDate: row.birthDate || null,
+      gender: row.gender || null,
+      residence: null,
+      archived: false,
+      previousFileNumber: row.previousFileNumber,
+      importedNotes: row.notes,
+      importedAt: nowIso,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    }))
+    // Counters and files land together, or not at all.
+    await activeStore.runTransaction!(async (tx) => {
+      tx.setDoc(counterPath, { lastValue: last, updatedAt: nowIso }, true)
+      if (lastLegacy > LEGACY_PATIENT_CODE_FLOOR) tx.setDoc(legacyPath, { lastValue: lastLegacy, updatedAt: nowIso }, true)
+      for (const record of records) tx.createOnlyDoc('clinic_patients', `imp_${crypto.randomUUID().replace(/-/g, '')}`, record)
+    })
+    return { created: records.length, existing: rows.length - records.length }
+  } finally {
+    await activeStore.releaseLease(leasePath, runId).catch(() => false)
+  }
 }
 
 /* ============================================================================

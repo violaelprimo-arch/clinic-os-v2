@@ -59,6 +59,8 @@ export function useTrialRequestFormState() {
   const [mapsLink, setMapsLink] = useState('')
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null)
   const [expectedPatientsPerDay, setExpectedPatientsPerDay] = useState('')
+  const [wantsTraining, setWantsTraining] = useState(false)
+  const [wantsDataTransfer, setWantsDataTransfer] = useState(false)
   const [notes, setNotes] = useState('')
   const [honeypot, setHoneypot] = useState('')
   const [doctorPhoto, setDoctorPhoto] = useState<PhotoState>(EMPTY_PHOTO)
@@ -79,6 +81,8 @@ export function useTrialRequestFormState() {
     mapsLink, setMapsLink,
     coords, setCoords,
     expectedPatientsPerDay, setExpectedPatientsPerDay,
+    wantsTraining, setWantsTraining,
+    wantsDataTransfer, setWantsDataTransfer,
     notes, setNotes,
     honeypot, setHoneypot,
     doctorPhoto, setDoctorPhoto,
@@ -432,6 +436,8 @@ export function TrialRequestForm({
         doctorPhotoUrl: form.doctorPhoto.url,
         branchPhotoUrl: form.branchPhoto.url,
         expectedPatientsPerDay: form.expectedPatientsPerDay.trim(),
+        wantsTraining: form.wantsTraining,
+        wantsDataTransfer: form.wantsDataTransfer,
         notes: (selectedPlanName ? `[الباقة المطلوبة: ${selectedPlanName}] ` : '') + form.notes.trim(),
         website: form.honeypot,
       })
@@ -797,6 +803,19 @@ export function TrialRequestForm({
           className={inputClass('expectedPatientsPerDay')}
         />
       </div>
+
+      <fieldset className="space-y-2">
+        <legend className={labelClass}>{isRtl ? 'محتاج مساعدة في البداية؟ (مجانًا)' : 'Need help getting started? (free)'}</legend>
+        {[
+          { checked: form.wantsTraining, set: form.setWantsTraining, label: isRtl ? 'درّبوا السكرتيرة على السيستم' : 'Train my receptionist' },
+          { checked: form.wantsDataTransfer, set: form.setWantsDataTransfer, label: isRtl ? 'انقلوا بيانات مرضاي القدام' : 'Move my old patient records' },
+        ].map((option) => (
+          <label key={option.label} className="flex min-h-11 cursor-pointer items-center gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+            <input type="checkbox" checked={option.checked} onChange={(e) => option.set(e.target.checked)} className="h-4 w-4 accent-[#087CF4]" />
+            {option.label}
+          </label>
+        ))}
+      </fieldset>
 
       <div>
         <label className={labelClass}>

@@ -45,7 +45,7 @@ export async function GET(
     // every patient's code; searches stay at 25.
     const isListing = !generalQuery.trim() && !phoneInput.trim()
     const requestedLimit = Number(searchParams.get('limit') || 0)
-    const listLimit = isListing && Number.isFinite(requestedLimit) && requestedLimit > 25 ? Math.min(Math.floor(requestedLimit), 500) : 25
+    const listLimit = isListing && Number.isFinite(requestedLimit) && requestedLimit > 25 ? Math.min(Math.floor(requestedLimit), 10_000) : 25
 
     const phoneVariants = phoneInput ? getPhoneSearchVariants(phoneInput) : []
     const normalizedDigits = phoneInput ? normalizePhoneDigits(phoneInput).replace(/[^0-9]/g, '') : ''

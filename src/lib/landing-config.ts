@@ -226,6 +226,7 @@ export const DEFAULT_SECTION_ORDER = [
   'features',
   'gallery',
   'steps',
+  'guarantees',
   'testimonials',
   'partners',
   'pricing',
@@ -329,6 +330,7 @@ export const landingConfigSchema = z.object({
     showFeatures: z.boolean().default(true),
     showScreenshots: z.boolean().default(true),
     showSteps: z.boolean().default(true),
+    showGuarantees: z.boolean().default(true),
     showClients: z.boolean().default(true),
     showFeedback: z.boolean().default(true),
     showPricing: z.boolean().default(true),
@@ -385,6 +387,8 @@ export type TrialRequestItem = {
   city?: string
   address?: string
   expectedPatientsPerDay?: string
+  wantsTraining?: boolean
+  wantsDataTransfer?: boolean
   notes: string
   governorateId?: string
   areaId?: string
@@ -923,6 +927,7 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
     showFeatures: true,
     showScreenshots: true,
     showSteps: true,
+    showGuarantees: true,
     showClients: true,
     showFeedback: true,
     showPricing: true,
@@ -1020,6 +1025,13 @@ export const DEFAULT_LANDING_CONFIG: LandingPageConfig = {
   ],
 }
 
+/** Orders saved before the guarantees section existed get it after the steps. */
+function withGuarantees(order: string[]): string[] {
+  if (order.includes('guarantees')) return order
+  const after = order.indexOf('steps') >= 0 ? order.indexOf('steps') : order.indexOf('hero')
+  return [...order.slice(0, after + 1), 'guarantees', ...order.slice(after + 1)]
+}
+
 export function mergeLandingConfig(value: unknown): LandingPageConfig {
   const data = value && typeof value === 'object' ? (value as Partial<LandingPageConfig>) : {}
 
@@ -1034,7 +1046,7 @@ export function mergeLandingConfig(value: unknown): LandingPageConfig {
     loginUrl: effectiveLoginUrl,
     english: { ...DEFAULT_LANDING_CONFIG.english, ...(data.english || {}) },
     sectionOrder: Array.isArray(data.sectionOrder) && data.sectionOrder.length > 0
-      ? data.sectionOrder
+      ? withGuarantees(data.sectionOrder)
       : DEFAULT_SECTION_ORDER,
     themeSettings: {
       ...DEFAULT_LANDING_CONFIG.themeSettings,
@@ -1317,6 +1329,8 @@ export const trialSubmissionSchema = z.object({
     .nullish()
     .transform((val) => (val ? val.trim() : ''))
     .pipe(z.string().max(50)),
+  wantsTraining: z.boolean().nullish().transform(Boolean),
+  wantsDataTransfer: z.boolean().nullish().transform(Boolean),
   notes: z
     .string()
     .nullish()

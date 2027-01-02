@@ -129,6 +129,8 @@ export async function POST(request: NextRequest) {
           address: data.address,
           mapsLink: data.mapsLink,
           expectedPatientsPerDay: data.expectedPatientsPerDay,
+          wantsTraining: data.wantsTraining,
+          wantsDataTransfer: data.wantsDataTransfer,
           doctorPhotoUrl: data.doctorPhotoUrl,
           branchPhotoUrl: data.branchPhotoUrl,
         },
